@@ -1,0 +1,73 @@
+diff --git a/render/camera/tests/slide_hold_check.gd b/render/camera/tests/slide_hold_check.gd
+index 46d523b..66ede97 100644
+--- a/render/camera/tests/slide_hold_check.gd
++++ b/render/camera/tests/slide_hold_check.gd
+@@ -195,7 +195,7 @@ func _init() -> void:
+ 				_winds(int(p), size, n2, c[0], c[1])
+ 	ok(winds[0] > 2000 and winds[2] > 200 and winds[1] == 0, "... nor in real fights with two players, and at the slower attack speed with one and with two, one that the picture without the move shows as the wind-up begins (%d of %d ticks of every wind-up; the picture over by 2 bh or more on %d)" % [winds[1], winds[0], winds[2]])
+ 	for u in lates:
+-		print("  LATE planet %d, %d player(s), %s: body %d began its wind-up on tick %d, %.1f bh outside the picture without the move; out for the move on %d ticks from tick %d" % [u.planet, u.seats, u.pace, u.k, u.from, u.far, u.n, u.first])
++		print("  LATE planet %d, %d player(s), %s: body %d began its wind-up on tick %d, %.1f bh outside the picture without the move; out for the move on %d ticks from tick %d" % [u.world, u.seats, u.pace, u.k, u.from, u.far, u.n, u.first])
+ 	ok(winds[0] > 2000 and lates.size() <= LATE_MOMENTS and lates.all(func(u): return u.n <= LATE_TICKS), "... and one that begins it outside that picture comes in later for the move once at most, by %d ticks at most (allowed by Game Design, section 16): %d times, %d ticks at most" % [LATE_TICKS, lates.size(), lates.reduce(func(m, u): return maxi(m, u.n), 0)])
+ 	ok(winds[2] > 200 and stale[0] == 0, "with no slide in hand the move is over for none, also after a split has ended one (%d ticks it says so, by %.1f bh at most)" % [stale[0], stale[1]])
+ 	ok(two_fast[0] > 1000 and two_fast[1] <= FAST, "with two players the move goes %.4f of the width in a tick at most (line %.3f; over it on %d of the %d ticks it went anywhere)" % [two_fast[1], FAST, two_fast[2], two_fast[0]])
+@@ -481,6 +481,8 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 					var told_: Array = u.rec.filter(func(q): return q.t <= u.down and not is_nan(q.dip)).map(func(q): return float(q.dip))
+ 					if not more and not told_.is_empty():
+ 						dips.append(told_.max())
++						if told_.max() > DIP:
++							print("DIP planet %d seed %d body %d, ticks %d to %d: up to %.2f bh under the place told; on each of the last ticks: %s" % [planet, 900 + shift + planet * 10 + n, k, u.t, u.down - 1, told_.max(), str(told_.map(func(q): return snappedf(q, 0.01)))])
+ 					opened += int(not more and float(u.e.get("wide", 0.0)) > 0.0)
+ 					for i in range(2):
+ 						ends[i].append([u.seen[i].all(func(v): return v), u.gap, u.wide[i], u.down - u.t, u.edge[i], u.roll, planet, u.rec.all(func(q): return q.fits), u.clear[i].all(func(v): return v), u.under, u.set >= 0])
+@@ -677,7 +679,7 @@ func _winds(planet: int, size: String, n: int, two: bool, pace_: String) -> void
+ 				elif not lates.is_empty() and lates[-1].k == k and lates[-1].from == begun[k][0] and lates[-1].S == S.get_instance_id():
+ 					lates[-1].n += 1
+ 				else:
+-					lates.append({"planet": planet, "seats": 2 if two else 1, "pace": "the usual speed" if pace_ == "" else pace_, "k": k, "from": begun[k][0], "far": begun[k][2], "n": 1, "first": t, "S": S.get_instance_id()})
++					lates.append({"world": planet, "seats": 2 if two else 1, "pace": "the usual speed" if pace_ == "" else pace_, "k": k, "from": begun[k][0], "far": begun[k][2], "n": 1, "first": t, "S": S.get_instance_id()})
+ 				if not out.has(k) or out[k] < t - 60:
+ 					print("  OUT planet %d, %d player(s), %s: tick %d body %d winding up at player %d, %.1f bh from them, blow in %d ticks, the picture over by %.1f bh" % [planet, 2 if two else 1, "the usual speed" if pace_ == "" else pace_, t, k, int(S.horde.mark[k]) + 1, SimWrap.sdx(S.fighters[int(S.horde.mark[k])].x, g.x) / BH, int(g.hd.at) - S.tick, rs[0]._sld_by.x / BH])
+ 				out[k] = t
+@@ -703,6 +705,8 @@ func _two_stops(S: SimState, rs: Array, fly: Dictionary, t: int, planet: int) ->
+ 			if e.k == k and e.at == u.at:
+ 				u.let = u.let or e.let
+ 				u.set = u.set or e.go > 0.0
++				if e.ready and not u.set:
++					u["why"] = _why2(S, e)
+ 		if not u.down and on:
+ 			u.x = f.x
+ 			u.y = f.y
+@@ -733,6 +737,8 @@ func _two_stops(S: SimState, rs: Array, fly: Dictionary, t: int, planet: int) ->
+ 				else:
+ 					twos.append([u.seen[0].all(func(v): return v), u.seen[1].all(func(v): return v), u.seat, u.gap, u.set])
+ 					print("END2 planet %d, body %d sent by player %d, ticks %d to %d: %.1f bh off, %.1f under them, the two players %.1f bh apart; %s; whole %s, without the move %s" % [planet, k, u.seat + 1, u.t, u.end, u.gap, u.under, absf(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)) / BH, "the picture set off for it" if u.set else "left alone", u.seen[0].all(func(v): return v), u.seen[1].all(func(v): return v)])
++					if not u.set:
++						print("LEFT2 planet %d, body %d, ticks %d to %d: %s" % [planet, k, u.t, u.end, u.get("why", "never told a stop, or let go before it")])
+ 				fly.erase(k)
+ 
+ 
+@@ -960,3 +966,23 @@ static func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
+ 	i.mx = p.stick.x
+ 	i.my = p.stick.y
+ 	return i
++
++
++## Print only: with two players, what keeps the picture from setting off for this body on this tick. The stop told is measured from the player further from it
++## and from the one higher over it, as the camera does.
++func _why2(S: SimState, e) -> String:
++	var far: Array = []
++	var under: Array = []
++	for i in range(2):
++		far.append(absf(SimWrap.sdx(S.fighters[i].x, e.x)) / BH)
++		under.append((S.fighters[i].y - e.y) / BH)
++	var why: Array = []
++	if e.no or e.let:
++		why.append("let go or turned down before")
++	if far.max() > CamParams.SLD_ASIDE:
++		why.append("over 17 aside of %s" % ("both" if far.min() > CamParams.SLD_ASIDE else "one"))
++	if under.max() > CamParams.SLD_DEEP:
++		why.append("over 7 under %s" % ("both" if under.min() > CamParams.SLD_DEEP else "one"))
++	if e.asked.x > e.asked.y:
++		why.append("no room: needs %.1f bh, has %.1f%s" % [e.asked.x / BH, e.asked.y / BH, ", an enemy about to hit asks for it" if e.asked.x > far.max() * BH + 1.0 else ""])
++	return "%s | from them %.1f and %.1f bh aside, %.1f and %.1f under" % [", ".join(why) if not why.is_empty() else "nothing of these on the last tick", far[0], far[1], under[0], under[1]]

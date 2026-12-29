@@ -1,0 +1,60 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index 0ae1d11..c052064 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -597,6 +597,8 @@ func _house_read(S: SimState, k: int, u: Dictionary) -> Array:
+ 			if p.planet.covers(S, p._tiles, eye, p.view_cam_x, bi, [q], 0.0):
+ 				any = true
+ 				by[bi] = int(by.get(bi, 0)) + 1
++				if _house_gone(p, bi) != "":
++					continue   # (the cover test asks its box; the picture leaves it out)
+ 				solid = solid or bi >= p.planet._stub.size() or p.planet._stub[bi] < 0.5
+ 		hid[0] += int(solid)
+ 		hid[1] += int(any)
+@@ -606,10 +608,45 @@ func _house_read(S: SimState, k: int, u: Dictionary) -> Array:
+ 			var stands: int = 0
+ 			for fl in range(int(b.floors)):
+ 				stands += int(b.fmask >> fl & 1)
+-			print("  OVER body %d at tick %d: house %d over %d of 10 points: %s, %.0f of %.0f strength, %d of %d floors stand, %.0f wide, its middle %.0f to the side of the body and %.0f nearer the viewer; half gone %.2f; its top counted as %.0f over its foot" % [k, S.tick, bi, by[bi], "alive" if b.alive else "DOWN", b.hp, b.maxhp, stands, int(b.floors), b.w, SimWrap.sdx(u.x, b.x), float(b.z) - u.z, p.planet._stub[bi] if bi < p.planet._stub.size() else -1.0, p.planet._reach_top(bi) - WorldStructures.baseY(S, b)])
++			print("  OVER body %d at tick %d: house %d over %d of 10 points: %s, %.0f of %.0f strength, %d of %d floors stand, %.0f wide, its middle %.0f to the side of the body and %.0f nearer the viewer; half gone %.2f; its top counted as %.0f over its foot; %s" % [k, S.tick, bi, by[bi], "alive" if b.alive else "DOWN", b.hp, b.maxhp, stands, int(b.floors), b.w, SimWrap.sdx(u.x, b.x), float(b.z) - u.z, p.planet._stub[bi] if bi < p.planet._stub.size() else -1.0, p.planet._reach_top(bi) - WorldStructures.baseY(S, b), _house_px(S, p, bi, pts)])
+ 	return [hid[0] / 10.0, hid[1] / 10.0, at_[0], "%s %.0f px" % [at_[1], at_[2]], true]
+ 
+ 
++## Why house bi isn't in the picture though it stands ("" when it is drawn): PlanetView.fore_houses takes one away with its hill, or because it's nearer the lens than lens_clear.
++func _house_gone(p: PaneWorld, bi: int) -> String:
++	if not p.planet.fore_down.has(bi) or (p.planet.fore_down[bi] as Vector2).x >= 0.0:
++		return ""
++	return "too near the lens" if int(p.planet._fore_was.get(bi, 0)) == 2 else "gone with its hill"
++
++
++## Where house bi's walls are in the picture, by its eight corners, beside the body's ten points; and whether the picture draws it.
++func _house_px(S: SimState, p: PaneWorld, bi: int, pts: Array) -> String:
++	var b = S.buildings[bi]
++	var tg = p._tiles
++	var bx: float = SimWrap.sdx(p.view_cam_x, b.g.x)
++	var foot: float = WorldStructures.baseY(S, b)
++	var deep: float = p.planet._depth(b).y
++	var behind: int = 0
++	var box := Rect2()
++	var none := true
++	for x in [-0.5, 0.5]:
++		for z in [-0.5, 0.5]:
++			for y in [foot, p.planet._reach_top(bi)]:
++				var at: Vector3 = tg.bent_at(bx + x * b.w, y, b.g.z + z * deep)
++				if p.cam_rig.is_position_behind(at):
++					behind += 1
++					continue
++				var q: Vector2 = p.cam_rig.unproject_position(at)
++				box = Rect2(q, Vector2.ZERO) if none else box.expand(q)
++				none = false
++	var body := Rect2(p.cam_rig.unproject_position(pts[0]), Vector2.ZERO)
++	for q in pts:
++		body = body.expand(p.cam_rig.unproject_position(q))
++	var gone: String = _house_gone(p, bi)
++	return "its walls from (%.0f, %.0f) to (%.0f, %.0f) px, %d of 8 corners behind the lens; the body from (%.0f, %.0f) to (%.0f, %.0f); its middle %.0f from the lens in depth, %.0f is too near; IN THE PICTURE: %s" % [box.position.x, box.position.y, box.end.x, box.end.y, behind,
++		body.position.x, body.position.y, body.end.x, body.end.y, p.cam_rig.position.z - tg.bent_at(bx, foot, b.g.z).z, RenderSeeThrough.lens_clear(), "drawn" if gone == "" else "NOT DRAWN, " + gone]
++
++
+ func _house_say(sc: String) -> void:
+ 	var mine: Array = _house_all.filter(func(q): return q[0] == sc)
+ 	var n: int = mine.size()

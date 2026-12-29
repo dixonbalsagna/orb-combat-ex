@@ -1,0 +1,134 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index 4945af0..b919416 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -63,6 +63,12 @@ var _beside_broken: bool = false
+ var _beside_got: Array = [0, 0.0, -1, 0]   # ticks compared, the most they parted (pixels), the first tick over, ticks with the picture gone over
+ var fight_check = null   # (that check's script: its scripted player is the only one there is)
+ var _fight_pad: Dictionary = {}
++## --houses (with --fight, headless): at every slide's stop, and a quarter second before and after it, is the body in the picture, and does a house stand between the lens and it, as the
++## game draws the houses and as see-through as they are then? A HOUSE line for each; HOUSES counts them. A fight's seed 1471 or 1470 on planet 7 has a stop known from the film of 29 December.
++const HOUSE_AT: int = 15
++var houses: bool = false
++var _house_on: Dictionary = {}    # body: {at, left, down, seen: tick: [share behind a solid house, behind any, in the picture]}
++var _house_all: Array = []        # [fight, body, tick of the stop, the three moments, the picture set off for it]
+ var _fight_keys: Array = []      # the presses, a line a tick: [tick, stick x, stick y, X, Y, B, B held]; they go into inputs.json beside the pictures
+ var _fight_fly: Dictionary = {}  # the body followed: {at, left} while it slides
+ var _fight_got: Array = []       # its slides that have ended: [first tick, last tick]
+@@ -121,6 +127,8 @@ func _initialize() -> void:
+ 			out_dir = a.substr(6)
+ 		elif a.begins_with("--only="):
+ 			only = Array(a.substr(7).split(","))
++		elif a == "--houses":
++			houses = true
+ 		elif a == "--dry":
+ 			dry = true
+ 		elif a == "--beside=broken":
+@@ -434,6 +442,10 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 				failed = true
+ 				break
+ 			_fight_see(host.S, int(fights[sc][2]), before)
++			if houses:
++				_house_see(sc, host.S, before)
++				if host.S.horde.over != 0:
++					break   # (the match is won or lost: no more slides)
+ 			if host.ticks > cap_skip:
+ 				_fight_most = [maxf(_fight_most[0], main.split_rig._sld_by.length() / 75.0), maxf(_fight_most[1], 100.0 * (exp(main.split_rig._sld_w) - 1.0))]
+ 			var fb = host.S.fighters[int(fights[sc][2])]
+@@ -468,6 +480,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 		print("%s %s: the camera the check counts with draws what the game's does: %.3f px apart at most (line %.1f) on %d ticks, %d of them with the picture over for a slide%s; body as in the run without the game: %s" % ["ok  " if same else "FAIL", sc, _beside_got[1], BESIDE_MOST, _beside_got[0], _beside_got[3], "" if _beside_got[2] < 0 else ", first over it on tick %d" % _beside_got[2], str(_fight_off < 0)])
+ 		failed = failed or not same
+ 		_beside = null
++		if houses:
++			_house_say(sc)
+ 		print("SLIDE %s: slide camera %s; from tick %d to %d the picture went over by %.1f body heights at most and opened by %.1f in 100" % [sc, "on" if main.split_rig.slide_hold else "off", cap_skip, host.ticks - 1, _fight_most[0], _fight_most[1]])
+ 	if heldcam >= 0:
+ 		_say_held()
+@@ -502,6 +516,7 @@ func _fight_setup(planet: int) -> Dictionary:
+ 
+ 
+ func _fight_new() -> void:
++	_house_on = {}
+ 	_fight_keys = []
+ 	_fight_pad = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
+ 	_fight_fly = {}
+@@ -510,6 +525,79 @@ func _fight_new() -> void:
+ 
+ 
+ ## Player one's press for tick t, before the step: the check's own scripted player, with the health and the energy the check gives them.
++## --houses, after the tick: every body that slides by the check's rule, whichever it is.
++func _house_see(sc: String, S: SimState, t: int) -> void:
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		var at: int = 0 if f.hd == null else DirHorde._tg(f, DirFinish.F_AT)
++		var by: int = 0 if f.hd == null else DirHorde._tg(f, DirFinish.F_BY)
++		var on: bool = SplitRig._sld_flies(f) and by % 8 == 1 and (by / 8) in [DirFinish.ACROSS, DirFinish.DOWN_AWAY, DirFinish.PAST]
++		if on and (not _house_on.has(k) or _house_on[k].at != at):
++			_house_on[k] = {"at": at, "left": t, "down": -1, "ground": false, "off": false, "seen": {}}
++		if not _house_on.has(k):
++			continue
++		if main.split_rig.sep > 0.0 or main.split_rig.solo_kind != "":   # (a split or a shot: not this picture's, as in the check)
++			_house_on.erase(k)
++			continue
++		var u: Dictionary = _house_on[k]
++		if on:
++			u.ground = f.slide > 0.0
++		elif u.down < 0:
++			u.down = t
++			if not u.ground:   # (it didn't stop on the ground: no slide's stop)
++				_house_on.erase(k)
++				continue
++		for e in main.split_rig._sld:
++			u.off = u.off or e.k == k and e.at == at and e.go > 0.0
++		u.seen[t] = _house_read(S, k)
++		if u.down >= 0 and t >= u.down + HOUSE_AT:
++			var l: Array = [u.seen.get(maxi(u.down - HOUSE_AT, u.left), u.seen[u.down]), u.seen[u.down], u.seen[t]]
++			_house_all.append([sc, k, u.down, l, u.off])
++			print("HOUSE %s planet %d seed %d body %d, slide %d to %d, the picture %s: %s" % [sc, int(fights[sc][0]), int(fights[sc][1]), k, u.left, u.down - 1, "set off for it" if u.off else "stayed", ", ".join(range(3).map(func(i): return "%s: %s, a solid house over %.0f in 100 of it, any house over %.0f" % [["before", "at the stop", "after"][i], "whole in the picture" if l[i][2] else "NOT whole in the picture", 100.0 * l[i][0], 100.0 * l[i][1]]))])
++			_house_on.erase(k)
++
++
++## [the share of the body behind a solid house, behind any, is it whole in the picture]. Ten points over it as it lies; a house counts as solid until it's half gone (PlanetView._stub).
++func _house_read(S: SimState, k: int) -> Array:
++	var p: PaneWorld = main.pane
++	var eye: Vector3 = p.cam_rig.position
++	var o: Vector3 = p.fighter_views[k].position
++	var f = S.fighters[k]
++	var pts: Array = []
++	for x in [-32.0, -16.0, 0.0, 16.0, 32.0]:
++		for y in [8.0, 24.0]:
++			pts.append(o + Vector3(x, y, 0.0))
++	var hid: Array = [0, 0]
++	var near_: Array = p.planet.in_way(S, p._tiles, eye, p.view_cam_x, pts)
++	for q in pts:
++		var any := false
++		var solid := false
++		for bi in near_:
++			if p.planet.covers(S, p._tiles, eye, p.view_cam_x, bi, [q], 0.0):
++				any = true
++				solid = solid or bi >= p.planet._stub.size() or p.planet._stub[bi] < 0.5
++		hid[0] += int(solid)
++		hid[1] += int(any)
++	return [hid[0] / 10.0, hid[1] / 10.0, fight_check._in(main.split_rig.current(), f.x, f.y, f.z, 37.0)[0]]
++
++
++func _house_say(sc: String) -> void:
++	var mine: Array = _house_all.filter(func(q): return q[0] == sc)
++	var n: int = mine.size()
++	for i in range(3):
++		var in_: int = mine.filter(func(q): return q[3][i][2]).size()
++		var free: int = mine.filter(func(q): return q[3][i][0] <= 0.5).size()
++		var clear: int = mine.filter(func(q): return q[3][i][0] == 0.0).size()
++		var both: int = mine.filter(func(q): return q[3][i][2] and q[3][i][0] <= 0.5).size()
++		print("HOUSES %s, slide camera %s, %s: %d stops; whole in the picture %d; a solid house over at most half of the body %d, over none of it %d; IN THE PICTURE AND NOT COVERED %d" % [sc, "on" if slidecam else "off", ["a quarter second before", "at the stop", "a quarter second after"][i], n, in_, free, clear, both])
++	for known in [[1471, 4178, true], [1470, 2171, false]]:   # (the film of 29 December, slide camera on: the far one's stop is behind a house, the near one's isn't)
++		if slidecam and int(fights[sc][0]) == 7 and int(fights[sc][1]) == known[0]:
++			var got: Array = mine.filter(func(q): return q[1] == 5 and absi(q[2] - known[1]) <= 1)
++			var right: bool = got.size() == 1 and (got[0][3][1][0] > 0.5) == known[2]
++			print("%s HOUSES %s: the stop at tick %d, known from the film, has to be %s: %s" % ["ok  " if right else "FAIL", sc, known[1], "covered" if known[2] else "free", "not found" if got.is_empty() else "%.0f in 100 covered" % (100.0 * got[0][3][1][0])])
++			failed = failed or not right
++
++
+ func _fight_press(S: SimState, t: int) -> SimIntent:
+ 	var inp: SimIntent = fight_check._pad(S, 0, _fight_pad, t)
+ 	S.fighters[0].hp = S.fighters[0].maxhp

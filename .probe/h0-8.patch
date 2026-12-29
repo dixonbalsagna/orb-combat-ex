@@ -1,0 +1,118 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index 38f990d..d329d97 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -50,11 +50,17 @@ const HIDEABLE: Array = ["beam", "effects", "particles", "heads", "figures"]
+ ## --fight=<name>:<planet>:<seed>:<body>:<left>:<stop>:<from>:<to>[,<another>]: Camera's slide films. A fight of render/camera/tests/slide_hold_check.gd, with its set-up and its scripted player, on the big
+ ## planet. <left> and <stop> are the ticks at which that body's slide begins and ends, its first and its last (as the check's STOP lines have them, counted from 0); the pictures run from <from> to <to>. The fight is first played without the
+ ## game, up to the stop. If the body doesn't leave and stop on exactly those ticks it is another fight: nothing is drawn, exit 1. The game's own run is held to the same two ticks.
++## The camera slide_hold_check.gd counts with (its like_game) runs beside the game's on every fight, and the run ends red if the two part by more than BESIDE_MOST pixels. --beside=broken: with Reduce
++## flashing off in that one only, which must end red. With <left> and <stop> both 0 any fight will do in which that body slides once: this check by itself, with no tick to know (headless).
+ ## --dry: only that first part. --slidecam=off: the same fight with today's picture (on otherwise, whatever swing.json says).
+ const FIGHT_CHECK: String = "res://render/camera/tests/slide_hold_check.gd"
+ var fights: Dictionary = {}      # name -> [planet, seed, body, left, stop, from, to]
+ var dry: bool = false
+ var slidecam: bool = true
++const BESIDE_MOST: float = 0.5
++var _beside: SplitRig = null     # the check's camera
++var _beside_broken: bool = false
++var _beside_got: Array = [0, 0.0, -1, 0]   # ticks compared, the most they parted (pixels), the first tick over, ticks with the picture gone over
+ var fight_check = null   # (that check's script: its scripted player is the only one there is)
+ var _fight_pad: Dictionary = {}
+ var _fight_fly: Dictionary = {}  # the body followed: {at, left} while it slides
+@@ -116,6 +122,8 @@ func _initialize() -> void:
+ 			only = Array(a.substr(7).split(","))
+ 		elif a == "--dry":
+ 			dry = true
++		elif a == "--beside=broken":
++			_beside_broken = true
+ 		elif a.begins_with("--slidecam="):
+ 			slidecam = a.substr(11) != "off"
+ 		elif a.begins_with("--fight="):
+@@ -397,6 +405,11 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	var motion_seen: bool = false       # the effects' reduced motion on any tick: what the film really played
+ 	var guard: int = 0
+ 	var guard_t: int = -1
++	if fights.has(sc):
++		_beside = null
++		_beside_got = [0, 0.0, -1, 0]
++		if not host.drained.is_connected(_beside_tick):
++			host.drained.connect(_beside_tick)
+ 	while host.ticks < total and guard < total * 4 + (6000 if capture_dir != "" else 0):   # a drawn run also waits out the match start and the boot, a frame at a time
+ 		# with the entrance on, a beam scene gives no input before tick 20: a stick at tick 1 skipped the entrance before it was drawn (the brawls first press at 20)
+ 		if not (entrance and base != "brawl" and host.ticks < 20):
+@@ -426,7 +439,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 			if _fight_off < 0 and before < _fight_way.size() and (fb.x != _fight_way[before][0] or fb.y != _fight_way[before][1]):
+ 				_fight_off = before
+ 				print("  %s: body %d is elsewhere in the game from tick %d on: %.3f, %.3f against %.3f, %.3f" % [sc, int(fights[sc][2]), before, fb.x, fb.y, _fight_way[before][0], _fight_way[before][1]])
+-			if before == int(fights[sc][4]) + 1 and not _fight_right(sc, "in the game", host.S, host.setup_used):
++			if int(fights[sc][4]) > 0 and before == int(fights[sc][4]) + 1 and not _fight_right(sc, "in the game", host.S, host.setup_used):
+ 				failed = true
+ 				break
+ 		if trace and host.ticks != before and host.ticks % 60 == 0:
+@@ -445,6 +458,11 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	host.drained.disconnect(cb)
+ 	host.film_in = [null, null]
+ 	if fights.has(sc):
++		host.drained.disconnect(_beside_tick)
++		var same: bool = _beside_got[0] > 100 and _beside_got[1] <= BESIDE_MOST and (_beside_got[3] > 0 or not slidecam) and _fight_off < 0
++		print("%s %s: the camera the check counts with draws what the game's does: %.3f px apart at most (line %.1f) on %d ticks, %d of them with the picture over for a slide%s; body as in the run without the game: %s" % ["ok  " if same else "FAIL", sc, _beside_got[1], BESIDE_MOST, _beside_got[0], _beside_got[3], "" if _beside_got[2] < 0 else ", first over it on tick %d" % _beside_got[2], str(_fight_off < 0)])
++		failed = failed or not same
++		_beside = null
+ 		print("SLIDE %s: slide camera %s; from tick %d to %d the picture went over by %.1f body heights at most and opened by %.1f in 100" % [sc, "on" if main.split_rig.slide_hold else "off", cap_skip, host.ticks - 1, _fight_most[0], _fight_most[1]])
+ 	if heldcam >= 0:
+ 		_say_held()
+@@ -533,7 +551,7 @@ func _fight_proved(name_: String) -> bool:
+ 		return false
+ 	_fight_new()
+ 	_fight_way = []
+-	for t in range(q[4] + 2):   # (one more than the last tick of the slide: only then is it over)
++	for t in range(q[4] + 2 if q[4] > 0 else q[6]):   # (one more than the last tick of the slide: only then is it over)
+ 		if S.horde.over != 0:
+ 			break
+ 		SimCore.step(S, [_fight_press(S, t), null, null, null, null])
+@@ -542,9 +560,44 @@ func _fight_proved(name_: String) -> bool:
+ 		_fight_see(S, q[2], t)
+ 		_fight_way.append([S.fighters[q[2]].x, S.fighters[q[2]].y])
+ 	_fight_ways[name_] = _fight_way
++	if q[4] == 0:   # (any fight in which that body slides)
++		print("FIGHT %s without the game: planet %d, seed %d, every slide of body %d in %d ticks: %s" % [name_, q[0], q[1], q[2], q[6], str(_fight_got)])
++		return not _fight_got.is_empty()
+ 	return _fight_right(name_, "without the game", S, su)
+ 
+ 
++## slide_hold_check.gd's camera, stepped with the game's events: how far apart the two draw the corners of the picture.
++func _beside_tick(events: Array, _lines: Array) -> void:
++	var S: SimState = main.host.S
++	if _beside == null:
++		_beside = fight_check.like_game(slidecam)
++		if _beside_broken:
++			_beside.flash_reduced = false
++		_beside.reset(S, 1280.0, 720.0)
++		return
++	_beside.step(S, 1280.0, 720.0, events)
++	if main.host.ticks < 60 or main.host.ticks <= cap_skip:
++		return
++	var a: SplitFrame = main.split_rig.current()
++	var b: SplitFrame = _beside.current()
++	var most: float = 0.0
++	for i in range(2):
++		if a.shows(i) != b.shows(i):
++			most = 1.0e6
++		elif a.shows(i):
++			for x in [-0.5, 0.5]:
++				for y in [-0.7, 0.3]:
++					var at := Vector2(x * 1280.0, y * 720.0) / float(a.cam_z[i])   # (that corner's place from the game's camera ...)
++					var to: Vector2 = (at + Vector2(SimWrap.sdx(b.cam_x[i], a.cam_x[i]), float(b.cam_y[i]) - float(a.cam_y[i]))) * float(b.cam_z[i])   # (... in the check's picture; down is more)
++					most = maxf(most, to.distance_to(Vector2(x * 1280.0, y * 720.0)))
++			most = maxf(most, absf(a.pitch_of(i) - b.pitch_of(i)) * 10.0)
++	_beside_got[0] += 1
++	_beside_got[3] += int(main.split_rig._sld_by.length() > 75.0)
++	_beside_got[1] = maxf(_beside_got[1], most)
++	if most > BESIDE_MOST and _beside_got[2] < 0:
++		_beside_got[2] = main.host.ticks
++
++
+ ## One picture of the tick just played (a native capture; ADR 0016's spike): the viewport after it has drawn, as a PNG. Needs a real renderer: a headless run draws nothing and says so.
+ func _picture(sc: String, reduced: bool, n: int) -> void:
+ 	var dir: String = _abs(capture_dir).path_join("%s-%s" % [sc, "reduced" if reduced else "normal"])
