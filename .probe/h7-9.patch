@@ -1,0 +1,13 @@
+diff --git a/render/tools/tile_truth.gd b/render/tools/tile_truth.gd
+index 2dcea23e03de6add5fbfdfb65e2b2e8c5b60f7ff..cc44d3053f83a68f260e677c218a05c5f201e148 100644
+--- a/render/tools/tile_truth.gd
++++ b/render/tools/tile_truth.gd
+@@ -79,7 +79,7 @@ func look(S: SimState, tg) -> void:
+ 
+ ## Is every mark of the match in the picture, or has one still to come into it?
+ func _quiet(S: SimState, tf: RenderTileField) -> bool:
+-	return not tf._set_open and tf._pending.is_empty() and tf._gone.is_empty() and tf._next.is_empty() and tf._cuts.is_empty() and tf._hide_all.is_empty() \
++	return not tf._set_open and tf._pending.is_empty() and tf._gone.is_empty() and tf._next.is_empty() and tf._cuts.is_empty() and tf._late.is_empty() and tf._hide_all.is_empty() \
+ 		and tf._marks_n == int(S.storeN) and tf._marks_hash == int(S.storeHash)
+ 
+ 
