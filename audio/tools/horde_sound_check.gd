@@ -20,6 +20,7 @@ const CONTRACT: Array = [
 	["horde_break", ["light", "medium", "heavy"]], ["horde_juggle", ["1", "2", "3", "4", "5", "6"]], ["horde_bounce", ["land", "light", "medium", "heavy"]], ["horde_slam", [""]],   # section 2: the juggle
 	["horde_finish", ["up", "upAway", "across", "downAway", "into", "past"]],   # section 2a: the finish that goes where it's aimed (sim/director/finish.gd)
 	["horde_charge", ["start", "release", "spoiled"]],   # section 5: a held charged strike
+	["horde_chase", ["start", "catch", "miss", "off", "owed"]],   # the flight after the one you sent (Encounter's pile-chase)
 	["horde_carry", ["2", "3", "4"]],   # Simulation's (sim/core/horde.gd carry), the text the place the body left
 ]
 var failed: int = 0
@@ -48,6 +49,7 @@ func _run() -> void:
 	_data(horde)
 	_new_sounds()
 	_mapping()
+	_chase()
 	_targets()
 	_holds()
 	_finish()
@@ -247,6 +249,21 @@ func _mapping() -> void:
 		ov.append(_heard(ac, S, _event(S, -1, "horde_over", t)).size())
 	ok(ov == [2, 2, 1], "the end has its own sound for each of cleared, down and time")
 	SimCore.dispose(S)
+
+
+func _chase() -> void:
+	print("--- the chase")
+	var S := _match()
+	var ac := AudioCues.new(bank)
+	ac.reset(41)
+	var got: Array = []
+	for text in ["start", "catch", "miss", "off", "owed"]:
+		got.append(_heard(ac, S, _event(S, 0, "horde_chase", text, "last")))
+	var n: Array = got.map(func(c): return c.size())
+	ok(n == [1, 1, 0, 0, 0], "a chase rings once at its start and once as it catches, and nothing else: %s" % str(n))
+	ok(n[0] == 1 and n[1] == 1 and got[0][0].sound == "horde.sweep" and got[1][0].sound == "horde.slam" and got[0][0].gain_db < got[1][0].gain_db, "the rush is the air sound, softer than the thump it arrives with")
+	ac.horde.cfg["enabled"] = false
+	ok(_heard(ac, S, _event(S, 0, "horde_chase", "start", "last")).is_empty() and _heard(ac, S, _event(S, 0, "horde_chase", "catch", "last")).is_empty(), "switched off, the chase is silent")
 
 
 func _off() -> void:

@@ -112,6 +112,12 @@
       "finished": {"layers": [{"sound": "horde.fell", "gain_db": -1.0, "pitch": 0.85}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "kind_db": {"fodder": 0.0, "bruiser": 2.5, "speedster": 0.5}, "priority": 52, "cls": "horde.stop", "cap": 3}
     },
     "horde_carry": {"*": {"silent": "a felled body moves to a flight slot in mid-flight: the same body on the same flight, so nothing new sounds; what is held by slot goes with it (audio_horde.gd begin)"}},
+    "horde_chase": {
+      "start": {"layers": [{"sound": "horde.sweep", "gain_db": -12.0, "pitch": 0.75}], "priority": 46, "cls": "horde.chase", "cap": 2},
+      "catch": {"layers": [{"sound": "horde.slam", "gain_db": -9.0, "pitch": 0.8}], "priority": 50, "cls": "horde.chase", "cap": 2},
+      "miss": {"silent": "the chase's blow did not get there: nothing to add to what was heard"},
+      "off": {"silent": "a dodge, a guard or a blow that landed called it off: that is the sound"},
+      "owed": {"silent": "the pack's own bookkeeping: nothing on screen at that moment"}},
     "horde_lunge": {"*": {"silent": "a seat's lunge across a gap, said at the press for the pad's close surge (Controls): the blow's start on the same tick already plays its whoosh, and the blow its hit"}},
     "horde_roof": {
       "crash": {"layers": [{"sound": "horde.roof.crash", "gain_db": -3.5, "pitch": 1.0}], "priority": 57, "cls": "build.hit", "cap": 2, "caption": "[building hit]"},

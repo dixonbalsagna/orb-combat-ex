@@ -1922,6 +1922,7 @@
     "cls": "surf.land",
     "cap": 2
   },
+  "chips": {"enabled": false, "sound": "surf.rubble.hit", "gain_db": -7.0, "pitch": 0.8, "priority": 38, "cls": "surf.chips", "cap": 1},
   "slide": {
     "every": 3,
     "gain_db": -9.0,

@@ -28,6 +28,7 @@ var _sent_db: float = 0.0         # the level of the last update sent: a new one
 var _fed_tick: int = 0           # the last tick the bed was told anything: it is kept fed, so a held or left game fades it
 var _next_step: Dictionary = {}
 var _slide_i: Dictionary = {}
+var _chipped: Dictionary = {}      # actor -> this slide has thrown its chips
 var _due: Array = []             # {tick, cue}: a later stop (the end of a fill's swell)
 var _fill_n: int = 0             # the fills sounding take their groups in turn
 
@@ -50,6 +51,7 @@ func reset() -> void:
 	_fed_tick = 0
 	_next_step.clear()
 	_slide_i.clear()
+	_chipped.clear()
 	_due.clear()
 	_fill_n = 0
 
@@ -126,6 +128,7 @@ func consume(S: SimState, events: Array, out: Array) -> void:
 			"water_douse":
 				_on_water_douse(S, e, out)
 	_steps(S, out)
+	_chips(S, out)
 	_bed(S, out)
 
 
@@ -297,6 +300,7 @@ func _flush(S: SimState, out: Array) -> void:
 func carried(a: int, b: int) -> void:
 	AudioHorde.swap_slots(_next_step, a, b)
 	AudioHorde.swap_slots(_slide_i, a, b)
+	AudioHorde.swap_slots(_chipped, a, b)
 
 
 # ---- footfall: a fighter on the ground and moving
@@ -324,6 +328,32 @@ func _steps(S: SimState, out: Array) -> void:
 		_slide_i[a] = foot + 1
 		var pitch: float = float(T.pitch) * (1.0 + (float(T.pitch_alt) if foot % 2 == 0 else -float(T.pitch_alt))) * float(sf.pitch)
 		_emit(out, String(sf.hit), f.x, f.y, float(T.gain_db) + float(sf.gain_db) + 3.0 * u, pitch, int(T.priority), String(T.cls), int(T.cap), S)
+
+
+# ---- chips of rock under a slide over bare rock (the picture's rule, render/vfx/plough.gd _ground_kind): once a slide
+
+func _chips(S: SimState, out: Array) -> void:
+	var C: Dictionary = cfg.get("chips", {})
+	if not bool(C.get("enabled", false)):
+		return
+	for a in range(S.fighters.size()):
+		var f = S.fighters[a]
+		if f.slide <= 0.0:
+			_chipped.erase(a)
+			continue
+		if _chipped.has(a) or not _bare_rock(S, f.x, f.y):
+			continue
+		_chipped[a] = true
+		_emit(out, String(C.sound), f.x, f.y, float(C.gain_db), float(C.pitch), int(C.priority), String(C.cls), int(C.cap), S)
+
+
+func _bare_rock(S: SimState, x: float, y: float) -> bool:
+	var s: String = surface_at(S, x, y)
+	if s == "rock":
+		return true
+	# above the biome's rock line the ground is drawn as bare rock, whatever its palette says
+	var biome: String = WorldBiomes.biomeAt(x)
+	return (s == "grass" or s == "mud") and RenderBiomeLook.ROCK_ABOVE.has(biome) and WorldTerrain.groundY(S, x) > float(RenderBiomeLook.ROCK_ABOVE[biome])
 
 
 # ---- the bed

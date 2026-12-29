@@ -1259,6 +1259,15 @@
       "path": ["play", "standClear"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "chip_patter",
+      "what": "a short patter of rubble when a slide crosses bare rock, where the chips of rock fly; nobody has heard it yet",
+      "owner": "Audio and Music (docs/audio/pending/chase-chips)",
+      "file": "audio/data/world_cues.json",
+      "path": ["chips", "enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }
