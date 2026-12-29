@@ -1,0 +1,39 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 307ad7f..e3a9df0 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -409,6 +409,7 @@ var hand_shine: float = 0.0              # the striking hand's shine while a hel
+ var hand_shine_limb: String = ""
+ var tech_cue: float = -1.0               # the time of the last air tech (cue `tech`)
+ var chase_state: String = ""             # "", start, blow, end: the chase's cue (cue `chase`), for the body and for VFX
++var _won_T: float = -1.0e9             # when he won it (kept after the note is gone, so the arm stays down)
+ var _won: Dictionary = {}               # a struggle he has just won with its blast: the firing pose stays out {t0, tick, pose, alpha, rest: [left stick, right stick] seen at rest since} (_won_layer)
+ var cast: Dictionary = {}                # the beam being cast now: {state: charge or fire, pose, w, bone} (the beam layer's own pose; `cast_origin()` is where it leaves); empty when none
+ var chase_n: int = 0                     # the number of the chase's blow now (1 to 6, from the cue's `k`)
+@@ -8952,7 +8953,7 @@ func _beam_layer(S: SimState, f, T: float) -> void:
+ 		return
+ 	for b in S.beams:
+ 		# 0.4: the beam's age when its tail leaves the hand (render/core/beam_view.gd:275-278, tail_at); move it there, move it here
+-		if b.A == f and b.t < b.life and not (RenderAnim.won_follow and not _won.is_empty() and b.t > 0.4):
++		if b.A == f and b.t < b.life and not (RenderAnim.won_follow and b.t > 0.4 and S.T - b.t <= _won_T and S.T - _won_T < 3.0):   # (the struggle's beams: born before the win)
+ 			var on_after: bool = RenderAnim.won_follow and not _won.is_empty() and not b.clashing   # (the beam that runs on after the blast)
+ 			if on_after:
+ 				_won_beam(S)
+@@ -9006,6 +9007,7 @@ func on_beam_won(S: SimState) -> void:
+ 	if not RenderAnim.beam_hand or _fired.is_empty():
+ 		return
+ 	_won = {"t0": S.T, "tick": S.tick, "pose": _fired.pose, "alpha": _fired.alpha, "mixed": _fired.mixed, "rest": [false, false]}
++	_won_T = S.T
+ 	debug["beam_won"] = int(debug.get("beam_won", 0)) + 1
+ 
+ 
+@@ -9020,7 +9022,8 @@ func _won_layer(S: SimState, f) -> void:
+ 	if RenderAnim.won_follow:   # (down 2 ticks after the last tick his beam ran; none after the blast: at once)
+ 		stay = float(_won.get("end", 0.0)) + 1.0
+ 		out = 7.0   # (down within 8 ticks, 4 pictures of a 30 a second film, of the beam's end)
+-	if n < -0.5 or n >= stay + out or f.state != "free" or f.rush != null or (S.dirS.ex != null and S.tick > int(_won.tick) and (S.dirS.ex.A == f or S.dirS.ex.D == f)):
++	var kept: bool = RenderAnim.won_follow and f.state == "locked"   # (the director may still hold him after the blast)
++	if n < -0.5 or n >= stay + out or (f.state != "free" and not kept) or f.rush != null or (not kept and S.dirS.ex != null and S.tick > int(_won.tick) and (S.dirS.ex.A == f or S.dirS.ex.D == f)):
+ 		_won = {}
+ 		return
+ 	var i = f.input

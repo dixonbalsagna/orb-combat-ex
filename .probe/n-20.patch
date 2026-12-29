@@ -1,0 +1,73 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -975,9 +975,11 @@ func _film_count(S: SimState) -> void:
+ 	var h: Array = held["film:hit"]
+ 	var pic: int = main.host.ticks - int(h[0])
+ 	if pic > 45:
++		_film_arm_end()
+ 		held.erase("film:hit")
+ 		return
+ 	var W = S.fighters[int(h[1])]
++	_film_arm(S, W, pic)
+ 	var L = S.fighters[1 - int(h[1])]
+ 	var gone: float = Vector2(SimWrap.sdx(float(h[2]), L.x), L.y - float(h[3])).length() / 75.0
+ 	var back: float = Vector2(SimWrap.sdx(float(h[4]), W.x), W.y - float(h[5])).length() / 75.0
+@@ -993,6 +995,57 @@ func _film_count(S: SimState) -> void:
+ 	_film_say("COUNT %d: loser %.2f bh from the hit, winner %.2f from his place, %s apart; %s; %s; the beams in the struggle %s wide; stop %.2f" % [pic, gone, back, "%.2f" % (absf(SimWrap.sdx(W.x, L.x)) / 75.0), beam, cloud, str(held.get("film:wide", [])), float(S.dirS.stop)])
+ 
+ 
++## Scratch: the winner's firing arm, a line a picture: how far his hand is in front of its shoulder in the pose that was drawn, and what the pose code says of it.
++func _film_arm(S: SimState, W, pic: int) -> void:
++	var af: AnimFighter = RenderAnim.fighter(S, W)
++	var age: float = -1.0
++	for b in S.beams:
++		if b.A == W and not b.clashing:
++			age = float(b.t)
++	var drawn: bool = af.frame >= 0 and af.frame % 1000003 == S.tick   # (RenderAnim._frame_key: the engine frame and the tick; the frame has moved on where a picture was awaited)
++	var bone: String = af._cast_bone()
++	var reach: float = absf(af.socket(bone).x - af.socket("upper_arm_l" if bone.ends_with("_l") else "upper_arm_r").x)
++	var won_w: float = float(af.debug.get("won_w", -1.0))
++	if not held.has("film:arm"):
++		held["film:arm"] = []
++	(held["film:arm"] as Array).append([pic, age, reach, won_w, drawn])
++	_film_say("ARM %d: %s, beam's age %s, won_w %s, note %s, %s %.1f in front of its shoulder%s" % [pic, str(W.state), "%.3f" % age if age >= 0.0 else "none", "%.3f" % won_w if won_w >= 0.0 else "never written", "no" if af._won.is_empty() else "yes", bone, reach, "" if drawn else ", NOT DRAWN on this tick"])
++
++
++func _film_arm_end() -> void:
++	var rows: Array = held.get("film:arm", [])
++	held.erase("film:arm")
++	var tail: int = -1
++	var base: float = 0.0   # the reach in the last picture before the tail leaves
++	var blind: int = 0
++	for a in rows:
++		if not a[4]:
++			blind += 1
++		if tail < 0 and float(a[1]) > 0.4:
++			tail = int(a[0])
++		if tail < 0:
++			base = float(a[2])
++	var first95: int = -1
++	var first85: int = -1
++	var again: int = -1
++	var w_down: int = -1
++	var w_seen: bool = false
++	for a in rows:
++		w_seen = w_seen or float(a[3]) >= 0.0
++		if w_down < 0 and float(a[3]) >= 0.0 and float(a[3]) < 1.0:
++			w_down = int(a[0])
++		if tail < 0 or int(a[0]) < tail:
++			continue
++		if first95 < 0 and float(a[2]) < 0.95 * base:
++			first95 = int(a[0])
++		if first85 < 0 and float(a[2]) < 0.85 * base:
++			first85 = int(a[0])
++		elif first85 >= 0 and again < 0 and float(a[2]) > 0.95 * base:
++			again = int(a[0])
++	_film_say("ARM END: tail leaves at %d, reach then %.1f; the hand is under 95 of 100 of it at %d and under 85 at %d (-1: never); won_w under 1 %s; up again %s; %d of %d pictures not drawn%s" % [tail, base, first95, first85,
++		("at %d" % w_down) if w_down >= 0 else ("never" if w_seen else "never, it was never written"), ("yes, at %d" % again) if again >= 0 else "no", blind, rows.size(), "" if blind == 0 and tail > 0 and base > 0.0 else ": THIS SAYS NOTHING"])
++
++
+ ## Scratch: picture 7 of the ending again and again on the same tick, each time without one thing, for the light specks in the loser's leg. "again" hides nothing: it must be the picture as filmed.
+ func _film_specks(dir: String) -> void:
+ 	for piece in ["again", "bits", "particles", "blast", "beam"]:
