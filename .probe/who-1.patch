@@ -1,0 +1,36 @@
+diff --git a/render/vfx/plough_view.gd b/render/vfx/plough_view.gd
+index b4dfdd0..6597495 100644
+--- a/render/vfx/plough_view.gd
++++ b/render/vfx/plough_view.gd
+@@ -100,15 +100,27 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 	var list: Array = []          # [x, y, z, size, turf, basis, side, top]
+ 	var settle: Array = VfxPlough.cfg()["settle_ticks"]      # [every so many ticks while newly landed, for how long, every so many after]
+ 	var nth: int = 0
++	# a new piece reads two heights: at most 4 pieces a picture, the biggest first; y1 = INF marks one kept waiting
++	var fresh: Array = []
++	for q: VfxPlough.Piece in plough.pieces:
++		if is_nan(q.y0) and not (q.y1 == INF and plough.tick - q.born > 3) and absf(SimWrap.sdx(cam_x, plough.at(q).x)) <= half_w + 200.0:
++			fresh.append(q)
++	fresh.sort_custom(func(m, n): return m.size > n.size)
++	for j in fresh.size():
++		var q: VfxPlough.Piece = fresh[j]
++		if j < 4:
++			q.y0 = _ground(S, q.x0, q.z0)
++			q.y1 = _ground(S, q.x1, q.z1)
++		else:
++			q.y1 = INF
+ 	for p: VfxPlough.Piece in plough.pieces:
+ 		nth += 1
+ 		var a: Dictionary = plough.at(p)
+ 		if absf(SimWrap.sdx(cam_x, a.x)) > half_w + 200.0:
+ 			continue
+-		if is_nan(p.y0):      # read once: where it leaves the ground and where it lands
+-			p.y0 = _ground(S, p.x0, p.z0)
+-			p.y1 = _ground(S, p.x1, p.z1)
+-		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
++		if is_nan(p.y0):      # not read yet: shown a picture or two later, or (kept waiting too long) never
++			continue
++		elif a.k >= 1.0 and (nth + plough.tick) % maxi(30, int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2])) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
+ 			p.y1 = _ground(S, p.x1, p.z1)
+ 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
+ 		if p.jet:      # down, a piece from a hand shrinks away
