@@ -322171,6 +322171,54 @@
       }
     },
     {
+      "id": "render-still-ground-burns-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/burns"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-burns-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/burns": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/burns"
+      }
+    },
+    {
+      "id": "render-still-ground-burns-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/burns": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/burns"
+      }
+    },
+    {
       "id": "render-ground-borders-shore-required",
       "schema": "render-ground-borders.schema.json",
       "mutate": [

@@ -327,6 +327,7 @@ func _ready() -> void:
 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
 	RenderTileGround.rims = (RenderTileGround.still_data().get("rims", false) == true or args.has("groundrims") or args.has("groundread")) and not args.has("nogroundrims")   # closed edges between the ground's tiles (data/render/still-ground.json)
 	RenderTileStore.on = RenderTileGround.rims and (RenderTileGround.still_data().get("kept", false) == true or args.has("groundkept")) and not args.has("nogroundkept")   # the planet's own points kept, with closed edges only (RenderTileStore)
+	RenderTileField.burn_now = (RenderTileGround.still_data().get("burns", false) == true or args.has("burnsnow")) and not args.has("burnwaits")   # a beam's burn in the ground in its own frame (data/render/still-ground.json)
 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
 	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)

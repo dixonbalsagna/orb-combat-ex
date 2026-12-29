@@ -169,6 +169,7 @@ var tile_frames: float = 6.0          # frames a new tile takes from its start t
 var _job_from: int = 0
 var first: Array = []                # the tiles under the bodies and just ahead of a fast one, in the order they're needed: made before any other (RenderTileGround._under_bodies; the first pane sets it)
 static var old_cut: bool = false     # tests only: a groove is read with the rest of the marks, by re-bakes, and no draft is made (slide_feet_check --old-cut)
+static var burn_now: bool = false    # a beam's burn is cut into the tiles in the frame it comes, as a trench is (data/render/still-ground.json burns; --burnsnow). Off: it waits for a set of tiles
 var _cuts: Array = []                # grooves that have come and aren't cut into the tiles yet, oldest first: the store's places (_cut_slice)
 var _drafts: Dictionary = {}         # tiles standing as a draft: a wider tile's ground copied to finer points, and the grooves cut into it (_draft). Key -> that copied ground, without them
 var _draft_of: Dictionary = {}       # ... key -> the level its ground was copied from
@@ -1614,7 +1615,7 @@ func _cut_slice(t0: int, budget_us: int) -> void:
 		var k: int = _cuts.pop_front()
 		if k < int(_S.storeN):
 			_cut(k, touched)
-		n += 1
+		n += 1 if k >= int(_S.storeN) or int(_S.store[k * WorldStore.STRIDE]) != WorldStore.KIND_SCORCH else RenderLook.TILE_CUT_LEAST   # (a burn has thousands of points: past the frame's time, one a frame)
 		if clock_us() - t0 > budget_us and n >= RenderLook.TILE_CUT_LEAST and not cut_all:
 			break
 	cut_all = false
@@ -1655,10 +1656,11 @@ func _stand_cut(o: int) -> void:
 	if _stand_ask.is_empty():
 		return
 	var st: PackedFloat64Array = _S.store
-	var a0 := Vector3(st[o + 1], st[o + 2], st[o + 3])
-	var run := Vector3(st[o + 4] - st[o + 1], st[o + 5] - st[o + 2], st[o + 6] - st[o + 3])
+	var ends: Array = _groove_of(st, o)
+	var a0: Vector3 = ends[0]
+	var run := Vector3.ZERO if int(st[o]) == WorldStore.KIND_SCORCH else Vector3(st[o + 4] - st[o + 1], st[o + 5] - st[o + 2], st[o + 6] - st[o + 3])
 	var per: float = 1.0 / run.length_squared() if run.length_squared() > 1.0e-24 else 0.0
-	var wide: float = (R / float(st[o + 8])) * (R / float(st[o + 8]))
+	var wide: float = (R / float(ends[2])) * (R / float(ends[2]))
 	for key in _stand_ask:
 		var on: Array = _stand_by[key]
 		spend(on.size())
@@ -1674,7 +1676,7 @@ func _stand_cut(o: int) -> void:
 			_stood.append([o / WorldStore.STRIDE, e, int(e[1]), t])
 			if _stood.size() > RenderLook.TILE_STOOD_MOST:
 				_stood.pop_front()
-			if -float(st[o + 7]) * u * u < STAND_LEFT:
+			if -float(ends[3]) * u * u < STAND_LEFT:
 				t.basis = t.basis.scaled(Vector3.ZERO)
 				mm.set_instance_transform(int(e[1]), t)
 				e[1] = -1   # (_crater_slice drops it)
@@ -1692,19 +1694,28 @@ func _cut_tiles(k: int, touched: Dictionary) -> void:
 		over.append([Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3]), (R / float(_S.store[o + 4])) * (R / float(_S.store[o + 4]))])
 	var wet: bool = false   # it holds water: how deep is read once it's cut, in a tile that was dry too
 	if WorldFill.floodOn():
-		var o: int = k * WorldStore.STRIDE
-		var m: Vector3 = Vector3(_S.store[o + 1] + _S.store[o + 4], _S.store[o + 2] + _S.store[o + 5], _S.store[o + 3] + _S.store[o + 6]).normalized()
+		var ends: Array = _groove_of(_S.store, k * WorldStore.STRIDE)
+		var m: Vector3 = ((ends[0] as Vector3) + (ends[1] as Vector3)).normalized()
 		wet = WorldStore.waterLevelAt(_S, m.x, m.y, m.z) > WorldStore.DRY * 0.5
 	for e in _groove_tiles(_S.store, k * WorldStore.STRIDE):
 		_cut_tile(e[0], k * WorldStore.STRIDE, e[1], touched, over, wet)
 
 
+## The groove at place o of a store: [from, to, half its width, how deep]. A beam's burn is a round one: it has one place, and other numbers where a trench has its second.
+func _groove_of(st: PackedFloat64Array, o: int) -> Array:
+	var a0 := Vector3(st[o + 1], st[o + 2], st[o + 3])
+	if int(st[o]) == WorldStore.KIND_SCORCH:
+		return [a0, a0, float(st[o + 4]), float(st[o + 5])]
+	return [a0, Vector3(st[o + 4], st[o + 5], st[o + 6]), float(st[o + 8]), float(st[o + 7])]
+
+
 ## The tiles the groove at place o of a store reaches, those fine enough to hold one, each with the rect of its points: [[key, rect]].
 func _groove_tiles(st: PackedFloat64Array, o: int) -> Array:
-	var a0 := Vector3(st[o + 1], st[o + 2], st[o + 3]).normalized()
-	var b0 := Vector3(st[o + 4], st[o + 5], st[o + 6]).normalized()
-	_off_late.append([_frame] + _off_span([a0, b0], float(st[o + 8])))
-	return _tiles_round(a0, b0, float(st[o + 8]))
+	var e: Array = _groove_of(st, o)
+	var a0: Vector3 = (e[0] as Vector3).normalized()
+	var b0: Vector3 = (e[1] as Vector3).normalized()
+	_off_late.append([_frame] + _off_span([a0, b0], float(e[2])))
+	return _tiles_round(a0, b0, float(e[2]))
 
 
 ## ... those within `reach` of the run from a0 to b0.
@@ -1748,15 +1759,17 @@ func _close(was: PackedFloat64Array, gone: Array, n0: int) -> void:
 	var mid := Vector3.ZERO
 	for k in gone:
 		var o: int = int(k) * WorldStore.STRIDE
-		mid += Vector3(was[o + 1] + was[o + 4], was[o + 2] + was[o + 5], was[o + 3] + was[o + 6])
+		var ends: Array = _groove_of(was, o)
+		mid += (ends[0] as Vector3) + (ends[1] as Vector3)
 		for e in _groove_tiles(was, o):
 			rects[e[0]] = _union(rects[e[0]], e[1]) if rects.has(e[0]) else e[1]
 	mid = mid.normalized()
 	var wide: float = 0.0
 	for k in gone:
 		var o: int = int(k) * WorldStore.STRIDE
-		for q in [1, 4]:
-			wide = maxf(wide, (Vector3(was[o + q], was[o + q + 1], was[o + q + 2]) - mid).length() * R + float(was[o + 8]))
+		var ends: Array = _groove_of(was, o)
+		for q in range(2):
+			wide = maxf(wide, ((ends[q] as Vector3) - mid).length() * R + float(ends[2]))
 	if not short_close:
 		for key in rects:   # every point of a tile's rect is cleared below, and a slanting groove's rect has corners well past the groove: an older mark that reaches a corner alone is cut in again too
 			wide = maxf(wide, _rect_far(key, rects[key], mid))
@@ -1997,14 +2010,15 @@ func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over
 			touched[key] = _union(touched[key], rc) if touched.has(key) else rc
 			if wet or not (_wets[slot] as PackedFloat32Array).is_empty():   # a tile with water: how deep it stands over the groove is read with the rest of the marks
 				var st: PackedFloat64Array = _S.store
-				var p: Vector3 = Vector3(st[o + 1], st[o + 2], st[o + 3]) * R
-				var along: Vector3 = Vector3(st[o + 4], st[o + 5], st[o + 6]) * R - p
-				var by: Array = [[rc, [p, along, along.length_squared(), (float(st[o + 8]) * reach_scale + MARK_PAD) * (float(st[o + 8]) * reach_scale + MARK_PAD)]]]
+				var ends: Array = _groove_of(st, o)
+				var p: Vector3 = (ends[0] as Vector3) * R
+				var along: Vector3 = (ends[1] as Vector3) * R - p
+				var by: Array = [[rc, [p, along, along.length_squared(), (float(ends[2]) * reach_scale + MARK_PAD) * (float(ends[2]) * reach_scale + MARK_PAD)]]]
 				if together:
 					_next.append([key, rc, by])
 				else:
 					_ask_rebake(key, rc, -1, by)
-	elif rc[0] < TEX - 2 and rc[2] > 1 and rc[1] < TEX - 2 and rc[3] > 1:   # (only where it reaches the tile's own ground, not the row past its edge alone)
+	elif int(_S.store[o]) != WorldStore.KIND_SCORCH and rc[0] < TEX - 2 and rc[2] > 1 and rc[1] < TEX - 2 and rc[3] > 1:   # (only where it reaches the tile's own ground, not the row past its edge alone)
 		var t1: int = clock_us()
 		if not _looked_at(key):
 			_dug[key] = true
@@ -2044,11 +2058,13 @@ func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: 
 	var i: float = float((k >> 6) & 511)
 	var j: float = float((k >> 15) & 511)
 	var st: PackedFloat64Array = _S.store
+	var burn: bool = int(st[o]) == WorldStore.KIND_SCORCH
 	var a0 := Vector3(st[o + 1], st[o + 2], st[o + 3])
-	var run := Vector3(st[o + 4] - st[o + 1], st[o + 5] - st[o + 2], st[o + 6] - st[o + 3])
+	var run: Vector3 = Vector3.ZERO if burn else Vector3(st[o + 4] - st[o + 1], st[o + 5] - st[o + 2], st[o + 6] - st[o + 3])
 	var per: float = 1.0 / run.length_squared() if run.length_squared() > 1.0e-24 else 0.0
-	var wide: float = (R / float(st[o + 8])) * (R / float(st[o + 8]))
-	var deep: float = -float(st[o + 7])
+	var half: float = float(st[o + 4 if burn else o + 8])
+	var wide: float = (R / half) * (R / half)
+	var deep: float = -float(st[o + 5 if burn else o + 7])
 	var any: bool = false
 	var kept: bool = not keep.is_empty()
 	var at := PackedInt32Array()
@@ -3337,6 +3353,8 @@ static func _less_dug(c: PackedByteArray, q: int, up: float) -> void:
 
 ## Is the record at place o one that's cut straight into the tiles?
 func _cuts_in(store: PackedFloat64Array, o: int) -> bool:
+	if int(store[o]) == WorldStore.KIND_SCORCH:   # a beam's burn: in the tiles it's a round groove and nothing else. Left to a set of tiles, its ground came 7 to 34 frames after the match's
+		return burn_now and together and not old_cut and WorldTrench.cutsFromFloor()
 	return (int(store[o]) == WorldStore.KIND_TRENCH or int(store[o]) == WorldStore.KIND_SCAR) and not old_cut and WorldTrench.cutsFromFloor() and store[o + WorldStore.O_LIP] <= 0.0
 
 

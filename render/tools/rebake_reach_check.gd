@@ -730,24 +730,49 @@ func _run() -> void:
 		WorldStore.addScorch(S, _arr(q4), 7.0, 20.0, 1.0, S.T, 0)
 		_settle()
 		var tb4: int = _table()
-		_ok(fd.rebakes > r4 and fd.version == v4, "a mark between nodes: %d re-bakes, no tile stored again (%d)" % [fd.rebakes - r4, fd.version - v4])
+		# (a burn cut in at once, data/render/still-ground.json burns with World's trenches on, needs no re-bake at all: 2026-12-28)
+		var at_once: bool = RenderTileField.burn_now and WorldTrench.cutsFromFloor()
+		_ok((fd.rebakes == r4 if at_once else fd.rebakes > r4) and fd.version == v4, "a mark between nodes, burns %s: %d re-bakes, no tile stored again (%d)" % ["cut in at once, so none are asked for" if at_once else "read with the tiles", fd.rebakes - r4, fd.version - v4])
 		_ok(fd._off[at % RenderTileField.OFF_N * 2 + 1] != g4 and tb4 == 0, "... and the table has it: the ground stood on there moved %.2f units (%d columns wrong)" % [fd._off[at % RenderTileField.OFF_N * 2 + 1] - g4, tb4])
 		# ... and what a pane wanted while such a re-bake took the frame is asked for again, the camera still and no tile stored to bring it back
 		var k4: int = RenderTileField.key_at(tg._pv, 4)
 		var lay: int = fd.layer_of(k4)
-		fd._layer.erase(k4)
-		fd._keys[lay] = -1
-		tg._walk_v = -1
 		RenderTileField.steady_slice = 1
 		RenderTileField.steady_room = false
 		q4 = fd.dir_at(float(spots[1]) * SimConst.COL, 0.0, S.frame)
+		var now4: bool = RenderTileField.burn_now
+		RenderTileField.burn_now = false   # (this row needs a re-bake under way, and a burn left to the tiles is the mark that asks for one)
 		WorldStore.addScorch(S, _arr(q4), 7.0, 20.0, 1.0, S.T, 0)
-		_frame()
-		var put_off: bool = lay >= 0 and fd._job_part and not fd.has(k4)
+		var went: int = 0       # frames since the mark
+		var began: int = -1     # ... when its re-bake was under way
+		while began < 0 and went < 600:
+			_frame()
+			went += 1
+			if fd._job_key >= 0 and fd._job_part:
+				began = went
+		var stage: bool = lay >= 0 and began >= 0 and fd.layer_of(k4) == lay and fd._job_key != k4
+		var asked: int = -1
+		var put_off: bool = false
+		if stage:   # only now is the tile gone, and the pane wants it in a frame the re-bake has
+			fd._layer.erase(k4)
+			fd._keys[lay] = -1
+			tg._walk_v = -1
+			_frame()
+			went += 1
+			asked = went
+			put_off = not fd.has(k4) and fd._job_key != k4 and int(fd._held.get("k", -1)) != k4
+		_ok(put_off, "a tile wanted while a re-bake runs is put off, burns waiting: %s" % (("the re-bake began at frame %d after the mark, the tile was asked for at frame %d and %s" % [began, asked, "not begun" if put_off else ("was there at once" if fd.has(k4) else "was begun at once")]) if stage else ("no stage: " + ("the tile under the camera isn't stored" if lay < 0 else ("no re-bake in %d frames" % went if began < 0 else "the re-bake is that tile's own, or took its place")))))
 		RenderTileField.steady_slice = RenderLook.TILE_FILL_STEADY_US
 		RenderTileField.steady_room = true
+		var came: int = went if stage and fd.has(k4) else -1
+		while stage and came < 0 and went < 3000:
+			_frame()
+			went += 1
+			if fd.has(k4):
+				came = went
+		_ok(put_off and came >= 0, "... and it still comes, the camera still: %s" % ("no stage" if not put_off else ("at frame %d, %d frames after it was asked for" % [came, came - asked] if came >= 0 else "not by frame %d, %d frames after it was asked for" % [went, went - asked])))
 		_settle()
-		_ok(put_off and fd.has(k4), "... and a tile wanted while one ran still comes, the camera still")
+		RenderTileField.burn_now = now4
 	else:
 		_ok(false, "two places between nodes were found")
 	# 5. a place along the line where no tile finer than the planet's coarsest is stored (and none is let come): no re-bake brings a mark's columns

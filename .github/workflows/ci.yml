@@ -1729,9 +1729,24 @@ jobs:
       - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
+      - name: "... and with beams' burns cut in at once as well (rebake_reach_check --burnsnow)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd -- --burnsnow'
       - name: "A new tile of ground takes the points it shares with the finished tiles beside it from them, the same to the byte as worked out (tile_beside_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/tile_beside_check.gd'
+      - name: "A beam's burn is in the ground the frame it comes, in one step, with trenches on (burn_ground_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/burn_ground_check.gd'
+      - name: "... negative control (burns wait for a set of tiles, as until 2026-12-28: must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/burn-waits.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/burn_ground_check.gd -- --burnwaits > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 1\. a burn' "$out"
+          grep -qE '^ *FAIL 4\. taken back' "$out"
       - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd'
