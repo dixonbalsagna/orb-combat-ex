@@ -1,0 +1,206 @@
+World, 28 December (EP): the tile job hands its ground to the store's flatten. On perf/joined-next 3ebd2b6dd. Lines in render/core/tile_field.gd are Rendering's, by the EP's grant: Rendering reads them before landing.
+NOT PARSED, NOT RUN. CI: tile_ground_check (seconds not measured yet).
+
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 2199137..93b6717 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -1237,6 +1237,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 	var wet: float = 0.0
+ 	if _job_recs:
+ 		h = WorldField.applyRecords(_S, dp[0], dp[1], dp[2], h)
++	var under: float = h   # the ground the marks' flatten reads at this point (WorldStore.givenG)
+ 	var place_w: float = 0.0
+ 	var pc: int = 0
+ 	var px: float = 0.0
+@@ -1261,7 +1262,9 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 	if _job_marks:
+ 		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
+ 		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
++		WorldStore.givenG = under if nC > nN else NAN   # finer than World's lattice; a lattice node's own height isn't shown to be the same bits
+ 		var pp: PackedFloat64Array = _parts(dp[0], dp[1], dp[2])
++		WorldStore.givenG = NAN
+ 		var cut: bool = ((_job_key >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL   # a coarser tile's points can't carry a groove: one of them in it is a pit, not a trench
+ 		var mk: float = WorldStore.combine(pp[0], pp[1] if cut else 0.0, pp[2] if cut else 0.0, pp[4]) - pp[3]
+ 		h += mk
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index cb679b0..14a5545 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -575,6 +575,19 @@ class Cull:
+ 	var r2 := PackedFloat64Array()
+ 
+ 
++## The ground under the point being asked, handed in by a caller that has just worked it out (the tile job), so the flatten doesn't read it a second time (28 December: two thirds of a dug
++## tile's marks). NAN: read it, as the match always does. A record's own centre is never taken from this (_centreGround reads it).
++static var givenG: float = NAN
++static var noGiven: bool = false      # tests only: the handed ground is not taken
++static var givenOff: float = 0.0      # tests only: added to it
++
++
++static func _here(S, qx: float, qy: float, qz: float) -> float:
++	if not noGiven and not is_nan(givenG):
++		return givenG + givenOff
++	return _fieldH(S, qx, qy, qz)
++
++
+ static var noCull: bool = false      # tests only: a scan reads every record of its box, as before
+ static var cullShort: bool = false   # tests only: a cull loses its last record (store_batch_check --negative-control)
+ 
+@@ -754,7 +767,7 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 			fellBack = fellBack or peek   # marksLessCarried: a groove's cut depends on whether the marks are above or below the ground, which the lift decides; marks past a limit are cut by it, and by how much depends on the lift too
+ 			if cutOnly:   # (the ground here and at the centres is read only where the lift is used: a peek that leaves it out reads neither)
+ 				var cut: float = 0.0     # the deepest cut to a centre's level that any crater here asks for; never a raise
+-				var here: float = _fieldH(S, qx, qy, qz)
++				var here: float = _here(S, qx, qy, qz)
+ 				for i in range(0, fks.size(), 2):
+ 					var wc: float = fks[i + 1]
+ 					var one: float = wc * minf(0.0, _centreGround(S, ent, int(fks[i])) - here)
+@@ -772,7 +785,7 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 						var wg: float = fks[i + 1]
+ 						gsum += wg * _centreGround(S, ent, int(fks[i]))
+ 					floorG = gsum / wsum
+-				lift = fw * (floorG - _fieldH(S, qx, qy, qz))
++				lift = fw * (floorG - _here(S, qx, qy, qz))
+ 				if held:
+ 					var most: float = 0.0
+ 					for i in range(0, fks.size(), 2):
+diff --git a/sim/world/tools/tile_ground_check.gd b/sim/world/tools/tile_ground_check.gd
+new file mode 100644
+index 0000000..60e7e1d
+--- /dev/null
++++ b/sim/world/tools/tile_ground_check.gd
+@@ -0,0 +1,120 @@
++extends SceneTree
++## A tile made with its own ground handed to the store's flatten (WorldStore.givenG) is the same, byte for byte, as one made reading it again. Whole tiles, the finest and two levels coarser,
++## on planets 7 and 4 (big, changed): at an arena, in towns, at the sea and elsewhere; untouched, then with 10 and 30 craters a place; holes filling with water; deeper holes.
++## Controls: a wrong ground and a missing record must show.
++##   godot --headless --path . --script res://sim/world/tools/tile_ground_check.gd
++
++var S: SimState
++var fd
++var fails: int = 0
++
++
++func _ok(c: bool, what: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", what])
++	fails += 0 if c else 1
++
++
++func _make(k: Array, given: bool) -> Array:
++	WorldStore.noGiven = not given
++	fd._start(k[0])
++	while fd._fill_job(fd.clock_us(), 1000000000) == false:
++		pass
++	WorldStore.noGiven = false
++	var out: Array = []
++	for p in fd.get_property_list():
++		var n: String = p.name
++		if n.begins_with("_job_") and typeof(fd.get(n)) >= TYPE_PACKED_BYTE_ARRAY:
++			out.append(n)
++			out.append(fd.get(n).duplicate())
++	return out
++
++
++func _field_ready() -> void:
++	fd.begin(S)
++	while not fd.boot(100000):
++		pass
++
++
++func _key(dir: Vector3, L: int) -> Array:
++	return [RenderTileField.key_at(dir, L)]
++
++
++func _init() -> void:
++	var t_all: int = Time.get_ticks_msec()
++	for planet in [7, 4]:
++		WorldFill.setFlood(true)
++		WorldDeep.setOn(true)
++		WorldRanges.setOn(true)
++		WorldCraters.setCutOnly(true)
++		WorldCraters.setFlattenHeld(true)
++		S = SimCore.createSim()
++		SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"horde": false, "planet": planet, "touch": 1, "planetGen": 3, "planetSize": "big", "intro": false})
++		fd = RenderTileField.new()
++		_field_ready()
++		var span: float = float(SimConst.NC) * SimConst.COL
++		var spots: Array = [S.fighters[0].x, S.buildings[0].x, S.buildings[S.buildings.size() / 2].x, span * 0.3]
++		for i in range(SimConst.NC):
++			if absf(WorldTerrain.groundY(S, float(i) * SimConst.COL) - WorldWater.SEA_LEVEL) < 40.0:
++				spots.append(float(i) * SimConst.COL)
++				break
++		var keys: Array = []
++		for x0 in spots:
++			for off in [0.0, 500.0]:
++				SimField.pointAt(S, SimWrap.wrap(x0 + off))
++				var dir: Vector3 = Vector3(SimField.ox, SimField.oy, SimField.oz).normalized()
++				for L in [RenderTileField.LEVELS - 1, RenderTileField.LEVELS - 2, RenderTileField.LEVELS - 3]:
++					var k: Array = _key(dir, L)
++					if not keys.has(k):
++						keys.append(k)
++		var before: Array = []
++		for state in [0, 10, 30]:
++			WorldCraters.deepOverride = 1 if state == 30 else -1   # the last twenty of each place with deeper holes on
++			if state > 0:
++				for x0 in spots:
++					for c in range(state - (10 if state == 30 else 0)):
++						WorldCrater.dig(S, SimWrap.wrap(x0 + float(c % 10 - 5) * 160.0), 30.0, S.fighters[0], "impact", 0.0, 1.0, false)
++				for turn in range(400):
++					fd.fill(100000)
++			var name: String = "planet %d, %d craters a place" % [planet, state]
++			var differ: Array = []
++			var wrong: int = 0
++			var changed: int = 0
++			var now: Array = []
++			for n in range(keys.size()):
++				var slow: Array = _make(keys[n], false)
++				var fast: Array = _make(keys[n], true)
++				now.append(fast)
++				for i in range(0, slow.size(), 2):
++					if slow[i + 1] != fast[i + 1] and not differ.has(slow[i]):
++						differ.append(slow[i])
++				WorldStore.givenOff = 500.0
++				wrong += 1 if _make(keys[n], true) != fast else 0
++				WorldStore.givenOff = 0.0
++				changed += 1 if not before.is_empty() and before[n] != fast else 0
++			_ok(differ.is_empty() and not now[0].is_empty(), "%s: %d tiles, %d arrays each, the same bytes both ways %s" % [name, keys.size(), now[0].size() / 2, differ])
++			if state > 0:
++				_ok(changed > 0, "%s: the craters reach the tiles (%d of %d changed)" % [name, changed, keys.size()])
++				_ok(wrong > 0, "%s: control: a ground 500 wrong shows (%d of %d)" % [name, wrong, keys.size()])
++				var had: int = S.storeN
++				var seen: int = 0
++				for drop in range(1, 21):
++					S.storeN = had - drop
++					for n in range(keys.size()):
++						seen += 1 if _make(keys[n], true) != now[n] else 0
++					S.storeN = had
++					if seen > 0:
++						break
++				_ok(seen > 0, "%s: control: a missing record shows" % name)
++			before = now
++		WorldCraters.deepOverride = -1
++		var wet: int = 0
++		for x0 in spots:
++			for c in range(10):
++				SimField.pointAt(S, SimWrap.wrap(x0 + float(c % 10 - 5) * 160.0))
++				wet += 1 if WorldStore.waterLevelAt(S, SimField.ox, SimField.oy, SimField.oz) > WorldStore.DRY * 0.5 else 0
++		_ok(wet > 0, "planet %d: some of the holes hold water (%d crater middles)" % [planet, wet])
++		SimCore.dispose(S)
++	print("TILE GROUND: %d check(s) failed, %.0f s" % [fails, float(Time.get_ticks_msec() - t_all) / 1000.0])
++	quit(1 if fails > 0 else 0)
++
++
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 7453be4..593dd7a 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -3,7 +3,7 @@
+   "run": [
+     "burial_check", "floor_check", "juggle_reach_check", "sized_trench_check", "slide_walls_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
+     "floor_rise_check",
+-    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "bones_check", "deep_holes_check", "trench_check", "brunt_check", "places_check", "starts_check", "starts_baked_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
++    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "bones_check", "deep_holes_check", "trench_check", "brunt_check", "places_check", "tile_ground_check", "starts_check", "starts_baked_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
+     "lake_places_check", "lake_shore_check", "major_rivers_check", "glacier_check", "river_starts_check",
+     "power_world_check",
+     "memory_model_check",
