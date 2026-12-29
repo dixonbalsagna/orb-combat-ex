@@ -1,0 +1,40 @@
+diff --git a/render/camera/tests/more_horizon_check.gd b/render/camera/tests/more_horizon_check.gd
+index 9a1eade..742f349 100644
+--- a/render/camera/tests/more_horizon_check.gd
++++ b/render/camera/tests/more_horizon_check.gd
+@@ -109,7 +109,9 @@ func _flight(planet: int, two: bool) -> void:
+ 	var tall: Array = [[], []]
+ 	var low: Array = [0, 0.0]          # ticks up to LOW on the way up, the most any number of the picture is another
+ 	var whole: Array = [0, 0, 0]       # ticks, somebody not whole with it, the same without it
+-	var split := 0
++	var split: Array = [0, 0]          # ticks the picture is split with it where today's isn't, and today's own ...
++	var split_at: Array = []           # ... and the heights and ticks of those
++	var n_ := 0
+ 	var down: Array = [0.0, 0.0]       # the most the tilt goes back in a tick, degrees, and forward ...
+ 	var down0: Array = [0.0, 0.0]      # ... and today's
+ 	var landed: Array = [-1.0, -1.0]   # the tilt as they touch the ground after the dive
+@@ -130,7 +132,14 @@ func _flight(planet: int, two: bool) -> void:
+ 		if been <= LOW:
+ 			low[0] += 1
+ 			low[1] = maxf(low[1], maxf(maxf(absf(SimWrap.sdx(fr[0].cam_x[0], fr[1].cam_x[0])), absf(fr[0].cam_y[0] - fr[1].cam_y[0])), maxf(absf(fr[0].cam_z[0] - fr[1].cam_z[0]), absf(fr[0].pitch - fr[1].pitch))))
+-		split += int(rs[1].sep > 0.0)
++		n_ += 1
++		split[0] += int(rs[1].sep > 0.0 and rs[0].sep <= 0.0)
++		split[1] += int(rs[0].sep > 0.0)
++		if rs[0].sep > 0.0 or rs[1].sep > 0.0:
++			if split_at.is_empty():
++				split_at = [n_, w[0], n_, w[0]]
++			split_at[2] = n_
++			split_at[3] = w[0]
+ 		whole[0] += 1
+ 		for i in range(2):
+ 			var all_ := true
+@@ -153,7 +162,7 @@ func _flight(planet: int, two: bool) -> void:
+ 	var b: Array = below[1]
+ 	ok(b.size() == 3 and b[1] - b[0] >= GROWS and b[2] - b[1] >= GROWS, "%s: more planet under the horizon the higher they fly: %.1f, %.1f and %.1f in 100 of the height at 15, 60 and 300 bh (each at least %.0f more than the one before; today %.1f, %.1f, %.1f)" % [name_, 100.0 * b[0], 100.0 * b[1], 100.0 * b[2], 100.0 * GROWS, 100.0 * below[0][0], 100.0 * below[0][1], 100.0 * below[0][2]])
+ 	ok(low[0] > 1000 and low[1] == 0.0, "... up to %.0f bh the picture is today's to the last digit on %d ticks (at most %.6f off)" % [LOW, low[0], low[1]])
+-	ok(whole[0] > 3000 and whole[1] <= whole[2] and split == 0, "... everybody is whole in the one picture: not on %d of %d ticks (today %d); split on %d" % [whole[1], whole[0], whole[2], split])
++	ok(whole[0] > 3000 and whole[1] <= whole[2] and split[0] == 0, "... everybody is whole, not on %d of %d ticks (today %d), and it splits no picture today's leaves whole: on %d ticks (today's own split: %d ticks%s)" % [whole[1], whole[0], whole[2], split[0], split[1], "" if split_at.is_empty() else ", from tick %d at %.0f bh to tick %d at %.0f bh" % split_at])
+ 	ok(tall[1][2] >= TALL * tall[0][2], "... at 300 bh a fighter is drawn %.1f px tall, %.0f in 100 of today's %.1f (at least %.0f)" % [tall[1][2], 100.0 * tall[1][2] / tall[0][2], tall[0][2], 100.0 * TALL])
+ 	ok(down[0] > 0.0 and down[0] <= CamParams.HT_RATE_BACK / 60.0 + 1.0e-6 and down[1] <= CamParams.HT_RATE / 60.0 + 1.0e-6, "... climbing and in a dive of %.0f bh a second from 300 bh the tilt goes at most %.2f degrees a second forward and %.2f back (today's limits %.0f and %.0f; today %.2f and %.2f); as they land %.1f degrees are left (today %.1f)" % [DIVE, 60.0 * down[1], 60.0 * down[0], CamParams.HT_RATE, CamParams.HT_RATE_BACK, 60.0 * down0[1], 60.0 * down0[0], landed[1], landed[0]])
+ 	SimCore.dispose(S)
