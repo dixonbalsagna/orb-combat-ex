@@ -1,0 +1,154 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 8bad302..5d69aa6 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -133,6 +133,7 @@ var more_horizon: bool = CamPlaces.piece("moreHorizon")   # more-horizon (CamPar
+ var mh_near: float = CamParams.MH_NEAR   # ... (a check asks for 1: as it was until 29 December)
+ var mh_wide: bool = true   # ... (a check asks for false: pile-wider's size floor as it was until then)
+ var mh_own: bool = true                      # ... and it keeps up with a player's own climb (CamParams.MH_OWN_*; a check asks for false: as it was until then)
++var _mh_here: int = 0                        # ... the players in the match, each once
+ var _mh_goal: float = 0.0                    # ... the tilt that climb needs, degrees
+ var ht_horizon: float = CamParams.HT_HORIZON   # ... Orb's dials (render/core/dev_dials.gd): where the horizon is held ...
+ var ht_cap: float = CamParams.HT_CAP           # ... and the most it tips, degrees (0: off)
+@@ -4549,7 +4550,7 @@ func _ht_tick(S: SimState) -> void:
+ 			if f == null or f.out:
+ 				continue
+ 			me = f
+-			here += 1
++			here += int(not (_horde and k < _F_out.size() and bool(_F_out[k])))   # (alone in a Pile-On the empty seat holds the player once more)
+ 			if float(f.y) < lo:
+ 				lo = float(f.y)
+ 				fall = minf(float(f.vy), 0.0)
+@@ -4557,6 +4558,7 @@ func _ht_tick(S: SimState) -> void:
+ 			want = _ht_want(eye + fall * CamParams.HT_LEAD, z)
+ 			if more_horizon and mh_own and here == 1:
+ 				own = _mh_climb(S, me, eye, fall, z)
++		_mh_here = here
+ 	_mh_goal = own
+ 	_ht_goal += (want - _ht_goal) * (1.0 - exp(-DT / (CamParams.HT_TAU if want > _ht_goal else CamParams.HT_TAU_BACK)))
+ 	var err: float = maxf(_ht_goal, _mh_goal) - ht
+@@ -4773,11 +4775,28 @@ func _mh_climb(S: SimState, me, eye: float, fall: float, z: float) -> float:
+ 
+ ## more-horizon: do they fly up by their own hand: free, the stick held up, and rising; not in an exchange, a lunge or a hold, not sent or stunned, not in the chase after a launch.
+ func _mh_flies(S: SimState, f) -> bool:
+-	if f.state != "free" or f.rush != null or f.pr != null or f.stunTicks > 0 or float(f.heldMy) < 0.3 or float(f.vy) <= 0.0:
+-		return false
++	return _mh_stops(S, f) == ""
++
++
++## ... and if they don't, why: a film and a check say it.
++func _mh_stops(S: SimState, f) -> String:
++	if f.state != "free":
++		return "not free"
++	if f.rush != null:
++		return "in a lunge"
++	if f.pr != null:
++		return "in a hold"
++	if f.stunTicks > 0:
++		return "stunned"
++	if float(f.heldMy) < 0.3:
++		return "the stick isn't up"
++	if float(f.vy) <= 0.0:
++		return "not rising"
+ 	if S.ex != null and (S.ex.A == f or S.ex.D == f):
+-		return false
+-	return f.hd == null or DirHorde._tg(f, DirHorde.T_HR) == 0
++		return "in an exchange"
++	if f.hd != null and DirHorde._tg(f, DirHorde.T_HR) != 0:
++		return "in a chase"
++	return ""
+ 
+ 
+ ## The height tilt for a level eye e units over the ground at zoom z: the least tilt that holds the horizon at ht_horizon of the height (0 when it is
+diff --git a/render/camera/tests/more_horizon_check.gd b/render/camera/tests/more_horizon_check.gd
+index 8b19c19..9f969b7 100644
+--- a/render/camera/tests/more_horizon_check.gd
++++ b/render/camera/tests/more_horizon_check.gd
+@@ -45,6 +45,7 @@ func _init() -> void:
+ 		for two in [false, true]:
+ 			_flight(int(p), two)
+ 		_own(int(p))
++		_hands(int(p))
+ 	print("more_horizon_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
+ 	quit(1 if failed > 0 else 0)
+ 
+@@ -101,7 +102,7 @@ func _way() -> Array:
+ ## A player's own flight, flat out, and the same ways thrown: three cameras side by side: with it, as more-horizon-4 had it, today's.
+ func _own(planet: int) -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 900 + planet, {"p1": false, "p2": false}, {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"})
++	SimCore.newMatch(S, 900 + planet, {"p1": false, "p2": true}, {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"})
+ 	for _t in range(240):
+ 		SimCore.step(S, [null, null])
+ 		S.out.fx.clear()
+@@ -168,6 +169,70 @@ func _hop(h: float, wait: int) -> Array:
+ 	return out
+ 
+ 
++## The same climb and a hop to 37 bh by a pad: its stick and its trigger through the game's own input into the match, nobody's place written. (The rows above write
++## the height and the stick themselves, and so passed over what a match has otherwise: alone in a Pile-On the camera's list holds the player twice.)
++func _hands(planet: int) -> void:
++	var hub := SimInputHub.new()
++	hub.set_humans(true, false)
++	hub.pad_button(7, "south", true)
++	hub.pad_button(7, "south", false)
++	hub.take_joins()
++	hub.set_humans(true, false)
++	var su: Dictionary = hub.setup()
++	su.merge({"horde": true, "intro": false, "aiLevel": "medium", "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"}, true)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 900 + planet, {"p1": false, "p2": true}, su)
++	var r: SplitRig = _rig(S, not today)
++	r.mh_own = not slow
++	var A = S.fighters[0]
++	var stops: Dictionary = {}   # why it wasn't their own flight up, on the ticks of the climb from 15 bh
++	var here: Dictionary = {}
++	var climb: Array = [0, 0, 0, INF, 0.0]   # ticks from 15 bh to the top, under KEEP in a row, the longest such run, the least share, the most degrees a second forward
++	var hop: Array = [0.0, 0.0, 0.0]         # the most tilt, the most height, the tilt it began with
++	var phase: int = 0   # 0 waits, 1 up, 2 at the top, 3 down, 4 waits, 5 up to 37, 6 down, 7 done
++	var since: int = 0
++	var was: float = float(r.ht)
++	for t in range(4000):
++		if phase == 7 or S.horde.over != 0:
++			break
++		A.hp = A.maxhp
++		var up: float = (float(A.y) - maxf(WorldTerrain.groundY(S, A.x), WorldWater.SEA_LEVEL)) / BH
++		var next: bool = [t >= 90, up >= 300.0, t - since >= 60, up <= 0.1, t - since >= 180 and A.state == "free", up >= 37.0, up <= 0.1][phase]
++		if next:
++			phase += 1
++			since = t
++			if phase == 5:
++				hop[2] = float(r.ht)
++		var way: float = [0.0, 1.0, 0.0, -1.0, 0.0, 1.0, -1.0, 0.0][phase]
++		hub.pad_stick(7, 0.0, way)   # (up is +1)
++		hub.pad_trigger(7, "lt", 1.0 if way != 0.0 else 0.0)
++		SimCore.step(S, [hub.intent(0), null])
++		hub.consumed()
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		r.step(S, VW, VH, ev)
++		if (phase == 1 or phase == 2) and up >= 15.0:
++			var b: float = maxf(1.0 - PC._tilt_horizon(S, r.current()), 0.0)
++			climb[0] += 1
++			climb[1] = climb[1] + 1 if b < KEEP else 0
++			climb[2] = maxi(climb[2], climb[1])
++			climb[3] = minf(climb[3], b)
++			climb[4] = maxf(climb[4], (float(r.ht) - was) * 60.0)
++			if phase == 1:
++				var why: String = r._mh_stops(S, A)
++				stops[why if why != "" else "their own flight"] = int(stops.get(why if why != "" else "their own flight", 0)) + 1
++				here[r._mh_here] = int(here.get(r._mh_here, 0)) + 1
++		elif phase == 5 or phase == 6:
++			hop[0] = maxf(hop[0], float(r.ht))
++			hop[1] = maxf(hop[1], up)
++		was = float(r.ht)
++	print("BY PAD planet %d big: the climb's ticks by what the camera took them for: %s; players it counts: %s; reached part %d of 7" % [planet, str(stops), str(here), phase])
++	ok(climb[0] > 300 and climb[2] <= GAP and climb[4] <= OWN_RATE + 0.001, "planet %d big, flown by a pad from 15 to 300 bh: at most %d ticks in a row with under %.0f in 100 of the picture under the horizon (at most %d), the least %.1f in 100, read on %d ticks; the tilt goes %.2f degrees a second at most (at most %.0f)" % [planet, climb[2], 100.0 * KEEP, GAP, 100.0 * climb[3], climb[0], climb[4], OWN_RATE])
++	ok(phase == 7 and hop[1] >= 37.0 and hop[0] <= HOP, "... and a hop by the pad to %.1f bh tips it %.2f degrees at most (at most %.0f; %.2f as it began)" % [hop[1], hop[0], HOP, hop[2]])
++	SimCore.dispose(S)
++
++
+ ## [ticks read from 15 bh up to the way down, the longest run under KEEP, the least share, degrees a second forward, back, the most tilt, that run as more-horizon-4, today's,
+ ##  ticks the player is cut, the least width against today's, times it goes forward, the tilt left, the most tilt as more-horizon-4, the most any number is off more-horizon-4's]
+ func _fly(S: SimState, A, x0: float, g0: float, rs: Array, way: Array, own: bool, peaks: Array = [], n: int = 0) -> Array:
