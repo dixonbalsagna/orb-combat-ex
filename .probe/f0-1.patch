@@ -1,0 +1,91 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 674874c..0facf81 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -685,6 +685,7 @@ const SLD_STAY: int = 36               # ... it stays this many ticks after the
+ const SLD_BACK: int = 120
+ const SLD_LET: int = 36               # ... over this many when the player goes for somebody else: it begins on that tick
+ const SLD_FOE: float = 9.5             # ... the room an enemy about to hit a player needs is given at this rate a second (critically damped: nine tenths of it in 25 ticks) ...
++const SLD_GIVES: float = 0.08           # ... when a player leaps, the picture gives the slide's room back this many widths a tick at most, as far as they stay whole
+ const SLD_SEEN: float = 20.0           # ... an enemy counts once this many units to either side of its middle are in the picture without the move, as whoever plays would see it
+ const SLD_SOON: int = 24               # ... from this many ticks before they may begin to wind up (the shortest wind-up is 12, 24 at the slower attack speed)
+ const SLD_ME: float = 0.12             # ... a player's chest is never nearer the side edge for it than this share of the width
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index f00b262..33dc45b 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -1086,6 +1086,8 @@ func _as_new() -> void:
+ 	sld_near = [0, 0, 0]
+ 	_sld_foe = Vector4.ZERO
+ 	_sld_foe_v = Vector4.ZERO
++	_sld_at = Vector2.ZERO
++	_sld_at_t = -9
+ 	_sld_was = {}
+ 	_sld_ev = []
+ 	_wb_now = Vector2.ZERO
+@@ -6244,6 +6246,7 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 	else:
+ 		_sld_foe_v += (CamParams.SLD_FOE * CamParams.SLD_FOE * (take - _sld_foe) - 2.0 * CamParams.SLD_FOE * _sld_foe_v) * DT
+ 		_sld_foe += _sld_foe_v * DT
++	var own: Vector4 = most   # (the players' room, the enemies' not taken off)
+ 	most -= _sld_foe
+ 	var stays: Array = []
+ 	for e in _sld:
+@@ -6287,9 +6290,14 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 		var fy: float = CamParams.PLANE_Y + (_my - _gy(e, clampf(dx, -edge / gk, edge / gk))) / H
+ 		up += Vector2(pow(w * _sld_soft((e0 - fy) * H), 4.0), pow(w * _sld_soft((fy - e1) * H), 4.0))
+ 	_sld = stays
++	var was: Vector2 = _sld_by
+ 	_sld_by = Vector2(_sld_least(pow(side.x, 0.25), most.x) - _sld_least(pow(side.y, 0.25), most.y), _sld_least(pow(up.x, 0.25), most.z) - _sld_least(pow(up.y, 0.25), most.w))
++	if sld_back and S.tick - _sld_at_t == 1:
++		_sld_by = _sld_give(was, _sld_by, own, CamParams.SLD_GIVES * W)
+ 	_mx = SimWrap.wrap(_mx + _sld_by.x)
+ 	_my += _sld_by.y
++	_sld_at = Vector2(_mx, _my)
++	_sld_at_t = S.tick
+ 
+ 
+ ## The enemies about to hit a player whose whole body the picture shows without the move: winding up at one, or free to within sld_soon ticks (DirHorde._mayWind's own terms: the tick they're
+@@ -6399,6 +6407,19 @@ func _sld_walk(S: SimState, e: Dictionary) -> void:
+ 		e.y += e.v.y * DT
+ 
+ 
++## room-back: the move `by`, after `was` a tick ago, where giving it back takes the whole picture further than `least` in this tick (a player leapt, and the room for
++## the slide went with them): only so much of it given back that the picture goes that far, and never past the room the players themselves leave (own). Any other tick is as it was.
++func _sld_give(was: Vector2, by: Vector2, own: Vector4, least: float) -> Vector2:
++	var went := Vector2(SimWrap.sdx(_sld_at.x, _mx + by.x), _my + by.y - _sld_at.y)
++	for c in range(2):
++		var back: float = by[c] - was[c]
++		if absf(went[c]) <= least or back * was[c] >= 0.0 or back * went[c] <= 0.0:
++			continue
++		var kept: float = by[c] - signf(back) * minf(absf(went[c]) - least, absf(back))
++		by[c] = clampf(kept, minf(-own[1 + 2 * c], by[c]), maxf(own[2 * c], by[c]))
++	return by
++
++
+ ## How many times as wide the picture W by H would have to be to hold a stop `gap` to the side of the farthest player and `under` below them, whole, with `spare` left:
+ ## across, the player SLD_ME of the width in and the body lying SLD_LIES to either side; up and down, the player's head WB_EDGE of the height in and the body's feet at the edge.
+ static func _sld_takes(gap: float, under: float, W: float, H: float, spare: float) -> float:
+@@ -7337,6 +7358,9 @@ var _sld: Array = []                      # ... the slides it knows, one a finis
+ var sld_lets: bool = true                 # ... and lets go when the player goes for somebody else (a check turns it off)
+ var sld_foes: bool = true                 # ... and leaves the enemies about to hit a player in the picture (a check turns it off)
+ var sld_near: Array = [0, 0, 0]           # ... whom it saw this tick: winding up at a player, about to, only near them (these get no room; for the checks)
++var sld_back: bool = true                 # ... and gives the room back over more ticks when a player leaps (off: all of it at once: slide_hold_check --no-back)
++var _sld_at := Vector2.ZERO               # ... where the picture was drawn on the last tick of the move, and that tick
++var _sld_at_t: int = -9
+ var _sld_foe := Vector4.ZERO              # ... the room it leaves them, of the players' (right, left, up, down), and its pace
+ var _sld_foe_v := Vector4.ZERO
+ var sld_open: float = CamParams.SLD_OPEN  # ... and how far the picture may open for a stop only that holds (0: not at all, as until the seventeenth cut; the check's control asks for 0.12)
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 988e8d3..8eb91fd 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -52,7 +52,7 @@ const SETTINGS: Array = [
+ 	"launch_room_sides", "launch_room_wide", "calm_sweep", "pile_top_speed", "lunge_gentle", "pile_calm", "roof_look", "juggle_look", "jug_lead", "jug_lean_v", "wind_move",
+ 	"reveal_high", "pitch_ease", "focus_ease", "two_lead", "calm_panes", "pane_open_hold", "pane_up", "curve", "curve_one", "calm_two", "target_frame", "reduced_pan_cap",
+ 	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager",
+-	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole"
++	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole"
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",

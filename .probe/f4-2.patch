@@ -1,0 +1,39 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 33dc45b..674b8e9 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -6223,12 +6223,16 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 		var fy: float = CamParams.PLANE_Y + (_my - _gy(b, SimWrap.sdx(_mx, b.x))) / H
+ 		most = Vector4(minf(most.x, dx + (0.5 - CamParams.SLD_ME) * W), minf(most.y, (0.5 - CamParams.SLD_ME) * W - dx), minf(most.z, (e1 - fy) * H), minf(most.w, (fy - e0) * H))
+ 	var foes: Array = _sld_threats(S, W0, H0) if sld_foes else []
++	var whole := Vector4(1.0e9, 1.0e9, 1.0e9, 1.0e9)   # (foe-first: how far it may be over with everybody whole in it who is winding up now)
+ 	var take := Vector4.ZERO
+ 	for q in foes:   # (the side edge keeps SLD_AIR free beside half a body)
+ 		var dx: float = SimWrap.sdx(_mx, q.x) * _gk(q)
+ 		var fy: float = CamParams.PLANE_Y + (_my - _gy(q, SimWrap.sdx(_mx, q.x))) / H
+ 		var side_room: float = (0.5 - CamParams.SLD_AIR) * W - CamParams.SLD_LIES * bh
+ 		var left := Vector4(dx + side_room, side_room - dx, (e1 - fy) * H, (fy - e0) * H)
++		if q.hd.phase == 3:
++			for c in range(4):
++				whole[c] = minf(whole[c], left[c] + (CamParams.SLD_AIR * W if c < 2 else 0.0))
+ 		if sld_leads:   # (the room comes 2 / SLD_FOE seconds behind what's asked, so it's asked for where they'll be by then, at their pace beside the player's; never less than where they are)
+ 			var p = S.fighters[int(S.horde.mark[S.fighters.find(q)])]
+ 			var gox: float = (float(q.vx) - float(p.vx)) * _gk(q) * 2.0 / CamParams.SLD_FOE
+@@ -6293,6 +6297,8 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 	var was: Vector2 = _sld_by
+ 	_sld_by = Vector2(_sld_least(pow(side.x, 0.25), most.x) - _sld_least(pow(side.y, 0.25), most.y), _sld_least(pow(up.x, 0.25), most.z) - _sld_least(pow(up.y, 0.25), most.w))
+ 	if sld_back and S.tick - _sld_at_t == 1:
++		for c in range(4):   # (Game Design, section 16: somebody winding up comes before the smooth picture, by as much as they need)
++			own[c] = minf(own[c], whole[c])
+ 		_sld_by = _sld_give(was, _sld_by, own, CamParams.SLD_GIVES * W)
+ 	_mx = SimWrap.wrap(_mx + _sld_by.x)
+ 	_my += _sld_by.y
+@@ -6408,7 +6414,7 @@ func _sld_walk(S: SimState, e: Dictionary) -> void:
+ 
+ 
+ ## room-back: the move `by`, after `was` a tick ago, where giving it back takes the whole picture further than `least` in this tick (a player leapt, and the room for
+-## the slide went with them): only so much of it given back that the picture goes that far, and never past the room the players themselves leave (own). Any other tick is as it was.
++## the slide went with them): only so much of it given back that the picture goes that far, and never past the room the players themselves, and whoever is winding up, leave (own). Any other tick is as it was.
+ func _sld_give(was: Vector2, by: Vector2, own: Vector4, least: float) -> Vector2:
+ 	var went := Vector2(SimWrap.sdx(_sld_at.x, _mx + by.x), _my + by.y - _sld_at.y)
+ 	for c in range(2):
