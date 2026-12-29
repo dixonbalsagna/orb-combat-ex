@@ -1,0 +1,15 @@
+World, 28 December (EP): the schema states its additionalProperties policy (data job). Last of the giant patches. NOT RUN.
+
+diff --git a/tools/schemas/biomes-giants.schema.json b/tools/schemas/biomes-giants.schema.json
+index 6218b5a..a66b5cf 100644
+--- a/tools/schemas/biomes-giants.schema.json
++++ b/tools/schemas/biomes-giants.schema.json
+@@ -2,7 +2,7 @@
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "$id": "meridian/biomes-giants",
+   "title": "biomes.giants/1",
+-  "description": "data/biomes/giants.json: the giants' rule (WorldRanges).",
++  "description": "data/biomes/giants.json: the giants' rule (WorldRanges). Policy: additionalProperties false; keys starting with _ are notes.",
+   "type": "object",
+   "required": [
+     "schema",

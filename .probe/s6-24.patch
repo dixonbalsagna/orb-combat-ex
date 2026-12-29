@@ -1,0 +1,96 @@
+World, 29 December (EP): after the one front, each node gets its true distance to the lake and missed nodes within reach are taken in. NOT PARSED, NOT RUN. After one-front and lake-front-why.
+
+diff --git a/sim/world/waterrec.gd b/sim/world/waterrec.gd
+index 9342134..fa976bb 100644
+--- a/sim/world/waterrec.gd
++++ b/sim/world/waterrec.gd
+@@ -156,6 +156,11 @@ class BandJob extends RefCounted:
+ 	var lvl: float = 0.0
+ 	var R: float = 0.0
+ 	var from: Dictionary = {}   # one front: node -> the direction of the source it was reached from
++	const BOX := 800.0          # units: the boxes the water's shore nodes are sorted into for the settling
++	var boxes: Dictionary = {}
++	var order: Array = []       # the nodes to settle, then the ones taken in after
++	var at_k: int = -1          # -1: the front still runs
++	var turned: Dictionary = {}   # tried and out of reach
+ 
+ 	func _init(F_: WorldField.Field, sources_: Array, reach_: float) -> void:
+ 		F = F_
+@@ -184,7 +189,7 @@ class BandJob extends RefCounted:
+ 		var n: int = 0
+ 		while n < CH:
+ 			if head >= queue.size():
+-				return true
++				return _settleStep()
+ 			var cur: int = queue[head]
+ 			head += 1
+ 			n += 1
+@@ -236,6 +241,68 @@ class BandJob extends RefCounted:
+ 					missed[ni] = true
+ 		WorldWaterRec.bandMissing += missed.size()
+ 
++	## After the front: every node's distance to the nearest of the water's shore nodes, looked for in the boxes within the distance it already has, then any node
++	## within reach the front never took. Exact, and the same whatever order the front ran in.
++	func _settleStep() -> bool:
++		if at_k < 0:
++			var wet: Dictionary = {}
++			for e in sources:
++				wet[WorldWaterRec._canon(F, int(e[0]))] = true
++			for w in wet:
++				for ni in WorldWaterRec._nb4(F, w):
++					if not wet.has(ni):
++						var a: Array = _dir(w)
++						var b := _box(a)
++						if not boxes.has(b):
++							boxes[b] = []
++						boxes[b].append(a)
++						break
++			order = out.keys()
++			at_k = 0
++			return false
++		var n: int = 0
++		while n < CH:
++			if at_k >= order.size():
++				return true
++			var cur: int = order[at_k]
++			at_k += 1
++			n += 1
++			var d: float = float(out[cur][1])
++			if d > 0.0:
++				out[cur] = [out[cur][0], _nearest(_dir(cur), d)]
++			for ni in WorldWaterRec._nb4(F, cur):
++				if out.has(ni) or turned.has(ni):
++					continue
++				var dn: float = _nearest(_dir(ni), reach + 1.0)
++				if dn <= reach - (WorldWaterRec.shortBy(F) if WorldWaterRec.floodShort else 0.0):
++					out[ni] = [out[cur][0], dn]
++					order.append(ni)
++				else:
++					turned[ni] = true
++		return false
++
++	func _box(a: Array) -> Vector3i:
++		return Vector3i(floori(a[0] * R / BOX), floori(a[1] * R / BOX), floori(a[2] * R / BOX))
++
++	## The distance to the nearest shore node, or `within` when none is nearer.
++	func _nearest(p: Array, within: float) -> float:
++		var w: float = within / R
++		var best: float = w * w
++		var lo := _box([p[0] - w, p[1] - w, p[2] - w])
++		var hi := _box([p[0] + w, p[1] + w, p[2] + w])
++		for i in range(lo.x, hi.x + 1):
++			for j in range(lo.y, hi.y + 1):
++				for l in range(lo.z, hi.z + 1):
++					var near_ = boxes.get(Vector3i(i, j, l))
++					if near_ == null:
++						continue
++					for a in near_:
++						var dx: float = p[0] - a[0]
++						var dy: float = p[1] - a[1]
++						var dz: float = p[2] - a[2]
++						best = minf(best, dx * dx + dy * dy + dz * dz)
++		return sqrt(best) * R
++
+ 	func _flood() -> bool:
+ 		var n: int = 0
+ 		if not WorldWaterRec.floodOneByOne:
