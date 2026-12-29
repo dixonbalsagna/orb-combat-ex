@@ -1,0 +1,72 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index b0c77f9..10cb874 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -22,6 +22,7 @@ var part_n: int = 0   # 0: the whole check
+ var set_name: String = ""   # --set=<name>: a short list from SETS
+ var fails: Array = []
+ var checks: int = 0
++var only_section: String = ""   # --section=<name>: that section alone (no --set)
+ var _press_default: bool = true   # RenderAnim.press_styles as the run started (the shipped default, unless a flag on the command line changed it): the tests that end by restoring it restore this
+ 
+ 
+@@ -33,6 +34,8 @@ func _initialize() -> void:
+ 			max_ticks = int(a.substr(8))
+ 		elif a.begins_with("--report="):
+ 			report_out = a.substr(9)
++		elif a.begins_with("--section="):
++			only_section = a.substr(10)
+ 		elif a.begins_with("--set="):
+ 			set_name = a.substr(6)
+ 			if not SETS.has(set_name):
+@@ -8210,7 +8213,7 @@ func _hz_over_house(S: SimState, P) -> void:
+ func _hz_fall_run(flight: bool, w: int, n: int, seed: int = 7, over_house: bool = false) -> Dictionary:
+ 	_sm(seed, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": flight})
+ 	var S: SimState = main.host.S
+-	var out: Dictionary = {"staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false, "tail": 0.0, "heads": [], "pick": "", "why": "", "limp": 0.0, "gone": false}
++	var out: Dictionary = {"staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false, "tail": 0.0, "heads": [], "pick": "", "why": "", "limp": 0.0, "gone": false, "read": 0, "trace": [], "gone_k": -1}
+ 	var M = null
+ 	while main.host.ticks < 600 and M == null:
+ 		main.frame(1.0 / 60.0)
+@@ -8238,12 +8241,22 @@ func _hz_fall_run(flight: bool, w: int, n: int, seed: int = 7, over_house: bool
+ 			break
+ 		out.moved = j >= SimHorde.placeEnd()
+ 		if M.out:
++			if int(out.gone_k) < 0:
++				out.gone_k = k
+ 			out.gone = true   # a roof send ends in the house: the sim takes the body away (it does not come down), and its place may refill the same object later
+ 		if M.hd.phase != 6:
+ 			continue
+ 		out.held += 1
++		if M.out:
++			continue
++		out.read += 1
+ 		var mm: Dictionary = _hz_marks(S, j)
+ 		out.last_head = float(mm.head.y)
++		var ta: AnimFighter = mm.af
++		var tp = ta.get("_hd_limp_pose")
++		out.trace.append("HEADTRACE k=%d head=%.1f pelvis=%.1f limp=%.2f age=%.2f state=%s phase=%d rot=%.2f face=%.0f af=%d v=%d rest=%s pose=%s sp=%s fin=%s jg=%s y=%.0f" % [k, float(mm.head.y), float(mm.pelvis.y), float(ta.get("_hd_limp")), float(S.T) - float(ta.get("_hd_t0")), M.state, int(M.hd.phase), float(M.rot), float(ta.vface), ta.get_instance_id(), ta.version, str(ta.resting), str((tp as Dictionary).get("family", "?")) if tp is Dictionary else "?", str(ta.get("_sp_beat")), str(ta.get("_fin_on")), str(not (ta.get("_jg") as Dictionary).is_empty()), float(M.y)])
++		if float(mm.head.y) > 16.0 and k >= 12 and out.trace.size() < 200 and not out.has("dbg"):
++			out["dbg"] = str(ta.debug).left(600)
+ 		if k >= 12:
+ 			out.limp = maxf(out.limp, float(mm.head.y))   # the pose itself (the body's own space, before the view turns it by the sim's rot)
+ 		# the head as drawn: the view spins a launched body about its middle by the sim's rot (FighterView), so it is read through that turn
+@@ -10378,6 +10391,9 @@ func _test_horde_poses() -> void:
+ 			fr = _hz_fall(fl, 3, 120, true, rs)
+ 			if fr.staged and fr.pick == "ROOF SMASH":
+ 				break
++		print("HEADTRACE fall flight %s: house takes it at k=%d; debug at the first high head: %s" % [str(fl), int(fr.gone_k), String(fr.get("dbg", "none"))])
++		for tl in fr.trace:
++			print(tl)
+ 		_expect(fr.staged and fr.pick == "ROOF SMASH" and fr.held >= 28 and fr.limp <= 16.0 and fr.peak_head > 30.0 and fr.gone and fr.moved == fl, "horde poses: a launched pack body sent over a roof (the send %s%s, on try %d of 8) stays limp (its own head no higher than %.1f, 16 or lower) and is turned by the arc (drawn head up to %.1f) for %d ticks (28 or more) until the house takes it (%s), fall flight %s (carried to a flight slot: %s)" % [fr.pick, "" if fr.why == "" else ", " + String(fr.why), tries, fr.limp, fr.peak_head, fr.held, str(fr.gone), "on" if fl else "off", str(fr.moved)])
+ 		var fs: Dictionary = _hz_fall(fl, 2, 10)
+ 		_expect(fs.staged and fs.held >= 4 and fs.last_head <= 40.0 and fs.moved == fl, "horde poses: a sent pack body (%d ticks in the fallen phase) is down to a head height of %.1f by its last tick (40 or lower), fall flight %s (carried to a flight slot: %s)" % [fs.held, fs.last_head, "on" if fl else "off", str(fs.moved)])
+@@ -13774,6 +13790,8 @@ func _sections() -> Array:
+ 				out.append("match:%d" % int(seed))
+ 		else:
+ 			out.append(n)
++	if only_section != "":
++		return out.filter(func(x): return String(x) == only_section)
+ 	return out
+ 
+ 
