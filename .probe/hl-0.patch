@@ -1,0 +1,85 @@
+diff --git a/render/tools/house_seen.gd b/render/tools/house_seen.gd
+index 98f72a6064d4b0d3bea8e0d05230e9896f1bf28c..1400ecb55cdfd165e0b08ca40ae289f3fd21b5b6 100644
+--- a/render/tools/house_seen.gd
++++ b/render/tools/house_seen.gd
+@@ -47,6 +47,12 @@ static func frame_of(S, pw, bi: int) -> Array:
+ 	return [o, ax, up, ax.cross(up), boxes]
+ 
+ 
++## Is instance kk of building bi out of the picture with the hill it stands on (PlanetView.fore_houses)? As building.gdshader reads it: a place past the list's end puts it far under the ground.
++static func gone(pl, bi: int, kk: int) -> bool:
++	var r: float = ((pl._stub_tex0 if pl._row0[bi] >= 0 else pl._stub_tex)[0] as Image).get_pixelv(PlanetView.inst_xy(kk, 0, 1)).r
++	return r >= 1.0e7 and r < 2.0e7 and int((r - 1.0e7 + 500.0) / 2000.0) > PlanetView.FORE_PLACES
++
++
+ ## A falling building's tiers in the air (RenderCollapse), each a frame of its own as frame_of has them, with its instance last: Vector2i(building, instance) -> frame. From the transforms the view wrote (PlanetView.record_writes).
+ static func tiers_of(S, pw, bi: int) -> Dictionary:
+ 	var out: Dictionary = {}
+@@ -57,7 +63,7 @@ static func tiers_of(S, pw, bi: int) -> Dictionary:
+ 	var down: float = maxf((pl.fore_down.get(bi, Vector2.ZERO) as Vector2).x, 0.0)
+ 	for kk in (pl._coll[bi][1] as Dictionary).values():
+ 		var t = src.writes.get(Vector2i(1 if pl._row0[bi] >= 0 else 0, kk), [null, null])[0]
+-		if t == null:
++		if t == null or gone(pl, bi, kk):
+ 			continue
+ 		var at := func(v: Vector3) -> Vector3:
+ 			var p: Vector3 = (t as Transform3D) * v
+diff --git a/render/tools/house_seen_check.gd b/render/tools/house_seen_check.gd
+index 1509748498a7b1add71f7501faf9098bad5ad2cb..fdf47378ae9352e1d21c140270053df70058130f 100644
+--- a/render/tools/house_seen_check.gd
++++ b/render/tools/house_seen_check.gd
+@@ -30,6 +30,8 @@ const JUMP: float = 60.0   # a player drawn this much further from where they we
+ const ARMS: float = 0.45 * FighterView.HEIGHT   # a wall between the lens and this far from a player's middle to either side is in their way: the arms they fight with. So is one it passes within OWN_NEAR of, the rule's own margin
+ 
+ var s_tick: int = -1
++var s_about: int = -1        # the house a scene is about, till it's struck
++var s_scene := {}            # scene -> looks with that house in this check's list, gone from the picture with its hill, too near the lens to be drawn, and missing for no reason the picture has
+ var s_from: int = 0          # when this scene began: what stood open in the last one is closing
+ var s_looks: int = 0
+ var s_way: int = 0
+@@ -68,6 +70,15 @@ func _count(what: String) -> void:
+ 	for pw in _panes():
+ 		var q: int = main.panes.find(pw)
+ 		var frames: Dictionary = HouseSeen.near(S, pw)
++		if s_about >= 0:
++			if OS.get_cmdline_user_args().has("--lose-house"):
++				frames.erase(s_about)   # (the control)
++			var why: int = 0 if frames.has(s_about) else 3
++			if why == 3 and float((pw.planet.fore_down.get(s_about, Vector2.ZERO) as Vector2).x) < 0.0:
++				why = clampi(int(pw.planet._fore_was.get(s_about, 1)), 1, 2)
++			var n4: Array = s_scene.get(what, [0, 0, 0, 0])
++			n4[why] += 1
++			s_scene[what] = n4
+ 		for bi in pw.planet._fore_was:
+ 			s_bases += 1
+ 			s_stale += int(pw.planet._base_y(S, S.buildings[bi], bi) != WorldStructures.baseY(S, S.buildings[bi]))
+@@ -225,6 +236,7 @@ func _behind(what: String, b, from: float) -> void:
+ 	var steps: int = int(2.0 * gap / 7.0)
+ 	var back: int = int(gap / 7.0)
+ 	s_from = main.host.ticks
++	s_about = b.idx
+ 	for k in range(60 + steps + back):
+ 		_hold(x, by, 0.0 if k < 60 else 420.0 * from * (1.0 if k < 60 + steps else -1.0))
+ 		if k >= 60:
+@@ -232,6 +244,7 @@ func _behind(what: String, b, from: float) -> void:
+ 		_frame(SimIntent.new())
+ 		if k >= 45:
+ 			_count(what)
++	s_about = -1
+ 	WorldStructures.damageBuilding(S, b, 1.0e9, S.fighters[1], "implode", float(b.x) - 500.0)
+ 	if b.alive:
+ 		s_stood += 1
+@@ -429,6 +442,13 @@ func _run() -> void:
+ 	for w in s_open_at:
+ 		print("     open %d times: %s, first at %s" % [s_open_at[w][0], w, s_open_at[w][1]])
+ 	var ok: bool = _say(n > 0 and s_way > 200 and (s_way2 > 100 or has.has("one")) and s_tiers > 20 and s_stood == 0 and s_hid == 0, "%d looks at a player, %d with a wall in the way (%d in the split's second half, %d a falling tier's): cut away %d, see-through %d, hidden in some part %d (and %d while a house opened for one this check had just put behind it)" % [s_looks, s_way, s_way2, s_tiers, s_how[1], s_how[2], s_hid, s_put])
++	var all4: Array = [0, 0, 0, 0]
++	for w in s_scene:
++		for e in range(4):
++			all4[e] += int(s_scene[w][e])
++		if int(s_scene[w][0]) < int(s_scene[w][1]) + int(s_scene[w][2]) + int(s_scene[w][3]):
++			print("     told, not judged: %s: the house is in the picture on only %d looks, gone with its hill on %d, too near the lens on %d, missing on %d" % ([w] + s_scene[w]))
++	ok = _say(int(all4[0]) > 200 and int(all4[3]) == 0, "%d looks with a scene's own house standing: %d in the list, %d gone from the picture with its hill, %d too near the lens, %d missing without a reason" % [all4[0] + all4[1] + all4[2] + all4[3], all4[0], all4[1], all4[2], all4[3]]) and ok
+ 	ok = _say(s_free > 200 and s_behind + s_beside == 0, "%d looks at a house in nobody's way: %d behind both players open, %d others open" % [s_free, s_behind, s_beside]) and ok
+ 	ok = _say(s_turns == 2 and s_far >= 2, "the line turned %d times of 2, and %d houses it brought to the fight were tried" % [s_turns, s_far]) and ok
+ 	ok = _say(s_bases > 1000 and s_dug > 0 and s_stale == 0, "%d looks at a house's kept ground, %d craters moved one, %d not World's own" % [s_bases, s_dug, s_stale]) and ok
