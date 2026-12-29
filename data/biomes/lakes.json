@@ -1,12 +1,13 @@
 {
   "schema": "biomes.lakes/1",
-  "_about": "Planet generation 2's lakes (docs/world/planet-gen2.md, window 5; read by sim/world/lakes.gd). A gen 2 match's ring is a line of ground heights, and a valley in it that is walled on both sides holds a lake: from each local minimum the ground is climbed to a crest on each side, the lake stands at the lower crest, and the water is the depth from the valley floor to that level (a flat surface). A valley counts when its water is at least minDepth deep and minWidth columns wide, its floor is above minFloor (the sea is not a lake), its level is under maxLevel, no town or city stands within margin columns of it, and its floor's fine biome is not in refuse (no lake in a desert or on a volcano). Trees do not grow in water. The water is put in S.water at the match's start, where a crater's lake would be; the water module's flow leaves inland water alone.",
+  "_about": "bank (generation 3; World, 28 December): a lake stands no higher than the ground within bandBh of its water, to underBh. Where the flood and the dig left it higher, its level comes down to that and its bed by the same, so it keeps its shape and depth; the shore comes down with it, the whole fall beside the water and nothing at fall / shoreSlope from it. It is let go where that would stand a wall over the water (rise over run above wallRise along more than wallShare of the shore), where a big river would hang over it, or where the way out is at the sea. Planet generation 2's lakes (docs/world/planet-gen2.md, window 5; read by sim/world/lakes.gd). A gen 2 match's ring is a line of ground heights, and a valley in it that is walled on both sides holds a lake: from each local minimum the ground is climbed to a crest on each side, the lake stands at the lower crest, and the water is the depth from the valley floor to that level (a flat surface). A valley counts when its water is at least minDepth deep and minWidth columns wide, its floor is above minFloor (the sea is not a lake), its level is under maxLevel, no town or city stands within margin columns of it, and its floor's fine biome is not in refuse (no lake in a desert or on a volcano). Trees do not grow in water. The water is put in S.water at the match's start, where a crater's lake would be; the water module's flow leaves inland water alone.",
   "minDepth": 50.0,
   "minWidth": 16,
   "minFloor": 5.0,
   "maxLevel": 3500.0,
   "margin": 10,
   "maxSpan": 480,
+  "bank": {"on": true, "bandBh": 12, "underBh": 0.1, "shoreSlope": 0.25, "wallRise": 1, "wallShare": 0.1},
   "refuse": [
     "desert",
     "volcanic",

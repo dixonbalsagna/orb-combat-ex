@@ -223,6 +223,7 @@
     "step_count": 95
   },
   "leaveOut": {
+    "ground_read_check": "Performance: reads each planet twice, a plain way and a short way, over 24 planet setups; minutes long. Run it when WorldRanges.belt changes.",
     "gen3_ground": "helper, not a check: the setup and switches of the generation 3 rows of farsites_check and planet_world_check (the planet change on, in memory, and put back)",
     "make_time": "probe: times the new ground's making with a part off and on; prints, passes nothing",
     "find_ground": "helper, not a check: finds the ground a check's row needs; find_ground_check checks it",
@@ -230,6 +231,7 @@
     "ground_again_check": "boots the whole game and drives the start menu and the ground sheet with a pad (a picked ground across New match and Play again); it writes match reports under user://, so it is run by hand through tools/godot-run.sh",
     "starts_bake": "writer: works out data/biomes/starts-baked.json (the starts of planets 1 to 12 at medium, and of the drawn planets at the other sizes), run by hand after a change to the generator; starts_baked_check checks its file",
     "places_bake": "writer: works out data/biomes/places-new-planet.json (where the changed planets' towns stand), run by hand after a change to the generator; places_check checks its file",
+    "good_start_count": "tool, run by hand in a job: every listed first-fight start read against the four musts and wants; prints, judges nothing",
     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",
     "globe_audit": "soak: 40 AI matches on gen 3 planets, steps over 1 body height in the store ground (the goal 0 to 6 a match); minutes long, run by hand at below-normal priority",
     "pin": "helper: WorldPin.shipped() sets main's pre-GW1a data in memory for the checks that test the old path, no verdict",
@@ -266,6 +268,11 @@
     "meteor_crater_prof": "profile (timing), no verdict",
     "step_prof": "profile (timing), no verdict",
     "terrain_audit": "audit over real matches (reads the matches' terrain, no verdict)",
+    "lake_edge_check": "a check, not passed yet (holes at a lake's edge fill; docs/world/pending/lake-edge): move it to run, with its seconds, once it has passed on GitHub",
+    "rim_check": "a check, not run yet (no hole's water stands over its own rim): move it to run, with its seconds, once it has passed on GitHub",
+    "lake_twice_check": "a check, not run yet (the same lakes whatever was played before, and the ring list of lakes follows the bank rule; three matches, several minutes): move it to run, with its seconds, once it has passed on GitHub",
+    "lake_lower_check": "a check, not run yet (the bank rule lowers a lake with its bed: a quarter lost at most, no town or start moved; several minutes a planet): move it to run once it has passed on GitHub",
+    "lake_bank_count": "probe: how often the undug ground beside a lake falls under its level; prints, passes nothing",
     "touch_prof": "profile (timing), no verdict",
     "try_prof": "profile (timing), no verdict",
     "turn_ticks": "profile: the cost of each tick of a calm turn's warm-up, no verdict",

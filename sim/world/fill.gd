@@ -45,6 +45,11 @@ static var K_FLOOD_MINDUG: float = 6.0     # a hole dug less than this deep look
 static var K_FLOOD_REACH: float = 1150.0   # the source is looked for this far (plus the hole's own radius) from its centre
 static var K_FLOOD_RADII: int = 4          # ... at this many radii
 static var K_FLOOD_BEARINGS: int = 8       # ... on this many of WorldGlobe's bearings (8 at most)
+static var K_LIP_BEARINGS: int = 16        # the hole's own lip is read at this many points round it (water.json flood.lipBearings): with 8, water stood up to 2.9 bh over rim between two of them
+static var bedUncapped: bool = false      # tests only: a hole whose middle is under the planet's water takes that water with no rim read, as before (rim_check --old-bed)
+static var K_LIP_SPACING: float = 0.0     # a hole bigger than this many units of rim a point gets twice the points, twice again up to K_LIP_MOST (water.json flood.lipSpacing; 0: every hole the same)
+const K_LIP_MOST: int = 64
+static var K_LIP_FINE: int = 3             # ... and its this many lowest are read again on the fine ground (a fine read off the line is 0.35 ms)
 static var K_WAY_STEP: float = 96.0        # the way in: the ground between a source and a hole is read this often, in units (never more than K_WAY_MOST places)
 static var K_RIVER_STEP: float = 19.0      # a wet hole within a big river's banks stands at the river's surface there, rounded down to whole steps of this (0: the smooth surface; docs/world/river-holes.md)
 static var K_WAY_TOL: float = 4.0          # ... and may stand this far over the water before it shuts it off
@@ -209,6 +214,9 @@ static func _load() -> void:
 	K_FLOOD_REACH = float(j.flood.reach) if j.has("flood") else 1150.0
 	K_FLOOD_RADII = int(j.flood.radii) if j.has("flood") else 4
 	K_FLOOD_BEARINGS = int(j.flood.bearings) if j.has("flood") else 8
+	K_LIP_BEARINGS = int(j.flood.get("lipBearings", 16)) if j.has("flood") else 16
+	K_LIP_SPACING = float(j.flood.get("lipSpacing", 0.0)) if j.has("flood") else 0.0
+	K_LIP_FINE = int(j.flood.get("lipFine", 3)) if j.has("flood") else 3
 	K_WAY_STEP = float(j.flood.get("wayStep", 96.0)) if j.has("flood") else 96.0
 	K_WAY_TOL = float(j.flood.get("wayTol", 4.0)) if j.has("flood") else 4.0
 	K_RIVER_STEP = float(j.flood.get("riverStep", 19.0)) if j.has("flood") else 19.0
@@ -227,7 +235,6 @@ static func _load() -> void:
 const K_LIP: float = 1.2     # the lip is read this far out, in the hole's radii (the dig's own relief ring), or half widths for a groove
 const K_INSIDE: float = 0.6  # ... and water the hole breaks into is looked for this far out, in its radii, as well
 const K_BETWEEN: int = 3     # a source further out: the ground is read at this many places between it and the hole
-const K_FINE: int = 3         # the lip is read on the far bake; where the water could reach it, its this many lowest points are read again on the fine ground (a fine read off the line is 0.35 ms)
 
 
 static func floodOn() -> bool:
@@ -408,16 +415,86 @@ static func _around(S, q: Array, R: float, d: float, a: Array, b_: Array, r: flo
 	return WorldStore.DRY
 
 
-## The lowest surface at the points of a hole's lip (their surfaces on the far bake in `low`), for water at `level`: the bake's, unless the water comes near it, then the K_FINE lowest of them on the fine ground.
+## The lowest surface at the points of a hole's lip (their surfaces on the far bake in `low`), for water at `level`: the bake's, unless the water comes near it, then the K_LIP_FINE lowest of them on the fine ground.
 static func _lip(S, pts: Array, low: Array, level: float) -> float:
 	var order: Array = range(low.size())
 	order.sort_custom(func(i, j): return low[i] < low[j] or (low[i] == low[j] and i < j))
 	if order.is_empty() or level < float(low[order[0]]) - K_RISE:
 		return INF
 	var lip: float = INF
-	for k in range(mini(K_FINE, order.size())):
+	for k in range(mini(K_LIP_FINE, order.size())):
 		lip = minf(lip, _surface(_at(S, pts[order[k]], 1)))
 	return lip
+
+
+## The directions a hole's lip is read on: WorldGlobe's eight bearings, and between each neighbouring two the middle one, again and again until there are lipBearings of them (a sum, a root and a
+## division, so the same on every machine).
+static func _lipDirs(want: int) -> Array:
+	var out: Array = WorldGlobe.bearings()
+	while out.size() < want:
+		var next: Array = []
+		for i in range(out.size()):
+			var a: Array = out[i]
+			var b: Array = out[(i + 1) % out.size()]
+			var cx: float = a[0] + b[0]
+			var cy: float = a[1] + b[1]
+			var n: float = sqrt(cx * cx + cy * cy)
+			next.append(a)
+			next.append([cx / n, cy / n])
+		out = next
+	return out
+
+
+## How many points round a hole of radius r: lipBearings, doubled while a point has more than lipSpacing units of rim (16, 32, 64); lipFine of them are read again on the fine ground whatever the
+## size (measured: 3 holds the water as 8 did). Only a big hole pays.
+static func _lipCount(r: float) -> int:
+	var n: int = K_LIP_BEARINGS
+	while K_LIP_SPACING > 0.0 and n < K_LIP_MOST and 2.0 * SimMathx.PI * K_LIP * r / float(n) > K_LIP_SPACING:
+		n *= 2
+	return n
+
+
+## The points a round hole's lip is read at: K_LIP radii out from its middle q.
+static func _lipRound(q: Array, r: float) -> Array:
+	var b: Array = WorldGlobe.basis(q)
+	var s: float = r * K_LIP / WorldGlobe._R()
+	var out: Array = []
+	for d in _lipDirs(_lipCount(r)):
+		out.append(WorldPlanet._unit([q[0] + (b[0] * d[0] + b[3] * d[1]) * s, q[1] + (b[1] * d[0] + b[4] * d[1]) * s, q[2] + (b[2] * d[0] + b[5] * d[1]) * s]))
+	return out
+
+
+## The points a groove's lip is read at: `off` to either side (along sx, sy, sz) of the line a to b (m its middle), at its ends and between them: three places a side with eight bearings (the first
+## reading), half of lipBearings and one with more.
+static func _lipAlong(a: Array, m: Array, b: Array, sx: float, sy: float, sz: float, off: float) -> Array:
+	var n: int = 3 if K_LIP_BEARINGS <= 8 else K_LIP_BEARINGS / 2 + 1
+	var out: Array = []
+	for k in range(n):
+		var c: Array = a
+		if k == n - 1:
+			c = b
+		elif 2 * k == n - 1:
+			c = m
+		elif k > 0:
+			var t: float = float(k) / float(n - 1)
+			c = WorldPlanet._unit([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t])
+		for side in [-1.0, 1.0]:
+			out.append(WorldPlanet._unit([c[0] + sx * off * side, c[1] + sy * off * side, c[2] + sz * off * side]))
+	return out
+
+
+## Water in a hole never stands over the hole's own way out, whatever the level of the water it came from (EP, 28 December): lv, capped at the lowest of the lip's points pts. Where every point is
+## under that water (a hole whole within a lake or the sea) they read its level and nothing is lowered.
+static func _held(S, pts: Array, lv: float, step: int) -> float:
+	var low: Array = []
+	for p in pts:
+		low.append(_surface(_at(S, p, step)))
+	return minf(lv, _lip(S, pts, low, lv))
+
+
+## _held for a round hole: its points by its size.
+static func _heldRound(S, q: Array, R: float, lv: float, step: int) -> float:
+	return _held(S, _lipRound(q, R), lv, step)
 
 
 ## The level a hole of radius R and depth d dug at unit direction q holds water at, or DRY. Off, or too shallow, or with no source: DRY.
@@ -427,26 +504,24 @@ static func floodLevelFor(S, q: Array, R: float, d: float) -> float:
 	if d < K_FLOOD_MINDUG:
 		return WorldStore.DRY
 	var own: Array = _at(S, q, 1)
-	if float(own[1]) > WorldStore.DRY * 0.5:
-		return float(own[1])   # a hole in the sea's floor or a lake's bed: that water
-	var lv: float = WorldStore.overlappingWater(S, q, R)
-	var pts: Array = []
-	var low: Array = []
-	var b: Array = WorldGlobe.basis(q)
 	var step: int = WorldField.bakeStride()
+	if float(own[1]) > WorldStore.DRY * 0.5:   # a hole in the sea's floor or a lake's bed: that water, as far as its rim holds it (a big one breaks out past the shore)
+		return float(own[1]) if bedUncapped else _heldRound(S, q, R, float(own[1]), step)
+	var lv: float = WorldStore.overlappingWater(S, q, R)
+	var b: Array = WorldGlobe.basis(q)
 	for bi in range(K_FLOOD_BEARINGS):
 		lv = _lower(lv, _at(S, WorldGlobe.pointAt(q, b, bi, R * K_INSIDE), step)[1])
 		var p: Array = WorldGlobe.pointAt(q, b, bi, R * K_LIP)
 		var a: Array = _at(S, p, step)
 		if float(a[1]) > WorldStore.DRY * 0.5 and (lv <= WorldStore.DRY * 0.5 or float(a[1]) < lv) and _wayIn(S, q, q, p, float(a[1]), R, d):
 			lv = float(a[1])
-		pts.append(p)
-		low.append(_surface(a))
 	if lv <= WorldStore.DRY * 0.5:
 		lv = _away(_around(S, q, R, d, q, q, R), own[2])
 	if lv <= WorldStore.DRY * 0.5:
 		lv = _seepLevel(S, q, float(own[0]), d)
-	return WorldStore.DRY if lv <= WorldStore.DRY * 0.5 else minf(lv, _lip(S, pts, low, lv))
+	if lv <= WorldStore.DRY * 0.5:
+		return WorldStore.DRY
+	return _heldRound(S, q, R, lv, step)
 
 
 ## The same for a groove from planet point a to b, half width hw, cut depth deep: the lip is read either side of its ends and its middle, and a source further out is looked for round its middle.
@@ -475,13 +550,11 @@ static func floodLevelForSegment(S, a: Array, b: Array, depth: float, hw: float)
 		return floodLevelFor(S, m, half + hw, depth)
 	var off: float = hw * K_LIP / R / sn
 	var mid: Array = _at(S, m, 1)
+	var step: int = WorldField.bakeStride()
 	if float(mid[1]) > WorldStore.DRY * 0.5:
-		return float(mid[1])
+		return float(mid[1]) if bedUncapped else _held(S, _lipAlong(a, m, b, sx, sy, sz, off), float(mid[1]), step)
 	var lv: float = WorldStore.overlappingWater(S, m, half + hw)
 	var table: float = mid[2]
-	var pts: Array = []
-	var low: Array = []
-	var step: int = WorldField.bakeStride()
 	for c in [a, m, b]:
 		var end: Array = _at(S, c, step)
 		lv = _lower(lv, end[1])
@@ -495,13 +568,13 @@ static func floodLevelForSegment(S, a: Array, b: Array, depth: float, hw: float)
 			var at: Array = _at(S, p, step)
 			if float(at[1]) > WorldStore.DRY * 0.5 and (lv <= WorldStore.DRY * 0.5 or float(at[1]) < lv) and _wayIn(S, a, b, p, float(at[1]), hw, depth):
 				lv = float(at[1])
-			pts.append(p)
-			low.append(_surface(at))
 	if lv <= WorldStore.DRY * 0.5:
 		lv = _away(_around(S, m, half + hw, depth, a, b, hw), table)
 	if lv <= WorldStore.DRY * 0.5:
 		lv = _seepLevel(S, m, float(mid[0]), depth)
-	return WorldStore.DRY if lv <= WorldStore.DRY * 0.5 else minf(lv, _lip(S, pts, low, lv))
+	if lv <= WorldStore.DRY * 0.5:
+		return WorldStore.DRY
+	return _held(S, _lipAlong(a, m, b, sx, sy, sz, off), lv, step)
 
 
 ## The depth of the flood at unit direction q whose ground (the field's and the store's) is h: the level of the water held in the holes there, less h, where positive; 0 for none. Read by WorldField.recordWater.
@@ -533,9 +606,7 @@ static func lipLevel(S, a: Array, b: Array, r: float) -> float:
 	var low: float = INF
 	var pts: Array = []
 	if a == b:
-		var basis: Array = WorldGlobe.basis(a)
-		for bi in range(K_FLOOD_BEARINGS):
-			pts.append(WorldGlobe.pointAt(a, basis, bi, r * K_LIP))
+		pts = _lipRound(a, r)
 	else:
 		var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
 		var m: Array = WorldPlanet._unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]])
@@ -545,10 +616,7 @@ static func lipLevel(S, a: Array, b: Array, r: float) -> float:
 		var sn: float = sqrt(sx * sx + sy * sy + sz * sz)
 		if sn < 1.0e-12:
 			return lipLevel(S, a, a, r)
-		var off: float = r * K_LIP / R / sn
-		for c in [a, m, b]:
-			for side in [-1.0, 1.0]:
-				pts.append(WorldPlanet._unit([c[0] + sx * off * side, c[1] + sy * off * side, c[2] + sz * off * side]))
+		pts = _lipAlong(a, m, b, sx, sy, sz, r * K_LIP / R / sn)
 	for p in pts:
 		low = minf(low, _surface(_at(S, p, step)))
 	return low
