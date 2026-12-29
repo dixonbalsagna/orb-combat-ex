@@ -1,0 +1,96 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index cd787d3..88fae27 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -44,6 +44,13 @@ const STRAIGHT: Dictionary = {"sentrow": 4200.0, "sentknock": 2500.0, "sentrowfa
+ ##   brawl       one on one, a plain brawl and no signature from player one: the light tapped, a heavy every 96 ticks, against the computer
+ ##   pilebrawl   the same presses as a match that names no mode plays them: the Pile-On
+ const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": ["clash", 540, true], "single": ["signature", 460, true], "pilebeam": ["signature", 180, false], "brawl": ["brawl", 720, true], "pilebrawl": ["brawl", 720, false]}
++## FILM ONLY (Camera, the horizon film; never lands): `climb`, a Pile-On on planet 7: player one rests for a second and a half, flies straight up to --climb body heights (300), waits CLIMB_WAIT ticks, flies straight down again and stands two seconds.
++## --more-horizon turns the rule on (docs/camera/pending/more-horizon); without it, today's picture. One CLIMB line a second says what the picture really did.
++var CLIMB_BH: float = 300.0
++var more_: bool = false
++const CLIMB_WAIT: int = 420
++var _down: int = -1      # the tick it was on the ground again
++var _climbed: int = -1
+ ## --hide=beam,effects,particles,heads,figures: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
+ const HIDEABLE: Array = ["beam", "effects", "particles", "heads", "figures"]
+ 
+@@ -144,6 +151,10 @@ func _initialize() -> void:
+ 			entrance = true
+ 		elif a.begins_with("--motion="):
+ 			motion_reduced = a.substr(9) == "reduced"
++		elif a.begins_with("--climb="):
++			CLIMB_BH = float(a.substr(8))
++		elif a == "--more-horizon":
++			more_ = true
+ 		elif a.begins_with("--planet-size="):
+ 			planet_size = a.substr(14)
+ 		elif a.begins_with("--destruction="):
+@@ -198,6 +209,8 @@ func _run() -> void:
+ 	for posed in POSED:
+ 		if only.has(posed):
+ 			list.append({"id": posed, "ticks": POSED_TICKS})
++	if only.has("climb"):
++		list.append({"id": "climb", "ticks": 3900})
+ 	for named in NAMED:
+ 		if only.has(named):
+ 			list.append({"id": named, "ticks": NAMED[named][1]})
+@@ -256,7 +269,7 @@ static func _top(ev: Dictionary) -> String:
+ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) -> Dictionary:
+ 	VfxBiome.override_biome = ""      # the plume clips force a biome for their own run only (_plume)
+ 	var base: String = NAMED[sc][0] if NAMED.has(sc) else sc     # the scene that drives it
+-	var ai: Array = [false, true] if base == "brawl" else AI_SLOTS[base]   # the brawl is only ever a named scene: Rendering's capture hook has no slot for it
++	var ai: Array = [false, true] if base in ["brawl", "climb"] else AI_SLOTS[base]   # the brawl is only ever a named scene: Rendering's capture hook has no slot for it
+ 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
+ 	for i in range(2, slots.size()):
+ 		ai_set["p%d" % (i + 1)] = sc == "ring"   # the ring's bodies past the pair fight; any other scene's stand
+@@ -264,6 +277,10 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	var setup = null if slots.is_empty() else {"slots": slots}
+ 	if POSED.has(sc):
+ 		setup = {"startTier": 4, "intro": false, "horde": false, "meet": posed_meet, "walls": posed_walls}
++	if sc == "climb":
++		setup = {"horde": true, "intro": false, "planet": 7, "touch": 3, "planetGen": 3}
++		_climbed = -1
++		_down = -1
+ 	if STRAIGHT.has(sc):
+ 		setup.merge({"planet": 7, "touch": 1, "planetGen": 3})
+ 	_sent_gone = false
+@@ -598,6 +615,8 @@ func _drive(sc: String, t: int, S: SimState) -> void:
+ 			_signature(t, S)
+ 		"brawl":
+ 			_brawl(t, S)
++		"climb":
++			_climb(t, S)
+ 		"signaturecity":
+ 			if t == 0:
+ 				_to_the_city(S)
+@@ -666,6 +685,28 @@ func _signature(t: int, S: SimState) -> void:
+ 
+ 
+ ## P1 fights the computer close in with no signature (Legal's item 5, 2026-12-25): from tick 20 the light tapped (one press in 6 ticks) and a heavy every 96, ki kept full as in `signature`.
++func _climb(t: int, S: SimState) -> void:
++	var A = S.fighters[0]
++	A.hp = A.maxhp
++	var up: float = (float(A.y) - maxf(WorldTerrain.groundY(S, A.x), WorldWater.SEA_LEVEL)) / 75.0
++	var rig = main.split_rig
++	rig.more_horizon = more_
++	if _climbed < 0 and up >= CLIMB_BH:
++		_climbed = t
++		print("CLIMB reached %.0f body heights at tick %d" % [CLIMB_BH, t])
++	var way: float = 1.0 if t >= 90 and _climbed < 0 else 0.0
++	if _climbed >= 0 and t >= _climbed + CLIMB_WAIT and _down < 0:
++		way = -1.0
++		if up <= 0.1:
++			_down = t
++			way = 0.0
++			print("CLIMB down again at tick %d, tilt %.2f degrees; the film is good to tick %d" % [t, rig.ht, t + 120])
++	main.host.hub.pad_stick(0, 0.0, way)   # (up is +1: the hub's word, not the engine's)
++	main.host.hub.pad_trigger(0, "lt", 1.0 if way != 0.0 else 0.0)   # (flat out, as a player flies there; without it the climb alone is a minute)
++	if t % 60 == 0 or _down >= 0 and t <= _down + 120 and t % 10 == 0:
++		print("CLIMB tick %d: %.1f body heights up, x %.1f, tilt %.2f degrees, the horizon held at %.2f, the most it tips %.1f, height tilt %s, more horizon %s, wider by %.2f, halves %.2f" % [t, up, A.x, rig.ht, rig.ht_horizon, rig.ht_cap, str(rig.height_tilt), str(rig.more_horizon), rig.pile_wider, rig.sep])
++
++
+ func _brawl(t: int, S: SimState) -> void:
+ 	_walk(S, 1800.0)
+ 	S.fighters[0].ki = 100.0
