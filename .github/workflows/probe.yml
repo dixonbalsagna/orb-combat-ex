@@ -1,0 +1,89 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  b7s:
+    name: "Blow to ground, full list, burns wait, planet 7, fifty seconds from the start"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b7s-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7s-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7s-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7s-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7s-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7s-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7s-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7s-7.patch
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { cat qa/still-ground-trial.txt qa/still-ground-ramp.txt > qa/still-ground-full.txt; SG_KIND=new SG_LIMIT=9000 SG_TRIAL=qa/still-ground-full.txt SG_WORDS="--sg-game --planet=7 --planetsize=big --planetgen=3 --sg-real=1500 --sg-opens=0 --sg-from=900 --sg-frames=3000 --blowtell --burnwaits" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 7 big match; r=$?; echo "== told"; grep -rahE "^(BLOW|PARTS)" "$RUNNER_TEMP/sg" | head -4000; exit $r
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  b7n:
+    name: "Blow to ground, full list, burns at once, planet 7, fifty seconds from the start"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b7n-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7n-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7n-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7n-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7n-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7n-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7n-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7n-7.patch
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { cat qa/still-ground-trial.txt qa/still-ground-ramp.txt > qa/still-ground-full.txt; SG_KIND=new SG_LIMIT=9000 SG_TRIAL=qa/still-ground-full.txt SG_WORDS="--sg-game --planet=7 --planetsize=big --planetgen=3 --sg-real=1500 --sg-opens=0 --sg-from=900 --sg-frames=3000 --blowtell" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 7 big match; r=$?; echo "== told"; grep -rahE "^(BLOW|PARTS)" "$RUNNER_TEMP/sg" | head -4000; exit $r
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
