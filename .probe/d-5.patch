@@ -1,0 +1,15 @@
+World, 28 December (EP): a giant count asked for by name puts the rule aside, so ranges_check reads as before with the giants on. After giants-rule-5. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/ranges.gd b/sim/world/ranges.gd
+index f360ae4..2f7c101 100644
+--- a/sim/world/ranges.gd
++++ b/sim/world/ranges.gd
+@@ -107,6 +107,8 @@ static func setOn(yes: bool, giants: int = -1) -> void:
+ 	on = _n if yes else null
+ 	if _n != null:
+ 		_n.giants = _asked if giants < 0 else giants
++	if giants >= 0:
++		rule = {}   # a count asked for by name is a tool's own: the giants' rule steps aside (setGiantRule puts it back)
+ 	WorldPlanet.forget()
+ 
+ 
