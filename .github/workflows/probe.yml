@@ -1,0 +1,153 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  v:
+    name: "Whole house set together: village, Orb's state"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          node tools/orb-state.mjs .
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/tools/village_houses_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set +e
+          "$GODOT" --headless --path . --script res://render/tools/village_houses_check.gd -- --walk-only > ctl.log 2>&1; code=$?
+          set -e
+          cat ctl.log
+          if grep -qE "Can't load script|Parse Error|File not found|Failed to load script" ctl.log; then echo "THE CONTROL NEVER RAN"; exit 1; fi
+          if ! grep -qE "FAIL [124]" ctl.log; then echo "THE CONTROL SAID NO FAIL LINE: it must fail"; exit 1; fi
+          echo "the control fails for its own reason, as it must"
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set +e
+          "$GODOT" --headless --path . --script res://render/tools/village_houses_check.gd -- --as-before > ctl.log 2>&1; code=$?
+          set -e
+          cat ctl.log
+          if grep -qE "Can't load script|Parse Error|File not found|Failed to load script" ctl.log; then echo "THE CONTROL NEVER RAN"; exit 1; fi
+          if ! grep -qE "FAIL [23]" ctl.log; then echo "THE CONTROL SAID NO FAIL LINE: it must fail"; exit 1; fi
+          echo "the control fails for its own reason, as it must"
+  u:
+    name: "Whole house set together: undermined houses"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { set +e; "$GODOT" --headless --path . --script res://sim/world/tools/undermine_check.gd; a=$?; "$GODOT" --headless --path . --script res://sim/world/tools/beam_house_check.gd; b=$?; echo "undermine $a beam $b"; [ $a -eq 0 ] && [ $b -eq 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  m:
+    name: "Whole house set, switched off: main's data"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { set +e; bad=0; for a in render/vfx/tools/effects_check.gd render/vfx/tools/hash_check.gd render/tools/shape_check.gd sim/core/tools/parity.gd sim/core/tools/replay_xproc_check.gd; do "$GODOT" --headless --path . --script res://$a > "$RUNNER_TEMP/o.txt" 2>&1; r=$?; grep -aE "FAIL|SCRIPT ERROR|failed" "$RUNNER_TEMP/o.txt" | cut -c1-300 | tail -6; echo "RESULT $a $r"; [ $r -eq 0 ] || bad=1; done; node tools/trial-switches.mjs --check || bad=1; node tools/trial-switches-selftest.mjs || bad=1; [ $bad -eq 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  e:
+    name: "Whole house set, effects and hashes, Orb's state"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          node tools/orb-state.mjs .
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { set +e; bad=0; for a in render/vfx/tools/effects_check.gd render/vfx/tools/hash_check.gd render/tools/shape_check.gd sim/core/tools/parity.gd sim/core/tools/replay_xproc_check.gd; do "$GODOT" --headless --path . --script res://$a > "$RUNNER_TEMP/o.txt" 2>&1; r=$?; grep -aE "FAIL|SCRIPT ERROR|failed" "$RUNNER_TEMP/o.txt" | cut -c1-300 | tail -6; echo "RESULT $a $r"; [ $r -eq 0 ] || bad=1; done; node tools/trial-switches.mjs --check || bad=1; node tools/trial-switches-selftest.mjs || bad=1; [ $bad -eq 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
