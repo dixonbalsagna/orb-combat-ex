@@ -1,0 +1,300 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 9a3b22c..292eb91 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -4473,6 +4473,7 @@ func _mixh(dst_h: Vector3, src_h: Vector3, w: float) -> Vector3:
+ # ------------------------------------------------------------------ the solve
+ 
+ func solve(S: SimState, f, prof: Dictionary) -> void:
++	_trT = S.T
+ 	_prof = prof
+ 	# On twos: a snappy fighter with nothing happening (no exchange, cue, reaction or beam) solves every second tick and the
+ 	# bone writes are skipped on the others. A blow always solves, so no contact frame is missed.
+@@ -4482,15 +4483,18 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	version += 1
+ 	update_face(S, f)
+ 	_wound_read(f)
++	_tr("_wound_read")
+ 	var T: float = S.T
+ 	var dt: float = clampf(T - _last_T, 0.0, 0.1) if _last_T >= 0.0 else 0.0
+ 	_depth_read(S, f, dt)
++	_tr("_depth_read")
+ 	var first: bool = _last_T < 0.0
+ 	_last_T = T
+ 	_set_lag(float(prof.get("lag", 0.3)))
+ 	# 1. the base pose: what the fighter is doing when no blow, cue or reaction is on (a launch or a power-up moves on the
+ 	# fluid profile, the rest on the default)
+ 	_target_base(S, f, T)
++	_tr("_target_base")
+ 	var bprof: Dictionary = _part_prof("launch") if f.state == "launched" else (_part_prof("power") if f.state == "charging" else prof)
+ 	var k: float = 1.0 if first else 1.0 - exp(-dt / maxf(float(bprof.get("base_tau", 0.08)), 0.001))
+ 	if _settle <= 40 or first:
+@@ -4514,7 +4518,9 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	hips = _base_hips
+ 	curl = _base_curl
+ 	_depth_step_layer(S, f)
++	_tr("_depth_step_layer")
+ 	_waiting_layer(S, f)
++	_tr("_waiting_layer")
+ 	# 2. a cue pose from Combat's cue events
+ 	if not _cue.is_empty():
+ 		var t: float = T - float(_cue.t0)
+@@ -4544,6 +4550,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 			# the first frame, before any event has been drained (the sim sets the state at the start, the events come with the first tick): he is already falling
+ 			_intro = {"on": true, "fall_t": -1.0, "fall_dur": 0.6, "land_t": -1.0, "stare_t": -1.0, "stare_dur": 2.6}
+ 		_intro_layer(S, f)
++		_tr("_intro_layer")
+ 	if _ls_t0 >= 0.0 and AnimData.pose_exists("ls.hold.resolve") and f.state == "free":
+ 		var LS: Dictionary = AnimData.last_stand
+ 		var lw: float = smoothstep(0.0, float(LS.get("in", 0.6)), T - _ls_t0)
+@@ -4559,13 +4566,19 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 			hips = hips.lerp(rp.hips, lw)
+ 			curl = curl.lerp(rp.curl, lw)
+ 	_agency_layer(S, f, T)
++	_tr("_agency_layer")
+ 	_target_layer(S, f, T)
++	_tr("_target_layer")
+ 	_horde_layer(S, f, T)
++	_tr("_horde_layer")
+ 	_energy_layer(S, f, T)
++	_tr("_energy_layer")
+ 	if not _gest.is_empty():
+ 		_gesture_layer(S, f, T)
++		_tr("_gesture_layer")
+ 	if RenderAnim.tumble_brace:
+ 		_tumble_brace_read(f, T)
++		_tr("_tumble_brace_read")
+ 	if _gc_hold_t0 >= 0.0 and AnimData.pose_exists("gc.hold.brace_tumble"):
+ 		var hin: float = float(AnimData.ground.get("hold", {}).get("in", 0.08))
+ 		var hout: float = float(AnimData.ground.get("hold", {}).get("out", 0.15))
+@@ -4609,14 +4622,18 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	var hx = _horde_strike(S, f, T)   # a seat's blow in a horde match: no exchange in the sim, so a record of its own (null otherwise)
+ 	if ex != null and (ex.A == f or ex.D == f):
+ 		_exchange_layers(S, f, ex, T)
++		_tr("_exchange_layers")
+ 		_stick_hold_layer(S, f, dt)
++		_tr("_stick_hold_layer")
+ 	elif hx != null:
+ 		_exchange_layers(S, f, hx, T)
++		_tr("_exchange_layers")
+ 		_sh_w = 0.0
+ 	else:
+ 		_sh_w = 0.0
+ 		if not _rl.is_empty():
+ 			_landed_layer(S, f, T)
++			_tr("_landed_layer")
+ 	if riposte.is_empty() and not _rip_cue.is_empty():
+ 		# the riposte cue has come and the blow's own beat is not in the exchange yet: VFX is told what is coming
+ 		var rip_left: int = int(_rip_cue.ahead) - (S.tick - int(_rip_cue.tick))
+@@ -4626,29 +4643,37 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 			_rip_cue = {}
+ 	# 4. the signature beam, and a transformation
+ 	_beam_layer(S, f, T)
++	_tr("_beam_layer")
+ 	_struggle_layer(S, f, dt)
++	_tr("_struggle_layer")
+ 	if not _form.is_empty():
+ 		_transform_layer(S, T)
++		_tr("_transform_layer")
+ 	# 4a. the head looks at the opponent
+ 	if RenderAnim.layer("look"):
+ 		_look_at(S, f, dt)
++		_tr("_look_at")
+ 	# 4a2. the aimed finisher's follow-through, over the strike that has just landed
+ 	debug.erase("fin")
+ 	_fin_drawn = _fin_on != ""
+ 	if _fin_drawn and not _fin_stop:   # (in the stop the strike's own hit frame stands: _finish_still)
+ 		_finish_layer()
++		_tr("_finish_layer")
+ 	# 4b. a broken arm hangs, a broken leg is favoured
+ 	if _arm_broken or _leg_broken:
+ 		_wound_limbs(f, T)
++		_tr("_wound_limbs")
+ 	# 5. reactions to blows
+ 	_recoil_x = 0.0
+ 	_recoil_y = 0.0
+ 	_step_x = 0.0
+ 	_reaction_layer(T)
++	_tr("_reaction_layer")
+ 	# 5a. feet on the slope under him, a skid pitched to the ground (before the contact solve, so a blow reaches from the new stance)
+ 	if RenderAnim.layer("feet"):
+ 		var tf: int = Time.get_ticks_usec() if RenderAnim.debug_checks else 0
+ 		_ground_feet(S, f, dt)
++		_tr("_ground_feet")
+ 		if RenderAnim.debug_checks:
+ 			debug["feet_usec"] += Time.get_ticks_usec() - tf
+ 			debug["feet_n"] += 1
+@@ -4656,12 +4681,14 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 		audit = {"A": AnimJoints.violations(q, _rd.shape_key)}
+ 	if RenderAnim.rush_brace and _rb_end > 0.0 and not (_fin_drawn and not _fin_stop):   # (a lunge's brace kept the legs for five ticks over the finish's follow-through)
+ 		_brace_layer(_rb_end, _rb_dur, T, S.tick)
++		_tr("_brace_layer")
+ 	elif not brace.is_empty() and bool(brace.on):
+ 		brace.on = false
+ 		brace.w = 0.0
+ 	# 5b. the striking limb reaches the defender (the contact solve)
+ 	if (_ci_w > 0.001 or _ci_wb > 0.001) and not _fin_blow:   # (the finisher's arm stays straight out as drawn; the held body is brought to it, _finish_meet)
+ 		_contact_ik(S, f)
++		_tr("_contact_ik")
+ 	else:
+ 		_ci_stl_tc = [-1.0, -1.0]   # no contact solve in force: the next blow's set-back is its own (a latch is for one blow)
+ 	if RenderAnim.joint_audit:
+@@ -4674,9 +4701,11 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	# 5d00. flight overhaul (unit G): the burst and the brake poses, the bank, the shudder of a nearby impact
+ 	if RenderAnim.layer("flight") and not _hd_snap:   # (a horde tell or swing is the pose in full: the burst and brake poses swept the raised fists back down)
+ 		_flight_layers(T, f)
++		_tr("_flight_layers")
+ 	# 5d01. the winner in the wreckage (unit K)
+ 	if RenderAnim.layer("personality"):
+ 		_win_layer(S, f, T)
++		_tr("_win_layer")
+ 	# 5d0. idles and transitions with personality (overhaul unit F): the weight shift, the knee bounce and the breath of the stance and
+ 	# the form, and a turn-around as a step
+ 	if RenderAnim.layer("personality") and (f.state == "free" or f.state == "locked") and _part == "" and _ci_w < 0.001:
+@@ -4684,6 +4713,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 		if f.state == "free" and calm > 0.05:
+ 			_personality_layer(T, int(f.stance), clampi(int(f.tier) - 1, 0, 3), calm)
+ 		_turn_layer(T)
++		_tr("_turn_layer")
+ 	# 5d. polish: lean into acceleration (free flight and movement), the hover bob
+ 	if RenderAnim.layer("lean"):
+ 		if absf(_lean) > 0.002:
+@@ -4699,6 +4729,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 		q[AnimRig.index["head"]] = q[AnimRig.index["head"]] * Quaternion(Vector3(0, 0, 1), sin(T * 1.7 + slot) * 0.02 * drift)
+ 	if _worn > 0.04 or _brinkp > 0.4:
+ 		_wear_motion(f, T)
++		_tr("_wear_motion")
+ 	var shiver: float = float(prof.get("shiver", 0.0))
+ 	if SimClock.left(S) > 0.0:
+ 		_stop_pk = maxf(_stop_pk, SimClock.left(S))
+@@ -4725,25 +4756,42 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 		if T - _smear_t0 >= 0.05:
+ 			_smear = 0.0
+ 	_springs(f)
++	_tr("_springs")
+ 	_follow_apply()
++	_tr("_follow_apply")
+ 	# 6a. inertialisation: a join in the solved pose decays instead of popping
+ 	_inertialise(dt, prof)
++	_tr("_inertialise")
+ 	if RenderAnim.debug_checks:
+ 		layers = ("cue:" + String(_cue.get("kind", "")) + " " if not _cue.is_empty() else "") + ("rush " if _rushing else "") + ("react " if not _reacts.is_empty() else "") + ("ik " if _ci_w > 0.001 else "") + ("beam " if f.beamCharge != null else "") + (f.state + " ")
+ 	_hold_feed(S, f, T)
++	_tr("_hold_feed")
+ 	_grip_layer(S, f, dt)
++	_tr("_grip_layer")
+ 	_ack_layer(S, f, dt)
++	_tr("_ack_layer")
+ 	_pre_layer(S, f, dt)
++	_tr("_pre_layer")
+ 	_snap_layer(S, f, dt)
++	_tr("_snap_layer")
+ 	_plant_layer(S, f)
++	_tr("_plant_layer")
+ 	_loco_layer(S, f, dt)
++	_tr("_loco_layer")
+ 	_pile_charge_layer(S, f)
++	_tr("_pile_charge_layer")
+ 	_ground_layer(S, f, dt)
++	_tr("_ground_layer")
+ 	_pop_layer(S, f, dt)
++	_tr("_pop_layer")
+ 	_air_recover_layer(S, f, dt)
++	_tr("_air_recover_layer")
+ 	_air_brake_layer(S, f, dt)
++	_tr("_air_brake_layer")
+ 	_recoil_layer(S, f, dt)
++	_tr("_recoil_layer")
+ 	_lead_layer(S, f, dt)
++	_tr("_lead_layer")
+ 	if not zip.is_empty() or absf(_zip_tilt) > 0.002 or _zip_depth != 0.0 or (f.rush != null and float(f.rush.arc) != 0.0):
+ 		AnimZip.orient(self, S, f, dt)
+ 	_free_arm_slew(dt, String(f.state))
+@@ -4751,6 +4799,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 		# out cold (a felled pack body, a downed seat): every later layer of the ground (the skid and tumble, the planted feet, the lean, the recovery in the air) is written for a body that is still fighting and sat it up as it
+ 		# slid (seen on a shore: the head back up to 53 units of 68 standing). So the limp pose is laid on again after all of them, and their offset of the root goes with it
+ 		_mix_pose(_hd_limp_pose, _hd_limp)
++		_tr("_mix_pose")
+ 		root_off *= 1.0 - _hd_limp
+ 		# the view spins a launched body about its middle by the sim's rot, which goes on rolling while it slides: a flat pose spun there goes head first into the ground, legs up. In the air that tumble is right; on the ground
+ 		# it is taken back out of the pose (the same turn the other way about the same point, mirrored with the facing), eased in over a tenth of a second
+@@ -4770,12 +4819,19 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	else:
+ 		_hd_flat = 0.0
+ 	_wall_layer(S, f)
++	_tr("_wall_layer")
+ 	_slide_layer(S, f, dt)
++	_tr("_slide_layer")
+ 	_breath_layer(S, f)
++	_tr("_breath_layer")
+ 	_roll_layer(S, f)
++	_tr("_roll_layer")
+ 	_finish_still(shv)
++	_tr("_finish_still")
+ 	_finish_meet(S, f)
++	_tr("_finish_meet")
+ 	_tow_layer(S, f, dt)
++	_tr("_tow_layer")
+ 	# 6b. the limb pass: elbows and knees stay hinges in human range, arms stay out of the shoulder's blind spot
+ 	if RenderAnim.joint_audit:
+ 		audit["D"] = AnimJoints.violations(q, _rd.shape_key)
+@@ -4785,6 +4841,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	_full_fk = false
+ 	if RenderAnim.press_styles:
+ 		_press_record(T, f, S.tick)
++		_tr("_press_record")
+ 	if is_nan(q[0].x) or is_nan(q[5].w):
+ 		debug["nan"] += 1
+ 		q[0] = Quaternion.IDENTITY
+@@ -4797,6 +4854,21 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 
+ 
+ ## Nothing is asking for a precise pose this tick.
++
++var _trT: float = 0.0
++var _trv: float = 0.0
++
++
++## LAYERTRACE (a print, never landed): which layer moves the hips of a fully limp body 0.8 to 1.1 s into its fall.
++func _tr(n: String) -> void:
++	var age: float = _trT - _hd_t0
++	if _hd_limp < 0.99 or age < 0.8 or age > 1.1:
++		return
++	var v: float = hips.y + root_off.y
++	if absf(v - _trv) > 4.0:
++		print("LAYERTRACE af=%d age=%.2f after %s: hips %.1f -> %.1f" % [get_instance_id(), age, n, _trv, v])
++	_trv = v
++
+ func _idle(S: SimState, f) -> bool:
+ 	var ex = S.dirS.ex
+ 	return _hs_ex == null and (ex == null or (ex.A != f and ex.D != f)) and _cue.is_empty() and _seq.is_empty() and _shove_watch == 0 and _stun_watch == 0 and _reacts.is_empty() and f.beamCharge == null and S.beams.is_empty() and SimClock.left(S) <= 0.0 and _form.is_empty() and _rd.out_w <= 0.001 and (_cp.is_empty() or DirBrawl.inPlace(f))   # (a charge giving way is drawn every tick: two ticks is all a cut has)
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index b0c77f9..7bbe349 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -22,6 +22,7 @@ var part_n: int = 0   # 0: the whole check
+ var set_name: String = ""   # --set=<name>: a short list from SETS
+ var fails: Array = []
+ var checks: int = 0
++var only_section: String = ""
+ var _press_default: bool = true   # RenderAnim.press_styles as the run started (the shipped default, unless a flag on the command line changed it): the tests that end by restoring it restore this
+ 
+ 
+@@ -33,6 +34,8 @@ func _initialize() -> void:
+ 			max_ticks = int(a.substr(8))
+ 		elif a.begins_with("--report="):
+ 			report_out = a.substr(9)
++		elif a.begins_with("--section="):
++			only_section = a.substr(10)
+ 		elif a.begins_with("--set="):
+ 			set_name = a.substr(6)
+ 			if not SETS.has(set_name):
+@@ -13774,6 +13777,8 @@ func _sections() -> Array:
+ 				out.append("match:%d" % int(seed))
+ 		else:
+ 			out.append(n)
++	if only_section != "":
++		return out.filter(func(x): return String(x) == only_section)
+ 	return out
+ 
+ 
