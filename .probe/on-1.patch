@@ -1,0 +1,402 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 86e4f9cc13b1d874f5023926d070d86934df9959..6b915fd18c53b2dd4e82d59afb5e901859c3c3b8 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1981,6 +1981,9 @@ jobs:
+       - name: "The body ploughs: the ground is open under him and full deep a body height behind him on every frame, in every tier, and the match is the same without it (plough_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=1,2,3,4 --spots=2 --slow'
++      - name: "... and while a crowd's work waits in the ground's queue: his own trench is cut first, and nothing closes up behind him (plough_check --busy --slidefirst)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,4 --spots=2 --slow --busy --slidefirst'
+       - name: "... and a hole on the way, 150 units deep: tier 2 flies out of it, tiers 3 and 4 go through it"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,3,4 --spots=2 --slow --dip=150'
+diff --git a/data/render/plough.json b/data/render/plough.json
+index 51fe4b3e9a53e514b12507f04ecc4e54bf1fde55..b37a48a3914cb81cf9a92146d40bf826ccc281c4 100644
+--- a/data/render/plough.json
++++ b/data/render/plough.json
+@@ -16,6 +16,7 @@
+   "behind": 0.5,
+   "ease": 6,
+   "redraw": 0,
++  "cutFirst": false,
+   "level": 3,
+   "_shape": "front, back: how far ahead of the body's middle and behind it the body itself reaches. lead: how far past its front the ground breaks open, the trench's whole width at once; it closes evenly to nothing over the last leadOver before he stops, or before a hop longer than World's hopBH (data/biomes/trench.json), so nothing is open past a stopped body. lip: over how much it drops there to lie, the depth the body lies in (never deeper than the trench is there), which is held back to the body's back edge. uneven: by how much the break lags from place to place, so its edge is ragged. corner: how much later it breaks out at the trench's sides, so the near one doesn't run out in a spike towards the camera. fall: the length after the back edge in which it falls to the depth the trench will have; fallFast the same for a fast body: the second speed of fast and over, and between the two in between (units a second). behind: how far behind the place he came down on it opens; the rest of the scoop there is the match's own, which grows as he leaves it (the thrower may be standing on that ground). ease: ticks in which the ground goes from this shape to the match's own where he leaves the ground unforeseen or is taken out of the slide (at a stop they are the same). redraw and level save time, at a price: redraw is how many units a body may slide before its opening is worked out again (0: every frame; 12 is every other frame for a slow one, and its edge then moves in steps); level is the coarsest of the ground's tiles it is drawn in (3 or 4; at 4 a view from far off shows the ground whole till the match's trench is there)."
+ }
+diff --git a/render/core/main.gd b/render/core/main.gd
+index ed5f9333f83612c9a3978a321c62bd9b3f3b52c2..256caa5ca2257625065cd6f27172b3addd8a468d 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -344,6 +344,7 @@ func _ready() -> void:
+ 	var cw: String = VfxCollapse.word()
+ 	RenderSlideHeap.on = (RenderSlideHeap.data().get("enabled", false) == true or args.has("slideheap")) and not args.has("noslideheap")   # the heap a stopped body lies against (data/render/slide-heap.json enabled: the slide_heap trial row)
+ 	RenderPlough.on = (RenderPlough.data().get("enabled", false) == true or args.has("plough")) and not args.has("noplough")   # the body ploughs (data/render/plough.json enabled: the plough trial row)
++	RenderPlough.cut_first = (RenderPlough.data().get("cutFirst", false) == true or args.has("slidefirst")) and not args.has("slidewaits")   # the trench along a slide goes into the ground before any other groove that waits (data/render/plough.json cutFirst)
+ 	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
+ 	RenderCollapse.footing = (RenderCollapse.data().get("footing", false) == true or args.has("footing")) and not args.has("nofooting")   # the plain footing (data/render/collapse.json footing: the house_footing trial row)
+ 	if host != null:
+diff --git a/render/core/plough.gd b/render/core/plough.gd
+index 889531cd6581a6ab087425a7d2cf2b67ed203e7f..f7973385c6ea854b9e65527c3b89eadd3fe28227 100644
+--- a/render/core/plough.gd
++++ b/render/core/plough.gd
+@@ -127,6 +127,9 @@ static func shape() -> Shape:
+ 
+ var closing: Array = []  # slides that ended off the ground's own end (a hop, a catch): [the Slide as it was, what World ended it with or null, the tick, the body while he may still come down within hopBH, else -1]; the ground eases from the one to the other
+ var cuts: Array = []     # by body (SimHost: the fighters, then the other fights' bodies): the Slide the frames up to the next tick draw, or null
++const LATELY: int = 20   # ticks a slide's line is still a body's own after its last one: the end's pieces, and a frame that ran several ticks
++static var cut_first: bool = false   # the match's own trench along a slide goes into the ground before every other groove that waits (data cutFirst; main.gd)
++var _lately: Dictionary = {}   # by body: [the tick, evt, x0, dir, z, from, to], units along the slide
+ var _now: Array = []     # by body: where each is at this tick, null when it isn't sliding
+ 
+ 
+@@ -145,6 +148,7 @@ func tick(S: SimState, bodies: Array, new_from: int) -> void:
+ 	cuts = []
+ 	if not on or S.frame == null or not WorldTrench.on():
+ 		closing = []
++		_lately.clear()
+ 		return
+ 	for e in closing:   # up for a short hop World's trench goes on through (_thrownLands): the ground waits for him
+ 		if int(e[3]) < 0:
+@@ -201,6 +205,34 @@ func tick(S: SimState, bodies: Array, new_from: int) -> void:
+ 			b.up = b.hop if not b.thrown and b.hop < b.stop else FAR
+ 			_shape(S, b, a if same else null, b.tum)
+ 			cuts.append(b)
++		if cut_first:
++			_line_of(S, i, cuts[i])
++
++
++## Body i's line, kept up while it slides and let go LATELY ticks after (or as a rollback goes back before it).
++func _line_of(S: SimState, i: int, c: Slide) -> void:
++	var l = _lately.get(i)
++	if l != null and (S.tick < int(l[0]) or S.tick - int(l[0]) >= LATELY):
++		_lately.erase(i)
++		l = null
++	if c == null:
++		return
++	var from: float = c.start
++	if l != null and l[1] == c.evt and l[2] == c.x0:
++		from = minf(from, float(l[5]))   # (down again after a short hop: that stretch's pieces come in one go)
++	_lately[i] = [S.tick, c.evt, c.x0, c.dir, c.z, from, c.s]
++
++
++## The lines bodies have just ploughed along, for the ground's queue (RenderTileField.own_lines): [the planet direction each begins at, the normal of its great circle, its length in units].
++func lines(field: RenderTileField, S: SimState) -> Array:
++	var out: Array = []
++	for i in _lately:
++		var l: Array = _lately[i]
++		var pad: float = 3.0 * WorldTrench.BH   # (a piece can begin behind where he came down, and end a step past him)
++		var p: Vector3 = field.dir_at(SimWrap.wrap(float(l[2]) + float(l[3]) * (float(l[5]) - pad)), float(l[4]), S.frame)
++		var q: Vector3 = field.dir_at(SimWrap.wrap(float(l[2]) + float(l[3]) * (float(l[6]) + pad)), float(l[4]), S.frame)
++		out.append([p, p.cross(q).normalized(), p.angle_to(q) * field.R])
++	return out
+ 
+ 
+ ## Has World cut a trench in this tick? It finishes one where a body stops or leaves the ground.
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 7c9b2062f4ab1c84d34211c9dbd82fe45cc7a662..20e71dae5f48a019d57eee63a27e70a4a50a2ad7 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -171,6 +171,10 @@ var first: Array = []                # the tiles under the bodies and just ahead
+ static var old_cut: bool = false     # tests only: a groove is read with the rest of the marks, by re-bakes, and no draft is made (slide_feet_check --old-cut)
+ static var burn_now: bool = false    # a beam's burn is cut into the tiles in the frame it comes, as a trench is (data/render/still-ground.json burns; --burnsnow). Off: it waits for a set of tiles
+ var _cuts: Array = []                # grooves that have come and aren't cut into the tiles yet, oldest first: the store's places (_cut_slice)
++var own_lines: Array = []            # the lines bodies have just ploughed along (RenderPlough.lines; data/render/plough.json cutFirst). Empty: grooves are cut in the order they came
++var own_cut: int = 0                 # pieces of theirs cut in the last frame, and how many of those past the frame's time (the checks)
++var own_over: int = 0
++var _first_n: int = 0                # how many of _cuts, from the front, lie on such a line
+ var _drafts: Dictionary = {}         # tiles standing as a draft: a wider tile's ground copied to finer points, and the grooves cut into it (_draft). Key -> that copied ground, without them
+ var _draft_of: Dictionary = {}       # ... key -> the level its ground was copied from
+ var _unburnt: Dictionary = {}        # ... key -> the beam burns it doesn't show, {record: true}: older ones, on ground no finer tile had been made for, so they weren't on screen before it either
+@@ -1611,12 +1615,18 @@ func _cut_slice(t0: int, budget_us: int) -> void:
+ 	var real0: int = Time.get_ticks_usec() if cut_tell else 0
+ 	var lap: int = RenderFrameParts.start()
+ 	cut_parts = {}
++	own_cut = 0
++	own_over = 0
+ 	while not _cuts.is_empty():
++		if _first_n > 0:
++			_first_n -= 1
++			own_cut += 1
++			own_over += 1 if clock_us() - t0 > budget_us and n >= RenderLook.TILE_CUT_LEAST else 0
+ 		var k: int = _cuts.pop_front()
+ 		if k < int(_S.storeN):
+ 			_cut(k, touched)
+ 		n += 1 if k >= int(_S.storeN) or int(_S.store[k * WorldStore.STRIDE]) != WorldStore.KIND_SCORCH else RenderLook.TILE_CUT_LEAST   # (a burn has thousands of points: past the frame's time, one a frame)
+-		if clock_us() - t0 > budget_us and n >= RenderLook.TILE_CUT_LEAST and not cut_all:
++		if clock_us() - t0 > budget_us and n >= RenderLook.TILE_CUT_LEAST and not cut_all and _first_n <= 0:   # (a body's own pieces all come in their frame: the furrow drawn over that ground is gone in the next)
+ 			break
+ 	cut_all = false
+ 	while not _dug_seen.is_empty() and clock_us() - t0 <= budget_us:
+@@ -2984,6 +2994,7 @@ func _marks_ask() -> void:
+ 		return
+ 	var c: int = RenderLineMarks.same(_S.store, _marks_was, mini(n, _marks_n))
+ 	if c < _marks_n:   # (taken back by a rollback: what waits to be cut asks again below, by its new place)
++		_first_n = _cuts.slice(0, _first_n).filter(func(q: int) -> bool: return q < c).size()
+ 		_cuts = _cuts.filter(func(q: int) -> bool: return q < c)
+ 	var gone: Array = []
+ 	if together and c < _marks_n:
+@@ -3086,6 +3097,10 @@ func _mark_came(store: PackedFloat64Array, k: int, gone: bool = false) -> void:
+ 	if groove and together and WorldFill.floodOn() and float(store[o + WorldStore.O_WATER]) > WorldStore.DRY * 0.5:
+ 		_water_ask(store, k)   # (its ground goes into the finest tiles alone, at once; its water is in the others too, and is read)
+ 	if not gone and _cuts_in(store, o):
++		if _on_own_line(store, o):
++			_cuts.insert(_first_n, k)
++			_first_n += 1
++			return
+ 		_cuts.append(k)   # a groove and nothing else, laid on what's there: cut at once (_cut_slice). One with a raised lip, or by the older rule, is read with the rest of the marks
+ 		return
+ 	var sk: int = int(store[k * WorldStore.STRIDE + WorldStore.O_SUP])
+@@ -3351,6 +3366,23 @@ static func _less_dug(c: PackedByteArray, q: int, up: float) -> void:
+ 	_fine_note(c, q, dug)
+ 
+ 
++## Does the groove at place o lie along a line a body has just ploughed? By where it lies: the store doesn't say whose it is. A stranger's piece there is cut early, and that's all: grooves take the deeper
++## of two, so the order they're cut in changes nothing in the end.
++func _on_own_line(store: PackedFloat64Array, o: int) -> bool:
++	if own_lines.is_empty() or not (int(store[o]) == WorldStore.KIND_TRENCH or int(store[o]) == WorldStore.KIND_SCAR):
++		return false
++	var d := Vector3(store[o + 1] + store[o + 4], store[o + 2] + store[o + 5], store[o + 3] + store[o + 6]).normalized()
++	for l in own_lines:
++		var p: Vector3 = l[0]
++		var n: Vector3 = l[1]
++		if absf(d.dot(n)) * R > maxf(WorldTrench.BH, 0.5 * float(store[o + 8])):
++			continue
++		var at: float = atan2(d.dot(n.cross(p)), d.dot(p)) * R
++		if at >= 0.0 and at <= float(l[2]):
++			return true
++	return false
++
++
+ ## Is the record at place o one that's cut straight into the tiles?
+ func _cuts_in(store: PackedFloat64Array, o: int) -> bool:
+ 	if int(store[o]) == WorldStore.KIND_SCORCH:   # a beam's burn: in the tiles it's a round groove and nothing else. Left to a set of tiles, its ground came 7 to 34 frames after the match's
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index e425ee54790f62fe105909616fdab5bc989f5ca3..507b3bc8debef24ff85d205be07cb560b9a6a1e4 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -373,6 +373,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		_look_ahead(S, tk)
+ 		field.first = _under_bodies(host, a)
+ 		field.new_from = host.marks_before()
++		field.own_lines = host.plough.lines(field, S) if RenderPlough.on and RenderPlough.cut_first else []
+ 		field.still = host.paused
+ 		field.cut_all = field.cut_all or (host.paused and pause_still)   # (what's left of a trench, all of it in the pause's first frame)
+ 		field.last_fill = host.paused and pause_still and host.ticks > 0   # (before the first tick the fill goes on behind the menu: held)
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index b458e312ee1f794bb96fa2240d24a6ed93bf9380..f6399233386513e3df1f5462a423cfccff4a57b4 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -12,6 +12,7 @@ extends SceneTree
+ ##   6. in the air (a hop, a flight) nothing is drawn open that the match hasn't cut, once the ground has eased to it (the data's ease, six ticks, from a body height past the take-off: a shorter hop is ploughed through), and after the slide the tiles hold World's trench and nothing else;
+ ##   ... and the stop RenderPlough guesses is right to GUESS over the last three body heights, where the slope up to it is (against World's own forecast, WorldContact.journey), and so is the place he
+ ##      leaves the ground at for a hop longer than a body height; it foresees none that doesn't come;
++##   8. with --busy (and --slow): the same rows while a crowd's work waits in the ground's queue (a great crater, two more bodies sliding), and no place behind him comes up again as he stops;
+ ##   7. nothing in the match reads the ground drawn open, ahead of him or anywhere: it's the same with it on and off: the throw run again from the same tick without it ends in the same state, bit for bit.
+ ##   godot --headless --path . --script res://render/tools/plough_check.gd [-- --tiers=1,2,3,4 --spots=2 --from=0 --hz=60 --split --slow --all --catch --off --late --deep]
+ ## With World's trench off in the data (as main has it until Orb's copy) it checks only that nothing is drawn open and the match is the same.
+@@ -29,6 +30,13 @@ const CORNER: float = 48.0   # ... and corner to corner of the tiles' squares
+ const WHOLE: float = 6.0   # ... and whole ground reads up to 3 on the mesh: it's flat between the points
+ const STEP: float = 9.0
+ const SINK: float = 13.0
++const BUSY_OFF: float = 1400.0
++const BUSY_AFTER: int = 20
++const STAGE_LONG: float = 6000.0   # how far a throw and its slide go at most, units; the ground looked over for them, a step at a time
++const STAGE_STEP: float = 64.0
++const STAGE_CLIMB: float = 0.25    # he doesn't slide up more than this, over four steps
++const STAGE_NEXT: float = 800.0    # how far on the next place is tried, and how many
++const STAGE_TRIES: int = 60
+ const GUESS: float = 3.0   # ... and the guessed stop, over the last three body heights, and the guessed place he leaves the ground at for a real hop
+ const SPOTS: Array = [[23200.0, 1.0], [26400.0, -1.0], [87120.0, 1.0], [90320.0, -1.0], [98560.0, 1.0], [101600.0, -1.0]]   # slide_feet_check.gd's
+ 
+@@ -70,6 +78,52 @@ func _row(ok: bool, what: String) -> void:
+ 	print("%s %s" % ["ok  " if ok else "FAIL", what])
+ 
+ 
++## --busy: what a crowd leaves in the ground's work beside his slide, BUSY_OFF units off his line, where it digs nothing of his: a great crater as he starts, and each tick the pieces of two more bodies sliding.
++func _others(S: SimState, x: float, d: float, first: bool) -> void:
++	var tf = main.pane.planet.tile_field
++	if first:
++		var q: Vector3 = tf.dir_at(x, -BUSY_OFF - 900.0, S.frame)
++		WorldStore.add(S, q.x, q.y, q.z, 600.0, 160.0, 0.0, 1.0, 0, 0, S.T, 0, -1)
++	for z in [-BUSY_OFF, BUSY_OFF]:
++		for k in range(2):
++			var a: Vector3 = tf.dir_at(SimWrap.wrap(x + d * 20.0 * float(k)), z, S.frame)
++			var b: Vector3 = tf.dir_at(SimWrap.wrap(x + d * 20.0 * float(k + 1)), z, S.frame)
++			WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], 40.0, 150.0, S.T, 0)
++
++
++## Why a body thrown from x couldn't plough there, "" if it could: by the match's own ground along his way.
++func _unfit(S: SimState, x: float, d: float, tier: int) -> String:
++	if not WorldStructures.near(S, SimWrap.wrap(x + d * 0.5 * STAGE_LONG), 0.5 * STAGE_LONG).is_empty():
++		return "buildings on the way"
++	var was: Array = []
++	for k in range(int(STAGE_LONG / STAGE_STEP) + 1):
++		var at: float = SimWrap.wrap(x + d * STAGE_STEP * float(k))
++		var look: String = WorldContact.lookAt(S, at)
++		if WorldTerrain.seaAt(S, at):
++			return "the sea %.0f on" % (STAGE_STEP * float(k))
++		if float(WorldTrench.thrownFloor(float(tier), look)[1]) <= 0.0:
++			return "%s %.0f on, which nobody digs into" % [look, STAGE_STEP * float(k)]
++		was.append(WorldTerrain.groundY(S, at))
++		if k >= 4 and float(was[k]) - float(was[k - 4]) > 4.0 * STAGE_STEP * STAGE_CLIMB:
++			return "a climb of %.0f in %.0f, %.0f on" % [float(was[k]) - float(was[k - 4]), 4.0 * STAGE_STEP, STAGE_STEP * float(k - 4)]
++	return ""
++
++
++## The first place from x on, the way he's thrown, where he can plough: x itself wherever that will do. NAN: none.
++func _stage(S: SimState, x: float, d: float, tier: int) -> float:
++	var first: String = ""
++	for k in range(STAGE_TRIES):
++		var at: float = SimWrap.wrap(x + d * STAGE_NEXT * float(k))
++		var why: String = _unfit(S, at, d, tier)
++		if why == "":
++			if k > 0:
++				print("stage: tier %d from x %.0f, not %.0f: %s" % [tier, at, x, first])
++			return at
++		first = why if k == 0 else first
++	print("stage: tier %d, none from x %.0f on: %s" % [tier, x, first])
++	return NAN
++
++
+ ## The groove at a planet direction as the mesh draws it, units down, NAN where no tile lies: the ground the finest tile there has with no groove in it, less the drawn ground with no foreground rule.
+ func _open(S: SimState, d: Vector3) -> float:
+ 	var pw = main.pane
+@@ -187,6 +241,9 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 	var seen_hops: Array = []    # each tick of a slide: [the match's number of it and where he came down, how far along he is, where the plough thinks he'll leave the ground]
+ 	var hops: Array = []         # each time he left it: [where, how far off the last three body heights' worth of those were, where he came down]
+ 	var up_by: Array = [0.0, ""]  # the most a place behind him came up in one frame, whatever moved it, and when
++	var his: Array = [0, 0]      # --busy: the most pieces of his own cut in one frame, and the most of those past the frame's time
++	var wait: Array = [0, 0]     # --busy: the most pieces of trenches still waiting to be cut after a frame, while he slides and in the BUSY_AFTER frames from his stop on
++	var stopped: int = -1        # ... frames since the stop
+ 	var guess: Array = []        # each tick: [how far he still goes, how far off the plough's own guess of the stop is]
+ 	for _k in range(1500):
+ 		if has.has("catch") and slide_ticks >= int(opt.after) and not gone:
+@@ -208,6 +265,13 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 		if main.host.ticks != was_tick:
+ 			was_tick = main.host.ticks
+ 			slide_ticks += 1 if D.slide > 0.0 else 0
++			if has.has("busy") and D.slide > 0.0:
++				_others(S, D.x, d, slide_ticks == 1)
++		if has.has("busy") and slide_ticks > 0:
++			stopped += 1 if D.slide <= 0.0 else 0
++			his = [maxi(his[0], tf.own_cut), maxi(his[1], tf.own_over)]
++			if stopped < BUSY_AFTER:
++				wait[0 if stopped < 0 else 1] = maxi(wait[0 if stopped < 0 else 1], tf._cuts.size())
+ 		var a: float = main.host.alpha()
+ 		var wx: float = main.host.fighter_x(1, a)
+ 		var z: float = main.host.fighter_z(1, a)
+@@ -349,13 +413,18 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 		_row(over[7] == 0, "%s: as wide beside him as the trench is on %d looks, %d wrong, the worst %+.1f (%s)" % [what, n[7], over[7], most[7], said[7]])
+ 		_row(n[3] > 0 and over[3] <= 1 and absf(most[3]) <= 2.0 * (DEEP + loose), "%s: its full depth a body height behind his back edge at %d places, %d wrong, the worst %+.1f (%s)" % [what, n[3], over[3], most[3], said[3]])
+ 		_row((n[4] > 0 or has.has("split")) and over[4] == 0, "%s: and there it stays, %d looks, %d wrong, the worst %+.1f (%s); it came up by %.1f in a frame at most (%s)" % [what, n[4], over[4], most[4], said[4], up_by[0], up_by[1]])
++		if has.has("busy"):
++			_row(wait[0] + wait[1] > 0, "%s: 8. a crowd's work about him: at most %d pieces of trenches wait after a frame of his slide, %d in the %d frames from his stop on (none at all, and this proves nothing)" % [what, wait[0], wait[1], BUSY_AFTER])
++			_row((his[0] > 0) == RenderPlough.cut_first, "%s: 8. ... his own pieces first: %s; at most %d of them cut in a frame, %d of those past the frame's time" % [what, "on" if RenderPlough.cut_first else "off, so none is told apart", his[0], his[1]])
++			_row(float(up_by[0]) <= STEP, "%s: 8. ... and no place behind him comes up by more than %.0f in a frame: %.1f at most (%s)" % [what, STEP, up_by[0], up_by[1]])
+ 		_row(n[5] > 0 and over[5] == 0 and (level < NEAR + 0.6 * short and short < 40.0 or has.has("split")), "%s: his feet on it and no jolt on %d, %d wrong, the worst %+.1f (%s); %.1f under level %.0f from the stop" % [what, n[5], over[5], most[5], said[5], level, short])
+ 	_row(n[6] > 0 and over[6] == 0 and tf._pl.is_empty() and tf._pl_up.is_empty() and tf._pl_out.is_empty(), "%s: with no body ploughing, nothing open but World's own trench on %d looks, %d wrong (%s)" % [what, n[6], over[6], said[6]])
+ 	if us[0] > 0:
+ 		print("note %s: %.2f ms a frame for %d frames of it, the most %.2f ms (this machine, a debug build; as good as the machine is quiet)" % [what, float(us[1]) / float(us[0]) / 1000.0, us[0], float(us[2]) / 1000.0])
+ 	if gone:
+ 		return
+-	_same(S, snap, word, n0 + 1, what)
++	if not has.has("busy"):   # (the others' marks are this check's own: the match run again hasn't got them)
++		_same(S, snap, word, n0 + 1, what)
+ 
+ 
+ ## 7: the throw's ticks again from the release, without it: the match ends in the same state (and had at least this many marks on the ground).
+@@ -439,7 +508,10 @@ func _run() -> void:
+ 		while main.host.loading():
+ 			main.frame(1.0 / 60.0)
+ 		for k in range(int(opt.from), mini(int(opt.from) + int(opt.spots), SPOTS.size())):
+-			_throw(float(SPOTS[k][0]), float(SPOTS[k][1]), int(t))
++			var at: float = _stage(main.host.S, float(SPOTS[k][0]), float(SPOTS[k][1]), int(t)) if WorldTrench.on() else float(SPOTS[k][0])
++			_row(not is_nan(at), "tier %s from x %.0f: there's a place to plough" % [t, float(SPOTS[k][0])])
++			if not is_nan(at):
++				_throw(at, float(SPOTS[k][1]), int(t))
+ 	var least: int = str(opt.tiers).split(",").size() * mini(int(opt.spots), SPOTS.size() - int(opt.from))
+ 	print("plough check %s" % ("passed" if bad == 0 and rows >= least and least > 0 else "FAILED (%d of %d rows)" % [bad, rows]))
+ 	quit(0 if bad == 0 and rows >= least and least > 0 else 1)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index dcafe03f2d1fa7bd4c42dfd16d5f41234e047f7f..be02a4f8630b7435fcdb16c7fb752749fb7c7418 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -320242,6 +320242,54 @@
+         "pointer": "/level"
+       }
+     },
++    {
++      "id": "render-plough-cut-first-not-bool",
++      "schema": "render-plough.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/cutFirst": 1
++          },
++          "file": "data/render/plough.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/cutFirst"
++      }
++    },
++    {
++      "id": "render-plough-cut-first-a-word",
++      "schema": "render-plough.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/cutFirst": "on"
++          },
++          "file": "data/render/plough.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/cutFirst"
++      }
++    },
++    {
++      "id": "render-plough-cut-first-required",
++      "schema": "render-plough.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/cutFirst"
++          ],
++          "file": "data/render/plough.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
+     {
+       "id": "render-plough-corner-below-zero",
+       "schema": "render-plough.schema.json",
+diff --git a/tools/schemas/render-plough.schema.json b/tools/schemas/render-plough.schema.json
+index 7af58d7c3eb8c6c8fa821c28841d8be8d9fc9ad1..633c90453f9a59b199db34a0f7e3c7c9e22ac781 100644
+--- a/tools/schemas/render-plough.schema.json
++++ b/tools/schemas/render-plough.schema.json
+@@ -25,6 +25,7 @@
+     "behind",
+     "ease",
+     "redraw",
++    "cutFirst",
+     "level"
+   ],
+   "properties": {
+@@ -116,6 +117,10 @@
+       "maximum": 12,
+       "description": "ticks in which the ground goes back to the match's own where he leaves it or is taken out of the slide"
+     },
++    "cutFirst": {
++      "type": "boolean",
++      "description": "the match's own trench along a slide goes into the ground before every other groove that waits, in the frame it comes: the furrow drawn over that ground is gone in the next"
++    },
+     "redraw": {
+       "type": "number",
+       "minimum": 0,
