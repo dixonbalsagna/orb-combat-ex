@@ -1,0 +1,98 @@
+diff --git a/record_low.gd b/record_low.gd
+new file mode 100644
+index 0000000..362041c
+--- /dev/null
++++ b/record_low.gd
+@@ -0,0 +1,92 @@
++extends SceneTree
++## A low fight on the big planet 7, Pile-On: under 10 body heights (750 units) over the ground, with slides, dives and at least 12 shots by player one.
++## First seeds 1 to 6 with every body the computer's (no steering); if none stays low, player one is a scripted stick (seeds 1 to 3). Says which. Writes res://rec-low.json.
++## --headless --script res://record_low.gd [-- --seed=N --stick=0|1]
++
++const MAX := 4800
++const LOW := 750.0
++
++
++func _init() -> void:
++	var tries: Array = []
++	for s in range(1, 7):
++		tries.append([s, false])
++	for s in range(1, 4):
++		tries.append([s, true])
++	var one := {}
++	for a in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = a.trim_prefix("--").split("=")
++		if kv.size() == 2:
++			one[kv[0]] = int(kv[1])
++	if one.has("seed"):
++		tries = [[one.seed, one.get("stick", 0) == 1]]
++	for tr in tries:
++		if _run(tr[0], tr[1], tries.size() == 1):
++			quit(0)
++			return
++	quit(1)
++
++
++func _run(sd: int, stick: bool, only: bool) -> bool:
++	var su := {"aiLevel": "", "assists": [[], []], "horde": true, "waves": 2, "intro": false, "planet": 7, "planetGen": 3, "planetSize": "big",
++		"slots": ["PROTAGONIST", "RIVAL"], "startKind": "beds", "startPicked": true, "touch": 2, "v2": [true, true]}
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	var S := SimCore.createSim()
++	var rec: SimReplay = SimReplay.recorder(S, sd, {"p1": not stick, "p2": true}, su)
++	var shots := 0
++	var slides := 0
++	var dives := 0
++	var low := 0
++	var fired := -9
++	var was_high := false
++	var rows := PackedStringArray()
++	for t in range(MAX):
++		var f = S.fighters[0]
++		var o = S.fighters[1]
++		var h: float = f.y - WorldTerrain.groundY(S, f.x)
++		var i = null
++		if stick:   # every 200 ticks: climb to about 6 bodies, dive fast at the ground, run along it, fire down
++			i = SimIntent.new()
++			var p := t % 200
++			var side: float = 1.0 if SimWrap.sdx(f.x, o.x) >= 0.0 else -1.0
++			i.mx = side
++			i.my = 0.6 if p < 40 and h < 450.0 else (-1.0 if h > 60.0 else 0.0)
++			i.sprint = p >= 40 and p < 100
++			i.charge = f.ki < 60.0 and p >= 100 and p < 120
++			if p >= 120 and p <= 150:
++				i.rsMask = DirStick.RB
++				i.stanceMask |= DirStick.RB
++				i.rsAim = 30 if side > 0.0 else 18
++				i.rsDir = SimStrikeRead.RIGHT if side > 0.0 else SimStrikeRead.LEFT
++				i.rsRelease = p == 150
++				i.rsHeld = p < 150
++				i.rsStart = p == 120
++		rec.step([i] if stick else null)
++		for e in S.out.fx:
++			if e.type == "cue" and e.kind == "beam_fire" and int(e.actor) == 0:
++				if t - fired > 1:
++					shots += 1
++				fired = t
++			elif e.type == "skid" or e.type == "slide":
++				slides += 1
++		S.out.fx.clear()
++		if h < LOW:
++			low += 1
++		if h > 400.0:
++			was_high = true
++		elif h < 100.0 and was_high:
++			dives += 1
++			was_high = false
++		if t % 200 == 0:
++			rows.append("%d:%d/%d" % [t, int(h), int(o.y - WorldTerrain.groundY(S, o.x))])
++	var rp: Dictionary = rec.finish()
++	var good: bool = low >= MAX * 4 / 5 and shots >= 12 and slides > 0 and dives > 0
++	print("LOW seed %d %s ticks %d hash %s data %s | low %d%% shots %d slide events %d dives %d | height one/two by tick %s | %s" % [sd, "scripted stick" if stick else "no steering", MAX, rp.final, rp.data,
++		low * 100 / MAX, shots, slides, dives, " ".join(rows), "PASS" if good else "no"])
++	if good or only:
++		rp["ticks"] = MAX
++		FileAccess.open("res://rec-low.json", FileAccess.WRITE).store_string(JSON.stringify({"replay": rp}))
++	SimCore.dispose(S)
++	return good
