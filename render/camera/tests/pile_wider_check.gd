@@ -1,21 +1,24 @@
 extends SceneTree
 ## pile-wider (docs/camera/pending/pile-wider): under Reduce flashing the whole Pile-On view stands a steady share further out, and nothing else about it
 ## changes: only the finished picture is widened, and the camera decides by its own. Two cameras watch the same fights, one with the share and one without.
-##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/pile_wider_check.gd -- [--share=0.05] [--old]
+##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/pile_wider_check.gd -- [--share=0.05] [--old] [--no-tilt]
 ## The share is the data's own (swing.json pileWider), or 0.2 where that is 0; --share asks for another.
 ## --old-floor asks it with the size floor as it was until 28 December, never counting a player taller than straight on: the first row must fail in one fight at least (seed 3, two players, then).
 ## --old asks the same with the share at 0: the first row of every fight must fail. It needs Orb's state. Places are where the shaders draw a body (DrawnPlace).
+## --no-tilt plays the horizon row with the height tilt's most at 0 degrees: that row must fail.
 const PC = preload("res://render/camera/tests/pile_calm_check.gd")
 const CB = preload("res://render/camera/tests/calm_brawl_check.gd")
 const VW := 1280.0
 const VH := 720.0
 const FLOOR := 43.0      # px at 720p: nobody in the one view is drawn under this for the share's sake
 const HALF := 30         # ticks: half a second
-const HORIZON := 0.74    # on the small planet, 8 body heights up, the horizon stands no higher than this share of the height from the top (the EP, 2026-12-26)
+const HORIZON := 0.045   # on the small planet, 8 body heights up, the height tilt holds the horizon within this of its own number (SplitRig.ht_horizon), a share of the height: pile_calm_check's own limit ...
+const SAME := 0.01       # ... and the wider picture shows it this near where the picture without it does: it stands further back, which moves something that far off by hardly anything (the EP, 2026-12-28)
 const JOLT := 0.094      # the most the picture's pace may change in a tick, widths
 var share := 0.2
 var old := false
 var old_floor := false
+var no_tilt := false
 var failed := 0
 var rows := 0
 
@@ -53,6 +56,7 @@ func _init() -> void:
 			share = float(a.substr(8))
 		old = old or a == "--old"
 		old_floor = old_floor or a == "--old-floor"
+		no_tilt = no_tilt or a == "--no-tilt"
 	if not CamPlaces.piece("pileOnCalm"):
 		print("pile_wider_check: FAILED to start: it needs Orb's state (node tools/orb-state.mjs .): the calm Pile-On view is off in this data")
 		quit(2)
@@ -282,7 +286,8 @@ func _struggle() -> void:
 	SimCore.dispose(S)
 
 
-## The horizon on the small planet with the player 8 body heights up: drawn further out, everything stands nearer the middle, the horizon too.
+## The horizon on the small planet with the player 8 body heights up: the height tilt holds it, with the wider picture and without. (Until 28 December this row asked the wider picture to lift
+## it. It can't: docs/camera/pending/pile-wider-print/README.md.)
 func _horizon() -> void:
 	var su: Dictionary = WorldDefault.apply(PC.PLAYS.duplicate(true), 11762653, false)
 	su["planetSize"] = "small"
@@ -296,11 +301,14 @@ func _horizon() -> void:
 	var x0: float = PC._tilt_flat(S, float(A.x))
 	var g0: float = WorldTerrain.groundY(S, x0)
 	var at: Array = []
+	var tilts: Array = []
+	var held: float = 0.0
 	for w in [share, 0.0]:
 		A.y = g0
 		var r: SplitRig = _rig(S, w, true)
 		r.height_tilt = true
-		r.ht_cap = CamParams.HT_CAP
+		r.ht_cap = 0.0 if no_tilt else CamParams.HT_CAP
+		held = r.ht_horizon
 		r.reset(S, VW, VH)
 		for t in range(1800):   # (up in steps of 2 body heights, 6 s each, as pile_calm_check's hover)
 			var y: float = g0 + 2.0 * CamParams.BODY_H * (float(maxi(t / 360 - 1, 0)) + (smoothstep(0.0, 150.0, float(t % 360)) if t >= 360 else 0.0))
@@ -311,7 +319,8 @@ func _horizon() -> void:
 			A.face = 1.0
 			r.step(S, VW, VH, [])
 		at.append(PC._tilt_horizon(S, r.current()))
-	ok(at[0] >= HORIZON and at[0] < at[1] + 0.001, "the horizon on the small planet, 8 body heights up: %.3f of the height from the top, against %.3f (no higher than %.2f)" % [at[0], at[1], HORIZON])
+		tilts.append(r.ht)
+	ok(absf(at[0] - at[1]) <= SAME and absf(at[0] - held) <= HORIZON and absf(at[1] - held) <= HORIZON, "the horizon on the small planet (%s), 8 body heights up: %.3f of the height from the top, against %.3f without the share (within %.2f of each other), held at %.2f (each within %.3f); tilted %.1f and %.1f degrees" % [str(su.get("planet", "the seed's")), at[0], at[1], SAME, held, HORIZON, tilts[0], tilts[1]])
 	SimCore.dispose(S)
 
 
