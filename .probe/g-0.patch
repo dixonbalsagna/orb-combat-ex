@@ -1,0 +1,57 @@
+diff --git a/render/tools/floor_adds_check.gd b/render/tools/floor_adds_check.gd
+index ef87c6a56b00e164fa41358a2118de200cc6b208..45a27f14cc20b77f3b5395dfd763fd9df3a8d499 100644
+--- a/render/tools/floor_adds_check.gd
++++ b/render/tools/floor_adds_check.gd
+@@ -67,23 +67,41 @@ func _own(d: Vector3) -> float:
+ 
+ 
+ ## Dry ground with no mark on it: [its middle, the bearing where the hill beside a crater there stands highest over it, by how much]. steep: one with a hill, else one with none.
++## Where a view looks at fine tiles (_fine), or a crater's floor is in them before the card needs it and the stage shows nothing; without any such place, anywhere, and it says so.
+ func _place(steep: bool, not_at: Vector3) -> Array:
++	var got: Array = _place_in(steep, not_at, true)
++	if got.is_empty():
++		print("no such place on fine tiles in view: taken anywhere")
++		got = _place_in(steep, not_at, false)
++	return got
++
++
++## Is the finest tile there one a groove can lie in, and does a view want it?
++func _fine(d: Vector3) -> bool:
++	for L in range(RenderTileField.LEVELS - 1, RenderLook.TILE_GROOVE_LEVEL - 1, -1):
++		var k: int = RenderTileField.key_at(d, L)
++		if fd._layer.has(k):
++			return fd._looked_at(k)
++	return false
++
++
++func _place_in(steep: bool, not_at: Vector3, fine: bool) -> Array:
+ 	var best: Array = []
+ 	for q in range(240):
+ 		var d: Vector3 = _near(tg._pv, 450.0 * float((q % 12 + 1) / 2) * (1.0 if q % 2 == 0 else -1.0), 900.0 - 450.0 * float(q / 12) * 0.5)
+ 		if not_at != Vector3.ZERO and (d - not_at).length() * fd.R < 1500.0:
+ 			continue
+ 		var mid: float = _own(d)
+-		var good: bool = mid > 150.0
++		var good: bool = mid > 150.0 and (not fine or _fine(d))
+ 		var top: Array = [0.0, -1.0e9]
+ 		for a in range(16):
+ 			var by: float = float(a) * PI / 8.0
+ 			var e: Vector3 = _near(d, 1.15 * WIDE * cos(by), 1.15 * WIDE * sin(by))
+ 			var p: PackedFloat64Array = WorldStore.parts(S, e.x, e.y, e.z)
+ 			good = good and _own(e) > 100.0 and p[0] == 0.0 and p[1] == 0.0
+-			if _own(e) - mid > float(top[1]):
++			if _own(e) - mid > float(top[1]) and (not fine or _fine(e)):
+ 				top = [by, _own(e) - mid]
+-		if good and (best.is_empty() or (float(top[1]) > float(best[2])) == steep):
++		if good and float(top[1]) > -1.0e9 and (best.is_empty() or (float(top[1]) > float(best[2])) == steep):
+ 			best = [d, top[0], top[1]]
+ 	return best
+ 
+@@ -160,6 +178,7 @@ func _run() -> void:
+ 	for z in range(-18, 19):
+ 		for x in range(-18, 19):
+ 			pts.append(_near(at, 20.0 * float(x), 20.0 * float(z)))
++	print("the stage: tile level 3 or finer in view under the crater: %s, under the trench: %s" % [_fine(at), _fine(_near(at, 1.15 * WIDE * cos(by), 1.15 * WIDE * sin(by)))])
+ 	_dig(at)
+ 	_frame()
+ 	var nodes: Array = _nodes(at)
