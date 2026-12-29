@@ -1,0 +1,20 @@
+diff --git a/tools/world-statics.json b/tools/world-statics.json
+index 7cfba8a..ce364c4 100644
+--- a/tools/world-statics.json
++++ b/tools/world-statics.json
+@@ -284,8 +284,15 @@
+       "digCfgOverride": "override",
+       "digNoTwins": "override",
+       "digEdgeAliases": "override",
++      "goneLog": "counter",
++      "steepStand": "counter",
++      "steepGone": "counter",
++      "bankOverride": "override",
+       "twinsUnfilled": "override",
+       "_twinMemo": "memo",
++      "_twinFor": "memo",
++      "twinMemoKept": "override",
++      "planStale": "override",
+       "drainOverride": "override"
+     },
+     "settlements": {
