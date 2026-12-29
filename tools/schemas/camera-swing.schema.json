@@ -26,6 +26,7 @@
         "calmBrawl": { "type": "boolean" },
         "launchRoom": { "type": "boolean" },
         "launchRoomTop": { "type": "boolean" },
+        "cleanZoom": { "type": "boolean" },
         "slideHold": { "type": "boolean" },
         "pileOnCalm": { "type": "boolean" },
         "swingView": { "type": "boolean" },

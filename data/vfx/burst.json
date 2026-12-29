@@ -14,7 +14,7 @@
   "chip_gone_tick": 15,
   "lobes": 10,
   "chips": 10,
-  "z_back": 4.0,
+  "z_back": 60.0,
   "calm_body": 0.1,
   "calm_heart": 0.22,
   "heart": 0.5,
