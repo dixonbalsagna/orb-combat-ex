@@ -53,7 +53,7 @@ func _init() -> void:
 			var P: WorldPlanet.Planet = WorldPlanet.make(p)
 			circ = WorldPlanet.circleOf([1.0, 0.0, 0.0], [0.0, 0.0, 1.0])
 			var rows: Array = T.sizes[str(cols)][str(p)]
-			_ok(P.n == rows.size(), "%s planet %d has its %d towns from the table" % [size, p, rows.size()])
+			_ok(WorldPlacesTable.used() and P.n == rows.size(), "%s planet %d has its %d towns from the table" % [size, p, rows.size()])   # (the count alone passes on towns drawn fresh)
 			var total: int = 0
 			for i in range(P.n):
 				var S: SimState = SimCore.createSim()

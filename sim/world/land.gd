@@ -73,6 +73,7 @@ class Plates extends RefCounted:
 	var vz := PackedFloat64Array()
 	# WorldRanges.belt's, empty while ranges.json is off: what each two plates are to each other, the planet's giants, a scratch line, and the plates that matter near the last place read (its place, the squared distance it holds)
 	var pairs := PackedFloat64Array()
+	var waves := PackedFloat64Array()   # WorldRanges.belt's seeded draws, a row a stream a pair (WorldRanges._waveTable)
 	var giants := PackedFloat64Array()
 	var dots := PackedFloat64Array()
 	var list := PackedInt32Array()

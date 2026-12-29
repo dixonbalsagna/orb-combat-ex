@@ -18,7 +18,8 @@
   "boost": 1.35,
   "halfFromBH": 20,
   "throwForce": 24.2,
-  "ground": "rock"
+  "ground": "rock",
+  "twoEach": false
  },
  "any": {
   "aheadBH": 20,

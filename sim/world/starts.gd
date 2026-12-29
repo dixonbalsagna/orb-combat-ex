@@ -138,10 +138,20 @@ static func bakeEntry(J: Job) -> Dictionary:
 	var key: String = str(int(J.setup.planet))
 	var hand = pick.get(key, 0)   # a planet whose own first choice throws badly takes a later one (starts.json throwPick: found by throwing from each)
 	var other: bool = hand is Dictionary   # and one whose folded range throws badly everywhere takes another kind of ground, named with it
-	var n: int = int(hand.n) if other else int(hand)
+	# two forms the good-start count writes (good_start_count.gd's PICK lines): "touch-down" keeps the plain landing spot (no arena); {"kind", "at"} takes that number of the kind's own list
+	var plain: bool = hand is String and hand == "touch-down"
+	var at: int = int(hand.get("at", -1)) if other else -1
+	var n: int = 0 if plain else (int(hand.get("n", 0)) if other else int(hand))
 	var two: bool = true
 	var st: Dictionary = {}
-	if other:
+	if plain:
+		two = false
+	elif at >= 0:
+		var list: Array = J.spotsToBake().get(str(hand.kind), [])
+		if at < list.size():
+			two = list[at].two == true
+			st = {"kind": str(hand.kind), "arena": list[at].arena.duplicate(true)}
+	elif other:
 		two = hand.get("two") == true   # (thrown for two players too)
 		st = J.start(str(hand.kind), n, {})
 	else:
@@ -640,7 +650,8 @@ class Job extends RefCounted:
 			if _kind(_on(ring, -patch)) == k and _kind(_on(ring, patch)) == k and not _hidden(_on(ring, -patch)) and not _hidden(_on(ring, patch)) and _stands(ring, _h(q), half):
 				var rA: float = minf(_line(ring, half, 1.0), cl[0]) if first_ and cl[0] >= clean else least
 				var one: bool = rA >= clean
-				var two: bool = one and cl[1] >= clean and _line(ring, -half, -1.0) >= clean
+				var each: bool = bool(D.first.get("twoEach", false))   # ruled 28 December: two players ask any.aheadBH clear beyond each (which every spot that stands has), not the long run beyond both
+				var two: bool = each or (one and cl[1] >= clean and _line(ring, -half, -1.0) >= clean)
 				var river: float = _river(ring, half) if _pt.wet else -1.0
 				if river < 0.0 and _pt.has("off"):   # beside the water with the line running along it
 					river = _pt.off
@@ -650,7 +661,7 @@ class Job extends RefCounted:
 					if river >= 0.0:
 						best["river"] = river
 					_pt.best = best
-				done_ = done_ or ((two or not first_) and (not _pt.wet or best.has("river")))
+				done_ = done_ or (((one if each else two) or not first_) and (not _pt.wet or best.has("river")))   # (with twoEach the long run is still looked for: a bonus, not a bar)
 		else:
 			refused += 1
 		if done_:

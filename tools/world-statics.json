@@ -309,7 +309,9 @@
       "_hash": "data",
       "_n": "data",
       "_asked": "data",
-      "on": "data"
+      "on": "data",
+      "plain": "data",
+      "cut": "data"
     },
     "lanes": {
       "_d": "data",

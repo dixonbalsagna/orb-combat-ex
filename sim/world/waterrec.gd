@@ -94,6 +94,119 @@ static func digCfg() -> Dictionary:
 		out[k] = digCfgOverride[k]
 	return out
 
+static var goneLog: Array = []       # tools: each lake of the plan under way that the bank rule let go, and why (cleared with the plan's first lake)
+static var steepStand: float = 0.0   # tools: the steepest shore the lowering made (rise over run) on a lake of the plan under way that stands
+static var steepGone: float = 0.0    # tools: and on one it let go
+static var bankOverride: int = -1   # tools: 0 a lake stands at its spill level as before, -1 as lakes.json's bank says
+
+
+## The bank rule's numbers (lakes.json bank; World, 28 December; EP), or {} where it is off. A lake stands no higher than the ground within bandBh of its water, to underBh. Where the lake the flood and the
+## dig made stands higher, its level comes down to that and its bed comes down by the same, so it keeps its shape and depth and only sits lower; the shore comes down with it, the whole fall beside the water
+## and nothing at fall / shoreSlope from it. It is let go where that would stand a wall over the water (rise over run above wallRise along more than wallShare of the shore, where there was none), where a big
+## river would be left hanging over it, or where the way out is at the sea.
+static func bankCfg() -> Dictionary:
+	var d = WorldLakes.data().get("bank", null)
+	if bankOverride == 0 or not (d is Dictionary) or not bool(d.get("on", false)):
+		return {}
+	return d
+
+
+## The highest level no higher than `top` at which no ground of the band stands more than tol under it. band: node -> [the level over which water stands within reach of it, its distance to that water];
+## wet: node -> the level over which the node is water itself. A node below the sea's level, or in `skip`, is water already and doesn't count.
+static func bankTop(F: WorldField.Field, top: float, band: Dictionary, wet: Dictionary, skip: Dictionary, tol: float) -> float:
+	var bad: Array = []   # [above, to]: the levels in (to, above] leave this node dry and low beside water
+	for n in band:
+		if skip.has(n):
+			continue
+		var h: float = F.h[n]
+		if h < WorldWater.SEA_LEVEL:
+			continue
+		var lo: float = maxf(h + tol, float(band[n][0]))
+		var hi: float = float(wet.get(n, 1.0e18))
+		if lo < hi and lo < top:
+			bad.append([hi, lo])
+	bad.sort_custom(func(a, b): return float(a[0]) > float(b[0]) or (float(a[0]) == float(b[0]) and float(a[1]) < float(b[1])))
+	var L: float = top
+	for iv in bad:
+		if L > float(iv[1]) and L <= float(iv[0]):
+			L = float(iv[1])
+	return L
+
+
+## The same nodes under their canonical numbers.
+static func canonSet(F: WorldField.Field, d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for n in d:
+		out[_canon(F, int(n))] = true
+	return out
+
+
+## The ground within `reach` units (straight) of some water, in steps: from sources [[node, the level over which it is water], ...], lowest level first. out: node -> [the level of the lowest source
+## that reaches it, the distance to the nearest source found].
+class BandJob extends RefCounted:
+	const CH: int = 192   # nodes a step
+	var F: WorldField.Field
+	var sources: Array
+	var reach: float
+	var out: Dictionary = {}
+	var queue: Array = []
+	var head: int = 0
+	var k: int = 0
+	var at: Array = []
+	var lvl: float = 0.0
+	var R: float = 0.0
+
+	func _init(F_: WorldField.Field, sources_: Array, reach_: float) -> void:
+		F = F_
+		sources = sources_
+		reach = reach_
+		R = WorldWaterRec._R()
+
+	func _dir(idx: int) -> Array:
+		var s2: int = F.side * F.side
+		var f: int = idx / s2
+		var rem: int = idx - f * s2
+		var j: int = rem / F.side
+		return WorldField.dirOf(f, rem - j * F.side, j, F.N)
+
+	func step() -> bool:
+		var n: int = 0
+		while n < CH:
+			if head >= queue.size():
+				if k >= sources.size():
+					return true
+				var idx: int = WorldWaterRec._canon(F, int(sources[k][0]))
+				lvl = float(sources[k][1])
+				k += 1
+				if out.has(idx):
+					if float(out[idx][1]) <= 0.0:
+						continue
+					out[idx][1] = 0.0
+				else:
+					out[idx] = [lvl, 0.0]
+				at = _dir(idx)
+				queue = [idx]
+				head = 0
+			var cur: int = queue[head]
+			head += 1
+			n += 1
+			for ni in WorldWaterRec._nb4(F, cur):
+				var p: Array = _dir(ni)
+				var dx: float = p[0] - at[0]
+				var dy: float = p[1] - at[1]
+				var dz: float = p[2] - at[2]
+				var dist: float = sqrt(dx * dx + dy * dy + dz * dz) * R
+				if dist > reach:
+					continue
+				if out.has(ni):
+					if float(out[ni][1]) <= dist + 0.5:
+						continue
+					out[ni][1] = dist
+				else:
+					out[ni] = [lvl, dist]
+				queue.append(ni)
+		return false
+
 
 ## The other numbers of a node on an edge of the cube's faces: a point on an edge has one index on each face it touches (face, i, j), and a reader looks a cell's corners up by the face the point is on. The twins hold the same direction
 ## (to half a unit); none for a node inside its face. Found by stepping out of the face from the node and asking which face and node that lands on.
@@ -137,10 +250,16 @@ static func _twins(F: WorldField.Field, idx: int) -> Array:
 
 
 static var twinsUnfilled: bool = false   # tests only: a twin node is named but not read from the field, as before (lake_first_build_check --negative-control)
-static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube); cleared by each lake
+static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube). Finding a twin also reads it into the field, so the memo must never outlive that field: cleared as each lake begins and when the field is another one
+static var _twinFor: int = 0            # the field the memo was filled from (its instance id)
+static var twinMemoKept: bool = false   # tests only: the memo outlives its lake and its field, as before (lake_twice_check --keep-memo)
+static var planStale: bool = false      # tests only: the ring's list of lakes is not told what became of them (lake_twice_check --stale-plan)
 
 
 static func _twinsOf(F: WorldField.Field, idx: int) -> Array:
+	if F.get_instance_id() != _twinFor and not twinMemoKept:
+		_twinMemo.clear()
+		_twinFor = F.get_instance_id()
 	if _twinMemo.has(idx):
 		return _twinMemo[idx]
 	var tw: Array = _twins(F, idx)
@@ -1048,7 +1167,8 @@ class DigJob extends RefCounted:
 			return true
 		match ph:
 			0:
-				WorldWaterRec._twinMemo.clear()
+				if not WorldWaterRec.twinMemoKept:
+					WorldWaterRec._twinMemo.clear()
 				best = WorldWaterRec._canon(F, best)
 				fpj = FootJob.new(F, best, planLevel, q, maxr, claimed)
 				ph = 1
@@ -1255,8 +1375,17 @@ class LakeJob extends RefCounted:
 	var far2: float = 0.0
 	var keys: Array = []
 	var ki: int = 0
+	var bank: Dictionary = {}       # bankCfg(), or {}
+	var bandJ = null                # a BandJob, while one runs
+	var held: Dictionary = {}       # node -> the level no later lake's shore is cut under (the banks of the lakes planned before), the plan's own
+	var L0: float = 0.0             # the level the flood and the dig gave: the lake before the bank rule
+	var fall: float = 0.0           # how far the bank rule brought it down: the bed comes down by the same
+	var band: Dictionary = {}       # the ground round the water (BandJob), held at this lake's level once it stands
+	var cut: Dictionary = {}        # the shore's cut ground (node -> height): goes into the record's dug, never claimed
+	var outcome: String = ""        # kept, lowered or none ("" with the rule off or no lake at the spill)
+	var steep: float = 0.0          # the steepest shore the lowering made here, rise over run (tools)
 
-	func _init(P_: WorldPlanet.Planet, F_: WorldField.Field, circ_: Dictionary, lk_: Array, base_: PackedFloat32Array, id_: int, claimed_: Dictionary) -> void:
+	func _init(P_: WorldPlanet.Planet, F_: WorldField.Field, circ_: Dictionary, lk_: Array, base_: PackedFloat32Array, id_: int, claimed_: Dictionary, held_: Dictionary = {}) -> void:
 		P = P_
 		F = F_
 		circ = circ_
@@ -1264,6 +1393,7 @@ class LakeJob extends RefCounted:
 		base = base_
 		id = id_
 		claimed = claimed_
+		held = held_
 
 	func finish() -> Dictionary:
 		while not step():
@@ -1286,6 +1416,7 @@ class LakeJob extends RefCounted:
 				if dj.step():
 					var dg: Dictionary = dj.result
 					dj = null
+					dug = {}
 					if not dg.is_empty():
 						level = float(dg.level)
 						var keep: Dictionary = {}
@@ -1293,12 +1424,163 @@ class LakeJob extends RefCounted:
 							keep[k2] = true
 						nodes = keep
 						dug = dg.dug
-					_claim()
+					_afterDig()
 			5:
 				_far()
+			6:
+				if bandJ.step():
+					_lower()
+			7:
+				if bandJ.step():
+					_shore()
 		return done
 
+	func _edge() -> float:
+		return WorldWaterRec._edgeLen(F, best, int(WorldWaterRec._nb4(F, best)[0]))
+
+	func _dirNode(n: int) -> Array:
+		var s2n: int = F.side * F.side
+		var f: int = n / s2n
+		var rem: int = n - f * s2n
+		var j: int = rem / F.side
+		return WorldField.dirOf(f, rem - j * F.side, j, F.N)
+
+	func _from() -> Array:
+		return nodes.keys().map(func(n): return [n, -1.0e18])
+
+	## The lake as the dig leaves it is the one the bank rule starts from: look at the ground round its water.
+	func _afterDig() -> void:
+		if bank.is_empty():
+			_claim()
+		else:
+			L0 = level
+			bandJ = BandJob.new(F, _from(), float(bank.bandBh) * WorldTerrain.BH + _edge())   # a node's spacing more: the waterline lies up to that far outside the outermost water node
+			ph = 6
+
+	## The level comes down to what the ground round the water holds, and the bed comes down with it.
+	func _lower() -> void:
+		var skip: Dictionary = claimed.duplicate()
+		skip.merge(WorldWaterRec.canonSet(F, nodes))
+		skip.merge(WorldWaterRec.canonSet(F, dug))
+		var to: float = WorldWaterRec.bankTop(F, level, bandJ.out, {}, skip, float(bank.underBh) * WorldTerrain.BH)
+		band = bandJ.out
+		bandJ = null
+		if to >= L0 - 0.5:
+			outcome = "kept"
+			_holdBank()
+			_claim()
+			return
+		fall = L0 - to
+		level = to
+		if level <= WorldWater.SEA_LEVEL + 1.0:
+			_letGo("its way out is at the sea")
+			return
+		var bed: Dictionary = {}
+		for n in nodes:
+			bed[n] = float(dug.get(n, F.h[n])) - fall
+		dug.merge(bed, true)
+		bandJ = BandJob.new(F, _from(), fall / float(bank.shoreSlope) + 2.0 * _edge())
+		ph = 7
+
+	## The shore comes down with the water: the whole fall at the first dry node, less further off, nothing at fall / shoreSlope; never under the new level, nor under an earlier lake's bank.
+	func _shore() -> void:
+		var water: Dictionary = WorldWaterRec.canonSet(F, nodes)
+		var edge: float = _edge()
+		var run: float = fall / float(bank.shoreSlope)
+		for n in bandJ.out:
+			if water.has(n) or claimed.has(n):
+				continue
+			var share: float = 1.0 - maxf(0.0, float(bandJ.out[n][1]) - edge) / run
+			if share <= 0.0:
+				continue
+			var h: float = float(dug.get(n, F.h[n]))
+			var to: float = maxf(maxf(level, h - fall * share), float(held.get(n, -1.0e18)))
+			if to < h:
+				cut[n] = to
+		bandJ = null
+		var why: String = _walls(water)
+		if why == "":
+			why = _river(water)
+		if why != "":
+			WorldWaterRec.steepGone = maxf(WorldWaterRec.steepGone, steep)
+			_letGo(why)
+			return
+		WorldWaterRec.steepStand = maxf(WorldWaterRec.steepStand, steep)
+		outcome = "lowered"
+		_holdBank()
+		_claim()
+
+	## A wall the lowering would make: shore standing over the water beside it more steeply than wallRise (1 is 45 degrees) where it did not before. "" while that is no more than wallShare of the shore.
+	func _walls(water: Dictionary) -> String:
+		var pairs: int = 0
+		var walls: int = 0
+		for wn in water:
+			for s in WorldWaterRec._nb4(F, int(wn)):
+				if water.has(s):
+					continue
+				pairs += 1
+				var span: float = WorldWaterRec._edgeLen(F, int(wn), int(s))
+				var most: float = span * float(bank.wallRise)
+				var was: float = float(dug.get(s, F.h[s]))
+				if was - L0 > most:
+					continue   # a wall already
+				var rise: float = float(cut.get(s, was)) - level
+				if rise > maxf(was - L0, 0.0) + 1.0:
+					steep = maxf(steep, rise / span)
+				if rise > most:
+					walls += 1
+		if float(walls) > float(bank.wallShare) * float(pairs):
+			return "a wall over the water along %d of %d of its shore" % [walls, pairs]
+		return ""
+
+	## A big river whose water reaches the lake, level with it or above its new level: lowered, the river's end would hang over it.
+	func _river(water: Dictionary) -> String:
+		if not WorldRivers.majorOn(P):
+			return ""
+		var R_: float = WorldWaterRec._R()
+		var near: Array = []
+		for rec in WorldWaterRec.majorRecords(P):
+			var c: Array = rec.c
+			var dx: float = c[0] - q[0]
+			var dy: float = c[1] - q[1]
+			var dz: float = c[2] - q[2]
+			if sqrt(dx * dx + dy * dy + dz * dz) * R_ < float(rec.r) + maxr:
+				near.append(rec)
+		if near.is_empty():
+			return ""
+		var edge: float = _edge()
+		var tol: float = float(bank.underBh) * WorldTerrain.BH
+		for wn in water:
+			var p: Array = _dirNode(int(wn))
+			for rec in near:
+				var hit: Array = WorldWaterRec.majorAt(rec, p[0], p[1], p[2])
+				if not hit.is_empty() and float(hit[0]) <= edge and float(hit[2]) > level + tol and float(hit[2]) <= L0 + WorldTerrain.BH:
+					return "a river meets it above its new level"
+		return ""
+
+	## The ground round a standing lake is held: no later lake's shore is cut under it.
+	func _holdBank() -> void:
+		var water: Dictionary = WorldWaterRec.canonSet(F, nodes)
+		var least: float = level - float(bank.underBh) * WorldTerrain.BH
+		for n in band:
+			if not water.has(n):
+				held[n] = maxf(float(held.get(n, -1.0e18)), least)
+
+	func _letGo(why: String) -> void:
+		outcome = "none"
+		WorldWaterRec.goneLog.append({"id": id, "why": why, "plan": planLevel, "L0": L0, "level": level, "nodes": nodes.size()})
+		nodes = {}
+		dug = {}
+		cut = {}
+		_claim()
+
 	func _setup() -> void:
+		if id == 0:
+			WorldWaterRec.goneLog.clear()
+			WorldWaterRec.steepStand = 0.0
+			WorldWaterRec.steepGone = 0.0
+		if not WorldWaterRec.twinMemoKept:   # the bank pass reads twins before the first dig clears them: nothing of the last lake or the last match is read
+			WorldWaterRec._twinMemo.clear()
 		nc = base.size()
 		first = int(lk[0])
 		w = int(lk[3])
@@ -1400,6 +1682,7 @@ class LakeJob extends RefCounted:
 			if float(mm[1]) < level:   # a node whose pass out of the seed is the level or more is not under water at it: the water would run off through it
 				nodes[int(mm[0])] = true
 		ph = 3
+		bank = WorldWaterRec.bankCfg()
 
 	func _stackStep() -> void:
 		var n: int = 0
@@ -1429,17 +1712,27 @@ class LakeJob extends RefCounted:
 			dj = DigJob.new(F, q, maxr, best, planLevel, level, claimed, dcfg)
 			ph = 4
 		else:
-			_claim()
+			_afterDig()
 
 	## The nodes this lake holds are claimed: a lake planned after it (a higher level) stops at its shore.
 	func _claim() -> void:
 		for idx in nodes:
 			claimed[idx] = true
+		if not bank.is_empty():
+			claimed.merge(WorldWaterRec.canonSet(F, nodes))
 		# the reach: the farthest node from the seed, and a cell for the shore
 		R = WorldWaterRec._R()
 		far2 = 0.0
 		for idx in dug:   # the dug nodes are held too, and inside the lake's reach
 			claimed[idx] = true
+		if outcome == "lowered":
+			dug.merge(cut, true)
+			var lowered: Array = cut.keys()
+			lowered.append_array(nodes.keys())
+			for n in lowered:
+				if dug.has(n):
+					for t in WorldWaterRec._twinsOf(F, int(n)):
+						dug[t] = dug[n]
 		keys = nodes.keys()
 		keys.append_array(dug.keys())
 		ki = 0
@@ -1464,5 +1757,7 @@ class LakeJob extends RefCounted:
 		var rec: Dictionary = {"k": "lake", "id": id, "c": q, "r": sqrt(far2) + 2.0 * float(F.N > 0) * (float(SimConst.PLANET_NC) * SimConst.COL / 4.0 / float(F.N)), "level": level, "nodes": nodes, "face": face, "tight": WorldWaterRec.spillOn()}
 		if not dug.is_empty():
 			rec["dug"] = dug
+		if outcome != "":
+			rec["bank"] = outcome   # for tools
 		result = rec
 		done = true

@@ -470,6 +470,7 @@ class GenJob extends RefCounted:
 	var wf = null
 	var sorted: Array = []
 	var claimed: Dictionary = {}
+	var held: Dictionary = {}       # the lakes' banks, so that one lake's lowered shore does not undercut another's
 	var nl: int = 0
 	var wsum: float = 0.0
 	var gen: Dictionary = {}         # the first ring's places
@@ -680,13 +681,25 @@ class GenJob extends RefCounted:
 			if nl >= sorted.size():
 				stage = 2
 				return
-			lakeJ = WorldWaterRec.LakeJob.new(P, wf, sl.circ, sorted[nl], S.base, nl, claimed)
+			lakeJ = WorldWaterRec.LakeJob.new(P, wf, sl.circ, sorted[nl], S.base, nl, claimed, held)
 		if lakeJ.step():   # a lake a flood's chunk of nodes a step
 			S.fieldRecs.append(lakeJ.result)
+			_tellPlan(sorted[nl], lakeJ.result)
 			lakeJ = null
 			nl += 1
 			if nl >= sorted.size():
 				stage = 2
+
+	## The ring's list of lakes is told what the bank rule did with one: the column water (WorldLakes.refill, where the planet's own water is off), the director and the renderer read that list, and must not
+	## put water back at the old level or see a lake that is gone. lk is the list's own entry (sorted holds the same arrays).
+	func _tellPlan(lk: Array, rec: Dictionary) -> void:
+		if WorldWaterRec.planStale:
+			return
+		var b: String = str(rec.get("bank", ""))
+		if b == "none":
+			lakes.erase(lk)
+		elif b != "":
+			lk[2] = float(rec.level)
 
 	func _rivers() -> void:
 		S.fieldRecs.append_array(WorldWaterRec.riversNear(P, sl.circ))

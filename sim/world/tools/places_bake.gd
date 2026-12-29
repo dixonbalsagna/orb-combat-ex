@@ -187,7 +187,7 @@ func _place(from: String, planets: Array, sizes: PackedStringArray, merge: bool)
 				P.majors = null   # the big rivers are routed round the towns where they now stand
 				var changed: int = 0
 				for i in range(P.n):
-					var want: int = int(ceil(float(_arg("want", str(WANT))) * float(rows[i].n)))
+					var want: int = int(ceil(float(_arg("want", str(WANT) if round_ < ROUNDS else "1.0")) * float(rows[i].n)))   # a planet still under 95 in 100 after the first rounds: every town looks for every building
 					count[i] = _count(P, i).n
 					if count[i] >= want:
 						continue
@@ -232,10 +232,10 @@ func _place(from: String, planets: Array, sizes: PackedStringArray, merge: bool)
 				units = maxf(units, moved[i])
 			print("PLACED %s planet %d: %d of %d buildings (%.1f%%), %d towns moved (half within %d units, furthest %d); under nine tenths:%s; kinds gone:%s; %d s" % [size, p, total, was_total, 100.0 * float(total) / float(maxi(1, was_total)), moved.size(), int(how[how.size() / 2]) if not how.is_empty() else 0, int(units), short_ if short_ != "" else " none", lost if lost != "" else " none", (Time.get_ticks_msec() - t0) / 1000])
 			if not ("--dry" in OS.get_cmdline_user_args()):
-				_write(key, out, sums)
+				_write(made, out, sums)
 
 
-func _write(key: String, sizes: Dictionary, sums: Dictionary) -> void:
+func _write(made: Dictionary, sizes: Dictionary, sums: Dictionary) -> void:
 	var lines: PackedStringArray = ["{", " \"schema\": \"biomes.places-moved/1\",",
 		" \"_about\": \"Where the towns of the changed planets stand: today's towns, moved only where the new ground would cost them buildings. By size (the planet's columns) and planet: [kind, x, y, z (bits), radius]. Written by sim/world/tools/places_bake.gd; read by sim/world/places_table.gd while the data files are what it was made on (made).\",",
 		" \"made\": %s," % JSON.stringify(made), " \"today\": %s," % JSON.stringify(sums), " \"sizes\": {"]
