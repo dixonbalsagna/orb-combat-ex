@@ -1,0 +1,104 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 8912a2b..fa16e22 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -8952,9 +8952,12 @@ func _beam_layer(S: SimState, f, T: float) -> void:
+ 		return
+ 	for b in S.beams:
+ 		if b.A == f and b.t < b.life:
++			var on_after: bool = RenderAnim.won_follow and not _won.is_empty() and not b.clashing   # (the beam that runs on after the blast)
++			if on_after:
++				_won_beam(S)
+ 			if b.clashing and S.game.clash == null and not _won.is_empty():
+ 				continue   # the struggle he won has gone off: its beam lies in the list through the freeze, a hair under its life, and the hand is _won_layer's now
+-			var held: bool = RenderAnim.beam_hand and b.clashing and S.game.clash != null and DirBeam.burstOn()   # in a struggle that ends in a blast the hand stays out as long as the beam pours from it
++			var held: bool = RenderAnim.beam_hand and b.clashing and S.game.clash != null and DirBeam.burstOn() or on_after   # in a struggle that ends in a blast the hand stays out as long as the beam pours from it
+ 			var bwt: float = 1.0 if held else 1.0 - smoothstep(0.55, 0.95, b.t)
+ 			var fid: String = _cast_id("fire")
+ 			# the right stick's beam (docs/animation/stick-class.md): the snap-beam is a short beam (its own pose, which goes with the beam's short life), and the others are cast along the aim they were latched at:
+@@ -9013,6 +9016,9 @@ func _won_layer(S: SimState, f) -> void:
+ 	var n: float = (S.T - float(_won.t0)) / SimConst.DT   # live ticks: the freeze doesn't count
+ 	var stay: float = float(AnimData.struggle.get("won_ticks", 0.0))
+ 	var out: float = maxf(float(AnimData.struggle.get("won_out_ticks", 0.0)), 1.0)
++	if RenderAnim.won_follow:   # (down 2 ticks after the last tick his beam ran; none after the blast: at once)
++		stay = float(_won.get("end", 0.0)) + 2.0
++		out = maxf(out, 12.0)
+ 	if n < -0.5 or n >= stay + out or f.state != "free" or f.rush != null or (S.dirS.ex != null and S.tick > int(_won.tick) and (S.dirS.ex.A == f or S.dirS.ex.D == f)):
+ 		_won = {}
+ 		return
+@@ -9034,6 +9040,15 @@ func _won_layer(S: SimState, f) -> void:
+ 		if float(m[1]) > 0.001:
+ 			_mix_pose(AnimData.pose(String(m[0])), w * float(m[1]))
+ 	_aim_arms(float(_won.alpha), w)
++	debug["won_w"] = w
++	var kick: float = sin(PI * clampf((n - stay) / 8.0, 0.0, 1.0)) if RenderAnim.won_follow else 0.0
++	if kick > 0.001:   # the recoil: the hand is thrown back toward the shoulder as it starts down
++		_mix_pose(AnimData.pose(_cast_id("charge")), 0.4 * kick)
++
++
++## A beam of his is still running after the struggle he won.
++func _won_beam(S: SimState) -> void:
++	_won["end"] = (S.T - float(_won.t0)) / SimConst.DT
+ 
+ 
+ ## The fighter's own casting pose for a beam (data/anim/pair_live.json `roles.<fighter>.beam`: `charge` and `fire` pose ids, `bone` the firing hand): the generic closed-fist pair (beam.charge, beam.fire) when
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index a95fcb5..d54d5d7 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -39,6 +39,7 @@ static var rd_oop: bool = true             # RG3: six more degrees of freedom ou
+ static var air_brake: bool = true            # RG2: the sim's air brake braces a launched fighter against his velocity (an `air_brake` event; inert without one); --no-air-brake is the before
+ static var chain_poses: bool = true          # RG4: World's interior contacts and its lodge play the ceiling's slam and rebound and the climb out (data/anim/chain.json); inert without those events; --no-chain-poses is the before
+ static var wall_body: bool = true            # the body at a building: the curl, the slap, held in the wall and prying loose, the fold going through (data/anim/wall_body.json); inert without the projectile meeting (S.meetOn); --no-wall-body is the before
++static var won_follow: bool = true   # a won struggle: the hand stays while his beam runs, then eases down with a recoil (false: won_ticks, as before)
+ static var wall_limp: bool = true   # a limp body takes no brace and no roof balance from the wall layer (off: as it was, for the check's control)
+ static var tumble_brace: bool = false       # OFF: a skid that slows into a tumble braces too (no `land` event is sent there; the body reads f.tumbleT); --tumble-brace turns it on
+ static var slide_proud: bool = false        # OFF: the proud fighter performs his slide, beat by beat by the speed he has left (data/anim/slide.json); --slide-proud turns it on
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 0c6b58b..53f642a 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -4837,7 +4837,43 @@ func _hand_probe(who: String, off: bool, live: int, does: String, aim: float = 0
+ 	return res
+ 
+ 
++func _test_won_hand() -> void:
++	var follow_was: bool = RenderAnim.won_follow
++	var hand_was: bool = RenderAnim.beam_hand
++	RenderAnim.beam_hand = true
++	for follow in [true, false]:
++		for runs in [0, 30]:   # the blast (the beam ends there), and through (it runs on)
++			RenderAnim.won_follow = follow
++			_sm(7, {"p1": false, "p2": false})
++			var S: SimState = main.host.S
++			var f = S.fighters[0]
++			var af: AnimFighter = RenderAnim.fighter(S, f)
++			af._fired = {"pose": af._cast_id("fire"), "alpha": 0.0, "mixed": []}
++			af.on_beam_won(S)
++			f.state = "free"
++			f.rush = null
++			S.dirS.ex = null
++			f.input = null
++			var t0: float = S.T
++			var down: int = -1
++			for n in range(80):
++				S.T = t0 + n * SimConst.DT
++				if n < runs:
++					af._won_beam(S)
++				af._won_layer(S, f)
++				if down < 0 and (af._won.is_empty() or float(af.debug.get("won_w", 1.0)) < 0.999):
++					down = n
++			var good: bool = down >= runs and down <= runs + 4
++			if follow:
++				_expect(good, "a won struggle, beam running %d ticks on: the hand starts down at tick %d (within 4 of its end)" % [runs, down])
++			else:
++				_expect(not good, "control, the fixed count: beam running %d ticks on, the hand starts down at tick %d (outside)" % [runs, down])
++	RenderAnim.won_follow = follow_was
++	RenderAnim.beam_hand = hand_was
++
++
+ func _test_beam_hand() -> void:
++	_test_won_hand()
+ 	AnimData.load_every_wave()
+ 	_sm(4, {"p1": false, "p2": false})
+ 	for i in range(10):

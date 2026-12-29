@@ -1,0 +1,41 @@
+diff --git a/sim/director/tools/struggle_burst_check.gd b/sim/director/tools/struggle_burst_check.gd
+--- a/sim/director/tools/struggle_burst_check.gd
++++ b/sim/director/tools/struggle_burst_check.gd
+@@ -94,6 +94,10 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
+ 			(r.path as Array).append(_at(S, p0))
+ 		elif int(r.tick) >= 0:
+ 			r.frozen = int(r.frozen) + 1
++			if ran == 0:
++				r["own"] = int(r.get("own", 0)) + 1   # the ending's own stop: until the match first runs again
++			else:
++				(r.get_or_add("later", []) as Array).append(ran)   # another stop, after so many ticks the match ran
+ 		var boom: bool = false
+ 		for e in S.out.fx:
+ 			if e.type == "fire":
+@@ -344,6 +348,7 @@ func _through() -> void:
+ 	var holes: Array = [[], []]
+ 	var left: Array = [[], []]
+ 	var still: Array = []
++	var after: Array = []
+ 	_wide = DirBeamSpace.half(3)
+ 	for on in 2:
+ 		WorldStruggleMeet.block()["enabled"] = on == 1
+@@ -354,7 +359,8 @@ func _through() -> void:
+ 			(left[on] as Array).append(float(b[3]) if b.size() == 5 else -1.0)
+ 			(word[on] as Array).append("%s %s" % [r.how, r.source])
+ 			(holes[on] as Array).append(int(r.get("holes", -1)))
+-			still.append(int(r.frozen))
++			still.append(int(r.get("own", 0)))
++			after.append("%s %s" % [str(r.get("later", [])), str(r.hits)])
+ 	WorldStruggleMeet.block()["enabled"] = was
+ 	var full: float = _wide
+ 	_wide = 0.0
+@@ -365,7 +371,7 @@ func _through() -> void:
+ 	_ok((beam[0] + beam[1]).all(func(b): return (b as Array).size() == 5 and float(b[4]) >= 0.8 * full), "through, the width: it goes on at least 0.8 as wide as the winner's beam in the struggle (%.0f; %s)" % [full, str((beam[0] + beam[1]).map(func(b): return b[4] if (b as Array).size() == 5 else -1.0))])
+ 	_ok((left[0] + left[1]).all(func(v): return float(v) > 0.2 and float(v) < 0.5), "through, the end: it is gone within half a second of the match's time, about as the cloud is (seconds left: %s)" % str((left[0] + left[1]).map(func(v): return snappedf(float(v), 0.01))))
+ 	var stop: int = int(DirBeam._bs().burst.run.freezeTicks)
+-	_ok(still.all(func(n): return absi(int(n) - stop) <= 1), "through, the stop: the match stands still about as long as at a win with a break-through, and the loser leaves (%d ticks; %s)" % [stop, str(still)])
++	_ok(still.all(func(n): return absi(int(n) - stop) <= 1), "through, the stop: the match stands still about as long as at a win with a break-through, and the loser leaves (%d ticks; %s; other stops in the 45 ticks after, by the ticks the match had run, and what he met: %s)" % [stop, str(still), str(after)])
+ 	print("  through, holes dug on that tick (a figure, no row): without World's crater %s, with it %s" % [str(holes[0]), str(holes[1])])
+ 
+ 
