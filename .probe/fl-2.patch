@@ -1,0 +1,14 @@
+diff --git a/net/tools/skid_rollback_check.gd b/net/tools/skid_rollback_check.gd
+index 4e3c82f09..0daaa2872 100644
+--- a/net/tools/skid_rollback_check.gd
++++ b/net/tools/skid_rollback_check.gd
+@@ -73,6 +73,9 @@ func _init() -> void:
+ 	print("Orb Combat EX skid rollback check   Godot %s%s" % [Engine.get_version_info().string, "   negative control" if negative else ""])
+ 	if "--trial" in args:
+ 		var why: String = NetTrial.apply(true)
++		if args.has("--key=water.flood"):
++			WorldFill.setFlood(false)   # the flood alone off, the rest of planet_change on
++			print("left off: water.json flood.enabled")
+ 		if why != "":
+ 			print("FAIL  " + why)
+ 			quit(1)
