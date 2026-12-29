@@ -1,0 +1,81 @@
+World, 28 December (EP): a count of the turns taken from a named start. A new script only, on perf/joined-next. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/turn_count.gd b/sim/world/tools/turn_count.gd
+new file mode 100644
+index 0000000..b6c51b7
+--- /dev/null
++++ b/sim/world/tools/turn_count.gd
+@@ -0,0 +1,73 @@
++extends SceneTree
++## A count: the turns the chooser takes in matches begun at a named start, and the land the line sweeps over in each. No verdict but that turns were seen. Run node tools/orb-state.mjs . first.
++##   godot --headless --path . --script res://sim/world/tools/turn_count.gd -- [--planet=7 --size=big --start=beds,1 --matches=12 --seconds=40]
++
++func _arg(name: String, fallback: String) -> String:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--%s=" % name):
++			return a.substr(name.length() + 3)
++	return fallback
++
++
++## The highest ground on the sim's line round x: the land a sight line along it would be held on.
++func _high(S: SimState, x: float) -> float:
++	var top: float = -1.0e9
++	for i in range(-16, 17):
++		top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(x + 150.0 * i), 0.0))
++	return top
++
++
++func _init() -> void:
++	var su: Dictionary = {"planet": int(_arg("planet", "7")), "planetGen": 3, "planetSize": _arg("size", "big"), "touch": 3}
++	var at: PackedStringArray = _arg("start", "beds,1").split(",")
++	var J = WorldStarts.job(su)
++	while J != null and not J.step(1000000):
++		pass
++	var list: Array = J.found.get(at[0], []) if J != null else []
++	var n: int = int(at[1]) - 1
++	if n < 0 or n >= list.size():
++		print("  FAIL no start %s (found %d of that kind)" % [_arg("start", "beds,1"), list.size()])
++		quit(1)
++		return
++	su["arena"] = list[n].arena if list[n].has("arena") else WorldRingPick.arenaOf(WorldRingPick.throughSpec(list[n].t, J._cols, list[n].phi))
++	var turns := 0
++	var like := 0
++	var firstLike := 0
++	for m in range(int(_arg("matches", "12"))):
++		var S: SimState = SimCore.createSim()
++		SimCore.newMatch(S, m + 1, {"p1": false, "p2": false}, su.duplicate(true))
++		var was := false
++		var from := 0.0
++		var x := 0.0
++		var before := 0.0
++		var top := 0.0
++		var total := 0.0
++		var k := 0
++		var said := ""
++		for t in range(int(_arg("seconds", "40")) * 60):
++			SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++			for e in S.out.feed:
++				if str(e).contains("SWING "):
++					said = str(e)
++			S.out.feed.clear()
++			S.out.fx.clear()
++			var now: bool = S.swing != null and S.swing.active
++			if now and not was:
++				x = float(S.fighters[0].x)
++				from = 0.0
++				before = _high(S, x)
++				top = before
++				total = float(S.swing.left)
++			if now:
++				top = maxf(top, _high(S, x))
++			if was and not now:
++				k += 1
++				turns += 1
++				var is45: bool = absf(total - 45.0) <= 10.0
++				like += 1 if is45 else 0
++				firstLike += 1 if is45 and k == 1 else 0
++				print("TURN match %d number %d at %.1f s: asked %.0f deg%s, land on the line %.0f before, %.0f at its highest in the sweep, %.0f after | %s" % [m + 1, k, t / 60.0, total, " (LIKE QA'S)" if is45 else "", before, top, _high(S, x), said.left(700)])
++			was = now
++	print("TURNS %d in all; %d of 35 to 55 degrees the way of QA's, %d of them a match's first" % [turns, like, firstLike])
++	print("TURN COUNT: %s" % ("done" if turns > 0 else "1 check(s) failed: no turn seen, so nothing was counted"))
++	quit(0 if turns > 0 else 1)
