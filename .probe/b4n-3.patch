@@ -1,0 +1,45 @@
+diff --git a/render/core/plough.gd b/render/core/plough.gd
+index f7973385c6ea854b9e65527c3b89eadd3fe28227..77451e3e22d1118af570062fe233aa08fc81b3ea 100644
+--- a/render/core/plough.gd
++++ b/render/core/plough.gd
+@@ -125,6 +125,8 @@ static func shape() -> Shape:
+ 	return _shape_of
+ 
+ 
++static var told: bool = "--tilegives" in OS.get_cmdline_user_args()   # tests only: each slide's start, end and jumps, a line each (_tell)
++var _said: Dictionary = {}
+ var closing: Array = []  # slides that ended off the ground's own end (a hop, a catch): [the Slide as it was, what World ended it with or null, the tick, the body while he may still come down within hopBH, else -1]; the ground eases from the one to the other
+ var cuts: Array = []     # by body (SimHost: the fighters, then the other fights' bodies): the Slide the frames up to the next tick draw, or null
+ const LATELY: int = 20   # ticks a slide's line is still a body's own after its last one: the end's pieces, and a frame that ran several ticks
+@@ -207,6 +209,31 @@ func tick(S: SimState, bodies: Array, new_from: int) -> void:
+ 			cuts.append(b)
+ 		if cut_first:
+ 			_line_of(S, i, cuts[i])
++		if told:
++			_tell(S, i, f, a, b, cuts[i])
++
++
++## (tests only: told) A line when body i's slide starts, ends, or changes by a lot.
++func _tell(S: SimState, i: int, f, a: Slide, b: Slide, c: Slide) -> void:
++	if a == null and b == null:
++		_said.erase(i)
++		return
++	var deep: float = 0.0
++	if c != null:
++		for k in range(3, c.segs.size(), 4):
++			deep = maxf(deep, c.segs[k])
++	var last: Array = _said.get(i, [0.0, 0.0])
++	var how: String = "goes on"
++	if b == null:
++		how = "is caught, or never slid: it shuts" if c == null else ("leaves the ground" if f.state == "launched" else "stops")
++	elif a == null or a.evt != b.evt or a.start != b.start:
++		how = "starts"
++	elif absf(b.end - float(last[0])) < 16.0 and absf(deep - float(last[1])) < 10.0:
++		return
++	var at: Slide = b if b != null else a
++	print("SLIDE tick %d, body %d %s: column %.0f, %.0f units along at %.0f a second; it thinks it ends at %.0f (before: %.0f)%s; World's trench is drawn up to %.0f; opened %.1f deep at most (before: %.1f); %d marks; %s" % [S.tick, i, how, SimWrap.wrap(at.x0 + at.dir * at.s) / SimConst.COL, at.s, at.v, at.end, float(last[0]),
++		", it ended at %.0f" % c.end if b == null and c != null else "", c.lo if c != null else at.lo, deep, float(last[1]), int(S.storeN), "thrown" if at.thrown else "skid"])
++	_said[i] = [at.end, deep]
+ 
+ 
+ ## Body i's line, kept up while it slides and let go LATELY ticks after (or as a rollback goes back before it).
