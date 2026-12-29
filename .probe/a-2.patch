@@ -1,0 +1,21 @@
+diff --git a/render/camera/tests/slide_hold_check.gd b/render/camera/tests/slide_hold_check.gd
+index 36ae4b8..46d523b 100644
+--- a/render/camera/tests/slide_hold_check.gd
++++ b/render/camera/tests/slide_hold_check.gd
+@@ -163,7 +163,7 @@ func _init() -> void:
+ 	var n: int = ends[0].size()
+ 	var fit: Array = ends[0].filter(func(q): return q[7])
+ 	print("PARTS: the walk ahead and the match move a sent body otherwise on %d of %d ticks; what else came with those ticks: %s" % [part_n[1], part_n[0], str(parts)])
+-	print("SWITCHES as this run has them: lens-floor %s, near-ground %s, pile-wider %.2f, whole-body %s, finish-room %s, pile-calm %s, calm-brawl %s" % [str(_probe.lens_floor), str(_probe.near_ground), _probe.pile_wider, str(_probe.whole_body), str(_probe.finish_room), str(_probe.pile_calm), str(_probe.calm_brawl)])
++	print("SWITCHES as this run has them: curve %s, height tilt %s, swing %s, lens-floor %s, near-ground %s, pile-wider %.2f, whole-body %s, finish-room %s, pile-calm %s, calm-brawl %s" % [str(_probe.curve), str(_probe.height_tilt), str(_probe.swing_view), str(_probe.lens_floor), str(_probe.near_ground), _probe.pile_wider, str(_probe.whole_body), str(_probe.finish_room), str(_probe.pile_calm), str(_probe.calm_brawl)])
+ 	for c in [[-99.0, 1.0], [1.0, 3.0], [3.0, 5.0], [5.0, 7.0], [7.0, 99.0], [-99.0, 99.0]]:
+ 		var part: Array = ends[0].filter(func(q): return q[9] > c[0] and q[9] <= c[1])
+ 		var bare: Array = ends[1].filter(func(q): return q[9] > c[0] and q[9] <= c[1])
+@@ -285,6 +285,7 @@ func _rig(S: SimState, on: bool) -> SplitRig:
+ ## The game's own camera with the slide camera on or off: every piece as the data has it, and what main.gd (_ready) and split_view.gd (Reduce flashing) set on theirs.
+ ## tools/flash/flash_worst.gd --fight holds this one against the game's, tick by tick: what main.gd sets anew belongs here too.
+ static func like_game(on: bool) -> SplitRig:
++	RenderTileGround.on = true   # (as main.gd sets it before it builds its camera; without it the camera knows no curve, no height tilt, no swing: the runs of 29 December)
+ 	var r := SplitRig.new()
+ 	r.swing_view = CamPlaces.piece("swingView") and RenderTileGround.on
+ 	r.peak_launch = CamPlaces.piece("peakLaunch") and RenderTileGround.on
