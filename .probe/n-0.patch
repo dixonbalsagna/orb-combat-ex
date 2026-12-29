@@ -1,0 +1,38 @@
+diff --git a/sim/world/tools/store_rewind_check.gd b/sim/world/tools/store_rewind_check.gd
+index c3c471cef..d57a360e1 100644
+--- a/sim/world/tools/store_rewind_check.gd
++++ b/sim/world/tools/store_rewind_check.gd
+@@ -30,8 +30,12 @@ func _point(q: Array, reach: float) -> Array:
+ 	return [p[0] / n, p[1] / n, p[2] / n]
+ 
+ 
++## Records are dry unless soak: a rewind that drops a record with water is built anew (its level moves older records'), so the rows that count a cut hold none.
++var soak: bool = false
++
++
+ func _crater(S: SimState, p: Array, r: float, sup: int) -> void:
+-	var water: float = rng.randf_range(-50.0, 50.0) if rng.randf() < 0.2 else WorldStore.DRY
++	var water: float = rng.randf_range(-50.0, 50.0) if rng.randf() < 0.2 and soak else WorldStore.DRY
+ 	WorldStore.add(S, p[0], p[1], p[2], r, r * rng.randf_range(0.1, 0.6), 0.2, 1.0, 0, 0, 0.0, 0, sup, 0, water)
+ 
+ 
+@@ -314,6 +318,19 @@ func _rows() -> void:
+ 		WorldStore._ix.erase(S.get_instance_id())
+ 		WorldStore._index(S)
+ 	ok(levels == 0 and rises == 0 and listedW == wantW, "water on an older record, on a dropped one, on a kept one: levels as a fresh index's (%d differ), %d rise entries left over, records listed %s, wanted %s" % [levels, rises, str(listedW), str(wantW)])
++
++	# real joined water among the dropped records: _rewind refuses (no cheap exact cut), the index is built anew and reads as a fresh one
++	soak = true
++	var saveW: NetSnapshot = NetSnapshot.take(S, pool)
++	var mW: int = S.storeN
++	_marks(S, q, 40)
++	_reads(S, at)
++	var wet: int = WorldStore._index(S).get("eff", {}).size()
++	NetSnapshot.restore(S, saveW, pool)
++	var listedReal: int = _listed(S)
++	var off: int = _levels(S)
++	ok(wet > 0 and listedReal == mW and off == 0, "water on real dropped records (%d levels held): built anew (%d listed of %d), levels as a fresh index's (%d differ)" % [wet, listedReal, mW, off])
++	soak = false
+ 	# another planet size: a record's boxes follow it, so the entry is built again, both a current one and one a restore would have cut
+ 	var nc: int = SimConst.PLANET_NC
+ 	var save5: NetSnapshot = NetSnapshot.take(S, pool)
