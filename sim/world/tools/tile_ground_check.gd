@@ -51,6 +51,7 @@ func _match_read(at: Array) -> Array:   # what the match reads at these points
 
 
 func _init() -> void:
+	RenderTileField.read_all = true   # no tile takes points from another here: one made 500 too high would hand them on
 	var t_all: int = Time.get_ticks_msec()
 	for planet in [7, 4]:
 		WorldFill.setFlood(true)

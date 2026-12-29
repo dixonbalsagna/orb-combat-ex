@@ -1729,6 +1729,9 @@ jobs:
       - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
+      - name: "A new tile of ground takes the points it shares with the finished tiles beside it from them, the same to the byte as worked out (tile_beside_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/tile_beside_check.gd'
       - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd'

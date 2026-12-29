@@ -120,6 +120,10 @@ var _job_at: int = 0
 var _job_recs: bool = false
 var _job_wet: bool = false
 var _job_lakes: bool = true         # ... and a lake's or a river's record reaches it: its nodes ask the records for water (_quick_rows asks the same way)
+var _touched: Dictionary = {}       # a tile made whole by its own reads -> the part of it a mark has changed, or asked for, since (an empty rect: none). Tiles beside each other share three rows of points:
+var beside_nodes: int = 0           # ... a new one takes them from those outside that part, and so many have been taken (_beside)
+static var read_all: bool = false   # tests only: every point of a new tile is worked out, as until 2026-12-28 (tile_beside_check: the same bytes)
+static var beside_any: bool = false # tests only: a tile's points are taken whatever has changed since (tile_beside_check: it must show)
 static var all_water: bool = false  # tests only: every tile a record reaches asks for water, as until 2026-12-28 (tile_ground_check: the same bytes)
 var _job_band: bool = false
 var _job_marks: bool = false        # the job's nodes take the store's grooves (a field world, level 1 and finer, a store with marks)
@@ -1056,11 +1060,19 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 	var rw: int = _job_rect[2] - a0 + 1
 	if _job_quick and not _quick_rows(t0, budget_us):
 		return false
+	var beside: Array = _beside(f, L, i, j, n)
 	while _job_at < _job_n:
 		var a: int = a0 + _job_at % rw
 		var b: int = b0 + _job_at / rw
 		var q: int = b * TEX + a
 		if (_job_read[q] != 2) if _job_left else (_job_by != null and not _reached(f, n, i, j, a, b)):
+			_job_at += 1
+			_job_skips += 1
+			spend(RenderLook.TILE_STEADY_SKIP_US)
+			if _job_skips % 8 == 0 and clock_us() - t0 > budget_us:
+				return false
+			continue
+		if not beside.is_empty() and _from_beside(beside, a, b, q):
 			_job_at += 1
 			_job_skips += 1
 			spend(RenderLook.TILE_STEADY_SKIP_US)
@@ -1113,6 +1125,61 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 		return true
 	_store()
 	return true
+
+
+## The four tiles beside the job's own on its face (right, left, below, above) whose points it may take, each as [heights, water, bytes, grooves, bare ground, the part changed since], [] for none;
+## no list at all where every point has to be read. A shared point is the same node of World's lattice, by whole numbers, so what's worked out there is the same to the byte: as long as the tile
+## beside was read whole, no mark has touched the point since, and every mark in the store has been asked for and cut.
+func _beside(f: int, L: int, i: int, j: int, n: int) -> Array:
+	if read_all or _job_part or _job_by != null or not field_world or _job_free:
+		return []
+	if not beside_any and (_marks_n != int(_S.storeN) or _marks_hash != int(_S.storeHash) or not _cuts.is_empty()):
+		return []
+	var out: Array = []
+	var some: bool = false
+	for e in [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]:
+		var k: int = f | (L << 3) | (int(e[0]) << 6) | (int(e[1]) << 15)
+		var is_there: bool = int(e[0]) >= 0 and int(e[0]) < n and int(e[1]) >= 0 and int(e[1]) < n and _touched.has(k) and _layer.has(k)
+		some = some or is_there
+		out.append(_as_shown(int(_layer[k])) + [_touched[k]] if is_there else [])
+	return out if some else []
+
+
+## Point a, b of the job (its place q) from a tile beside it, if one has it as a fresh read would give it.
+func _from_beside(beside: Array, a: int, b: int, q: int) -> bool:
+	var last: int = TEX - CELLS   # (the rows two tiles share)
+	if a >= last and a < CELLS and b >= last and b < CELLS:
+		return false
+	for s in range(4):
+		var e: Array = beside[s]
+		if e.is_empty():
+			continue
+		var a1: int = a - CELLS if s == 0 else (a + CELLS if s == 1 else a)
+		var b1: int = b - CELLS if s == 2 else (b + CELLS if s == 3 else b)
+		var at: int = a if s < 2 else b
+		if (at < CELLS) if s % 2 == 0 else (at >= last):
+			continue
+		var rc: PackedInt32Array = e[5]
+		if not beside_any and not rc.is_empty() and a1 >= rc[0] and a1 <= rc[2] and b1 >= rc[1] and b1 <= rc[3]:
+			continue
+		var p: int = b1 * TEX + a1
+		_job_h[q] = e[0][p]
+		_job_t[q] = 0.0 if (e[1] as PackedFloat32Array).is_empty() else e[1][p]
+		for c in range(4):
+			_job_c[q * 4 + c] = e[2][p * 4 + c]
+		_job_g[q] = 0.0 if (e[3] as PackedFloat32Array).is_empty() else e[3][p]
+		_job_b[q] = e[0][p] if (e[4] as PackedFloat32Array).is_empty() else e[4][p]   # (none kept: made before the first mark, or outside every one)
+		if _job_t[q] != 0.0 or _job_h[q] < 0.0:
+			_job_any_wet = true
+		beside_nodes += 1
+		return true
+	return false
+
+
+## Part rc of tile k has changed, or will: no tile beside it takes those points any more.
+func _touch(k: int, rc: PackedInt32Array) -> void:
+	if _touched.has(k):
+		_touched[k] = rc if (_touched[k] as PackedInt32Array).is_empty() else _union(_touched[k], rc)
 
 
 ## Does any of the marks the job is for reach its node a, b? One that none reaches is as it was stored: a record adds exactly nothing past its reach
@@ -1478,6 +1545,8 @@ func _store() -> void:
 				break
 	var made: int = _job_key
 	_put(slot)
+	if not _job_part and _job_by == null:   # (a mark that came while it was made: part of it was worked out from its bare ground, a sum of 32-bit steps)
+		_touched[made] = PackedInt32Array()
 	if together:
 		_set_join(made)
 	elif not _job_dirty.is_empty():
@@ -1505,6 +1574,8 @@ func _put(slot: int) -> void:
 			_ready.erase(_keys[slot])
 			_unready(_keys[slot])
 		_layer.erase(_keys[slot])
+		_touched.erase(_keys[slot])
+	_touched.erase(_job_key)
 	_keys[slot] = _job_key
 	_stamp[slot] = _frame
 	_layer[_job_key] = slot
@@ -1912,6 +1983,7 @@ func _box_rect(box: Array, n: int, i: int, j: int) -> PackedInt32Array:
 
 ## The groove at store place o into tile key, at the rect rc of its points.
 func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over: Array = [], wet: bool = false) -> void:
+	_touch(key, rc)
 	if _stand_by.has(key):
 		_stand_ask.append(key)
 	_cut_is = []
@@ -2067,6 +2139,7 @@ func _cut_told(what: String, t0: int) -> void:
 
 ## A tile whose points a groove changed, to the graphics card.
 func _cut_shown(key: int, rc: PackedInt32Array) -> void:
+	_touch(key, rc)
 	var slot: int = int(_layer[key])
 	version += 1
 	_stored.append([version, key, key, rc])   # (rc: nothing else of it changed)
@@ -2270,6 +2343,7 @@ func _plough(e: Array) -> void:
 
 
 func _plough_tile(key: int, rc: PackedInt32Array, c: RenderPlough.Slide, s: float, n: RenderPlough.Shape, p0: Vector3, along: Vector3, side: Vector3, share: float, to: RenderPlough.Slide) -> void:
+	_touch(key, rc)
 	var slot: int = int(_layer[key])
 	var h: PackedFloat32Array = (_hs[slot] as PackedFloat32Array).duplicate()
 	var g: PackedFloat32Array = (_gs[slot] as PackedFloat32Array).duplicate()
@@ -3885,6 +3959,7 @@ func _let_go(k: int) -> void:
 	var lay: int = int(_layer[k])
 	_off_tile(k, _whole())
 	_layer.erase(k)
+	_touched.erase(k)
 	_keys[lay] = -1
 	_drafts.erase(k)
 	_draft_of.erase(k)
@@ -4250,6 +4325,7 @@ func _whole() -> PackedInt32Array:
 
 ## A tile a new mark reaches, asked to be baked again: its rect grows to hold the new one's, and it stays due from its first ask.
 func _ask_rebake(k: int, rc: PackedInt32Array, at: int, by: Array) -> void:
+	_touch(k, rc)
 	if _rebake.has(k):
 		rc = _union(_rebake_rect[k], rc)
 		(_rebake_by[k] as Array).append_array(by)
