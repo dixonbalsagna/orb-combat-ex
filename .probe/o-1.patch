@@ -1,0 +1,342 @@
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 915ebed..02d9bcb 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -118,6 +118,14 @@ static func undermined(S: SimState, x: float, reach: float, cause) -> int:
+ 		return 0
+ 	if cause != null and cause.hd != null and cause.hd.kind != 0 and WorldBrunt.sendTier(S, cause) <= 2:   # a pack body's own blast at tiers 1 and 2: the town keeps its houses
+ 		return 0
++	# Only a house the dig itself reaches can have lost ground to it. A dig's records lie at WorldCrater's point for its strip x, so a house whose nearest side is further than `reach` from that point's
++	# depth is skipped unread. (The dig's own depth is no bound: small holes add up.)
++	var zc: float = NAN
++	if WorldCrater._globeLive(S):
++		var q: Array = WorldCrater._pointOf(S, x)
++		if not q.is_empty():
++			SimField.strip(S, q[0], q[1], q[2])
++			zc = SimField.sz
+ 	var fell: int = 0
+ 	for bi in near(S, x, reach + UM_HALF):
+ 		var b = S.buildings[bi]
+@@ -125,6 +133,8 @@ static func undermined(S: SimState, x: float, reach: float, cause) -> int:
+ 			continue
+ 		if absf(SimWrap.sdx(x, b.x)) - 0.5 * b.w > reach:
+ 			continue
++		if not is_nan(zc) and absf(b.z - zc) - 0.5 * b.d > reach:
++			continue
+ 		if holeDrop(S, bi, b) <= _umDrop:
+ 			continue
+ 		damageBuilding(S, b, b.hp, cause, "burst", x, 0.0)
+@@ -132,6 +142,49 @@ static func undermined(S: SimState, x: float, reach: float, cause) -> int:
+ 	return fell
+ 
+ 
++## The mouths of the holes made on this tick: the store's crater and scorch records stamped S.T, newest first, [x, y, z, radius] each. A beam records its groove and its strike before its blast, so at the
++## blast these are the beam's own hole. Read from state, so a rollback reads it the same. The look back is bounded (the heaps of houses that just fell lie between).
++static func _holesNow(S: SimState) -> PackedFloat64Array:
++	var a := PackedFloat64Array()
++	if not underminedOn() or S.planetGen < 3 or not ("store" in S) or S.frame == null:
++		return a
++	var k: int = int(S.storeN) - 1
++	var seen: int = 0
++	while k >= 0 and seen < 256:
++		var o: int = k * WorldStore.STRIDE
++		var kd: int = int(S.store[o])
++		if kd == WorldStore.KIND_CRATER or kd == WorldStore.KIND_SCORCH:
++			if S.store[o + (8 if kd == WorldStore.KIND_CRATER else 7)] != S.T:
++				break
++			a.append_array([S.store[o + 1], S.store[o + 2], S.store[o + 3], S.store[o + 4]])
++		k -= 1
++		seen += 1
++	return a
++
++
++## Is small house bi's middle or a side inside one of those mouths?
++static func _inMouth(S: SimState, holes: PackedFloat64Array, bi: int, b) -> bool:
++	if holes.is_empty() or b.kind != "house" or b.landmark > 0 or not WorldBrunt.isHouse(b) or S.bDir.size() != S.buildings.size() * 3:
++		return false
++	var R: float = WorldStore._R()
++	for at in UM_AT:
++		var qx: float = S.bDir[bi * 3]
++		var qy: float = S.bDir[bi * 3 + 1]
++		var qz: float = S.bDir[bi * 3 + 2]
++		if float(at[0]) != 0.0 or float(at[1]) != 0.0:
++			SimField.placeAt(S, SimWrap.wrap(b.x + float(at[0]) * 0.5 * b.w), b.z + float(at[1]) * 0.5 * b.d)
++			qx = SimField.ox
++			qy = SimField.oy
++			qz = SimField.oz
++		for i in range(0, holes.size(), 4):
++			var dx: float = (qx - holes[i]) * R
++			var dy: float = (qy - holes[i + 1]) * R
++			var dz_: float = (qz - holes[i + 2]) * R
++			if dx * dx + dy * dy + dz_ * dz_ < holes[i + 3] * holes[i + 3]:
++				return true
++	return false
++
++
+ static func _stLoad() -> void:
+ 	_stLoaded = true
+ 	_stErrors = []
+@@ -887,6 +940,7 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 	var r: float = r0 * tf
+ 	var ringLevelled: int = 0
+ 	var zc: float = float(cause.z) if (S.depthOn and cause != null and "z" in cause) else 0.0
++	var holes: PackedFloat64Array = _holesNow(S) if capLeft >= 0 else PackedFloat64Array()
+ 	for bi in near(S, x, r):
+ 		var b = S.buildings[bi]
+ 		if not b.alive or WorldSettle.noTarget(b.landmark):   # RL-242: a landmark barred by c09 (school, hospital, place of worship) takes no area damage: out of every blast and fall, a data fact and nothing to see
+@@ -913,7 +967,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 			continue
+ 		var lost0: float = S.world.structuresLost
+ 		var inRing: bool = d > r0
+-		var kp: float = keep if (capLeft >= 0 and levelled >= capLeft) else 0.0
++		var own: bool = _inMouth(S, holes, bi, b)   # a small house in the beam's own hole is outside its level limit: not held by it, not counted (rulings-2026-12-22.md section 11)
++		var kp: float = keep if (capLeft >= 0 and levelled >= capLeft and not own) else 0.0
+ 		if inRing and ringCap >= 0 and ringLevelled >= ringCap:
+ 			kp = RING_KEEP
+ 		var dd: float = dmg * (1.0 - SimMathx.jclamp(d / r, 0.0, 1.0) * 0.7)
+@@ -922,7 +977,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 			dd = minf(dd, b.hp - lv * b.maxhp)
+ 		damageBuilding(S, b, dd, cause, "implode", x, evt, false, kp)
+ 		if S.world.structuresLost > lost0:
+-			levelled += 1
++			if not own:
++				levelled += 1
+ 			if inRing:
+ 				ringLevelled += 1
+ 	if S.world.fallFold > 0.0:
+diff --git a/sim/world/tools/undermine_check.gd b/sim/world/tools/undermine_check.gd
+index df65fe6..12db845 100644
+--- a/sim/world/tools/undermine_check.gd
++++ b/sim/world/tools/undermine_check.gd
+@@ -2,6 +2,7 @@ extends "res://sim/world/tools/check_base.gd"
+ # A small house whose ground is dug away breaks with it (stages.json undermine; WorldStructures.undermined): on the dig's tick, with its people out, and
+ # its heap down in the hole; a tower and a landmark in the same hole keep their own rules; a shallow hole leaves it standing and small holes add up; a
+ # rollback stands it up again. The control: with the switch off the same dig leaves it standing over the hole.
++# Played on the new planets: big, craters that only cut, heaps as records. In the game a dig's record lies on the line (depth 0); the digs here are set at the house's own depth, to reach under it.
+ #   godot --headless --path . --script res://sim/world/tools/undermine_check.gd -- [--planet=3] [--touch=3]
+ var fails: int = 0
+ var planet: int = 3
+@@ -17,12 +18,35 @@ func ok(cond: bool, what: String) -> void:
+ 		print("  FAIL ", what)
+ 
+ 
++# The new planets as they play (the trial rows crater_cut_only and planet_change, with heap records), for this process; put back by _restore.
++var _had: Array = []
++
++
++func _newPlanets() -> void:
++	_had = [WorldCraters.globeCutOnly(), WorldCraters.globeHeapRecords(), WorldCraters.globeFlattenHeld(), WorldDeep.on(), WorldRanges.isOn(), WorldFill.floodOn(), String(WorldStarts.data().get("set", ""))]
++	WorldPin.newPlanet()
++	WorldCraters.setHeapRecords(true)
++
++
++func _restore() -> void:
++	WorldCraters.setCutOnly(_had[0])
++	WorldCraters.setHeapRecords(_had[1])
++	WorldCraters.setFlattenHeld(_had[2])
++	WorldDeep.setOn(_had[3])
++	WorldRanges.setOn(_had[4])
++	WorldFill.setFlood(_had[5])
++	WorldStarts.data()["set"] = _had[6]
++	WorldStarts._bakedLoaded = false
++	WorldPlanet.forget()
++	WorldField.forget()
++
++
+ # A fresh match and a lived-in small house on a block row, the nearest to the first fighter.
+-func _match() -> Array:
++func _match(horde: bool = false) -> Array:
+ 	WorldClimate.useGen(3)
+-	WorldPlanet.forget()
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": "medium"})
++	var setup: Dictionary = {"intro": false, "horde": horde, "juggle": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": "big"}
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false} if horde else {}, setup)
+ 	for i in range(10):
+ 		SimCore.step(S)
+ 	var best: int = -1
+@@ -33,6 +57,8 @@ func _match() -> Array:
+ 		if b.alive and b.popAlive > 0.0 and b.kind == "house" and b.landmark == 0 and WorldBrunt.isHouse(b) and int(b.row) == 1 and d < near:
+ 			near = d
+ 			best = i
++	if best < 0:
++		ok(false, "no lived-in small house on this planet: nothing tested")
+ 	return [S, best]
+ 
+ 
+@@ -53,19 +79,94 @@ func _bowl(S: SimState, b, depth: float) -> void:
+ 	WorldStore.add(S, SimField.ox, SimField.oy, SimField.oz, 900.0, depth, 0.0, 1.0, 1, -1, S.T, 0)
+ 
+ 
++# A felled pack body's landing beside a house, sent by the game's launch at tier 1 or 2 and stepped by the game, so the contact step itself keeps the house. The house already sits over 65 of hole.
++# The pack landing rule is on for the row, so the landing's area damage spares buildings and only the hole could bring it down.
++func _pack() -> void:
++	var had: bool = WorldBrunt.packLandOn()
++	WorldBrunt.setPackLand(true)
++	var m: Array = _match(true)
++	var S: SimState = m[0]
++	if int(m[1]) >= 0:
++		var bi: int = m[1]
++		var b = S.buildings[bi]
++		_bz = float(b.z)
++		var A = S.fighters[0]
++		var M = S.fighters[2]
++		A.tier = 2.0
++		_bowl(S, b, 65.0)
++		ok(b.alive and M.hd != null and M.hd.kind != 0 and WorldStructures.holeDrop(S, bi, b) <= 75.0, "a pack body, and a house standing over a shallow hole (%.0f)" % WorldStructures.holeDrop(S, bi, b))
++		M.out = false
++		M.hd.phase = 6
++		M.x = SimWrap.wrap(b.x + 0.5 * b.w + 90.0)
++		M.z = b.z
++		M.y = WorldTerrain.groundY(S, M.x, M.z) + 600.0
++		A.x = SimWrap.wrap(M.x - 150.0)
++		A.y = M.y
++		A.z = b.z
++		A.face = 1.0
++		ok(WorldBrunt.sendTier(S, A) <= 2, "sent at tier %d" % WorldBrunt.sendTier(S, A))
++		DirLaunch.doLaunch(S, A, M, {"name": "DRIVE DOWN", "ux": 0.02, "uy": -1.0}, SimPower.sendForce(S, A, 1800.0, "koFallback"), false)
++		var dug: int = 0
++		WorldCrater.pointHook = Callable(self, "_at")
++		for t in range(240):
++			S.out.fx.clear()
++			SimCore.step(S, [null, null, null, null, null])
++			for e in S.out.fx:
++				if String(e.type) == "crater" and String(e.cause) == "impact" and absf(SimWrap.sdx(b.x, e.x)) < 900.0:
++					dug += 1
++			if M.state != "launched" and t > 5:
++				break
++		WorldCrater.pointHook = Callable()
++		var drop: float = WorldStructures.holeDrop(S, bi, b)
++		ok(dug > 0 and drop > 75.0, "its landing beside the house digs past the line (%d craters, %.0f; else nothing was tested)" % [dug, drop])
++		ok(b.alive, "and the house stands: a felled pack body's landing breaks none by its hole")
++		WorldStructures.undermined(S, b.x, 900.0, A)
++		ok(not b.alive, "the same ground, with no pack body's landing, brings it down")
++	WorldBrunt.setPackLand(had)
++
++
++# The beam's level limit (capLeft 0: used up) holds no small house in the mouth of this tick's hole, and does hold it once the hole is an older one.
++func _limit() -> void:
++	for old in [false, true]:
++		var m: Array = _match()
++		var S: SimState = m[0]
++		if int(m[1]) < 0:
++			return
++		var bi: int = m[1]
++		var b = S.buildings[bi]
++		_bz = float(b.z)
++		var A = S.fighters[0]
++		WorldCrater.pointHook = Callable(self, "_at")
++		WorldCrater.scorch(S, b.x, 4.0, "", A, _bz, [0.05, 1.0])
++		WorldCrater.pointHook = Callable()
++		ok(b.alive and WorldStructures.holeDrop(S, bi, b) <= 75.0, "a shallow groove under it leaves it standing")
++		if old:
++			SimCore.step(S)
++		A.z = b.z
++		var y: float = WorldStructures.baseY(S, b) + 10.0
++		var n: int = WorldStructures.damageArea(S, b.x, y, 600.0, 1.0e7, A, false, 0.0, 0, 0.25, 1.0, "none")
++		if old:
++			ok(b.alive and b.hp >= 0.25 * b.maxhp - 0.001, "control, the hole a tick old: the used-up limit holds it (%.2f of its hp)" % (b.hp / b.maxhp))
++		else:
++			ok(b.hp <= WorldStructures.leaveFrac() * b.maxhp * 1.001 and n == 0, "in the beam's own hole the limit does not hold it (%.2f of its hp)" % (b.hp / b.maxhp))
++			n = WorldStructures.damageArea(S, b.x, y, 600.0, 1.0e7, A, false, 0.0, 0, 0.25, 1.0, "none")
++			ok(not b.alive and n == 0, "and the next blast takes it without counting it")
++
++
+ func _init() -> void:
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--planet="):
+ 			planet = int(a.substr(9))
+ 		elif a.begins_with("--touch="):
+ 			touch = int(a.substr(8))
++	_newPlanets()
+ 	# a deep hole under it
+ 	WorldStructures.setUndermine(true)
+ 	var m: Array = _match()
+ 	var S: SimState = m[0]
+-	ok(int(m[1]) >= 0 and S.frame != null, "a small house on a planet with its line")
+-	if int(m[1]) < 0:
+-		end_check(1)
++	ok(int(m[1]) >= 0 and S.frame != null, "a small house on a big planet with its line")
++	if int(m[1]) < 0 or S.frame == null:
++		_finish()
+ 		return
+ 	var bi: int = m[1]
+ 	var b = S.buildings[bi]
+@@ -86,11 +187,14 @@ func _init() -> void:
+ 	ok(fall != null and float(fall.delay) == 0.0, "its fall is told with no wait")
+ 	ok(WorldStructures.baseY(S, b) < base0 - 40.0, "what is left of it lies down in the hole (%.0f under)" % (base0 - WorldStructures.baseY(S, b)))
+ 	var left: int = 0
++	var others: int = 0
+ 	for i in range(S.buildings.size()):
+ 		var o = S.buildings[i]
+-		if o.alive and o.kind == "house" and o.landmark == 0 and WorldBrunt.isHouse(o) and absf(SimWrap.sdx(b.x, o.x)) < 900.0 and WorldStructures.holeDrop(S, i, o) > 75.0:
+-			left += 1
+-	ok(left == 0, "no small house is left standing over more than a body height of hole (%d)" % left)
++		if i != bi and o.kind == "house" and o.landmark == 0 and WorldBrunt.isHouse(o) and absf(SimWrap.sdx(b.x, o.x)) < 900.0 and WorldStructures.holeDrop(S, i, o) > 75.0:
++			others += 1
++			if o.alive:
++				left += 1
++	ok(others > 0 and left == 0, "no other small house is left standing over more than a body height of hole (%d of %d; 0 of 0 means nothing was tested)" % [left, others])
+ 	# what is not a small house keeps its own rules
+ 	var m2: Array = _match()
+ 	var S2: SimState = m2[0]
+@@ -99,14 +203,25 @@ func _init() -> void:
+ 	_bz = float(h.z)
+ 	_blow(S2, h.x, 3)
+ 	ok(h.alive and WorldStructures.holeDrop(S2, int(m2[1]), h) > 75.0, "a named building over the same hole is left to its own rules")
+-	var towers: int = 0
+-	var towersDown: int = 0
+-	for o in S2.buildings:
+-		if o.kind == "tower" and absf(SimWrap.sdx(h.x, o.x)) < 1500.0:
+-			towers += 1
+-			if not o.alive:
+-				towersDown += 1
+-	ok(towersDown == 0, "and no tower falls by the hole (%d in reach)" % towers)
++	var m7: Array = _match()
++	var S7: SimState = m7[0]
++	var ti: int = -1
++	var near: float = INF
++	for i in range(S7.buildings.size()):
++		var o = S7.buildings[i]
++		var d: float = absf(SimWrap.sdx(S7.fighters[0].x, o.x)) + absf(o.z)
++		if o.alive and o.kind == "tower" and o.landmark == 0 and d < near:
++			near = d
++			ti = i
++	if ti < 0:
++		ok(false, "no tower on this planet: the tower rule is not tested")
++	else:
++		var tw = S7.buildings[ti]
++		_bz = float(tw.z)
++		_blow(S7, tw.x, 3)
++		var td: float = WorldStructures.holeDrop(S7, ti, tw)
++		ok(td > 75.0, "the blow digs out the ground under a tower (%.0f; under 75 means nothing was tested)" % td)
++		ok(tw.alive, "and the tower does not fall by the hole")
+ 	# a shallow hole, and a second on top of it
+ 	var m3: Array = _match()
+ 	var S3: SimState = m3[0]
+@@ -115,12 +230,10 @@ func _init() -> void:
+ 	WorldStructures.undermined(S3, s3.x, 900.0, S3.fighters[0])
+ 	ok(s3.alive and WorldStructures.holeDrop(S3, int(m3[1]), s3) > 0.0, "under a body height of drop it stands (%.0f)" % WorldStructures.holeDrop(S3, int(m3[1]), s3))
+ 	_bowl(S3, s3, 60.0)
+-	WorldStructures.holeKept = true
+-	WorldStructures.undermined(S3, s3.x, 900.0, S3.fighters[0])
+-	ok(s3.alive, "a felled pack body's landing at tiers 1 and 2 breaks no house")
+-	WorldStructures.holeKept = false
+ 	WorldStructures.undermined(S3, s3.x, 900.0, S3.fighters[0])
+ 	ok(not s3.alive, "two small holes add up to one that brings it down (%.0f)" % WorldStructures.holeDrop(S3, int(m3[1]), s3))
++	_pack()
++	_limit()
+ 	# a rollback over the fall
+ 	var m4: Array = _match()
+ 	var S4: SimState = m4[0]
+@@ -154,5 +267,10 @@ func _init() -> void:
+ 	_bz = float(c.z)
+ 	_blow(S6, c.x, 3)
+ 	ok(c.alive and WorldStructures.holeDrop(S6, int(m6[1]), c) > 75.0, "switch off: the same blow leaves it standing over the hole")
++	_finish()
++
++
++func _finish() -> void:
++	_restore()
+ 	print("undermine_check: %s" % ("ok" if fails == 0 else "%d check(s) failed" % fails))
+ 	end_check(1 if fails > 0 else 0)

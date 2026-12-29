@@ -1,0 +1,14 @@
+diff --git a/sim/core/juggle.gd b/sim/core/juggle.gd
+index 0dd4afc..510e284 100644
+--- a/sim/core/juggle.gd
++++ b/sim/core/juggle.gd
+@@ -547,7 +547,9 @@ static func _slam(S: SimState, f, j, dt: float) -> void:
+ 			by = g
+ 	var st: Dictionary = WorldStructures.standingAt(S, f.x, surf + 1.0, f.z)
+ 	if String(st.kind) == "ground" and by != null:   # a crater by the slammer's tier (on a roof, none: the first cut)
++		WorldStructures.holeKept = f.hd != null and f.hd.kind != 0 and WorldBrunt.sendTier(S, by) <= 2   # a felled pack body at tiers 1 and 2 breaks no house by its hole (rulings-2026-12-22.md section 11, condition 1)
+ 		WorldCrater.dig(S, f.x, WorldCrater.impactEnergy(sp, by.tier, S), by, "impact", 0.0, 1.0, false, f.z)
++		WorldStructures.holeKept = false
+ 		if WorldTerrain.seaAt(S, f.x):
+ 			SimFx.splash(S, f.x, surf + 10.0, 14, f.z)
+ 		else:
