@@ -1,0 +1,102 @@
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+index 1e3c4a0677ffe45d1bb19aefec76c0cb70121649..e9d4ecf8dace89472876f44159a519dc7475fdf3 100644
+--- a/qa/still-ground.gd
++++ b/qa/still-ground.gd
+@@ -1464,6 +1464,9 @@ func _case(name: String) -> void:
+ 			while _main.host.loading() or not _main._build_queue.is_empty():
+ 				await get_tree().process_frame
+ 			_bind()
++			if opts.has("sg-entrance") and (S.intro == null or int(S.intro.left) <= 0):   # (a run that says nothing about the entrance must not look like one that does)
++				_out("SG REFUSED " + name + ": --sg-entrance was given and this match plays no entrance (a Pile-On has none, in the game either: SimIntro.setup; use --sg-play=duel): nothing was counted")
++				return
+ 			var other: String = _world_is()
+ 			if other != "":
+ 				_out("SG REFUSED " + name + ": " + other + ": nothing was counted")
+@@ -1472,6 +1475,12 @@ func _case(name: String) -> void:
+ 				_pads()
+ 				await _frame(true)
+ 			_out("SG play at the start: " + _play_words())
++			var now: PackedStringArray = []
++			var on: Array = [RenderTileField.queue_on, RenderTileField.floor_adds, RenderTileField.heaps_quick, RenderTileField.copies_keep, RenderTileField.grooves_keep, RenderTileField.burn_now, RenderTileField.door_on, OS.get_cmdline_user_args().has("--bodiesstand")]
++			var called: Array = ["the queue's own order", "floors add", "heaps quick", "copies keep their ground", "grooves keep", "burns at once", "the door", "bodies stand (as asked for)"]
++			for e in range(on.size()):
++				now.append("%s %s" % [called[e], "ON" if on[e] else "off"])
++			_out("SG mends in this run: %s" % ", ".join(now))
+ 			_out("SG switches in the match as the game has them: %s; %s; hash %s" % [_arm(), "a Pile-On" if S.hordeOn else "not a Pile-On", SimHash.stateHash(S).gameplay])
+ 			var from: int = int(opts.get("sg-from", "0"))   # --sg-from=<tick>: play up to that tick without looking, the ground kept up as in the game
+ 			while S.tick < from and S.game.ko == null and (not S.hordeOn or S.horde.over == 0):
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 68fdec0dc14ea0e400420b6ee3de985f52c9c9bc..51ef3f7045090f7d6eea9d4fb3987dbadb96c113 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -198,6 +198,7 @@ static var copies_keep: bool = false # a new crater: a draft keeps its ground an
+ static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
+ static var grooves_keep: bool = false # a set with only heaps in it: a draft's grooves stay as they are (data/render/still-ground.json groovesKeep)
+ var heap_cuts: int = 0               # ... how many grooves were cut again in drafts for such sets
++var _edge_step: float = 0.0           # tests only: how far a kept copy's outermost points lay from the wider tile's lines
+ var copies_kept: int = 0             # ... how often one did,
+ var copies_again: int = 0            # ... and how often it was copied again all the same: it didn't agree with the wider tile
+ var _unburnt: Dictionary = {}        # ... key -> the beam burns it doesn't show, {record: true}: older ones, on ground no finer tile had been made for, so they weren't on screen before it either
+@@ -3389,6 +3390,7 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 	var all: Array = floors
+ 	floors = floors.filter(func(f: Array) -> bool: return _set_recs.has(f[0]))
+ 	var agree: bool = true
++	var no: String = ""   # (tests only: where it didn't agree)
+ 	var b: int = at[0]
+ 	while agree and b < TEX:
+ 		for a in range(TEX):
+@@ -3398,8 +3400,11 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 				y += floor_lift(_point_dir(k, a - 1, b - 1), y, deep[p], true)
+ 			if room[p] > 0.0 and absf(y - copied[p]) > room[p]:
+ 				agree = false
++				no = "at its point %d, %d the kept ground gives %.1f, the wider tile %.1f, %.1f allowed; it was %.1f before the set, %.1f with its heaps" % [a - 1, b - 1, y, copied[p], room[p], was[p], was[p] + ((_half[2] as PackedFloat32Array)[p] if not (_half[2] as PackedFloat32Array).is_empty() else 0.0)]
+ 				break
+ 			if (a == 1 or a == CELLS + 1 or b == 1 or b == CELLS + 1) and not copies_loose:
++				if absf(y - copied[p]) > _edge_step:
++					_edge_step = absf(y - copied[p])
+ 				y = copied[p]
+ 			deep[p] = maxf(0.0, deep[p] + was[p] - y)
+ 			h[p] = y
+@@ -3414,8 +3419,14 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 	_half[6] = []
+ 	if not agree:
+ 		copies_again += 1
++		if OS.get_cmdline_user_args().has("--tilegives"):
++			print("COPY level %d, %s is copied AGAIN: %s; %d new floors in the set; so far kept %d, again %d" % [(k >> 3) & 7, _place_of(k), no, _floors_in_set(), copies_kept, copies_again])
++		_edge_step = 0.0
+ 		return true
+ 	copies_kept += 1
++	if OS.get_cmdline_user_args().has("--tilegives"):
++		print("COPY level %d, %s keeps its ground; its outermost row goes to the wider tile's lines by up to %.1f units; so far kept %d, again %d" % [(k >> 3) & 7, _place_of(k), _edge_step, copies_kept, copies_again])
++	_edge_step = 0.0
+ 	var top: PackedFloat32Array = _half[2]
+ 	var c: PackedByteArray = e[4]
+ 	e[0] = h
+@@ -3431,6 +3442,14 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 	return true
+ 
+ 
++func _place_of(k: int) -> String:
++	return "face %d tile %d, %d" % [k & 7, (k >> 6) & 511, (k >> 15) & 511]
++
++
++func _floors_in_set() -> int:
++	return floors.filter(func(f: Array) -> bool: return _set_recs.has(f[0])).size()
++
++
+ ## Tile k's draft was let go or made anew: what the set in hand had made of it isn't it.
+ func _unready(k: int) -> void:
+ 	_ready_d.erase(k)
+diff --git a/render/tools/ground_parts.gd b/render/tools/ground_parts.gd
+index 1960deeaa774da16b5fbe74919348f8da57438eb..5e343f6791db94e4ec7c82ca4391d14f8fa7e608 100644
+--- a/render/tools/ground_parts.gd
++++ b/render/tools/ground_parts.gd
+@@ -281,6 +281,8 @@ static func _nodes_of(tg, S: SimState, o: int, every: int) -> Dictionary:
+ 				var own: int = int(tf._keys[lay])
+ 				p["is"] = "%d wide%s" % [int(round(RenderTileField.edge() / float(RenderTileField.level_n((own >> 3) & 7)))), (", a copy of one %d wide" % int(round(RenderTileField.edge() / float(RenderTileField.level_n((int(tf._copy_of(own)) >> 3) & 7))))) if tf._drafts.has(own) and tf._draft_of.has(own) else ", made whole"]
+ 				p["is"] += ", on the wider one's own point" if (int(round(g.x)) + 25 * ((own >> 6) & 1)) % 2 == 0 and (int(round(g.y)) + 25 * ((own >> 15) & 1)) % 2 == 0 else ", between the wider one's points"
++				p["is"] += ", on its OUTERMOST row" if int(round(g.x)) in [0, 25] or int(round(g.y)) in [0, 25] else ", inside it"
++				p["is"] += " (face %d tile %d, %d)" % [own & 7, (own >> 6) & 511, (own >> 15) & 511]
+ 				p["dug"] = float(RenderTileField.dug_of(tf._cs[lay], q))
+ 				p["cut"] = float(tf._gs[lay][q]) if lay < tf._gs.size() and (tf._gs[lay] as PackedFloat32Array).size() > q else 0.0   # (the trench or burn in the tile there)
+ 				var kept: Array = tf._pl.get(int(tf._keys[lay]), [-1])

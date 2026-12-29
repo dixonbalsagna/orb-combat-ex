@@ -1,0 +1,414 @@
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index c7a61226e55feed933ab08c3e355649f3cbc36ee..685e8cf6534159d5ae80118848caff257511cf44 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -201,12 +201,17 @@ var _mark_t: Dictionary = {}
+ var _tan: float = 0.5
+ 
+ 
++var _truth: RefCounted = null   # tests only (--tiletruth)
++
++
+ func _init(p: PaneWorld, f: RenderTileField) -> void:
+ 	pane = p
+ 	field = f
+ 	for w in OS.get_cmdline_user_args():
+ 		if w.begins_with("--partsat=") or w.begins_with("--partsfind"):   # tests only: what each part of the drawing adds at a place (render/tools/ground_parts.gd; builds leave it out)
+ 			load("res://render/tools/ground_parts.gd").watch(self)
++		elif w == "--tiletruth":   # tests only: is a finished tile the match's ground? (render/tools/tile_truth.gd)
++			_truth = load("res://render/tools/tile_truth.gd").new()
+ 
+ 
+ ## data/render/sight-line.json, read once (empty when missing): the sight line's switches (swingLine).
+@@ -413,6 +418,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		var fill0: int = RenderTileField.clock_us()
+ 		field.fill(_fill_slice() if _load_us == 0 else _load_us)
+ 		_fill_used = RenderTileField.clock_us() - fill0
++		if _truth != null:
++			_truth.look(S, self)
+ 		if tell_gives:
+ 			_tell_rough(host)
+ 			for begun in field.told:
+diff --git a/render/tools/tile_truth.gd b/render/tools/tile_truth.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..2dcea23e03de6add5fbfdfb65e2b2e8c5b60f7ff
+--- /dev/null
++++ b/render/tools/tile_truth.gd
+@@ -0,0 +1,377 @@
++extends RefCounted
++## Tests only (docs/rendering/pending/sg-on-joined/README.md, tile-truth): does a tile that has nothing left to do hold the match's ground? Our count of moves sees ground that MOVES; ground that
++## stands wrong is seen by nothing else. After each set of marks is shown, and every ten ticks something changed, every finished tile in the picture is held against the match: its own points
++## against the planet's ground with all the match's marks, less the bowls, which the graphics card draws. Read only: no line of the picture, the work clock or the match hangs on it.
++##   --tiletruth               the count (TILE TRUTH BAR, every 100 ticks), each wrong tile once as it's found (WRONG) and once as it's put right (RIGHTED), and the control:
++##                             a finished tile's heights with one mark left out by hand, through the same judging, must be red
++##   --truthat=6236:-350,...   places on the ground (column : beside the line): what the tile holds there and what each mark gives it, told each time it changes
++##   --truthfrom=2240          ... from this tick on
++
++const LIMIT: float = 1.0       # units off the match's ground, at most (the bar)
++const PX: float = 2239.0       # units away at which a unit takes a pixel (1920 x 1200)
++const KINDS: Dictionary = {0: "crater", 1: "crack", 2: "burn", 3: "trench", 5: "beam's groove", 6: "heap", 7: "merged mark"}
++
++static var _looked: Dictionary = {}   # a field -> its frame last looked at (several views can share one)
++
++var _n: int = 0                # the match's marks known here,
++var _tests: Array = []         # ... each: [middle, run, run squared, reach, the coarsest size it's in]; empty for one that moves no ground
++var _came: Array = []          # ... and the tick each came
++var _asked: Array = []         # ... the tiles its set asked for: key -> [the box read again, whether anything in it was new]
++var _seen: Dictionary = {}     # ... those whose set was seen open
++var _then: Array = []          # ... and how each tile in the picture stood as it came: key -> word
++var _judged: Dictionary = {}   # tile -> [what it was judged on, the answer of _judge]
++var _first: Dictionary = {}    # tile -> the tick it was first there,
++var _wrote: Dictionary = {}    # ... and [its heights' hash, the tick they last changed, how]
++var _wrong: Dictionary = {}    # tile -> [since tick, worst units]
++var _before: Dictionary = {}   # the tiles in the last frame's picture
++var _tried: Dictionary = {}    # tiles the control has tried
++var _sets: int = 0
++var _due: bool = false
++var _late: int = 0             # sets after which no quiet frame came before the next
++var _tenth: int = -1
++var _hundred: int = -1
++var _at: Array = []            # the places: [x column, beside the line, what was told last]
++var _from: int = 0
++var _control: bool = false
++var _all: Dictionary = {"looks": 0, "judged": 0, "tiles_ever": 0, "looks_with_any": 0, "most_at_once": 0, "worst": 0.0, "worst_is": "none", "longest": 0, "missing": {}, "heap_points": 0, "now": 0, "finished": 0, "marked": 0, "waiting": 0}
++
++
++func _init() -> void:
++	for w in OS.get_cmdline_user_args():
++		if w.begins_with("--truthat="):
++			for s in w.get_slice("=", 1).split(",", false):
++				_at.append([float(s.get_slice(":", 0)), float(s.get_slice(":", 1)), ""])
++		elif w.begins_with("--truthfrom="):
++			_from = int(w.get_slice("=", 1))
++
++
++func look(S: SimState, tg) -> void:
++	var tf: RenderTileField = tg.field
++	var id: int = tf.get_instance_id()
++	if int(_looked.get(id, -1)) == tf._frame:
++		return
++	_looked[id] = tf._frame
++	var live: Dictionary = {}
++	for keys in tf._live.values():
++		for k in keys:
++			if tf._layer.has(k):
++				live[int(k)] = true
++	_marks(S, tf, live)
++	_writes(S, tf, live)
++	if tf._set_open:
++		_asks(tf)
++	if S.tick >= _from:
++		for p in _at:
++			_place(S, tf, p)
++	if tf.sets != _sets:
++		if _due:
++			_late += 1
++		_sets = tf.sets
++		_due = true
++	if _quiet(S, tf) and (_due or S.tick / 10 != _tenth):
++		_tenth = S.tick / 10
++		_due = false
++		_sweep(S, tf, tg, live)
++	if S.tick / 100 != _hundred:
++		_hundred = S.tick / 100
++		_bar(S)
++
++
++## Is every mark of the match in the picture, or has one still to come into it?
++func _quiet(S: SimState, tf: RenderTileField) -> bool:
++	return not tf._set_open and tf._pending.is_empty() and tf._gone.is_empty() and tf._next.is_empty() and tf._cuts.is_empty() and tf._hide_all.is_empty() \
++		and tf._marks_n == int(S.storeN) and tf._marks_hash == int(S.storeHash)
++
++
++## What tile k still waits for; "" for a finished one.
++func _left(tf: RenderTileField, k: int) -> String:
++	if tf._drafts.has(k) or tf.plain.has(k):
++		return "a copy"
++	if tf._rebake.has(k) or tf._ready.has(k) or tf._whole_next.has(k):
++		return "to be made again"
++	if tf._job_key == k or (not tf._held.is_empty() and int(tf._held["k"]) == k):
++		return "being made"
++	return ""
++
++
++func _marks(S: SimState, tf: RenderTileField, live: Dictionary) -> void:
++	if int(S.storeN) < _n:   # (a rollback took some back: all is learned again)
++		_n = 0
++		for a in [_tests, _came, _asked, _then]:
++			a.clear()
++		_judged.clear()
++		_seen.clear()
++	while _n < int(S.storeN):
++		_tests.append(_test_of(S, tf, _n))
++		_came.append(S.tick)
++		_asked.append({})
++		var how: Dictionary = {}
++		for k in live:
++			var word: String = _left(tf, k)
++			how[k] = word if word != "" else "finished"
++		_then.append(how)
++		_n += 1
++
++
++## A mark's reach, as RenderTileField._mark_of has it (that one also has the line's table read again, so it isn't asked).
++func _test_of(S: SimState, tf: RenderTileField, m: int) -> Array:
++	var st: PackedFloat64Array = S.store
++	var o: int = m * WorldStore.STRIDE
++	var a := Vector3(st[o + 1], st[o + 2], st[o + 3]).normalized()
++	var b: Vector3 = a
++	var reach: float = float(st[o + 4])
++	var from: int = 1
++	match int(st[o]):
++		WorldStore.KIND_CRATER, WorldStore.KIND_MERGE:
++			reach *= WorldStore.REACH_R
++		WorldStore.KIND_HEAP:
++			pass
++		WorldStore.KIND_SCORCH:
++			from = RenderLook.TILE_GROOVE_LEVEL
++		WorldStore.KIND_TRENCH, WorldStore.KIND_SCAR:
++			b = Vector3(st[o + 4], st[o + 5], st[o + 6]).normalized()
++			reach = 2.0 * float(st[o + 8])
++			from = RenderLook.TILE_GROOVE_LEVEL
++		_:
++			return []
++	var along: Vector3 = (b - a) * tf.R
++	return [a * tf.R, along, along.length_squared(), reach + 2.0, from]
++
++
++static func _off(t: Array, at: Vector3) -> float:
++	var v: Vector3 = at - (t[0] as Vector3)
++	if float(t[2]) > 0.0:
++		v -= (t[1] as Vector3) * clampf(v.dot(t[1]) / float(t[2]), 0.0, 1.0)
++	return v.length() - float(t[3])
++
++
++## The marks that reach tile k.
++func _on(tf: RenderTileField, k: int) -> PackedInt32Array:
++	var out := PackedInt32Array()
++	var L: int = (k >> 3) & 7
++	var half: float = 0.85 * RenderTileField.edge() / float(RenderTileField.level_n(L))
++	var mid: Vector3 = tf._point_dir(k, RenderTileField.CELLS / 2, RenderTileField.CELLS / 2) * tf.R
++	for m in range(_n):
++		if not (_tests[m] as Array).is_empty() and L >= int(_tests[m][4]) and _off(_tests[m], mid) < half:
++			out.append(m)
++	return out
++
++
++func _writes(S: SimState, tf: RenderTileField, live: Dictionary) -> void:
++	for k in live:
++		var now: int = hash(tf._hs[int(tf._layer[k])])
++		if not _wrote.has(k) or not _before.has(k):
++			_first[k] = S.tick
++			_wrote[k] = [now, S.tick, "came in as %s" % (_left(tf, k) if _left(tf, k) != "" else "a finished tile")]
++		elif int(_wrote[k][0]) != now:
++			_wrote[k] = [now, S.tick, "a set was shown" if tf.sets != _sets else "between two sets"]
++	_before = live
++
++
++func _asks(tf: RenderTileField) -> void:
++	for m in tf._set_recs:
++		if int(m) >= _n:
++			continue
++		_seen[int(m)] = true
++		var to: Dictionary = _asked[int(m)]
++		for k in tf._rebake_rect:
++			to[k] = [tf._rebake_rect[k], true]
++		if tf._job_key >= 0 and tf._job_part and not to.has(tf._job_key):
++			to[tf._job_key] = [tf._job_rect, true]
++		for k in tf._ready:
++			to[k] = [tf._ready[k][5], bool(tf._ready[k][6])]
++
++
++## What the tiles have to carry of the marks at a direction, as the match has them: all of them less the bowls. Without mark `skip`.
++static func _carried(S: SimState, d: Vector3, skip: int = -1) -> float:
++	var p: PackedFloat64Array = WorldStore.partsX(S, d.x, d.y, d.z, skip)
++	return WorldStore.combine(p[0], p[1], p[2], p[4]) - p[3]
++
++
++## A tile's heights (without what's open in it for a sliding body).
++static func _heights(tf: RenderTileField, k: int) -> PackedFloat32Array:
++	var lay: int = int(tf._layer[k])
++	var kept: Array = tf._pl.get(k, [-1])
++	return kept[1] if int(kept[0]) == lay else tf._hs[lay]
++
++
++## Heights hs as tile k's, against the match: [the worst off (signed), its point a, b, points over the limit, points read, points in a stopped body's heap (the picture lays those its own way: passed over)].
++func _judge(S: SimState, tf: RenderTileField, k: int, hs: PackedFloat32Array, on: PackedInt32Array, earth: Array) -> Array:
++	var fine: bool = ((k >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL
++	var out: Array = [0.0, 0, 0, 0, 0, 0]
++	for b in range(RenderTileField.CELLS + 1):
++		for a in range(RenderTileField.CELLS + 1):
++			var d: Vector3 = tf._point_dir(k, a, b)
++			if a % 5 != 0 or b % 5 != 0:   # (ground no mark reaches: one point in 25)
++				var near: bool = false
++				for m in on:
++					if _off(_tests[m], d * tf.R) < 0.0:
++						near = true
++						break
++				if not near:
++					continue
++			if not earth.is_empty() and RenderSlideHeap.over(earth, d, tf.R):
++				out[5] += 1
++				continue
++			var p: PackedFloat64Array = WorldStore.parts(S, d.x, d.y, d.z)
++			if not fine and (p[1] < 0.0 or p[2] > 0.0):
++				continue   # (the wide sizes carry no grooves)
++			var off: float = float(hs[(b + 1) * RenderTileField.TEX + a + 1]) - float(tf._sim_ground(d)) - (WorldStore.combine(p[0], p[1], p[2], p[4]) - p[3])
++			out[4] += 1
++			if absf(off) > LIMIT:
++				out[3] += 1
++			if absf(off) > absf(float(out[0])):
++				out[0] = off
++				out[1] = a
++				out[2] = b
++	return out
++
++
++## The mark whose share, left out, comes nearest to what's off at a direction: [mark, its share], or [-1, 0.0] when none explains half of it.
++func _which(S: SimState, d: Vector3, off: float, on: PackedInt32Array) -> Array:
++	var all: float = _carried(S, d)
++	var best: Array = [-1, 0.0]
++	var left: float = 0.5 * absf(off)
++	for m in on:
++		var share: float = all - _carried(S, d, m)
++		if absf(off + share) < left:
++			left = absf(off + share)
++			best = [m, share]
++	return best
++
++
++func _kind(S: SimState, m: int) -> String:
++	return str(KINDS.get(int(S.store[m * WorldStore.STRIDE]), "other"))
++
++
++func _sweep(S: SimState, tf: RenderTileField, tg, live: Dictionary) -> void:
++	var earth: Array = RenderSlideHeap.of(S, tf.R) if RenderSlideHeap.active() else []
++	var red: int = 0
++	_all["looks"] += 1
++	_all["finished"] = 0
++	_all["marked"] = 0
++	_all["waiting"] = 0
++	for k in live:
++		if ((k >> 3) & 7) < 1:
++			continue   # (the widest size carries no marks)
++		if _left(tf, k) != "":
++			_all["waiting"] += 1
++			continue
++		var hs: PackedFloat32Array = _heights(tf, k)
++		var on: PackedInt32Array = _on(tf, k)
++		var by: Array = [hash(hs), on]
++		var was: Array = _judged.get(k, [])
++		if was.is_empty() or was[0] != by:
++			was = [by, _judge(S, tf, k, hs, on, earth)]
++			_judged[k] = was
++			_all["judged"] += 1
++			_all["heap_points"] += int(was[1][5])
++		_all["finished"] += 1
++		_all["marked"] += 1 if not on.is_empty() else 0
++		var got: Array = was[1]
++		if absf(float(got[0])) > LIMIT:
++			red += 1
++			if not _wrong.has(k):
++				_wrong[k] = [S.tick, absf(float(got[0]))]
++				_all["tiles_ever"] += 1
++				_tell_wrong(S, tf, tg, k, got, on)
++			else:
++				_wrong[k][1] = maxf(float(_wrong[k][1]), absf(float(got[0])))
++			_all["longest"] = maxi(int(_all["longest"]), S.tick - int(_wrong[k][0]))
++		elif _wrong.has(k):
++			print("TILE TRUTH RIGHTED tick %d: %s, wrong since tick %d or before, by up to %.1f units; put right as %s" % [S.tick, tg._name_of(k), int(_wrong[k][0]), float(_wrong[k][1]), str(_wrote[k][2])])
++			_wrong.erase(k)
++		elif not _control and not _tried.has(k) and not on.is_empty() and ((k >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL:
++			_control_with(S, tf, tg, k, hs, on, earth)
++	_all["now"] = red
++	_all["most_at_once"] = maxi(int(_all["most_at_once"]), red)
++	_all["looks_with_any"] += 1 if red > 0 else 0
++
++
++func _tell_wrong(S: SimState, tf: RenderTileField, tg, k: int, got: Array, on: PackedInt32Array) -> void:
++	var d: Vector3 = tf._point_dir(k, got[1], got[2])
++	var side := Vector2(d.dot(tg._hd) * tf.R, tg._walk_z - d.dot(tg._sd) * tf.R).length()
++	var px: float = absf(float(got[0])) * PX / maxf(200.0, Vector2(side, maxf(tg.pane.cam_rig.position.y, 1.0)).length())
++	var which: Array = _which(S, d, float(got[0]), on)
++	var m: int = which[0]
++	var word: String = "no one mark's share explains half of it"
++	if m >= 0:
++		word = "what's missing fits mark %d, a %s of tick %d (%.1f there): " % [m, _kind(S, m), int(_came[m]), float(which[1])]
++		var to: Dictionary = _asked[m]
++		if to.has(k):
++			var rc: PackedInt32Array = to[k][0]
++			var inside: bool = int(got[1]) + 1 >= rc[0] and int(got[1]) + 1 <= rc[2] and int(got[2]) + 1 >= rc[1] and int(got[2]) + 1 <= rc[3]
++			word += "its set read the tile again in the box %s, the point %s, and found %s" % [str(rc), "INSIDE it" if inside else "OUTSIDE it", "new ground" if bool(to[k][1]) else "nothing new"]
++		elif int(_first[k]) > int(_came[m]):
++			word += "the tile came into the picture after it, at tick %d" % int(_first[k])
++		elif not _seen.has(m):
++			word += "its set wasn't seen open (cut at once, or shown within a frame)"
++		else:
++			word += "no set of its own asked for the tile (as the mark came, the tile was %s)" % str((_then[m] as Dictionary).get(k, "not in the picture"))
++	_all["missing"][_kind(S, m) if m >= 0 else "no one mark"] = int((_all["missing"] as Dictionary).get(_kind(S, m) if m >= 0 else "no one mark", 0)) + 1
++	if absf(float(got[0])) > float(_all["worst"]):
++		_all["worst"] = absf(float(got[0]))
++		_all["worst_is"] = "%s at tick %d, %.1f px" % [tg._name_of(k), S.tick, px]
++	print("TILE TRUTH WRONG tick %d: %s is %.1f units too %s (%.1f px) at its point %d, %d%s; %d of its %d points read are over %.0f; %d marks on it; there since tick %d, last written at tick %d (%s); %s" % [
++		S.tick, tg._name_of(k), absf(float(got[0])), "high" if float(got[0]) > 0.0 else "low", px, got[1], got[2], " (its outermost row)" if int(got[1]) in [0, RenderTileField.CELLS] or int(got[2]) in [0, RenderTileField.CELLS] else "",
++		got[3], got[4], LIMIT, on.size(), int(_first[k]), int(_wrote[k][1]), str(_wrote[k][2]), word])
++
++
++## The control: tile k is right; with one of its marks left out by hand it has to be red, and the mark named.
++func _control_with(S: SimState, tf: RenderTileField, tg, k: int, hs: PackedFloat32Array, on: PackedInt32Array, earth: Array) -> void:
++	_tried[k] = true
++	for m in on:
++		var without: PackedFloat32Array = hs.duplicate()
++		var most: float = 0.0
++		for b in range(RenderTileField.CELLS + 1):
++			for a in range(RenderTileField.CELLS + 1):
++				var d: Vector3 = tf._point_dir(k, a, b)
++				if _off(_tests[m], d * tf.R) < 0.0:
++					var share: float = _carried(S, d) - _carried(S, d, m)
++					without[(b + 1) * RenderTileField.TEX + a + 1] -= share
++					most = maxf(most, absf(share))
++		if most < 5.0:
++			continue
++		var got: Array = _judge(S, tf, k, without, on, earth)
++		var named: int = _which(S, tf._point_dir(k, got[1], got[2]), float(got[0]), on)[0]
++		_control = absf(float(got[0])) > LIMIT
++		print("TILE TRUTH CONTROL %s: %s with mark %d (a %s, up to %.1f there) left out by hand is judged %.1f units off, %d points over; the mark named for it is %d, %s" % [
++			"RED, as it has to be" if absf(float(got[0])) > LIMIT else "FAILED: it isn't red", tg._name_of(k), m, _kind(S, m), most, float(got[0]), got[3], named, "the right one" if named == m else "ANOTHER ONE (its naming can't be trusted here)"])
++		return
++
++
++func _bar(S: SimState) -> void:
++	print("TILE TRUTH BAR %s to tick %d: finished tiles over %.0f unit off the match's ground: now %d of %d (%d with a mark on them, %d more still waiting for something), the most at once %d, in %d of %d looks; %d times a tile was found so, the worst %.1f units (%s), the longest %d ticks; missing by kind %s; %d judgings; the control %s; sets with no quiet frame after them %d; points in stopped bodies' heaps passed over %d" % [
++		"RED" if int(_all["tiles_ever"]) > 0 else ("ok" if int(_all["judged"]) > 0 and _control else "NOT SAID"), S.tick, LIMIT, _all["now"], _all["finished"], _all["marked"], _all["waiting"], _all["most_at_once"], _all["looks_with_any"], _all["looks"],
++		_all["tiles_ever"], _all["worst"], _all["worst_is"], _all["longest"], str(_all["missing"]), _all["judged"], "red" if _control else "NOT RUN YET", _late, _all["heap_points"]])
++
++
++## A place on the ground: its finest tile's nearest point, what it holds over the bare ground, and what each mark gives there. Told when it changes.
++func _place(S: SimState, tf: RenderTileField, p: Array) -> void:
++	var d: Vector3 = tf.dir_at((float(p[0]) + 0.5) * float(SimConst.COL), float(p[1]), S.frame)
++	for L in range(RenderTileField.LEVELS - 1, 0, -1):
++		var k: int = RenderTileField.key_at(d, L)
++		if not tf._layer.has(k):
++			continue
++		var best: Array = [INF, 0, 0]
++		for b in range(RenderTileField.CELLS + 1):
++			for a in range(RenderTileField.CELLS + 1):
++				var far: float = (tf._point_dir(k, a, b) - d).length_squared()
++				if far < float(best[0]):
++					best = [far, a, b]
++		var at: Vector3 = tf._point_dir(k, best[1], best[2])
++		var shares: PackedStringArray = []
++		var all: float = _carried(S, at)
++		for m in range(_n):
++			if (_tests[m] as Array).is_empty() or _off(_tests[m], at * tf.R) >= 0.0:
++				continue
++			var share: float = all - _carried(S, at, m)
++			if absf(share) >= 0.5:
++				shares.append("mark %d, a %s of tick %d%s: %.1f%s" % [m, _kind(S, m), int(_came[m]), "" if int(S.store[m * WorldStore.STRIDE + WorldStore.O_SUP]) < 0 else ", in place of mark %d" % int(S.store[m * WorldStore.STRIDE + WorldStore.O_SUP]), share, ", not in the picture yet" if tf._hide_all.has(m) else ""])
++		var held: float = float(_heights(tf, k)[(int(best[2]) + 1) * RenderTileField.TEX + int(best[1]) + 1]) - float(tf._sim_ground(at))
++		var left: String = _left(tf, k)
++		var word: String = "f%d L%d %d,%d point %d,%d (%s) holds %.1f over the bare ground, the match %.1f; %s" % [k & 7, L, (k >> 6) & 511, k >> 15, best[1], best[2], left if left != "" else "finished", held, all, "; ".join(shares) if not shares.is_empty() else "no mark gives it anything"]
++		if word != str(p[2]):
++			p[2] = word
++			print("TILE TRUTH AT %.0f, %.0f, tick %d: %s; the tile last written at tick %d (%s)" % [p[0], p[1], S.tick, word, int(_wrote.get(k, [0, -1, ""])[1]), str(_wrote.get(k, [0, -1, "not in the picture"])[2])])
++		return
