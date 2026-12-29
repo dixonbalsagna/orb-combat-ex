@@ -1,0 +1,106 @@
+World, 29 December (EP): flooded holes fill their rise as records are taken, not on the first ask; row sim/world/tools/rise_order_check.gd. Flood off: unchanged. NOT PARSED, NOT RUN. Base 9b143308f.
+
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index fd79ebe..852a123 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -135,6 +135,7 @@ static func _index(S) -> Dictionary:
+ 	if ent == null or int(ent.n) != int(S.storeN) or int(ent.hash) != int(S.storeHash) or float(ent.R) != _R():
+ 		if rewindCut and ent != null and _rewind(S, ent):
+ 			rewound += 1
++			_fillRises(S, ent, int(S.storeN))
+ 			return ent
+ 		if ent != null:
+ 			rebuilt += 1   # a current index was there and could not be taken back: built from nothing
+@@ -153,6 +154,7 @@ static func _index(S) -> Dictionary:
+ 				ent.runs.append(h)
+ 			if S.store[k * STRIDE + O_WATER] > DRY * 0.5:
+ 				_spread(S, ent, k)
++			_fillRises(S, ent, k + 1)
+ 		if _ix.size() > 16:
+ 			_ix.clear()
+ 		_ix[id] = ent
+@@ -163,6 +165,16 @@ static func _index(S) -> Dictionary:
+ ## and only the later ones come off: each box they joined loses one from its end. The cull and near lists are cut to match, the near lists of a record that is superseded no longer are made again, and the floors' centre grounds are dropped (they read
+ ## World's records as well as the store). False, with nothing touched, where the entry can't be cut back: _index builds it again. That is so at another planet size, and where water has been written on older records (World's joined water,
+ ## docs/world/pending/joined-water/: eff, with rise, moved and until beside it): a cut would not undo it, and two machines would read different water.
++static func _fillRises(S, ent: Dictionary, upTo: int) -> void:
++	# A flooded hole's rise is worked out as records are taken, never on a fighter's ask: a restore or a replay asks at another moment than a straight run did.
++	# Its ground is the field and fieldRecs, both fixed from the match's setup. Flood off: nothing is filled here and all is as before.
++	if not WorldFill.floodOn():
++		return
++	for k in range(upTo):
++		if not ent.rise.has(k) and _level(S, ent, k) > DRY * 0.5:
++			_rise(S, ent, k)
++
++
+ static func _rewind(S, ent: Dictionary) -> bool:
+ 	var m: int = int(S.storeN)
+ 	if not ent.has("runs") or m >= int(ent.n) or int(ent.runs[m]) != int(S.storeHash) or float(ent.R) != _R():
+@@ -304,6 +316,7 @@ static func _push(S, rec: Array) -> int:
+ 				_douse(S, n)
+ 				for c in changed:
+ 					_cueLevel(S, ent, int(c[0]), float(c[1]))
++		_fillRises(S, ent, n + 1)
+ 	return n
+ 
+ 
+diff --git a/sim/world/tools/rise_order_check.gd b/sim/world/tools/rise_order_check.gd
+new file mode 100644
+index 0000000..284245c
+--- /dev/null
++++ b/sim/world/tools/rise_order_check.gd
+@@ -0,0 +1,53 @@
++extends SceneTree
++## A flooded hole answers the same whether it was asked at once or only later (the online desync of 29 December). Planet 4, big, by x 22880.
++
++var _bad: int = 0
++
++
++func ok(cond: bool, what: String) -> void:
++	if not cond:
++		_bad += 1
++	print(("  ok    " if cond else "  FAIL ") + what)
++
++
++## Digs a row of overlapping holes; `early` asks every hole's water after each dig. Returns [water records, the answers at the end].
++func _run(early: bool) -> Array:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "big"})
++	var xs: Array = []
++	for i in range(48):
++		var x: float = SimWrap.wrap(22880.0 + 160.0 * float((i * 7) % 24 - 12))
++		WorldCrater.dig(S, x, 25.0 + float(i % 3) * 20.0, null, "impact", 0.0, 1.0)
++		S.T += 0.5
++		xs.append(x)
++		if early:
++			for q in xs:
++				_ask(S, q)
++	var wet: int = 0
++	for k in range(int(S.storeN)):
++		if S.store[k * WorldStore.STRIDE + WorldStore.O_WATER] > WorldStore.DRY * 0.5:
++			wet += 1
++	var out: Array = []
++	for q in xs:
++		out.append(_ask(S, q))
++	SimCore.dispose(S)
++	return [wet, out]
++
++
++func _ask(S: SimState, x: float) -> float:
++	SimField.pointAt(S, x)
++	return WorldStore.waterNowAt(S, SimField.ox, SimField.oy, SimField.oz)
++
++
++func _init() -> void:
++	WorldPin.newPlanet()
++	var a: Array = _run(true)
++	var b: Array = _run(false)
++	var differ: int = 0
++	for i in range(a[1].size()):
++		if a[1][i] != b[1][i]:
++			differ += 1
++	ok(a[0] >= 2, "saw flooded holes to ask about (%d)" % a[0])
++	ok(differ == 0, "a flooded hole answers the same whether it was asked at once or only later (%d of %d answers differ)" % [differ, a[1].size()])
++	print("RISE ORDER: %d check(s) failed" % _bad)
++	quit(1 if _bad > 0 else 0)
