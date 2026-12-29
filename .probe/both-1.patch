@@ -1,0 +1,113 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index 38f990d..eec2b8b 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -397,6 +397,10 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	var motion_seen: bool = false       # the effects' reduced motion on any tick: what the film really played
+ 	var guard: int = 0
+ 	var guard_t: int = -1
++	if fights.has(sc):
++		_both_rigs = {}
++		if not host.drained.is_connected(_both_tick):
++			host.drained.connect(_both_tick)
+ 	while host.ticks < total and guard < total * 4 + (6000 if capture_dir != "" else 0):   # a drawn run also waits out the match start and the boot, a frame at a time
+ 		# with the entrance on, a beam scene gives no input before tick 20: a stick at tick 1 skipped the entrance before it was drawn (the brawls first press at 20)
+ 		if not (entrance and base != "brawl" and host.ticks < 20):
+@@ -420,6 +424,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 				failed = true
+ 				break
+ 			_fight_see(host.S, int(fights[sc][2]), before)
++			_both_say(host.S, int(fights[sc][2]), before, int(fights[sc][3]), int(fights[sc][4]))
+ 			if host.ticks > cap_skip:
+ 				_fight_most = [maxf(_fight_most[0], main.split_rig._sld_by.length() / 75.0), maxf(_fight_most[1], 100.0 * (exp(main.split_rig._sld_w) - 1.0))]
+ 			var fb = host.S.fighters[int(fights[sc][2])]
+@@ -1059,3 +1064,89 @@ func _hide(node: Node) -> void:
+ 		_hidden[node.get_instance_id()] = true
+ 	for c in node.get_children():
+ 		_hide(c)
++
++
++# ---------------------------------------------------------------- probe, never lands: the game's camera beside the one slide_hold_check.gd builds
++var _both_rigs: Dictionary = {}   # name -> SplitRig: "check", then one for each setting the game's has otherwise (only that one changed), then all of them
++
++
++func _both_like_check(S: SimState) -> SplitRig:
++	var r := SplitRig.new()   # (slide_hold_check.gd's _rig)
++	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
++	r.flat_mode = CamPlaces.flat_mode()
++	r.flash_reduced = true
++	r.pile_calm = true
++	r.whole_body = true
++	r.finish_room = true
++	r.test_human_slot = -2
++	r.slide_hold = slidecam
++	r.reset(S, 1280.0, 720.0)
++	return r
++
++
++## The settings (no state: no name with an underscore first) that two cameras have otherwise.
++func _both_other(a: SplitRig, b: SplitRig) -> Array:
++	var out: Array = []
++	for p in a.get_property_list():
++		var n: String = String(p.name)
++		if (int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE) == 0 or n.begins_with("_") or not typeof(a.get(n)) in [TYPE_BOOL, TYPE_INT, TYPE_FLOAT, TYPE_STRING]:
++			continue
++		if a.get(n) != b.get(n):
++			out.append(n)
++	return out
++
++
++func _both_tick(events: Array, _lines: Array) -> void:
++	var S: SimState = main.host.S
++	if _both_rigs.is_empty():
++		var c: SplitRig = _both_like_check(S)
++		_both_rigs["check"] = c
++		var other: Array = _both_other(main.split_rig, c)
++		for n in other:
++			print("BOTH setting %s: game %s, check %s" % [n, str(main.split_rig.get(n)), str(c.get(n))])
++			var one: SplitRig = _both_like_check(S)
++			one.set(n, main.split_rig.get(n))
++			one.reset(S, 1280.0, 720.0)
++			_both_rigs[n] = one
++		var every: SplitRig = _both_like_check(S)
++		for n in other:
++			every.set(n, main.split_rig.get(n))
++		every.reset(S, 1280.0, 720.0)
++		_both_rigs["all of them"] = every
++		return
++	for n in _both_rigs:
++		_both_rigs[n].step(S, 1280.0, 720.0, events)
++
++
++func _both_line(who: String, fr: SplitFrame, r: SplitRig, P, f) -> String:
++	var z: float = float(fr.cam_z[0])
++	var p: Vector2 = DrawnPlace.at(fr, 0, P.x, P.y, P.z, CamParams.CHEST)
++	var b: Vector2 = DrawnPlace.at(fr, 0, f.x, f.y, f.z, CamParams.CHEST)
++	var said: String = "  %-18s player %4.0f,%4.0f  body %4.0f,%4.0f | %.2f bh wide, pitch %.2f, focus %.0f, camera %.2f bh over the player's feet, sep %.2f" % [who, p.x, p.y, b.x, b.y, 1280.0 / z / 75.0, fr.pitch_of(0), fr.focus_z[0], (float(fr.cam_y[0]) - P.y) / 75.0, r.sep]
++	var e: Dictionary = {}
++	for q in r._sld:
++		if S_k(q) == f:
++			e = q
++	said += " | over by %.2f, %.2f bh; room for enemies %s" % [r._sld_by.x / 75.0, r._sld_by.y / 75.0, str((r._sld_foe / 75.0).snapped(Vector4.ONE * 0.01))]
++	if not e.is_empty():
++		said += "; way %.2f back %.2f no %s let %s, told %.2f bh over the body" % [e.go, e.back, str(e.no), str(e.let), (float(e.y) - f.y) / 75.0]
++	return said
++
++
++func S_k(q: Dictionary):
++	return main.host.S.fighters[int(q.k)]
++
++
++func _both_say(S: SimState, k: int, t: int, left: int, stop: int) -> void:
++	if t < left or t > stop + 40 or (t - left) % 6 != 0 and t != stop:
++		return
++	var P = S.fighters[0]
++	var f = S.fighters[k]
++	print("BOTH tick %d: body %d %.1f bh to the side, %.2f under, depth %.0f; player depth %.0f" % [t, k, SimWrap.sdx(P.x, f.x) / 75.0, (P.y - f.y) / 75.0, f.z, P.z])
++	print(_both_line("GAME", main.split_rig.current(), main.split_rig, P, f))
++	if main.split_frame != null:
++		print(_both_line("GAME as drawn", main.split_frame, main.split_rig, P, f))
++	for n in _both_rigs:
++		print(_both_line(n, _both_rigs[n].current(), _both_rigs[n], P, f))
++	if t == stop:
++		print("BOTH settings that differ now: %s" % str(_both_other(main.split_rig, _both_rigs["check"])))
