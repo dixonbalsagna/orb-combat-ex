@@ -1,0 +1,150 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index 41882e3..f1dd861 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -26,6 +26,8 @@
+     "_calmBrawl": "off; calm-brawl (docs/camera/pending/calm-brawl), with wholeBody and finishRoom only, under Reduce flashing only: in a one-player Pile-On the fighter moves about a larger part of the picture before it follows, whoever keeps going one way gets room ahead, and the room above an enemy sent up opens and shuts more slowly",
+     "swingStill": false,
+     "_swingStill": "off; swing-still (docs/camera/pending/swing-still), with Reduce flashing on, outside a Pile-On: the picture stays level and centred while the planet turns under a fight. Off, it tilts 4 degrees low and leans a little for the turn, and comes back up during the next blows. The turn itself, and every throw, stay as they are.",
++    "throwWhole": false,
++    "_throwWhole": "off; throw-whole (docs/camera/pending/throw-whole), with throw_wide only: a struggle's loser stays whole in their half while the split opens",
+     "throwWide": false,
+     "_throwWide": "off; throw-wide (docs/camera/pending/throw-wide), both flash settings: when a beam struggle ends in a one on one and its loser is thrown, one eased move takes the one view out with both of them in it, no push in first; a long throw opens the split while both are still whole, before they get too small, and a short one never splits; off, the loser leaves the picture and a split opens to catch them up",
+     "pileOnCalm": false,
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 9799184..674874c 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -730,6 +730,8 @@ const TW_MOST: float = 4.0
+ const TW_TALL_MOST: float = 0.72   # the most of the height the two may be apart, chest to chest, before the split
+ const TW_EDGE: float = 0.03        # until the throw is over: how far inside his part of the picture each is kept, head and feet, shares of the height
+ const TW_KEEP: float = 0.03        # ... and how much more of that move each tick may bring, widths
++const TW_KEEP_OPEN: float = 0.07   # throw-whole: ... while the split opens (he goes 0.1 a tick, and his half starts slower than the one view was going)
++const TW_PACE: float = 0.08       # ... and the other half's pace changes by at most this much a tick meanwhile, widths
+ const TW_CALM: float = 1.0         # the throw is over this long after the one view has them both again
+ const TW_NEAR: float = 0.6         # a struggle fought at arm's length: its move takes this share of the time ...
+ const TW_NEAR_D: float = 900.0     # ... the whole of it from this far apart
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 67b0f36..f00b262 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -1074,6 +1074,8 @@ func _as_new() -> void:
+ 	_tw_rise = 0.0
+ 	_tw_h = 0.0
+ 	_tw_by = [0.0, 0.0]
++	_tw_last = [null, null]
++	_tw_v = [Vector2.ZERO, Vector2.ZERO]
+ 	_tw_open = Vector3.ZERO
+ 	_tw_was = [Vector2.ZERO, Vector2.ZERO]
+ 	_tw_sep = 0.0
+@@ -4489,9 +4491,11 @@ func _tw_keep(S: SimState) -> void:
+ 		_tw_one = Vector2.ZERO
+ 		_tw_open = Vector3.ZERO
+ 		_tw_was = [Vector2.ZERO, Vector2.ZERO]
++		_tw_last = [null, null]
+ 		_tw_sep = sep
+ 		return
+ 	var two: bool = sep > 0.001 and _pane_shown(0) and _pane_shown(1)
++	var opens: bool = throw_whole > 0.0 and two and split_wanted and sep < 0.999
+ 	var alone: bool = not two and (sep > 0.001 or e > 0.001)   # (a network match: this PC's player has the picture to himself)
+ 	if sep >= 0.999:
+ 		_tw_one = Vector2.ZERO
+@@ -4541,7 +4545,10 @@ func _tw_keep(S: SimState) -> void:
+ 			if d.length() < 0.25:
+ 				break
+ 			c = Vector3(SimWrap.wrap(c.x - d.x / c.z), c.y + d.y / c.z, c.z)
+-		var by := Vector2(SimWrap.sdx(o.x, c.x), c.y - o.y).limit_length((float(_tw_by[i]) + CamParams.TW_KEEP) * vw / maxf(c.z, 0.001))
++		var by := Vector2(SimWrap.sdx(o.x, c.x), c.y - o.y).limit_length((float(_tw_by[i]) + (throw_whole if opens else CamParams.TW_KEEP)) * vw / maxf(c.z, 0.001))
++		if opens and i != _tw_slot and _tw_last[i] != null:   # (the one view was going after the thrown one; this half stays with the other: from the one pace to the other over a few ticks)
++			var turn: Vector2 = Vector2(SimWrap.sdx(_tw_last[i].x, o.x + by.x), o.y + by.y - _tw_last[i].y) * c.z / vw - _tw_v[i]
++			by += (turn.limit_length(CamParams.TW_PACE) - turn) * vw / maxf(c.z, 0.001)
+ 		if there and _tw_open == Vector3.ZERO and _tw_one == Vector2.ZERO:
+ 			# (what pushed him goes a little a tick, and is gone as the two halves are one)
+ 			var left: Vector2 = Vector2(_tw_was[i]).move_toward(by, CamParams.TW_KEEP * vw / maxf(c.z, 0.001))
+@@ -4554,6 +4561,12 @@ func _tw_keep(S: SimState) -> void:
+ 			_od[i] = Vector3(SimWrap.wrap(o.x + by.x), clampf(o.y + by.y, CamParams.CAM_Y_MIN, SimConst.CEILING), c.z)
+ 			_outs[i] = Vector3(_od[i].x, _od[i].y, _outs[i].z * c.z / o.z)
+ 			tw_keeps += 1
++		var now := Vector2(_od[i].x, _od[i].y)
++		_tw_v[i] = Vector2(SimWrap.sdx(_tw_last[i].x, now.x), now.y - _tw_last[i].y) * _od[i].z / vw if _tw_last[i] != null else Vector2.ZERO
++		_tw_last[i] = now
++		if not two and not alone:
++			_tw_v[1 - i] = _tw_v[i]
++			_tw_last[1 - i] = now
+ 		if not two and not alone and i == 0:
+ 			# (the half that isn't drawn yet stands where the one view does, so the picture between two ticks goes on from there as the split opens)
+ 			var h: Vector3 = _outs[1]
+@@ -7287,6 +7300,9 @@ var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has ha
+ var whole_body: bool = CamPlaces.piece("wholeBody")   # whole-body (CamParams.WB_*; data/camera/swing.json pieces, off on main; docs/camera/pending/whole-body)
+ var many_above: bool = CamPlaces.piece("manyAbove")   # many-above (data/camera/swing.json pieces, off on main; docs/camera/pending/many-above): _above_marks
+ var finish_room: bool = CamPlaces.piece("finishRoom")   # finish-room (CamParams.FR_*; data/camera/swing.json pieces, off on main; docs/camera/pending/finish-room): _fr_tick
++var throw_whole: float = CamParams.TW_KEEP_OPEN if CamPlaces.piece("throwWhole") else 0.0   # throw-whole (swing.json pieces, off; docs/camera/pending/throw-whole): as the split opens on a long throw, the thrown one's half keeps up with them and the other half doesn't brake hard; 0: off
++var _tw_last: Array = [null, null]             # ... where each half's camera was last tick, and how it was going, widths a tick
++var _tw_v: Array = [Vector2.ZERO, Vector2.ZERO]
+ var throw_wide: bool = CamPlaces.piece("throwWide")   # throw-wide (CamParams.TW_*; data/camera/swing.json pieces, off on main; docs/camera/pending/throw-wide): _tw_tick
+ var _tw_t: float = -1.0         # ... when it began (-1: not on), and from where
+ var _tw_from := Vector3.ZERO
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index ded6b52..988e8d3 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -52,7 +52,7 @@ const SETTINGS: Array = [
+ 	"launch_room_sides", "launch_room_wide", "calm_sweep", "pile_top_speed", "lunge_gentle", "pile_calm", "roof_look", "juggle_look", "jug_lead", "jug_lean_v", "wind_move",
+ 	"reveal_high", "pitch_ease", "focus_ease", "two_lead", "calm_panes", "pane_open_hold", "pane_up", "curve", "curve_one", "calm_two", "target_frame", "reduced_pan_cap",
+ 	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager",
+-	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "launch_room_top", "lrt_ease", "lrt_tell"
++	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole"
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
+diff --git a/render/camera/tests/throw_real_check.gd b/render/camera/tests/throw_real_check.gd
+index 0ead30a..3ce5814 100644
+--- a/render/camera/tests/throw_real_check.gd
++++ b/render/camera/tests/throw_real_check.gd
+@@ -28,6 +28,7 @@ var on := true
+ var trace := false
+ var door := true
+ var focus := -99
++var whole := -1.0   # --whole=<widths>: SplitRig.throw_whole, instead of the data's (0: off)
+ var freeze := -1   # --freeze=<ticks>: how long the blow that ends a struggle holds the thrown one (beamStruggle.burst.run.freezeTicks), instead of the data's
+ var want: PackedStringArray = []
+ var rows := 0
+@@ -57,6 +58,8 @@ func _rig(S: SimState, red: bool, human: int, seat: int) -> SplitRig:
+ 	r.test_human_slot = human
+ 	r.net_seat = seat
+ 	r.throw_wide = on
++	if whole >= 0.0:
++		r.throw_whole = whole
+ 	r.door_ease = door
+ 	r.reset(S, VW, VH)
+ 	return r
+@@ -69,6 +72,8 @@ func _init() -> void:
+ 		door = door and a != "--no-door-ease"   # the rows below fail without the ease in the door (SplitRig.door_ease)
+ 		if a.begins_with("--focus="):
+ 			focus = int(a.substr(8))
++		if a.begins_with("--whole="):
++			whole = float(a.substr(8))
+ 		if a.begins_with("--freeze="):
+ 			freeze = int(a.substr(9))
+ 			DirInterrupt.data().beamStruggle.burst.run.freezeTicks = freeze
+@@ -78,7 +83,7 @@ func _init() -> void:
+ 		print("throw_real_check: FAILED to start: it needs Orb's state (node tools/orb-state.mjs .): the move is built on switches that are off in this data")
+ 		quit(2)
+ 		return
+-	print("throw_real_check: struggle burst %s, the blow holds him %s ticks" % [str(DirInterrupt.data().beamStruggle.burst.enabled), str(DirInterrupt.data().beamStruggle.burst.run.freezeTicks)])
++	print("throw_real_check: struggle burst %s, the blow holds him %s ticks, throw-whole %.3f" % [str(DirInterrupt.data().beamStruggle.burst.enabled), str(DirInterrupt.data().beamStruggle.burst.run.freezeTicks), whole if whole >= 0.0 else SplitRig.new().throw_whole])
+ 	var forms := ["flat", "up", "down"]
+ 	var thrown := {}
+ 	for sd in range(1, 11):
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index adc28d9..dc9ed78 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -23,6 +23,7 @@
+         "finishRoom": { "type": "boolean" },
+         "swingStill": { "type": "boolean" },
+         "throwWide": { "type": "boolean" },
++        "throwWhole": { "type": "boolean" },
+         "calmBrawl": { "type": "boolean" },
+         "launchRoom": { "type": "boolean" },
+         "launchRoomTop": { "type": "boolean" },
