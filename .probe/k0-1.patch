@@ -1,0 +1,29 @@
+diff --git a/sim/core/field.gd b/sim/core/field.gd
+index b659f6fbf..f2cf56182 100644
+--- a/sim/core/field.gd
++++ b/sim/core/field.gd
+@@ -413,6 +413,12 @@ static func _reachOf(S: SimState, o: int, kind: int) -> float:
+ 	return 0.0   # a crack adds no height
+ 
+ 
++## A record with water changes OLDER pools (WorldStore._spread), outside its own columns: every kept water value goes.
++static func waterChanged() -> void:
++	_t0.fill(-1)
++	_t1.fill(-1)
++
++
+ ## Forget the columns a record can reach. A point at chord distance d from another has both its arc along the line and its depth at most 2R asin(d / 2R), under 1.05 d while d is
+ ## under R; past that, or for a segment too long to read as straight on the strip, everything goes.
+ static func _clearColumns(S: SimState, o: int, kind: int) -> void:
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index fd79ebe1a..40c94f4e4 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -300,6 +300,7 @@ static func _push(S, rec: Array) -> int:
+ 		if full[O_WATER] > DRY * 0.5:
+ 			var changed: Array = []   # [record, the surface it held before] of each older hole this one's water changes
+ 			_spread(S, ent, n, changed)
++			SimField.waterChanged()
+ 			if S is SimState and WorldFill.planetWater(S):
+ 				_douse(S, n)
+ 				for c in changed:

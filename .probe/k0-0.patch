@@ -1,0 +1,12 @@
+diff --git a/sim/core/field.gd b/sim/core/field.gd
+index b03e75d25..b659f6fbf 100644
+--- a/sim/core/field.gd
++++ b/sim/core/field.gd
+@@ -456,6 +456,7 @@ static func _clearColumns(S: SimState, o: int, kind: int) -> void:
+ 		_s1[i] = -1
+ 		_t0[i] = -1
+ 		_t1[i] = -1
++		_holes.erase(i)   # (holeAt's own: the serial doesn't move with a record, so it kept the marks from before the dig while a restored match read them new)
+ 
+ 
+ ## Forget the buildings' ground a record can reach: a building reads one point, its own.
