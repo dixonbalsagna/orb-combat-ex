@@ -1,0 +1,107 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index 88fae27..14f742d 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -49,6 +49,16 @@ const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": [
+ var CLIMB_BH: float = 300.0
+ var more_: bool = false
+ const CLIMB_WAIT: int = 420
++## --hops: only two seconds at the top, and after the way down: flown hops to 14, 20 and 37 body heights, two real blows upward (straight, and at an angle), ten flown hops of 20 without a rest.
++## A PART line says when each begins and ends and how high it went; one that takes too long is given up and says so.
++const HOPS_WAIT: int = 120
++const HOPS: Array = [["hop", 14.0], ["hop", 20.0], ["hop", 37.0], ["blow", 0.0], ["blow", 0.5], ["ten", 20.0], ["ten", 20.0], ["ten", 20.0], ["ten", 20.0], ["ten", 20.0], ["ten", 20.0], ["ten", 20.0], ["ten", 20.0], ["ten", 20.0], ["ten", 20.0]]
++var hops_: bool = false
++var _part: int = -1      # which of them, ...
++var _phase: int = 0      # ... 0 a rest before it, 1 up, 2 down ...
++var _part_t: int = 0     # ... since this tick
++var _part_top: float = 0.0
++var _part_tip: float = 0.0
+ var _down: int = -1      # the tick it was on the ground again
+ var _climbed: int = -1
+ ## --hide=beam,effects,particles,heads,figures: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
+@@ -153,6 +163,8 @@ func _initialize() -> void:
+ 			motion_reduced = a.substr(9) == "reduced"
+ 		elif a.begins_with("--climb="):
+ 			CLIMB_BH = float(a.substr(8))
++		elif a == "--hops":
++			hops_ = true
+ 		elif a == "--more-horizon":
+ 			more_ = true
+ 		elif a.begins_with("--planet-size="):
+@@ -281,6 +293,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 		setup = {"horde": true, "intro": false, "planet": 7, "touch": 3, "planetGen": 3}
+ 		_climbed = -1
+ 		_down = -1
++		_part = -1
+ 	if STRAIGHT.has(sc):
+ 		setup.merge({"planet": 7, "touch": 1, "planetGen": 3})
+ 	_sent_gone = false
+@@ -695,18 +708,67 @@ func _climb(t: int, S: SimState) -> void:
+ 		_climbed = t
+ 		print("CLIMB reached %.0f body heights at tick %d" % [CLIMB_BH, t])
+ 	var way: float = 1.0 if t >= 90 and _climbed < 0 else 0.0
+-	if _climbed >= 0 and t >= _climbed + CLIMB_WAIT and _down < 0:
++	if _climbed >= 0 and t >= _climbed + (HOPS_WAIT if hops_ else CLIMB_WAIT) and _down < 0:
+ 		way = -1.0
+ 		if up <= 0.1:
+ 			_down = t
+ 			way = 0.0
+ 			print("CLIMB down again at tick %d, tilt %.2f degrees; the film is good to tick %d" % [t, rig.ht, t + 120])
++	if hops_ and _down >= 0 and t > _down:
++		way = _hops(t, S, A, up, rig)
+ 	main.host.hub.pad_stick(0, 0.0, way)   # (up is +1: the hub's word, not the engine's)
+ 	main.host.hub.pad_trigger(0, "lt", 1.0 if way != 0.0 else 0.0)   # (flat out, as a player flies there; without it the climb alone is a minute)
+ 	if t % 60 == 0 or _down >= 0 and t <= _down + 120 and t % 10 == 0:
+ 		print("CLIMB tick %d: %.1f body heights up, x %.1f, tilt %.2f degrees, the horizon held at %.2f, the most it tips %.1f, height tilt %s, more horizon %s, wider by %.2f, halves %.2f" % [t, up, A.x, rig.ht, rig.ht_horizon, rig.ht_cap, str(rig.height_tilt), str(rig.more_horizon), rig.pile_wider, rig.sep])
+ 
+ 
++## --hops: the stick for this tick, up or down.
++func _hops(t: int, S: SimState, A, up: float, rig) -> float:
++	if _part >= HOPS.size():
++		return 0.0
++	if _part < 0:
++		_part = 0
++		_phase = 0
++		_part_t = t
++	var p: Array = HOPS[_part]
++	if _phase == 0:
++		if t - _part_t < (90 if p[0] != "ten" or HOPS[_part - 1][0] != "ten" else 0) or A.state != "free" and t - _part_t < 600:
++			return 0.0
++		_phase = 1
++		_part_t = t
++		_part_top = 0.0
++		_part_tip = 0.0
++		print("PART %d %s %.1f begins at tick %d, %s, tilt %.2f" % [_part, p[0], p[1], t, A.state, rig.ht])
++		if p[0] == "blow":
++			var by = null
++			for k in range(1, S.fighters.size()):
++				if by == null and S.fighters[k] != null and not S.fighters[k].out:
++					by = S.fighters[k]
++			if by == null:
++				push_error("--hops: nobody there to send the player up")
++				return 0.0
++			SimDir.doLaunch(S, by, A, {"name": "UPPERCUT", "ux": p[1], "uy": sqrt(1.0 - p[1] * p[1])}, 2400.0)
++	_part_top = maxf(_part_top, up)
++	_part_tip = maxf(_part_tip, float(rig.ht))
++	if _phase == 1:
++		if p[0] == "blow":
++			if A.state == "free" or t - _part_t > 600:
++				_phase = 2
++			return 0.0
++		if up < p[1] and t - _part_t < 300:
++			return 1.0
++		_phase = 2
++	if up > 0.1 and t - _part_t < 900:
++		return -1.0
++	print("PART %d %s %.1f ends at tick %d after %d ticks, %.1f body heights up at most, tilt at most %.2f, %s%s" % [_part, p[0], p[1], t, t - _part_t, _part_top, _part_tip, A.state, " (GIVEN UP)" if up > 0.1 else ""])
++	_part += 1
++	_phase = 0
++	_part_t = t
++	if _part >= HOPS.size():
++		print("PARTS done at tick %d; the film is good to tick %d" % [t, t + 120])
++	return 0.0
++
++
+ func _brawl(t: int, S: SimState) -> void:
+ 	_walk(S, 1800.0)
+ 	S.fighters[0].ki = 100.0
