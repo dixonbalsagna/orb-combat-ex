@@ -1,0 +1,23 @@
+World, 28 December (EP): places_bake takes --bearings=N, 16 by default. On perf/bake-next. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/places_bake.gd b/sim/world/tools/places_bake.gd
+index 82f03c6..0cc45ba 100644
+--- a/sim/world/tools/places_bake.gd
++++ b/sim/world/tools/places_bake.gd
+@@ -9,7 +9,7 @@ const STEP: int = 3                 # a candidate is first counted on every thir
+ const WANT: float = 0.98            # a town is content with this share of today's buildings
+ const ROUNDS: int = 3               # the rivers bend round the towns, so the towns are gone over again after they move
+ const RINGS: Array = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 12.0]   # how far a town may be looked for, in its own radius
+-const BEARINGS: int = 16
++var BEARINGS: int = 16               # --bearings=N: how many ways round a town is looked for. The match never reads it
+ const NEAR: float = 12000.0         # units: "near where it stood". A town goes further only if it would otherwise keep under half its buildings
+ 
+ var circ: Dictionary = {}
+@@ -147,6 +147,7 @@ func _search(P: WorldPlanet.Planet, i: int, home: Array, want: int, have: int, g
+ 
+ 
+ func _place(from: String, planets: Array, sizes: PackedStringArray, merge: bool) -> void:
++	BEARINGS = int(_arg("bearings", "16"))
+ 	var T = JSON.parse_string(FileAccess.get_file_as_string(from))
+ 	if not (T is Dictionary):
+ 		push_error("places_bake: no --from file")
