@@ -1,0 +1,40 @@
+diff --git a/net/tools/roof_search.gd b/net/tools/roof_search.gd
+new file mode 100644
+index 0000000..7f28484
+--- /dev/null
++++ b/net/tools/roof_search.gd
+@@ -0,0 +1,34 @@
++extends "res://net/tools/rollback_check.gd"
++## Netcode (2026-12-28): a seed for a Pile-On in which someone is thrown onto a roof. Straight runs only, no sessions,
++## over seeds and the pool's planets, from the start the game itself uses, with the Pile-On trial's switches on.
++##   godot --headless --path . --script res://net/tools/roof_search.gd
++## The last line is ROOF FOUND (exit 0) or ROOF no stage (exit 1).
++
++
++func _init() -> void:
++	var why: String = NetTrial.apply(true, true)
++	if why != "":
++		print("ROOF no stage: ", why)
++		quit(1)
++		return
++	var tries: int = 0
++	var had: Dictionary = {}
++	for n in range(1, 51):
++		for planet in [7, 4, 5, 9]:
++			var setup: Dictionary = NetTrial.pileOnSetup()
++			setup["planet"] = planet
++			var start: Dictionary = WorldStarts.baked(setup)
++			if start.has("arena"):
++				setup["arena"] = start.arena
++			trialCount = {}
++			tries += 1
++			_straight(n, setup, 900, 2, 100000)
++			for k in ["roofs", "roofHits"]:
++				had[k] = int(had.get(k, 0)) + (1 if int(trialCount.get(k, 0)) > 0 else 0)
++			print("run %d: seed %d planet %d start %s roofs %d roofHits %d" % [tries, n, planet, start.get("kind", "none"), int(trialCount.get("roofs", 0)), int(trialCount.get("roofHits", 0))])
++			if int(trialCount.get("roofs", 0)) > 0 and int(trialCount.get("roofHits", 0)) > 0:
++				print("ROOF FOUND: seed %d planet %d after %d runs" % [n, planet, tries])
++				quit(0)
++				return
++	print("ROOF no stage: %d runs; with roofs %d, with roofHits %d" % [tries, int(had.get("roofs", 0)), int(had.get("roofHits", 0))])
++	quit(1)
