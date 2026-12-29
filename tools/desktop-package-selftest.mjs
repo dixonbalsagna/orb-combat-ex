@@ -1,7 +1,8 @@
 // Self-test of tools/desktop-package.mjs: the README and NOTICES text, the Reduce flashing lock edit and its guard, and the package check, on small synthetic packages (a real Windows, Linux or macOS
 // build is 80 to 170 MB; the check takes its size floor as an option here). No Godot, no network. CI runs it.
 //   node tools/desktop-package-selftest.mjs
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { cacheTree } from './lib/treecache.mjs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, chmodSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -13,6 +14,7 @@ import { ADDON_DLL, ADDON_DYLIB, ADDON_FRAMEWORK, ADDON_LIBS, ADDON_SO, netPackP
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
 const here = import.meta.dirname;
+cacheTree(join(here, '..'));   // the real tree is read once; every mutation is laid over it (tools/lib/treecache.mjs)
 const lic = JSON.parse(readFileSync(join(here, 'site-licences.json'), 'utf8'));
 process.env.ORB_PACKAGE_NOTICE = 'site-interim-owner.json';   // the children below inherit it (see activeNotice)
 const notice = activeNotice();   // the owner notice by name: the self-test must not depend on whether the site is offline right now
@@ -353,6 +355,11 @@ try {
     const presetsOk = presetsOf(withNet).some((x) => x.name === 'macOS') ? withNet : `${withNet}${NL}[preset.9]${NL}${NL}name="macOS"${NL}platform="macOS"${NL}exclude_filter="net/*, prototype/*"${NL}`;
     const lockedFeatures = features.replace(/"lock_reduce_flashing"\s*:\s*false/, '"lock_reduce_flashing": true');
     const R = (o = {}) => routeProblems(repo, { presets: presetsOk, ...o, files: { 'ui/data/features.json': lockedFeatures, ...(o.files || {}) } });
+    {   // the held copy: what one caller does to what it was given does not reach the next
+      const dir = join(repo, 'ui', 'data'), file = join(dir, 'features.json'), before = readdirSync(dir).join(), first = readFileSync(file);
+      const mine = readdirSync(dir); mine.push('left-by-a-mutation'); mine.shift(); first.fill(0);
+      check('tree cache: a listing or a file changed by one mutation is unchanged for the next', readdirSync(dir).join() === before && readFileSync(file)[0] !== 0 && readFileSync(file).length === first.length);
+    }
     const base = R();
     check('routes: the real tree, locked, with net/ excluded and a macOS preset, has no problem', base.length === 0, JSON.stringify(base));
     {   // Legal RL-469 (b): the flashing notice is skipped by the capture path only (tools/, never packed); every packed write of notice_auto asks bypass_allowed()
@@ -539,9 +546,9 @@ try {
     check('routes: leaving out the whole folder is found for each file the game loads, and a new script in either folder is found until it is excluded', (() => {
       const whole = renderToolProblems(repo, 'x', ['render/tools/*', 'render/camera/tests/*']);
       const d = mkdtempSync(join(tmp, 'rt-'));
-      for (const f of [...RENDER_TOOLS_KEPT, 'render/tools/new_probe.gd', 'render/camera/tests/new_read.gd']) { mkdirSync(join(d, ...f.split('/').slice(0, -1)), { recursive: true }); writeFileSync(join(d, ...f.split('/')), 'extends Node'); }
+      for (const f of [...RENDER_TOOLS_KEPT, 'render/tools/new_reader.gd', 'render/tools/new_probe.gd', 'render/camera/tests/new_read.gd']) { mkdirSync(join(d, ...f.split('/').slice(0, -1)), { recursive: true }); writeFileSync(join(d, ...f.split('/')), 'extends Node'); }
       const fresh = renderToolProblems(d, 'x', presetsOf(realPresets).find((x) => x.name === 'Windows Desktop').exclude);
-      return whole.length === RENDER_TOOLS_KEPT.length && whole.every((m) => /which the game loads/.test(m)) && fresh.length === 1 && /packs render\/tools\/new_probe\.gd/.test(fresh[0]);
+      return whole.length === RENDER_TOOLS_KEPT.length && whole.every((m) => /which the game loads/.test(m)) && fresh.length === 1 && /packs render\/tools\/new_reader\.gd/.test(fresh[0]);
     })());
     check('routes: no macOS preset is found', R({ presets: realPresets.split('[preset.2]')[0] }).some((m) => /no "macOS" preset/.test(m)));
     check('routes: the command exits 1 on the repository as it stands (features.json is unlocked in the repository; the workflow locks its own checkout) and says why', (() => { const r = spawnSync(process.execPath, [join(here, 'desktop-package.mjs'), 'routes', '--root', repo], { encoding: 'utf8' }); return r.status === 1 && /lock_reduce_flashing is not true/.test(r.stderr); })());
