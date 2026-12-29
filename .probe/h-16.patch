@@ -1,0 +1,115 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index b91941654f0c994f0dbcbdc7742480ced7dfa4aa..dd58ed0c2e8cf21be98b11be0326939bbad9a409 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -67,6 +67,12 @@ var _fight_pad: Dictionary = {}
+ ## game draws the houses and as see-through as they are then? A HOUSE line for each; HOUSES counts them. A fight's seed 1471 or 1470 on planet 7 has a stop known from the film of 29 December.
+ const HOUSE_AT: int = 15
+ var houses: bool = false
++## --slidehouse (with --houses): the houses open for the body the picture is over for as well (RenderSeeThrough.slide); the far stop known from the film has to be free then. --slidehouse=nobody is its control: free is
++## asked for and the switch stays off, so it must end red. For a fight's own body a HOUSE TICK line says each tick from its leaving to half a second after its stop whom the houses may open for and which stand open.
++var slidehouse: bool = false
++var _house_free: bool = false
++var _house_front: Dictionary = {}   # tick: [the solid houses in front of the fight's own body, the house it's thrown at]
++var _house_us: Array = [[], []]     # the pane's look at its houses, us: without the body and with it, at the same tick, in turns
+ var _house_on: Dictionary = {}    # body: {at, left, down, seen: tick: [share behind a solid house, behind any, in the picture]}
+ var _house_all: Array = []        # [fight, body, tick of the stop, the three moments, the picture set off for it]
+ var _fight_keys: Array = []      # the presses, a line a tick: [tick, stick x, stick y, X, Y, B, B held]; they go into inputs.json beside the pictures
+@@ -129,6 +135,9 @@ func _initialize() -> void:
+ 			only = Array(a.substr(7).split(","))
+ 		elif a == "--houses":
+ 			houses = true
++		elif a.begins_with("--slidehouse"):
++			slidehouse = a == "--slidehouse"
++			_house_free = true
+ 		elif a == "--dry":
+ 			dry = true
+ 		elif a == "--beside=broken":
+@@ -427,6 +436,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 			guard_t = host.ticks
+ 			host.film_in = [_fight_press(host.S, host.ticks), null]
+ 			main.split_rig.slide_hold = slidecam
++			if houses or slidehouse:   # (a film takes the word too)
++				RenderSeeThrough.slide = slidehouse
+ 		if negative and [100, 110, 120, 130].has(host.ticks):
+ 			host.vfx.flashes.note("explosion", host.S.tick)   # four flashes the register cannot refuse in 30 ticks: the count must fail
+ 		var before: int = host.ticks
+@@ -443,6 +454,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 				break
+ 			_fight_see(host.S, int(fights[sc][2]), before)
+ 			if houses:
++				_house_tick(sc, host.S, before)
+ 				_house_see(sc, host.S, before)
+ 				if host.S.horde.over != 0:
+ 					break   # (the match is won or lost: no more slides)
+@@ -517,6 +529,8 @@ func _fight_setup(planet: int) -> Dictionary:
+ 
+ func _fight_new() -> void:
+ 	_house_on = {}
++	_house_front = {}
++	_house_us = [[], []]
+ 	_fight_keys = []
+ 	_fight_pad = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
+ 	_fight_fly = {}
+@@ -557,6 +571,41 @@ func _house_see(sc: String, S: SimState, t: int) -> void:
+ 			_house_on.erase(k)
+ 
+ 
++func _house_tick(sc: String, S: SimState, t: int) -> void:
++	var k: int = int(fights[sc][2])
++	if int(fights[sc][4]) <= 0 or t < int(fights[sc][3]) or t > int(fights[sc][4]) + 30:
++		return
++	var p: PaneWorld = main.pane
++	var f = S.fighters[k]
++	var eye: Vector3 = p.cam_rig.position
++	var o: Vector3 = p.fighter_views[k].position
++	var pts: Array = []
++	for x in [-32.0, -16.0, 0.0, 16.0, 32.0]:
++		for y in [8.0, 24.0]:
++			pts.append(o + Vector3(x, y, 0.0))
++	var front: Array = []
++	var solid: Array = []
++	for bi in p.planet.in_way(S, p._tiles, eye, p.view_cam_x, pts):
++		if p.planet.covers(S, p._tiles, eye, p.view_cam_x, bi, pts, 0.0):
++			front.append("%d (%.0f in 100)" % [bi, 100.0 * p.planet._stub[bi]])
++			if p.planet._stub[bi] < 0.5:
++				solid.append(bi)
++	var open_now: Array = range(p.planet._stub.size()).filter(func(q): return p.planet._stub[q] >= 0.5)
++	var thrown: int = int(f.aimB) if int(f.aimB) >= 0 else (p._roof_aim(S, k) if WorldBrunt.roofOn() and String(f.state) == "launched" else -1)
++	_house_front[t] = [solid, thrown]
++	print("HOUSE TICK %d: body %d is %s; the player's target %s; the picture is over for %d; the houses may open for %s; thrown at house %d; in front of the body, and how far see-through: %s; open: %s" % [t, k, f.state,
++		str(S.horde.mark[0]) if DirHorde.hasTarget(S.fighters[0]) else "nobody", RenderSeeThrough.followed(main.split_rig, S), str(PaneWorld._watched(S, p.fighter_views.size(), p.follows)), thrown, ", ".join(front) if not front.is_empty() else "none", str(open_now)])
++	if p.follows >= 0:   # (at the same tick nothing moves on, so the look can be taken again; the last one is the one with the body)
++		var also: int = p.follows
++		var vp: Vector2 = p.get_viewport().get_visible_rect().size
++		for turn in range(6):
++			p.follows = -1 if turn % 2 == 0 else also
++			var us: int = Time.get_ticks_usec()
++			p._occlusion(S, p.view_cam_x, vp)
++			_house_us[turn % 2].append(Time.get_ticks_usec() - us)
++		p.follows = also
++
++
+ ## [the share of the body behind a solid house, behind any, is it whole in the picture]. Ten points over it as it lies; a house counts as solid until it's half gone (PlanetView._stub).
+ func _house_read(S: SimState, k: int) -> Array:
+ 	var p: PaneWorld = main.pane
+@@ -590,11 +639,18 @@ func _house_say(sc: String) -> void:
+ 		var clear: int = mine.filter(func(q): return q[3][i][0] == 0.0).size()
+ 		var both: int = mine.filter(func(q): return q[3][i][2] and q[3][i][0] <= 0.5).size()
+ 		print("HOUSES %s, slide camera %s, %s: %d stops; whole in the picture %d; a solid house over at most half of the body %d, over none of it %d; IN THE PICTURE AND NOT COVERED %d" % [sc, "on" if slidecam else "off", ["a quarter second before", "at the stop", "a quarter second after"][i], n, in_, free, clear, both])
+-	for known in [[1471, 4178, true], [1470, 2171, false]]:   # (the film of 29 December, slide camera on: the far one's stop is behind a house, the near one's isn't)
++	if not _house_us[1].is_empty():
++		for e in _house_us:
++			e.sort()
++		print("HOUSES %s, the pane's look at its houses, middle of %d: %d us without the body, %d us with it (the bar: 100 us more at most)" % [sc, _house_us[1].size(), _house_us[0][_house_us[0].size() / 2], _house_us[1][_house_us[1].size() / 2]])
++	for known in [[1471, 4178, not _house_free], [1470, 2171, false]]:   # (the film of 29 December, slide camera on: the far one's stop is behind a house, the near one's isn't)
+ 		if slidecam and int(fights[sc][0]) == 7 and int(fights[sc][1]) == known[0]:
+ 			var got: Array = mine.filter(func(q): return q[1] == 5 and absi(q[2] - known[1]) <= 1)
+ 			var right: bool = got.size() == 1 and (got[0][3][1][0] > 0.5) == known[2]
+ 			print("%s HOUSES %s: the stop at tick %d, known from the film, has to be %s: %s" % ["ok  " if right else "FAIL", sc, known[1], "covered" if known[2] else "free", "not found" if got.is_empty() else "%.0f in 100 covered" % (100.0 * got[0][3][1][0])])
++			var in_front: Array = _house_front.get(int(got[0][2]), [[], -1]) if not got.is_empty() else [[], -1]
++			if in_front[0].has(in_front[1]):
++				print("     HOUSES %s: a solid house in front of them at the stop is the one they were thrown at (%d), which stays whole for them by rule" % [sc, in_front[1]])
+ 			failed = failed or not right
+ 
+ 
