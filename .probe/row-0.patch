@@ -1,0 +1,666 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index db3116e6bc76d1799cffa4bfb843c3aa32a5f872..91e69fb4f902edc54a45e096a1d9306698559ae7 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1746,6 +1746,17 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *FAIL 1\. the camera still' "$out"
++      - name: "A new crater over an old trench stands at its last depth from its first frame (floor_adds_check)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/floor_adds_check.gd'
++      - name: "... negative control (the deeper of the two, as today: must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/floor-adds.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/floor_adds_check.gd -- --floorsdeeper > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 1\. when the tiles' "$out"
+       - name: "A beam's burn is in the ground the frame it comes, in one step, with trenches on (burn_ground_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/burn_ground_check.gd'
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index 5ab2c9efe1613189801cc4073bfa615eed12b330..89b9e574a7445656b4b4f64e0dca49522f7349dd 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -1,9 +1,10 @@
+ {
+   "schema": "render.still-ground/1",
+-  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed.",
++  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds.",
+   "rims": false,
+   "kept": false,
+   "burns": false,
+   "queue": false,
+-  "door": false
++  "door": false,
++  "floorAdds": false
+ }
+diff --git a/render/core/main.gd b/render/core/main.gd
+index ea1ddfcb3353a1b2bb08c01a09908d23f300ddcb..67cf4b88f9bd19598882d5454cf89ad9f0e115e5 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -330,6 +330,7 @@ func _ready() -> void:
+ 	RenderTileField.burn_now = (RenderTileGround.still_data().get("burns", false) == true or args.has("burnsnow")) and not args.has("burnwaits")   # a beam's burn in the ground in its own frame (data/render/still-ground.json)
+ 	RenderTileField.queue_on = (RenderTileGround.still_data().get("queue", false) == true or args.has("groundqueue")) and not args.has("nogroundqueue") and not RenderTileGround.rims   # what's missing of the ground is made by how much it shows, and before it's in the picture (data/render/still-ground.json queue)
+ 	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
++	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
+ 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 96de59b74e426a46d6072a22e5fb96642f76767f..4cd8542133f89381893793f84386eeb4d838ec60 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -28,6 +28,9 @@ const FACES: Array = [
+ 
+ var R: float = 1.0
+ var hts: Texture2DArray
++static var floor_adds: bool = false  # a new crater's level floor adds to an old trench or burn under it in the picture, as it does in the match (data/render/still-ground.json floorAdds; --flooradds)
++var _two: bool = false               # ... so the heights' texture has the trench's depth beside each height (tile_groove in tile_read.gdshaderinc). Without it: the heights alone
++const NOTE_ROOM: float = 0.6         # units: a depth's note (dug_of) can be this far off, so less than this beside a trench is nothing
+ var ids: Texture2DArray
+ var kept: RenderTileStore = null   # the second and third size of tile, all of the planet's, in places of their own (data/render/still-ground.json kept; null while it's off)
+ var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
+@@ -386,6 +389,9 @@ func begin(S: SimState) -> void:
+ 	var ec := PackedByteArray()
+ 	ec.resize(TEX * TEX * 4)
+ 	var ih0 := Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, eh.to_byte_array())
++	_two = floor_adds
++	if _two:
++		ih0.convert(Image.FORMAT_RGF)
+ 	var ic0 := Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, ec)
+ 	for k in range(POOL):
+ 		ih.append(ih0)
+@@ -1744,7 +1750,7 @@ func _put(slot: int) -> void:
+ 	_hs[slot] = _job_h.duplicate()
+ 	_wets[slot] = _job_t.duplicate() if _job_any_wet else PackedFloat32Array()
+ 	_wet_tile[slot] = 1 if _job_any_wet else 0
+-	_send(slot, _pictures(_job_h, _job_c))
++	_send(slot, _pictures(_job_h, _job_c, _job_g))
+ 	_cs[slot] = _job_c.duplicate()
+ 	_gs[slot] = _job_g.duplicate() if _any(_job_g) else PackedFloat32Array()
+ 	_bs[slot] = PackedFloat32Array() if _drafts.has(_job_key) or not _job_marks or _job_b.size() != TEX * TEX else _job_b.duplicate()
+@@ -2338,7 +2344,7 @@ func _to_card(slot: int, done: Array = []) -> void:
+ 		cards_wait[slot] = true
+ 		return
+ 	if done.is_empty():
+-		done = _pictures(_hs[slot], _cs[slot])
++		done = _pictures(_hs[slot], _cs[slot], _gs[slot])
+ 	_send(slot, done)
+ 
+ 
+@@ -2359,8 +2365,18 @@ func cards_go() -> void:
+ 	cards_wait.clear()
+ 
+ 
+-func _pictures(h: PackedFloat32Array, c: PackedByteArray) -> Array:
+-	return [Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, h.to_byte_array()), Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, c)]
++## g: how deep the grooves alone cut each point (_gs), for the second channel where there is one.
++func _pictures(h: PackedFloat32Array, c: PackedByteArray, g: PackedFloat32Array = PackedFloat32Array()) -> Array:
++	var ih := Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, h.to_byte_array())
++	if _two:
++		ih.convert(Image.FORMAT_RGF)
++		if g.size() == TEX * TEX and _adds():
++			var two: PackedFloat32Array = ih.get_data().to_float32_array()
++			for q in range(TEX * TEX):
++				if g[q] < 0.0:
++					two[q * 2 + 1] = -g[q]
++			ih = Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGF, two.to_byte_array())
++	return [ih, Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, c)]
+ 
+ 
+ ## The ground open up to the bodies that plough (RenderPlough), over the tiles as they are: their points are put back before the next frame's fill (plough_off), so whatever makes or cuts a tile works on
+@@ -2988,7 +3004,7 @@ func height_at(d: Vector3, finest: int = LEVELS - 1) -> float:
+ 			else:
+ 				y = hs[q + TEX + 1] + (1.0 - fa) * (hs[q + TEX] - hs[q + TEX + 1]) + (1.0 - fb) * (hs[q + 1] - hs[q + TEX + 1])
+ 			if L > 0 and not floors.is_empty():
+-				y += floor_lift(d, y, _marks_at(lay, q, fa, fb), true)
++				y += floor_lift(d, y, _marks_at(lay, q, fa, fb), true, _groove_at(lay, q, fa, fb))
+ 			return y
+ 	return 0.0
+ 
+@@ -3753,8 +3769,13 @@ static func floor_most(ring, v: Vector3, u: float, rad: float) -> float:
+ 
+ 
+ ## tile_floor's twin (tile_read.gdshaderinc): what the new craters' level floors move the ground by at a planet direction, where the tile has the height h and its marks dug it dug deep.
+-## whole: as if they were open already (height_at).
+-func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
++## whole: as if they were open already (height_at). groove: how much of dug is a trench's or a burn's (_groove_at). The match lays those under the floor, so they add; what older floors dug doesn't, the lower one holds.
++func floor_lift(d: Vector3, h: float, dug: float, whole: bool, groove: float = 0.0) -> float:
++	var old: float = dug
++	var deep: float = dug
++	if groove > 0.0:
++		old = dug - groove if dug - groove >= NOTE_ROOM else 0.0
++		deep = old + groove
+ 	var ease: float = 1.0 / (WorldCraters.globeFlattenFade() - 1.0)
+ 	var cut: float = 0.0
+ 	var most: float = 0.0
+@@ -3770,16 +3791,35 @@ func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
+ 		held = maxf(held, may)
+ 		w *= w * (3.0 - 2.0 * w)
+ 		var open: float = 1.0 if whole else float(e[4])
+-		cut = minf(cut, open * maxf(w * minf(0.0, float(e[3]) - h - dug), -may))
++		cut = minf(cut, open * maxf(w * minf(0.0, float(e[3]) - h - deep), -may))
+ 		w *= open
+ 		most = maxf(most, w)
+ 		all += w
+ 		lev += w * float(e[3])
+ 	if WorldCraters.globeCutOnly():
+-		return minf(0.0, dug + cut)
++		return minf(0.0, old + cut)
+ 	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
+ 
+ 
++## Do the floors add to the trenches in this picture? Only where they do in the match, and where a new bowl takes the trenches under it in its own frame.
++func _adds() -> bool:
++	return _two and take_now and WorldTrench.cutsFromFloor() and WorldCraters.globeCutOnly()
++
++
++## How deep a trench or a burn cut a layer at point q and the place past it, by the mesh's own triangles (tile_groove); 0 without floorAdds.
++func _groove_at(lay: int, q: int, fa: float, fb: float) -> float:
++	if not _adds() or (_gs[lay] as PackedFloat32Array).size() != TEX * TEX:
++		return 0.0
++	var g: PackedFloat32Array = _gs[lay]
++	var g10: float = maxf(-g[q + 1], 0.0)
++	var g01: float = maxf(-g[q + TEX], 0.0)
++	if fa + fb <= 1.0:
++		var g00: float = maxf(-g[q], 0.0)
++		return g00 + fa * (g10 - g00) + fb * (g01 - g00)
++	var g11: float = maxf(-g[q + TEX + 1], 0.0)
++	return g11 + (1.0 - fa) * (g01 - g11) + (1.0 - fb) * (g10 - g11)
++
++
+ ## How deep a layer's marks dug it at point q and the place past it, by the mesh's own triangles (its ids' fourth channel, as the vertex stage reads it: tile_dug).
+ func _marks_at(lay: int, q: int, fa: float, fb: float) -> float:
+ 	var c: PackedByteArray = _cs[lay]
+@@ -4098,7 +4138,7 @@ func _set_pack(k: int) -> void:
+ 		_packed.erase(k)
+ 		return
+ 	var seen: bool = (draft or bool(e[6])) and _looked_at(k)
+-	_packed[k] = [_any(e[5] if draft else e[3]), _off_of(k, _whole() if draft else e[5]), _line_now(), _pictures(e[3], e[4]) if seen and draft else (_pictures(e[0], e[2]) if seen else [])]
++	_packed[k] = [_any(e[5] if draft else e[3]), _off_of(k, _whole() if draft else e[5]), _line_now(), _pictures(e[3], e[4], e[5]) if seen and draft else (_pictures(e[0], e[2], e[3]) if seen else [])]
+ 	spend(RenderLook.TILE_STEADY_PACK_US)
+ 
+ 
+@@ -4973,7 +5013,9 @@ func layer_floor(lay: int, gx: float, gy: float, d: Vector3, h: float) -> float:
+ 		return 0.0
+ 	var i: int = clampi(int(floor(gx + 1.0e-4)), 0, TEX - 2)
+ 	var j: int = clampi(int(floor(gy + 1.0e-4)), 0, TEX - 2)
+-	return floor_lift(d, h, _marks_at(lay, j * TEX + i, clampf(gx - float(i), 0.0, 1.0), clampf(gy - float(j), 0.0, 1.0)), false)
++	var fa: float = clampf(gx - float(i), 0.0, 1.0)
++	var fb: float = clampf(gy - float(j), 0.0, 1.0)
++	return floor_lift(d, h, _marks_at(lay, j * TEX + i, fa, fb), false, _groove_at(lay, j * TEX + i, fa, fb))
+ 
+ 
+ ## The lift the shared placement gives what stands at strip x, height y, depth z (bend.gdshaderinc globe_lift's twin).
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index 1abc16f0c49b2596e5748e53c791c7a7965ee6a4..b25340cfe5275488b061ca966548b10ed6dfacf1 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -114,6 +114,12 @@ float tile_dug(ivec2 a, int layer) {
+ 	return v.a < 128.0 ? (128.0 - v.a) * 4.0 + (f > 3.0 ? f - 8.0 : f) * 0.5625 : f * 0.28125;
+ }
+ 
++// How much of that is a trench's or a burn's: the second channel beside the height, 0 where the texture has none (RenderTileField._two).
++float tile_groove(ivec2 p, int layer) {
++	ivec2 a = clamp(p, ivec2(0), ivec2(27));
++	return layer < 32768 ? texelFetch(hts, ivec3(a, layer), 0).g : 0.0;
++}
++
+ // The most new crater k's level floor may move the ground at v from its middle, u of its radii out (RenderTileField.floor_most is its twin).
+ float tile_floor_most(int k, vec3 v, float u) {
+ 	float a = dot(v, fl_e1[k].xyz) * fl_a[k].w;
+@@ -133,7 +139,10 @@ float tile_floor_most(int k, vec3 v, float u) {
+ // What the new craters' level floors move the ground by at a planet direction: the store's own rule (WorldStore.combine), on the tile's height there (h) and how deep its older marks
+ // dug it (dug). Where floors only cut, the ground is the lower of what the tile has and the new floor worked out from the ground with no mark on it: what the tile will have when it's read again.
+ // RenderTileField.floor_lift is its twin.
+-float tile_floor(vec3 d, float h, float dug) {
++// groove: how much of dug is a trench's; the floor adds to it, as in the match. Without one (0) the sums are the same, bit for bit.
++float tile_floor(vec3 d, float h, float dug, float groove) {
++	float old = groove > 0.0 ? (dug - groove >= 0.6 ? dug - groove : 0.0) : dug;   // (RenderTileField.NOTE_ROOM)
++	float deep = groove > 0.0 ? old + groove : dug;
+ 	float cut = 0.0;
+ 	float most = 0.0;
+ 	float all = 0.0;
+@@ -146,7 +155,7 @@ float tile_floor(vec3 d, float h, float dug) {
+ 			float may = fl_b[k].w > 0.5 ? tile_floor_most(k, d - fl_a[k].xyz, u) : 1.0e9;
+ 			held = max(held, may);
+ 			w *= w * (3.0 - 2.0 * w);
+-			cut = min(cut, fl_b[k].y * max(w * min(0.0, fl_b[k].x - h - dug), -may));
++			cut = min(cut, fl_b[k].y * max(w * min(0.0, fl_b[k].x - h - deep), -may));
+ 			w *= fl_b[k].y;
+ 			most = max(most, w);
+ 			all += w;
+@@ -154,7 +163,7 @@ float tile_floor(vec3 d, float h, float dug) {
+ 		}
+ 	}
+ 	if (fl_cut > 0.5) {
+-		return min(0.0, dug + cut);
++		return min(0.0, old + cut);
+ 	}
+ 	return all > 0.0 ? clamp(most * (lev / all - h), -held, held) : 0.0;
+ }
+@@ -204,7 +213,11 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
+ 		float e01 = tile_dug(i0 + ivec2(0, 1), layer);
+ 		float e11 = tile_dug(i0 + ivec2(1, 1), layer);
+ 		fl_d = f.x + f.y <= 1.0 ? e00 + f.x * (e10 - e00) + f.y * (e01 - e00) : e11 + (1.0 - f.x) * (e01 - e11) + (1.0 - f.y) * (e10 - e11);
+-		fl_l = tile_floor(dir, h, fl_d);
++		float t00 = tile_groove(i0, layer);
++		float t10 = tile_groove(i0 + ivec2(1, 0), layer);
++		float t01 = tile_groove(i0 + ivec2(0, 1), layer);
++		float t11 = tile_groove(i0 + ivec2(1, 1), layer);
++		fl_l = tile_floor(dir, h, fl_d, f.x + f.y <= 1.0 ? t00 + f.x * (t10 - t00) + f.y * (t01 - t00) : t11 + (1.0 - f.x) * (t01 - t11) + (1.0 - f.y) * (t10 - t11));
+ 		h += fl_l;
+ 		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : (wet < 0.0 ? wet - fl_l : 0.0);   // (a lake's level stays where it is; a pool under the ground keeps its sign)
+ 	}
+@@ -296,7 +309,7 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
+ 	fl_d = 0.0;
+ 	if (fl_n > 0 && across > tile_l0 + 0.5) {                     // (level 0's tiles take no marks)
+ 		fl_d = tile_dug(ic, layer);
+-		fl_l = tile_floor(dir, h, fl_d);
++		fl_l = tile_floor(dir, h, fl_d, tile_groove(ic, layer));
+ 		h += fl_l;
+ 		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : (wet < 0.0 ? wet - fl_l : 0.0);   // (as tile_node)
+ 	}
+diff --git a/render/shaders/tile_vertex.gdshaderinc b/render/shaders/tile_vertex.gdshaderinc
+index 20f49ffe540462f8129aef5f1d9a43bdc8c65d60..36a8642b7c051b0854af632ba7e9c29aeca3181d 100644
+--- a/render/shaders/tile_vertex.gdshaderinc
++++ b/render/shaders/tile_vertex.gdshaderinc
+@@ -69,11 +69,14 @@ void vertex() {
+ 		float fl_sp = float(span);
+ 		float fl_ds = (tile_dug(ic + ivec2(sa.x, 0), layer) - tile_dug(ic - ivec2(sb.x, 0), layer)) / float(max(sa.x + sb.x, 1)) * fl_sp;
+ 		float fl_dt = (tile_dug(ic + ivec2(0, sa.y), layer) - tile_dug(ic - ivec2(0, sb.y), layer)) / float(max(sa.y + sb.y, 1)) * fl_sp;
++		float fl_g = tile_groove(ic, layer);
++		float fl_gs = (tile_groove(ic + ivec2(sa.x, 0), layer) - tile_groove(ic - ivec2(sb.x, 0), layer)) / float(max(sa.x + sb.x, 1)) * fl_sp;
++		float fl_gt = (tile_groove(ic + ivec2(0, sa.y), layer) - tile_groove(ic - ivec2(0, sb.y), layer)) / float(max(sa.y + sb.y, 1)) * fl_sp;
+ 		vec2 fl_os = vec2(cell * fl_sp, 0.0);
+ 		vec2 fl_ot = vec2(0.0, cell * fl_sp);
+ 		float fl_h = h - fl_l;
+-		float fl_s = tile_floor(tile_dir(n, u, wv, st + fl_os), fl_h + hs * fl_sp, max(fl_d + fl_ds, 0.0)) - tile_floor(tile_dir(n, u, wv, st - fl_os), fl_h - hs * fl_sp, max(fl_d - fl_ds, 0.0));
+-		float fl_t = tile_floor(tile_dir(n, u, wv, st + fl_ot), fl_h + ht * fl_sp, max(fl_d + fl_dt, 0.0)) - tile_floor(tile_dir(n, u, wv, st - fl_ot), fl_h - ht * fl_sp, max(fl_d - fl_dt, 0.0));
++		float fl_s = tile_floor(tile_dir(n, u, wv, st + fl_os), fl_h + hs * fl_sp, max(fl_d + fl_ds, 0.0), max(fl_g + fl_gs, 0.0)) - tile_floor(tile_dir(n, u, wv, st - fl_os), fl_h - hs * fl_sp, max(fl_d - fl_ds, 0.0), max(fl_g - fl_gs, 0.0));
++		float fl_t = tile_floor(tile_dir(n, u, wv, st + fl_ot), fl_h + ht * fl_sp, max(fl_d + fl_dt, 0.0), max(fl_g + fl_gt, 0.0)) - tile_floor(tile_dir(n, u, wv, st - fl_ot), fl_h - ht * fl_sp, max(fl_d - fl_dt, 0.0), max(fl_g - fl_gt, 0.0));
+ 		hs += fl_s / (2.0 * fl_sp);
+ 		ht += fl_t / (2.0 * fl_sp);
+ 	}
+diff --git a/render/tools/drawn_ground.gd b/render/tools/drawn_ground.gd
+index 36306e7802ba198427ee2cfdb37e768946c16ce8..86b841b090b9b8dcaaa57bf118f4b28cfab3494d 100644
+--- a/render/tools/drawn_ground.gd
++++ b/render/tools/drawn_ground.gd
+@@ -43,7 +43,9 @@ static func bowls(tg, d: Vector3) -> float:
+ 
+ 
+ ## tile_read.gdshaderinc tile_floor, from the tile material's own uniforms: what the new craters' level floors move the ground by where the tile has the height h, dug `dug` deep by its marks.
+-static func floors(tg, d: Vector3, h: float, dug: float) -> float:
++static func floors(tg, d: Vector3, h: float, dug: float, groove: float = 0.0) -> float:
++	var old: float = dug if groove <= 0.0 else (dug - groove if dug - groove >= RenderTileField.NOTE_ROOM else 0.0)
++	var deep: float = dug if groove <= 0.0 else old + groove
+ 	var m: ShaderMaterial = tg.mat
+ 	var got = m.get_shader_parameter("fl_n")
+ 	var n: int = int(got) if got != null else 0
+@@ -67,13 +69,13 @@ static func floors(tg, d: Vector3, h: float, dug: float) -> float:
+ 			var may: float = _floor_most(m, k, v, u, 1.0 + 1.0 / ease, b.z) if b.w > 0.5 else 1.0e9
+ 			held = maxf(held, may)
+ 			w *= w * (3.0 - 2.0 * w)
+-			cut = minf(cut, b.y * maxf(w * minf(0.0, b.x - h - dug), -may))
++			cut = minf(cut, b.y * maxf(w * minf(0.0, b.x - h - deep), -may))
+ 			w *= b.y
+ 			most = maxf(most, w)
+ 			all += w
+ 			lev += w * b.x
+ 	if float(m.get_shader_parameter("fl_cut")) > 0.5:
+-		return minf(0.0, dug + cut)
++		return minf(0.0, old + cut)
+ 	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
+ 
+ 
+@@ -169,7 +171,7 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool =
+ 		var e10: float = dug.call(i0 + 1, j0)
+ 		var e01: float = dug.call(i0, j0 + 1)
+ 		var e11: float = dug.call(i0 + 1, j0 + 1)
+-		h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11))
++		h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11), tf._groove_at(lay, clampi(j0, 0, 26) * 28 + clampi(i0, 0, 26), fx, fy))
+ 	if own:
+ 		return [gm, h, h]
+ 	var y: float = h + laid(S, pw, tg, d)
+diff --git a/render/tools/floor_adds_check.gd b/render/tools/floor_adds_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..ef87c6a56b00e164fa41358a2118de200cc6b208
+--- /dev/null
++++ b/render/tools/floor_adds_check.gd
+@@ -0,0 +1,253 @@
++extends SceneTree
++## A new crater's level floor over an old trench (RenderTileField.floor_adds; docs/rendering/pending/floor-adds/README.md). The match and the tiles add the two depths; the picture, till the tiles have the crater,
++## showed the deeper of them, and the ground sank when they took over. Heights are read as if the bowl were open already, so its opening doesn't count.
++##   0. the stage: beside the new bowl the floor cuts into a hill where a trench runs, and the two rules differ there;
++##   1. when the tiles take the crater over, nothing moves at any of the tiles' own points, where the card works the floor out (drawn_ground.gd _corner). Between two points height_at works it out at the
++##      place itself and a finest tile draws a straight line: that is told beside it, not judged;
++##   2. a crater on plain ground is, bit for bit, what it was;
++##   3. with the switch off everything is as it was: the same numbers to the card, the same floor over a trench;
++##   4. the picture's own sum (read back from its material) is the field's.
++##
++##   godot --headless --path . --script res://render/tools/floor_adds_check.gd [-- --floorsdeeper]   (the deeper of the two, as before: row 1 must fail)
++
++const Drawn := preload("res://render/tools/drawn_ground.gd")
++const WIDE: float = 240.0   # units: the crater's radius
++const TRENCH: float = 30.0  # ... how deep the old trench is
++const BAR: float = 0.6      # ... what a depth's note may be off (RenderTileField.NOTE_ROOM): under a pixel from 1,350 units off
++
++var main: Node
++var tg: RenderTileGround
++var fd: RenderTileField
++var S: SimState
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	fails += 0 if cond else 1
++
++
++func _frame() -> void:
++	main.host._marks0 = int(S.storeN)
++	main.host.acc += SimConst.DT
++	tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
++
++
++func _settle() -> void:
++	var slice: int = RenderTileField.steady_slice
++	RenderTileField.steady_slice = 200000
++	var quiet: int = 0
++	for k in range(30000):
++		_frame()
++		quiet = quiet + 1 if fd.at_rest() and fd._off_late.is_empty() and not fd._off_open and int(S.storeN) == fd._marks_n and int(S.storeHash) == fd._marks_hash else 0
++		if quiet >= 12:
++			break
++	RenderTileField.steady_slice = slice
++	if quiet < 12:
++		_ok(false, "the ground's work runs out")
++
++
++func _near(d: Vector3, dx: float, dz: float) -> Vector3:
++	var t1: Vector3 = (tg._hd - d * tg._hd.dot(d)).normalized()
++	return (d + (t1 * dx + d.cross(t1) * dz) / fd.R).normalized()
++
++
++func _own(d: Vector3) -> float:
++	return WorldStore._fieldH(S, d.x, d.y, d.z)
++
++
++## Dry ground with no mark on it: [its middle, the bearing where the hill beside a crater there stands highest over it, by how much]. steep: one with a hill, else one with none.
++func _place(steep: bool, not_at: Vector3) -> Array:
++	var best: Array = []
++	for q in range(240):
++		var d: Vector3 = _near(tg._pv, 450.0 * float((q % 12 + 1) / 2) * (1.0 if q % 2 == 0 else -1.0), 900.0 - 450.0 * float(q / 12) * 0.5)
++		if not_at != Vector3.ZERO and (d - not_at).length() * fd.R < 1500.0:
++			continue
++		var mid: float = _own(d)
++		var good: bool = mid > 150.0
++		var top: Array = [0.0, -1.0e9]
++		for a in range(16):
++			var by: float = float(a) * PI / 8.0
++			var e: Vector3 = _near(d, 1.15 * WIDE * cos(by), 1.15 * WIDE * sin(by))
++			var p: PackedFloat64Array = WorldStore.parts(S, e.x, e.y, e.z)
++			good = good and _own(e) > 100.0 and p[0] == 0.0 and p[1] == 0.0
++			if _own(e) - mid > float(top[1]):
++				top = [by, _own(e) - mid]
++		if good and (best.is_empty() or (float(top[1]) > float(best[2])) == steep):
++			best = [d, top[0], top[1]]
++	return best
++
++
++func _arr(d: Vector3) -> Array:
++	return [d.x, d.y, d.z]
++
++
++## The floor over a tile's point as it was before floor_adds, written out: the lower of what the tile's marks dug and the new floor.
++func _was_rule(d: Vector3, h: float, dug: float) -> float:
++	var ease: float = 1.0 / (WorldCraters.globeFlattenFade() - 1.0)
++	var cut: float = 0.0
++	for e in fd.floors:
++		var u: float = (d - (e[1] as Vector3)).length() * float(e[2])
++		var w: float = 1.0 - clampf((u - 1.0) * ease, 0.0, 1.0)
++		if w <= 0.0:
++			continue
++		var may: float = RenderTileField.floor_most(e[5], d - (e[1] as Vector3), u, fd.R / float(e[2])) if e[5] != null else INF
++		w *= w * (3.0 - 2.0 * w)
++		cut = minf(cut, maxf(w * minf(0.0, float(e[3]) - h - dug), -may))
++	return minf(0.0, dug + cut)
++
++
++## Every stored point the floors reach round d: [its direction, layer, place in it].
++func _nodes(d: Vector3) -> Array:
++	var out: Array = []
++	for k in fd._layer:
++		var L: int = (int(k) >> 3) & 7
++		if L == 0 or int(fd._layer[k]) >= RenderTileField.POOL:
++			continue
++		var n: int = RenderTileField.level_n(L)
++		var c: Vector3 = RenderTileGround._center(int(k) & 7, n, (int(k) >> 6) & 511, int(k) >> 15)
++		if (c - d).length() * fd.R > 1.5 * WIDE + RenderTileField.edge() / float(n):
++			continue
++		for j in range(1, RenderTileField.TEX - 2):
++			for i in range(1, RenderTileField.TEX - 2):
++				var p: Vector3 = fd._point_dir(int(k), i - 1, j - 1)
++				if (p - d).length() * fd.R < 1.45 * WIDE:
++					out.append([p, int(fd._layer[k]), j * RenderTileField.TEX + i])
++	return out
++
++
++func _dig(d: Vector3) -> void:
++	WorldStore.add(S, d.x, d.y, d.z, WIDE, 80.0, 0.0, 1.0, 0, 0, S.T, 0)
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	RenderTileField.floor_adds = "--floorsdeeper" not in OS.get_cmdline_user_args()   # (whatever the data says: render/core/main.gd has read that by now)
++	WorldTrench.setOn(true)
++	WorldCraters.setCutOnly(true)
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	while main.host.loading():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	for t in range(40):
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++	tg = main.pane._tiles
++	fd = tg.field
++	_settle()
++	print("FLOOR ADDS: %s, the texture has a second number: %s, trenches laid from the floor: %s, craters only cut: %s, floors in their first frame: %s" % ["on" if RenderTileField.floor_adds else "OFF", fd._two, WorldTrench.cutsFromFloor(), WorldCraters.globeCutOnly(), RenderTileField.floor_now and fd.together])
++	var hill: Array = _place(true, Vector3.ZERO)
++	_ok(not hill.is_empty() and float(hill[2]) > 25.0, "there is dry ground with a hill beside it (%.0f units over the middle)" % (float(hill[2]) if not hill.is_empty() else 0.0))
++	if hill.is_empty():
++		_end()
++		return
++	var at: Vector3 = hill[0]
++	var by: float = hill[1]
++	WorldStore.addTrench(S, _arr(_near(at, 1.02 * WIDE * cos(by), 1.02 * WIDE * sin(by))), _arr(_near(at, 1.7 * WIDE * cos(by), 1.7 * WIDE * sin(by))), TRENCH, 60.0, S.T, 0)
++	_settle()
++	var pts: Array = []   # the places between: 20 apart, first; then the tiles' own points
++	for z in range(-18, 19):
++		for x in range(-18, 19):
++			pts.append(_near(at, 20.0 * float(x), 20.0 * float(z)))
++	_dig(at)
++	_frame()
++	var nodes: Array = _nodes(at)
++	var gap: float = 0.0
++	var twin: float = 0.0
++	var trench: int = 0
++	var off_same: bool = true
++	for e in nodes:
++		var h: float = (fd._hs[e[1]] as PackedFloat32Array)[e[2]]
++		var dug: float = RenderTileField.dug_of(fd._cs[e[1]], e[2])
++		var g: PackedFloat32Array = fd._gs[e[1]]
++		var cut: float = -g[e[2]] if g.size() > int(e[2]) else 0.0
++		if cut < 5.0:
++			continue
++		trench += 1
++		gap = maxf(gap, _was_rule(e[0], h, dug) - fd.floor_lift(e[0], h, dug, true, cut))
++		twin = maxf(twin, absf(fd.floor_lift(e[0], h, dug, false, cut) - Drawn.floors(tg, e[0], h, dug, cut)))
++		off_same = off_same and fd.floor_lift(e[0], h, dug, true) == _was_rule(e[0], h, dug)
++	_ok(not fd.floors.is_empty() and trench > 0 and gap > 5.0, "0. the stage: %d new floor(s) not in the tiles yet, %d points of the trench under them, the two rules up to %.1f units apart (5 at least, or this proves nothing)" % [fd.floors.size(), trench, gap])
++	var between: int = pts.size()
++	var have: Dictionary = {}
++	for e in nodes:   # (a wide tile's points are a finer one's too)
++		var at_p := Vector3i((e[0] as Vector3) * fd.R)
++		if not have.has(at_p):
++			have[at_p] = true
++			pts.append(e[0])
++	var was := PackedFloat64Array()
++	for p in pts:
++		was.append(fd.height_at(p))
++	var worst: float = 0.0
++	var gone: float = 0.0   # the most between the points
++	var when: int = -1
++	var over: int = -1
++	for t in range(600):
++		_frame()
++		if over < 0 and fd.floors.is_empty():
++			over = t
++		for i in range(pts.size()):
++			var h: float = fd.height_at(pts[i])
++			if i < between:
++				gone = maxf(gone, absf(h - was[i]))
++			elif absf(h - was[i]) > worst:
++				worst = absf(h - was[i])
++				when = t
++			was[i] = h
++		if over >= 0 and t > over + 30:
++			break
++	_ok(over >= 0 and pts.size() - between > 100 and worst <= BAR, "1. when the tiles take the crater over (%d frames after it came; -1: never) nothing moves at %d of the tiles' points (over 100): %.2f units at most in a frame, %d frames after it came" % [over, pts.size() - between, worst, when])
++	print("     told, not judged: at %d places between the points height_at itself moved by up to %.2f units" % [between, gone])
++	_settle()
++	# 2 and 3: plain ground
++	var plain: Array = _place(false, at)
++	_ok(not plain.is_empty(), "there is plain ground a way off")
++	if not plain.is_empty():
++		_dig(plain[0])
++		_frame()
++		var same: bool = true
++		var moved: int = 0
++		var two: bool = fd._two
++		for e in _nodes(plain[0]):
++			var h: float = (fd._hs[e[1]] as PackedFloat32Array)[e[2]]
++			var dug: float = RenderTileField.dug_of(fd._cs[e[1]], e[2])
++			var now: float = fd.floor_lift(e[0], h, dug, true, fd._groove_at(e[1], e[2], 0.0, 0.0))
++			same = same and now == _was_rule(e[0], h, dug)
++			moved += 1 if now != 0.0 else 0
++		_ok(same and moved > 0, "2. a crater on plain ground: at %d points its floor moves the ground, and at every point it's what it was, bit for bit" % moved)
++		var lay: int = nodes[0][1] if not nodes.is_empty() else 0
++		for e in nodes:
++			if (fd._gs[e[1]] as PackedFloat32Array).size() > 0:
++				lay = e[1]
++		var heights: PackedByteArray = (fd._hs[lay] as PackedFloat32Array).to_byte_array()
++		var red: bool = true
++		if two:
++			var both: PackedFloat32Array = (fd._pictures(fd._hs[lay], fd._cs[lay], fd._gs[lay])[0] as Image).get_data().to_float32_array()
++			for q in range(RenderTileField.TEX * RenderTileField.TEX):
++				red = red and both[q * 2] == (fd._hs[lay] as PackedFloat32Array)[q]
++		fd._two = false
++		var pic: Image = fd._pictures(fd._hs[lay], fd._cs[lay], fd._gs[lay])[0]
++		var none: float = 0.0
++		for q in range(RenderTileField.TEX):
++			none = maxf(none, fd._groove_at(lay, q * 26, 0.3, 0.3))
++		fd._two = two
++		_ok(pic.get_format() == Image.FORMAT_RF and pic.get_data() == heights and none == 0.0 and off_same, "3. the switch off: the card gets the same numbers as before (%s), and the floor over a trench is what it was (%s)" % [pic.get_data() == heights, off_same])
++		_ok(red, "... and on, the heights themselves go to the card unchanged")
++	_ok(twin < 0.001, "4. the picture's own sum over the trench is the field's, to %.4f units" % twin)
++	_end()
++
++
++func _end() -> void:
++	print("FLOOR ADDS: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 11930bfb5d8f6f23e9e2d79c65789c27ad68eb51..dfb6d80e092604d88cc3bb5922a328558588e8ca 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322314,6 +322314,54 @@
+         "pointer": "/door"
+       }
+     },
++    {
++      "id": "render-still-ground-floor-adds-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/floorAdds"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-floor-adds-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/floorAdds": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/floorAdds"
++      }
++    },
++    {
++      "id": "render-still-ground-floor-adds-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/floorAdds": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/floorAdds"
++      }
++    },
+     {
+       "id": "render-still-ground-burns-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index 1d604dd000dc5658cbbaf1fe0d6e22a9c89467cd..52eae9cc1b26b331a4601ad6c81aa3e6254e95a8 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,13 +6,14 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns", "queue", "door"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+     "kept": { "type": "boolean" },
+     "burns": { "type": "boolean" },
+     "queue": { "type": "boolean" },
+-    "door": { "type": "boolean" }
++    "door": { "type": "boolean" },
++    "floorAdds": { "type": "boolean" }
+   }
+ }
