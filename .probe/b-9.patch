@@ -1,0 +1,37 @@
+diff --git a/render/camera/tests/more_horizon_check.gd b/render/camera/tests/more_horizon_check.gd
+index 43e027f..25960d4 100644
+--- a/render/camera/tests/more_horizon_check.gd
++++ b/render/camera/tests/more_horizon_check.gd
+@@ -177,6 +177,14 @@ func _hop(h: float, wait: int) -> Array:
+ 	return out
+ 
+ 
++## A line for the first 60 body heights of a climb: where the player is, how high the camera takes itself to be and over what ground, and what the tilt does with it.
++func _way_print(what: String, S: SimState, A, r: SplitRig, h: float) -> void:
++	var c: SplitFrame = r.current()
++	var cx: float = float(c.cam_x[0])
++	var under: float = maxf(WorldTerrain.groundY(S, cx), WorldWater.SEA_LEVEL)
++	print("  WAY %s: player %.1f bh up; camera %.1f bh over its ground, %.1f bh to the side, that ground %.1f bh over the player's; picture %.1f bh wide; asks %.2f degrees, stands at %.2f, going %.2f a second; %.1f in 100 under the horizon; %s" % [what, h, (float(c.cam_y[0]) - under) / BH, SimWrap.sdx(float(A.x), cx) / BH, (under - maxf(WorldTerrain.groundY(S, A.x), WorldWater.SEA_LEVEL)) / BH, VW / (float(c.cam_z[0]) * BH), r._mh_goal, r.ht, r._ht_v, 100.0 * maxf(1.0 - PC._tilt_horizon(S, c), 0.0), "their own flight" if r._mh_stops(S, A) == "" else r._mh_stops(S, A)])
++
++
+ ## The same climb and a hop to 37 bh by a pad: its stick and its trigger through the game's own input into the match, nobody's place written. (The rows above write
+ ## the height and the stick themselves, and so passed over what a match has otherwise: alone in a Pile-On the camera's list holds the player twice.)
+ func _hands(planet: int) -> void:
+@@ -220,6 +228,8 @@ func _hands(planet: int) -> void:
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 		r.step(S, VW, VH, ev)
++		if phase == 1 and up > 0.0 and up < 60.0 and t % 4 == 0:
++			_way_print("by pad", S, A, r, up)
+ 		if (phase == 1 or phase == 2) and up >= 15.0:
+ 			var b: float = maxf(1.0 - PC._tilt_horizon(S, r.current()), 0.0)
+ 			climb[0] += 1
+@@ -274,6 +284,8 @@ func _fly(S: SimState, A, x0: float, g0: float, rs: Array, way: Array, own: bool
+ 		o[5] = maxf(o[5], ht)
+ 		o[12] = maxf(o[12], float(rs[1].ht))
+ 		o[13] = maxf(o[13], maxf(maxf(absf(ht - float(rs[1].ht)), absf(fr[0].cam_z[0] - fr[1].cam_z[0])), maxf(absf(fr[0].cam_y[0] - fr[1].cam_y[0]), absf(SimWrap.sdx(fr[0].cam_x[0], fr[1].cam_x[0])))))
++		if own and way.size() > 1100 and A.vy > 0.0 and h < 60.0 and t % 4 == 0:
++			_way_print("written", S, A, rs[0], h)
+ 		if not fore and ht > from + 0.1:   # (a tenth of a degree: less is no tip)
+ 			fore = true
+ 			o[10] += 1

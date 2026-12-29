@@ -1,0 +1,26 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 2d95689..0128b43 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -820,7 +820,7 @@ const MH_CAP_TO: float = 0.49         # ... by all of MH_CAP_MORE here (big plan
+ const MH_CAP_MORE: float = 20.0       # degrees
+ const MH_NEAR: float = 0.3333         # past the old cap the picture goes in for the tilt by this share (as a power) of what it would take to draw them as tall as level: 1 took two fighters
+ #   at 300 body heights from 13.7 to 11.1 body heights wide, against what flying up is for; with a third it is about 12.8, and they are about 84 in 100 as tall as today
+-const MH_OWN_FROM: float = 8.0        # one player who flies up by their own hand (SplitRig._mh_flies) climbs 40 body heights a second and outran the tilt's 4 degrees: from this many body heights up ...
++const MH_OWN_FROM: float = 10.0       # one player who flies up by their own hand (SplitRig._mh_flies) climbs 40 body heights a second and outran the tilt's 4 degrees: from this many body heights up ...
+ const MH_OWN_KEEP: float = 0.14       # ... the tilt keeps this share of the height under the horizon where the climb will be ...
+ const MH_OWN_LEAD: float = 0.3        # ... this far ahead, s, ...
+ const MH_OWN_RATE: float = 10.0       # ... at most this fast, degrees a second (the EP, 29 December), ...
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index fe64cd0..c4ad6cc 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -4765,7 +4765,7 @@ func _ng_low(deg: float, i: int = 0) -> float:
+ ## more-horizon: the tilt a player's own climb needs, so that MH_OWN_KEEP of the height stays under the horizon where they will be in MH_OWN_LEAD. Only their own flight raises
+ ## it; whatever happens to them after that, it only falls, with the height, until the slower aim has caught up with it: one tip forward and one back.
+ func _mh_climb(S: SimState, me, eye: float, fall: float, z: float) -> float:
+-	var up: float = eye - 0.2 * vh / z
++	var up: float = float(me.y) - maxf(WorldTerrain.groundY(S, me.x), WorldWater.SEA_LEVEL)   # (the player's own height: the camera trails a climb by five body heights and more, so by its height the tilt began too late)
+ 	if _mh_flies(S, me) and up >= CamParams.MH_OWN_FROM * CamParams.BODY_H:
+ 		return maxf(_mh_goal, _ht_want(eye + float(me.vy) * CamParams.MH_OWN_LEAD, z, 1.0 - CamParams.MH_OWN_KEEP))
+ 	if _mh_goal <= 0.0:
