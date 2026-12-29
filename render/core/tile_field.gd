@@ -196,6 +196,8 @@ var _draft_of: Dictionary = {}       # ... key -> the level its ground was copie
 var _draft_dug: Dictionary = {}      # ... key -> how deep new craters' level floors dug it at its own points since it was copied (copies_keep), or not there
 static var copies_keep: bool = false # a new crater: a draft keeps its ground and takes the crater's floor at its own points (_draft_keep; data/render/still-ground.json copiesKeep)
 static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
+static var grooves_keep: bool = false # a set with only heaps in it: a draft's grooves stay as they are (data/render/still-ground.json groovesKeep)
+var heap_cuts: int = 0               # ... how many grooves were cut again in drafts for such sets
 var copies_kept: int = 0             # ... how often one did,
 var copies_again: int = 0            # ... and how often it was copied again all the same: it didn't agree with the wider tile
 var _unburnt: Dictionary = {}        # ... key -> the beam burns it doesn't show, {record: true}: older ones, on ground no finer tile had been made for, so they weren't on screen before it either
@@ -2853,6 +2855,19 @@ func _draft(k: int, later: bool = false) -> bool:
 		var cut := PackedFloat32Array()
 		if not burn.is_empty():
 			cut.resize(TEX * TEX)
+		var still: bool = false
+		if _only_heaps():
+			still = grooves_keep and _set_gone.is_empty() and int(_draft_of.get(k, -1)) == L - up
+			heap_cuts += 0 if still else near.size()
+		if still:   # a heap changes no groove: they're taken as the draft has them, and none is cut again (a beam's line and three trenches took up to 17 frames)
+			var had: PackedFloat32Array = _gs[slot]
+			for q in range(TEX * TEX):
+				g[q] = had[q] if had.size() == TEX * TEX else 0.0
+				h[q] += g[q]
+				if g[q] < 0.0:
+					_dug_deeper(c, q, -g[q])
+			near = PackedInt32Array()
+			cut = PackedFloat32Array()
 		var keep: Array = []
 		if copies_keep and _set_gone.is_empty() and int(_draft_of.get(k, -1)) == L - up and WorldCraters.globeCutOnly():
 			var room := PackedFloat32Array()   # at the points it shares with the wider tile, how far the two may be apart (0: no such point). A heap was taken off by its note, in whole steps
@@ -2866,7 +2881,7 @@ func _draft(k: int, later: bool = false) -> bool:
 			var deep: PackedFloat32Array = (_draft_dug.get(k, PackedFloat32Array()) as PackedFloat32Array).duplicate()
 			deep.resize(TEX * TEX)
 			keep = [0, ground.duplicate(), deep, room]
-		_half = [k, [ground, L - up, bare, h, c, g, PackedFloat32Array()], top, near.duplicate(), 0, cut, keep]
+		_half = [k, [ground, L - up, bare, h, c, g, PackedFloat32Array()], top, near.duplicate(), 0, cut, keep, still]
 		return true
 	if _job_key == k:   # it was being made whole
 		_job_key = -1
@@ -2907,6 +2922,14 @@ func _draft_cut(k: int, y: PackedFloat32Array, top: PackedFloat32Array, burn: Pa
 		for q in range(TEX * TEX):
 			g[q] = minf(g[q], cut[q])
 			y[q] = h[q] + g[q] + (top[q] if not top.is_empty() else 0.0)
+
+
+## Is there nothing but heaps in the set in hand?
+func _only_heaps() -> bool:
+	for r in _set_recs:
+		if int(_S.store[int(r) * WorldStore.STRIDE]) != WorldStore.KIND_HEAP:
+			return false
+	return not _set_recs.is_empty()
 
 
 ## The set's draft in hand, cut as _draft_cut does, a groove at a time while the frame's time lasts: sixteen of a beam's line took 2 ms at once.
@@ -2994,6 +3017,8 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
 	for p in range(TEX * TEX):
 		if not top.is_empty():
 			e[3][p] += top[p]
+		if _half[7]:   # (its grooves as they were)
+			e[3][p] += e[5][p]
 		_dug_deeper(c, p, deep[p])
 	e[4] = c
 	e[6] = deep

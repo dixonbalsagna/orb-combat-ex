@@ -1776,6 +1776,17 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL 2\.' "$out"
+      - name: "A heap leaves the trenches in a copied tile of ground as they are, and the ground is the same (heap_copies_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/heap_copies_check.gd'
+      - name: "... negative control (every trench cut again, as before: must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/heap-copies.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/heap_copies_check.gd -- --cutagain > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 1\.' "$out"
       - name: "A new crater over an old trench stands at its last depth from its first frame (floor_adds_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/floor_adds_check.gd'
