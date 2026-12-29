@@ -981,20 +981,29 @@ func _t7leave() -> void:
 	for k in range(SimHorde.seats, S.fighters.size()):
 		S.horde.mark[k] = 0   # (the check's: whichever place refills next arrives at seat 1, the one with no body on it)
 	var E = null
-	for _t in range(3000):
+	var waited: int = 0
+	var fell: int = 0
+	while waited < 3000:
 		for k in range(SimHorde.seats, S.fighters.size()):
 			var f = S.fighters[k]
 			if not f.out and f.hd.phase == 1 and f.rush != null and f.rush.tgt == B:
 				E = f
 		if E != null:
 			break
+		var on0: int = 0
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+			on0 += 1 if not S.fighters[k].out and S.horde.mark[k] == 0 else 0
 		for k in range(SimHorde.seats, S.fighters.size()):
+			if S.horde.mark[k] == 0 and on0 < 2:
+				continue   # one stays on seat 0: a place arrives at the seat with fewer on it, so the next comes to seat 1 (with none on either it goes to seat 0, again and again)
 			if not S.fighters[k].out and S.fighters[k].hd.phase >= 2 and S.fighters[k].hd.phase <= 5:
+				fell += 1
 				S.horde.up = 99
 				DirHorde.fell(S, k)   # (the check's: bodies fall so places refill, until one arrives at seat 1)
 				break
 		_t7step(S, 1)
-	ok(E != null, "T7b: a place arriving at seat 1")
+		waited += 1
+	ok(E != null, "T7b: a place arriving at seat 1 (after %d ticks and %d falls; seat 1 %s, the wave has %d left to send)" % [waited, fell, "away" if B.out else "in, phase %d" % B.hd.phase, DirHorde._left(S.horde)])
 	if E != null:
 		var ey: float = E.y
 		var etop: float = E.y
