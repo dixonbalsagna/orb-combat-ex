@@ -1,0 +1,88 @@
+diff --git a/render/camera/tests/lens_floor_check.gd b/render/camera/tests/lens_floor_check.gd
+index a607213..5b42e6a 100644
+--- a/render/camera/tests/lens_floor_check.gd
++++ b/render/camera/tests/lens_floor_check.gd
+@@ -263,6 +263,45 @@ func _lifts(planet: int, size: String) -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## Where a staged hole comes out as deep as it was asked for (DEEP). What the dug ground allows hangs on the land around it, so the place is looked for and not taken for
++## granted: a match of its own digs one every 35 bh along the line, both ways from the start, 6, 8, 10 and 12 bh to the side in turn, and reads what came of them. The
++## smallest that is within a twentieth of DEEP, nearest to the start; if none is, the deepest, and the rows say what they then show.
++var spots: Dictionary = {}
++func _spot(planet: int, size: String) -> Dictionary:
++	if spots.has(planet):
++		return spots[planet]
++	var S: SimState = _setup(planet, size)
++	for _t in range(30):
++		SimCore.step(S, [SimIntent.new(), null, null, null, null])
++	var pl: PackedFloat64Array = CamPlaces.frame_of(S)
++	var x0: float = S.fighters[0].x
++	var tried: Array = []
++	for n in range(1, 81):
++		var side_: float = 1.0 if n % 2 == 0 else -1.0
++		var m: int = (n + 1) / 2
++		var at: float = SimWrap.wrap(x0 + side_ * m * 35.0 * CamParams.BODY_H)
++		var was: float = CamPlaces.land_top(S, pl, at, 0.0)
++		if was < 0.5 * CamParams.BODY_H:   # (the sea, or its shore: water in the hole)
++			continue
++		tried.append({"x": at, "r": [6.0, 8.0, 10.0, 12.0][m % 4], "was": was, "far": m, "deep": 0.0})
++	for q in tried:
++		var o: PackedFloat64Array = CamPlaces.on_line(pl, q.x)
++		WorldStore.add(S, o[0], o[1], o[2], q.r * CamParams.BODY_H, DEEP * CamParams.BODY_H, 0.2, 1.0, 0, 0, S.T, 0)
++	for _t in range(30):
++		SimCore.step(S, [SimIntent.new(), null, null, null, null])
++	var best: Dictionary = {"x": x0, "r": 6.0, "deep": 0.0, "far": 0}
++	for q in tried:
++		q.deep = (q.was - CamPlaces.land_top(S, pl, q.x, 0.0)) / CamParams.BODY_H
++		var good: bool = q.deep >= 0.95 * DEEP
++		var had: bool = best.deep >= 0.95 * DEEP
++		if good and (not had or q.r < best.r) or not had and q.deep > best.deep:
++			best = q
++	print("SPOT planet %d %s: a hole %.0f bh to the side comes out %.2f bh deep (%.1f asked), %d x 35 bh from the start; %d of %d places are as deep as that asks" % [planet, size, best.r, best.deep, DEEP, best.far, tried.filter(func(q): return q.deep >= 0.95 * DEEP).size(), tried.size()])
++	SimCore.dispose(S)
++	spots[planet] = best
++	return best
++
++
+ ## Throws f straight down with everything an enemy at the top tier and full power has (SimPower.fullSpeed; a finisher's fixed send is a share of it), from `high` units over where they are. The speed, units a second.
+ func _slam(S: SimState, f, high: float) -> float:
+ 	f.y += high
+@@ -283,7 +322,8 @@ func _thrown(planet: int, size: String) -> void:
+ 	var S: SimState = _setup(planet, size)
+ 	var rs: Array = [_rig(S, false), _rig(S, true)]
+ 	var P = S.fighters[0]
+-	var x: float = P.x
++	var spot: Dictionary = _spot(planet, size)
++	var x: float = spot.x
+ 	var v := 0.0
+ 	var fell := 0
+ 	var up_n := 0
+@@ -299,7 +339,7 @@ func _thrown(planet: int, size: String) -> void:
+ 		var pl: PackedFloat64Array = CamPlaces.frame_of(S)
+ 		if t == 30:
+ 			var o: PackedFloat64Array = CamPlaces.on_line(pl, x)
+-			WorldStore.add(S, o[0], o[1], o[2], 6.0 * CamParams.BODY_H, DEEP * CamParams.BODY_H, 0.2, 1.0, 0, 0, S.T, 0)
++			WorldStore.add(S, o[0], o[1], o[2], spot.r * CamParams.BODY_H, DEEP * CamParams.BODY_H, 0.2, 1.0, 0, 0, S.T, 0)
+ 		if u < 120:
+ 			P.state = "free"
+ 			P.x = x
+@@ -441,7 +481,8 @@ func _staged(planet: int, size: String) -> void:
+ 	rs[0].lf_dug = OS.get_cmdline_user_args().has("--dug")
+ 	rs[1].lf_dug = true
+ 	var P = S.fighters[0]
+-	var x: float = P.x
++	var spot: Dictionary = _spot(planet, size)
++	var x: float = spot.x
+ 	var seen := 0
+ 	var full := 0
+ 	var bad: Array = [0, 0]
+@@ -452,7 +493,7 @@ func _staged(planet: int, size: String) -> void:
+ 		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+ 		if t == 60:
+ 			var q: PackedFloat64Array = CamPlaces.on_line(CamPlaces.frame_of(S), x)
+-			WorldStore.add(S, q[0], q[1], q[2], 6.0 * CamParams.BODY_H, DEEP * CamParams.BODY_H, 0.2, 1.0, 0, 0, S.T, 0)
++			WorldStore.add(S, q[0], q[1], q[2], spot.r * CamParams.BODY_H, DEEP * CamParams.BODY_H, 0.2, 1.0, 0, 0, S.T, 0)
+ 		P.x = x
+ 		P.z = 0.0
+ 		P.y = CamPlaces.land_top(S, CamPlaces.frame_of(S), x, 0.0)
