@@ -1,0 +1,22 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index e394c3f..f52ffd7 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -249,7 +249,7 @@ func _run() -> void:
+ 		if only.has(named):
+ 			list.append({"id": named, "ticks": NAMED[named][1]})
+ 	if houses and fights.size() > 1:
+-		push_error("--houses takes one fight a run: a second one in the same run draws up to 40 px off the check's camera (houses-a, 29 December)")
++		push_error("--houses takes one fight a run: a second one in the same run drew up to 4 degrees off the check's camera (houses-a, 29 December)")
+ 		quit(2)
+ 		return
+ 	if not fights.is_empty():
+@@ -481,7 +481,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 			fk.store_string(JSON.stringify(_fight_keys))
+ 			fk.close()
+ 		var same: bool = _beside_got[0] > 100 and _beside_got[1] <= BESIDE_MOST and (_beside_got[3] > 0 or not slidecam) and _fight_off < 0
+-		print("%s %s: the camera the check counts with draws what the game's does: %.3f px apart at most (line %.1f) on %d ticks, %d of them with the picture over for a slide%s; body as in the run without the game: %s" % ["ok  " if same else "FAIL", sc, _beside_got[1], BESIDE_MOST, _beside_got[0], _beside_got[3], "" if _beside_got[2] < 0 else ", first over it on tick %d" % _beside_got[2], str(_fight_off < 0)])
++		print("%s %s: the camera the check counts with draws what the game's does: %.3f px or tenths of a degree apart at most (line %.1f) on %d ticks, %d of them with the picture over for a slide%s; body as in the run without the game: %s" % ["ok  " if same else "FAIL", sc, _beside_got[1], BESIDE_MOST, _beside_got[0], _beside_got[3], "" if _beside_got[2] < 0 else ", first over it on tick %d" % _beside_got[2], str(_fight_off < 0)])
+ 		failed = failed or not same
+ 		_beside = null
+ 		if houses:
