@@ -1,0 +1,98 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index b0c77f9..e496483 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -8210,7 +8210,7 @@ func _hz_over_house(S: SimState, P) -> void:
+ func _hz_fall_run(flight: bool, w: int, n: int, seed: int = 7, over_house: bool = false) -> Dictionary:
+ 	_sm(seed, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": flight})
+ 	var S: SimState = main.host.S
+-	var out: Dictionary = {"staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false, "tail": 0.0, "heads": [], "pick": "", "why": "", "limp": 0.0, "gone": false}
++	var out: Dictionary = {"staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false, "tail": 0.0, "heads": [], "pick": "", "why": "", "limp": 0.0, "gone": false, "down": 0.0, "down_n": 0, "down_k": -1, "raw": 0.0, "at": ""}
+ 	var M = null
+ 	while main.host.ticks < 600 and M == null:
+ 		main.frame(1.0 / 60.0)
+@@ -8244,6 +8244,20 @@ func _hz_fall_run(flight: bool, w: int, n: int, seed: int = 7, over_house: bool
+ 		out.held += 1
+ 		var mm: Dictionary = _hz_marks(S, j)
+ 		out.last_head = float(mm.head.y)
++		var ta: AnimFighter = mm.af
++		if not M.out and float(ta.get("_hd_limp")) >= 0.999 and float(S.T) - float(ta.get("_hd_t0")) >= 12.0 / 60.0:   # fully limp, the blend over, still drawn
++			if int(out.down_k) < 0:
++				out.down_k = k
++			out.down_n += 1
++			# the pose's own head and hips: solve turns a low limp body against the view's spin (the view turns it back), so that turn comes off first
++			var phi: float = wrapf(float(M.rot), -PI, PI) * (-1.0 if ta.vface < 0.0 else 1.0) * float(ta.get("_hd_flat")) * float(ta.get("_hd_limp"))
++			var pv := Vector3(0.0, FighterView.PIVOT_Y, 0.0)
++			var own_h: Vector3 = pv + Quaternion(Vector3(0, 0, 1), -phi) * (Vector3(mm.head) - pv)
++			var own_p: Vector3 = pv + Quaternion(Vector3(0, 0, 1), -phi) * (Vector3(mm.pelvis) - pv)
++			if maxf(own_h.y, own_p.y) > float(out.down):
++				out.at = "tick %d head %.1f hips %.1f flat %.2f wall %s slide_beat %s roll %s finish %s state %s" % [k, own_h.y, own_p.y, float(ta.get("_hd_flat")), str(not (ta.get("_wb") as Dictionary).is_empty()), str(ta.get("_sp_beat")), str(ta.get("_ro_on")), str(ta.get("_fin_on")), M.state]
++			out.down = maxf(out.down, maxf(own_h.y, own_p.y))
++			out.raw = maxf(out.raw, float(mm.head.y))
+ 		if k >= 12:
+ 			out.limp = maxf(out.limp, float(mm.head.y))   # the pose itself (the body's own space, before the view turns it by the sim's rot)
+ 		# the head as drawn: the view spins a launched body about its middle by the sim's rot (FighterView), so it is read through that turn
+@@ -10372,13 +10386,62 @@ func _test_horde_poses() -> void:
+ 		# score among the sends, so it is tried on the next seed until the roof wins
+ 		var fr: Dictionary = {}
+ 		var tries: int = 0
++		var used_rs: int = 7
+ 		for rs in [7, 11, 21, 39, 5, 9, 13, 17]:
+ 			tries += 1
+ 			# 120 ticks: the flight and the house taking him
++			used_rs = rs
+ 			fr = _hz_fall(fl, 3, 120, true, rs)
+ 			if fr.staged and fr.pick == "ROOF SMASH":
+ 				break
+-		_expect(fr.staged and fr.pick == "ROOF SMASH" and fr.held >= 28 and fr.limp <= 16.0 and fr.peak_head > 30.0 and fr.gone and fr.moved == fl, "horde poses: a launched pack body sent over a roof (the send %s%s, on try %d of 8) stays limp (its own head no higher than %.1f, 16 or lower) and is turned by the arc (drawn head up to %.1f) for %d ticks (28 or more) until the house takes it (%s), fall flight %s (carried to a flight slot: %s)" % [fr.pick, "" if fr.why == "" else ", " + String(fr.why), tries, fr.limp, fr.peak_head, fr.held, str(fr.gone), "on" if fl else "off", str(fr.moved)])
++		var roof: bool = fr.staged and fr.pick == "ROOF SMASH" and fr.gone
++		_expect(roof and fr.down_n > 0 and fr.down <= 16.0 and fr.held >= 28 and fr.peak_head > 30.0 and fr.moved == fl, "horde poses: a pack body sent over a roof stays limp until the house takes it, head and hips%s: staged %s, send %s, house %s, up to %.1f (16 or lower; head before the turn comes off %.1f) over %d fully limp ticks (1 or more) from tick %d, held %d (28 or more), drawn head %.1f (over 30), flight slot %s (fall flight %s)" % ["" if roof else " (NO STAGE)", str(fr.staged), fr.pick, str(fr.gone), fr.down, fr.raw, fr.down_n, fr.down_k, fr.held, fr.peak_head, str(fr.moved), str(fl)])
++		print("HEADWHO fall flight %s, send %s: all on %.1f over %d ticks; at the highest: %s" % [str(fl), fr.pick, fr.down, fr.down_n, fr.at])
++		var k_wall_body = RenderAnim.wall_body
++		RenderAnim.wall_body = false
++		var p_wall_body: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
++		RenderAnim.wall_body = k_wall_body
++		print("HEADWHO   wall_body off: %.1f over %d ticks (send %s)" % [p_wall_body.down, p_wall_body.down_n, p_wall_body.pick])
++		var k_roll_over = RenderAnim.roll_over
++		RenderAnim.roll_over = false
++		var p_roll_over: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
++		RenderAnim.roll_over = k_roll_over
++		print("HEADWHO   roll_over off: %.1f over %d ticks (send %s)" % [p_roll_over.down, p_roll_over.down_n, p_roll_over.pick])
++		var k_slide_all = RenderAnim.slide_all
++		RenderAnim.slide_all = false
++		var p_slide_all: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
++		RenderAnim.slide_all = k_slide_all
++		print("HEADWHO   slide_all off: %.1f over %d ticks (send %s)" % [p_slide_all.down, p_slide_all.down_n, p_slide_all.pick])
++		var k_slide_ladder = RenderAnim.slide_ladder
++		RenderAnim.slide_ladder = false
++		var p_slide_ladder: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
++		RenderAnim.slide_ladder = k_slide_ladder
++		print("HEADWHO   slide_ladder off: %.1f over %d ticks (send %s)" % [p_slide_ladder.down, p_slide_ladder.down_n, p_slide_ladder.pick])
++		var k_slide_rungs = RenderAnim.slide_rungs
++		RenderAnim.slide_rungs = false
++		var p_slide_rungs: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
++		RenderAnim.slide_rungs = k_slide_rungs
++		print("HEADWHO   slide_rungs off: %.1f over %d ticks (send %s)" % [p_slide_rungs.down, p_slide_rungs.down_n, p_slide_rungs.pick])
++		var k_slide_proud = RenderAnim.slide_proud
++		RenderAnim.slide_proud = false
++		var p_slide_proud: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
++		RenderAnim.slide_proud = k_slide_proud
++		print("HEADWHO   slide_proud off: %.1f over %d ticks (send %s)" % [p_slide_proud.down, p_slide_proud.down_n, p_slide_proud.pick])
++		var k_grip_layer = RenderAnim.grip_layer
++		RenderAnim.grip_layer = false
++		var p_grip_layer: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
++		RenderAnim.grip_layer = k_grip_layer
++		print("HEADWHO   grip_layer off: %.1f over %d ticks (send %s)" % [p_grip_layer.down, p_grip_layer.down_n, p_grip_layer.pick])
++		var k_flight_lead = RenderAnim.flight_lead
++		RenderAnim.flight_lead = false
++		var p_flight_lead: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
++		RenderAnim.flight_lead = k_flight_lead
++		print("HEADWHO   flight_lead off: %.1f over %d ticks (send %s)" % [p_flight_lead.down, p_flight_lead.down_n, p_flight_lead.pick])
++		var was_w = AnimData.horde.fallen.weight
++		AnimData.horde.fallen.weight = 0.5   # the control: a body kept from going limp
++		var ctl: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
++		AnimData.horde.fallen.weight = was_w
++		_expect(not (ctl.down_n > 0 and ctl.down <= 16.0), "horde poses: control, a body kept from going limp fails that row (head up to %.1f over %d fully limp ticks)" % [ctl.down, ctl.down_n])
+ 		var fs: Dictionary = _hz_fall(fl, 2, 10)
+ 		_expect(fs.staged and fs.held >= 4 and fs.last_head <= 40.0 and fs.moved == fl, "horde poses: a sent pack body (%d ticks in the fallen phase) is down to a head height of %.1f by its last tick (40 or lower), fall flight %s (carried to a flight slot: %s)" % [fs.held, fs.last_head, "on" if fl else "off", str(fs.moved)])
+ 	# a downed seat: limp and still down for as long as the phase holds, up again when the wave ends
