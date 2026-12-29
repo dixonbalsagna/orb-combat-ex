@@ -1,0 +1,137 @@
+diff --git a/render/camera/tests/hard_hold_check.gd b/render/camera/tests/hard_hold_check.gd
+index 0f17fbf..a5cacb6 100644
+--- a/render/camera/tests/hard_hold_check.gd
++++ b/render/camera/tests/hard_hold_check.gd
+@@ -26,6 +26,8 @@ const RISES: Array = [[5.0, 8.6, 12.0], [3.2, 5.4, 7.5]]   # body heights they r
+ var sends: Array = []      # [way, kind, for each camera [whole to the top and 10, whole to the end], why the hold ended]
+ var clash: int = 0         # ticks in a row an enemy was in reach and it held on, the most
+ var game := false
++var lost: Array = []       # print only: of the first camera, for each send not whole to its top and 10: [kind of send, why no hold, edge, ticks after it left, ticks to its top then, a standing body then, px, ...]
++var asked: Dictionary = {}   # ... and for every send, whole or not, why no hold: [sends, whole]
+ const SHORT_MOST := 8.0     # the bars: launches seen for under half a second, of a hundred ...
+ const LOW_MOST := 15.0      # ... near the ground, the player's middle in the bottom third, of a hundred ticks
+ const SMALL_MOST := 20.0    # ... a standing body under 60 px of 720, of a hundred ticks
+@@ -131,6 +133,7 @@ func _bar(c: bool, what: String) -> void:
+ 
+ ## The sends by kind, and the first row.
+ func _told(ticks: float) -> void:
++	_why()
+ 	var all_: Array = [0, 0, 0, 0, 0]
+ 	var way_: Array = [[0, 0], [0, 0]]
+ 	var kept: Array = [0, 0]
+@@ -229,6 +232,9 @@ func _fight(sd: int) -> void:
+ 		S.out.feed.clear()
+ 		for r in rs:
+ 			r.step(S, VW, VH, ev)
++		for k in fly:
++			if fly[k][5] == "never asked" and int(rs[0]._hh_seen.get(k, -1)) == fly[k][0]:
++				_ask(S, rs[0], fly[k], k)
+ 		for k in range(SimHorde.seats, S.fighters.size()):
+ 			var f = S.fighters[k]
+ 			var by: int = 0 if f.hd == null or f.out or not DirFinish.sent(f) else DirHorde._tg(f, DirFinish.F_BY)
+@@ -255,9 +261,11 @@ func _fight(sd: int) -> void:
+ 			if not fly.has(k) and f.vy > 0.0:
+ 				var w: int = int(by / 8 == DirFinish.UP_AWAY)
+ 				var rise: float = f.vy * f.vy / (2.0 * SimJuggle.G_BASE * BH)
+-				fly[k] = [at_, w, int(rise >= RISES[w][0]) + int(rise >= RISES[w][1]) + int(rise >= RISES[w][2]), S.tick + int(ceil(f.vy / SimJuggle.G_BASE * 60.0)) + 10, []]
++				fly[k] = [at_, w, int(rise >= RISES[w][0]) + int(rise >= RISES[w][1]) + int(rise >= RISES[w][2]), S.tick + int(ceil(f.vy / SimJuggle.G_BASE * 60.0)) + 10, [], "never asked", [], S.tick, rise, (f.y - P.y) / BH + rise, P.y]
+ 				for i in range(rs.size()):
+ 					fly[k][4].append([true, true])
++				if int(rs[0]._hh_seen.get(k, -1)) == at_:
++					_ask(S, rs[0], fly[k], k)
+ 			if fly.has(k) and f.state == "launched":
+ 				for i in range(rs.size()):
+ 					for q in [[0.0, 2.0], [0.0, 73.0], [-20.0, CamParams.CHEST], [20.0, CamParams.CHEST]]:
+@@ -266,6 +274,8 @@ func _fight(sd: int) -> void:
+ 							fly[k][4][i][1] = false
+ 							if S.tick <= fly[k][3]:
+ 								fly[k][4][i][0] = false
++								if i == 0 and fly[k][6].is_empty():
++									_lose(S, rs[0], fly[k], f)
+ 			for i in range(rs.size()):
+ 				var at: Vector2 = DrawnPlace.at(rs[i].current(), 0, f.x, f.y, f.z, CamParams.CHEST)
+ 				var u: Array = up[k][i]
+@@ -316,6 +326,72 @@ func _fight(sd: int) -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## Print only: why the hold didn't take this send, on the tick the rule asked: its own conditions, in its own order (split_rig.gd, _hh_tick).
++func _ask(S: SimState, r: SplitRig, e: Array, k: int) -> void:
++	var P = S.fighters[0]
++	var why: String = "forecast: it stays in the picture"
++	if not r.hard_hold:
++		why = "the hold is off"
++	elif int(r._hh.get("k", -1)) == k:
++		why = "held"
++	elif not r._hh.is_empty():
++		why = "another send is held"
++	elif e[8] < (CamParams.HH_AWAY if e[1] == 1 else CamParams.HH_UP):
++		why = "it rises too little"
++	elif r._hh_near(S, P, 0):
++		why = "an enemy within %.0f bh" % CamParams.HH_NEAR
++		for j in range(SimHorde.seats, S.fighters.size()):
++			var q = S.fighters[j]
++			if q.hd != null and not q.out and int(S.horde.mark[j]) == 0 and q.hd.phase == 3:
++				why = "an enemy's blow begun"
++	e[5] = why
++
++
++## Print only: the first tick a send isn't whole in the first camera: the edge it's furthest over, and how the picture stands.
++func _lose(S: SimState, r: SplitRig, e: Array, f) -> void:
++	var over: Dictionary = {"left": 0.0, "right": 0.0, "top": 0.0, "bottom": 0.0}
++	for q in [[0.0, 2.0], [0.0, 73.0], [-20.0, CamParams.CHEST], [20.0, CamParams.CHEST]]:
++		var p: Vector2 = DrawnPlace.at(r.current(), 0, f.x + float(q[0]), f.y, f.z, float(q[1]))
++		over["left"] = maxf(over["left"], -p.x)
++		over["right"] = maxf(over["right"], p.x - VW)
++		over["top"] = maxf(over["top"], -p.y)
++		over["bottom"] = maxf(over["bottom"], p.y - VH)
++	var edge: String = "top"
++	for d in over:
++		if over[d] > over[edge]:
++			edge = d
++	var P = S.fighters[0]
++	var at: Vector2 = DrawnPlace.at(r.current(), 0, P.x, P.y, P.z, CamParams.CHEST)
++	e[6] = [["straight up", "up and away"][e[1]] + ", " + KINDS[e[2]], e[5], edge, S.tick - e[7], e[3] - 10 - S.tick, float(r.current().cam_z[0]) * BH, at.y / VH, e[9], (f.y - P.y) / BH, (P.y - e[10]) / BH, SimWrap.sdx(P.x, f.x) / BH]
++
++
++func _mid(a: Array) -> float:
++	a.sort()
++	return float(a[a.size() / 2]) if not a.is_empty() else 0.0
++
++
++## Print only: every send lost before its top and 10, one line each, then together by why the hold didn't take it and by the edge.
++func _why() -> void:
++	for a in asked:
++		print("ASKED %s: %d sends, %d of them whole to the top and 10" % [a, asked[a][0], asked[a][1]])
++	var by: Dictionary = {}
++	for l in lost:
++		print("LOST %s | no hold: %s | by the %s, %d ticks after it left, %d before its top | a standing body %.0f px (48 is launch-room's least, 40 the hold's) | the player's chest at %.2f of the height | it should come %.1f bh over the player, was %.1f then; the player had gone %.1f bh up; %.1f to the side | the hold ended: %s" % l)
++		var key: String = "%s | by the %s" % [l[1], l[2]]
++		if not by.has(key):
++			by[key] = [[], [], [], [], [], [], 0]
++		by[key][0].append(l[3])
++		by[key][1].append(l[5])
++		by[key][2].append(l[6])
++		by[key][3].append(l[7])
++		by[key][4].append(l[8])
++		by[key][5].append(l[9])
++		by[key][6] += int(l[5] > 48.5)
++	for key in by:
++		var b: Array = by[key]
++		print("LOST TOGETHER %s: %d; middle one: %.0f ticks after it left, a standing body %.0f px, the player's chest at %.2f, should come %.1f bh over the player, was %.1f, the player had gone %.1f up; %d while the picture could still go out by launch-room's own limit" % [key, b[0].size(), _mid(b[0]), _mid(b[1]), _mid(b[2]), _mid(b[3]), _mid(b[4]), _mid(b[5]), b[6]])
++
++
+ ## A send is over: into the list, with why the hold let go of it.
+ func _landed(r: SplitRig, fly: Dictionary, k: int) -> void:
+ 	if not fly.has(k):
+@@ -325,6 +401,10 @@ func _landed(r: SplitRig, fly: Dictionary, k: int) -> void:
+ 		if s[0] == k and s[1] == fly[k][0]:
+ 			why = s[2]
+ 	sends.append([fly[k][1], fly[k][2], fly[k][4], why])
++	var g: Array = asked.get(fly[k][5], [0, 0])
++	asked[fly[k][5]] = [g[0] + 1, g[1] + int(fly[k][4][0][0])]
++	if not fly[k][6].is_empty():
++		lost.append(fly[k][6] + [why])
+ 	fly.erase(k)
+ 
+ 
