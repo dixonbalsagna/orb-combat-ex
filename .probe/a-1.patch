@@ -1,0 +1,155 @@
+diff --git a/render/camera/tests/hole_worst_check.gd b/render/camera/tests/hole_worst_check.gd
+new file mode 100644
+index 0000000..f7532cb
+--- /dev/null
++++ b/render/camera/tests/hole_worst_check.gd
+@@ -0,0 +1,149 @@
++extends "res://render/tools/near_ramp_check.gd"
++## The worst staged hole for the lens and the near ramp together (Camera, 2026-12-28; docs/camera/pending/hole-worst): a player stands in a hole 2 body heights deep and 15 across, on level land with a hill right in
++## front, and the lens stands as low as its rule lets it, 22 and 33 body heights off. Is their waist seen? The land in front is what the picture draws: the match's ground now, held down by Rendering's near ramp
++## (RenderNearRamp, read headless). It needs that ramp in the tree.
++##   godot --headless --path . --script res://render/camera/tests/hole_worst_check.gd [-- --closed] [--planets=5,9]     (big planets 7 and 4 by itself)
++## --closed: nothing of the hole opens the land in front of it: the rows "seen" must fail.
++## Each stage is read with nothing opened as well, and somebody has to be hidden then: if nobody is, the hill does nothing and the row says so.
++## A hole that comes out shallower than LEAST_DEEP isn't the stage: the next place is taken.
++## A place: dry; the line falls less than 0.1 a unit within 8 body heights to both sides; land over 1 body height higher within 15 in front. Of those, the three where the land in front stands highest over the ramp all the way.
++
++const BH: float = CamParams.BODY_H
++const DEEP: float = 2.0           # body heights
++const ROUND: float = 7.5          # ... its radius
++const OUTS: Array = [22.0, 33.0]  # ... how far off the lens stands
++const SIDES: Array = [-4.0, 0.0, 4.0]   # ... where in the hole they stand, from its middle, along the line
++const SITES: int = 3              # places a planet
++const TRIES: int = 12             # ... out of at most this many
++const LEAST_DEEP: float = 1.9     # body heights: a shallower hole isn't counted
++const APART: float = 6000.0       # units between two of them
++const WAIST: float = 0.5          # the most of a body that may be hidden, from the feet up
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	main.started = true
++	var closed: bool = OS.get_cmdline_user_args().has("--closed")
++	var asked: bool = false
++	for a in OS.get_cmdline_user_args():
++		asked = asked or a.begins_with("--planets=")
++	for pl in (planets if asked else [7, 4]):
++		_planet(int(pl), closed)
++	print("HOLE WORST: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++func _planet(planet: int, closed: bool) -> void:
++	RenderNearRamp.on = true
++	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": planet, "planetSize": size, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	tg = main.pane._tiles
++	if S.frame == null or tg == null:
++		_ok(false, "planet %d %s: it's drawn from tiles" % [planet, size])
++		return
++	main.frame(1.0 / 60.0)
++	print("     planet %d %s, generation %d, %.0f units round; the ramp climbs %.2f, a hole opens it at %.2f, by the data %.2f of its depth" % [planet, size, RenderTileGround.gen, SimConst.W, float(RenderNearRamp.numbers().slope), RenderNearRamp._dig(), RenderNearRamp.opens()])
++	var sites: Array = _places(planet)
++	var worst: Dictionary = {}    # by the lens's distance: [the most hidden as asked, where, the most with nothing opened, where]
++	for out in OUTS:
++		worst[out] = [-1.0, "", -1.0, ""]
++	var least: float = 1.0e9      # the shallowest of the holes counted, body heights
++	var good: int = 0
++	for x in sites:
++		if good >= SITES:
++			break
++		var on: Vector3 = _at(x, 0.0)
++		var before: float = _land(on)
++		_stand([x - 90.0, x + 90.0], 0.0, 200)
++		WorldStore.add(S, on.x, on.y, on.z, ROUND * BH, DEEP * BH, 0.4, 1.0, 0, 0, float(S.T), 0)
++		var dug_: float = (before - _now(on)) / BH
++		if dug_ < LEAST_DEEP:
++			print("       x %.0f: the hole came out %.2f body heights deep, so the next place is taken" % [x, dug_])
++			continue
++		good += 1
++		least = minf(least, dug_)
++		for way in range(2):
++			RenderNearRamp.open_anyway = way == 0 and not closed
++			tg.ramp.line = null   # (the share is taken where a point is read: all of them again)
++			_again(2)
++			var opened: float = RenderNearRamp.opens()
++			for out in OUTS:
++				for sd in SIDES:
++					var h: Array = _hidden(x, float(sd) * BH, float(out) * BH)
++					var said: String = "x %.0f, %.0f bh from the middle, by land %.1f bh in front" % [x, sd, h[1] / BH]
++					if h[0] > worst[out][2 * way]:
++						worst[out][2 * way] = h[0]
++						worst[out][2 * way + 1] = said
++					print("       x %.0f, hole %.2f bh deep, opened %.2f, lens %.0f bh off, standing %.0f from its middle: %.2f of the body hidden, by land %.1f bh in front" % [x, dug_, opened, out, sd, h[0], h[1] / BH])
++		RenderNearRamp.open_anyway = false
++	_ok(good >= SITES, "planet %d: %d places with a hole %.1f body heights deep or more (%d wanted, %d tried at most; the shallowest %.2f)" % [planet, good, LEAST_DEEP, SITES, TRIES, least if good > 0 else 0.0])
++	for out in OUTS:
++		var w: Array = worst[out]
++		_ok(w[0] >= 0.0 and w[0] < WAIST, "seen: planet %d, the lens %.0f body heights off: at %d places and three spots in each hole at most %.2f of a standing body is hidden, from the feet up (under %.2f: the waist is seen); the worst at %s" % [planet, out, good, w[0], WAIST, w[1]])
++		_ok(w[2] >= WAIST, "the stage bites: planet %d, the lens %.0f off, with nothing opened %.2f of one is hidden (%.2f or more has to be) at %s" % [planet, out, w[2], WAIST, w[3]])
++
++
++## The match's ground at d as it is now, or the water over it.
++func _now(d: Vector3) -> float:
++	var g: Vector2 = tg.field.line_ground(d)
++	return maxf(maxf(g.x + WorldStore.heightDelta(S, d.x, d.y, d.z), g.y), 0.0)
++
++
++## Places on the line for the hole, the worst first; it says how common such places are.
++func _places(planet: int) -> Array:
++	var got: Array = []           # [how far the land in front stands over the ramp, at its lowest, x]
++	var dry: int = 0
++	var x: float = 0.0
++	while x < SimConst.W:
++		var y: float = _land(_at(x, 0.0))
++		if y > 20.0 and tg.field.line_ground(_at(x, 0.0)).y < -1.0e8:
++			dry += 1
++			var ok_: bool = true
++			for q in range(1, 9):
++				for sg in [-1.0, 1.0]:
++					var g: Vector2 = tg.field.line_ground(_at(x + sg * q * BH, 0.0))
++					ok_ = ok_ and g.y < -1.0e8 and g.x >= y - 0.1 * q * BH
++			var hill: float = 0.0
++			for q in range(1, 16):
++				hill = maxf(hill, _land(_at(x, q * BH)) - y)
++			if ok_ and hill > BH:
++				var over: float = 1.0e9
++				for q in range(8, 23, 2):
++					over = minf(over, _land(_at(x, q * BH)) - y - _up(q * BH))
++				got.append([over, x])
++		x += 640.0
++	print("     COMMON planet %d %s: %d of %d dry places on the line, 640 apart, are level with a hill in front: %.1f in 100" % [planet, size, got.size(), dry, 100.0 * got.size() / maxf(dry, 1.0)])
++	got.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
++	var out: Array = []
++	for g in got:
++		if out.size() < TRIES and out.all(func(o: float) -> bool: return absf(SimWrap.sdx(o, g[1])) >= APART):
++			out.append(float(g[1]))
++			print("       a place: x %.0f, the land in front from 8 to 22 body heights stands %.0f units over the ramp at its lowest" % [g[1], g[0]])
++	return out
++
++
++## How much of a standing body the land in front hides, from the feet up (1: all of it), and by land how far in front. The body stands `aside` from the hole's middle x on the line, the lens `away` in front of the
++## middle, over the lowest ground there before any hit by its rule and no more. All in the flat frame at x: the planet's bend takes z * z / 2R off the ground's height.
++func _hidden(x: float, aside: float, away: float) -> Array:
++	var r2: float = 2.0 * tg.field.R
++	var low: float = 1.0e9
++	for c in range(-2, 3):
++		low = minf(low, _land(_at(x + 0.5 * CamParams.LF_WIDE * c, 0.0)))
++	var eye: float = low + CamParams.LF_SLOPE * away + CamParams.LF_OVER * BH
++	var feet: float = _now(_at(x + aside, 0.0)) - aside * aside / r2
++	var top: float = -1.0e9       # the highest point over the body's place that the land covers
++	var by: float = 0.0
++	var z: float = 8.0
++	while z < away - BH:
++		var u: float = aside * (1.0 - z / away)
++		var d: Vector3 = _at(x + u, z)
++		var land: float = minf(_now(d), _held(d)) - (z * z + u * u) / r2
++		var covers: float = eye - (eye - land) * away / (away - z)
++		if covers > top:
++			top = covers
++			by = z
++		z += 8.0
++	return [clampf((top - feet) / BH, 0.0, 1.0), by]
