@@ -1,0 +1,50 @@
+diff --git a/sim/director/tools/grab_charge_check.gd b/sim/director/tools/grab_charge_check.gd
+index fb0c6a7..7da64e5 100644
+--- a/sim/director/tools/grab_charge_check.gd
++++ b/sim/director/tools/grab_charge_check.gd
+@@ -160,6 +160,37 @@ func _place(what: String, old: bool) -> bool:
+ 	return caught
+ 
+ 
++## Read only, for Game Design: the first A outside a brawl, side by side on open ground, with the rival's ground h body heights over the player's (under it, for less than 0): the ground is raised from halfway between them to 12 body heights on.
++func _steps() -> void:
++	var bh: float = DirInterrupt.BH
++	DirInterrupt.setGrabChargeForce(1)
++	print("  steps: striking distance %.2f body heights, a grab reaches %.2f past it, height counted; by the sum it misses from %.2f up or down" % [float(DirData.contact().offset) / bh, float(DirBrawl.cfg().give.get("lightReachBh", 0.6)),
++		sqrt(pow(float(DirData.contact().offset) / bh + float(DirBrawl.cfg().give.get("lightReachBh", 0.6)), 2.0) - pow(float(DirData.contact().offset) / bh, 2.0))])
++	for way in [1.0, -1.0]:
++		for h in [0.0, 0.3, 0.5, 0.7, 0.9, 1.0, 1.1, 1.2, 1.3, 1.5]:
++			var S: SimState = _stage(11, 0.0, false)
++			var P = S.fighters[0]
++			var C = S.fighters[1]
++			var i0: int = int(floor((P.x + float(DirData.contact().offset) * 0.5) / SimConst.COL)) + 1
++			for k in range(int(12.0 * bh / SimConst.COL)):
++				S.deform[posmod(i0 + k, SimConst.NC)] += way * float(h) * bh
++			C.y = SimFighter.floorFor(S, C, C.x, C.z)
++			var r := {}
++			_play(S, 30, func(t, S2, r2):
++				if t == 5:
++					r2["up"] = (S2.fighters[1].y - S2.fighters[0].y) / bh
++					r2["aside"] = SimWrap.sdx(S2.fighters[0].x, S2.fighters[1].x) / bh
++					r2["ground"] = (WorldTerrain.groundY(S2, S2.fighters[1].x) - WorldTerrain.groundY(S2, S2.fighters[0].x)) / bh
++					r2["in"] = DirGrapple.inReach(S2.fighters[0], S2.fighters[1])
++				var i := SimIntent.new()
++				i.context = t == 5
++				return [i, SimIntent.new()], r)
++			SimCore.dispose(S)
++			print("  steps: asked %.1f %s: the ground there %.2f, the rival %.2f up and %.2f to the side, in reach %s; A %s, tied up %s" % [float(h), "up" if way > 0.0 else "down", float(r.ground), float(r.up), float(r.aside), str(r["in"]),
++				"begins a catch" if _has(r, "grapple_catch", "tell", 0) else ("misses at the press" if _has(r, "grapple_catch", "miss", 0) else "begins nothing"), str(_has(r, "grapple_clinch", "start"))])
++	DirInterrupt.setGrabChargeForce(-1)
++
++
+ ## Read only: rows of tools/trial-switches.json as the data files hold them.
+ func _rowsNow(ids: Array) -> String:
+ 	var out: Array = []
+@@ -1838,6 +1869,7 @@ func _init() -> void:
+ 	var caughtOld: bool = _place("where the match starts", true)
+ 	var caughtOpen: bool = _place("open ground", false)
+ 	print("  the first A outside a brawl begins a catch: where the match starts %s, on open ground %s (moved %s, after %d columns); the rows below stand %s" % [str(caughtOld), str(caughtOpen), str(opens[11].moved), int(opens[11].tried), "where the match starts" if oldPlace else "on open ground"])
++	_steps()
+ 	ok(not bool(opens[11].none), "the stage: open ground was found (else these rows saw nothing they were made for)")
+ 	# --- G1
+ 	var bOut: Dictionary = _reach(1.5, true, 1)
