@@ -1,0 +1,148 @@
+World, 29 December (EP): a fall that ends inside a house opens no crater on the line (contact.json houseFallNoCrater, off). NOT PARSED, NOT RUN.
+
+diff --git a/data/biomes/contact.json b/data/biomes/contact.json
+index 434d678..4d3aef6 100644
+--- a/data/biomes/contact.json
++++ b/data/biomes/contact.json
+@@ -2,6 +2,8 @@
+   "schema": "biomes.contact/1",
+   "_about": "How a launched body meets and leaves the ground (docs/world/ground-contact.md, balance-targets.md section 20). Speeds are the sim's normalised units (a launch's horizontal traversal factor divided out). Read by sim/world/contact.gd. enabled=false keeps today's slide model bit for bit.",
+   "enabled": true,
++  "houseFallNoCrater": false,
++  "_houseFallNoCrater": "true: a fall that ends inside a house (a last hit through a roof) opens no crater, since it would open on the line and not where he is; he is not buried there either. Off until the EP says (29 December).",
+   "bands": {
+     "nothingBelow": 350,
+     "tumbleBelow": 900,
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 5eda551..6052067 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -1737,14 +1737,16 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
+ 		if bool(e.get("dig", true)):
+ 			var sh: PackedFloat64Array = WorldCraters.shapeAt(S, f.x)   # the material's bowl (craters.json, off: empty, today's bowl); read before the dig changes the ground
+ 			var buriable: bool = WorldWater.burialOK(S, f.x)   # rulings 2026-10-30 row 11: a burial needs water under half of wade.below at his column; deeper, no embed (this one's included) and he comes up by the surfacing. Read before the dig: the hole is not yet refilled, so the water there reads as if the ground had not moved
+-			var rc = WorldCrater.dig(S, f.x, E, by, "impact", f.vx / f.launchT / maxf(sp, 0.000001), vert, f.launchSpecial, f.z, sh)
+-			var bowl = rc if rc != null else (WorldCrater.refusalBowl(S) if buryRefused else null)
++			# a last hit through a roof ends inside the house, at its depth: a bowl would open on the line, away from him, so none opens (and none buries him; contact.json houseFallNoCrater)
++			var inHouse: bool = first and bool(_d.get("houseFallNoCrater", false)) and f.splashed.has(WorldBrunt.MARK_ROOF) and f.splashed.has(WorldBrunt.MARK_HOUSE)
++			var rc = null if inHouse else WorldCrater.dig(S, f.x, E, by, "impact", f.vx / f.launchT / maxf(sp, 0.000001), vert, f.launchSpecial, f.z, sh)
++			var bowl = rc if rc != null else (WorldCrater.refusalBowl(S) if buryRefused and not inHouse else null)
+ 			if bowl != null:
+ 				reached = bowl.r
+ 			var sit: float = bowl.depth if bowl != null else 0.0   # how deep the bowl he sits in is: a dug crater's depth, or on a dented spot the whole bowl (WorldCrater.sitDepth), so a hard blow the cap left little to dig still buries
+ 			if bowl != null and buryRefused:
+ 				sit = maxf(sit, WorldCrater.sitDepth)   # a dig refused because the spot is already as dented as this blow can dig (the shaft cap, GW1c) still buries him, against the bowl that is there (vision.md: a hard impact buries): its depth is the relief, nothing is dug
+-			var broke: bool = WorldCraters.after(S, rc, sh, f.z) if sh.size() > 0 else false   # a floe broken through is water, not a bowl to sit in
++			var broke: bool = WorldCraters.after(S, rc, sh, f.z) if sh.size() > 0 and not inHouse else false   # a floe broken through is water, not a bowl to sit in
+ 			var swallow: float = float(_hk.get("embed", 0.0)) if String(_hk.get("kind", "")) == "MARSH SWALLOW" else 0.0
+ 			if rc != null and first and not broke and buriable and swallow > 0.0:
+ 				_swallow(S, f, rc, sh, swallow)   # biomes W6: the marsh always embeds, the body that much deeper
+diff --git a/sim/world/tools/house_fall_check.gd b/sim/world/tools/house_fall_check.gd
+new file mode 100644
+index 0000000..b7137fe
+--- /dev/null
++++ b/sim/world/tools/house_fall_check.gd
+@@ -0,0 +1,62 @@
++extends "res://sim/world/tools/check_base.gd"
++## No crater on the line for a fall that ends inside a house (World, 29 December; contact.json houseFallNoCrater). A downward send with the roof send's two marks
++## put on the flight by hand (not a throw through a real roof): with the switch on it digs nothing and buries nobody, and he is not left flying or held; with it off
++## the same fall digs (the control). A fall without the marks digs the same with the switch either way.
++##   godot --headless --path . --script res://sim/world/tools/house_fall_check.gd
++
++const FIELD: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
++var fails: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print(("  ok    " if c else "  FAIL  ") + what)
++	if not c:
++		fails += 1
++
++
++func _fall(on: bool, marks: bool) -> Dictionary:
++	WorldContact.data()["houseFallNoCrater"] = on
++	WorldClimate.useGen(3)
++	WorldPlanet.forget()
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, FIELD)
++	for t in range(5):
++		SimCore.step(S)
++	var a = S.fighters[0]
++	var tg = S.fighters[1]
++	var x: float = a.x + 900.0
++	a.x = SimWrap.wrap(x - 110.0)
++	a.y = WorldTerrain.groundY(S, a.x) + 10.0
++	a.tier = 3.0
++	tg.x = SimWrap.wrap(x)
++	tg.y = WorldTerrain.groundY(S, tg.x) + 300.0
++	tg.tier = 3.0
++	for f in [a, tg]:
++		f.vx = 0.0
++		f.vy = 0.0
++	var n0: int = S.craters.size()
++	DirLaunch.doLaunch(S, a, tg, {"ux": 0.0, "uy": -1.0, "name": "SLAM DOWN"}, 4000.0, false)
++	if marks:
++		tg.splashed.append(WorldBrunt.MARK_ROOF)
++		tg.splashed.append(WorldBrunt.MARK_HOUSE)
++	var embed: float = 0.0
++	for t in range(240):
++		SimCore.step(S)
++		embed = maxf(embed, float(tg.embedT))
++	var got := {"craters": S.craters.size() - n0, "embed": embed, "state": str(tg.state), "over": tg.y - WorldTerrain.groundY(S, tg.x), "hash": str(SimHash.stateHash(S).gameplay)}
++	SimCore.dispose(S)
++	return got
++
++
++func _init() -> void:
++	var inside: Dictionary = _fall(true, true)
++	var off: Dictionary = _fall(false, true)
++	ok(off.craters >= 1, "control: with the switch off the same fall digs on the line (%d crater(s), buried for %.0f ticks)" % [off.craters, off.embed])
++	ok(inside.craters == 0 and inside.embed == 0.0, "switch on, the fall ends in a house: no crater and no burial (%d, %.0f)" % [inside.craters, inside.embed])
++	ok(inside.state != "launched" and inside.over < 75.0, "... and he is down on the ground, not stuck: state %s, %.0f over the line's ground" % [inside.state, inside.over])
++	var open: Dictionary = _fall(true, false)
++	var was: Dictionary = _fall(false, false)
++	ok(open.craters >= 1 and open.hash == was.hash, "a fall in the open digs the same with the switch on or off (%d crater(s))" % open.craters)
++	WorldContact.data()["houseFallNoCrater"] = false
++	print("HOUSEFALL: %d check(s) failed" % fails)
++	end_check(1 if fails > 0 else 0)
+diff --git a/tools/schemas/biomes-contact.schema.json b/tools/schemas/biomes-contact.schema.json
+index b8706d9..87abd2f 100644
+--- a/tools/schemas/biomes-contact.schema.json
++++ b/tools/schemas/biomes-contact.schema.json
+@@ -4,7 +4,7 @@
+   "title": "biomes.contact/1",
+   "description": "data/biomes/contact.json: how a launched body meets and leaves the ground (docs/world/ground-contact.md; balance-targets.md section 20), read by sim/world/contact.gd. Speeds are the sim's normalised units. enabled false keeps the old slide model bit for bit. Version field: schema. Policy: every key required, objects closed except keys starting with an underscore. Orders and references (nothingBelow below tumbleBelow; skidSin2 below slamSin2; each bounce keeps less than the one before; per-tier arrays do not fall; every biomeSurface value is one of the surfaces; every paving biome has a biomeSurface) are checked by tools/lib/xref-fight.js (contact-order, contact-surface).",
+   "type": "object",
+-  "required": [
++  "required": ["houseFallNoCrater",
+     "schema",
+     "enabled",
+     "bands",
+@@ -28,6 +28,7 @@
+     "schema": {
+       "const": "biomes.contact/1"
+     },
++    "houseFallNoCrater": {"type": "boolean"},
+     "enabled": {
+       "type": "boolean",
+       "description": "false keeps the old slide model."
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index cec5f30..5cc8e32 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -55,6 +55,7 @@
+     "water_body_check",
+     "sea_level_check",
+     "bury_check",
++    "house_fall_check",
+     "floor_walk_probe",
+     "far_streets_check",
+     "box_turn_world_check",
+@@ -211,6 +212,7 @@
+     "water_body_check": 120,
+     "sea_level_check": 45,
+     "bury_check": 30,
++    "house_fall_check": 30,
+     "floor_walk_probe": 6,
+     "far_streets_check": 13,
+     "box_turn_world_check": 58,
