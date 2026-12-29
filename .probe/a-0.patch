@@ -1,0 +1,92 @@
+diff --git a/sim/director/tools/open_hand_check.gd b/sim/director/tools/open_hand_check.gd
+index 13cfedb..4ac35f2 100644
+--- a/sim/director/tools/open_hand_check.gd
++++ b/sim/director/tools/open_hand_check.gd
+@@ -718,14 +718,21 @@ func _inside(S: SimState, f) -> bool:
+ ## Walls on, a house ahead: the carry never puts anybody in it. A beaten enemy thrown from a pair flown flat out (LT held) goes through it. One thrown from
+ ## a standstill (825) passes in front of a front-row house, which counts from 900 (WorldBrunt.reachHit), and bounces off one that stands on the fight's line.
+ ## One with toughness left stops at that one's face (docs/design/the-open-hand.md section 4). Thrown at 900 or more it should break the house: that's step 2,
+-## and what happens today is printed.
++## and what happens today is printed. That one isn't beaten: it falls, lies, gets up and flies back to its place round the player, which can lie past the face, over the roof. So how far it
++## gets is read while it's off its feet, and from the throw to the end it's never inside a standing house. Two guards keep it
++## out while it falls: the walls' own contact (SimFighter.contactLine), and DirWalls.tick, which puts a body found inside a house out on the same tick. A row for the second one alone, and a control with both off,
++## which has to get in.
+ func _house() -> void:
+ 	var was: float = float(WorldBrunt.cfg().reachBH)
+ 	WorldBrunt.cfg()["reachBH"] = 3.0   # (a front-row house counts for a sent body: brunt.json, 0 as the data ships, 3 in Orb's state)
+ 	for line in [false, true]:
+ 		var where: String = "a house on the fight's line" if line else "a front-row house, behind the line"
+ 		for worth in [6.0, 12.0]:
+-			for row in [[0.0, 3.5, false], [0.0, 6.0, false], [3500.0, 6.0, false], [3500.0, 11.0, true]]:
++			for row in [[0.0, 3.5, false, false], [0.0, 6.0, false, false], [3500.0, 6.0, false, false], [3500.0, 11.0, true, false], [0.0, 3.5, false, true, false], [0.0, 3.5, false, true, true]]:
++				var blind: bool = row[3]   # a thrown one with toughness left, the walls' contact switched off as it leaves
++				var both: bool = blind and row[4]   # ... and DirWalls leaves it alone too
++				if blind and not (line and worth > 6.0):
++					continue
+ 				var c := _atHouse(row[1], 3.4 if row[0] > 0.0 else 1.0, line, worth)
+ 				if c.is_empty():
+ 					_ok(false, "a front-row house on level ground")
+@@ -746,9 +753,14 @@ func _house() -> void:
+ 				var pair: float = 0.0
+ 				var out: float = 0.0
+ 				var far: float = -INF
++				var flew: float = -INF   # the same while it's off its feet
++				var within: int = 0      # the ticks after the throw it's inside a standing house
++				var said: Array = ["", ""]   # when it's first inside one, and when it's first past the face
+ 				var met: bool = false   # the hold ended because the pair met that house (_ram)
+ 				for t in range(140):
+ 					S.out.fx.clear()
++					if both and threw >= 0:
++						M.wallIn = -1   # (as one knocked in: DirWalls passes it by)
+ 					_step(S, _in("", 1.0, 0.0, lt) if threw < 0 else _in())
+ 					met = met or S.out.fx.any(func(e): return e.type == "cue" and String(e.kind) == "horde_grab" and String(e.cause) in ["wall", "house"])
+ 					words.append_array(_words(S))
+@@ -758,9 +770,20 @@ func _house() -> void:
+ 					if threw < 0 and words.has("throw"):
+ 						threw = t
+ 						out = SimDetMath.hypot(M.vx, M.vy)
++						SimFighter.wallsBlind = 1 if blind else 0
+ 					if hit != "" and M.jug != null:
+ 						back = maxf(back, -M.jug.vx)
+ 					far = maxf(far, SimWrap.sdx(c.face, M.x) / BH) if not M.out else far
++					if threw >= 0 and not M.out:
++						var off: bool = DirOffFeet.on(M)
++						flew = maxf(flew, SimWrap.sdx(c.face, M.x) / BH) if off else flew
++						var h: float = (M.y - WorldStructures.baseY(S, S.buildings[c.b]) - WorldStructures.curH(S.buildings[c.b])) / BH
++						var how: String = "%d ticks after the throw, %s, %s%s, %.1f bh over the roof" % [t - threw, "off its feet" if off else "on its feet", M.state, " on a rush" if M.rush != null else "", h]
++						if _inside(S, M):
++							within += 1
++							said[0] = how if said[0] == "" else said[0]
++						if SimWrap.sdx(c.face, M.x) > 0.0 and said[1] == "":
++							said[1] = how
+ 					for e in S.out.fx:
+ 						if threw < 0:
+ 							continue
+@@ -768,6 +791,13 @@ func _house() -> void:
+ 							hit = "into a house %d ticks after the throw" % (t - threw)
+ 						fell += 1 if e.type == "building_fall" else 0
+ 				var say: String = "%s, %.1f body heights off, %.0f toughness, coming in at %.0f" % [where, row[1], worth, row[0]]
++				SimFighter.wallsBlind = 0
++				if both:
++					_ok(words.has("throw") and flew > 0.0 and within > 0, "  control, both guards off as it's thrown: off its feet it gets %.1f body heights past the face, and it's inside the house for %d ticks" % [flew, within])
++					continue
++				if blind:
++					_ok(words.has("throw") and flew < 0.0 and within == 0, "  the walls' contact off as it's thrown: DirWalls alone keeps it out, off its feet it gets %.1f body heights past the face, and it's inside the house for %d ticks" % [flew, within])
++					continue
+ 				_ok((held >= 15 or met) and wrong == 0 and words.has("throw"), "%s: carried toward it for %d ticks at up to %.0f, and nobody ends up in it (%s)" % [say, held, pair, ", ".join(PackedStringArray(words))])
+ 				var what: String = "leaves at %.0f, %s, %d fell; it gets %.1f body heights past the face" % [out, hit if hit != "" else "meets no house", fell, far]
+ 				if row[2] and worth <= 6.0:
+@@ -775,11 +805,11 @@ func _house() -> void:
+ 				elif row[0] == 0.0 and worth <= 6.0 and line:
+ 					_ok(hit != "" and back > 50.0 and fell == 0 and far < 0.0, "... and the throw bounces off it, back at %.0f: %s" % [back, what])
+ 				elif row[0] == 0.0 and line:
+-					_ok(fell == 0 and far < 0.0 and far > -1.0, "... and the throw stops at its face: " + what)
++					_ok(fell == 0 and flew < 0.0 and flew > -1.0 and within == 0, "... and the throw stops at its face: leaves at %.0f, %s, %d fell; off its feet it gets %.1f body heights past the face, and it's inside the house for %d ticks%s; by the end it has been %.1f past the face%s" % [out, hit if hit != "" else "meets no house", fell, flew, within, " (first: %s)" % said[0] if said[0] != "" else "", far, " (first: %s)" % said[1] if said[1] != "" else ""])
+ 				elif row[0] == 0.0:
+ 					_ok(hit == "" and far > 0.0, "... and the throw passes in front of it: " + what)
+ 				else:
+-					print("      ... the throw: " + what)
++					print("      ... the throw: " + what + ("; off its feet %.1f, inside the house for %d ticks%s" % [flew, within, " (first: %s)" % said[0] if said[0] != "" else ""] if worth > 6.0 else ""))
+ 	WorldBrunt.cfg()["reachBH"] = was
+ 
+ 
