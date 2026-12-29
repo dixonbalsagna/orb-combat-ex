@@ -1,0 +1,79 @@
+World, 29 December (EP): prints only, does not land. NOT PARSED, NOT RUN. Base e46f82f4d.
+
+diff --git a/sim/world/tools/sea_look.gd b/sim/world/tools/sea_look.gd
+new file mode 100644
+index 0000000..a3f225d
+--- /dev/null
++++ b/sim/world/tools/sea_look.gd
+@@ -0,0 +1,71 @@
++extends SceneTree
++## Prints only (29 December): is there water on today's generation-3 planets wherever the ground is under sea level?
++
++func _init() -> void:
++	for on in [false, true]:
++		if on:
++			WorldPin.newPlanet()
++		else:
++			WorldPin.oldPlanet()
++		for planet in [7, 4, 5, 9]:
++			_look(planet, "new planets ON" if on else "today (new planets off)")
++	quit(0)
++
++
++func _look(planet: int, tag: String) -> void:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"})
++	for i in range(60):
++		SimCore.step(S, null)
++	var nc: int = SimConst.NC
++	var h: PackedFloat64Array = []
++	var w: PackedFloat64Array = []
++	for i in range(nc):
++		var x: float = (float(i) + 0.5) * SimConst.COL
++		h.append(WorldTerrain.groundY(S, x))
++		w.append(WorldWater.depthAt(S, x))
++	var start: int = 0   # a column above the sea, so no run wraps
++	while start < nc - 1 and h[start] < WorldWater.SEA_LEVEL:
++		start += 1
++	var beside: int = 0
++	var inland: int = 0
++	var under: int = 0
++	var run_dry: int = 0
++	var run_wet: bool = false
++	var too_low: int = 0
++	var lowest: float = 0.0
++	var wide: int = 0
++	for k in range(1, nc + 1):
++		var i: int = (start + k) % nc
++		if h[i] < WorldWater.SEA_LEVEL:
++			under += 1
++			if w[i] > 0.0:
++				run_wet = true
++			else:
++				run_dry += 1
++				if h[i] <= WorldWater.SEA_LEVEL - WorldWater.MIN_DEPTH:
++					too_low += 1
++					lowest = minf(lowest, float(h[i]))
++				wide = maxi(wide, run_dry)
++		else:
++			if run_wet:
++				beside += run_dry
++			else:
++				inland += run_dry
++			run_dry = 0
++			run_wet = false
++	print("SEA %s, planet %d: %d columns, %d under sea level; dry beside water %d, dry in a hollow with none %d" % [tag, planet, nc, under, beside, inland])
++	print("DRY %s, planet %d: %d of the %d dry columns lie more than the least depth %.1f under the sea; the lowest %.1f; the most dry in one hollow or sea %d" % [tag, planet, too_low, beside + inland, float(WorldWater.MIN_DEPTH), lowest, wide])
++	var bands: Array = [["deep", -1.0e12, WorldWater.RESERVOIR_BASE], ["band", -600.0, -300.0], ["coast", -230.0, -200.0]]
++	for b in bands:
++		var found: int = -1
++		for i in range(nc):
++			if h[i] >= float(b[1]) and h[i] < float(b[2]):
++				found = i
++				break
++		if found < 0:
++			print("      %s: no such column" % b[0])
++			continue
++		var x: float = (float(found) + 0.5) * SimConst.COL
++		print("      %s column %d: ground %.0f, base %.0f, depth the sim uses %.0f, surface %.0f, seaAt %s, openSea %s" % [b[0], found, h[found], WorldTerrain.baseAt(S, found), w[found], WorldWater.surfaceAt(S, x), str(WorldTerrain.seaAt(S, x)), str(WorldWater.openSea(S, found))])
++	SimCore.dispose(S)
