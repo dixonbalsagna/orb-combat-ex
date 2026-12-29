@@ -1,0 +1,218 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index cd787d3..64adf4c 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -47,6 +47,20 @@ const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": [
+ ## --hide=beam,effects,particles,heads,figures: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
+ const HIDEABLE: Array = ["beam", "effects", "particles", "heads", "figures"]
+ 
++## --fight=<name>:<planet>:<seed>:<body>:<left>:<stop>:<from>:<to>[,<another>]: Camera's slide films. A fight of render/camera/tests/slide_hold_check.gd, with its set-up and its scripted player, on the big
++## planet. <left> and <stop> are the ticks at which that body is sent sliding and lies still (the check's STOP lines, counted from 0); the pictures run from <from> to <to>. The fight is first played without the
++## game, up to the stop. If the body doesn't leave and stop on exactly those ticks it is another fight: nothing is drawn, exit 1. The game's own run is held to the same two ticks.
++## --dry: only that first part. --slidecam=off: the same fight with today's picture (on otherwise, whatever swing.json says).
++const FIGHT_CHECK: String = "res://render/camera/tests/slide_hold_check.gd"
++var fights: Dictionary = {}      # name -> [planet, seed, body, left, stop, from, to]
++var dry: bool = false
++var slidecam: bool = true
++var fight_check = null   # (that check's script: its scripted player is the only one there is)
++var _fight_pad: Dictionary = {}
++var _fight_fly: Dictionary = {}  # the body followed: {at, left} while it slides
++var _fight_got: Array = []       # its slides that have ended: [left, stop]
++var _fight_most: Array = [0.0, 0.0]   # how far the picture went over (body heights) and opened (in 100): what shows that the slide camera ran
++
+ var main: Node
+ var hide: Array = []
+ var entrance: bool = false          # --entrance: a named scene opens as a player's match does (the brawls otherwise start with no entrance and no start of the game's own)
+@@ -97,6 +111,19 @@ func _initialize() -> void:
+ 			out_dir = a.substr(6)
+ 		elif a.begins_with("--only="):
+ 			only = Array(a.substr(7).split(","))
++		elif a == "--dry":
++			dry = true
++		elif a.begins_with("--slidecam="):
++			slidecam = a.substr(11) != "off"
++		elif a.begins_with("--fight="):
++			for one in a.substr(8).split(",", false):
++				var q: PackedStringArray = one.split(":")
++				if q.size() != 8:
++					push_error("--fight takes name:planet:seed:body:left:stop:from:to, not %s" % one)
++					quit(2)
++					return
++				fights[q[0]] = Array(q.slice(1)).map(func(v): return int(v))
++				only.append(q[0])
+ 		elif a.begins_with("--heldcam="):
+ 			heldcam = int(a.substr(10))
+ 		elif a == "--held-live-place":
+@@ -201,6 +228,21 @@ func _run() -> void:
+ 	for named in NAMED:
+ 		if only.has(named):
+ 			list.append({"id": named, "ticks": NAMED[named][1]})
++	if not fights.is_empty():
++		fight_check = load(FIGHT_CHECK) if ResourceLoader.exists(FIGHT_CHECK) else null
++		if fight_check == null:
++			push_error("--fight needs %s: a pack has to hold it" % FIGHT_CHECK)
++			quit(1)
++			return
++	for name_ in fights.keys():
++		if not _fight_proved(name_):
++			fights.erase(name_)   # (another fight: nothing of it is drawn)
++			failed = true
++	if dry:
++		quit(1 if failed or fights.is_empty() else 0)
++		return
++	for name_ in fights:
++		list.append({"id": name_, "ticks": int(fights[name_][6]) + 1})
+ 	for sd in list:
+ 		var sc: String = str(sd["id"])
+ 		if not only.is_empty() and not only.has(sc):
+@@ -256,7 +298,7 @@ static func _top(ev: Dictionary) -> String:
+ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) -> Dictionary:
+ 	VfxBiome.override_biome = ""      # the plume clips force a biome for their own run only (_plume)
+ 	var base: String = NAMED[sc][0] if NAMED.has(sc) else sc     # the scene that drives it
+-	var ai: Array = [false, true] if base == "brawl" else AI_SLOTS[base]   # the brawl is only ever a named scene: Rendering's capture hook has no slot for it
++	var ai: Array = [false, true] if base == "brawl" or fights.has(sc) else AI_SLOTS[base]   # the brawl is only ever a named scene: Rendering's capture hook has no slot for it
+ 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
+ 	for i in range(2, slots.size()):
+ 		ai_set["p%d" % (i + 1)] = sc == "ring"   # the ring's bodies past the pair fight; any other scene's stand
+@@ -266,9 +308,14 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 		setup = {"startTier": 4, "intro": false, "horde": false, "meet": posed_meet, "walls": posed_walls}
+ 	if STRAIGHT.has(sc):
+ 		setup.merge({"planet": 7, "touch": 1, "planetGen": 3})
++	if fights.has(sc):
++		seed = int(fights[sc][1])
++		cap_skip = int(fights[sc][5])
++		setup = _fight_setup(int(fights[sc][0]))
++		_fight_new()
+ 	_sent_gone = false
+ 	main.host.vfx.destruction_enabled = not POSED.has(sc)      # posed: as the game draws it, with a fall Rendering's alone
+-	if NAMED.has(sc):   # what the copy is read on: a player's game
++	if NAMED.has(sc) or fights.has(sc):   # what the copy is read on: a player's game
+ 		main.host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT or destruction_asked
+ 	var picked: bool = main._mode_picked
+ 	if NAMED.has(sc) and NAMED[sc][2]:
+@@ -344,10 +391,15 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	var rf_seen: bool = false           # the register's reduced-flashing flag on the last tick: what main.frame copied from the option
+ 	var motion_seen: bool = false       # the effects' reduced motion on any tick: what the film really played
+ 	var guard: int = 0
++	var guard_t: int = -1
+ 	while host.ticks < total and guard < total * 4 + (6000 if capture_dir != "" else 0):   # a drawn run also waits out the match start and the boot, a frame at a time
+ 		# with the entrance on, a beam scene gives no input before tick 20: a stick at tick 1 skipped the entrance before it was drawn (the brawls first press at 20)
+ 		if not (entrance and base != "brawl" and host.ticks < 20):
+ 			_drive(base, host.ticks, host.S)
++		if fights.has(sc) and guard_t != host.ticks:   # (once a tick: the scripted player keeps count)
++			guard_t = host.ticks
++			host.film_in = [_fight_press(host.S, host.ticks), null]
++			main.split_rig.slide_hold = slidecam
+ 		if negative and [100, 110, 120, 130].has(host.ticks):
+ 			host.vfx.flashes.note("explosion", host.S.tick)   # four flashes the register cannot refuse in 30 ticks: the count must fail
+ 		var before: int = host.ticks
+@@ -357,6 +409,17 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 		guard += 1
+ 		if capture_dir != "" and host.ticks == before:
+ 			await process_frame   # the match start and the boot (shader warm-up) need real frames to move on; the headless run has none to wait for
++		if fights.has(sc) and host.ticks != before:
++			if host.ticks != before + 1:
++				push_error("%s: %d ticks in one frame, so the scripted player missed one" % [sc, host.ticks - before])
++				failed = true
++				break
++			_fight_see(host.S, int(fights[sc][2]), before)
++			if host.ticks > cap_skip:
++				_fight_most = [maxf(_fight_most[0], main.split_rig._sld_by.length() / 75.0), maxf(_fight_most[1], 100.0 * (exp(main.split_rig._sld_w) - 1.0))]
++			if before == int(fights[sc][4]) and not _fight_right(sc, "in the game"):
++				failed = true
++				break
+ 		if trace and host.ticks != before and host.ticks % 60 == 0:
+ 			var S2: SimState = host.S
+ 			print("  t%d dx %.0f  %s/%s  hp %.0f/%.0f  ki %.0f/%.0f  ai %s/%s  held %s" % [host.ticks, SimWrap.sdx(S2.fighters[0].x, S2.fighters[1].x), S2.fighters[0].state, S2.fighters[1].state, S2.fighters[0].hp, S2.fighters[1].hp, S2.fighters[0].ki, S2.fighters[1].ki, S2.fighters[0].ai != null, S2.fighters[1].ai != null, held.keys()])
+@@ -371,6 +434,9 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 			calm_seen = PaneWorld.flash_calm
+ 			rf_seen = host.vfx.reduced_flashing
+ 	host.drained.disconnect(cb)
++	host.film_in = [null, null]
++	if fights.has(sc):
++		print("SLIDE %s: slide camera %s; from tick %d to %d the picture went over by %.1f body heights at most and opened by %.1f in 100" % [sc, "on" if main.split_rig.slide_hold else "off", cap_skip, host.ticks - 1, _fight_most[0], _fight_most[1]])
+ 	if heldcam >= 0:
+ 		_say_held()
+ 	_release_all()
+@@ -387,6 +453,81 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	}
+ 
+ 
++## The set-up of slide_hold_check.gd's fights (its _setup and what its _init sets for --long).
++func _fight_setup(planet: int) -> Dictionary:
++	DirInterrupt.data().target.enabled = true
++	DirFinish.force = 1
++	DirFinish.cfg().line.slide.enabled = true
++	DirFinish.cfg().line.slide.set = "near"
++	WorldTrench.setOn(true)
++	WorldTrench.setSized(true)
++	var su: Dictionary = {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"}
++	WorldStarts.data()["enabled"] = true
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	return su
++
++
++func _fight_new() -> void:
++	_fight_pad = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
++	_fight_fly = {}
++	_fight_got = []
++	_fight_most = [0.0, 0.0]
++
++
++## Player one's press for tick t, before the step: the check's own scripted player, with the health and the energy the check gives them.
++func _fight_press(S: SimState, t: int) -> SimIntent:
++	var inp: SimIntent = fight_check._pad(S, 0, _fight_pad, t)
++	S.fighters[0].hp = S.fighters[0].maxhp
++	S.fighters[0].ki = maxf(S.fighters[0].ki, 60.0)
++	return inp
++
++
++## After the step of tick t: does body k slide, by the check's rule, and has a slide of theirs ended?
++func _fight_see(S: SimState, k: int, t: int) -> void:
++	var f = S.fighters[k]
++	var at: int = 0 if f.hd == null else DirHorde._tg(f, DirFinish.F_AT)
++	var by: int = 0 if f.hd == null else DirHorde._tg(f, DirFinish.F_BY)
++	var slides: bool = SplitRig._sld_flies(f) and by % 8 == 1 and (by / 8) in [DirFinish.ACROSS, DirFinish.DOWN_AWAY, DirFinish.PAST]
++	if slides and (_fight_fly.is_empty() or _fight_fly.at != at):
++		_fight_fly = {"at": at, "left": t}
++	elif not slides and not _fight_fly.is_empty():
++		_fight_got.append([_fight_fly.left, t])
++		_fight_fly = {}
++
++
++func _fight_right(name_: String, where: String) -> bool:
++	var q: Array = fights[name_]
++	var last: Array = _fight_got[-1] if not _fight_got.is_empty() else [-1, -1]
++	var right: bool = last[0] == q[3] and last[1] == q[4]
++	print("FIGHT %s %s: planet %d, seed %d, body %d leaves at tick %d and stops at tick %d; asked for %d and %d: %s" % [name_, where, q[0], q[1], q[2], last[0], last[1], q[3], q[4], "the right fight" if right else "ANOTHER FIGHT, not filmed"])
++	if not right:
++		print("  every slide of body %d up to there, [left, stop]: %s" % [q[2], str(_fight_got)])
++	return right
++
++
++## The fight without the game, up to the stop.
++func _fight_proved(name_: String) -> bool:
++	var q: Array = fights[name_]
++	var su: Dictionary = _fight_setup(q[0])
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, q[1], {"p1": false, "p2": true}, su)
++	S.out.fx.clear()
++	if q[2] < 0 or q[2] >= S.fighters.size():
++		push_error("%s: there is no body %d in this fight" % [name_, q[2]])
++		return false
++	_fight_new()
++	for t in range(q[4] + 1):
++		if S.horde.over != 0:
++			break
++		SimCore.step(S, [_fight_press(S, t), null, null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		_fight_see(S, q[2], t)
++	return _fight_right(name_, "without the game")
++
++
+ ## One picture of the tick just played (a native capture; ADR 0016's spike): the viewport after it has drawn, as a PNG. Needs a real renderer: a headless run draws nothing and says so.
+ func _picture(sc: String, reduced: bool, n: int) -> void:
+ 	var dir: String = _abs(capture_dir).path_join("%s-%s" % [sc, "reduced" if reduced else "normal"])
