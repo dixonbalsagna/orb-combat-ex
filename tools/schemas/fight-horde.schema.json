@@ -673,13 +673,15 @@
     },
     "knock": {
       "type": "object",
-      "required": ["enabled", "bh", "ticks", "riseDeg", "stickDeg", "standBh"],
+      "required": ["enabled", "bh", "ticks", "riseDeg", "stickDeg", "standBh", "alongGround", "edgeBh"],
       "properties": {
         "enabled": { "type": "boolean" },
         "bh": { "$ref": "#/$defs/byWeight" },
         "ticks": { "$ref": "#/$defs/byWeightInt" },
         "riseDeg": { "type": "number", "minimum": 0, "maximum": 90 },
         "standBh": { "type": "number", "minimum": 0 },
+        "edgeBh": { "type": "number", "exclusiveMinimum": 0 },
+        "alongGround": { "type": "boolean" },
         "stickDeg": {
           "type": "object",
           "required": ["up", "down"],

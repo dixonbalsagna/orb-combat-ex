@@ -6881,18 +6881,61 @@ func _t37() -> void:
 		["B, a heavy", [2.0, 0.0], "b", 0, float(kc.riseDeg), "heavy"], ["the stick up", [2.0, 2.0], "s", SimStrikeRead.UP, float(kc.stickDeg.up), "medium"],
 		["the stick down", [2.0, -2.0], "s", SimStrikeRead.DOWN, -float(kc.stickDeg.down), "medium"], ["the stick toward", [2.0, 0.0], "s", SimStrikeRead.RIGHT, 0.0, "medium"],
 		["a bolt", [4.0, 0.0], "bolt", 0, float(kc.riseDeg), "light"], ["the stick down on a standing body", [2.0, -2.0], "s", SimStrikeRead.DOWN, 0.0, "medium", true]]
+	var was: bool = bool(kc.alongGround)
+	kc["alongGround"] = true   # (its own switch, off in the data: every row here asks the rule itself, the controls turn it off)
 	for c in cases:
 		var r: Dictionary = _t37case(c, true)
 		var want: float = float(c[4])
 		var d: float = float(kc.bh[String(r.weight) if String(r.weight) != "" else String(c[5])]) * BHU   # (the weight it landed as: from the middle band the stick's is the light lunge on main)
-		if c.size() > 6 and bool(c[6]):   # standing: level along the ground the whole way, following it (its end on the floor there)
-			ok(bool(r.knocked) and bool(r.away) and absf(float(r.flat) - d) < 0.5 and bool(r.onFloor),
-				"T37 knock on, %s: landed as a %s, slid %.1f along the ground (the data's %.1f), away along the line (%s), its end on the floor there (%s)" % [String(c[0]), String(r.weight), float(r.flat), d, str(r.away), str(r.onFloor)])
+		if c.size() > 6 and bool(c[6]):   # standing: along the ground the whole way, its feet on the floor on every tick
+			ok(_t37follows(r, d), "T37 knock on, %s: %s" % [String(c[0]), _t37said(r, d)])
 			continue
 		ok(bool(r.knocked) and bool(r.away) and absf(float(r.turn) - want) < 0.5 and absf(float(r.dist) - d) < 0.5 and float(r.sink) > -1.0,
 			"T37 knock on, %s: landed as a %s, sent %.1f (the data's %.1f) away along the line (%s) at a rise of %.1f deg (want %.1f); through its reel it never sank below where it was knocked to (%.1f)" % [String(c[0]), String(r.weight), float(r.dist), d, str(r.away), float(r.turn), want, float(r.sink)])
+	var down: Array = ["the stick down on a standing body at a dip", [2.0, -2.0], "s", SimStrikeRead.DOWN, 0.0, "medium", true, "dip"]
+	var want9: float = float(kc.bh["medium"]) * BHU
+	DirHorde.setChargeForce(1)   # (these four are the medium's: with the charge off a flick from the middle band is the light lunge, stick.json lungeLight, and slides a light's length)
+	var dip: Dictionary = _t37case(down, true)
+	ok(String(dip.weight) == "medium" and _t37follows(dip, want9) and float(dip.fall) > 4.0, "T37 knock on, %s: %s" % [String(down[0]), _t37said(dip, want9)])
+	kc["alongGround"] = false
+	var was9: Dictionary = _t37case(down, true)
+	kc["alongGround"] = true
+	ok(String(was9.weight) == "medium" and bool(was9.knocked) and float(was9.feet) > 0.5, "T37, the control: at the same dip, straight and level as it was, its feet leave the floor (%s)" % _t37said(was9, want9))
+	down[0] = "the stick down on a standing body at an edge"
+	var edge: float = float(kc.edgeBh)
+	kc["edgeBh"] = maxf(0.001, 0.9 * float(dip.ahead) / BHU)   # (no ground made by a crater falls a whole body height within half a body's width: the same dip, with the number a little under the most it falls there)
+	var over9: Dictionary = _t37case(down, true)
+	kc["alongGround"] = false
+	var stays: Dictionary = _t37case(down, true)
+	kc["alongGround"] = true
+	kc["edgeBh"] = edge
+	DirHorde.setChargeForce(-1)
+	ok(String(over9.weight) == "medium" and bool(over9.knocked) and bool(over9.dropped) and float(over9.feet) < 0.5, "T37 knock on, %s (edgeBh %.3f for this row): it lets go and falls, its feet on the floor until then (%s)" % [String(down[0]), maxf(0.001, 0.9 * float(dip.ahead) / BHU), _t37said(over9, want9)])
+	ok(String(stays.weight) == "medium" and bool(stays.knocked) and not bool(stays.dropped), "T37, the control: at the same edge, as it was, it never lets go (%s)" % _t37said(stays, want9))
+	for q in [["X", "x", "light"], ["Y", "y", "medium"], ["B", "b", "heavy"]]:   # Game Design, 28 December: a face button slides a standing body too
+		for on in ["level", "slope"]:
+			var f9: Array = ["%s on a standing body, %s" % [String(q[0]), "level ground" if on == "level" else "a slope"], [2.0, 0.0], String(q[1]), 0, 0.0, String(q[2]), true, on]
+			kc["alongGround"] = true
+			var a9: Dictionary = _t37case(f9, true)
+			kc["alongGround"] = false
+			var b9: Dictionary = _t37case(f9, true)
+			kc["alongGround"] = true
+			var d9: float = float(kc.bh[String(a9.weight) if String(a9.weight) != "" else String(q[2])]) * BHU
+			ok(_t37follows(a9, d9) and (float(a9.fall) < 1.5 if on == "level" else float(a9.fall) > 0.05 * d9), "T37 knock on, %s: %s" % [String(f9[0]), _t37said(a9, d9)])
+			ok(bool(b9.knocked) and float(b9.feet) > 0.5, "T37, the control: %s with its 8 degrees back, its feet leave the floor (%s)" % [String(f9[0]), _t37said(b9, d9)])
+	var shot9: Dictionary = _t37case(["a bolt on a standing body", [4.0, 0.0], "bolt", 0, 0.0, "light", true, "level"], true)
+	ok(bool(shot9.knocked) and absf(float(shot9.turn) - float(kc.riseDeg)) < 0.5 and float(shot9.feet) > 0.5, "T37 knock on, a bolt on a standing body isn't one of these: it still rises, by %.1f deg (want %.1f; %s)" % [float(shot9.turn), float(kc.riseDeg), _t37said(shot9, float(kc.bh["light"]) * BHU)])
+	kc["alongGround"] = was
 	var off: Dictionary = _t37case(cases[0], false)
 	ok(not bool(off.knocked) and bool(off.landed) and absf(float(off.moved)) < 0.5, "T37 knock off (the control): the light lands, nothing is sent, it reels where it stood (moved %.2f through its reel)" % float(off.moved))
+
+
+func _t37follows(r: Dictionary, d: float) -> bool:
+	return bool(r.knocked) and bool(r.away) and not bool(r.dropped) and int(r.steps) > 0 and float(r.feet) < 0.5 and absf(float(r.along) - d) < 0.5
+
+
+func _t37said(r: Dictionary, d: float) -> String:
+	return "landed as a %s, slid %.1f along the ground in %d ticks (the data's %.1f), away along the line (%s), its feet at most %.2f from the floor, the floor %.1f lower at the lowest, let go %s" % [String(r.weight), float(r.along), int(r.steps), d, str(r.away), float(r.feet), float(r.fall), str(r.dropped)]
 
 
 func _t37case(c: Array, on: bool) -> Dictionary:
@@ -6902,10 +6945,39 @@ func _t37case(c: Array, on: bool) -> Dictionary:
 	var M = S.fighters[SimHorde.seats]
 	M.hd.worth = 100.0
 	if c.size() > 6 and bool(c[6]):
-		M.y = SimFighter.floorFor(S, M, M.x, M.z)   # standing on the ground: the down slides it level (Combat)
-		S.fighters[0].y = M.y + 2.0 * BHU
+		if c.size() > 7 and String(c[7]) != "level":
+			WorldCrater.dig(S, SimWrap.wrap(M.x + 1.5 * BHU), WorldCrater.powerupEnergy(4.0), M, "powerup")   # a dip where it's going
+		if c.size() > 7 and String(c[7]) in ["level", "slope", "dip"]:
+			var go9: float = float(SimHorde.data().knock.bh[String(c[5])]) * BHU
+			var best9: float = -INF
+			var at9: float = 0.0
+			var flat9: bool = String(c[7]) == "level"
+			for k in range(3001 if flat9 else 41):   # the nearest level ground, from the player's place to the slide's end, with no building on it; or, near there, the stretch that falls most (the dip's near side)
+				var sh: float = 8.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
+				var h9: float = SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh), M.z)
+				if flat9:
+					var even: bool = absf(h9 - WorldTerrain.groundY(S, SimWrap.wrap(M.x + sh), M.z)) < 0.01   # (dry)
+					for w9 in [-float(off[0]) * BHU, -0.5 * float(off[0]) * BHU, 0.5 * go9, go9]:
+						even = even and absf(SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh + float(w9)), M.z) - h9) < 1.0
+					if even and DirWalls._firstIn(S, SimWrap.wrap(M.x + sh - float(off[0]) * BHU), h9, SimWrap.wrap(M.x + sh + go9 + BHU), h9, 0.0, M.z) > 1.0:
+						at9 = sh
+						break
+					continue
+				var low9: float = h9 - SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh + go9), M.z)
+				if low9 > best9:
+					best9 = low9
+					at9 = sh
+			M.x = SimWrap.wrap(M.x + at9)
+			S.fighters[0].x = SimWrap.wrap(S.fighters[0].x + at9)
+		M.y = SimFighter.floorFor(S, M, M.x, M.z)   # standing on the ground: the down slides it along it (Combat)
+		S.fighters[0].y = M.y + 2.0 * BHU if String(c[2]) == "s" else maxf(M.y, SimFighter.floorFor(S, S.fighters[0], S.fighters[0].x, S.fighters[0].z))
 	_aim(S, SimHorde.seats)
-	var r := {"knocked": false, "landed": false, "turn": 0.0, "dist": 0.0, "sink": INF, "moved": 0.0, "weight": "", "away": false, "flat": 0.0, "onFloor": false}
+	var r := {"knocked": false, "landed": false, "turn": 0.0, "dist": 0.0, "sink": INF, "moved": 0.0, "weight": "", "away": false, "flat": 0.0}
+	r.merge({"along": 0.0, "feet": 0.0, "fall": 0.0, "steps": 0, "dropped": false, "ahead": 0.0})
+	var gx: float = M.x
+	var gy: float = M.y
+	var g0: float = M.y
+	var sliding: bool = false
 	var lx0: float = NAN
 	var ly0: float = NAN
 	var i := SimIntent.new()
@@ -6937,20 +7009,38 @@ func _t37case(c: Array, on: bool) -> Dictionary:
 		S.fighters[0].hp = S.fighters[0].maxhp
 		S.fighters[0].ki = 100.0
 		SimCore.step(S, [ii, null, null, null, null])
+		if sliding and M.state == "dropped":
+			r.dropped = true
+			sliding = false
+		if sliding:   # (it has moved: how far along the ground, and where its feet are)
+			var gone: float = SimDetMath.hypot(SimWrap.sdx(gx, M.x), M.y - gy)
+			r.along = float(r.along) + gone
+			r.steps = int(r.steps) + 1
+			var under: float = SimFighter.floorFor(S, M, M.x, M.z)
+			r.feet = maxf(float(r.feet), absf(M.y - under))
+			r.fall = maxf(float(r.fall), g0 - under)
+			if M.rush != null and absf(SimWrap.sdx(M.x, M.rush.px)) > 0.01:   # (it goes on from here: how much lower the ground half its width ahead is, what the edge asks)
+				r.ahead = maxf(float(r.ahead), under - SimFighter.floorFor(S, M, SimWrap.wrap(M.x + signf(SimWrap.sdx(gx, M.x)) * SimDepth.rx), M.z))
+			sliding = M.rush != null
+		elif int(r.steps) > 0 and not bool(r.dropped) and M.hd.phase == 5:   # it reels where the slide took it: its feet are still on the floor
+			r.feet = maxf(float(r.feet), absf(M.y - SimFighter.floorFor(S, M, M.x, M.z)))
+		gx = M.x
+		gy = M.y
 		for e in S.out.fx:
 			if e.type == "cue" and String(e.kind) == "horde_knock" and int(e.actor) == SimHorde.seats and not bool(r.knocked):
 				r.knocked = true
 				var lx: float = SimWrap.sdx(A.x, M.x)
 				var ly: float = M.y - A.y
-				var kx: float = SimWrap.sdx(M.x, M.rush.px)
-				var ky: float = M.rush.py - M.y
+				var go = M.rush   # (none: at an edge it has let go in the same tick)
+				var kx: float = SimWrap.sdx(M.x, go.px) if go != null else signf(lx)
+				var ky: float = go.py - M.y if go != null else 0.0
 				r.dist = sqrt(kx * kx + ky * ky)
 				r.turn = atan2(ky, absf(kx)) * 180.0 / PI   # its rise, from level
 				r.away = signf(kx) == signf(lx)   # away from the attacker, along the line
 				r.flat = absf(kx)
-				r.onFloor = absf(M.rush.py - SimFighter.floorFor(S, M, M.rush.px, M.z)) < 0.5
 				r.weight = String(e.text)
-				yk = M.rush.py
+				yk = go.py if go != null else M.y
+				sliding = c.size() > 6 and bool(c[6])
 			if e.type == "cue" and String(e.kind) == "horde_blow" and int(e.actor) == 0 and String(e.text) == "land":
 				r.landed = true
 			if e.type == "damage" and int(e.victim) == SimHorde.seats and not bool(r.landed):

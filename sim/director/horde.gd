@@ -183,6 +183,8 @@ static func tick(S: SimState, dt: float) -> void:
 				_fly(S, f)   # the lunge's wind-up is over: the flight to the body
 		else:
 			f.power = 0.0   # a pack body's power stays at nothing: no tier, no form, no stronger blow
+			if knockOn() and _tg(f, T_GROUND) != 0:
+				_alongGround(S, f)   # a standing body knocked along the ground: its next step
 			if h.phase == 1 and f.rush != null and entryEase() > 0:
 				_easeIn(S, f)   # the entrance's eased end
 			if h.phase == 1 and f.rush == null:
@@ -1215,7 +1217,7 @@ static func _guardShare(S: SimState, A, M, heavy: bool) -> float:
 ## riseDeg, a right-stick up strike stickDeg.up, a down strike stickDeg.down downward, toward (or away) level (kd: the stick's direction plus 1;
 ## 0 a face button); knock.bh by weight, over knock.ticks. A point rush: a sent body (with the walls in, their stop at a face, DirWalls.stopShort). Its
 ## reel is the caller's, as before; in the air it keeps its height through the reel (a free pack body holds where it is). No draw.
-static func _knock(S: SimState, A, M, w: int, kd: int) -> void:
+static func _knock(S: SimState, A, M, w: int, kd: int, shot: bool = false) -> void:
 	var c: Dictionary = _c().knock
 	var dx: float = SimWrap.sdx(A.x, M.x)
 	var hx: float = SimMathx.jsign(dx) if dx != 0.0 else SimMathx.jsign(A.face)   # away from the attacker, along the line
@@ -1226,14 +1228,55 @@ static func _knock(S: SimState, A, M, w: int, kd: int) -> void:
 		rise = -float(c.stickDeg.down)
 	elif kd > 0:
 		rise = 0.0   # toward (or away): level along the line
-	if rise < 0.0 and M.y <= SimFighter.floorFor(S, M, M.x, M.z) + float(c.standBh) * DirBands.BH:
+	var along: bool = bool(c.alongGround) and not shot and (rise <= 0.0 or kd == 0)   # knock.alongGround: a strike level or down (Combat), a face button (Game Design)
+	if (rise < 0.0 or along) and M.y <= SimFighter.floorFor(S, M, M.x, M.z) + float(c.standBh) * DirBands.BH:
 		rise = 0.0   # a standing body: the ground takes the down, and it slides along it the whole way (Combat)
+	else:
+		along = false   # in the air
 	var a: float = rise * SimMathx.PI / 180.0
 	var vx: float = hx * SimDetMath.cos(a)
 	var vy: float = SimDetMath.sin(a)
 	var d: float = float(c.bh[WEIGHT[w]]) * DirBands.BH
 	_slideTo(S, M, vx, vy, d, float(c.ticks[WEIGHT[w]]))
+	if along:
+		_ts(M, T_GROUND, int(hx) * maxi(1, int(round(d / float(maxi(1, int(c.ticks[WEIGHT[w]]) - 1)) * 256.0))))   # (it moves from the next tick on: one step fewer than its ticks)
+		_alongGround(S, M)
+	elif _tg(M, T_GROUND) != 0:
+		_ts(M, T_GROUND, 0)
 	SimFx.cue(S, M, "horde_knock", WEIGHT[w], SimHorde.KINDS[M.hd.kind])
+
+
+## knock.alongGround: a standing body struck level or down, or by a face button, follows the ground, downhill too (Combat's rule, 28 December). Its feet are on the floor on every tick, and
+## knock.bh is its way along the ground. Where the ground half a body's width ahead lies more than knock.edgeBh lower it lets go, and falls for
+## what's left of its reel. Asked once a tick, after the bodies have moved: it aims the slide so that its next step ends on the floor.
+## T_GROUND holds the length of that step in 1/256 units, with the way's sign.
+static func _alongGround(S: SimState, M) -> void:
+	var v: int = _tg(M, T_GROUND)
+	var r = M.rush
+	if r == null or r.tgt != null or M.hd.phase != 5 or M.state != "free":
+		_ts(M, T_GROUND, 0)   # over, or something else has it
+		return
+	var n: int = int(round((r.end - S.T) / SimConst.DT)) - 1   # its steps left
+	if n <= 0:   # it has made them all: a rush whose clock ends a hair later gets one more step, and that one goes nowhere
+		_ts(M, T_GROUND, 0)
+		r.px = M.x
+		r.py = M.y
+		return
+	var hx: float = 1.0 if v > 0 else -1.0
+	var s: float = float(absi(v)) / 256.0
+	var here: float = SimFighter.floorFor(S, M, M.x, M.z)
+	if SimFighter.floorFor(S, M, SimWrap.wrap(M.x + hx * SimDepth.rx), M.z) < here - float(_c().knock.edgeBh) * DirBands.BH:
+		_ts(M, T_GROUND, 0)
+		SimFighter.drop(S, M, maxi(1, M.hd.t - S.tick), hx * s / SimConst.DT, 0.0)   # over an edge: it lets go of the ground (drop ends the slide)
+		return
+	var dx: float = s
+	var fl: float = here
+	for _i in range(4):   # how far along the line a step of s along the ground goes
+		fl = SimFighter.floorFor(S, M, SimWrap.wrap(M.x + hx * dx), M.z)
+		dx = s * dx / maxf(SimDetMath.hypot(dx, fl - here), 0.001)
+	fl = SimFighter.floorFor(S, M, SimWrap.wrap(M.x + hx * dx), M.z)
+	r.px = SimWrap.wrap(M.x + hx * dx * float(n))
+	r.py = M.y + (fl - M.y) * float(n)
 
 
 ## M slides d units along the unit way (vx, vy) over `ticks`: a point rush, a send (the walls' stop at a face applies).
@@ -1353,7 +1396,7 @@ static func shots(S: SimState) -> void:
 			M.hd.phase = 5   # struck and still up: it reels, as from a blow of its weight
 			M.hd.t = S.tick + int(_c().hold.medium if big else _c().hold.light) + int(_c().play.reelTicks)
 			if knockOn() and A != null:
-				_knock(S, A, M, 2 if big else 1, 0)   # section 3: a shot knocks along its shooter's line, as a blow of its weight
+				_knock(S, A, M, 2 if big else 1, 0, true)   # section 3: a shot knocks along its shooter's line, as a blow of its weight
 
 
 ## GB-020's flurry (Game Design's rulings 2026-12-11 sections 7 and 10; horde.json blow.flurry): a light, or a shot counting as one, on a bruiser or
@@ -1858,6 +1901,7 @@ const T_JL: int = 59     # ... its landings seen so far (SimJuggle's lands), so 
 const T_JSP: int = 60    # ... a set piece in flight (rulings-2026-12-21 section 2): its launch's flightHits at the plan, plus 1; 0 none
 const T_JSR: int = 61    # ... the building a ROOF SMASH was planned at, plus 1 (0: not a roof smash)
 const T_YN: int = 62
+const T_GROUND: int = 156  # on a pack body (knock): the step of a slide that follows the ground, 1/256 units with the way's sign; 0 none
 const T_SIDE: int = 155  # on a pack body (play.clearCircle): the side of its player it circles on, (the next live tick) x 4 + 2 on the circle's way up + 1 on the side ahead in x; sized only once written
 const T_TW: int = 80     # (a fight's, not the pack's: DirStick's throw) the tick a throw sent this fighter, plus 1, until the first tick up and in control again; 0 none. Sized only with the throw on
 const T_UX: int = 81     # ... where that fighter stood as the stick was last let go: its strip x in whole units, plus 1; 0 none waiting to land. A full hold toward only (DirStick._throwLetGo)
