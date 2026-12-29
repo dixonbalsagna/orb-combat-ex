@@ -1,0 +1,71 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 0ee328f273ef14509157d5de5df6c7ecb6b9e10c..1bd3015257cca42f4ebe8192c41c1ab1b2c3f931 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -197,6 +197,8 @@ var _draft_dug: Dictionary = {}      # ... key -> how deep new craters' level fl
+ static var copies_keep: bool = false # a new crater: a draft keeps its ground and takes the crater's floor at its own points (_draft_keep; data/render/still-ground.json copiesKeep)
+ static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
+ static var keep_as_before: bool = false   # tests only: a crater's set cuts every groove of a copy again, and a heap the wider tile has no note of is a disagreement (copies_set_check's control)
++static var keep_floor: int = 0        # tests only: where a kept copy works out a new crater's floor. 0: where it reaches; 1: at every point, as before; 2: where it reaches, but for one point (copies_set_check's control)
++var floor_points: int = 0             # for tools: how many points that was
+ var crater_cuts: int = 0              # for tools: grooves cut again in the copies of a crater's set
+ static var grooves_keep: bool = false # a set with only heaps in it: a draft's grooves stay as they are (data/render/still-ground.json groovesKeep)
+ var heap_cuts: int = 0               # ... how many grooves were cut again in drafts for such sets
+@@ -1316,7 +1318,7 @@ func _tell_set() -> void:
+ 	if kinds.has("crater"):
+ 		var of: PackedInt32Array = _set_slices.duplicate()
+ 		of.sort()
+-		print("SET READS tick %d, %s, %d frames, %d tiles and %d copies: made again %d tiles from their bare ground, %d read whole; points %d cheap (%d us each), %d dear (%d), %d in a heap, %d looked at (%d); these points %d us, all the ground's work in its frames %d; a frame was given %d to %d us, %d in the middle" % [int(_S.tick), str(kinds), before + took, _ready.size(), _ready_d.size(),
++		print("SET READS tick %d, %s, %d frames, %d tiles and %d copies: made again %d tiles from their bare ground, %d read whole; points %d cheap (%d us each), %d dear (%d), %d in a heap, %d looked at (%d); these points %d us; the clock moved %d in those frames, with what the slice doesn't pay for; a frame was given %d to %d us, %d in the middle" % [int(_S.tick), str(kinds), before + took, _ready.size(), _ready_d.size(),
+ 			_set_reads[4], _set_reads[5], _set_reads[0], RenderLook.TILE_STEADY_QUICK_US, _set_reads[1], RenderLook.TILE_STEADY_NODE_US, _set_reads[2], _set_reads[3], RenderLook.TILE_STEADY_SKIP_US,
+ 			_set_reads[0] * RenderLook.TILE_STEADY_QUICK_US + _set_reads[1] * RenderLook.TILE_STEADY_NODE_US + _set_reads[2] * (RenderLook.TILE_STEADY_HEAP_US if heaps_quick else RenderLook.TILE_STEADY_NODE_US) + _set_reads[3] * RenderLook.TILE_STEADY_SKIP_US,
+ 			_set_worked, of[0] if of.size() > 0 else 0, of[of.size() - 1] if of.size() > 0 else 0, of[of.size() / 2] if of.size() > 0 else 0])
+@@ -3379,6 +3381,14 @@ func _set_takes() -> bool:
+ 	return not _set_recs.is_empty()
+ 
+ 
++## Is point a, b in one of these boxes?
++static func _in_boxes(boxes: Array, a: int, b: int) -> bool:
++	for box in boxes:
++		if a >= box[0] and a <= box[2] and b >= box[1] and b <= box[3]:
++			return true
++	return false
++
++
+ ## A height on a tile's own triangles, at a place in its points.
+ static func _on_lines(ys: PackedFloat32Array, ga: float, gb: float) -> float:
+ 	var a0: int = clampi(int(ga), 0, TEX - 2)
+@@ -3451,15 +3461,21 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 	var on: PackedFloat32Array = _half[2] if not keep_as_before else PackedFloat32Array()   # its heaps, at its own points
+ 	var all: Array = floors
+ 	floors = floors.filter(func(f: Array) -> bool: return _set_recs.has(f[0]))
++	var boxes: Array = []   # the points each new floor can reach: beyond its fade it moves nothing (floor_lift)
++	for e_ in floors:
++		boxes.append(_reach_rect(k, _reach_ring(e_[1], e_[1], R / float(e_[2]) * WorldCraters.globeFlattenFade())) if keep_floor != 1 else _whole())
+ 	var agree: bool = true
+ 	var no: String = ""   # (tests only: where it didn't agree)
+ 	var b: int = at[0]
+ 	while agree and b < TEX:
++		var worked: int = 0
+ 		for a in range(TEX):
+ 			var p: int = b * TEX + a
+ 			var y: float = was[p]
+-			if not floors.is_empty():
+-				y += floor_lift(_point_dir(k, a - 1, b - 1), y, deep[p], true)
++			if _in_boxes(boxes, a, b):
++				worked += 1
++				if keep_floor != 2 or a != (boxes[0][0] + boxes[0][2]) / 2 or b != (boxes[0][1] + boxes[0][3]) / 2:
++					y += floor_lift(_point_dir(k, a - 1, b - 1), y, deep[p], true)
+ 			var up: float = copied[p] - y   # (higher by no more than the heap here: that's the heap. The wider tile's note of it is lost where a groove was cut or it's under 1.5 units, _mark_byte; and no other mark raises ground)
+ 			if room[p] > 0.0 and absf(up) > room[p] and (up < 0.0 or on.is_empty() or up > on[p] + room[p]):
+ 				agree = false
+@@ -3471,7 +3487,8 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 			deep[p] = maxf(0.0, deep[p] + was[p] - y)
+ 			h[p] = y
+ 		b += 1
+-		spend(TEX * (RenderLook.TILE_STEADY_QUICK_US if not floors.is_empty() else RenderLook.TILE_STEADY_DRAFT_US))
++		floor_points += worked
++		spend(TEX * RenderLook.TILE_STEADY_DRAFT_US + worked * RenderLook.TILE_STEADY_QUICK_US)
+ 		if clock_us() - t0 > budget_us:
+ 			break
+ 	floors = all

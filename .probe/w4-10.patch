@@ -1,0 +1,97 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 37a1a4a1edb4f15a49b5398be291f42b390c893f..c50234c5491c3f82867dd15ba2ecd4f362af0caa 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -1185,6 +1185,8 @@ func frame(delta: float) -> void:
+ 	ui_hud.refusals(host.hub.take_refusals())   # the presses the game let go of this frame (Controls' refusals), for UI's word at the edge (docs/ui/hud-spec.md section 85)
+ 	_view_events()
+ 	render_view(host.alpha())
++	if RenderTileGround.tell_gives and pane != null and pane._tiles != null:
++		pane._tiles.tell_feet(host)   # tests only: how the bodies are drawn as they hit
+ 	lap = RenderFrameParts.start()
+ 	ui_hud.advance(0.0 if host.paused else delta)
+ 	RenderFrameParts.lap("the HUD's own frame", lap)
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 5efd77bfddd87dc91915b722fe60e94438b09f81..a7cba42a39c8a40120f5f61adadc27f6d87b412e 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -1700,6 +1700,11 @@ static var lands_drop: bool = "--sg-landsdrop" in OS.get_cmdline_user_args()   #
+ var _land_seen: Dictionary = {}  # "fighter at tick" -> true: every landing LANDS counted of a body that was sent
+ var _flight: Dictionary = {}     # fighter -> his launch as it went on (_flight_on): the tick of the last hit, his aim at a building, the last one met, and his depth at each
+ var _feet_down: Dictionary = {}  # fighter -> the tick he'll have hit by: FEET's own list of falls, made without asking what became of him
++const FEET_BAR: float = 5.0       # units: so far off the drawn ground a body may be drawn as he hits (body_fall_check's own bar)
++var _feet_pics: Dictionary = {}  # fighter -> his last two pictures near the ground (_feet_drawn)
++var _feet_told: Dictionary = {}  # the falls of _feet_seen that have their line (tell_feet)
++var _feet_sum: Array = [0, 0, 0.0, 0, 0.0]   # falls over 75 beside the line, of them drawn over FEET_BAR off, the worst; falls on the line, the worst
++var _feet_tool = null            # render/tools/drawn_ground.gd, loaded at the first fall
+ var _feet_seen: Dictionary = {}  # "fighter at tick" -> true: those of them that are over
+ var _land_all: Array = [0, 0, 0, 0, 0, 0.0]   # landings; over 75 units beside the line, over 300; with a hole dug that tick, that hole over 75 from him; the furthest
+ 
+@@ -1846,6 +1851,59 @@ func _feet_falls(S: SimState, i: int, gone: bool) -> void:
+ 		_feet_down[i] = S.tick
+ 
+ 
++## FEET's other half: how a body is DRAWN as he hits. Called on the finished picture (main.frame, after the views are placed), with the lift in it: his view's feet over the mesh under them, less how high he is
++## over the ground in the match. body_fall_check's own sum. 0: he's drawn on the ground that's drawn. Told for the picture of the tick he hits in and the one before.
++func tell_feet(host: SimHost) -> void:
++	var S: SimState = host.S
++	for i in range(S.fighters.size()):
++		var gone: bool = host.away(i)
++		var pics: Array = _feet_pics.get(i, [])
++		if not gone and (_feet_down.has(i) or not pics.is_empty()):
++			var one: Array = _feet_drawn(host, i, host.alpha())
++			if not one.is_empty():
++				if not pics.is_empty() and int(pics[-1][0]) == S.tick:
++					pics.pop_back()
++				pics.append(one)
++			pics = pics.slice(-2)
++		var key: String = "fighter %d at tick %d" % [i, S.tick]
++		if _feet_seen.has(key) and not _feet_told.has(key):
++			_feet_told[key] = true
++			var worst: float = 0.0
++			var told: Array = []
++			for p in pics:
++				worst = maxf(worst, absf(float(p[3])))
++				told.append("tick %d: feet %.1f over the drawn ground, %.1f over the match's, so %.1f off" % [p[0], p[1], p[2], p[3]])
++			var side: float = absf(float(pics[-1][4])) if not pics.is_empty() else 0.0
++			if not pics.is_empty():
++				if side > 75.0:
++					_feet_sum[0] += 1
++					_feet_sum[1] += 1 if worst > FEET_BAR else 0
++					_feet_sum[2] = maxf(_feet_sum[2], worst)
++				else:
++					_feet_sum[3] += 1
++					_feet_sum[4] = maxf(_feet_sum[4], worst)
++			print("FEET DRAWN %s, %.0f beside the line: %s%s" % [key, side, "; ".join(told) if not told.is_empty() else "no picture of him near the ground", "; gone from the match in the tick he hit, so that's the last of him" if gone else ""])
++		if _feet_down.has(i) and not gone:
++			_feet_pics[i] = pics
++		else:
++			_feet_pics.erase(i)
++
++
++## One picture of fighter i: [tick, his feet over the mesh under them, his height over the ground in the match, the one less the other, his depth], or [] where no tile is drawn under him.
++func _feet_drawn(host: SimHost, i: int, a: float) -> Array:
++	if _feet_tool == null:
++		_feet_tool = load("res://render/tools/drawn_ground.gd")
++	var x: float = host.fighter_x(i, a)
++	var z: float = host.fighter_z(i, a)
++	var g: float = host.ground_under(i, a)
++	var mesh: Array = _feet_tool.at(host.S, pane, self, field, _feet_tool.under(pane, self, x, z))
++	if mesh.is_empty() or is_nan(g):
++		return []
++	var over: float = float(host.fighter_pose(i, a).y) - g
++	var up: float = float(_feet_tool.feet(pane, i, x, z)) - float(mesh[0])
++	return [host.S.tick, up, over, up - maxf(over, 0.0), z]
++
++
+ ## Once a frame: the picture's rough share, and under everybody near the ground how far the drawn ground lies off the match's. Every 300 ticks a line, with the match's own hash: two runs are one match only if those agree.
+ func _tell_rough(host: SimHost) -> void:
+ 	var S: SimState = host.S
+@@ -1902,6 +1960,7 @@ func _tell_rough(host: SimHost) -> void:
+ 	print("LANDINGS to tick %d: %d; over 75 units beside the line %d, over 300 %d, the furthest %.0f; with a crater dug as they hit %d, that crater over 75 units from the body %d" % [S.tick, _land_all[0], _land_all[1], _land_all[2], _land_all[5], _land_all[3], _land_all[4]])
+ 	var missed: Array = _feet_seen.keys().filter(func(k) -> bool: return not _land_seen.has(k))
+ 	var alone: Array = _land_seen.keys().filter(func(k) -> bool: return not _feet_seen.has(k))
++	print("FEET DRAWN BAR %s: %d falls over 75 units beside the line, %d of them drawn over %.0f units off the drawn ground, the worst %.1f%s. Told, not judged: %d falls on the line, the worst %.1f" % ["ok" if _feet_sum[0] > 0 and _feet_sum[1] == 0 else "RED", _feet_sum[0], _feet_sum[1], FEET_BAR, _feet_sum[2], "" if _feet_sum[0] > 0 else " (none, so nothing was judged)", _feet_sum[3], _feet_sum[4]])
+ 	print("LANDS CHECK %s: FEET saw %d falls of sent bodies, LANDS counted %d%s%s%s" % ["ok" if missed.is_empty() and alone.is_empty() and not _feet_seen.is_empty() else "RED", _feet_seen.size(), _land_seen.size(),
+ 		"" if missed.is_empty() else "; LANDS left out " + ", ".join(missed.slice(0, 12)), "" if alone.is_empty() else "; FEET left out " + ", ".join(alone.slice(0, 12)), "; nothing fell, so nothing was judged" if _feet_seen.is_empty() else ""])
+ 	for more in [1, 2]:

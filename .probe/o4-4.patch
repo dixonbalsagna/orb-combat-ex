@@ -1,0 +1,138 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 51ef3f7045090f7d6eea9d4fb3987dbadb96c113..98e339d6b25205c2381dec7042f9938365f56fa9 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -196,6 +196,8 @@ var _draft_of: Dictionary = {}       # ... key -> the level its ground was copie
+ var _draft_dug: Dictionary = {}      # ... key -> how deep new craters' level floors dug it at its own points since it was copied (copies_keep), or not there
+ static var copies_keep: bool = false # a new crater: a draft keeps its ground and takes the crater's floor at its own points (_draft_keep; data/render/still-ground.json copiesKeep)
+ static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
++static var keep_as_before: bool = false   # tests only: a crater's set cuts every groove of a copy again, and a heap the wider tile has no note of is a disagreement (copies_set_check's control)
++var crater_cuts: int = 0              # for tools: grooves cut again in the copies of a crater's set
+ static var grooves_keep: bool = false # a set with only heaps in it: a draft's grooves stay as they are (data/render/still-ground.json groovesKeep)
+ var heap_cuts: int = 0               # ... how many grooves were cut again in drafts for such sets
+ var _edge_step: float = 0.0           # tests only: how far a kept copy's outermost points lay from the wider tile's lines
+@@ -1261,6 +1263,7 @@ var show_sum: Array = [0.0, 0.0]     # ... how much those show, and the queue's
+ const KINDS: Dictionary = {0: "crater", 1: "crack", 2: "burn", 3: "trench", 5: "beam's groove", 6: "heap", 7: "merged mark"}
+ var still_wanted: int = 0            # --tilegives: how many tiles were wanted and not begun at the frame's end, before the list is emptied
+ var _came: Dictionary = {}           # ... a mark that waits for a set -> the frame it was first seen
++var _bar_sets: Array = [0, 0, 0]     # ... craters' sets shown, those over 6 frames, the longest
+ var _set_why: Dictionary = {}        # ... what the set in hand still waited for at the end of each frame -> how many frames
+ var _cut_came: Dictionary = {}       # ... a groove still to be cut -> the frame it was first seen
+ var cut_late: Dictionary = {}        # ... by kind: [how many were cut, those later than the frame they came, over 6 frames, the most, the ticks of the last few over 6]
+@@ -1299,6 +1302,9 @@ func _tell_set() -> void:
+ 		before = maxi(before, _set_at - int(_came.get(k, _set_at)))
+ 		_came.erase(k)
+ 	var took: int = _frame - _set_at
++	if kinds.has("crater"):   # (the bar: a blow's crater is seen within 6 frames)
++		_bar_sets = [_bar_sets[0] + 1, _bar_sets[1] + (1 if before + took > 6 else 0), maxi(_bar_sets[2], before + took)]
++		print("SET BAR %s: craters' sets shown so far %d, over 6 frames %d, the longest %d" % ["RED" if _bar_sets[1] > 0 else "ok", _bar_sets[0], _bar_sets[1], _bar_sets[2]])
+ 	if kinds.has("heap") or before + took > 6:
+ 		print("SET shown tick %d: %s; its oldest mark waited %d frames till it began, then %d till it was shown; at the end of those: %s; %d tiles, %d copies" % [int(_S.tick), str(kinds), before, took, str(_set_why), _ready.size(), _ready_d.size()])
+ 	_set_why = {}
+@@ -3197,6 +3203,7 @@ func _draft(k: int, later: bool = false) -> bool:
+ 	_hide_use(_hide_job if later else _hide_all, _back_job if later else _back_all)
+ 	if not _hide_heaps.is_empty():
+ 		laid = laid.filter(func(b) -> bool: return not _hide.has(b.k))
++	var wide_on: PackedFloat32Array = hs if later and not laid.is_empty() and not keep_as_before else PackedFloat32Array()   # ... and as it's drawn, its heaps on it
+ 	var heap := PackedFloat32Array()
+ 	if not laid.is_empty() and not _drafts.has(wk):
+ 		heap.resize(TEX * TEX)
+@@ -3263,10 +3270,12 @@ func _draft(k: int, later: bool = false) -> bool:
+ 		if not burn.is_empty():
+ 			cut.resize(TEX * TEX)
+ 		var still: bool = false
+-		if _only_heaps():
+-			still = grooves_keep and _set_gone.is_empty() and int(_draft_of.get(k, -1)) == L - up
+-			heap_cuts += 0 if still else near.size()
+-		if still:   # a heap changes no groove: they're taken as the draft has them, and none is cut again (a beam's line and three trenches took up to 17 frames)
++		var heaps_only: bool = _only_heaps()
++		if heaps_only or _set_takes():
++			still = grooves_keep and _set_gone.is_empty() and int(_draft_of.get(k, -1)) == L - up and (heaps_only or not keep_as_before)
++			heap_cuts += 0 if still or not heaps_only else near.size()
++			crater_cuts += 0 if still or heaps_only else near.size()
++		if still:   # a heap changes no groove, and what a crater takes of them is gone from the tile on show since the blow's own frame (_bowl_takes): they're taken as the draft has them, and none is cut again (a beam's line and three trenches took up to 17 frames)
+ 			var had: PackedFloat32Array = _gs[slot]
+ 			for q in range(TEX * TEX):
+ 				g[q] = had[q] if had.size() == TEX * TEX else 0.0
+@@ -3287,7 +3296,14 @@ func _draft(k: int, later: bool = false) -> bool:
+ 						room[b * TEX + a] = NOTE_ROOM + (RUB_STEP if not heap.is_empty() and heap[int(gb) * TEX + int(ga)] > 0.0 else 0.0)
+ 			var deep: PackedFloat32Array = (_draft_dug.get(k, PackedFloat32Array()) as PackedFloat32Array).duplicate()
+ 			deep.resize(TEX * TEX)
+-			keep = [0, ground.duplicate(), deep, room]
++			var outer := PackedFloat32Array()   # its outermost points where a heap lies: on the wider tile's lines as they're drawn, so less what the heap adds here
++			if not wide_on.is_empty():
++				outer = ground.duplicate()
++				for b in range(1, CELLS + 2):
++					for a in range(1, CELLS + 2):
++						if a == 1 or a == CELLS + 1 or b == 1 or b == CELLS + 1:
++							outer[b * TEX + a] = _on_lines(wide_on, a_at + float(a - 1) * part, b_at + float(b - 1) * part) - top[b * TEX + a]
++			keep = [0, ground.duplicate(), deep, room, outer]
+ 		_half = [k, [ground, L - up, bare, h, c, g, PackedFloat32Array()], top, near.duplicate(), 0, cut, keep, still]
+ 		return true
+ 	if _job_key == k:   # it was being made whole
+@@ -3331,6 +3347,28 @@ func _draft_cut(k: int, y: PackedFloat32Array, top: PackedFloat32Array, burn: Pa
+ 			y[q] = h[q] + g[q] + (top[q] if not top.is_empty() else 0.0)
+ 
+ 
++## Are the set's marks craters and heaps alone, and have the tiles on show given up already what the craters take of the grooves (_bowl_takes)? (A trench or a burn in it is a groove itself.)
++func _set_takes() -> bool:
++	if old_cut or not take_now or not WorldTrench.cutsFromFloor():
++		return false
++	for r in _set_recs:
++		if int(_S.store[int(r) * WorldStore.STRIDE]) not in [WorldStore.KIND_HEAP, WorldStore.KIND_CRATER]:
++			return false
++	return not _set_recs.is_empty()
++
++
++## A height on a tile's own triangles, at a place in its points.
++static func _on_lines(ys: PackedFloat32Array, ga: float, gb: float) -> float:
++	var a0: int = clampi(int(ga), 0, TEX - 2)
++	var b0: int = clampi(int(gb), 0, TEX - 2)
++	var fa: float = ga - float(a0)
++	var fb: float = gb - float(b0)
++	var q: int = b0 * TEX + a0
++	if fa + fb <= 1.0:
++		return ys[q] + fa * (ys[q + 1] - ys[q]) + fb * (ys[q + TEX] - ys[q])
++	return ys[q + TEX + 1] + (1.0 - fa) * (ys[q + TEX] - ys[q + TEX + 1]) + (1.0 - fb) * (ys[q + 1] - ys[q + TEX + 1])
++
++
+ ## Is there nothing but heaps in the set in hand?
+ func _only_heaps() -> bool:
+ 	for r in _set_recs:
+@@ -3387,6 +3425,8 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 	var h: PackedFloat32Array = at[1]
+ 	var deep: PackedFloat32Array = at[2]
+ 	var room: PackedFloat32Array = at[3]
++	var outer: PackedFloat32Array = at[4]
++	var on: PackedFloat32Array = _half[2] if not keep_as_before else PackedFloat32Array()   # its heaps, at its own points
+ 	var all: Array = floors
+ 	floors = floors.filter(func(f: Array) -> bool: return _set_recs.has(f[0]))
+ 	var agree: bool = true
+@@ -3398,14 +3438,14 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 			var y: float = was[p]
+ 			if not floors.is_empty():
+ 				y += floor_lift(_point_dir(k, a - 1, b - 1), y, deep[p], true)
+-			if room[p] > 0.0 and absf(y - copied[p]) > room[p]:
++			var up: float = copied[p] - y   # (higher by no more than the heap here: that's the heap. The wider tile's note of it is lost where a groove was cut or it's under 1.5 units, _mark_byte; and no other mark raises ground)
++			if room[p] > 0.0 and absf(up) > room[p] and (up < 0.0 or on.is_empty() or up > on[p] + room[p]):
+ 				agree = false
+ 				no = "at its point %d, %d the kept ground gives %.1f, the wider tile %.1f, %.1f allowed; it was %.1f before the set, %.1f with its heaps" % [a - 1, b - 1, y, copied[p], room[p], was[p], was[p] + ((_half[2] as PackedFloat32Array)[p] if not (_half[2] as PackedFloat32Array).is_empty() else 0.0)]
+ 				break
+ 			if (a == 1 or a == CELLS + 1 or b == 1 or b == CELLS + 1) and not copies_loose:
+-				if absf(y - copied[p]) > _edge_step:
+-					_edge_step = absf(y - copied[p])
+-				y = copied[p]
++				_edge_step = maxf(_edge_step, absf(y - (copied[p] if outer.is_empty() else outer[p])))
++				y = copied[p] if outer.is_empty() else outer[p]
+ 			deep[p] = maxf(0.0, deep[p] + was[p] - y)
+ 			h[p] = y
+ 		b += 1
+@@ -3414,7 +3454,7 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 			break
+ 	floors = all
+ 	if agree and b < TEX:
+-		_half[6] = [b, h, deep, room]
++		_half[6] = [b, h, deep, room, outer]
+ 		return false
+ 	_half[6] = []
+ 	if not agree:
