@@ -1,0 +1,235 @@
+diff --git a/data/render/see-through.json b/data/render/see-through.json
+index 864ce2333d0d2b9fffa5253cb25015d1107507b5..2923868443ca9dd47b58346980eea58a2a1c6216 100644
+--- a/data/render/see-through.json
++++ b/data/render/see-through.json
+@@ -13,6 +13,8 @@
+   "_ownOpening": "Off on main; trial row own_opening, which needs see_through. On, while see-through acts: each player has an opening of their own, and it opens only a house that stands between the camera and them, or the target they have picked in a Pile-On, as the house is drawn (docs/rendering/own-opening.md). A house behind a fighter stays whole. Off: one opening for the fight, which also opens houses between neighbours.",
+   "treesWhole": false,
+   "_treesWhole": "Off on main; trial row trees_whole. On, whether see-through acts or not: when a hard throw turns the planet, a tree or a small plant that comes round to the fight stays whole until its foot gets there, and then it is gone. Off: each corner of it was asked by itself, so a wide crown went in part and the rest was stretched into a dark slab as tall as the picture (docs/rendering/pending/trees-whole).",
++  "slideBody": false,
++  "_slideBody": "Off on main; trial row slide_house, which needs own_opening. On: while Camera's picture is over for an enemy the player has finished along the ground (swing.json's slideHold), a house that hides that enemy opens too, until the picture is back (docs/rendering/pending/slide-house). One enemy, never the pack. Off: a house closed once the enemy was no longer the player's target, with the picture still on them.",
+   "lensClear": 300,
+   "_lensClear": "Units: a building whose front face is nearer the lens than this isn't drawn, in the way or not, so the lens never stands inside its walls (Camera's caution, 2026-12-19)."
+ }
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 1f9aa76a69f21c2edce06731a7da58cc287a0bbb..ae08a757617d7367c0058978ee565c45827b9182 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -360,6 +360,7 @@ func _ready() -> void:
+ 	RenderSeeThrough.run = RenderSeeThrough.data().get("runCalm", false) == true   # ... and run_calm
+ 	RenderSeeThrough.own = RenderSeeThrough.data().get("ownOpening", false) == true   # ... and own_opening
+ 	RenderSeeThrough.trees = RenderSeeThrough.data().get("treesWhole", false) == true   # ... and trees_whole
++	RenderSeeThrough.slide = RenderSeeThrough.data().get("slideBody", false) == true   # ... and slide_house
+ 	RenderSeeThrough.on = (RenderSeeThrough.data().get("enabled", false) == true or args.has("seethrough")) and not args.has("noseethrough")   # see-through (data/render/see-through.json enabled: the see_through trial row)
+ 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
+ 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
+@@ -1221,6 +1222,7 @@ func render_view(a: float) -> void:
+ 				panes[i].cutaway = PaneWorld.request(cw[i] if cw is Array and i < cw.size() else ({"only": i} if two else {}), cl[i] if cl is Array and i < cl.size() else null)
+ 				panes[i].apart = smoothstep(0.0, 1.0, float(split_frame.sep)) if two else 0.0
+ 				panes[i].own = i if two else -1
++				panes[i].follows = RenderSeeThrough.followed(split_rig, host.S) if RenderSeeThrough.slide and RenderSeeThrough.own and i == 0 and not two else -1
+ 				panes[i].focus_z = float(fzs[i]) if fzs != null and i < fzs.size() else 0.0
+ 				panes[i].vis_plane = split_frame.visible_half_plane(i) if split_frame.has_method("visible_half_plane") else {}   # Camera's: the split's culling
+ 				panes[i].near_lobbies = bool(split_rig.get("depth_dolly")) if split_rig != null else false   # Camera's depth follow: its rule for a near tower goes with it
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index 185e26baf858c828792df5047a3179636020e788..dabc43c5f716f66bac7c113247b377349e316612 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -51,6 +51,13 @@ var occlusion: int = OCCL_HOLE     # main sets it (a debug toggle)
+ ## request (false: no cut-away, for a shot that wants the wall whole), radius_px (the hole's radius; 0 or absent:
+ ## RenderLook's rule), only (a fighter slot: only his; absent or -1: both fighters').
+ var cutaway: Dictionary = {}
++var follows: int = -1   # the slot of one body more that no house may hide: the finished enemy the picture has gone over to (RenderSeeThrough.slide, followed); -1: nobody
++var _also: Dictionary = {}     # ... the houses that hide it (_look_also),
++var _also_near: Array = []     # ... those that can,
++var _also_of: int = -1         # ... whose they are,
++var _also_at: int = -1         # ... the tick of the last look, and how many there were
++var _also_turn: int = 0
++var also_us: int = 0           # ... and what the last one cost, us (for a check to read)
+ var focus_z: float = 0.0            # the depth of this pane's focus plane this frame (Camera's dolly: SplitFrame.focus_z, which main hands over when the frame carries it). 0: the fighter plane, as ever
+ var near_lobbies: bool = false       # Camera's depth follow is on (main sets it each frame): a tower near the lens in the middle of the view opens its lobby whether or not the fight is behind it (_open_floors)
+ var occluded: Array = []           # per fighter: a building stands between this pane's camera and him (for Camera)
+@@ -776,6 +783,38 @@ static func _watched(S: SimState, n: int) -> Array:
+ 	return out
+ 
+ 
++## see-through: the houses that hide the body the picture has gone over to (follows). Looked at by itself, so the players' own houses are asked for and opened as they'd be without it, and in four turns, one a tick: first which
++## houses can be in the way, then a third of those each. So a house opens up to four ticks later than for a player, and one that no longer hides the body is let go of as late.
++func _look_also(S: SimState, c: Vector3, eye: Vector3, cam_x: float, aim: int) -> Dictionary:
++	if follows != _also_of:
++		_also = {}
++		_also_near = []
++		_also_turn = 0
++		_also_at = -1
++		_also_of = follows
++	if follows < 0 or S.tick == _also_at:
++		return _also
++	var us: int = Time.get_ticks_usec()
++	_also_at = S.tick
++	var turn: int = _also_turn % 4
++	_also_turn += 1
++	var pts: Array = _body_points(S, follows, c)
++	if turn == 0:
++		_also_near = planet.in_way(S, _tiles, eye, cam_x, pts)
++		for bi in _also.keys():
++			if not _also_near.has(bi):
++				_also.erase(bi)
++	else:
++		for q in range(turn - 1, _also_near.size(), 3):
++			var bi: int = _also_near[q]
++			if bi != aim and planet.covers(S, _tiles, eye, cam_x, bi, pts, RenderLook.OWN_NEAR):   # (the house it's thrown at stays whole)
++				_also[bi] = true
++			else:
++				_also.erase(bi)
++	also_us = Time.get_ticks_usec() - us
++	return _also
++
++
+ ## Keep the fighters in view behind buildings, by this pane's method. Either way a building counts as in front of a
+ ## fighter when it stands between this pane's camera and his chest, and the building a launched fighter is aimed at
+ ## stays whole (its cut floors show him inside).
+@@ -919,6 +958,10 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
+ 						los_b[bi] = true
+ 						break
+ 		planet.occluders_bent(S, _tiles, eye, cam_x, push, RenderLook.STUB_MARGIN, Array(aim), los_b, false, near_b)
++		if (follows >= 0 or _also_of >= 0) and not them.has(follows):
++			var hides: Dictionary = _look_also(S, chest[follows] if follows >= 0 else Vector3.ZERO, eye, cam_x, aim[follows] if follows >= 0 else -1)
++			for bi in (hides if follows >= 0 and seen[follows] else {}):
++				los_b[bi] = true
+ 		for bi in los_b:
+ 			soft[bi] = 1.0
+ 	elif on and not deep and _tiles != null and RenderSeeThrough.acts(S):
+diff --git a/render/core/see_through.gd b/render/core/see_through.gd
+index 05a306e713abb1b249c826dbf7fd5f359a5eb48a..32733e6784d9a4beac70516706f43e8a2d8cfa22 100644
+--- a/render/core/see_through.gd
++++ b/render/core/see_through.gd
+@@ -13,6 +13,7 @@ static var run: bool = false   # the data's runCalm, which needs calmTown: with
+ static var on: bool = false   # the data's enabled; --seethrough, ?seethrough=1 on a local page; --noseethrough
+ static var own: bool = false   # the data's ownOpening: each player's hole opens only a building in front of them (RenderLook.OWN_NEAR)
+ static var trees: bool = false   # the data's treesWhole, whether see-through acts or not: a tree or a small plant the planet's turn brings to the near line goes whole, by its foot
++static var slide: bool = false   # the data's slideBody, which needs ownOpening: a house opens for the finished enemy Camera's picture has gone over to as well (followed)
+ static var _data: Dictionary = {}
+ 
+ 
+@@ -30,6 +31,20 @@ static func acts(S: SimState) -> bool:
+ 	return on or ("wallsOn" in S and bool(S.get("wallsOn")))
+ 
+ 
++## The slot of the finished enemy the slide camera's picture is over for (Camera's SplitRig._sld: from the tick it sets off until it's back), the last of them if there are two; -1 for nobody.
++## One whose slot has been given to a new enemy meanwhile doesn't count (the match takes its mark F_AT back on the tick the body is down, so from the stop on it's asked whether the slot's body still lies there). Read only.
++static func followed(rig, S: SimState) -> int:
++	var k: int = -1
++	for e in rig._sld:
++		if float(e.go) <= 0.0 or float(e.back) >= 1.0 or e.no:
++			continue
++		var f = S.fighters[int(e.k)]
++		var at: int = DirHorde._tg(f, DirFinish.F_AT)
++		if at == int(e.at) or (at == 0 and int(e.end) >= 0 and DirHorde._gone(f)):
++			k = int(e.k)
++	return k
++
++
+ ## Units: nearer the lens than this a building isn't drawn.
+ static func lens_clear() -> float:
+ 	return float(data().get("lensClear", 300.0))
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index bd0f91be360bd58c8b5f0ed58e22a571cd9bd6ca..95da6523166856593c8c1ae97b5cf7a1665e6a35 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -320098,6 +320098,54 @@
+         "pointer": "/enabled"
+       }
+     },
++    {
++      "id": "render-see-through-slide-body-required",
++      "schema": "render-see-through.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/slideBody"
++          ],
++          "file": "data/render/see-through.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-see-through-slide-body-number",
++      "schema": "render-see-through.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/slideBody": 1
++          },
++          "file": "data/render/see-through.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/slideBody"
++      }
++    },
++    {
++      "id": "render-see-through-slide-body-word",
++      "schema": "render-see-through.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/slideBody": "on"
++          },
++          "file": "data/render/see-through.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/slideBody"
++      }
++    },
+     {
+       "id": "render-crater-bands-tones-required",
+       "schema": "render-crater-bands.schema.json",
+diff --git a/tools/schemas/render-see-through.schema.json b/tools/schemas/render-see-through.schema.json
+index 3a8a8237e8ca8ec80e3c5dc1049a1d12f53ac7eb..fa1c8042bfcd1c0f1f5e56bf2f7687db14f57f1e 100644
+--- a/tools/schemas/render-see-through.schema.json
++++ b/tools/schemas/render-see-through.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "enabled", "nearHouses", "calmTown", "runCalm", "ownOpening", "treesWhole", "lensClear"],
++  "required": ["schema", "enabled", "nearHouses", "calmTown", "runCalm", "ownOpening", "treesWhole", "slideBody", "lensClear"],
+   "properties": {
+     "schema": { "const": "render.see-through/1" },
+     "enabled": { "type": "boolean" },
+@@ -15,6 +15,7 @@
+     "runCalm": { "type": "boolean" },
+     "ownOpening": { "type": "boolean" },
+     "treesWhole": { "type": "boolean" },
++    "slideBody": { "type": "boolean" },
+     "lensClear": { "type": "number", "minimum": 0 }
+   }
+ }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index e6cb5011c3e050e78f0a87431bf177aa2cf3d1ce..aa7009b1c3ab8e1e3922d0bad245f5411380a71b 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -411,6 +411,16 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "slide_house",
++      "what": "When the picture goes over to an enemy you've finished and a house hides them, the house turns see-through until the picture is back with you.",
++      "owner": "Rendering (docs/rendering/pending/slide-house)",
++      "needs": ["own_opening"],
++      "file": "data/render/see-through.json",
++      "path": ["slideBody"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "trees_whole",
+       "what": "When a hard throw turns the planet, a tall tree that comes round beside you stays a whole tree until it has gone by. Until now half of it went first and the rest was stretched into a dark green slab as tall as the screen.",
