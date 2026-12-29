@@ -1,0 +1,56 @@
+diff --git a/render/camera/tests/launch_room_top_check.gd b/render/camera/tests/launch_room_top_check.gd
+index 84667c1..5c0787f 100644
+--- a/render/camera/tests/launch_room_top_check.gd
++++ b/render/camera/tests/launch_room_top_check.gd
+@@ -24,6 +24,8 @@ const UNDER := 10.0        # a standing body under 48 px: at most this many poin
+ const TRIPS := 1.05        # the picture goes out at most this many times as often
+ const KINDS: Array = ["X or Y", "B", "level 2", "level 3"]
+ const RISES: Array = [[5.0, 8.6, 12.0], [3.2, 5.4, 7.5]]   # body heights they rise at least: straight up, up and away (between Combat's figures: docs/combat/pending/launch-reach)
++var sd_now: int = 0       # print only: the fight being played
++var shut: Array = [[-1, 0, 0, 0], [-1, 0, 0, 0], [-1, 0, 0, 0]]   # print only, a camera: the tick its picture last came back in, its trips out, how many began within 60 ticks of that, within 120
+ var sends: Array = []      # [way, kind, for each camera [whole to the top and 10, whole to the end]]
+ var game := true
+ const SHORT_MOST := 8.0     # the bars: launches seen for under half a second, of a hundred ...
+@@ -117,6 +119,8 @@ func _init() -> void:
+ 	var under: Array = [100.0 * a.tiny / n, 100.0 * arms[1].tiny / maxf(arms[1].ticks, 1.0)]
+ 	ok(under[0] <= under[1] + UNDER, "a standing body is under 48 px on %.1f of a hundred ticks (at most %.0f points over today's %.1f)" % [under[0], UNDER, under[1]])
+ 	_same(2, "two players")
++	for i in range(3):
++		print("TRIPS %s: %d out; began within 60 ticks of the picture's coming back: %d, within 120: %d" % [ARMS[i][0], shut[i][1], shut[i][2], shut[i][3]])
+ 	print("launch_room_top_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
+ 	quit(1 if failed > 0 else 0)
+ 
+@@ -191,6 +195,9 @@ func _setup(sd: int, two: bool) -> SimState:
+ 
+ func _fight(sd: int) -> void:
+ 	var S: SimState = _setup(sd, false)
++	sd_now = sd
++	for q in shut:
++		q[0] = -1
+ 	print("FIGHT seed %d planet %s round %.0f, the player starts at %.0f on ground %.0f" % [sd, str(S.frame.seed) if S.frame != null else "none", SimConst.W, S.fighters[0].x, WorldTerrain.groundY(S, S.fighters[0].x)])
+ 	juggles = juggles or S.jugOn
+ 	var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0}
+@@ -281,7 +288,15 @@ func _fight(sd: int) -> void:
+ 			a.tall += tall
+ 			a.small += int(tall < 60.0)
+ 			a.tiny += int(tall < 48.0)
++			var was: Array = [a.out[1], a.out[2]]
+ 			_out(a.out, tall)
++			if a.out[2] > was[1]:
++				shut[i][1] += 1
++				if shut[i][0] >= 0:
++					shut[i][2] += int(S.tick - shut[i][0] < 60)
++					shut[i][3] += int(S.tick - shut[i][0] < 120)
++			elif was[0] and not a.out[1]:
++				shut[i][0] = S.tick
+ 			var feet: float = DrawnPlace.at(fr, 0, P.x, P.y, P.z, 0.0).y
+ 			var head: float = DrawnPlace.at(fr, 0, P.x, P.y, P.z, CamParams.BODY_H).y
+ 			a.cut += int(feet > VH or head < 0.0)
+@@ -305,6 +320,7 @@ func _landed(r: SplitRig, fly: Dictionary, k: int) -> void:
+ 	if not fly.has(k):
+ 		return
+ 	sends.append([fly[k][1], fly[k][2], fly[k][4]])
++	print("SEND seed %d, body %d, left on tick %d, %s, %s; whole to the top and 10 (tick %d): %s with it, %s at 32 ticks" % [sd_now, k, fly[k][0], ["straight up", "up and away"][fly[k][1]], KINDS[fly[k][2]], fly[k][3], str(fly[k][4][0][0]), str(fly[k][4][1][0])])
+ 	fly.erase(k)
+ 
+ 
