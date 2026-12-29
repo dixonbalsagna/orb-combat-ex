@@ -1,0 +1,159 @@
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+index ef58b4a..4816b3d 100644
+--- a/qa/still-ground.gd
++++ b/qa/still-ground.gd
+@@ -40,6 +40,9 @@ extends Node
+ 
+ const HIGH: float = 1200.0
+ const WIDE: float = 1920.0
++var _refused: bool = false   # a named place could not be had
++var _setup_arena: Dictionary = {}   # turnstart: the arena the match was asked for
++var _moved: Dictionary = {}   # turnstart: place -> [px from where it was first seen, screen x, px moved frame by frame]
+ const TURN_AT: int = 10   # the frame a turn case asks for its turn
+ const BODY: float = 75.0   # a body's height
+ const COVERS: Array = ["sank, and would cover neither fighter where they stand had it stayed", "sank, and would cover a fighter's feet", "sank, and would cover a fighter to the waist", "sank, and would cover a whole fighter"]
+@@ -466,6 +469,8 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 				var h0: float = p[P_H]
+ 				var hn0: float = p[P_HN]
+ 				var step: float = at.distance_to(_px(_world(d, h0, R)))
++				if name == "turnstart":
++					_moved[key] = [at.distance_to(_px(_world(d, float(seen_h.get(key, h0)), R))), at.x, float(_moved.get(key, [0.0, 0.0, 0.0])[2]) + step]
+ 				var curve: float = _px(_world(d, h0, R)).distance_to(_px(_world(d, h0, p[P_R])))
+ 				var press: float = _px(_world(d, hn0 + (h - hn), R)).distance_to(_px(_world(d, h0, R)))
+ 				var ground: float = _px(_world(d, hn, R)).distance_to(_px(_world(d, hn0, R)))
+@@ -989,6 +994,29 @@ func _hill_turn() -> Array:
+ 
+ ## A turn counts only from settled ground: everything in first, nothing in hand or waiting, no tile from a wider size.
+ ## Then the fill goes back to the run's own, so what the turn itself brings in late is counted.
++## [land stands over the new line's ground, px a unit at the line for 1920x1200], before a turn of deg about x: the land as _hill_turn reads it.
++func _line_read(x: float, deg: float) -> Array:
++	var fr = tg._shown_frame(S)
++	var R: float = float(fd.R)
++	var f: Array = fd.frame_at(x, fr)
++	var m: Vector3 = f[0]
++	var h: Vector3 = f[1]
++	var t: Vector3 = h * cos(deg_to_rad(deg)) + h.cross(m) * sin(deg_to_rad(deg))
++	var over: float = 0.0
++	for q in range(-4, 5):
++		var a: float = 128.0 * q / R
++		var p: Vector3 = (m * cos(a) + t * sin(a)).normalized()
++		var side: Vector3 = (t * cos(a) - m * sin(a)).cross(p).normalized()
++		var base: float = _land(p)
++		for z in [300.0, 700.0, 1100.0]:
++			over = maxf(over, _land((p * cos(z / R) + side * sin(z / R)).normalized()) - base)
++	var d0: Vector3 = fd.dir_at(x, 0.0, fr)
++	var h0: float = _land(d0)
++	var Re: float = float(tg._reff)
++	var px: float = _px(_world(d0, h0, Re)).distance_to(_px(_world(fd.dir_at(SimWrap.wrap(x + 100.0), 0.0, fr), h0, Re))) / 100.0
++	return [over, px]
++
++
+ func _settle_turn(name: String) -> bool:
+ 	_every_tile(true)
+ 	await _settle(360, 1800)
+@@ -1230,6 +1258,44 @@ func _case(name: String) -> void:
+ 			else:
+ 				_out("SG   turn: pressed land in a turn: %d frames over, worst %.2fpx, %d points over 2px in all" % [res.press[0], res.press[1], res.press[2]])
+ 				_say(name, res)
++		"turnstart":
++			_moved.clear()
++			var tx: float = float(opts.get("sg-x", "153150"))
++			_place(tx, 600.0, 200.0)
++			if not await _settle_turn(name):
++				return
++			var deg: float = float(opts.get("sg-turn", "45"))
++			var line: Array = _line_read(tx, deg)
++			var asked: Array = [false]
++			var ended: Array = [-1]
++			var res: Dictionary = await _count(name, 480, func(k):
++				_idle()
++				if k == TURN_AT:
++					asked[0] = SimSwing.ask(S, {"deg": deg, "cause": "launch", "pivotX": tx})
++					var cam: Camera3D = pane.cam_rig
++					_out("SG LINE planet %s size %s generation %d arena %s x %.0f degrees %+.0f zoom: lens at %.0f,%.0f,%.0f fov %.1f, %.4f px a unit at the line (1920x1200); land %.0f; ramp: %s" % [str(planet), size, S.planetGen, JSON.stringify(_setup_arena), tx, deg, cam.global_position.x, cam.global_position.y, cam.global_position.z, cam.fov, float(line[1]), float(line[0]), _arm()])
++				elif k > TURN_AT and int(ended[0]) < 0 and not S.swing.active:
++					ended[0] = k)
++			if not asked[0] or int(ended[0]) < 0 or int(ended[0]) > 300:
++				_out("SG REFUSED turnstart: turn taken %s, ended at frame %d of 480 (3 s after it must be inside the count)" % [str(asked[0]), int(ended[0])])
++				return
++			var xs: Array = []
++			var net: float = 0.0
++			var path: float = 0.0
++			for key in _moved:
++				net = maxf(net, float(_moved[key][0]))
++				path = maxf(path, float(_moved[key][2]))
++				if float(_moved[key][0]) > 2.0:
++					xs.append(float(_moved[key][1]))
++			xs.sort()
++			var wide: float = 0.0
++			var first: float = 0.0
++			for q in range(xs.size()):
++				if q == 0 or float(xs[q]) - float(xs[q - 1]) > 40.0:
++					first = float(xs[q])
++				wide = maxf(wide, float(xs[q]) - first)
++			_out("SG TURNSTART %+.0f degrees, ended at frame %d: (a) biggest move in one frame %.2f px; (b) most a place moved in all %.2f px (frame by frame %.2f), places over 2 px %d of %d, widest patch across the screen %.0f px (parted by gaps over 40 px)" % [deg, int(ended[0]), float(res.worst_all), net, path, xs.size(), _moved.size(), wide])
++			_say(name, res)
+ 		"turnhill":
+ 			# one turn whose NEW line has a mountain between it and the lens (the Stand-in's question, 12-28: a turn
+ 			# over gentle land says nothing about a mountain). The spot is searched for, not met.
+@@ -1299,8 +1365,33 @@ func _say(name: String, res: Dictionary) -> void:
+ 	_out("SG %s %s%s" % ["REFUSED" if clean and why != "" else ("PASS" if clean else "FAIL"), name, "" if why == "" else ": " + why])
+ 
+ 
++## A named place that can't be had: nothing is played and the run ends red.
++func _refuse(why: String) -> void:
++	_out("SG REFUSED: " + why + "; nothing is played")
++	_refused = true
++
++
+ func _setup() -> Dictionary:
+-	return {"planet": planet, "planetSize": size, "intro": "skip", "horde": false}
++	var su: Dictionary = {"planet": planet, "planetSize": size, "intro": "skip", "horde": false}
++	if opts.has("sg-arena"):   # --sg-arena=<the arena as printed, JSON with no spaces>: the line given outright
++		var a = JSON.parse_string(String(opts["sg-arena"]))
++		if a is Dictionary and a.has("cols") and a.has("c") and a.has("t"):
++			su["arena"] = {"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]}
++		else:
++			_refuse("--sg-arena could not be read: " + String(opts["sg-arena"]))
++	elif opts.has("sg-start"):   # --sg-start=<kind>,<number from 1>: a start the job finds on this planet, by name
++		var at: PackedStringArray = String(opts["sg-start"]).split(",")
++		var J = WorldStarts.job(su.merged({"planetGen": 3, "touch": 3}))
++		while J != null and not J.step(1000000):
++			pass
++		var list: Array = J.found.get(at[0], []) if J != null else []
++		var i: int = int(at[1]) - 1
++		if i < 0 or i >= list.size():
++			_refuse("no start %s on planet %s (found %d of that kind)" % [String(opts["sg-start"]), str(planet), list.size()])
++		else:   # (from the baked file an entry carries its arena; from a search, t and phi, and the job's own answer makes it so)
++			su["arena"] = list[i].arena if list[i].has("arena") else WorldRingPick.arenaOf(WorldRingPick.throughSpec(list[i].t, J._cols, list[i].phi))
++	_setup_arena = su.get("arena", {})
++	return su
+ 
+ 
+ func _bind() -> void:
+@@ -1412,7 +1503,11 @@ func _run() -> void:
+ 		_main.ui_hud.hide_howto()
+ 	if _main.ui_hud.is_start_menu_open():
+ 		_main.ui_hud.hide_photo_notice(false)
+-	_main.lan_start(int(opts.get("sg-seed", "4")), {"p1": false, "p2": false}, _setup(), 0)   # one view, the match's own camera; opens no network
++	var su0: Dictionary = _setup()
++	if _refused:
++		get_tree().quit(3)
++		return
++	_main.lan_start(int(opts.get("sg-seed", "4")), {"p1": false, "p2": false}, su0, 0)   # one view, the match's own camera; opens no network
+ 	while _main.host.loading() or not _main._build_queue.is_empty():
+ 		await get_tree().process_frame
+ 	_bind()
+diff --git a/qa/still-ground.sh b/qa/still-ground.sh
+index 906aff9..90eaa84 100644
+--- a/qa/still-ground.sh
++++ b/qa/still-ground.sh
+@@ -66,7 +66,7 @@ printf '[autoload]\nQProbe="*%s"\n' "$(win "$W/probe/still-ground.gd")" > "$CFG"
+ rc=0
+ cases=("$@"); [ ${#cases[@]} -gt 0 ] || cases=(still late press slide slidefast planted dash turn turnhill match)
+ for c in "${cases[@]}"; do
+-  for one in ${c//,/ }; do case $one in still|planted|late|press|slide|slidefast|dash|turn|turnhill|match|common) ;; *) die "no case $one" ;; esac; done
++  for one in ${c//,/ }; do case $one in still|planted|late|press|slide|slidefast|dash|turn|turnhill|turnstart|match|common) ;; *) die "no case $one" ;; esac; done
+   run="sg-$PLANET-$SIZE-${c//,/+}"
+   data="$W/data/$run-$(date +%H%M%S)"
+   [ -e "$data" ] && die "$data exists: every run starts on a fresh data folder"
