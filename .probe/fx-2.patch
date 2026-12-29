@@ -1,0 +1,493 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 30e7764d31310f94262bb8a5bdb22e9be93a0c20..930d4116a7a845ab51e452c03c2fb8b004a77b58 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1957,6 +1957,17 @@ jobs:
+       - name: "What the sky shader is handed (sky_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/sky_check.gd'
++      - name: "The band of air from high up begins at the globe's edge, and low down the sky is handed what it was (air_above_check)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/air_above_check.gd'
++      - name: "... negative control (the edge by the lens's height alone, as before: row 2 must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/air-above.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/air_above_check.gd -- --asbefore > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 2\.' "$out"
+       - name: "Lane colours, colour-blind presets and safe-area insets (lane_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lane_check.gd'
+diff --git a/data/render/sight-line.json b/data/render/sight-line.json
+index 911b660c897af5ae9cc6cb843ed1571ed3e54169..1124298414cde111b300bda46d361fea3cfff45d 100644
+--- a/data/render/sight-line.json
++++ b/data/render/sight-line.json
+@@ -3,6 +3,12 @@
+   "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline. endsOnWater (docs/rendering/pending/line-water): over a lake or a river the line ends on the water's top, as it does over the sea; off, it ends on the bed, and the water and the near bank in front of the fighters are drawn lower than they are, by up to the lake's depth. Page words: linewater, nolinewater.",
+   "swingLine": false,
+   "endsOnWater": false,
++  "air": {
++    "_about": "Off. On: from high up the sky begins where the globe ends, so the thin band of air shows over the land's edge, and the rows of houses lose their haze as the sky behind them goes black (render/core/tile_ground.gd air_edge; docs/rendering/from-high-up.md). from, to: the lens's height in body heights; under the first nothing changes, from the second on the edge is the globe's own. Page words: airabove, noairabove.",
++    "on": false,
++    "from": 60,
++    "to": 120
++  },
+   "ramp": {
+     "_about": "Off. On: near ground is held down by where it lies, not by where the camera stands this frame (render/core/near_ramp.gd; docs/rendering/near-ramp.md), so it keeps its shape while the camera moves. Only with Camera's lensFloor (data/camera/swing.json) on. slope: how steeply the ramp climbs from the fight's line toward the camera, a share of the way; the lens has to look down on the line more steeply than this wherever land stands to it. top: how high over the line's lowest ground land may stand at most, units (67.5 is 0.9 of a body; 0: no such limit), out to reach; reach: how far in front of the line it runs like that, units; beyond: how much more steeply it climbs past that. side: how far to either side the line's lowest ground counts, a share of the way in front. liftOut, liftMost: ground a hit raised on the line lets the ground in front stand up as well, out to liftOut times that height, liftMost units at most. opens: how much of a dig on the line opens the ground in front of it, 0 to 1. 0: nothing, a hit moves only the ground it dug or lifted itself (docs/design/ground-that-breaks.md 3.4); 1: all of it, down to the floor; from 0 up dig and digBack count. dig: from the bottom of a dug place the opened ground climbs at this slope, so the view reaches its floor; it may be steeper than slope, and the steeper it is the less untouched land goes down; digBack: how fast it closes again further out. letGo: after a turn of the planet, land the line left held stays held but where it's nearer the new line than this slope. Page words: nearramp, nonearramp.",
+     "on": false,
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 1f9aa76a69f21c2edce06731a7da58cc287a0bbb..2bd119032bc39ad14532f6bb46c17406dfc47909 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -337,6 +337,9 @@ func _ready() -> void:
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
+ 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
++	var air: Dictionary = RenderTileGround.sight_data().get("air", {})
++	RenderTileGround.air_above = (air.get("on", false) == true or args.has("airabove")) and not args.has("noairabove")   # the band of air from high up (data/render/sight-line.json air)
++	RenderTileGround.air_span = Vector2(float(air.get("from", 60.0)), float(air.get("to", 120.0))) * 75.0
+ 	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
+ 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
+ 	if host != null:
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index 185e26baf858c828792df5047a3179636020e788..74a9d36b1581d29c3b65f64ecf0ad592baa7f39e 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -370,6 +370,9 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
+ 	if _tiles != null and _tiles.field != planet.tile_field:
+ 		_tiles.drop()
+ 		_tiles = null
++		_sky_mat.set_shader_parameter("sky_lean", Vector2(0.0, 1.0))   # (air_above is the globe's: RenderTileGround.air_edge)
++		mats.set_sky("sky_lean", Vector2(0.0, 1.0))
++		mats.set_sky("air_thin", 0.0)
+ 	if RenderTileGround.on and planet.tile_field != null:
+ 		if _tiles == null:
+ 			_tiles = RenderTileGround.new(self, planet.tile_field)
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 83a7730c894e4cdb212bc57272a51d27753b4297..1a6da8b611a434f32a4594fb82d2984b7efbb9b7 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -487,16 +487,34 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 			rm.set_shader_parameter("plane_tex", _prof_tex)
+ 	_cull_chunks(cam_x, cam_h, reff)
+ 	# The sky's horizon is the globe's, from the camera's height over the ground below it.
+-	var hz: float = -tan(acos(reff / (reff + cam_h)))
++	var edge_at: Array = air_edge(Vector3(0.0, cam_h, cam_d), reff)
+ 	if pane._sky_mat != null:
+-		pane._sky_mat.set_shader_parameter("horizon", hz)
+-	pane.mats.set_sky("horizon", hz)
++		pane._sky_mat.set_shader_parameter("horizon", edge_at[1])
++		pane._sky_mat.set_shader_parameter("sky_lean", edge_at[0])
++	pane.mats.set_sky("horizon", edge_at[1])
++	pane.mats.set_sky("sky_lean", edge_at[0])
++	pane.mats.set_sky("air_thin", 1.0 if air_above else 0.0)
+ 	if pane.planet.source == null:
+ 		field.bodies = host.bodies_drawn(a)
+ 		field.keep_off(cam_x, RenderLook.TILE_OFF_COLS / 2 if S.swing != null and S.swing.active else RenderLook.TILE_OFF_COLS)
+ 	RenderFrameParts.lap("- the rest of the ground", lap)
+ 
+ 
++static var air_above: bool = false                  # data/render/sight-line.json air.on; --airabove
++static var air_span := Vector2(4500.0, 9000.0)      # ... air.from and air.to, in units: under the first nothing changes, from the second on the edge is the globe's own
++
++## Where the sky begins from `lens` over a globe of radius reff, its top at 0, 0, 0: [how far "up" leans toward the lens, as sine and cosine; the tan of the edge's elevation from there]. Straight up and the lens's height
++## alone, as ever, put the edge too low, since the lens stands before the globe's top and not over it: from 305 body heights by 38 to 96 pixels, and the thin band of air was behind the land (docs/rendering/from-high-up.md).
++static func air_edge(lens: Vector3, reff: float) -> Array:
++	var hz: float = -tan(acos(reff / (reff + lens.y)))
++	var part: float = smoothstep(air_span.x, air_span.y, lens.y) if air_above else 0.0
++	if part <= 0.0:
++		return [Vector2(0.0, 1.0), hz]
++	var lean: float = part * atan2(lens.z, reff + lens.y)
++	var down: float = lerpf(acos(reff / (reff + lens.y)), acos(reff / Vector2(reff + lens.y, lens.z).length()), part)
++	return [Vector2(sin(lean), cos(lean)), -tan(down)]
++
++
+ ## The fill's slice: its least, and a share of the room this machine has under the frame's target, by the frame time smoothed over a few frames.
+ func _fill_slice() -> int:
+ 	var now: int = Time.get_ticks_usec()
+diff --git a/render/shaders/building.gdshader b/render/shaders/building.gdshader
+index 16d3cbccfa9770b8f6f8cb97387ffdb90bf3fb64..b4fe2a31e95d7daa345a78c530f18e17e16fdab8 100644
+--- a/render/shaders/building.gdshader
++++ b/render/shaders/building.gdshader
+@@ -1072,9 +1072,10 @@ void fragment() {
+ 	if (v_look.z > 0.001) {
+ 		// The rows' haze: the air's colour toward the horizon in this direction, more of it the farther back the row.
+ 		vec3 far_c = sky_color(min(elevation(v_view), horizon + 0.3 * sky_tan));
+-		col = mix(col, far_c, v_look.z);
+-		calm_w = mix(calm_w, far_c, v_look.z);
+-		gplain = mix(gplain, far_c, v_look.z);
++		float row_h = v_look.z * (1.0 - air_thin * space);   // (above the air there's none: that sky is black, and took half of every far wall with it)
++		col = mix(col, far_c, row_h);
++		calm_w = mix(calm_w, far_c, row_h);
++		gplain = mix(gplain, far_c, row_h);
+ 	}
+ 	float gh_all = gh_on && !gh_line ? gh_k : 0.0;
+ 	if (calm_k > 0.0) {
+diff --git a/render/shaders/skycol.gdshaderinc b/render/shaders/skycol.gdshaderinc
+index 84c665b8feb5124d37fcb444693ed5adb66e5783..7f771031a0ae047bc5f909ea74a5d4dba43ee946 100644
+--- a/render/shaders/skycol.gdshaderinc
++++ b/render/shaders/skycol.gdshaderinc
+@@ -9,6 +9,8 @@ uniform vec4 sky_horizon : source_color;
+ uniform vec4 space_col : source_color = vec4(0.01, 0.012, 0.035, 1.0);
+ uniform float space = 0.0;
+ uniform float horizon = 0.0;       // tan of the horizon's elevation seen from the camera (below eye level: negative)
++uniform vec2 sky_lean = vec2(0.0, 1.0);   // sine and cosine of how far "up" leans toward the lens (RenderTileGround.air_edge): straight up unless air_above is on and the view is high
++uniform float air_thin = 0.0;      // 1: the rows of houses lose their haze with `space` (air_above)
+ uniform float sky_tan = 0.268;     // tan(fov / 2): half a screen height in tan units
+ uniform float sky_lower_at = 0.12;
+ uniform float sky_upper_at = 0.55;
+@@ -57,9 +59,11 @@ float calm_near(float l, float t, float room) {
+ 	return l - d + d / (1.0 + d / room);
+ }
+ 
+-// The tan of the elevation of a direction from the camera, in world axes.
++// The tan of the elevation of a direction from the camera, in world axes; "up" is where the planet's middle is straight below the lens, when sky_lean says so. With no lean it's v.y and v.xz to the bit.
+ float elevation(vec3 v) {
+-	return v.y / max(0.0001, length(v.xz));
++	float up = v.y * sky_lean.y + v.z * sky_lean.x;
++	float off = v.z * sky_lean.y - v.y * sky_lean.x;
++	return up / max(0.0001, length(vec2(v.x, off)));
+ }
+ 
+ // Aerial haze for the ground and the water seen along `view` (from the camera, world axes), `depth` behind the fighter
+diff --git a/render/tools/air_above_check.gd b/render/tools/air_above_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..d273978b820e1c42ef0cf8c533b2b64c3a08447c
+--- /dev/null
++++ b/render/tools/air_above_check.gd
+@@ -0,0 +1,198 @@
++extends SceneTree
++## The band of air round the planet from high up (RenderTileGround.air_edge, RenderTileGround.air_above; docs/rendering/from-high-up.md). By numbers, headless:
++##   1. low: under air.from (60 body heights) what the sky is handed is today's to the last bit, with the switch on and off, and neither the lean nor the houses' haze has begun;
++##   2. the edge: from air.to on the sky begins where the globe ends, straight ahead and to both sides, within half a pixel of a picture 1,200 high;
++##   3. between: from air.from to air.to and on up, no climb of a tenth of a body height moves the line by more than a pixel and a half;
++##   4. the shader's own sums are the ones used here: skycol.gdshaderinc has them, line for line.
++## In a window (a runner's own screen will do; headless prints that it was left out), the game's picture on big planet 7:
++##   5. nothing moves by itself: the same moment twice with the switch off is the same picture, to the bit;
++##   6. at 20 body heights the picture with the switch on is the one with it off, to the bit;
++##   7. at 200 and 305 it isn't: at least SEEN pixels are other.
++##   godot --headless --path . --script res://render/tools/air_above_check.gd [-- --asbefore]
++## --asbefore: the switch does nothing, as before: row 2 must fail (and 7 in a window). The last line is "AIR ABOVE: N check(s) failed".
++
++const BH: float = 75.0
++const PX: float = 2239.0          # so many units off, a unit is one pixel at 1200 high
++const SEEN: int = 1000
++const LENSES: Array = [1200.0, 2000.0, 3000.0]   # units the lens stands before the line
++const SIZES: Array = [24446.2, 48892.4]          # medium and big
++
++var fails: int = 0
++var main: Node
++var vpn: SubViewport
++
++
++func _initialize() -> void:
++	UiHud.notice_auto = false   # on a screen the notice would hold the match, and the camera with it (29 December 2026: three pictures of nothing)
++	vpn = SubViewport.new()
++	vpn.size = Vector2i(960, 540)
++	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _switch(on: bool) -> void:
++	RenderTileGround.air_above = on and not "--asbefore" in OS.get_cmdline_user_args()
++
++
++## skycol.gdshaderinc's elevation(v).
++func _elevation(v: Vector3, lean: Vector2) -> float:
++	var up: float = v.y * lean.y + v.z * lean.x
++	return up / maxf(0.0001, Vector2(v.x, v.z * lean.y - v.y * lean.x).length())
++
++
++## The way from the lens to the globe's edge, `side` round from straight ahead, by nothing but the globe: the ray that only just touches it.
++func _rim(lens: Vector3, r: float, side: float) -> Vector3:
++	var mid := Vector3(0.0, -r, 0.0) - lens
++	var down: Vector3 = mid.normalized()
++	var ahead: Vector3 = (Vector3(0.0, 0.0, -1.0) - down * down.dot(Vector3(0.0, 0.0, -1.0))).normalized()
++	var out: Vector3 = ahead.rotated(down, side)
++	var half: float = asin(r / mid.length())
++	return down * cos(half) + out * sin(half)
++
++
++func _low() -> void:
++	var other: int = 0
++	var asked: int = 0
++	for r in SIZES:
++		for z in LENSES:
++			for h in [1.0, 5.0, 20.0, 40.0, 59.0]:
++				if h * BH > RenderTileGround.air_span.x:
++					continue
++				var at := Vector3(0.0, h * BH, z)
++				_switch(false)
++				var was: Array = RenderTileGround.air_edge(at, r)
++				_switch(true)
++				var now: Array = RenderTileGround.air_edge(at, r)
++				asked += 1
++				if was[0] != now[0] or was[1] != now[1] or now[0] != Vector2(0.0, 1.0) or now[1] != -tan(acos(r / (r + at.y))):
++					other += 1
++	_ok(asked == 30 and other == 0 and RenderLook.HIGH_FROM >= RenderTileGround.air_span.x, "1. low: at %d of %d lenses up to 59 body heights the sky is handed anything other than today (0 of 30); the houses' haze begins to go at %.0f body heights (%.0f or over)" % [other, asked, RenderLook.HIGH_FROM / BH, RenderTileGround.air_span.x / BH])
++
++
++func _edge() -> void:
++	_switch(true)
++	var worst: float = 0.0
++	var where: String = ""
++	for r in SIZES:
++		for z in LENSES:
++			for h in [120.0, 194.0, 305.0]:
++				var at := Vector3(0.0, h * BH, z)
++				var got: Array = RenderTileGround.air_edge(at, r)
++				for side in [-0.5, -0.25, 0.0, 0.25, 0.5]:
++					var px: float = absf(atan(_elevation(_rim(at, r, side), got[0])) - atan(got[1])) * PX
++					if px > worst:
++						worst = px
++						where = "%.0f body heights up, %.0f before the line, R %.0f, %.2f to the side" % [h, z, r, side]
++	_ok(worst <= 0.5, "2. the edge: the sky begins %.2f pixels off the globe's edge at worst (0.5)%s" % [worst, "" if where == "" else ": " + where])
++
++
++func _between() -> void:
++	_switch(true)
++	var worst: float = 0.0
++	var where: float = 0.0
++	for r in SIZES:
++		for z in LENSES:
++			var last: float = NAN
++			for n in range(500, 3200):
++				var at := Vector3(0.0, float(n) * 0.1 * BH, z)
++				var got: Array = RenderTileGround.air_edge(at, r)
++				var line: float = (atan(got[1]) - atan2((got[0] as Vector2).x, (got[0] as Vector2).y)) * PX   # straight ahead, from level
++				if not is_nan(last) and absf(line - last) > worst:
++					worst = absf(line - last)
++					where = float(n) * 0.1
++				last = line
++	_ok(worst > 0.0 and worst <= 1.5, "3. between: a tenth of a body height moves the line by %.2f pixels at most (1.5), at %.1f body heights" % [worst, where])
++
++
++func _text() -> void:
++	var sky: String = FileAccess.get_file_as_string("res://render/shaders/skycol.gdshaderinc")
++	var house: String = FileAccess.get_file_as_string("res://render/shaders/building.gdshader")
++	var gone: Array = []
++	for e in ["uniform vec2 sky_lean = vec2(0.0, 1.0);", "uniform float air_thin = 0.0;", "float up = v.y * sky_lean.y + v.z * sky_lean.x;", "float off = v.z * sky_lean.y - v.y * sky_lean.x;", "return up / max(0.0001, length(vec2(v.x, off)));"]:
++		if not sky.contains(e):
++			gone.append(e)
++	if not house.contains("v_look.z * (1.0 - air_thin * space)"):
++		gone.append("the houses' haze")
++	_ok(gone.is_empty(), "4. the shaders have the sums used here%s" % ("" if gone.is_empty() else "; not found: %s" % str(gone)))
++
++
++## The same moment drawn with the switch on or off: no tick between.
++func _picture(on: bool) -> PackedByteArray:
++	_switch(on)
++	main.pane._tiles.apply(main.host, main.pane.view_cam_x, Vector2(vpn.size))
++	await process_frame
++	await RenderingServer.frame_post_draw
++	return vpn.get_texture().get_image().get_data()
++
++
++func _other(a: PackedByteArray, b: PackedByteArray, bytes: int) -> int:
++	if a.size() != b.size() or a.is_empty():
++		return -1
++	var n: int = 0
++	for p in range(0, a.size(), bytes):
++		for c in range(bytes):
++			if a[p + c] != b[p + c]:
++				n += 1
++				break
++	return n
++
++
++func _pictures() -> void:
++	RenderTileField.steady_fill = true
++	main.started = true
++	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": 7, "planetGen": 3, "planetSize": "big", "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	var S: SimState = main.host.S
++	var x0: float = float(S.fighters[0].x)
++	_switch(false)
++	for h in [20.0, 200.0, 305.0]:
++		for t in range(360):
++			for i in range(2):
++				var f = S.fighters[i]
++				f.x = SimWrap.wrap(x0 - 90.0 + 180.0 * i)
++				f.y = h * BH
++				f.vx = 0.0
++				f.vy = 0.0
++			main.host.film_in = [SimIntent.new(), SimIntent.new()]
++			main.frame(1.0 / 60.0)
++		var a: PackedByteArray = await _picture(false)
++		var b: PackedByteArray = await _picture(false)
++		var c: PackedByteArray = await _picture(true)
++		_switch(false)
++		var bytes: int = maxi(a.size() / (vpn.size.x * vpn.size.y), 1)
++		var still: int = _other(a, b, bytes)
++		var now: int = _other(a, c, bytes)
++		var lit: Dictionary = {}
++		for p in range(0, a.size(), bytes * 97):
++			lit[a.decode_u8(p) << 16 | a.decode_u8(p + 1) << 8 | a.decode_u8(p + 2)] = true
++		var up: float = main.pane.cam_rig.position.y / BH
++		_ok(still == 0 and lit.size() > 20 and up > 0.5 * h and not main.host.paused, "5. at %.0f body heights (the lens %.0f up, %.0f before the line) the same moment twice, switch off: %d pixels other (0), %d colors in it (over 20)" % [h, up, main.pane.cam_rig.position.z, still, lit.size()])
++		if h < 60.0:
++			_ok(now == 0 and up * BH < RenderTileGround.air_span.x, "6. at %.0f body heights the switch changes %d pixels (0)" % [h, now])
++		else:
++			_ok(now >= SEEN, "7. at %.0f body heights the switch changes %d pixels (%d or more)" % [h, now, SEEN])
++
++
++func _run() -> void:
++	await process_frame
++	_low()
++	_edge()
++	_between()
++	_text()
++	if DisplayServer.get_name() == "headless":
++		print("     5 to 7, the picture's rows: left out, there's no picture headless")
++	else:
++		await _pictures()
++	print("AIR ABOVE: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index bd0f91be360bd58c8b5f0ed58e22a571cd9bd6ca..d54bb184d0ff8f6b11c0cd0cc54077f70c993b57 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319666,6 +319666,102 @@
+         "pointer": "/swingLine"
+       }
+     },
++    {
++      "id": "render-sight-line-air-required",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/air"
++          ],
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-sight-line-air-from-required",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/air/from"
++          ],
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": "/air"
++      }
++    },
++    {
++      "id": "render-sight-line-air-on-type",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/air/on": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/air/on"
++      }
++    },
++    {
++      "id": "render-sight-line-air-from-low",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/air/from": 20
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/air/from"
++      }
++    },
++    {
++      "id": "render-sight-line-air-to-type",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/air/to": "high"
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/air/to"
++      }
++    },
++    {
++      "id": "render-sight-line-air-unknown-key",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/air/extra": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/air/extra"
++      }
++    },
+     {
+       "id": "render-sight-line-endsonwater-type",
+       "schema": "render-sight-line.schema.json",
+diff --git a/tools/schemas/render-sight-line.schema.json b/tools/schemas/render-sight-line.schema.json
+index 75cd396792cf0d77040320cbf952a744725bfb1c..bb355bea42a3e5c725afe5bbc94f68427819ba05 100644
+--- a/tools/schemas/render-sight-line.schema.json
++++ b/tools/schemas/render-sight-line.schema.json
+@@ -6,11 +6,22 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "swingLine", "endsOnWater", "ramp"],
++  "required": ["schema", "swingLine", "endsOnWater", "air", "ramp"],
+   "properties": {
+     "schema": { "const": "render.sight-line/1" },
+     "swingLine": { "type": "boolean" },
+     "endsOnWater": { "type": "boolean" },
++    "air": {
++      "type": "object",
++      "patternProperties": { "^_": {} },
++      "additionalProperties": false,
++      "required": ["on", "from", "to"],
++      "properties": {
++        "on": { "type": "boolean" },
++        "from": { "type": "number", "minimum": 60, "maximum": 300 },
++        "to": { "type": "number", "minimum": 61, "maximum": 320 }
++      }
++    },
+     "ramp": {
+       "type": "object",
+       "patternProperties": { "^_": {} },

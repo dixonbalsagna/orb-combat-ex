@@ -1,0 +1,117 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 30e7764d31310f94262bb8a5bdb22e9be93a0c20..a95710d8fbc82b2f11bc26a95b7aa286443ca01c 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1757,6 +1757,14 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *FAIL 13\.' "$out"
++      - name: "... negative control (a tile goes by the marks there were when it was begun: row 14 must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/heaps-first.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd -- --heapsonly --marksonce > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 14\.' "$out"
+       - name: "A copied tile of ground takes a new crater at its own points, and nothing opens at its edges (copies_keep_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/copies_keep_check.gd'
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 12b374f5f133f54dc33cd5097162085eefe2a8b1..c5784926796753902787cbd65900aed31cf2c767 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -1051,6 +1051,18 @@ func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> v
+ 		_job_earth = _job_earth.filter(func(b) -> bool: return not _hide.has(b.k))
+ 
+ 
++static var marks_once: bool = false   # tests only: as it was until 29 December (rebake_reach_check --marksonce)
++
++## Whether the job's points take marks and which heaps lie there, as the match has them NOW: _start looked when the tile was begun. Without it a tile begun before the match's first mark, or while a stopped body's heap was still
++## to be shown, left that heap out when it read its points again, and nothing asked them after (planet 7: 36.7 units short from tick 191 to tick 2398).
++func _job_marks_again() -> void:
++	_job_marks = field_world and ((_job_key >> 3) & 7) >= 1 and int(_S.storeN) > 0
++	_job_heaps = _job_marks and _heaps_now()
++	_job_earth = RenderSlideHeap.of(_S, R) if _job_heaps and RenderSlideHeap.active() else []
++	if not _hide_heaps.is_empty() and not _job_earth.is_empty():
++		_job_earth = _job_earth.filter(func(b) -> bool: return not _hide.has(b.k))
++
++
+ ## Does any place's or water's record reach this tile? Most don't, and then its nodes read none. Looked at once a tile: the records are the planet's, and stay for the match.
+ func _records_reach(k: int) -> bool:
+ 	return _recs_reach(k)[0]
+@@ -1166,6 +1178,8 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 		_job_n = (_job_rect[2] - _job_rect[0] + 1) * (_job_rect[3] - _job_rect[1] + 1)
+ 		_job_left = false
+ 		_hide_use(_hide_all, _back_all)
++		if not marks_once:
++			_job_marks_again()
+ 		_job_read = PackedByteArray()
+ 		_job_read.resize(TEX * TEX)
+ 		_quick_start(_job_key)
+diff --git a/render/tools/rebake_reach_check.gd b/render/tools/rebake_reach_check.gd
+index 4d88eabd87c5348190452f436fc7e61f642a10df..cd2aa14ea8440296a5c311e4764ecb7cfa74c466 100644
+--- a/render/tools/rebake_reach_check.gd
++++ b/render/tools/rebake_reach_check.gd
+@@ -25,6 +25,7 @@ extends SceneTree
+ ##   (--short-close: the older grooves are looked for only as far as the trench reaches: every line of row 10 must fail)
+ ## With --heapsonly, instead of all these: 13. a heap's points worked out from the bare ground their tile keeps (RenderTileField._heap_node) are the whole read's, in heaps by themselves, over older marks, and with newer ones
+ ##    on them; and how long each way takes. (--wrongbare, with it: that ground a unit too high: it must fail)
++##    14. a heap that's the match's first mark and lands while a tile is being made for the first time is in that tile. (--marksonce, with it: what the tile notes of the marks when it's begun is all it goes by: it must fail)
+ ## With --hills, instead of all these: craters of three sizes along the line where the game starts a match (--planet=, --size=), each on fresh ground. How many, and by how much, have ground in the picture that isn't the
+ ##    match's: in the tiles once they're in, and between the crater's first frame and then.
+ ##   (--loose-floor, with it or without: a crater's level floor cuts as deep as it likes beside it, as in the picture until 2026-12-28; on the new planets the match holds it to the hill's slope: they must fail)
+@@ -62,6 +63,8 @@ func _initialize() -> void:
+ 		RenderTileField.short_give = true
+ 	if "--coarse-note" in OS.get_cmdline_user_args():
+ 		RenderTileField.fine_note = false
++	if "--marksonce" in OS.get_cmdline_user_args():
++		RenderTileField.marks_once = true
+ 	if "--loose-floor" in OS.get_cmdline_user_args():
+ 		RenderTileField.floor_held = false
+ 	var vpn := SubViewport.new()
+@@ -377,6 +380,36 @@ func _heaps(places: Array) -> void:
+ 	print("     told, not judged: %.1f us a point from the bare ground, %.1f read whole, on this machine" % [float(e[4]) / maxf(float(e[0]), 1.0), float(e[5]) / maxf(float(e[0]), 1.0)])
+ 
+ 
++## Row 14: the match without a mark, a tile no one has seen begun, and then the first one.
++func _first_heap(here: Vector3) -> void:
++	S.store = PackedFloat64Array()
++	S.storeN = 0
++	S.storeHash = 0
++	_settle()
++	var slice: int = RenderTileField.steady_slice
++	RenderTileField.steady_slice = 400
++	RenderTileField.steady_room = false
++	var at: Vector3 = _near(here, 0.0, 9000.0)
++	var k: int = RenderTileField.key_at(at, 4)
++	while fd.has(k):
++		at = _near(at, 0.0, 900.0)
++		k = RenderTileField.key_at(at, 4)
++	fd._ask_list.append(k)
++	var mid: bool = false
++	for t in range(4000):
++		_frame()
++		if fd._job_key == k and fd._job_at > 300:
++			mid = int(S.storeN) == 0
++			at = RenderTileField.node_dir(k & 7, RenderTileField.level_n(4), (k >> 6) & 511, (k >> 15) & 511, 12, 5)   # among the points it has read
++			_mark("heap", at)
++			break
++	_settle()
++	RenderTileField.steady_slice = slice
++	var s14: Dictionary = _sum()
++	_whole(_spots(S.store, 0, S.storeN), s14)
++	_ok(mid and int(S.storeN) == 1 and fd.has(k) and s14.tiles > 0 and s14.bad == 0, "14. the match's first mark, a heap, on a tile being made: %s" % _say(s14))
++
++
+ ## --hills (at the top).
+ const HILL_SIZES: Array = [[260.0, 90.0, 24], [520.0, 150.0, 40], [2400.0, 420.0, 10]]   # radius, depth, how many: a blow, a hard slam, a special
+ const HILL_APART: float = 260.0   # units along the line from one to the next,
+@@ -612,6 +645,7 @@ func _run() -> void:
+ 	var reads: int = fd.rebake_nodes
+ 	if "--heapsonly" in OS.get_cmdline_user_args():
+ 		_heaps([here, corner, face])
++		_first_heap(here)
+ 		print("REBAKE REACH: %d check(s) failed" % fails)
+ 		quit(1 if fails > 0 else 0)
+ 		return
