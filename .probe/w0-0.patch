@@ -1,0 +1,201 @@
+diff --git a/sim/world/tools/zz_wet_count2.gd b/sim/world/tools/zz_wet_count2.gd
+new file mode 100644
+index 000000000..df13fc3be
+--- /dev/null
++++ b/sim/world/tools/zz_wet_count2.gd
+@@ -0,0 +1,195 @@
++extends SceneTree
++## Probe: how much water a real match's mark store holds, and what a refused rewind costs (a rebuild of WorldStore's index from nothing).
++##   godot --headless --path . --script res://sim/world/tools/zz_wet_count2.gd -- [--planet=4] [--max=36000]
++const BACK: int = 8
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var top: int = 36000
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--drive="):
++			drive = a.substr(8)
++		if a.begins_with("--planet="):
++			planets = [int(a.substr(9))]
++		elif a.begins_with("--max="):
++			top = int(a.substr(6))
++	for i in range(planets.size()):
++		_match(planets[i], top, i == 0)
++	quit(1 if void_ else 0)
++
++
++func _start(planet: int) -> SimState:
++	var su: Dictionary = {"aiLevel": "medium", "assists": [[], []], "horde": true, "planet": planet, "planetGen": 3, "intro": false, "planetSize": "big",
++		"slots": ["PROTAGONIST", "RIVAL"], "touch": 1, "v2": [true, true], "waves": 4, "walls": true}
++	WorldStarts.data()["enabled"] = true
++	for e in WorldStarts.bakedData().get("sizes", {}).get("big", {}).get("starts", []):
++		if e is Dictionary and int(e.get("planet", -1)) == planet and e.has("arena"):
++			su["arena"] = e.arena
++			break
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": drive == "ai", "p2": true}, su)
++	print("SEATS p1 %s, p2 computer" % ("computer" if drive == "ai" else "scripted pad"))
++	print("START planet %d gen %d big, arena %s, Pile-On %s, waves %d | holes-fill on %s, surface %s, floor %s, flood %s, planet water %s" % [planet, su.planetGen, su.has("arena"), S.hordeOn, S.horde.count if S.hordeOn else 0,
++		WorldFill.on(), WorldFill.surfaceOn(), WorldFill.K_FLOOR_ON, WorldFill.K_FLOOD_ON, WorldFill.planetWater(S)])
++	return S
++
++
++func _wetAt(S: SimState, k: int) -> float:
++	return S.store[k * WorldStore.STRIDE + WorldStore.O_WATER]
++
++
++## Microseconds to build the index from nothing, `runs` times, sorted. The match's own entry is put back.
++func _cost(S: SimState, runs: int) -> Array:
++	var id: int = S.get_instance_id()
++	var kept = WorldStore._ix.get(id)
++	var out: Array = []
++	for r in range(runs):
++		WorldStore._ix.erase(id)
++		var t0: int = Time.get_ticks_usec()
++		WorldStore._index(S)
++		out.append(Time.get_ticks_usec() - t0)
++	if kept != null:
++		WorldStore._ix[id] = kept
++	out.sort()
++	return out
++
++
++func _levels(S: SimState) -> int:
++	return WorldStore._index(S).get("eff", {}).size()
++
++
++func _match(planet: int, top: int, shore: bool) -> void:
++	var S := _start(planet)
++	var seen: PackedFloat64Array = PackedFloat64Array()   # each record's water as last looked at
++	var counts: Array = []   # records held after each tick
++	var steps: Array = []
++	var lastWet: int = -999
++	var lastAny: int = 0
++	var wetTicks: int = 0
++	var refuseWet: int = 0
++	var refuseHeld: int = 0
++	var anyDrop: int = 0
++	var worst: int = 0
++	var worstAt: String = "-"
++	var measured: int = 0
++	var lastN: int = 0
++	var t: int = 0
++	while t < top and S.game.ko == null:
++		var t0: int = Time.get_ticks_usec()
++		_step(S)
++		steps.append(Time.get_ticks_usec() - t0)
++		t += 1
++		var n: int = S.storeN
++		var wet: bool = false
++		for k in range(n):
++			var w: float = _wetAt(S, k)
++			if k >= seen.size():
++				seen.append(w)
++				wet = wet or w > WorldStore.DRY * 0.5
++			elif seen[k] != w:
++				seen[k] = w
++				wet = true
++		if seen.size() > n:
++			seen.resize(n)
++		counts.append(n)
++		if wet:
++			wetTicks += 1
++			lastWet = t
++		var dropped: bool = counts.size() > BACK and counts[counts.size() - 1 - BACK] != n
++		var byWet: bool = t - lastWet < BACK
++		anyDrop += 1 if dropped else 0
++		refuseWet += 1 if byWet else 0
++		refuseHeld += 1 if dropped and _levels(S) > 0 else 0
++		if wet and (measured < 100 or n - lastN >= 20):
++			measured += 1
++			lastN = n
++			var c: int = _cost(S, 2)[1]
++			if c > worst:
++				worst = c
++				worstAt = "tick %d, %d records, %d levels" % [t, n, _levels(S)]
++		if t % 600 == 0 or S.game.ko != null or t == top:
++			var wetN: int = 0
++			for k in range(n):
++				wetN += 1 if seen[k] > WorldStore.DRY * 0.5 else 0
++			steps.sort()
++			print("AT planet %d tick %d: records %d, wet %d, levels %d | rebuild %.2f ms (middle of 5) | step median %.2f ms, p99 %.2f ms" % [planet, t, n, wetN, _levels(S),
++				_cost(S, 5)[2] / 1000.0, steps[steps.size() / 2] / 1000.0, steps[int(steps.size() * 0.99)] / 1000.0])
++			steps.clear()
++	print("END planet %d: %d ticks%s | ticks adding or changing a wet record %d | ticks whose %d-back rollback drops a wet record %d, drops any record %d, drops any while levels are held (refused too) %d | worst rebuild at a wet tick %.2f ms (%s; %d measured)" % [
++		planet, t, "" if S.game.ko != null else " (cap)", wetTicks, BACK, refuseWet, anyDrop, refuseHeld, worst / 1000.0, worstAt, measured])
++	_tally(S, planet)
++	if shore:
++		_shore(planet)
++	SimCore.dispose(S)
++
++
++## Craters dug one after another along shores, by the game's own dig, until 48 records hold water.
++func _shore(planet: int) -> void:
++	var S := _start(planet)
++	var wetN: int = 0
++	var digs: int = 0
++	var x: float = 0.0
++	while x < SimConst.W and wetN < 48 and digs < 600:
++		if (WorldWater.surfaceAt(S, x) == WorldWater.DRY) != (WorldWater.surfaceAt(S, SimWrap.wrap(x + 160.0)) == WorldWater.DRY):
++			for d in range(-4, 5):
++				var n0: int = S.storeN
++				WorldCrater.dig(S, SimWrap.wrap(x + 80.0 + d * 110.0), 400.0, null, "blast")
++				digs += 1
++				for k in range(n0, S.storeN):
++					wetN += 1 if _wetAt(S, k) > WorldStore.DRY * 0.5 else 0
++				if wetN >= 48:
++					break
++		x += 160.0
++	var c: Array = _cost(S, 5)
++	print("SHORE planet %d: %d digs, records %d, wet %d, levels %d | rebuild middle %.2f ms, worst %.2f ms" % [planet, digs, S.storeN, wetN, _levels(S), c[2] / 1000.0, c[4] / 1000.0])
++	SimCore.dispose(S)
++
++
++var hits: int = 0
++var beaten: int = 0
++var digs: int = 0
++var void_: bool = false
++var _hp: Array = []
++
++
++func _step(S: SimState) -> void:
++	var n0: int = S.storeN
++	_t += 1
++	if drive == "ai":
++		SimCore.step(S)
++	else:
++		SimCore.step(S, [_pad(_t), null, null, null, null])
++	for i in range(S.fighters.size()):
++		var f = S.fighters[i]
++		if i >= _hp.size():
++			_hp.append(f.hp)
++		if f.hp < _hp[i]:
++			hits += 1
++			if f.hp <= 0.0 and f.hd != null and f.hd.kind > 0:
++				beaten += 1
++		_hp[i] = f.hp
++	digs += maxi(0, S.storeN - n0)
++
++
++func _tally(S: SimState, planet: int) -> void:
++	print("TALLY planet %d: hits landed %d, enemies beaten %d, digs %d (records added), records held %d" % [planet, hits, beaten, digs, S.storeN])
++	if hits == 0 or S.storeN == 0:
++		print("VOID planet %d: no hit landed or no record made" % planet)
++		void_ = true
++	hits = 0
++	beaten = 0
++	digs = 0
++	_hp.clear()
++
++var drive: String = "pad"   # --drive=pad: the scripted pad horde_check's T30 uses, on seat one (seat two the computer). --drive=ai: the computer on both
++var _t: int = 0
++
++
++func _pad(t: int) -> SimIntent:
++	var i := SimIntent.new()
++	i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
++	i.light = t % 17 == 0
++	i.heavy = t % 61 == 0
++	i.dodge = t % 97 == 0
++	return i
