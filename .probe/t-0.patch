@@ -1,0 +1,72 @@
+diff --git a/qa/nightly/start_time.gd b/qa/nightly/start_time.gd
+new file mode 100644
+index 000000000..33e56f16c
+--- /dev/null
++++ b/qa/nightly/start_time.gd
+@@ -0,0 +1,36 @@
++extends SceneTree
++## Alpha nightly: the sim's time to start a match on a big planet (the load's own work; the picture's build is not in it). --new for Orb's planets.
++## --slow=<ms> waits that long inside the timed span: the judge's control (start_time_judge.mjs must then say FAIL).
++## One line a planet: "START| <planet> <ms>", the middle of three after one unmeasured start.
++
++func _init() -> void:
++	var orbs: bool = OS.get_cmdline_user_args().has("--new")
++	var slow: int = 0
++	for s in OS.get_cmdline_user_args():
++		if s.begins_with("--slow="):
++			slow = int(s.trim_prefix("--slow="))
++	for planet in [7, 7, 4, 5, 9]:
++		var times: Array = []
++		var listed: String = "no"
++		var gen: int = 0
++		for n in range(3):
++			var setup: Dictionary = {"planet": planet, "planetSize": "big", "intro": "skip", "horde": false}
++			var t0: int = Time.get_ticks_usec()
++			if orbs:
++				setup.merge({"planetGen": 3, "touch": 3})
++				var b: Dictionary = load("res://sim/world/starts.gd").baked(setup)
++				if b.has("arena"):
++					setup["arena"] = b.arena
++					listed = "yes"
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, 4, {"p1": true, "p2": true}, setup)
++			OS.delay_msec(slow)
++			times.append((Time.get_ticks_usec() - t0) / 1000)
++			gen = int(S.planetGen)
++			if orbs and int(S.planetGen) != 3:
++				print("START| REFUSED: planet %d came as generation %d" % [planet, S.planetGen])
++				quit(3)
++				return
++		times.sort()
++		print("START| %d %d gen %d list %s" % [planet, times[1], gen, listed])   # (the first line for 7 is the warm-up: the reader keeps the last line a planet)
++	quit(0)
+diff --git a/qa/nightly/start_time_judge.mjs b/qa/nightly/start_time_judge.mjs
+new file mode 100644
+index 000000000..2248972ef
+--- /dev/null
++++ b/qa/nightly/start_time_judge.mjs
+@@ -0,0 +1,24 @@
++// Judges the start times of start_time.gd: today (a), new (b), today (c), all from one machine. node qa/nightly/start_time_judge.mjs a b c [--control]
++// Bar (the alpha list): the new start within 1 s of today's on every planet. VOID (exit 2) when today's two readings differ too much to judge by.
++// --control: b was run with a planted wait, so every planet must FAIL; exit 0 only then.
++import { readFileSync } from 'node:fs';
++const BAR = 1000, SPREAD = 300;
++const files = process.argv.slice(2).filter((x) => x !== '--control');
++const control = process.argv.includes('--control');
++const read = (f) => Object.fromEntries([...readFileSync(f, 'utf8').matchAll(/^START\| (\d+) (\d+) gen (\d+) list (\w+)/gm)].map((m) => [m[1], { ms: +m[2], gen: +m[3], list: m[4] }]));
++const [a, b, c] = files.map(read);
++let fail = 0, voided = 0, caught = 0;
++const planets = ['7', '4', '5', '9'];
++for (const p of planets) {
++  if (!a[p] || !b[p] || !c[p]) { console.log(`START| big ${p}: VOID, a reading is missing`); voided++; continue; }
++  if (b[p].gen !== 3 || a[p].gen === 3) { console.log(`START| big ${p}: VOID, today is generation ${a[p].gen} and new is ${b[p].gen}: not today against new`); voided++; continue; }
++  const today = (a[p].ms + c[p].ms) / 2, over = b[p].ms - today, spread = Math.abs(a[p].ms - c[p].ms);
++  const word = spread > SPREAD ? 'VOID, the machine moved' : over > BAR ? 'FAIL' : 'ok';
++  if (word === 'FAIL') { fail++; caught++; } else if (word !== 'ok') voided++;
++  console.log(`START| big ${p}: today ${a[p].ms} and ${c[p].ms} ms, new ${b[p].ms} ms (from the list ${b[p].list}), over by ${Math.round(over)} ms, ${(b[p].ms / today).toFixed(2)} times today's: ${word}`);
++}
++if (control) {
++  console.log(caught === planets.length ? 'START| control seen: the planted wait failed every planet' : `START| CONTROL NOT SEEN: ${caught} of ${planets.length} failed`);
++  process.exit(caught === planets.length ? 0 : 1);
++}
++process.exit(fail ? 1 : voided ? 2 : 0);
