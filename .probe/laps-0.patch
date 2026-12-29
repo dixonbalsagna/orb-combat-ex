@@ -1,0 +1,194 @@
+World, 29 December (EP): TEST ONLY, not to land: the ms by part of a match start from scratch. NOT PARSED, NOT RUN. Needs an import first (a new class).
+
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index f020f1e..a96326d 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -697,7 +697,15 @@ static func key_at(d: Vector3, L: int) -> int:
+ 
+ 
+ ## The load's step: level 0's tiles, a slice a call. True when they are all there.
+-func boot(budget_us: int) -> bool:
++func boot(budget_us: int) -> bool:   # TEST ONLY: timed (gen_laps.gd)
++	var from: int = Time.get_ticks_usec()
++	var r: bool = _bootTimed(budget_us)
++	if WorldGenLaps.on:
++		WorldGenLaps.add("tiles", from)
++	return r
++
++
++func _bootTimed(budget_us: int) -> bool:
+ 	var t0: int = clock_us()
+ 	var n: int = LEVEL0
+ 	while _boot_f < 6:
+diff --git a/sim/world/field.gd b/sim/world/field.gd
+index 7bc696d..ce4362b 100644
+--- a/sim/world/field.gd
++++ b/sim/world/field.gd
+@@ -273,7 +273,12 @@ static func ensure(F: Field, face: int, i: int, j: int) -> int:
+ 	var idx: int = face * F.side * F.side + j * F.side + i
+ 	if F.b[idx] != UNKNOWN:
+ 		return idx
+-	_read(F, dirOf(face, i, j, F.N))
++	if WorldGenLaps.on and OS.get_thread_caller_id() == OS.get_main_thread_id() and WorldGenLaps.deep == 0:   # TEST ONLY
++		var from: int = Time.get_ticks_usec()
++		_read(F, dirOf(face, i, j, F.N))
++		WorldGenLaps.add("points", from)
++	else:
++		_read(F, dirOf(face, i, j, F.N))
+ 	F.h[idx] = _vh
+ 	F.f[idx] = _vf
+ 	F.b[idx] = _vb
+@@ -589,7 +594,18 @@ static func warmRadius() -> float:
+ 	return float(data().get("warm", {}).get("radius", 0.0))
+ 
+ 
+-static func bakeStep(F: Field, units: int) -> bool:
++static func bakeStep(F: Field, units: int) -> bool:   # TEST ONLY: timed (gen_laps.gd)
++	if not (WorldGenLaps.on and OS.get_thread_caller_id() == OS.get_main_thread_id()):
++		return _bakeTimed(F, units)
++	var from: int = Time.get_ticks_usec()
++	WorldGenLaps.deep += 1
++	var r: bool = _bakeTimed(F, units)
++	WorldGenLaps.deep -= 1
++	WorldGenLaps.add("points", from)
++	return r
++
++
++static func _bakeTimed(F: Field, units: int) -> bool:
+ 	if F.bakeDone:
+ 		return true
+ 	var left: int = maxi(1, units / NODE_UNITS)
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index 9f7d44a..d78d9eb 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -443,8 +443,12 @@ static func gen(S: SimState, setup: Dictionary) -> bool:
+ ## The match's world in steps (docs/world/planet-while-you-choose.md, the stepped start; docs/world/stepped-world.md): null when the slice is not read. A step is one unit of the world's own work (below), whatever the
+ ## machine; a host runs steps until its frame's time is spent. The whole function is this job run to its end, so the world is the same however it is stepped.
+ static func begin(S: SimState, setup: Dictionary) -> GenJob:
++	var from: int = Time.get_ticks_usec()
+ 	var J := GenJob.new(S, setup)
+-	return J if J.head() else null
++	var made: bool = J.head()
++	if WorldGenLaps.on:
++		WorldGenLaps.add(0, from)
++	return J if made else null
+ 
+ 
+ ## The units, in the whole function's order: the ground (trees, the ring's lakes planned, the rivers cut); on gen 3 a lake's records a step, then the rivers near; the first ring's places a chord a step; the other places
+@@ -522,7 +526,15 @@ class GenJob extends RefCounted:
+ 			SimField.cur = S
+ 
+ 	## One step; true when the world is whole.
+-	func step() -> bool:
++	func step() -> bool:   # TEST ONLY: timed by stage (gen_laps.gd)
++		var st: int = stage
++		var from: int = Time.get_ticks_usec()
++		var r: bool = _timed()
++		if WorldGenLaps.on:
++			WorldGenLaps.add(st, from)
++		return r
++
++	func _timed() -> bool:
+ 		if done:
+ 			return true
+ 		_bind()
+diff --git a/sim/world/tools/gen_laps.gd b/sim/world/tools/gen_laps.gd
+new file mode 100644
+index 0000000..310eb68
+--- /dev/null
++++ b/sim/world/tools/gen_laps.gd
+@@ -0,0 +1,16 @@
++class_name WorldGenLaps
++## TEST ONLY: time by part of the world's making (start_laps.gd). Off unless that script turns it on; clocks only.
++
++static var on: bool = false
++static var laps: Dictionary = {}
++static var deep: int = 0   # inside a timed point read already (the bake reads nodes)
++
++
++static func reset() -> void:
++	on = true
++	laps = {}
++	deep = 0
++
++
++static func add(k, from: int) -> void:
++	laps[k] = int(laps.get(k, 0)) + Time.get_ticks_usec() - from
+diff --git a/sim/world/tools/start_laps.gd b/sim/world/tools/start_laps.gd
+new file mode 100644
+index 0000000..59bf9ce
+--- /dev/null
++++ b/sim/world/tools/start_laps.gd
+@@ -0,0 +1,70 @@
++extends SceneTree
++## TEST ONLY (the EP, 29 December): where the time of a match start from scratch goes, by part, on a new planet and on today's beside it. The game's main scene, as a new
++## match starts it, with the baked starts and the field's disk cache off. Reads clocks only; nothing in the sim's state changes.
++##   godot --headless --path . --script res://sim/world/tools/start_laps.gd -- --planet=7 [--size=big] [--today]
++## The stages are GenJob's (planet_world.gd): 0 the ring's plan and records, 1 lakes' digs, 2 rivers, 3 first ring's towns, 4 far towns and lots, 11 far lots,
++## 5 assembly, 6 buildings put in, 7 to 10 drain, warm nodes, water. "points" is the time inside fresh node reads and the bake, part of the stages, not on top.
++
++var main
++
++
++func _initialize() -> void:
++	var vp := SubViewport.new()
++	vp.size = Vector2i(1280, 720)
++	root.add_child(vp)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vp.add_child(main)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	var planet: int = 7
++	var size: String = "big"
++	var today: bool = false
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planet="):
++			planet = int(a.trim_prefix("--planet="))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++		elif a == "--today":
++			today = true
++	if today:
++		WorldPin.oldPlanet()
++	else:
++		WorldPin.newPlanet()
++	WorldStarts.data()["enabled"] = false
++	WorldFieldCache.enabledOverride = 0
++	var setup: Dictionary = {"planet": planet, "planetGen": 3, "planetSize": size, "horde": false, "intro": "skip", "swing": "off"}
++	setup.merge(main._start_part(WorldDefault.apply(setup.duplicate(), 4, true)))
++	WorldField.forget()
++	WorldPlanet.forget()
++	WorldGenLaps.reset()
++	var t0: int = Time.get_ticks_usec()
++	main.start_match(4, {"p1": false, "p2": false}, setup)
++	while main.host.loading():
++		main.frame(1.0 / 60.0)
++	var loaded: int = Time.get_ticks_usec()
++	while not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	var built: int = Time.get_ticks_usec()
++	for i in range(40):   # the first frames of play
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++	var done: int = Time.get_ticks_usec()
++	var names: Dictionary = {0: "ring plan and records", 1: "lakes' digs", 2: "rivers", 3: "first ring's towns", 4: "far towns", 11: "far lots", 5: "assembly", 6: "buildings put in"}
++	var tag: String = "LAPS| planet %d %s %s |" % [planet, size, "today's" if today else "new"]
++	var inGen: int = 0
++	var tileUs: int = int(WorldGenLaps.laps.get("tiles", 0))
++	WorldGenLaps.laps.erase("tiles")
++	var keys: Array = WorldGenLaps.laps.keys()
++	for k in keys:
++		var us: int = WorldGenLaps.laps[k]
++		if str(k) != "points":
++			inGen += us
++		print("%s %s: %d ms" % [tag, "points (inside the stages)" if str(k) == "points" else names.get(k, "stage %s" % str(k)), us / 1000])
++	print("%s first tiles: %d ms" % [tag, tileUs / 1000])
++	print("%s the rest (loading outside the plan and the tiles, scenery): %d ms" % [tag, (built - t0 - inGen - tileUs) / 1000])
++	print("%s the first 40 frames: %d ms" % [tag, (done - built) / 1000])
++	print("%s WHOLE: %d ms" % [tag, (done - t0) / 1000])
++	quit(0)
