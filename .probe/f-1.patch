@@ -1,0 +1,245 @@
+diff --git a/net/session.gd b/net/session.gd
+index d1b13cacf..20231e669 100644
+--- a/net/session.gd
++++ b/net/session.gd
+@@ -1,5 +1,7 @@
+ class_name NetSession
+ extends RefCounted
++
++static var afterRestore: Callable = Callable()   # tests only
+ ## One peer's rollback session over the deterministic sim (docs/net/rollback.md). No transport: the host hands it the
+ ## local intent each frame and every remote input as it arrives (net/loopback.gd is the test host), and sends what
+ ## localSince() returns.
+@@ -488,6 +490,8 @@ func _rollback(r: int) -> void:
+ 	lastSaved = s
+ 	var t0: int = clock.call() if clock.is_valid() else 0
+ 	NetSnapshot.restore(S, snaps[s], pool)
++	if afterRestore.is_valid():
++		afterRestore.call()
+ 	if clock.is_valid():
+ 		usRestore += clock.call() - t0
+ 	if afterRestore.is_valid():
+diff --git a/net/tools/skid_rollback_check.gd b/net/tools/skid_rollback_check.gd
+index a2df30572..70ca7794d 100644
+--- a/net/tools/skid_rollback_check.gd
++++ b/net/tools/skid_rollback_check.gd
+@@ -57,6 +57,16 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _init() -> void:
+ 	var args: PackedStringArray = OS.get_cmdline_user_args()
++	for a in args:
++		if a.begins_with("--without="):
++			NetTrial.without = Array(a.substr(10).split(","))
++			print("left off: ", NetTrial.without)
++	if args.has("--forget"):
++		print("memos kept outside the state are thrown away after every restore")
++		NetSession.afterRestore = func() -> void:
++			for d in [SimField._keyOf, SimField._cr, SimField._rise, SimField._crat, SimField._bHave, SimField._bBase, SimField._bBaseOld, SimField._bx, SimField._other, SimField._holes, WorldWaterRec._ix, WorldWaterRec._twinMemo]:
++				d.clear()
++			SimField._bBaseOldT = -1
+ 	var negative: bool = "--negative-control" in args
+ 	print("Orb Combat EX skid rollback check   Godot %s%s" % [Engine.get_version_info().string, "   negative control" if negative else ""])
+ 	if "--trial" in args:
+@@ -135,53 +145,11 @@ func _case(c: Dictionary, negative: bool) -> bool:
+ 	var two: bool = c.has("other")
+ 	if not negative:
+ 		_named(c, one)
+-	var S: Array = [_world(spec), _world(spec)]   # [slot 0's PC, slot 1's PC]
+-	var s: Array = [NetSession.new(S[0], 0, DELAY, 2), NetSession.new(S[1], 1, DELAY, 2)]
+-	var rec: Array = [_rec(), _rec()]
+-	var rolls: Array = [[], []]
+-	for k in range(2):
+-		var me: NetSession = s[k]
+-		NetLan.tune(me, null)
+-		me.hashChecks = false
+-		var used: Array = me.used   # not the session: a hook that holds its own session is never freed
+-		var r: Dictionary = rec[k]
+-		var rl: Array = rolls[k]
+-		me.beforeTick = func(St: SimState, t: int) -> void:
+-			_pin(St, t, spec)
+-			var p: int = int(used[1 - k].get(t, 0))   # the other player's input as this run of tick t has it
+-			if not r.first.has(t):
+-				r.first[t] = p
+-			r.last[t] = p
+-		me.perturb = func(St: SimState, t: int) -> void:   # after every run of tick t: a re-run's replaces the one before
+-			if not r.firstSent.has(t):
+-				r.firstSent[t] = St.fighters[vic].state == "launched"   # ... but this one stays the first run's
+-			_note(St, t, r)
+-		me.onRollback = func(back: int, at: int) -> void: rl.append([back, at])
+-	# the input the control turns rollback off at: [the PC that hears it late, the tick it is for]
+-	var cuts: Array = []
+-	if two:
+-		cuts = [[0, int(one.tried[1])], [1, int(one.tried[0])]]
+-	elif c.get("during", false) or c.id == "after":   # (a let-go after the skid does nothing, so the control leaves out the release itself)
+-		cuts = [[vic, int(spec.R)]]
+-	else:
+-		cuts = [[seat, int(one.tried[vic])]]
+-	for f in range(F + LATE + 60):
+-		var heard: int = f - LATE
+-		if heard >= DELAY:
+-			for k in range(2):
+-				var other: NetSession = s[1 - k]
+-				if other.hasInput(1 - k, heard):
+-					if negative and cuts.has([k, heard]):   # the control: this one tick's input is left out of the replay, and this PC keeps what it guessed
+-						s[k].addInput(1 - k, heard, int(s[k].used[1 - k].get(heard, NetSession.NEUTRAL)), int(s[k].usedW[1 - k].get(heard, 0)))
+-					else:
+-						s[k].addInput(1 - k, heard, other.inputFor(1 - k, heard), other.wordFor(1 - k, heard))
+-		for k in range(2):
+-			var me: NetSession = s[k]
+-			if me.frame <= F:
+-				var mine: Array = one.ins[k].get(me.frame + DELAY, [NetSession.NEUTRAL, 0])
+-				me.advance(mine[0], mine[1])
+-	for k in range(2):
+-		s[k].sync()
++	var p: Array = _pair(c, spec, one, negative, {})
++	var S: Array = p[0]
++	var s: Array = p[1]
++	var rec: Array = p[2]
++	var rolls: Array = p[3]
+ 
+ 	var apart: Array = [-1, -1]   # the first tick each PC's digest is not the one PC's
+ 	for k in range(2):
+@@ -190,6 +158,9 @@ func _case(c: Dictionary, negative: bool) -> bool:
+ 				apart[k] = t
+ 				break
+ 	var hashes: Array = [str(SimHash.stateHash(S[0]).gameplay), str(SimHash.stateHash(S[1]).gameplay)]
++	var T: int = mini(apart[0] if apart[0] >= 0 else MOST, apart[1] if apart[1] >= 0 else MOST)
++	if not negative and T < MOST:
++		_whose(c, spec, one, T)
+ 	var hashGood: bool = hashes[0] == one.hash and hashes[1] == one.hash
+ 	var hashRow: String = "%s: the whole state's hash at tick %d is the one PC's on both (%s)" % [c.what, F, one.hash.left(12)]
+ 	if negative:
+@@ -246,6 +217,110 @@ func _case(c: Dictionary, negative: bool) -> bool:
+ 	return not hashGood
+ 
+ 
++## Both PCs, each hearing the other late. ref ({t, S}: the one that knew at once, at tick t): what each PC has different there, after its last run of it.
++func _pair(c: Dictionary, spec: Dictionary, one: Dictionary, negative: bool, ref: Dictionary) -> Array:
++	var F: int = one.F
++	var seat: int = int(c.seat)
++	var vic: int = 1 - seat
++	var two: bool = c.has("other")
++	var S: Array = [_world(spec), _world(spec)]   # [slot 0's PC, slot 1's PC]
++	var s: Array = [NetSession.new(S[0], 0, DELAY, 2), NetSession.new(S[1], 1, DELAY, 2)]
++	var rec: Array = [_rec(), _rec()]
++	var rolls: Array = [[], []]
++	for k in range(2):
++		var me: NetSession = s[k]
++		NetLan.tune(me, null)
++		me.hashChecks = false
++		var used: Array = me.used   # not the session: a hook that holds its own session is never freed
++		var r: Dictionary = rec[k]
++		var rl: Array = rolls[k]
++		me.beforeTick = func(St: SimState, t: int) -> void:
++			_pin(St, t, spec)
++			var p: int = int(used[1 - k].get(t, 0))   # the other player's input as this run of tick t has it
++			if not r.first.has(t):
++				r.first[t] = p
++			r.last[t] = p
++		me.perturb = func(St: SimState, t: int) -> void:   # after every run of tick t: a re-run's replaces the one before
++			if not r.firstSent.has(t):
++				r.firstSent[t] = St.fighters[vic].state == "launched"   # ... but this one stays the first run's
++			_note(St, t, r)
++			if not ref.is_empty() and t == int(ref.t):
++				r["whose"] = _differs(ref.S, St)
++		me.onRollback = func(back: int, at: int) -> void: rl.append([back, at])
++	# the input the control turns rollback off at: [the PC that hears it late, the tick it is for]
++	var cuts: Array = []
++	if two:
++		cuts = [[0, int(one.tried[1])], [1, int(one.tried[0])]]
++	elif c.get("during", false) or c.id == "after":   # (a let-go after the skid does nothing, so the control leaves out the release itself)
++		cuts = [[vic, int(spec.R)]]
++	else:
++		cuts = [[seat, int(one.tried[vic])]]
++	for f in range(F + LATE + 60):
++		var heard: int = f - LATE
++		if heard >= DELAY:
++			for k in range(2):
++				var other: NetSession = s[1 - k]
++				if other.hasInput(1 - k, heard):
++					if negative and cuts.has([k, heard]):   # the control: this one tick's input is left out of the replay, and this PC keeps what it guessed
++						s[k].addInput(1 - k, heard, int(s[k].used[1 - k].get(heard, NetSession.NEUTRAL)), int(s[k].usedW[1 - k].get(heard, 0)))
++					else:
++						s[k].addInput(1 - k, heard, other.inputFor(1 - k, heard), other.wordFor(1 - k, heard))
++		for k in range(2):
++			var me: NetSession = s[k]
++			if me.frame <= F:
++				var mine: Array = one.ins[k].get(me.frame + DELAY, [NetSession.NEUTRAL, 0])
++				me.advance(mine[0], mine[1])
++	for k in range(2):
++		s[k].sync()
++	return [S, s, rec, rolls]
++
++
++## At the first tick a PC is not the one that knew at once: run the pair again the same way and name what differs there.
++func _whose(c: Dictionary, spec: Dictionary, one: Dictionary, T: int) -> void:
++	var R: SimState = _world(spec)
++	for t in range(T + 1):
++		_tick(R, t, spec, one)
++	var p: Array = _pair(c, spec, one, false, {"t": T, "S": R})
++	for k in range(2):
++		var r: Dictionary = p[2][k]
++		print("      %s: WHOSE tick %d, PC %d (digest %s the one that knew):\n        %s" % [c.what, T, k + 1, "as" if r.dig.get(T, "") == one.rec.dig.get(T, "-") else "NOT", r.get("whose", "tick not run")])
++	for k in range(2):
++		p[1][k].close()
++		SimCore.dispose(p[0][k])
++	SimCore.dispose(R)
++
++
++## The hashed fields and records that differ (knew at once first, then the PC), and the ground as read, which also goes through what is kept outside the saved state.
++func _differs(R: SimState, P: SimState) -> String:
++	var out: PackedStringArray = []
++	for d in NetDesync.firstDiffs(R, P, 12):
++		out.append(str(d))
++	var a := PackedFloat64Array()
++	for i in range(SimConst.NC):
++		a.append(WorldTerrain.groundY(R, float(i) * SimConst.COL))
++	var n: int = 0
++	var first: int = -1
++	var there: float = 0.0
++	for i in range(SimConst.NC):
++		var y: float = WorldTerrain.groundY(P, float(i) * SimConst.COL)
++		if y != a[i]:
++			n += 1
++			if first < 0:
++				first = i
++				there = y
++	if n > 0:
++		out.append("ground as read: %d column(s) differ from column %d: knew %.6f, PC %.6f" % [n, first, a[first], there])
++	for i in range(mini(R.fighters.size(), P.fighters.size())):
++		if R.fighters[i].y == P.fighters[i].y:
++			continue
++		for side in [["knew", R], ["PC", P]]:
++			var W: SimState = side[1]
++			var f = W.fighters[i]
++			var col: int = int(floor(SimWrap.wrap(f.x) / SimConst.COL)) % SimConst.NC
++			out.append("%s, fighter %d: y %.4f, x %.4f, %s; ground %.4f, floorAt %.4f, level %.4f, undug %.4f, lowD %.4f, base %.4f, cut (deform) %.4f" % [side[0], i, f.y, f.x, str(f.state), WorldTerrain.groundY(W, f.x, f.z), WorldWater.floorAt(W, f.x, f.z), WorldWater.floorLevel(W, f.x), WorldWater.undugAt(W, f.x), WorldTerrain.lowD(W)[col], WorldTerrain.baseAt(W, col), W.deform[col]])
++	return "\n        ".join(out) if not out.is_empty() else "nothing in the hashed fields or the ground as read: look outside the saved state"
++
++
+ ## The rows the one PC's run has to have before the comparison means anything.
+ func _named(c: Dictionary, one: Dictionary) -> void:
+ 	var seat: int = int(c.seat)
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index e66b75eec..6ff36df52 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -86,6 +86,9 @@ static func pileOnSetup() -> Dictionary:
+ 
+ ## Turn the trial switches on (true) or back to the data's (false) in this process. "" when every row of the list is
+ ## handled, else why not. With pileOn, for the Pile-On trial's matches, the Pile-On only switches too.
++static var without: Array = []   # tests only: rows of trial-switches.json left off
++
++
+ static func apply(on: bool, pileOn: bool = false) -> String:
+ 	var txt: String = FileAccess.get_file_as_string(LIST)
+ 	var doc = JSON.parse_string(txt) if txt != "" else null
+@@ -95,6 +98,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 	var v: int = 1 if on else -1
+ 	for r in doc.rows:
+ 		var id: String = String(r.get("id", ""))
++		if without.has(id):
++			continue
+ 		_to[id] = r.get("to")
+ 		match id:
+ 			"beam_trial":
