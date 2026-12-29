@@ -621,6 +621,8 @@
         "reachBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 16 },
         "tellTicks": { "type": "integer", "minimum": 1, "maximum": 60 },
         "holdTicks": { "type": "integer", "minimum": 1, "maximum": 90 },
+        "waitTicks": { "type": "integer", "minimum": 1, "maximum": 300 },
+        "lowFrom": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0, "maximum": 6000 } },
         "missTicks": { "type": "integer", "minimum": 0, "maximum": 120 },
         "gap": { "type": "number", "exclusiveMinimum": 0, "maximum": 150 },
         "startSpeed": { "type": "number", "exclusiveMinimum": 0, "maximum": 3500 },

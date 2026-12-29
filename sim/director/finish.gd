@@ -519,11 +519,11 @@ static func shot(S: SimState, A, M) -> void:
 ## The blow of a finish that isn't the spike: everything but the send is done now, and the body goes, or is held n ticks first (_hold).
 ## piece: the set piece settled at the press. kept: what the stick asked for (F_PLAN past its low bit: 1, + 2 for the left, + 4 x the plain way), 0 nothing.
 ## t: how high it pointed (tilt).
-static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, by: String, n: int = 0, kept: int = 0, t: int = 0) -> void:
+static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, by: String, n: int = 0, kept: int = 0, t: int = 0, far: float = 0.0) -> void:   # far: how far it slides, in body heights, in the place of r's length (0: r's; a grab let go low)
 	var s: int = S.fighters.find(A)
 	var k: int = S.fighters.find(M)
 	var hx: float = _hx(A, M) if kept & 1 == 0 else (-1.0 if kept & 2 != 0 else 1.0)
-	var p: Dictionary = _plan(S, A, M, way, lowAtPress, piece, r, S.tick, hx, kept >> 2, t)
+	var p: Dictionary = _plan(S, A, M, way, lowAtPress, piece, r, S.tick, hx, kept >> 2, t, true, false, far)
 	way = int(p.way)
 	_remember(A, ACROSS if way == PAST else way)
 	if way == INTO:
@@ -556,7 +556,7 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
 	e.n = n   # the ticks it's held before it leaves (a hit on the striker cuts them short: the launch event is the leaving); 0, it leaves now
 	if bool(p.slide):
 		var sl: Dictionary = cfg().line.slide
-		e.amount = float(sl.sets[String(sl.set)].bh[r])   # ... and how far it's meant to slide, in body heights, for the room Camera makes from the blow on
+		e.amount = far if far > 0.0 else float(sl.sets[String(sl.set)].bh[r])   # ... and how far it's meant to slide, in body heights, for the room Camera makes from the blow on
 	DirHorde.paid(A, M, true)
 	if DirHorde.targetOn():
 		DirHorde._fallen(S, k, A)
@@ -568,7 +568,7 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
 ## fin false: a break's send, not a finish (sendBroken): no line.slide for it.
 ## settled: the blow already said whether it's low (letGo), so lowAtPress is that, whatever the body's height by now.
 ## at and hx: the blow's tick and its side (the drawn degrees and the way forward are its own, wherever the striker is by the time the body goes).
-static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float, plain: int = 0, t: int = 0, fin: bool = true, settled: bool = false) -> Dictionary:
+static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float, plain: int = 0, t: int = 0, fin: bool = true, settled: bool = false, far: float = 0.0) -> Dictionary:
 	var s: int = S.fighters.find(A)
 	var c: Dictionary = cfg()
 	var plan: Dictionary = {}
@@ -611,7 +611,7 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 		if not isLow and not bool(line[1]) and t == 0 and not unsettledForTests:   # (a stick at rest: as for a level one, and it goes on across's own line)
 			line[1] = _touch(S, M, _line(float(c.line.slide.toDeg), hx), v, float(c.line.stick.viewBh) * DirBands.BH) < 0.0
 		if not bool(line[1]):
-			var sl: Array = slidePlan(S, A, M, hx, r, isLow, t)
+			var sl: Array = slidePlan(S, A, M, hx, r, isLow, t, far)
 			slide = isLow or unsettledForTests or float(sl[2]) <= float(c.line.stick.viewBh) * DirBands.BH
 			if slide:
 				plan = sl[0]
@@ -986,7 +986,7 @@ static func sliding(S: SimState) -> bool:
 ## further off, and has less room left), so it's a few rounds, each between the speeds that stopped short and those that went too far. Unsettled after the last
 ## one, it's the fastest that stopped short: never past the length meant. Returned third: where it touches, in units ahead of M (INF: nowhere in the march).
 ## t: the stick's height (line.stick); 0, at rest or with that off: line.slide.toDeg down at most.
-static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int = 0) -> Array:
+static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int = 0, meant: float = 0.0) -> Array:
 	var c: Dictionary = cfg().line.slide
 	var st: Dictionary = c.sets[String(c.set)]
 	var gap: float = SimWrap.sdx(A.x, M.x) * hx   # how far ahead of the striker it leaves from
@@ -1006,7 +1006,7 @@ static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int 
 			settled = true
 			break   # it meets nothing in the march: at this speed, then
 		at = m[0]
-		var far: float = float(st.bh[r]) * DirBands.BH
+		var far: float = (meant if meant > 0.0 else float(st.bh[r])) * DirBands.BH
 		if float(st.withinBh) > 0.0:
 			far = minf(far, float(st.withinBh) * DirBands.BH - gap - m[0])
 		var was: float = v

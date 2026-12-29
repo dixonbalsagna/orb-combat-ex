@@ -5,7 +5,7 @@ extends RefCounted
 ## holdTicks later the player lets go along the left stick. The held body stays phase 5, with G_BY its holder, so nothing that sorts the pack has to
 ## learn a new kind; its place stays taken. One function ends every hold (_end), so the pair, the marks and the cue always go together.
 ## The cue horde_grab, actor the seat, source the body's keys: "reach", "catch", then one of "miss", "throw", "drop", "lost". Each of those four
-## means the grab is over (Controls' latch). Numbers: data/fight/horde.json grab. Float64, the sim's own trig, no draw from S.rng.
+## means the grab is over (Controls' latch), and the cue's cause says why (CAUSES). Numbers: data/fight/horde.json grab. Float64, the sim's own trig, no draw from S.rng.
 
 const G_AT: int = 132     # (DirHorde's list, past the finish's 119 to 130) on a seat: the press's tick plus 1 while the hand reaches; 0 none
 const G_TO: int = 133     # ... the body it reaches for or holds, plus 1 (it follows the body into a flight slot: DirHorde._carryRefs); 0 nobody
@@ -16,10 +16,17 @@ const G_WX: int = 137     # ... the way to the body at the press, in thousandths
 const G_WY: int = 138
 const G_OPEN: int = 139   # ... the tick the opening after a miss ends, plus 1; 0 none
 const G_SPENT: int = 140  # ... 1 after a hold, until a blow or a shot of theirs has touched somebody
-const G_WAIT: int = 141   # ... 1 while an A waits for the blow on its way
+const G_WAIT: int = 141   # ... the tick an A began to wait for the blow on its way, plus 1; 0 none
+const G_LAST: int = 143   # ... the body they let go of last, plus 1; 0 none
+const G_LAT: int = 144    # ... the tick of it
 const G_BY: int = 142     # on a pack body: the seat that holds it, plus 1; 0 nobody
 
+## Why a grab ended, on the end's cue: time (holdTicks), guard (a fresh LB), holder (hit, down, sent or gone), taken (a blow or a body struck the held one),
+## gone (the held one isn't there any more), wall, house, ground (met at the pair's struck speed or more), run (the run is over), reach (never closed).
+const CAUSES: Array = ["time", "guard", "holder", "taken", "gone", "wall", "house", "ground", "run", "reach"]
+
 static var _force: int = -1   # a check's switch: 1 on, 0 off, -1 the data's
+static var blind: String = ""   # checks only: the mend left out ("met", "owner", "wait", "newest", "even", "past"), so a row can be seen to fail without it
 
 
 static func setForce(v: int) -> void:
@@ -87,7 +94,8 @@ static func press(S: SimState, A) -> void:
 	if DirHorde.chargeOn() and DirHorde._tg(A, DirHorde.T_CH) != 0 and not DirFinish.holding(A):
 		DirHorde._chargeRelease(S, A)   # a held blow goes now, as at any other press, and the grab waits for it
 	if _blowComing(A):
-		_s(A, G_WAIT, 1)
+		if _g(A, G_WAIT) == 0 or blind != "newest":
+			_s(A, G_WAIT, S.tick + 1)   # (a second A is the newest press: it waits its own time)
 		return
 	_reach(S, A)
 
@@ -184,10 +192,22 @@ static func seatTick(S: SimState, A) -> void:
 		_s(A, G_OPEN, 0)
 		_guardBack(S, A)
 		_kept(S, A)
+	elif S.tick > _g(A, G_WAIT) - 1 and _newer(A) and blind != "newest":
+		_s(A, G_WAIT, 0)   # the newest press wins (docs/design/control-rules.md): the grab gives way to it, unsaid, as to a blow's
 	elif not _blowComing(A):
 		_s(A, G_WAIT, 0)
 		if A.state == "free" and A.stunTicks <= 0:
 			_reach(S, A)
+	elif S.tick - (_g(A, G_WAIT) - 1) >= int(cfg().get("waitTicks", 60)) and blind != "wait":
+		_s(A, G_WAIT, 0)   # the blow it waited for never came: the press is let go of, and says so
+		DirExchange.refused(S, A, "busy")
+
+
+## A press that isn't a blow's (takes has those) came while an A waits: a fresh LB, a dodge, a charge, a loadout press. (The right stick
+## clears it through takes.)
+static func _newer(A) -> bool:
+	var i = A.input
+	return i != null and (i.guardPress or i.dodge or i.powerPress or i.charge or i.special > 0)
 
 
 ## The press acts: the body is chosen, the player's speed is noted, the guard goes down and the step in starts. Nobody in reach: the hand goes out all the same.
@@ -224,10 +244,10 @@ static func _reach(S: SimState, A) -> void:
 static func _tell(S: SimState, A) -> void:
 	if A.input != null and (A.input.guardPress or A.input.dodge) and S.tick > _g(A, G_AT) - 1:
 		A.hd.buf = 0   # called off by the player's own dodge or guard, as a blow's step in is (LB and A down on one tick is an A)
-		_end(S, A, "lost")
+		_end(S, A, "lost", "reach")
 		return
 	if A.state != "free" or A.stunTicks > 0:
-		_end(S, A, "lost")
+		_end(S, A, "lost", "reach")
 		return
 	_guardOff(A)
 	var M = S.fighters[_g(A, G_TO) - 1] if _g(A, G_TO) != 0 else null
@@ -240,7 +260,7 @@ static func _tell(S: SimState, A) -> void:
 	if M != null and DirBands.dist(A, M) <= _tol(M):
 		_catch(S, A, M)
 		return
-	_end(S, A, "miss")
+	_end(S, A, "miss", "reach")
 	_s(A, G_OPEN, S.tick + int(cfg().missTicks) + 1)
 	_guardOff(A)
 
@@ -267,7 +287,7 @@ static func _catch(S: SimState, A, M) -> void:
 	M.rush = null
 	A.rush = null
 	if not SimPair.take(S, A, M, vx, vy):   # (never while on(S) says yes and the match runs)
-		_end(S, A, "lost")
+		_end(S, A, "lost", "reach")
 		_reel(S, M)
 		return
 	A.hd.buf = 0   # (a blow pressed while the hand was reaching is the release)
@@ -283,13 +303,17 @@ static func _catch(S: SimState, A, M) -> void:
 static func _carry(S: SimState, A) -> void:
 	var M = S.fighters[_g(A, G_TO) - 1]
 	if A.state != "free" or A.stunTicks > 0 or _g(M, G_BY) != S.fighters.find(A) + 1 or not SimPair.holding(A):
-		_drop(S, A)   # (the core lets go by itself when either is launched or starts a rush, and says nothing: it's asked here)
+		_drop(S, A, "gone" if not _mine(S, A, M) else "holder")   # (the core lets go by itself when either is launched or starts a rush, and says nothing: it's asked here)
 		return
 	if M.hd.phase != 5:
-		_end(S, A, "lost")   # (back in the fight by its own clock, with nobody asking for the hold meanwhile: it's nobody's)
+		_end(S, A, "lost", "gone")   # (back in the fight by its own clock, with nobody asking for the hold meanwhile: it's nobody's)
 		return
 	if A.input != null and A.input.guardPress:
-		_drop(S, A)   # a fresh LB: no throw, and the same press raises the guard
+		_drop(S, A, "guard")   # a fresh LB: no throw, and the same press raises the guard
+		return
+	var met: int = SimPair.met(A)
+	if met != SimPair.MET_NONE and blind != "met":
+		_ram(S, A, M, met)
 		return
 	_guardOff(A)
 	if A.act.dodgeTick == S.tick:
@@ -304,12 +328,13 @@ static func _carry(S: SimState, A) -> void:
 
 ## The one end of every reach and every hold: the pair parts, every mark goes, the guard is the player's again, and it's said. The body that was held, or null;
 ## what becomes of it is the caller's.
-static func _end(S: SimState, A, word: String):
+static func _end(S: SimState, A, word: String, cause: String):
 	var M = bodyOf(S, A)
 	var to: int = _g(A, G_TO)
 	if M != null:
 		SimPair.end(S, A)
-		_s(M, G_BY, 0)
+		if _mine(S, A, M):
+			_s(M, G_BY, 0)   # (a body that came into its place since may be in the partner's hands: that mark is theirs)
 		_s(A, G_SPENT, 1)
 	else:
 		A.rush = null   # (the step in)
@@ -317,39 +342,108 @@ static func _end(S: SimState, A, word: String):
 		_s(A, i, 0)
 	_guardBack(S, A)
 	SimFx.cue(S, A, "horde_grab", word, String(S.fighters[to - 1].keys) if to != 0 else "")
+	S.out.fx[S.out.fx.size() - 1].cause = cause
 	return M
 
 
-## Let go with a throw. A body whose toughness the throw spends breaks open and flies as a beaten one; any other flies, pays where it lands, lies and comes back.
+## Whether the body in A's hand's place is still the one A took.
+static func _mine(S: SimState, A, M) -> bool:
+	return blind == "owner" or _g(M, G_BY) == S.fighters.find(A) + 1
+
+
+## Let go with a throw, along the left stick.
 static func _throw(S: SimState, A, M) -> void:
 	var c: Dictionary = cfg()
 	var u: PackedFloat64Array = _stick(A)
-	var toll: float = float(c.toll)
-	var spent: bool = M.hd.worth <= toll + 1.0e-9
-	var way: int = _wayOf(u)
-	var v: PackedFloat64Array = throwSpeed(S, M, A.vx, A.vy, u, spent)
-	_end(S, A, "throw")
-	if not spent:
+	var v: PackedFloat64Array = throwSpeed(S, M, A.vx, A.vy, u, M.hd.worth <= float(c.toll) + 1.0e-9)
+	_end(S, A, "throw", "time")
+	_go(S, A, M, v, _wayOf(u))
+	_let(S, A, M)
+
+
+## The pair met something at the pair's struck speed or more (SimPair.met): the hold is over and the enemy goes on into it at the pair's speed, with no send
+## added. The player keeps that speed too (Orb, 26 December: a grab never halts the fight) and only their own flight answers what is in THEIR way: a wall on
+## the line stops them there, a house of the front row or the ground doesn't.
+static func _ram(S: SimState, A, M, met: int) -> void:
+	var v: PackedFloat64Array = SimPair.metVelocity(A)
+	_end(S, A, "throw", "wall" if met == SimPair.MET_WALL else ("house" if met == SimPair.MET_HOUSE else "ground"))
+	_go(S, A, M, v, 0)
+	_let(S, A, M)
+
+
+## Body M leaves the hand at velocity v. A body whose toughness the throw spends breaks open and flies as a beaten one, or, let go near the ground, goes along it
+## (_low); any other flies, pays where it lands, lies and comes back. way: 1 thrown up, -1 down, 0 anything else.
+static func _go(S: SimState, A, M, v: PackedFloat64Array, way: int) -> void:
+	var toll: float = float(cfg().toll)
+	if M.hd.worth > toll + 1.0e-9:
 		if not DirOffFeet.start(S, A, M, v[0], v[1], toll):
 			_reel(S, M)
 		return
 	M.hd.worth -= toll
 	var sp: float = SimDetMath.hypot(v[0], v[1])
-	DirHorde._break(S, A, M, 2, 0, -1, PackedFloat64Array([v[0] / sp, v[1] / sp]), "grab", 0, sp)
-	if way < 0:   # down: the slam a juggle's down strike gives
+	var along: bool = way == 0 and _low(S, M)   # (asked before the break: a broken body near the ground is read as one lying)
+	DirHorde._break(S, A, M, 2, 0, -1, PackedFloat64Array([v[0] / sp, v[1] / sp]) if sp > 0.0 else PackedFloat64Array([A.face, 0.0]), "grab", 0, maxf(sp, 1.0))
+	if along:
+		# the finish across on a low body, with its slide as the data has it: kept 1 aimed, + 2 to the left, + 4 x the plain way
+		# n is 0, the body leaves at once: the length passed in holds only then. Held some ticks first, the finish plans again as it leaves, and the length is lost
+		DirFinish.go(S, A, M, DirFinish.ACROSS, true, 0, _row(sp), "grab", 0, 1 + (2 if v[0] < 0.0 else 0) + 4 * DirFinish.ACROSS, 0, 0.0 if blind == "even" else _far(sp))
+	elif way < 0:   # down: the slam a juggle's down strike gives
 		SimJuggle.slam(S, M, A)
 		DirHorde._ts(M, DirHorde.T_JSB, (S.fighters.find(A) + 1) | (2 << 3))
 		DirHorde._ts(M, DirHorde.T_JOK, 0)
 
 
+## Let go near the ground: under the finish's own low line, over the ground itself, with the finish and its slide on (horde.json juggle.finish.line.slide). With
+## either off it's the plain throw.
+static func _low(S: SimState, M) -> bool:
+	return DirFinish.on(S) and DirFinish.slideOn() and DirFinish.overGround(S, M) and DirFinish.height(S, M) < float(DirFinish.cfg().line.low.underBh) * DirBands.BH
+
+
+## The slide's row (the finish's: 0 a light one to 3 the longest) by how fast the throw leaves: lowFrom's last speed it reaches.
+static func _row(sp: float) -> int:
+	var from: Array = cfg().get("lowFrom", [0, 900, 1500, 2100])
+	var r: int = 0
+	for i in range(mini(4, from.size())):
+		if sp >= float(from[i]):
+			r = i
+	return r
+
+
 ## Dropped: at the pair's speed, and it costs the body nothing. That speed is read off the body: the player's own may be a launch's by now. A body that
 ## something else has already sent or moved is only let go of.
-static func _drop(S: SimState, A) -> void:
+## How far it slides, in body heights: the finish's four lengths, growing evenly between lowFrom's speeds (Game Design, 28 December: no steps).
+static func _far(sp: float) -> float:
+	var from: Array = cfg().get("lowFrom", [0, 900, 1500, 2100])
+	var sl: Dictionary = DirFinish.cfg().line.slide
+	var bh: Array = sl.sets[String(sl.set)].bh
+	var n: int = mini(from.size(), bh.size())
+	for i in range(1, n):
+		if sp < float(from[i]):
+			return lerpf(float(bh[i - 1]), float(bh[i]), clampf((sp - float(from[i - 1])) / (float(from[i]) - float(from[i - 1])), 0.0, 1.0))
+	return float(bh[n - 1])
+
+
+static func _drop(S: SimState, A, cause: String) -> void:
 	var M = bodyOf(S, A)
-	var mine: bool = M != null and M.state == "free" and M.rush == null
-	_end(S, A, "drop" if mine else "lost")
+	var mine: bool = M != null and not M.out and M.state == "free" and M.rush == null and _mine(S, A, M)
+	_end(S, A, "drop" if mine else "lost", cause)
 	if mine and not DirOffFeet.start(S, A, M, M.vx, M.vy):
 		_reel(S, M)
+	if mine:
+		_let(S, A, M)
+
+
+## M was let go of now (asked once it's in its place: a broken body changes places as it leaves).
+static func _let(S: SimState, A, M) -> void:
+	_s(A, G_LAST, S.fighters.find(M) + 1)
+	_s(A, G_LAT, S.tick)
+
+
+## Whether o is the enemy f just let go of, still reeling, falling or flying from it, for as long after as a hold lasts (holdTicks): the dash's easing into its
+## target (DirBands.arrive) passes them by, or the player would stop dead in front of the one they threw. Pure.
+static func past(S: SimState, f, o) -> bool:
+	var k: int = _g(f, G_LAST) - 1
+	return k >= 0 and blind != "past" and S.tick - _g(f, G_LAT) <= int(cfg().holdTicks) and k < S.fighters.size() and S.fighters[k] == o and o.hd.phase >= 5
 
 
 static func _reel(S: SimState, M) -> void:
@@ -361,18 +455,18 @@ static func _reel(S: SimState, M) -> void:
 ## their return.
 static func cut(S: SimState, A, gone: bool = false) -> void:
 	if holding(A):
-		_drop(S, A)
+		_drop(S, A, "holder")
 	elif reaching(A):
-		_end(S, A, "lost")
+		_end(S, A, "lost", "holder")
 	if gone:
-		for i in [G_OPEN, G_SPENT, G_WAIT]:
+		for i in [G_OPEN, G_SPENT, G_WAIT, G_LAST]:
 			_s(A, i, 0)
 
 
 ## Something else took body M (DirHorde._spoil: a partner's blow or shot, a body flying into it): the hold is over, and that blow decides what it does.
 static func freed(S: SimState, M) -> void:
 	if held(M):
-		_end(S, holderOf(S, M), "lost")
+		_end(S, holderOf(S, M), "lost", "taken")
 
 
 ## The run is over: whoever is held is let go where they are.
@@ -380,7 +474,7 @@ static func over(S: SimState) -> void:
 	for q in range(SimHorde.seats):
 		var A = S.fighters[q]
 		if reaching(A) or holding(A):
-			_end(S, A, "lost")
+			_end(S, A, "lost", "run")
 
 
 # ---- the throw's sum

@@ -446,6 +446,8 @@ static func arrive(S: SimState, f, dt: float) -> void:
 	var o = DirBrawl.rivalOf(S, f)
 	if o == null or o == f:
 		return
+	if S.hordeOn and DirOpenHand.past(S, f, o):
+		return   # the one they just let go of from a grab: that never stops them (Orb, 26 December); toward everybody else it eases as ever
 	var c: Dictionary = data().arrive
 	var dx: float = SimWrap.sdx(f.x, o.x)
 	var dy: float = o.y - f.y
