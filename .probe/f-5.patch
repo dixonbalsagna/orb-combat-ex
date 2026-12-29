@@ -1,0 +1,47 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index 4112304..8d638b1 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -16,6 +16,8 @@
+     "_finishRoom": "off; finish-room (docs/camera/pending/finish-room), with wholeBody only: when a player on their own screen finishes an enemy upward in a Pile-On, the picture makes room above at the blow (the fighter a little lower, the picture 8% wider) so the enemy is seen rising, and eases back.",
+     "launchRoom": false,
+     "_launchRoom": "off; launch-room (docs/camera/pending/launch-room), with wholeBody and finishRoom only: when a player on their own screen sends an enemy up in a Pile-On and it would leave the picture within half a second, the picture goes out just far enough to keep it that long, then comes back. It takes the place of finish-room's 8% wider for every such blow. The player stands no lower",
++    "cleanZoom": false,
++    "_cleanZoom": "off; clean-zoom (docs/camera/pending/second-match): a match opens at its own size instead of easing in from the size the last one ended at",
+     "slideHold": false,
+     "_slideHold": "off; slide-hold (docs/camera/pending/slide-hold): when a player finishes an enemy along the ground in a Pile-On, the picture goes over once, eased, so that the place where the enemy stops is in it with the player, stays a moment and goes back. No wider for it, and the player always stays in it.",
+     "calmBrawl": false,
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 98973ba..74a07f8 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -832,6 +832,9 @@ func _target_any(S: SimState, k: int) -> float:
+ ## Every field a match may leave behind, as a new camera has it; reset() sets the rest itself. Not here: the settings (main and the options set them), the counts for the checks,
+ ## and the zoom's own ease (_ozs, _ozv), which is carried on into the next match's first quarter second. render/camera/tests/second_match_check.gd names any field that is left out.
+ func _as_new() -> void:
++	if clean_zoom:
++		_ozs = PackedFloat64Array([0.0, 0.0])   # (0: the first picture takes its own zoom, nothing to ease from)
++		_ozv = PackedFloat64Array([0.0, 0.0])
+ 	_swing_th0 = 0.0
+ 	_swing_th1 = 0.0
+ 	_swing_dur = CamParams.T_SWING
+@@ -7099,6 +7102,7 @@ var _sld_was: Dictionary = {}             # ... pack body: [the player it is on,
+ var _sld_by := Vector2.ZERO               # ... how far it's over for them, units (for the checks)
+ var _sld_ev: Array = []                   # ... what the walk ahead would tell; nobody hears it
+ var sld_told: Array = []                  # ... each answer: [tick, slot, where it stops, in how many ticks] (for the checks; cleared by reset)
++var clean_zoom: bool = CamPlaces.piece("cleanZoom")   # clean-zoom (data/camera/swing.json pieces, off): a match's first picture stands at its own zoom, not easing in from the last match's
+ var launch_room: bool = CamPlaces.piece("launchRoom")   # launch-room (CamParams.LR_*; data/camera/swing.json pieces, off on main): the picture goes out for a launch only when that body would leave it too soon, and only as far as it needs: _lr_tick
+ var launch_room_ticks: int = CamParams.LR_TICKS
+ var launch_room_sides: bool = true   # ... by the side as well as over the top
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 1d78f7c..47b5070 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -25,6 +25,7 @@
+         "throwWide": { "type": "boolean" },
+         "calmBrawl": { "type": "boolean" },
+         "launchRoom": { "type": "boolean" },
++        "cleanZoom": { "type": "boolean" },
+         "slideHold": { "type": "boolean" },
+         "pileOnCalm": { "type": "boolean" },
+         "swingView": { "type": "boolean" },
