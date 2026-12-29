@@ -1,0 +1,112 @@
+diff --git a/sim/world/tools/zz_near_count.gd b/sim/world/tools/zz_near_count.gd
+new file mode 100644
+index 000000000..120823686
+--- /dev/null
++++ b/sim/world/tools/zz_near_count.gd
+@@ -0,0 +1,106 @@
++extends SceneTree
++## Probe, counting only: how many of the mark store's records can reach a finest drawn tile near a fighter, in the wet count's match.
++##   godot --headless --path . --script res://sim/world/tools/zz_near_count.gd -- [--planet=4] [--max=36000] [--digs=10]
++## A record reaches a tile when its box (centre, REACH_R radii each way) meets the tile's box, as the store's grid lists it. A tile is the finest level's width, centred on the
++## point (the drawn grid's own edges are not used). "A dash's reach" is DASH units each side of a player along the fight's line. "Wholly under": a LATER record whose bowl radius holds its whole reach.
++const DASH: float = 2000.0
++var half: float = 0.0
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var top: int = 36000
++	var digs: int = 0   # trial only: craters dug under player one at the start, to see the counts move
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planet="):
++			planets = [int(a.substr(9))]
++		elif a.begins_with("--max="):
++			top = int(a.substr(6))
++		elif a.begins_with("--digs="):
++			digs = int(a.substr(7))
++	for p in planets:
++		if _match(p, 4, top, digs) < 18000 and top >= 18000:
++			_match(p, 8, top, digs)
++	quit(0)
++
++
++func _reaching(S: SimState, x: float) -> Array:
++	SimField.pointAt(S, x)
++	var R: float = WorldStore._R()
++	var c: Array = [SimField.ox * R, SimField.oy * R, SimField.oz * R]
++	var out: Array = []
++	for k in range(S.storeN):
++		var o: int = k * WorldStore.STRIDE
++		var far: float = WorldStore.REACH_R * S.store[o + 4] + half
++		if absf(S.store[o + 1] * R - c[0]) <= far and absf(S.store[o + 2] * R - c[1]) <= far and absf(S.store[o + 3] * R - c[2]) <= far:
++			out.append(k)
++	return out
++
++
++func _hidden(S: SimState, k: int) -> bool:
++	var R: float = WorldStore._R()
++	var o: int = k * WorldStore.STRIDE
++	for j in range(k + 1, S.storeN):
++		var q: int = j * WorldStore.STRIDE
++		var d: float = Vector3(S.store[o + 1] - S.store[q + 1], S.store[o + 2] - S.store[q + 2], S.store[o + 3] - S.store[q + 3]).length() * R
++		if S.store[q + 4] > S.store[o + 4] and d + WorldStore.REACH_R * S.store[o + 4] <= S.store[q + 4]:
++			return true
++	return false
++
++
++func _mid(a: Array, q: float) -> int:
++	if a.is_empty():
++		return 0
++	var s: Array = a.duplicate()
++	s.sort()
++	return s[mini(s.size() - 1, int(s.size() * q))]
++
++
++func _match(planet: int, waves: int, top: int, digs: int) -> int:
++	var su: Dictionary = {"aiLevel": "medium", "assists": [[], []], "horde": true, "planet": planet, "planetGen": 3, "planetSize": "big",
++		"slots": ["PROTAGONIST", "RIVAL"], "touch": 1, "v2": [true, true], "waves": waves, "walls": true}
++	WorldStarts.data()["enabled"] = true
++	for e in WorldStarts.bakedData().get("sizes", {}).get("big", {}).get("starts", []):
++		if e is Dictionary and int(e.get("planet", -1)) == planet and e.has("arena"):
++			su["arena"] = e.arena
++			break
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	half = RenderTileField.edge() / float(RenderTileField.level0_for(SimConst.PLANET_NC) << (RenderTileField.LEVELS - 1)) * 0.5
++	for i in range(digs):
++		WorldCrater.dig(S, SimWrap.wrap(S.fighters[0].x + i * 40.0), 400.0, null, "blast")
++	print("START planet %d gen 3 big, arena %s, Pile-On %s, waves %d | holes-fill %s, planet water %s | finest tile %.0f units wide" % [planet, su.has("arena"), S.hordeOn,
++		S.horde.count if S.hordeOn else 0, WorldFill.on(), WorldFill.planetWater(S), half * 2.0])
++	var under: Array = []   # the counts under the two players, the last 600 ticks
++	var at: Array = []
++	var t: int = 0
++	var last: int = 0
++	while t < top and S.game.ko == null:
++		SimCore.step(S)
++		t += 1
++		for i in range(2):
++			under.append(_reaching(S, S.fighters[i].x).size())
++		if under.size() > 1200:
++			under = under.slice(under.size() - 1200)
++		if t % 600 == 0 or t == top or S.game.ko != null:
++			var line: Array = []
++			var seen: Dictionary = {}
++			for i in range(2):
++				var d: float = -DASH
++				while d <= DASH:
++					var got: Array = _reaching(S, SimWrap.wrap(S.fighters[i].x + d))
++					line.append(got.size())
++					for k in got:
++						seen[k] = true
++					d += half * 2.0
++			var gone: int = 0
++			for k in seen:
++				gone += 1 if _hidden(S, k) else 0
++			last = _mid(under, 0.5)
++			print("AT planet %d waves %d: %.0f s, records %d, field records %d | tiles on the line: middle %d, 95th %d, most %d | under the players, middle of the last 600 ticks %d | reaching those line tiles %d, of them wholly under a later one %d" % [
++				planet, waves, t / 60.0, S.storeN, S.fieldRecs.size(), _mid(line, 0.5), _mid(line, 0.95), _mid(line, 1.0), last, seen.size(), gone])
++			if t in [3600, 7200, 10800, 18000]:
++				at.append("minute %d: %d" % [t / 3600, last])
++	print("END planet %d waves %d: under the players, %s, end: %d | match %.0f s%s" % [planet, waves, ", ".join(at), last, t / 60.0, "" if S.game.ko != null else " (cap)"])
++	SimCore.dispose(S)
++	return t
