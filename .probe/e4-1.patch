@@ -1,0 +1,40 @@
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+index 59fe39295cd8578da6b9826278d6014805a7a160..1e3c4a0677ffe45d1bb19aefec76c0cb70121649 100644
+--- a/qa/still-ground.gd
++++ b/qa/still-ground.gd
+@@ -161,7 +161,7 @@ func _pads() -> void:
+ 		if best != null:
+ 			_in[q].mx = signf(SimWrap.sdx(P.x, best.x))
+ 			_in[q].my = signf(best.y - P.y) if absf(best.y - P.y) > 30.0 else 0.0
+-		_in[q].light = S.horde.rest <= 0 and S.tick % 7 == q
++		_in[q].light = S.horde.rest <= 0 and S.tick % 7 == q and not _main.host.intro_running()   # (a press would skip the entrance, a tick before the first landing)
+ 
+ 
+ func _tally() -> void:
+@@ -1458,6 +1458,8 @@ func _case(name: String) -> void:
+ 			_pad_seats = 0 if play == "duel" else (1 if play == "pile1" else 2)
+ 			var su: Dictionary = _main._planet_setup() if opts.has("sg-game") else _setup()
+ 			su.merge({"horde": play != "duel"}, true)   # (always named: a setup that names no "horde" plays a Pile-On wherever its switch is on)
++			if opts.has("sg-entrance"):   # --sg-entrance: with the fighters' entrance, as a player who doesn't skip it sees it. Without the word there's none: a tool that drives the scene gets none from main
++				su["intro"] = true
+ 			_main.start_match(int(opts.get("sg-seed", "4")), {"p1": _pad_seats < 1, "p2": play != "pile2"}, su)   # (a computer seat in a Pile-On is parked, so a pad plays it)   # (sg-game: the match --bench plays with the same planet words)
+ 			while _main.host.loading() or not _main._build_queue.is_empty():
+ 				await get_tree().process_frame
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 97316086423fa4510c835e5f71f5e0d385725a99..3203cbd34f3a5a2e49d24462dd51f9e74266c36b 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -1712,10 +1712,11 @@ func _tell_rough(host: SimHost) -> void:
+ 			e[4] += 1 if off > 20.0 else 0
+ 			_off_all[i] = e
+ 		_off_near[i] = near
+-	if S.tick % 60 == 0 and S.tick != _px_tick and field.field_world:
++	var enters: bool = S.intro != null and int(S.intro.left) > 0   # (the fighters' entrance runs, --sg-entrance: closer in its first second, for the first landing at tick 36)
++	if (S.tick % 60 == 0 or (enters and S.tick < 60 and S.tick % 6 == 0)) and S.tick != _px_tick and field.field_world:
+ 		_px_tick = S.tick
+ 		_pixels_off(S)
+-	if S.tick % 300 != 0 or S.tick == _rough_tick:
++	if (S.tick % 300 != 0 and not (enters and S.tick in [36, 60, 120])) or S.tick == _rough_tick:
+ 		return
+ 	for more in [1, 2]:
+ 		var all: float = maxf(float(_px[0]), 1.0e-9) / 100.0
