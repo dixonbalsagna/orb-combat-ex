@@ -645,8 +645,13 @@ func _alone() -> void:
 ## One on one with a computer: the clock's two integers on the first body are, tick for tick, what the one clock for everybody held there.
 func _duel() -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 7, {"p1": false, "p2": true}, SETUP.duplicate())
+	SimCore.newMatch(S, 7, {"p1": false, "p2": true}, SETUP.merged({"horde": false}))   # (named: Orb's switches turn the data's Pile-On on, and a match that doesn't say takes the data's)
 	SimCore.step(S, [])
+	print("      its stage: a Pile-On %s, %d bodies" % [str(S.hordeOn), S.fighters.size()])
+	if S.hordeOn or S.fighters.size() != 2:
+		ok(false, "one on one with a computer: NO STAGE, the match isn't one on one, so nothing was read")
+		SimCore.dispose(S)
+		return
 	var P = S.fighters[0]
 	var C = S.fighters[1]
 	C.x = SimWrap.wrap(P.x + 5000.0)
@@ -678,7 +683,13 @@ func _duel() -> void:
 					stick = word
 					since = int(round(S.T * 60.0)) + 1
 			DirSwing._nudgeTick(S)
-			wrong += 0 if DirSwing._g(S, DirSwing.N_STICK) == stick and DirSwing._g(S, DirSwing.N_SINCE) == since else 1
+			var same: bool = DirSwing._g(S, DirSwing.N_STICK) == stick and DirSwing._g(S, DirSwing.N_SINCE) == since
+			if not same and wrong == 0:   # the first tick that differs says why: who flies by the rule's own reading, and what it reads
+				var who = DirSwing._flyer(S)
+				print("      the first that differs, tick %d: held %s; the clock %d since %d, as it was %d since %d; the flier %s; the computer: %s, dash %s, stick %.2f, speed %.0f of %.0f, flat out %s, flies %s, %.0f from its rival (body %d); landmarks %s, a Pile-On %s, %d bodies" % [
+					t, str(held), DirSwing._g(S, DirSwing.N_STICK), DirSwing._g(S, DirSwing.N_SINCE), stick, since, "none" if who == null else str(S.fighters.find(who)), str(C.state), str(C.input.dash), float(C.input.mx), C.vx, SimFighter.flightSpeed(S, C, true),
+					str(DirSwing._flat(S, C)), str(DirSwing._flies(S, C)), SimWrap.sdx(C.x, DirBrawl.rivalOf(S, C).x), S.fighters.find(DirBrawl.rivalOf(S, C)), str(DirSwing.lmOn()), str(S.hordeOn), S.fighters.size()])
+			wrong += 0 if same else 1
 			var yes: bool = since > 0 and int(held[0]) >= 0 and int(round(S.T * 60.0)) - (since - 1) >= 60
 			choice += 0 if (DirSwing._flyingByChoice(S) != null) == yes else 1
 			passed += 1 if yes else 0
