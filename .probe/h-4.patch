@@ -1,0 +1,95 @@
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index c0fd77b..4243a0d 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -30,10 +30,9 @@ const CASES: Array = [
+ 	["pile-menu", "duel of two computers", "tilt", "menu", "pile"],
+ 	["duel-rematch", "duel of two computers", "tilt", "rematch", "duel"],   # (a rematch is the match before again, so a duel)
+ 	["pile-slide", "pile", "slide", "start", "pile"],
+-	["pile-throw", "pile", "throw", "start", "pile"],
+ 	["duel-no-entrance", "duel of two computers", "tilt", "start", "duel"],
+ 	["duel-skipped", "duel of two computers", "tilt", "start", "duel with its entrance, skipped at once"],
+-	["duel-transformation", "duel of two computers", "transformation", "start", "pile"],
++	["any-shot", "-", "-", "start", "pile"],   # (stands for every shot, throw and transformation no seed has met: _spoil)
+ ]
+ 
+ ## The fields a new match keeps on purpose: SETTINGS (main.gd, SplitView and the options set them; nothing in split_rig.gd does) and COUNTS (for the checks, never read by the picture).
+@@ -209,12 +208,8 @@ func _runs(what: String) -> bool:
+ 			return r._scape_t >= 0.0 and r._shot_pitch <= -TILT
+ 		"tilt":   # (whatever shot it is: an angle, a landscape, a transformation, a finish)
+ 			return absf(r._shot_pitch) >= TILT
+-		"transformation":
+-			return r._tf_phase != "" and r._shot_pitch <= -TILT
+ 		"slide":
+ 			return r._sld_by.length() > 75.0
+-		"throw":
+-			return r._to_n >= 0 or r._tw_t >= 0.0
+ 	return false
+ 
+ 
+@@ -266,6 +261,8 @@ func _case(c: Array) -> void:
+ 	var horde: bool = S.hordeOn
+ 	print("  %s: next match by %s: seed %d, planet %s, %.0f units round, Pile-On %s; the camera begins with a shot's tilt of %.2f degrees" % [name_, c[3], main.host.seed, str(main.host.setup_used.get("planet", "?")), SimConst.W, str(horde), main.split_rig._shot_pitch])
+ 	_ok(main.host.ticks == 0, "%s: the next match has only begun (tick %d)" % [name_, main.host.ticks])
++	if name_ == "any-shot":
++		_spoil()
+ 	_make_twin()
+ 	var left: Array = _left()
+ 	var zoom: Array = left.filter(func(l): return ZOOM.has(l[0]))
+@@ -326,6 +323,56 @@ func _wipe() -> void:
+ 			r.set(p.name, clean.get(p.name))
+ 
+ 
++## Whatever a match may leave behind, at once: every field the reset has to see to is given another value, and the camera is reset as main does it for the next match. What a reset
++## doesn't clear stays spoiled and is named by the LEFT lines, whichever shot would have left it.
++func _spoil() -> void:
++	var r: SplitRig = main.split_rig
++	var w: float = r.vw
++	var h: float = r.vh
++	var kept: Array = []
++	var n: int = 0
++	for k in _fields():
++		if k in ["_ozs", "_ozv"] and not strict:
++			continue
++		var was = r.get(k)
++		r.set(k, _other(was))
++		if _same(was, r.get(k), 0):
++			kept.append(k)
++		else:
++			n += 1
++	print("  any-shot: %d fields were given another value; these couldn't be: %s" % [n, str(kept)])
++	_ok(n >= 500, "any-shot: at least 500 fields were given another value: %d" % n)
++	r.reset(main.host.S, w, h)
++
++
++func _other(v):
++	match typeof(v):
++		TYPE_BOOL:
++			return not v
++		TYPE_INT:
++			return v + 3
++		TYPE_FLOAT:
++			return v + 7.25 if is_finite(v) and absf(v) < 1.0e6 else 7.25
++		TYPE_STRING:
++			return v + "spoiled"
++		TYPE_VECTOR2:
++			return v + Vector2(7.25, 7.25)
++		TYPE_VECTOR3:
++			return v + Vector3(7.25, 7.25, 7.25)
++		TYPE_DICTIONARY:
++			var d: Dictionary = v.duplicate()
++			d["spoiled"] = 1
++			return d
++		TYPE_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_VECTOR2_ARRAY:
++			var l = v.duplicate()
++			if l.is_empty() and typeof(v) == TYPE_ARRAY and not v.is_typed():
++				l.append(7.25)
++			for i in range(l.size()):
++				l[i] = _other(l[i])
++			return l
++	return v
++
++
+ func _make_twin() -> void:
+ 	var r: SplitRig = main.split_rig
+ 	twin = SplitRig.new()
