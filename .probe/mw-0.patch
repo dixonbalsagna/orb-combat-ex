@@ -1,0 +1,90 @@
+diff --git a/sim/director/tools/tall_look_check.gd b/sim/director/tools/tall_look_check.gd
+index 21e9c06..8149947 100644
+--- a/sim/director/tools/tall_look_check.gd
++++ b/sim/director/tools/tall_look_check.gd
+@@ -195,10 +195,10 @@ func _press(S: SimState, t: int) -> SimIntent:
+ 
+ 
+ ## One fight: [degrees turned by brawl turns, the stops the look made, those with no more tall land in front than when the turn began].
+-func _fight(touch: int, on: bool) -> Array:
++func _fight(planet: int, touch: int, on: bool) -> Array:
+ 	_set_rule(on)
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 2, {"p1": false, "p2": true}, {"planet": 7, "touch": touch, "planetGen": 3, "intro": false, "horde": false, "swing": "full"})
++	SimCore.newMatch(S, 2, {"p1": false, "p2": true}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false, "swing": "full"})
+ 	var out: Array = [0.0, 0, 0]
+ 	for t in range(TICKS):
+ 		for f in S.fighters:
+@@ -230,13 +230,16 @@ func _fight(touch: int, on: bool) -> Array:
+ func _fights() -> void:
+ 	print("-- fights")
+ 	var sum: Array = [[0.0, 0, 0], [0.0, 0, 0]]
+-	for touch in [1, 2, 3]:
+-		for on in [0, 1]:
+-			var r: Array = _fight(touch, on == 1)
+-			print("      touch-down %d, %s: %.1f degrees of slow turning, the look stopped %d, %d of them with no more tall land in front than when they began" % [touch, "on" if on == 1 else "off",
+-				r[0], r[1], r[2]])
+-			for q in range(3):
+-				sum[on][q] += r[q]
++	for planet in [7, 4, 5, 9]:   # the first where the look has something to stop; none: the row goes red
++		for touch in [1, 2, 3]:
++			for on in [0, 1]:
++				var r: Array = _fight(planet, touch, on == 1)
++				print("      planet %d, touch-down %d, %s: %.1f degrees of slow turning, the look stopped %d, %d of them with no more tall land in front than when they began" % [planet, touch, "on" if on == 1 else "off",
++					r[0], r[1], r[2]])
++				for q in range(3):
++					sum[on][q] += r[q]
++		if int(sum[0][2]) > 0:
++			break
+ 	ok(int(sum[0][2]) > 0, "off, the look stops turns with no more tall land in front than when they began: %d of %d" % [sum[0][2], sum[0][1]])
+ 	rule(int(sum[1][2]) == 0 and float(sum[1][0]) > float(sum[0][0]) + 15.0, "on, it stops none of those (%d of %d), and the slow turns get further: %.0f degrees against %.0f" % [sum[1][2], sum[1][1],
+ 		sum[1][0], sum[0][0]])
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index 52b35bf..89a8a9e 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -71,9 +71,34 @@ func _initialize() -> void:
+ ## A duel on field planet 7, the walls as asked, both seats players (ai: both the computer's). Pile-On off by name: in Orb's state it is the
+ ## default match, and a computer seat there is an empty one.
+ ## meet: the projectile meeting, -1 as the data has it, 0 off, 1 on.
++## The planet the duels play on: the first of the four that has every kind of building they ask for (7, as ever, where it has them), found once.
++## None has them: 7, and the rows that ask for a building go red.
++var _land: int = -1
++
++
++func _duelPlanet() -> int:
++	if _land >= 0:
++		return _land
++	_land = 7
++	for planet in [7, 4, 5, 9]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": planet, "planetGen": 3, "intro": false, "walls": true, "v2": [true, true], "horde": false})
++		var have: Array = []
++		for q in [[120.0, 900.0, 380.0], [150.0, 700.0, 600.0], [150.0, 900.0, 900.0], [400.0, 3000.0, 900.0]]:
++			have.append(_across(S, q[0], q[1], q[2]).size())
++		var tall: bool = not _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-150.0, 200.0], [-260.0, 200.0]]).is_empty()
++		print("      planet %d: %d buildings standing, of the four kinds the duels ask for %s, room before a tall one %s" % [planet, S.buildings.size(), str(have), str(tall)])
++		SimCore.dispose(S)
++		if tall and have.min() > 0:
++			_land = planet
++			break
++	return _land
++
++
+ func _duel(seed: int, walls: bool, ai: bool = false, meet: int = -1) -> SimState:
++	var land: int = _duelPlanet()
+ 	var S := SimCore.createSim()
+-	var o := {"planet": 7, "planetGen": 3, "intro": false, "walls": walls, "v2": [true, true], "horde": false}
++	var o := {"planet": land, "planetGen": 3, "intro": false, "walls": walls, "v2": [true, true], "horde": false}
+ 	if meet >= 0:
+ 		o["meet"] = meet == 1
+ 	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, o)
+@@ -625,7 +650,7 @@ func _metSaid(m: Dictionary) -> String:
+ 
+ func _w9run(tier: float, walls: bool, noPlan: bool = false, meet: int = -1) -> Dictionary:
+ 	var S: SimState = _duel(5, walls, false, meet)
+-	var r := {"found": false, "aim": -1, "b": -1, "state": "", "rush": false, "sp": 0.0, "gap": -1.0, "inside": 0}
++	var r := {"found": false, "aim": -1, "b": -1, "state": "", "rush": false, "sp": 0.0, "gap": -1.0, "inside": 0, "meets": {"hit": "", "past": 0.0, "inside": 0}}
+ 	var w: Array = _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-150.0, 200.0], [-260.0, 200.0]])
+ 	if w.is_empty():
+ 		SimCore.dispose(S)
