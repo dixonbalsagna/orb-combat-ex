@@ -224,6 +224,7 @@ static func _rewind(S, ent: Dictionary) -> bool:
 				e[0] = size
 				e[1] = got
 	ent.erase("fc")
+	ent.erase("hr")   # and the hill rings, by record index like the centres: a new record can take a dropped one's index
 	if ent.has("rise"):
 		ent["rise"] = {}   # (joined water) worked out from the ground as it was when first asked, dropped records maybe in it: worked out again on the next read
 	journal.resize(from)
