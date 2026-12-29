@@ -1,0 +1,1622 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 9f08285..a7526e0 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -148,6 +148,8 @@
+     "behindWindupMin": 30
+   }}},
+   "_pace": "Combat's game-speed pass for Orb, docs/combat/game-speed.md: the pack's attack speed, one choice a match. A setup's \"pace\" names a set here, and its numbers stand in for play.gapTicks, play.behindWindupMin and each kind's blow.windup and blow.damage in that match alone (SimHorde.data); a match with no \"pace\" plays the file's own. slower: about a third fewer wind-ups at a player, each shown for 0.4 s rather than 0.23, and each worth twice as much, so a player who answers none loses about as much of their body as before. offered: whether the host's set-up page shows the row (UI). Off on main",
++  "chase": {"enabled": false, "catchTicks": 12, "windowTicks": 90, "nearBh": 2, "coneDeg": 45, "turnDeg": 30, "heldAlone": true, "heldInCrowd": false, "owed": true, "owedTicks": 150, "flight": {"speed": 3000, "minTicks": 12, "maxTicks": 36, "ride": 0.5}},
++  "_chase": "Flying after the one you sent (docs/design/chase-in-pile-on.md; sim/director/pile_chase.gd). enabled: the one switch. catchTicks: no blow meets a body sent by B, a held stick or a last hit sooner than this after it left. windowTicks: how long after it left a press still goes after it. nearBh: an enemy this near on the stick's side comes first. coneDeg: how far off the line to it the stick may point. turnDeg: a stick turned this far from where it stood at the blow was turned on purpose. heldAlone, heldInCrowd (Game Design's two levers): whether a stick only still held from the blow counts with nobody else to hit, and with somebody. owed: one swing for each chase goes to the partner or flies after the chaser, asked for owedTicks at most. flight: speed, the most the flight should reach (units a second, 40 bh), within minTicks and maxTicks (past maxTicks' distance it's faster); ride: the share of the body's speed the chaser keeps after the blow",
+   "result": {"felled": false},
+   "_result": "felled (Orb's question 7): the knock-out count's line on the result screen. The run always keeps the count, for QA; the line ships false until Orb answers and Legal has read the words",
+   "cap": {"seconds": 720},
+diff --git a/docs/director/tools/director-checks.json b/docs/director/tools/director-checks.json
+index 01f25f0..c9e46d8 100644
+--- a/docs/director/tools/director-checks.json
++++ b/docs/director/tools/director-checks.json
+@@ -1,6 +1,7 @@
+ {
+   "_note": "Encounter's checks that no CI job ran on 2026-12-12, less follow_check, retired that day (docs/director/tools/README.md). plan: keep (tests what the game plays now), beam (tests the beam without the beam trial, which is what main plays; they switch the trial off themselves), 2v2 (two against two, which no build offers yet), off (its feature's switch is off on main and in Orb's full state), retire (nobody needs it), gate (too long for CI; run it when its code changes). nov: seconds on 2026-11-14, on a busy PC, with Godot's start. limit: this check's time limit in seconds, for the ones too long for CI. verdict false: it ends on its exit code, with no 'NAME: n check(s) failed' line.",
+   "checks": [
++    { "check": "pile_chase_check", "plan": "off", "why": "Pile-On: flying after the one you sent (data/fight/horde.json chase); run it on --planet=7 and 9, and with --old" },
+     { "check": "a_press_check", "plan": "keep", "nov": 7, "why": "A grabs up close and taunts elsewhere" },
+     { "check": "witness_rows_check", "plan": "keep", "nov": 22, "why": "with plain_fight on, Witness fills from the blows the Protagonist guards (a heavy more than a light, a guard break nothing) and no building feeds it; off, as today (Combat's rows, rulings-2026-12-18 section 6)" },
+     { "check": "brink_fair_check", "plan": "keep", "nov": 115, "limit": 600, "why": "a person on the brink holds on at 0.35 whatever they press (the computer's average), with the tilts, and over a network; the computer's side is as it was" },
+diff --git a/sim/director/finish.gd b/sim/director/finish.gd
+index 4050755..8fb8939 100644
+--- a/sim/director/finish.gd
++++ b/sim/director/finish.gd
+@@ -557,6 +557,9 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
+ 	if bool(p.slide):
+ 		var sl: Dictionary = cfg().line.slide
+ 		e.amount = float(sl.sets[String(sl.set)].bh[r])   # ... and how far it's meant to slide, in body heights, for the room Camera makes from the blow on
++	if by == DirPileChase.AGAIN:
++		return   # flown after and hit once more: it was paid, and the targets moved on, at its last hit
++	DirPileChase.sent(S, A, M, DirPileChase.LAST, n <= 0)
+ 	DirHorde.paid(A, M, true)
+ 	if DirHorde.targetOn():
+ 		DirHorde._fallen(S, k, A)
+@@ -718,6 +721,7 @@ static func letGo(S: SimState, M) -> void:
+ 		DirHorde._ts(M, F_TILT, 0)
+ 	_leave(S, A, M, _plan(S, A, M, (v >> 3) & 7, v & 1 == 1, ((v >> 10) & 16383) - 1, (v >> 1) & 3, at, -1.0 if v & 512 != 0 else 1.0, v >> 24, t, true, true), at)
+ 	DirHorde._ts(M, F_AT, S.tick + 1)   # its downTicks start as it goes
++	DirPileChase.left(S, M)
+ 
+ 
+ ## Once a live tick for a seat (DirHorde.tick): it faces the body it holds, until the hold is over; then the body goes and the seat's presses act.
+@@ -829,7 +833,7 @@ static func tick(S: SimState, k: int) -> void:
+ 	if held(f):
+ 		bodyTick(S, f)
+ 		return
+-	var late: bool = S.tick - (DirHorde._tg(f, F_AT) - 1) >= int(cfg().get("downTicks", 210)) and not stuckForTests
++	var late: bool = S.tick - (DirPileChase.since(f, DirHorde._tg(f, F_AT)) - 1) >= int(cfg().get("downTicks", 210)) and not stuckForTests
+ 	if not late and (f.state == "launched" or f.rush != null):
+ 		return
+ 	if f.state == "launched":
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 9a934f2..d2aeb0b 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -144,6 +144,7 @@ static func tick(S: SimState, dt: float) -> void:
+ 	if S.horde.over != 0:
+ 		return
+ 	_marks(S)
++	DirPileChase.ends(S)   # (chase)
+ 	if roofOn():
+ 		_roofRead(S)
+ 	for k in range(S.fighters.size()):
+@@ -168,11 +169,13 @@ static func tick(S: SimState, dt: float) -> void:
+ 			if DirFinish.on(S):
+ 				DirFinish.keepAim(f)   # section 2a: a kept strike's aim, as its stick is let go
+ 				DirFinish.seatTick(S, f)   # ... and its hold at a finish's blow
++				DirPileChase.seatTick(S, f)   # the stick since its last send, and the swing a chase owes (chase)
+ 			if chargeOn() and _tg(f, T_CH) != 0:
+ 				_chargeTick(S, f, dt)   # section 5: a held B or stick strike climbs the ladder, and goes at its release
+ 			if heldOn() and _tg(f, H_N) != 0:
+ 				_heldStep(S, f)   # section 2b: X still down after its blow landed: the flurry's next blow, or its end
+ 			if h.at != 0 and (h.t > 0 or f.rush != null) and (f.input.dodge or f.input.guardPress):
++				DirPileChase.off(S, f, "dodge" if f.input.dodge else "guard")   # (chase)
+ 				h.at = 0   # the player's own lunge, called off by a dodge or a guard press: at once, at no cost
+ 				h.buf = 0
+ 				h.t = 0
+@@ -924,6 +927,8 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
+ 	be.attacker = float(s)   # the player whose blow broke it (UI's hint)
+ 	be.cause = cause   # what broke it (Camera's partner inset): "blow", "beam", "signature" (a beam at its top stage) or "shot". A cue's own fields only: not hashed
+ 	be.stage = maxi(0, lvl) if cause == "blow" else stage   # a blow's charge level (0 a tap, 1 to 3), a beam's stage
++	if w >= 3 and cause == "blow" and asked != DirFinish.SPIKE:
++		DirPileChase.sent(S, A, B, DirPileChase.BREAK, true)
+ 	if asked == DirFinish.SPIKE:
+ 		DirFinish.clear(A)
+ 		_ts(A, DirFinish.F_ASK, 0)
+@@ -1025,6 +1030,9 @@ static func _jugTick(S: SimState, k: int) -> void:
+ 			S.out.fx[S.out.fx.size() - 1].attacker = float((sb & 7) - 1)
+ 			_jugDown(S, k, true)
+ 		return
++	if DirPileChase.waits(S, f):
++		_ts(f, T_JOK, 1)
++		return   # its sender is on the way to it (chase): it waits for that blow, in the air or where it lies
+ 	var cl: int = _tg(f, T_JC)
+ 	if cl != 0:
+ 		var P = S.fighters[cl - 1]
+@@ -1126,15 +1134,24 @@ static func _pressJug(S: SimState, A, M, w: int) -> bool:
+ 			code = lc
+ 	if id == "":
+ 		id = jugPiece(S, A, M, PIECE_POOLS[code], chargeOn() and _tg(A, T_CL) >= 2)   # (a charged blow, section 5: Animation's charged slam piece)
++	_ts(A, T_PP, _pieceNo(A, code, id))
++	return slam
++
++
++## A press's piece as T_PP keeps it: the pool and the place in it, plus 1; 0 none.
++static func _pieceNo(A, code: int, id: String) -> int:
+ 	var list = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(A), {}).get(PIECE_POOLS[code])
+-	var idx: int = -1
+ 	if list is Array:
+ 		for q in range((list as Array).size()):
+ 			if String(list[q].id) == id:
+-				idx = q
+-				break
+-	_ts(A, T_PP, 1 + (code & 7) + 8 * idx + 1024 * (code >> 3) if idx >= 0 else 0)
+-	return slam
++				return 1 + (code & 7) + 8 * q + 1024 * (code >> 3)
++	return 0
++
++
++## The strike of a chase's blow at a body already finished, drawn at its press from Combat's pool `code` (DirPileChase.takes).
++static func notePiece(S: SimState, A, M, code: int) -> void:
++	_ts(A, T_JB, S.fighters.find(M) + 1)
++	_ts(A, T_PP, _pieceNo(A, code, jugPiece(S, A, M, PIECE_POOLS[code])))
+ 
+ 
+ ## A claimed slam's contact: it's slammed, in the air or where it lies (a lying body is spiked: the core drives it down and it lands at once).
+@@ -1601,6 +1618,8 @@ static func _throwKept(S: SimState, A, w: int) -> void:
+ static func _throw(S: SimState, A, w: int, pf: int = -1, pl: int = -1, dir: int = -1) -> void:
+ 	var k: int = -1
+ 	if targetOn():
++		if not DirStick.asking and DirPileChase.takes(S, A, w):
++			return   # after the one the seat's last hit sent (chase; docs/design/chase-in-pile-on.md)
+ 		var right: bool = DirStick.asking   # a right-stick strike is aimed by the right stick (the spec's ruling for Pile-On's first size)
+ 		var sx: float = A.heldMx
+ 		var sy: float = A.heldMy
+@@ -1642,7 +1661,12 @@ static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1)
+ 	A.hd.t = S.tick   # in reach: the step in at once, following the body, timed to land on the weight's own tick (a circling body moves 560 units in a medium's 12)
+ 	var gap: int = -1   # a lunge's gap in whole body heights (horde_lunge, below); -1, a step in
+ 	var fl: int = 0
+-	if d > _offset() * 1.5:
++	var ch: int = DirPileChase.breakTicks(S, A, M)   # after a body the seat's own break sent: the flight's own ticks (chase); 0, any other blow
++	if ch > 0:
++		lead = maxi(ch, wind)
++		A.hd.t = 0
++		gap = int(d / DirBands.BH)
++	elif d > _offset() * 1.5:
+ 		fl = clampi(int(ceil(d / (_lungeSpeed(S) * SimConst.DT))), int(_lungeCfg().minTicks), int(_lungeCfg().maxTicks))
+ 		wind = _lungeWind(w) if wind < 0 else wind
+ 		A.hd.t = S.tick + wind   # the lunge's wind-up, then the flight (_fly)
+@@ -1653,10 +1677,12 @@ static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1)
+ 	var slam: bool = _pressJug(S, A, M, w)
+ 	var fin: String = DirFinish.pressWay(S, A) if slam else ""
+ 	DirFinish.pressBreak(S, A, M, w, _tg(A, T_CL) - 1 if chargeOn() else -1)   # section 2a: where a charged blow sends a body it breaks (finish.breakAim)
+-	if fin != "" and w >= 3 and _tg(A, T_KDIR) == 0:
++	if fin != "" and w >= 3 and _tg(A, T_KDIR) == 0 and ch == 0:
+ 		DirFinish.quicken(S, A, _heldFor if _releasing else 0, fl)   # section 2a: a finishing B lands sooner
+ 	SimFx.cue(S, A, "horde_blow", "start", "slam" if slam and fin in ["", "spike", "downAway"] else String(M.keys))   # (section 2: Animation's piece is the one drawn at the press, and a "slam" is kept)
+ 	S.out.fx[S.out.fx.size() - 1].cause = fin   # section 2a: the finish's way (DirFinish.NAMES), "" for any other blow
++	if ch > 0:
++		DirPileChase.begin(S, A, M, DirPileChase.BREAK)
+ 	if gap >= 0:
+ 		SimFx.cue(S, A, "horde_lunge", str(gap), "")   # a lunge's close, said at the press as a Versus close is felt: Controls' pad surge (close_surge from haptics.hordeLunge.minBh). Not a "rush" event, which starts views and sounds a Pile-On lunge must not; the step in says nothing
+ 
+@@ -1762,7 +1788,10 @@ static func _pace(S: SimState, A) -> void:
+ 			A.rush = null   # no way beside it: A stays at that house, and the blow comes on its tick from there (_land reads whether it reaches)
+ 			return
+ 	var path: float = SimDetMath.hypot(SimWrap.sdx(A.x, SimWrap.wrap(r.tgt.x + r.off)), _endY(S, A, r.tgt, r.off) - A.y)
+-	if path > lungeReach(S):
++	var off: bool = path > lungeReach(S)
++	if DirPileChase.flying(A):
++		off = DirPileChase.lost(S, A)   # (a chase was in reach at its press, and follows its body while there is one)
++	if off:
+ 		A.rush = null
+ 		A.hd.at = S.tick   # spent now, as a whiff (_land runs after this, on this tick)
+ 		return
+@@ -1779,7 +1808,7 @@ static func _pace(S: SimState, A) -> void:
+ 		A.rush = null
+ 		A.hd.at = S.tick   # now, from where the seat is: it lands if it reaches, or it's a whiff (_land runs after this, on this tick)
+ 		return
+-	r.end = _rushEnd(S, A.hd.at)
++	r.end = DirPileChase.eased(S, A) if DirPileChase.flying(A) else _rushEnd(S, A.hd.at)
+ 
+ 
+ ## The floor under every seat's run, whatever holds it up (the Executive Producer, 28 December): true when its blow has been put off for play.runTicks' first number of ticks in a row and the seat
+@@ -2830,6 +2859,8 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
+ 			_throwAt(S, A, w, fp, pf, pl)
+ 			return
+ 	if B != null and _downward(B) and not (_live(S, A) and S.horde.mark[S.fighters.find(A)] != S.fighters.find(B) and _tg(A, T_MID) == 1):   # B fell: the 1.5 bh step, unless the player's own press chose another target during this blow (a shot's point); one the fall's rule handed over doesn't take it (the stand-in's reading of cut 2)
++		if fp < 0 and _tg(A, T_KDIR) == 0 and DirPileChase.takes(S, A, w, B):
++			return   # nobody else for this kept press: after the one that blow sent (chase)
+ 		var b: int = S.fighters.find(B)
+ 		var n: int = -1
+ 		var bd: float = -1.0 if manual(A) else float(_tc().stringStepBh) * DirBands.BH   # (auto-target off: no step; the press is dropped, said)
+@@ -2874,6 +2905,7 @@ static func _land(S: SimState, A) -> void:
+ 	h.at = 0
+ 	h.t = 0
+ 	A.rush = null
++	var ride: PackedFloat64Array = DirPileChase.meets(A, M)   # a chase's blow: the body's speed as it's met
+ 	var lvl: int = _tg(A, T_CL) - 1 if chargeOn() else -1   # section 5: the blow's level, read now and cleared (a press kept behind it is its own)
+ 	if lvl >= 0:
+ 		_ts(A, T_CL, 0)
+@@ -2889,7 +2921,9 @@ static func _land(S: SimState, A) -> void:
+ 	var met: bool = true
+ 	var felled: bool = false   # (this blow felled its body: the kept press's fall is the player's own)
+ 	var tol: float = maxf(float(DirData.contact().reach), _offset() * 1.5) + SimDetMath.hypot(M.vx, M.vy) * SimConst.DT   # (a seat steps before the pack: its step-in ends where the body was, and the body has moved one tick since)
+-	if _gone(M) or M.hd.kind == 0 or DirBands.dist(A, M) > tol:
++	if DirPileChase.lands(S, A, M, w, lvl, tol):
++		pass   # one more blow at a body already finished, sent where the stick points now (chase)
++	elif _gone(M) or M.hd.kind == 0 or DirBands.dist(A, M) > tol:
+ 		SimFx.cue(S, A, "horde_blow", "whiff", "")
+ 		met = false
+ 	elif broken(M):
+@@ -2898,6 +2932,7 @@ static func _land(S: SimState, A) -> void:
+ 		if hn >= 3:
+ 			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # section 2b: the flurry's lighter hit, from its third blow on
+ 		_landCue(S, A, M, w, lvl, false)
++		DirPileChase.breakLands(S, A, M, w, lvl)
+ 		if _tg(M, T_JC) == S.fighters.find(A) + 1:
+ 			if DirFinish.on(S):
+ 				S.out.fx[S.out.fx.size() - 1].n = DirFinish.holdFor(DirFinish.row(w, _tg(A, T_KDIR), lvl))   # section 2a: the ticks both hold still at this blow
+@@ -2938,6 +2973,7 @@ static func _land(S: SimState, A) -> void:
+ 				_knock(S, A, M, w, _tg(A, T_KDIR))   # section 3: knocked along the blow's line, and it reels where that takes it
+ 	if hn != 0 and (hn >= 2 or h.buf == 0):   # (a press kept behind this blow has its own landing to come)
+ 		_heldLanded(S, A, M, w, met)
++	DirPileChase.after(S, A, M, ride, met)
+ 	if h.buf != 0 and not DirFinish.holding(A):   # the kept press: the string's next (section 2a: after a finish's hold, DirFinish.after)
+ 		var nw: int = h.buf
+ 		h.buf = 0
+@@ -3492,6 +3528,7 @@ static func aiInput(S: SimState, f, i) -> bool:
+ 	if ln >= 0:
+ 		h.phase = 3
+ 		h.ln = ln
++		DirPileChase.swings(f)   # (one lent to the partner for this swing: chase)
+ 		var p: int = S.fighters.find(P)
+ 		S.horde.lane[p * SimHorde.places + ln] = -1   # the lane is taken until this blow is over
+ 		var behind: bool = dx * P.face > 0.0   # the mark faces away from this body
+diff --git a/sim/director/pile_chase.gd b/sim/director/pile_chase.gd
+new file mode 100644
+index 0000000..91099b9
+--- /dev/null
++++ b/sim/director/pile_chase.gd
+@@ -0,0 +1,486 @@
++class_name DirPileChase
++extends RefCounted
++## Pile-On: flying after the one you sent (Game Design, docs/design/chase-in-pile-on.md; Orb: "such a fun way to showboat your martial attacks", and of the first one: "get the flight
++## speed and everything under control"). Behind data/fight/horde.json chase.enabled (off: nothing here runs and no slot is written).
++##  - After a last hit (DirFinish) that body may be flown after once, for one blow, sent where the left stick points as it lands. Pointed elsewhere, never. With nobody else for this
++##    press to hit, a stick toward it or at rest does it; with somebody else, only a stick pushed or turned toward it since the blow, and an enemy within nearBh that way comes first.
++##    One that slides along the ground takes that push even with nobody else there: a mash never cuts a slide off. A grab's low release goes the same way (DirFinish.go).
++##  - After a break by B or a held stick the body is hit as before (the juggle's six), but no sooner than catchTicks after it left: a mashed press flies after it.
++##  - The flight eases in and out: slow to start, fastest half way, and beside the body at the body's own speed as the blow lands.
++##  - The pack's clock runs on: one swing meant for the chaser goes to the partner, or one enemy flies after the chaser. One for each chase, always a new one.
++## State: integers on act.dirI, hashed with the rest.
++
++const P_BY: int = 160     # on a body a seat sent: that seat plus 1, and 8 x how (LAST, BREAK); 0 none
++const P_AT: int = 161     # ... the tick it left, plus 1; 0 while its blow still holds it
++const P_DONE: int = 162   # ... 1 once it has been flown after
++const P_T0: int = 163     # ... the tick of its finish's own clock (DirFinish.F_AT) before that
++const P_FOR: int = 164    # ... the seat flying at it, plus 1
++const P_SX: int = 165     # on a seat: its left stick as its last sending blow landed, in thousandths
++const P_SY: int = 166
++const P_SAT: int = 167    # ... that tick, plus 1; 0 over
++const P_FR: int = 168     # ... 1 once that stick has been let go, or turned past turnDeg, since
++const P_ON: int = 169     # ... the chase it's on: LAST or BREAK; 0 none
++const P_K: int = 170      # ... the tick its flight began, plus 1
++const P_OWE: int = 171    # ... the tick a chase began whose swing is still owed, plus 1; 0 none
++const P_X: int = 172      # on a pack body lent to the partner for one swing: the chaser's seat plus 1, and 8 more once it has begun; 0 none
++
++const LAST: int = 1
++const BREAK: int = 2
++
++static var force: int = -1            # tools: -1 the data's switch, 0 off, 1 on
++static var waitForTests: bool = true  # tests only: false, no wait for catchTicks
++static var askForTests: bool = true   # tests only: false, any press flies after it, whoever else is there
++static var slideForTests: bool = true   # tests only: false, one that slides is flown after like any other
++static var easeForTests: bool = true  # tests only: false, the flight's steps as a lunge's
++
++
++static func cfg() -> Dictionary:
++	return DirHorde._c().get("chase", {})
++
++
++static func on(S: SimState) -> bool:
++	return S.hordeOn and S.jugOn and (bool(cfg().get("enabled", false)) if force < 0 else force == 1) and DirHorde.targetOn() and DirFinish.on(S)
++
++
++static func _g(f, k: int) -> int:
++	return DirHorde._tg(f, k)
++
++
++static func _s(f, k: int, v: int) -> void:
++	DirHorde._ts(f, k, v)
++
++
++# ------------------------------------------------------------------------------------------------------------------------ the send
++
++## Seat A's blow sends M (its last hit, or the break by B or a held stick), known at the blow; it leaves now, or as the blow's hold ends (left).
++static func sent(S: SimState, A, M, how: int, now: bool) -> void:
++	if not on(S) or A == null or A.hd == null or A.hd.kind != 0:
++		return
++	_s(M, P_BY, S.fighters.find(A) + 1 + 8 * how)
++	_s(M, P_AT, S.tick + 1 if now else 0)
++	_s(M, P_DONE, 0)
++	_s(M, P_T0, 0)
++	_s(M, P_FOR, 0)
++	_s(A, P_SX, int(round(A.heldMx * 1000.0)))
++	_s(A, P_SY, int(round(A.heldMy * 1000.0)))
++	_s(A, P_SAT, S.tick + 1)
++	_s(A, P_FR, 0)
++
++
++## The hold at the blow is over: M leaves.
++static func left(S: SimState, M) -> void:
++	if on(S) and _g(M, P_BY) != 0 and _g(M, P_DONE) == 0:
++		_s(M, P_AT, S.tick + 1)
++
++
++## The body seat A finished last that can still be flown after, or null: in the air, not flown after yet, and it left no longer than windowTicks ago.
++static func mine(S: SimState, A):
++	var by: int = S.fighters.find(A) + 1 + 8 * LAST
++	var best = null
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var M = S.fighters[k]
++		if M.out or M.hd == null or _g(M, P_BY) != by or _g(M, P_DONE) != 0 or _g(M, P_AT) == 0 or not DirFinish.sent(M) or M.state != "launched" or S.tick - (_g(M, P_AT) - 1) > int(cfg().windowTicks):
++			continue
++		if best == null or _g(M, P_AT) > _g(best, P_AT):
++			best = M
++	return best
++
++
++# ------------------------------------------------------------------------------------------------------------------------ the press
++
++## Where A's left stick points against M: 0 at rest, 1 toward it, -1 elsewhere. Beside it, the way it flies counts and not the way it lies.
++static func points(A, M) -> int:
++	var L: float = SimDetMath.hypot(A.heldMx, A.heldMy)
++	if L <= float(DirHorde._tc().stickPast):
++		return 0
++	var dx: float = SimWrap.sdx(A.x, M.x)
++	var dy: float = M.y - A.y
++	if DirBands.dist(A, M) < float(cfg().nearBh) * DirBands.BH:
++		dx = M.vx
++		dy = M.vy
++	var d: float = SimDetMath.hypot(dx, dy)
++	return 1 if d > 1.0e-9 and dx * A.heldMx + dy * A.heldMy >= SimDetMath.cos(float(cfg().coneDeg) * SimMathx.PI / 180.0) * d * L else -1
++
++
++## An enemy who could be hit within nearBh on the stick's side: it comes first, whatever the stick asks.
++static func _onYou(S: SimState, A) -> bool:
++	var r: float = float(cfg().nearBh) * DirBands.BH
++	for k in range(SimHorde.seats, DirHorde._bodyEnd(S)):
++		var M = S.fighters[k]
++		if not DirHorde._gone(M) and DirBands.dist(A, M) <= r and DirHorde._inCone(A, M, A.heldMx, A.heldMy):
++			return true
++	return false
++
++
++## Somebody else this press would hit as things are: the press's own order, or, for one kept from before the blow (kept: the body that blow sent), the step to the next (DirHorde._next).
++static func other(S: SimState, A, kept) -> bool:
++	if kept == null:
++		return DirHorde.wouldPick(S, A) >= 0
++	if DirHorde.manual(A):
++		return false
++	var r: float = float(DirHorde._tc().stringStepBh) * DirBands.BH
++	for k in range(SimHorde.seats, DirHorde._bodyEnd(S)):
++		var M = S.fighters[k]
++		if M != kept and not DirHorde._gone(M) and DirBands.dist(A, M) <= r:
++			return true
++	return false
++
++
++## A finished body that slides: sent to (from the blow on, still flying to where it touches), or on the ground since by itself.
++static func slides(M) -> bool:
++	return WorldContact.trenchShare(M) > 0.0 or M.jContacts > 0
++
++
++## A press of X, Y or B (w) by seat A: true when it flies after the body its last hit sent.
++static func takes(S: SimState, A, w: int, kept = null) -> bool:
++	if not on(S):
++		return false
++	var M = mine(S, A)
++	if M == null or (kept != null and kept != M) or DirBands.dist(A, M) > DirHorde.lungeReach(S):
++		return false
++	if askForTests:
++		var p: int = points(A, M)
++		if p < 0:
++			return false
++		var fresh: bool = p == 1 and _g(A, P_SAT) != 0 and (_g(A, P_FR) == 1 or _turned(A))
++		if other(S, A, kept):
++			if p != 1 or not (fresh or bool(cfg().heldInCrowd)) or _onYou(S, A):
++				return false
++		elif not fresh and (p == 1 and not bool(cfg().heldAlone) or slides(M) and slideForTests):
++			return false
++	var s: int = S.fighters.find(A)
++	_s(A, DirHorde.T_BLOW, S.fighters.find(M) + 1)
++	_s(A, DirHorde.T_MID, 0)
++	_s(A, DirHorde.T_KDIR, 0)   # (the left stick's, as it stands when the blow lands: lands)
++	var lvl: int = _g(A, DirHorde.T_CL) - 1 if DirHorde.chargeOn() and DirHorde._releasing else -1   # a charged B let go: its level flies with it
++	if lvl < 0 and _g(A, DirHorde.T_CL) != 0:
++		_s(A, DirHorde.T_CL, 0)
++	A.hd.w = w
++	A.hd.t = 0
++	A.hd.at = S.tick + ticks(S, A, M)
++	DirFinish.press(S, A, M, w, lvl)
++	DirHorde.notePiece(S, A, M, DirFinish.pool(A, w))
++	_s(M, P_DONE, 1)
++	_s(M, P_T0, _g(M, DirFinish.F_AT))
++	SimFx.cue(S, A, "horde_blow", "start", String(M.keys))
++	S.out.fx[S.out.fx.size() - 1].cause = DirFinish.pressWay(S, A)
++	begin(S, A, M, LAST)
++	return true
++
++
++# ----------------------------------------------------------------------------------------------------------------------- the flight
++
++## The ticks from now to the blow: the fewest, from minTicks to maxTicks, whose fastest step stays under flight.speed, or under twice the body's own speed when that is more; and never
++## sooner than catchTicks after the body left (people need 18 to 24 ticks to see something and press).
++static func ticks(S: SimState, A, M) -> int:
++	var c: Dictionary = cfg().flight
++	var vx: float = M.vx * SimConst.DT
++	var vy: float = M.vy * SimConst.DT
++	var gx: float = SimWrap.sdx(A.x, M.x)
++	var gy: float = M.y - A.y
++	var top: float = maxf(float(c.speed) * SimConst.DT, 2.0 * SimDetMath.hypot(vx, vy))
++	var lo: int = int(c.minTicks)
++	if waitForTests:
++		lo = maxi(lo, int(cfg().catchTicks) - (S.tick - (_g(M, P_AT) - 1)))
++	var hi: int = maxi(lo, int(c.maxTicks))
++	for n in range(lo, hi):
++		if _peak(gx, gy, vx, vy, n) <= top:
++			return n
++	return hi
++
++
++## The longest step of a flight of n ticks to a body now (gx, gy) off that moves (vx, vy) a tick.
++static func _peak(gx: float, gy: float, vx: float, vy: float, n: int) -> float:
++	var most: float = 0.0
++	var px: float = 0.0
++	var py: float = 0.0
++	for k in range(n):
++		var u: float = _ease(float(k + 1) / float(n))
++		var x: float = u * (gx + vx * float(k))
++		var y: float = u * (gy + vy * float(k))
++		most = maxf(most, SimDetMath.hypot(x - px, y - py))
++		px = x
++		py = y
++	return most
++
++
++## A blow thrown the ordinary way at body M (DirHorde._throwAt): the ticks to its landing when it's a chase, one sent by this seat's own break and still flying; 0, it's any blow.
++static func breakTicks(S: SimState, A, M) -> int:
++	if _g(A, P_ON) != 0:
++		off(S, A, "hit")
++	if not on(S) or not waitForTests or A.hd.kind != 0 or not DirHorde.broken(M) or M.state != "launched" or _g(M, P_BY) != S.fighters.find(A) + 1 + 8 * BREAK or S.tick - (_g(M, P_AT) - 1) > int(cfg().windowTicks):
++		return 0
++	return ticks(S, A, M)
++
++
++## The flight begins: a run to beside M that follows it, on the side A is on, its blow's tick set (A.hd.at).
++static func begin(S: SimState, A, M, how: int) -> void:
++	if _g(A, P_ON) != 0:
++		off(S, A, "hit")
++	var r := SimState.Rush.new()
++	r.tgt = M
++	r.off = DirHorde._beside(S, A, M, SimDamage.jor(SimMathx.jsign(SimWrap.sdx(M.x, A.x)), -A.face))
++	_s(A, P_ON, how)
++	_s(A, P_K, S.tick + 1)
++	_s(M, P_FOR, S.fighters.find(A) + 1)
++	A.rush = r
++	A.vx = 0.0
++	A.vy = 0.0
++	r.end = eased(S, A)
++	if bool(cfg().owed):
++		_s(A, P_OWE, S.tick + 1)
++	SimFx.cue(S, A, "horde_chase", "start", "last" if how == LAST else "break")
++	var e = S.out.fx[S.out.fx.size() - 1]
++	e.target = S.fighters.find(M)
++	e.n = A.hd.at - S.tick   # the ticks to its blow
++	e.amount = DirBands.dist(A, M) / DirBands.BH
++
++
++static func flying(A) -> bool:
++	return A.hd != null and A.hd.kind == 0 and A.hd.at != 0 and _g(A, P_ON) != 0
++
++
++## When the run should end for its next step to be the eased one. The chaser is 3u^2 - 2u^3 of the way from where the flight began to the body as it is now: at rest at first, and at the body's
++## own speed at the last. A run moves after the clock, dt / (end - T) of what's left.
++static func eased(S: SimState, A) -> float:
++	var left_: int = A.hd.at - S.tick
++	var r = A.rush
++	if left_ <= 1 or not easeForTests:
++		return DirHorde._rushEnd(S, A.hd.at)
++	var k: int = flown(S, A)   # (by the clock, so asking twice in a tick changes nothing)
++	var tx: float = SimWrap.wrap(r.tgt.x + r.off)
++	var ty: float = DirHorde._endY(S, A, r.tgt, r.off)
++	var still: float = SimDetMath.hypot(SimWrap.sdx(A.x, tx), ty - A.y)
++	var whole: float = SimDetMath.hypot(SimWrap.sdx(r.x0, tx), ty - r.y0) if r.dur > 0.0 else still   # (the core keeps where a run began, from its first step)
++	var after_: float = (1.0 - _ease(float(k + 1) / float(k + left_))) * whole
++	var share: float = clampf(1.0 - after_ / still, 1.0e-3, 1.0) if still > 1.0e-6 else 1.0
++	return S.T + SimConst.DT * (1.0 + 1.0 / share)
++
++
++## The body it flies at is gone (down, or its place another's): the blow is spent now.
++static func lost(S: SimState, A) -> bool:
++	if not flying(A):
++		return false
++	var M = DirHorde._blowBody(S, A)
++	return M.out or _g(M, P_FOR) != S.fighters.find(A) + 1 or (_g(A, P_ON) == BREAK and DirHorde._gone(M))
++
++
++## The ticks of A's flight so far.
++static func flown(S: SimState, A) -> int:
++	return maxi(0, S.tick - (_g(A, P_K) - 1))
++
++
++static func _ease(u: float) -> float:
++	return u * u * (3.0 - 2.0 * u)
++
++
++## A broken body somebody is flying after waits for the blow: no window of its own closes on the way (DirHorde._jugTick).
++static func waits(S: SimState, M) -> bool:
++	var s: int = _g(M, P_FOR) - 1
++	if s < 0:
++		return false
++	var A = S.fighters[s]
++	if A.out or not flying(A) or DirHorde._blowBody(S, A) != M:
++		_s(M, P_FOR, 0)
++		return false
++	return true
++
++
++# ------------------------------------------------------------------------------------------------------------------------ the blow
++
++## The speed the body has as the blow meets it, for the chaser to ride on (after); empty: it's no chase.
++static func meets(A, M) -> PackedFloat64Array:
++	return PackedFloat64Array([M.vx, M.vy]) if _g(A, P_ON) != 0 and M != null else PackedFloat64Array()
++
++
++## The blow of a chase after a last hit lands (tol: how near is near enough). False: it isn't one, or the body is gone, and the blow is judged as any.
++static func lands(S: SimState, A, M, w: int, lvl: int, tol: float) -> bool:
++	if _g(A, P_ON) != LAST or M == null or M.out or _g(M, P_FOR) != S.fighters.find(A) + 1 or not DirFinish.sent(M) or M.state != "launched" or DirBands.dist(A, M) > tol:
++		return false
++	A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, M.x)), A.face)
++	SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * DirHorde._blowWorth(w, lvl), {"kind": DirHorde.WEIGHT[w], "weight": DirHorde.WEIGHT[w], "region": "core"})
++	DirHorde._landCue(S, A, M, w, lvl, false)
++	DirFinish.press(S, A, M, w, lvl)   # where it goes: the stick as it's held now, never as it was when it asked for the chase
++	var v: int = _g(A, DirFinish.F_PLAN)
++	_s(A, DirFinish.F_PLAN, 0)
++	var way: int = v & 7
++	if way == 0 or way == DirFinish.SPIKE:
++		way = DirFinish.DOWN_AWAY   # (straight down is a slam, and a slam counts the body once more: down and away instead)
++	var r: int = DirFinish.row(w, 0, lvl)
++	S.out.fx[S.out.fx.size() - 1].n = DirFinish.holdFor(r)
++	_catch(S, A, M)
++	DirFinish.go(S, A, M, way, (v & 8) != 0, _g(A, DirFinish.F_B), r, AGAIN, DirFinish.holdFor(r), v >> 4, _g(A, DirFinish.F_TILT))
++	return true
++
++
++const AGAIN: String = "chase"   # what a finish's cue says of such a blow: nothing is paid and nobody's target moves
++
++
++## A seat's blow lands on a broken body: from now on it goes by this blow, no longer by the break (no wait at the next). A chase's: a finish's way is settled again by the stick as it's held
++## now, and the juggle's clock stood still for the flight.
++static func breakLands(S: SimState, A, M, w: int, lvl: int) -> void:
++	if _g(M, P_BY) != 0:
++		_s(M, P_BY, 0)
++	if _g(A, P_ON) != BREAK:
++		return
++	if _g(A, DirFinish.F_PLAN) != 0 and _g(A, DirHorde.T_KDIR) == 0:
++		DirFinish.press(S, A, M, w, lvl)
++	if _g(M, DirHorde.T_J0) != 0:
++		_s(M, DirHorde.T_J0, mini(S.tick + 1, _g(M, DirHorde.T_J0) + flown(S, A)))
++	_catch(S, A, M)
++
++
++static func _catch(S: SimState, A, M) -> void:
++	SimFx.cue(S, A, "horde_chase", "catch", "last" if _g(A, P_ON) == LAST else "break")
++	var e = S.out.fx[S.out.fx.size() - 1]
++	e.target = S.fighters.find(M)
++	e.n = S.tick - (_g(M, P_AT) - 1)   # the ticks since it left
++	e.amount = float(flown(S, A))
++
++
++## The chase's blow is over, met or not: the chaser rides on with part of the body's speed, and the stick takes over from there.
++static func after(S: SimState, A, M, v: PackedFloat64Array, met: bool) -> void:
++	if v.is_empty():
++		return
++	var how: int = _g(A, P_ON)
++	_s(A, P_ON, 0)
++	var mine_: bool = M != null and not M.out and _g(M, P_FOR) == S.fighters.find(A) + 1
++	if mine_:
++		_s(M, P_FOR, 0)
++	if not met and mine_ and how == BREAK and DirHorde._gone(M):
++		_end(S, A, "off", "partner")   # (it waits for this blow, so only the partner's can have finished it)
++	elif not met:
++		_end(S, A, "miss", "reach" if mine_ and M.state == "launched" else "late")
++	if not DirFinish.holding(A) and A.state == "free":
++		A.vx = v[0] * float(cfg().flight.ride)
++		A.vy = v[1] * float(cfg().flight.ride)
++
++
++## Every chase that starts ends in one line of its cue: catch, miss (late: the body is down; reach: the blow didn't get to it) or off (dodge, guard, hit, partner).
++static func _end(S: SimState, A, text: String, why: String) -> void:
++	SimFx.cue(S, A, "horde_chase", text, why)
++	S.out.fx[S.out.fx.size() - 1].target = _g(A, DirHorde.T_BLOW) - 1
++
++
++## A's chase is called off before its blow.
++static func off(S: SimState, A, why: String) -> void:
++	if _g(A, P_ON) == 0:
++		return
++	_s(A, P_ON, 0)
++	_end(S, A, "off", why)
++
++
++## At the start of a live tick: a chase whose blow is gone was ended by a blow that landed on the chaser (a dodge and a guard say so themselves).
++static func ends(S: SimState) -> void:
++	if not on(S):
++		return
++	for s in range(SimHorde.seats):
++		var A = S.fighters[s]
++		if A.hd != null and A.hd.at == 0 and _g(A, P_ON) != 0:
++			off(S, A, "hit")
++
++
++## The tick a finished body's time counts from: a chase never starts it again.
++static func since(M, at: int) -> int:
++	return _g(M, P_T0) if _g(M, P_DONE) == 1 and _g(M, P_T0) != 0 else at
++
++
++# ------------------------------------------------------------------------------------------------------- the stick since, and what's owed
++
++## Once a live tick for a seat (DirHorde.tick).
++static func seatTick(S: SimState, A) -> void:
++	if not on(S):
++		return
++	var t0: int = _g(A, P_SAT)
++	if t0 != 0:
++		if S.tick - (t0 - 1) > int(cfg().windowTicks) + 30:
++			_s(A, P_SAT, 0)
++		elif _g(A, P_FR) == 0 and _turned(A):
++			_s(A, P_FR, 1)
++	if _g(A, P_OWE) != 0:
++		_owed(S, A)
++	_back(S, A)
++
++
++static func _turned(A) -> bool:
++	var past: float = float(DirHorde._tc().stickPast)
++	var L: float = SimDetMath.hypot(A.heldMx, A.heldMy)
++	var x0: float = float(_g(A, P_SX)) / 1000.0
++	var y0: float = float(_g(A, P_SY)) / 1000.0
++	var L0: float = SimDetMath.hypot(x0, y0)
++	if L <= past or L0 <= past:
++		return true
++	return x0 * A.heldMx + y0 * A.heldMy < SimDetMath.cos(float(cfg().turnDeg) * SimMathx.PI / 180.0) * L * L0
++
++
++## Section 1: an enemy whose turn comes (a lane of the chaser's is free, and it's ready) while the chaser is out of its reach takes the partner for one swing, if the partner is in reach;
++## else, once the flight is over with nobody of the pack in reach there, the nearest one flies after the chaser. One for each chase. A swing already begun stays where it was.
++static func _owed(S: SimState, A) -> void:
++	var s: int = S.fighters.find(A)
++	var seen: float = float(DirHorde._c().play.seenBh) * DirBands.BH
++	var over: bool = not flying(A) and not DirFinish.holding(A)
++	if A.out or A.hd.phase != 2 or S.tick - (_g(A, P_OWE) - 1) > int(cfg().owedTicks):
++		_s(A, P_OWE, 0)
++		return
++	var give = null    # whom the partner gets
++	var who: int = -1
++	var gd: float = seen
++	var near = null    # who would fly after
++	var nd: float = INF
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var f = S.fighters[k]
++		if f.out or f.hd.kind == 0 or (f.hd.phase != 2 and f.hd.phase != 3) or S.horde.mark[k] != s:
++			continue
++		var d: float = DirBands.dist(f, A)
++		if d <= seen:
++			if over:
++				_s(A, P_OWE, 0)   # somebody is in reach of the chaser: the ordinary clock has it
++				return
++			continue
++		if f.hd.phase != 2 or S.tick < f.hd.ready:
++			continue
++		if d < nd:
++			nd = d
++			near = f
++		for q in range(SimHorde.seats):
++			var P = S.fighters[q]
++			if q != s and not P.out and P.hd.phase == 2 and DirBands.dist(f, P) <= gd:
++				gd = DirBands.dist(f, P)
++				give = f
++				who = q
++	var ln: int = DirHorde._lane(S, A)
++	if ln < 0:
++		return
++	if give != null:
++		S.horde.mark[S.fighters.find(give)] = who
++		S.horde.lane[s * SimHorde.places + ln] = S.tick + DirHorde.gapTicks(S)   # the chaser's own turn, spent on the partner
++		_s(give, P_X, s + 1)
++		_s(A, P_OWE, 0)
++		_say(S, give, "partner", who)
++	elif over and near != null:
++		near.hd.phase = 1
++		DirHorde._enter(S, near, A)
++		_s(A, P_OWE, 0)
++		_say(S, near, "follows", s)
++
++
++## The one swing at the partner begins (DirHorde's wind-up) ...
++static func swings(f) -> void:
++	if _g(f, P_X) in range(1, 8):
++		_s(f, P_X, _g(f, P_X) + 8)
++
++
++## ... and once it's over that body is the chaser's again.
++static func _back(S: SimState, A) -> void:
++	var s: int = S.fighters.find(A)
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var f = S.fighters[k]
++		if not f.out and f.hd.phase == 2 and _g(f, P_X) == s + 9:
++			_s(f, P_X, 0)
++			if A.hd.phase == 2:
++				S.horde.mark[k] = s
++
++
++static func _say(S: SimState, f, what: String, seat: int) -> void:
++	SimFx.cue(S, f, "horde_chase", "owed", what)
++	S.out.fx[S.out.fx.size() - 1].target = seat
+diff --git a/sim/director/tools/pile_chase_check.gd b/sim/director/tools/pile_chase_check.gd
+new file mode 100644
+index 0000000..13e886c
+--- /dev/null
++++ b/sim/director/tools/pile_chase_check.gd
+@@ -0,0 +1,494 @@
++extends SceneTree
++## Pile-On: flying after the one you sent (Game Design, docs/design/chase-in-pile-on.md; sim/director/pile_chase.gd). Every row is staged from one saved moment on open soil: a
++## broken enemy in the air, one finishing B, and the presses after it. A row that needs a rule is shown to fail without it (its "control").
++##   godot --headless --path . --script res://sim/director/tools/pile_chase_check.gd [-- --planet=7 --old --only=flies,wait,...] (--old: the first kind of planet)
++## Ends on the verdict line.
++
++const BH: float = 75.0
++const PLAYS: Dictionary = {"horde": true, "intro": false, "planetSize": "big", "touch": 2, "planetGen": 3, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
++
++var failed: int = 0
++var planet: int = 7
++var old: bool = false   # the first kind of planet
++var only: Array = []
++var _soil: float = 0.0
++var _starts: int = 0   # every chase in every run, and how they ended
++var _ends: int = 0
++var _up: int = 1   # how many of the wave are left in a scene: with one, no place fills again and nobody else comes
++var _hang: bool = true   # the broken body hangs fresh until the first blow (finish_check's _pin)
++var _said: int = 0
++var _base: Dictionary = {}
++
++
++func _init() -> void:
++	WorldPin.oldOpening()
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--only="):
++			only = Array(a.substr(7).split(","))
++		elif a.begins_with("--planet="):
++			planet = int(a.substr(9))
++		elif a == "--old":
++			old = true
++	DirFinish.force = 1
++	DirHorde.setChargeForce(1)
++	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
++	DirPileChase.force = 1
++	DirBeamMove.setStrikeForce(1)
++	var flat: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(_scene(0.0, 3.0), 0.0)
++	_ok(flat.ok, String(flat.why))
++	if flat.ok:
++		_soil = float(flat.x)
++		for r in [["stage", _stage], ["flies", _flies], ["wait", _wait], ["once", _once], ["crowd", _crowd], ["else", _elsewhere], ["slide", _slide], ["aim", _aim], ["break", _break], ["dodge", _dodge], ["owed", _owed], ["off", _off]]:
++			if only.is_empty() or only.has(r[0]):
++				print("-- " + r[0])
++				(r[1] as Callable).call()
++	_ok(_starts > 0 and _starts == _ends, "every chase that started ended in one line: %d started, %d met, missed or called off" % [_starts, _ends])
++	DirFinish.force = -1
++	DirHorde.setChargeForce(-1)
++	DirPileChase.force = -1
++	DirBeamMove.setStrikeForce(-1)
++	print("PILE CHASE: planet %d (%s), chase forced on, finish and charge forced on; every other switch as the data has it" % [planet, "the first kind" if old else "the new kind"])
++	print("PILE CHASE: %d check(s) failed" % failed)
++	quit(1 if failed > 0 else 0)
++
++
++func _ok(good: bool, what: String) -> void:
++	print(("ok    " if good else "FAIL  ") + what)
++	if not good:
++		failed += 1
++
++
++# --------------------------------------------------------------------------------------------------------------------------- staging
++
++## Seat 0 beside one enemy h body heights up at x, broken already or fresh with `worth` toughness left. two: the partner is there too, far off.
++func _scene(x: float, h: float, broke: bool = true, two: bool = false, worth: float = 1.0) -> SimState:
++	if not _base.has(two):
++		var B := SimCore.createSim()
++		var set_: Dictionary = PLAYS.duplicate(true).merged({"planet": planet}, true)
++		if old:
++			set_.erase("planetGen")
++			set_.erase("planetSize")
++		SimCore.newMatch(B, 21, {"p1": false, "p2": not two}, set_)
++		for _t in range(40):
++			SimCore.step(B, [SimIntent.new(), SimIntent.new() if two else null, null, null, null])
++		_base[two] = [B, NetSnapshot.take(B)]
++	var S: SimState = _base[two][0]
++	NetSnapshot.restore(S, _base[two][1])
++	SimConst.setPlanet(S.planetNC)
++	SimConst.setArena(S.arenaCols)
++	WorldBiomes.planetCols = S.planetCols
++	WorldBiomes.fineCols = S.fineCols
++	WorldClimate.curGen = S.planetGen
++	WorldBiomes.worldId = S.worldId
++	SimField.bindStep(S)
++	var R = S.horde
++	R.rest = 0
++	R.wave = maxi(R.wave, 1)
++	R.mix = PackedInt32Array([0, 0, 0])
++	R.up = _up
++	for i in range(R.lane.size()):
++		R.lane[i] = S.tick + 1000000   # nobody swings
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		if not S.fighters[k].out:
++			DirHorde._away(S, k, "check")
++		S.fighters[k].hd.t = S.tick + 1000000   # no place refills
++	var A = S.fighters[0]
++	A.x = SimWrap.wrap(x - 1.2 * BH)
++	A.z = 0.0
++	A.y = SimJuggle._surface(S, x, 1.0e6, 0.0) + h * BH
++	A.face = 1.0
++	A.state = "free"
++	A.rush = null
++	A.vx = 0.0
++	A.vy = 0.0
++	A.tier = 1.0
++	A.power = 50.0
++	A.ki = 100.0
++	S.fighters[1].x = SimWrap.wrap(x + 0.5 * SimConst.W)
++	var M = S.fighters[_enemy(S, 0, 1.2, 0.0, worth)]
++	S.horde.mark[0] = SimHorde.seats
++	DirHorde._ts(A, DirHorde.T_ON, 1)
++	if broke:
++		DirHorde._break(S, A, M, 1, 0)
++		for k in range(SimHorde.seats, S.fighters.size()):
++			if _hang and DirHorde.broken(S.fighters[k]):
++				_fresh(S, S.fighters[k])
++	S.out.fx.clear()
++	S.out.feed.clear()
++	return S
++
++
++## An enemy in place n, dx and dy body heights from seat 0, reeling where it is and never swinging.
++func _enemy(S: SimState, n: int, dx: float, dy: float, worth: float = 99.0) -> int:
++	var k: int = SimHorde.seats + n
++	var A = S.fighters[0]
++	SimHorde.fresh(S, k, String(SimHorde.packCfg(1).fighter), A.x, 0.0)
++	var f = S.fighters[k]
++	f.out = false
++	SimHorde.clearBody(f.hd)
++	f.hd.kind = 1
++	f.hd.worth = worth
++	f.hd.phase = 5
++	f.hd.t = S.tick + 100000
++	f.x = SimWrap.wrap(A.x + dx * BH)
++	f.y = A.y + dy * BH
++	f.z = 0.0
++	S.horde.mark[k] = 0
++	return k
++
++
++## The broken body hangs where it is, open to a blow, as if it had broken just now.
++func _fresh(S: SimState, M) -> void:
++	var rose: int = DirHorde._tg(M, DirHorde.T_JR)
++	SimJuggle.send(S, M, 0.0, 1.0)
++	M.vx = 0.0
++	M.vy = 0.0
++	DirHorde._ts(M, DirHorde.T_JS, S.tick + 1)
++	DirHorde._ts(M, DirHorde.T_J0, S.tick + 1)
++	DirHorde._ts(M, DirHorde.T_JR, rose)
++	DirHorde._ts(M, DirHorde.T_JOK, 1)
++
++
++func _press(i: SimIntent, b: String) -> void:
++	match b:
++		"X":
++			i.light = true
++		"Y":
++			i.heavy = true
++		"B":
++			i.sig = true
++
++
++## Plays from the scene: the first press is `first` with the stick at (sx, sy). play(t, since) gives [stick x, stick y, the button pressed on this tick or ""] from the tick after the
++## blow landed on, since: the ticks since the body left, -1 while it's held. The body hangs where it is until that blow.
++func _run(S: SimState, first: String, sx: float, sy: float, play: Callable, most: int = 230, lock: Callable = Callable()) -> Dictionary:
++	var A = S.fighters[0]
++	var body = S.fighters[SimHorde.seats]
++	for f in S.fighters:
++		if DirHorde.broken(f):
++			body = f
++	var x0: float = body.x
++	var y0: float = body.y
++	var r: Dictionary = {"blow": -1, "left": -1, "starts": [], "catches": [], "after": [], "hits": [], "others": 0, "air": 0, "miss": 0, "step": 0.0, "jerk": 0.0, "ticks": 0, "way": [], "felled": S.horde.felled, "body": body, "deg": 999.0, "v": 0.0, "owed": [], "off": [], "why": [], "kinds": [], "cues": [], "whom": [], "slid": false}
++	var px: float = A.x
++	var py: float = A.y
++	var was: float = 0.0   # the last tick's step: a flight's first one is measured from it
++	for t in range(90 + most):
++		var i := SimIntent.new()
++		if r.blow < 0:
++			i.mx = sx
++			i.my = sy
++			if t == 0:
++				_press(i, first)
++			body.x = x0
++			body.y = y0
++			body.vx = 0.0
++			body.vy = 0.0
++			if _hang and DirHorde.broken(body) and not DirFinish.held(body):
++				_fresh(S, body)
++		else:
++			var p: Array = play.call(S.tick - int(r.blow), (S.tick - int(r.left)) if r.left >= 0 else -1)
++			i.mx = p[0]
++			i.my = p[1]
++			_press(i, String(p[2]))
++			if p.size() > 3:
++				i.dodge = p[3]
++		A.hp = A.maxhp
++		A.ki = 100.0
++		if lock.is_valid():
++			lock.call(S)
++		var fl: bool = DirPileChase.flying(A)
++		var at: int = S.tick
++		SimCore.step(S, [i, SimIntent.new() if S.fighters[1].ai == null else null, null, null, null])
++		var st: float = SimDetMath.hypot(SimWrap.sdx(px, A.x), A.y - py)
++		px = A.x
++		py = A.y
++		if fl:
++			r.ticks += 1
++			r.step = maxf(r.step, st)
++			r.jerk = maxf(r.jerk, absf(st - was))
++			r.v = maxf(r.v, SimDetMath.hypot(body.vx, body.vy) * SimConst.DT)
++		was = st
++		if r.left >= 0 and not body.out and DirPileChase.slides(body):
++			r.slid = true
++		for e in S.out.fx:
++			if e.type == "launch" and S.fighters[int(e.actor)] == body and r.blow >= 0 and (r.left < 0 or not r.after.is_empty()):
++				if r.left < 0:
++					r.left = at
++				elif r.deg > 900.0:
++					r.deg = rad_to_deg(atan2(body.vy, absf(body.vx)))
++			if e.type == "damage" and int(e.attacker) == 0 and r.left >= 0 and at > int(r.left) and float(e.amount) > 0.0:
++				if S.fighters[int(e.victim)] == body:
++					r.hits.append(at - int(r.left))
++				else:
++					r.others += 1 if String(e.kind) in ["light", "medium", "heavy"] else 0   # (the player's own blow; a flying body's says impact)
++					r.whom.append("%s after %d" % [String(e.kind), at - int(r.left)])
++			if e.type == "launch" or (e.type == "cue" and String(e.kind).begins_with("horde_")):
++				if (r.cues as Array).size() < 14:
++					r.cues.append("%d %s %s %s %d" % [t, e.type if e.type == "launch" else String(e.kind), String(e.text), String(e.source), int(e.actor)])
++			if e.type != "cue":
++				continue
++			var who: int = int(e.actor)
++			match String(e.kind):
++				"horde_finish":
++					if S.fighters[who] == body:
++						if String(e.source) == DirPileChase.AGAIN:
++							r.after.append(at)
++						elif r.blow < 0:
++							r.blow = at
++							if int(e.n) == 0:
++								r.left = at
++				"horde_break":
++					if S.fighters[who] == body:
++						r.blow = at
++						r.left = at
++				"horde_chase":
++					match String(e.text):
++						"start":
++							r.starts.append(at)
++							r.kinds.append(String(e.source))
++							r.n = int(e.n)
++						"catch":
++							r.catches.append(int(e.n))
++						"miss":
++							r.miss += 1
++							r.why.append(String(e.source))
++						"off":
++							r.off.append(String(e.source))
++						"owed":
++							r.owed.append([at, String(e.source), who])
++				"horde_blow":
++					if who == 0 and r.blow >= 0 and at > int(r.blow) and String(e.text) == "air":
++						r.air += 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if r.blow >= 0 and at - int(r.blow) > most:
++			break
++	r.fell = S.horde.felled - int(r.felled)
++	if (r.blow < 0 or r.left < 0) and _said < 6:
++		_said += 1
++		print("      the first blow never sent it (blow %d, left %d; the body at %s): %s" % [r.blow, r.left, body.state, r.cues])
++	_starts += r.starts.size()
++	_ends += r.catches.size() + int(r.miss) + r.off.size()
++	return r
++
++
++## Presses b once, `at` ticks after the body left, the stick at (sx, sy) all the way.
++func _once_at(b: String, at: int, sx: float, sy: float) -> Callable:
++	return func(_t: int, since: int) -> Array: return [sx, sy, b if since == at else ""]
++
++
++func _mash(b: String, every: int, sx: float, sy: float) -> Callable:
++	return func(t: int, _since: int) -> Array: return [sx, sy, b if t % every == 1 else ""]
++
++
++# ------------------------------------------------------------------------------------------------------------------------------ rows
++
++## Does the first B send the body at all? Every row after a last hit stands on it. The first line is the scene the rows use; the others say which part of it counts.
++func _stage() -> void:
++	for v in [[true, 1, 1], [false, 1, 1], [true, 5, 1], [true, 1, 0], [false, 5, 0]]:
++		_hang = v[0]
++		_up = v[1]
++		DirBeamMove.setStrikeForce(int(v[2]))
++		var r: Dictionary = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, func(_t: int, _since: int) -> Array: return [0.94, 0.34, ""], 40)
++		var what: String = "hangs fresh %s, %d of the wave left, strikes %s: blow %d, left %d %s" % [v[0], v[1], v[2], r.blow, r.left, r.cues]
++		if v == [true, 1, 1]:
++			_ok(r.blow >= 0 and r.left >= 0, "the first B sends the enemy off: " + what)
++		else:
++			print("      " + what)
++	_hang = true
++	_up = 1
++	DirBeamMove.setStrikeForce(1)
++
++
++func _flies() -> void:
++	var top: float = float(DirPileChase.cfg().flight.speed) * SimConst.DT
++	for b in ["X", "Y", "B"]:
++		for at in [2, 14, 24]:
++			var r: Dictionary = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, _once_at(b, at, 0.94, 0.34))
++			_ok(r.starts.size() == 1 and r.catches.size() == 1 and r.after.size() == 1 and r.miss == 0,
++				"nobody else there, %s pressed %d ticks after it left, the stick still toward it: one chase, one blow (%d started, %d met, %d missed)" % [b, at, r.starts.size(), r.catches.size(), r.miss])
++			if r.catches.size() == 1:
++				_ok(int(r.catches[0]) >= 12, "  it met %d ticks after it left, never under 12" % int(r.catches[0]))
++				_ok(r.step <= maxf(top * 1.1, r.v * 2.6), "  no step of the flight over %.0f units a tick (flight.speed and a tenth, or 2.6 times the body's own %.0f): the longest %.1f, over %d ticks" % [maxf(top * 1.1, r.v * 2.6), r.v, r.step, r.ticks])
++				_ok(r.jerk <= maxf(12.0, r.v * 0.4), "  and no jump in it: from one tick's step to the next at most %.0f units, the most %.1f" % [maxf(12.0, r.v * 0.4), r.jerk])
++				_ok(r.fell == 1, "  the enemy counted once: %d" % r.fell)
++	DirPileChase.easeForTests = false
++	var c: Dictionary = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, _once_at("X", 24, 0.94, 0.34))
++	DirPileChase.easeForTests = true
++	_ok(c.catches.size() == 1 and c.jerk > maxf(12.0, c.v * 0.4), "  control: with a lunge's even steps it does jump (%.1f, over %.0f)" % [c.jerk, maxf(12.0, c.v * 0.4)])
++
++
++func _wait() -> void:
++	for b in ["X", "B"]:
++		var r: Dictionary = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, _mash(b, 4, 0.94, 0.34))
++		_ok(r.catches.size() == 1 and int(r.catches[0]) >= 12, "%s mashed from the blow on, nobody else there: the chase meets it no sooner than 12 ticks after it left %s" % [b, r.catches])
++		_ok(r.starts.size() > 0 and int(r.starts[0]) - int(r.left) <= 2, "  the press made before it left waited and flew: started %s, left %d" % [r.starts, r.left])
++	DirPileChase.waitForTests = false
++	var least: int = int(DirPileChase.cfg().flight.minTicks)
++	DirPileChase.cfg().flight.minTicks = 4
++	var c: Dictionary = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, _mash("X", 4, 0.94, 0.34))
++	DirPileChase.waitForTests = true
++	DirPileChase.cfg().flight.minTicks = least
++	_ok(c.catches.size() > 0 and int(c.catches[0]) < 12, "  control: without the wait it's met sooner %s" % [c.catches])
++
++
++func _once() -> void:
++	var r: Dictionary = _run(_scene(_soil, 10.0), "B", 0.94, 0.34, _mash("X", 5, 0.94, 0.34), 200)
++	_ok(r.starts.size() == 1 and r.fell == 1, "mashed on for 200 ticks: one chase for one last hit (%d), the enemy counted once (%d)" % [r.starts.size(), r.fell])
++
++
++func _crowd() -> void:
++	_up = 2
++	var held: Callable = _once_at("X", 16, 0.94, 0.34)
++	var anew: Callable = func(t: int, since: int) -> Array: return [0.0 if t < 8 else 0.94, 0.0 if t < 8 else 0.34, "X" if since == 16 else ""]
++	var S: SimState = _scene(_soil, 8.0)
++	_enemy(S, 1, -3.0, 0.0)
++	var r: Dictionary = _run(S, "B", 0.94, 0.34, held)
++	_ok(r.starts.is_empty() and r.others == 1, "somebody else could be hit and the stick is only still held from the blow: no chase, the other one is hit (%d chases, %d hits)" % [r.starts.size(), r.others])
++	S = _scene(_soil, 8.0)
++	_enemy(S, 1, -3.0, 0.0)
++	r = _run(S, "B", 0.94, 0.34, anew)
++	_ok(r.starts.size() == 1 and r.catches.size() == 1, "the stick let go and pushed toward it again: the chase (%d started, %d met)" % [r.starts.size(), r.catches.size()])
++	S = _scene(_soil, 8.0)
++	var e: int = _enemy(S, 1, -3.0, 0.0)
++	var by: Callable = func(Q: SimState) -> void:
++		if DirPileChase.mine(Q, Q.fighters[0]) != null and Q.fighters[e].hd.phase == 5:   # (once the first one is on its way: here it can't take the first B)
++			Q.fighters[e].x = SimWrap.wrap(Q.fighters[0].x + 1.4 * BH)
++			Q.fighters[e].y = Q.fighters[0].y + 0.4 * BH
++	r = _run(S, "B", 0.94, 0.34, anew, 230, by)
++	_ok(r.starts.is_empty() and r.others == 1, "an enemy within 2 bh that way comes first, whatever the stick did (%d chases, %d hits by the player; everything that hurt somebody else: %s)" % [r.starts.size(), r.others, r.whom])
++	DirPileChase.askForTests = false
++	S = _scene(_soil, 8.0)
++	_enemy(S, 1, -3.0, 0.0)
++	r = _run(S, "B", 0.94, 0.34, held)
++	DirPileChase.askForTests = true
++	_ok(r.starts.size() == 1, "  control: without the question whether there's anybody else, the held stick flies off (%d)" % r.starts.size())
++	_up = 1
++
++
++func _elsewhere() -> void:
++	var r: Dictionary = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, func(_t: int, since: int) -> Array: return [-1.0, 0.0, "X" if since == 16 else ""])
++	_ok(r.starts.is_empty(), "pointed somewhere else: never a chase (%d)" % r.starts.size())
++	r = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, func(_t: int, since: int) -> Array: return [0.0, 0.0, "X" if since == 16 else ""])
++	_ok(r.starts.size() == 1 and r.catches.size() == 1, "the stick at rest and nobody to hit: the chase (%d started, %d met)" % [r.starts.size(), r.catches.size()])
++
++
++## One that slides along the ground, sent across from just over it: only a stick pushed toward it after the blow goes after it.
++func _slide() -> void:
++	var c: Dictionary = DirFinish.cfg().line.slide
++	var was: Array = [c.enabled, WorldTrench.on(), bool(WorldTrench.data().sized.enabled)]
++	c.enabled = true
++	WorldTrench.setOn(true)
++	WorldTrench.setSized(true)
++	for v in [["still held, X once", _once_at("X", 12, 1.0, 0.0)], ["still held, X mashed", _mash("X", 4, 1.0, 0.0)], ["at rest, X mashed", _mash("X", 4, 0.0, 0.0)]]:
++		var r: Dictionary = _run(_scene(_soil, 0.95), "B", 1.0, 0.0, v[1], 60)
++		_ok(r.slid and r.left >= 0 and r.starts.is_empty(), "one that slides, nobody else there, the stick %s: no chase (%d; it slid: %s)" % [v[0], r.starts.size(), r.slid])
++	var anew: Callable = func(t: int, since: int) -> Array: return [0.0 if t < 8 else 1.0, 0.0, "X" if since == 8 else ""]
++	var a: Dictionary = _run(_scene(_soil, 0.95), "B", 1.0, 0.0, anew)
++	_ok(a.slid and a.starts.size() == 1 and a.catches.size() == 1, "  the stick let go and pushed toward it again: the chase (%d started, %d met %s, ends %s %s)" % [a.starts.size(), a.catches.size(), a.catches, a.why, a.off])
++	DirPileChase.slideForTests = false
++	var b: Dictionary = _run(_scene(_soil, 0.95), "B", 1.0, 0.0, _once_at("X", 12, 1.0, 0.0), 60)
++	DirPileChase.slideForTests = true
++	_ok(b.slid and b.starts.size() == 1, "  control: without the question whether it slides, the still held stick flies after it (%d)" % b.starts.size())
++	c.enabled = was[0]
++	WorldTrench.setOn(was[1])
++	WorldTrench.setSized(was[2])
++
++
++func _aim() -> void:
++	for a in [[0.0, 1.0, 50.0, 95.0, "up"], [0.0, -1.0, -95.0, -10.0, "down"]]:
++		var r: Dictionary = _run(_scene(_soil, 10.0), "B", 0.94, 0.34, func(_t: int, since: int) -> Array: return [0.94 if since < 20 else float(a[0]), 0.34 if since < 20 else float(a[1]), "Y" if since == 16 else ""])
++		_ok(r.after.size() == 1 and r.deg >= float(a[2]) and r.deg <= float(a[3]), "the stick turned %s on the way: the chase's blow sends it that way (%.0f degrees)" % [a[4], r.deg])
++
++
++func _break() -> void:
++	for b in ["X", "Y", "B"]:
++		var r: Dictionary = _run(_scene(_soil, 8.0, false, false, 0.5), "B", 0.0, 0.0, _mash(b, 4, 0.0, 0.0))
++		DirPileChase.force = 0
++		var c: Dictionary = _run(_scene(_soil, 8.0, false, false, 0.5), "B", 0.0, 0.0, _mash(b, 4, 0.0, 0.0))
++		DirPileChase.force = 1
++		_ok(r.hits.size() > 0 and int(r.hits[0]) >= 12 and r.catches.size() >= 1, "an enemy broken by B, %s mashed after it: hit again no sooner than 12 ticks after it left %s" % [b, r.hits])
++		if b == "X":
++			_ok(c.hits.size() > 0 and int(c.hits[0]) < 12 and c.starts.is_empty(), "  control, the switch off: %s" % [c.hits])
++		else:
++			print("      the switch off: %s" % [c.hits])   # (a heavier blow takes about that long by itself)
++	var on: Dictionary = _run(_scene(_soil, 8.0, false, false, 0.5), "X", 0.0, 0.0, _mash("X", 6, 0.0, 0.0))
++	DirPileChase.force = 0
++	var off: Dictionary = _run(_scene(_soil, 8.0, false, false, 0.5), "X", 0.0, 0.0, _mash("X", 6, 0.0, 0.0))
++	DirPileChase.force = 1
++	var end: int = int(on.starts[0]) - int(on.left) if not on.starts.is_empty() else 1000000
++	var a: Array = on.hits.filter(func(h: int) -> bool: return h <= end)
++	var b_: Array = off.hits.filter(func(h: int) -> bool: return h <= end)
++	_ok(a.size() > 0 and str(a) == str(b_) and not on.kinds.has("break"), "one broken open by X: X mashed on the spot is as it was, blow for blow, up to the last hit (%s and %s; then %s)" % [a, b_, on.kinds])
++
++
++func _dodge() -> void:
++	var S: SimState = _scene(_soil, 8.0)
++	var r: Dictionary = _run(S, "B", 0.94, 0.34, func(_t: int, since: int) -> Array: return [0.94, 0.34, "X" if since == 14 else "", since == 18])
++	_ok(r.starts.size() == 1 and r.catches.is_empty() and r.off == ["dodge"] and not DirPileChase.flying(S.fighters[0]), "a dodge on the way calls it off, and it says so: no blow (%d started, %d met)" % [r.starts.size(), r.catches.size()])
++	S = _scene(_soil, 8.0)
++	var hit: Callable = func(Q: SimState) -> void:
++		if DirPileChase.flying(Q.fighters[0]) and DirPileChase.flown(Q, Q.fighters[0]) == 5:   # (what a pack blow's flinch does to the blow in hand)
++			Q.fighters[0].hd.at = 0
++			Q.fighters[0].rush = null
++	r = _run(S, "B", 0.94, 0.34, _once_at("X", 14, 0.94, 0.34), 230, hit)
++	_ok(r.starts.size() == 1 and r.catches.is_empty() and r.off == ["hit"], "so does a blow that lands on the chaser (staged): %s" % [r.off])
++
++
++## The swing a chase owes, staged: the chaser 20 bh away with a swing owed, three of the pack marked at it and ready.
++func _owed() -> void:
++	for two in [true, false]:
++		var S: SimState = _scene(_soil, 8.0, false, two)
++		var A = S.fighters[0]
++		var x: float = A.x
++		for n in range(3):
++			var k: int = _enemy(S, n, 1.0 + n, 0.5 * n)
++			S.fighters[k].hd.phase = 2
++			S.fighters[k].hd.ready = 0
++		for i in range(S.horde.lane.size()):
++			S.horde.lane[i] = 0
++		if two:
++			S.fighters[1].x = SimWrap.wrap(x - 3.0 * BH)
++			S.fighters[1].y = A.y
++		A.x = SimWrap.wrap(x - 20.0 * BH)
++		DirPileChase._s(A, DirPileChase.P_OWE, S.tick + 1)
++		var said: Array = []
++		var winds: Array = []
++		var moved: int = -1
++		for t in range(100):
++			for q in range(2):
++				S.fighters[q].hp = S.fighters[q].maxhp
++			SimCore.step(S, [SimIntent.new(), SimIntent.new() if two else null, null, null, null])
++			for e in S.out.fx:
++				if e.type == "cue" and String(e.kind) == "horde_chase" and String(e.text) == "owed":
++					said.append(String(e.source))
++					moved = int(e.actor)
++				elif e.type == "cue" and String(e.kind) == "horde_wind" and int(e.actor) == moved:
++					winds.append(S.fighters[moved].hd.at - S.tick)
++			S.out.fx.clear()
++			S.out.feed.clear()
++		if two:
++			_ok(said == ["partner"], "with a partner beside the pack: one enemy whose turn has come takes the partner, one only %s" % [said])
++			_ok(winds.size() > 0 and int(winds[0]) >= 13, "  and it winds up from the start, in whole: %s ticks" % [winds.slice(0, 1)])
++		else:
++			_ok(said == ["follows"], "alone: one enemy flies after the chaser, one only %s" % [said])
++			_ok(winds.size() > 0 and DirBands.dist(S.fighters[moved], A) <= 8.0 * BH, "  and winds up where the chaser is (%s ticks, %.1f bh off)" % [winds.slice(0, 1), DirBands.dist(S.fighters[moved], A) / BH])
++
++
++func _off() -> void:
++	DirPileChase.force = 0
++	var S: SimState = _scene(_soil, 8.0)
++	var r: Dictionary = _run(S, "B", 0.94, 0.34, _once_at("X", 16, 0.94, 0.34))
++	var wrote: int = 0
++	for f in S.fighters:
++		for k in range(DirPileChase.P_BY, DirPileChase.P_X + 1):
++			wrote += 1 if DirPileChase._g(f, k) != 0 else 0
++	DirPileChase.force = 1
++	_ok(r.starts.is_empty() and r.air == 1 and wrote == 0, "the switch off: the same press is a swing at the air, as today, and nothing of the chase is written (%d in the air, %d numbers)" % [r.air, wrote])
++	var a: Array = []
++	for _n in range(2):
++		S = _scene(_soil, 8.0)
++		r = _run(S, "B", 0.94, 0.34, _mash("X", 4, 0.94, 0.34))
++		a.append("%s %s %s %s" % [S.fighters[0].x, S.fighters[0].y, r.body.x, r.body.y])
++	_ok(a[0] == a[1], "played twice, the same to the last bit")
+diff --git a/sim/director/tools/pile_chase_count.gd b/sim/director/tools/pile_chase_count.gd
+new file mode 100644
+index 0000000..598a62c
+--- /dev/null
++++ b/sim/director/tools/pile_chase_count.gd
+@@ -0,0 +1,342 @@
++extends SceneTree
++## Game Design's bar for flying after the one you sent (docs/design/chase-in-pile-on.md section 4), in whole Pile-On runs from the places the game starts them: the same seeds with the
++## chase off and on. Player one follows about half of what they send (lets the stick go, looks, pushes after it, presses 18 to 23 ticks after it left), mashes on with the stick as it was
++## after a quarter, and turns to the next one after the rest; player two never follows anybody, so what two loses more is what the chases cost the partner. Both play the same way with the
++## chase off. The body is filled again every tick, so nobody goes down. Needs Orb's state (tools/orb-state.mjs).
++##   godot --headless --path . --script res://sim/director/tools/pile_chase_count.gd [-- --alone --planets=7,9 --size=big --old --seeds=1,2 --waves=3]
++## Rows are judged on two planets and eight seeds at least; a part prints "read".
++
++const BH: float = 75.0
++const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700009, 8800011]
++var _alone: bool = false
++var _old: bool = false
++var _waves: int = 3
++var _size: String = "big"
++var _bad: int = 0
++
++
++func _init() -> void:
++	var seeds: Array = SEEDS
++	var planets: Array = [7, 9]
++	for a in OS.get_cmdline_user_args():
++		if a == "--alone":
++			_alone = true
++		elif a == "--old":
++			_old = true
++		elif a.begins_with("--seeds="):
++			seeds = Array(a.substr(8).split(",")).map(func(q): return int(q))
++		elif a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",")).map(func(q): return int(q))
++		elif a.begins_with("--size="):
++			_size = a.substr(7)
++		elif a.begins_with("--waves="):
++			_waves = int(a.substr(8))
++	var hd: Dictionary = SimHorde.data()
++	if not bool(hd.play.hostWaves) or not bool(hd.toughByWave.enabled):
++		print("PILE CHASE COUNT: the data isn't Orb's state, so nothing is counted")
++		print("PILE CHASE COUNT: 1 row(s) failed")
++		quit(1)
++		return
++	DirFinish.force = 1
++	DirHorde.setChargeForce(1)
++	DirBeamMove.setStrikeForce(1)
++	DirInterrupt.data().target.enabled = true
++	var sums: Array = [_tally(), _tally()]
++	for on in [0, 1]:
++		DirPileChase.force = on
++		for p in planets:
++			for i in range(seeds.size()):
++				_match(int(seeds[i]), int(p), 1 + i % 3, sums[on])
++	DirPileChase.force = -1
++	_rows(sums[0], sums[1], planets.size() >= 2 and seeds.size() >= 8)
++	print("PILE CHASE COUNT: %s; chase forced off, then on; finish, charge, strikes and the kept target forced on; every other switch as the data has it" % ("one player" if _alone else "two players"))
++	print("PILE CHASE COUNT: %d row(s) failed" % _bad)
++	quit(1 if _bad > 0 else 0)
++
++
++func _tally() -> Dictionary:
++	return {"runs": 0, "over": 0, "mins": 0.0, "lost": [0.0, 0.0], "rate": [], "rate2": [], "waves": [], "sends": 0, "starts": 0, "catches": 0, "ends": {}, "gap": [], "fly": [], "step": [], "own": [],
++		"breaks": 0, "bodies": 0, "soon": 0, "first": 0, "habit": 0, "cut": 0, "after": 0, "lent": 0, "follow": 0, "swings": 0, "twice": 0, "begun": 0, "flips": 0, "felled": 0}
++
++
++func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
++	var at: Dictionary = {"planet": planet}
++	if not _old:
++		at.merge({"planetGen": 3, "planetSize": _size})
++	var b: Dictionary = WorldStarts.baked(at)
++	at.merge({"arena": b.arena} if b.has("arena") else {"touch": touch})
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "waves": _waves, "aiLevel": "medium"}.merged(at))
++	var pad: Array = [_newPad(), _newPad()]
++	var lost: Array = [0.0, 0.0]
++	var live: int = 0
++	var wave0: int = S.tick
++	var sent: Dictionary = {}   # a body player one broke with B, waiting for player one's next blow -> the tick it left
++	var lent: Dictionary = {}   # a body lent to the partner -> its swings there
++	var began: int = -1000
++	var fly: Dictionary = {}    # the flight under way
++	var c0: int = T.catches
++	var marks: Array = []
++	for t in range(90000):
++		if S.horde.over != 0:
++			break
++		var A = S.fighters[0]
++		var ins: Array = []
++		for s in range(2):
++			var P = S.fighters[s]
++			if P.out:
++				ins.append(null)
++				continue
++			if P.hp < P.maxhp:
++				lost[s] += (P.maxhp - P.hp) / P.maxhp
++			P.hp = P.maxhp
++			P.ki = maxf(P.ki, 60.0)
++			ins.append(_pad(S, s, pad[s], t))
++		var could: int = DirHorde.wouldPick(S, A)   # whom player one's press would hit, read before the step
++		if ins[0] != null and (ins[0].light or ins[0].heavy or ins[0].sig):
++			pad[0].press = S.tick
++		live += 1 if S.horde.rest <= 0 else 0
++		var B = pad[0].body
++		var slid: bool = B != null and not B.out and (WorldContact.trenchShare(B) > 0.0 or B.jContacts > 0)   # what player one sent last slides, before the step
++		marks = Array(S.horde.mark)
++		var px: float = A.x
++		var py: float = A.y
++		var now: int = S.tick
++		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		if not fly.is_empty():
++			fly.step = maxf(fly.step, SimDetMath.hypot(SimWrap.sdx(px, A.x), A.y - py))
++			fly.own = maxf(fly.own, SimDetMath.hypot(fly.body.vx, fly.body.vy) * SimConst.DT)
++		for e in S.out.fx:
++			if e.type == "damage" and int(e.attacker) == 1 and int(e.victim) >= 0:
++				sent.erase(S.fighters[int(e.victim)])   # (the partner's blow sends them now)
++			if e.type == "damage" and int(e.attacker) == 0 and String(e.kind) in ["light", "medium", "heavy"] and int(e.victim) >= 0:
++				var V = S.fighters[int(e.victim)]
++				if sent.has(V):
++					T.first += 1
++					T.soon += 1 if now - int(sent[V]) < 12 else 0
++					sent.erase(V)
++			if e.type != "cue":
++				continue
++			var f = S.fighters[int(e.actor)] if int(e.actor) >= 0 and int(e.actor) < S.fighters.size() else null
++			match String(e.kind):
++				"horde_break":
++					T.breaks += 1
++					T.bodies += 1 if String(e.cause) == "body" else 0
++					if int(e.attacker) == 0 and String(e.cause) == "blow" and String(e.text) == "heavy" and DirHorde._tg(f, DirHorde.T_JSP) == 0:   # (a set piece keeps its own rule)
++						sent[f] = now
++						_sends(S, pad[0], f, now, T)
++				"horde_finish":
++					sent.erase(f)
++					if int(e.attacker) == 0 and String(e.source) != "chase":
++						_sends(S, pad[0], f, now + int(e.n), T)
++				"horde_wave":
++					wave0 = now
++				"horde_rest":
++					T.waves.append(now - wave0)
++				"horde_wind":
++					if lent.has(f):
++						lent[f] += 1
++						T.swings += 1
++						T.twice += 1 if int(lent[f]) > 1 else 0
++				"horde_chase":
++					match String(e.text):
++						"start":
++							if f == A:
++								T.starts += 1
++								began = now
++								T.gap.append(float(e.amount))
++								fly = {"body": S.fighters[int(e.target)], "step": 0.0, "own": 0.0}
++								if String(e.source) == "last" and pad[0].mode == "held" and could >= 0 and now - int(pad[0].press) <= 2:
++									T.habit += 1
++								if String(e.source) == "last" and slid:
++									T.after += 1
++									T.cut += 1 if pad[0].mode == "held" else 0
++						"owed":
++							if String(e.source) == "partner":
++								T.lent += 1
++								T.begun += 1 if int(f.hd.phase) == 3 and int(f.hd.at) - now < 13 else 0
++								lent[f] = 0
++							else:
++								T.follow += 1
++						_:
++							if f == A:
++								var how: String = String(e.text) + (" " + String(e.source) if String(e.text) != "catch" else "")
++								T.ends[how] = int(T.ends.get(how, 0)) + 1
++								T.catches += 1 if String(e.text) == "catch" else 0
++								if not fly.is_empty():
++									T.fly.append(now - began)
++									T.step.append(fly.step)
++									T.own.append(fly.own)
++								fly = {}
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var f = S.fighters[k]
++			if lent.has(f) and (f.out or S.horde.mark[k] != 1):
++				lent.erase(f)
++			elif not f.out and marks[k] == 0 and S.horde.mark[k] == 1 and not lent.has(f) and now - began <= 150:
++				T.flips += 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++	if S.horde.over == 1:
++		T.waves.append(S.tick - wave0)
++		T.over += 1
++	var mins: float = maxf(1.0, float(live)) / 3600.0
++	T.runs += 1
++	T.mins += mins
++	T.felled += S.horde.felled
++	for s in range(2):
++		T.lost[s] += lost[s]
++	T.rate.append(100.0 * (float(lost[0]) + float(lost[1])) / mins)
++	T.rate2.append(100.0 * float(lost[1]) / mins)
++	print("%s chase %s, planet %d%s, seed %d: %.1f min of waves, over %d; body lost a minute, in 100: %.1f and %.1f; %d felled; %d chases met" % ["  ok  " if S.horde.over == 1 else "  FAIL", "on" if DirPileChase.force == 1 else "off", planet,
++		" (the first kind)" if _old else "", sd, mins, S.horde.over, 100.0 * float(lost[0]) / mins, 100.0 * float(lost[1]) / mins, S.horde.felled, int(T.catches) - c0])
++	SimCore.dispose(S)
++
++
++func _newPad() -> Dictionary:
++	return {"n": 0, "want": 0, "hold": 0, "sx": 0.0, "sy": 0.0, "last": 0, "mode": "", "body": null, "left": 0, "due": 0, "btn": 0, "press": -100}
++
++
++## Player one has sent a body away, which leaves at tick `left`: what they do about it.
++func _sends(S: SimState, p: Dictionary, body, left: int, T: Dictionary) -> void:
++	T.sends += 1
++	var q: float = SimRng.keyed(int(S.game.seed), "chaser", left)
++	p.mode = "follow" if q < 0.5 else ("held" if q < 0.75 else "")
++	p.body = body
++	p.left = left
++	p.due = 18 + int(q * 9973.0) % 6
++	p.btn = int(q * 7919.0) % 3
++
++
++func _push(i: SimIntent, dx: float, dy: float) -> void:
++	var d: float = maxf(1.0, SimDetMath.hypot(dx, dy))
++	i.mx = clampf(dx / d, -1.0, 1.0)
++	i.my = clampf(dy / d, -1.0, 1.0)
++
++
++## A pad: at its target, X and Y until it breaks, one to four blows, then B with the stick at rest, toward, or up and toward (finish_count's, shorter). Player one's looks after what it sent.
++func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var A = S.fighters[s]
++	if A.hd.phase == 7:
++		return i
++	if p.mode != "":
++		var since: int = S.tick - int(p.left)
++		var B = p.body
++		if since > 45 and not DirPileChase.flying(A) or B.out or not (B.state in ["launched", "juggled"]):
++			p.mode = ""
++		elif p.mode == "held":
++			i.mx = p.sx
++			i.my = p.sy
++			i.light = t % 7 == s
++			return i
++		else:
++			if since >= 8:
++				_push(i, SimWrap.sdx(A.x, B.x), B.y - A.y)
++			if since == int(p.due):
++				i.light = p.btn == 0
++				i.heavy = p.btn == 1
++				i.sig = p.btn == 2
++			return i
++	var k: int = S.horde.mark[s]
++	var M = S.fighters[k]
++	if M.out or M.hd.kind == 0:
++		i.light = S.horde.rest <= 0 and A.hd.at == 0 and t % 7 == s
++		return i
++	var dx: float = SimWrap.sdx(A.x, M.x)
++	var dy: float = M.y - A.y
++	var d: float = SimDetMath.hypot(dx, dy)
++	if p.hold > 0:
++		p.hold -= 1
++		i.sigHeld = p.hold > 0
++		i.mx = p.sx
++		i.my = p.sy
++		return i
++	if d > 2.0 * BH:
++		_push(i, dx, dy)
++	if A.hd.at != 0 or t % 7 != s:
++		return i
++	if not DirHorde.broken(M):
++		p.n = 0
++		if d < 4.0 * BH:
++			var heavy: bool = SimRng.keyed(int(S.game.seed), "breaker", t * 2 + s) < 0.2   # one in five with B, so some break by it
++			i.sig = heavy
++			i.light = not heavy and (t / 7) % 3 != 0
++			i.heavy = not heavy and not i.light
++			p.sx = i.mx
++			p.sy = i.my
++		return i
++	if p.last != k * 100000 + S.horde.felled:
++		p.last = k * 100000 + S.horde.felled
++		p.n = 0
++		p.want = int(SimRng.keyed(int(S.game.seed), "pad", t * 2 + s) * 4.0)
++	if not DirHorde.jugOk(M) or d > 4.0 * BH:
++		return i
++	if p.n < p.want and not DirHorde._onGround(M):
++		p.n += 1
++		i.light = true
++		return i
++	var fw: float = 1.0 if dx >= 0.0 else -1.0
++	var way: int = (t / 7) % 3
++	p.sx = 0.0 if way == 0 else (fw if way == 1 else 0.7 * fw)
++	p.sy = 0.7 if way == 2 else 0.0
++	i.sig = true
++	i.sigHeld = true
++	p.hold = [2, 2, 14, 32][(t / 35) % 4]
++	i.mx = p.sx
++	i.my = p.sy
++	return i
++
++
++# ------------------------------------------------------------------------------------------------------------------------------ the rows
++
++func _row(good: bool, whole: bool, what: String) -> void:
++	print(("  read  " if not whole else ("  ok    " if good else "  FAIL  ")) + "PC| " + what)
++	_bad += 1 if whole and not good else 0
++
++
++func _mean(a: Array) -> float:
++	return a.reduce(func(x, y): return x + y, 0.0) / maxf(1.0, float(a.size()))
++
++
++func _at(a: Array, q: float) -> float:
++	if a.is_empty():
++		return 0.0
++	var c: Array = a.duplicate()
++	c.sort()
++	return float(c[mini(c.size() - 1, int(q * float(c.size())))])
++
++
++## How far off a change of the mean could be by chance alone: the spread of the differences, seed by seed, in 100 of what it was.
++func _chance(a: Array, b: Array) -> float:
++	var d: Array = []
++	for i in range(mini(a.size(), b.size())):
++		d.append(float(b[i]) - float(a[i]))
++	var m: float = _mean(d)
++	return 100.0 * sqrt(d.reduce(func(x, y): return x + (y - m) * (y - m), 0.0) / maxf(1.0, float(d.size() - 1)) / maxf(1.0, float(d.size()))) / maxf(0.001, _mean(a))
++
++
++func _rows(O: Dictionary, N: Dictionary, whole: bool) -> void:
++	var up: Callable = func(a: float, b: float) -> float: return 100.0 * (b / maxf(0.001, a) - 1.0)
++	_row(int(O.over) == int(O.runs) and int(N.over) == int(N.runs), true, "every run ended as a won one: off %d of %d, on %d of %d" % [O.over, O.runs, N.over, N.runs])
++	_row(int(O.starts) == 0 and int(N.catches) >= 30, whole, "chases that landed: %d (30 at least), of %d begun and %d enemies sent; with the chase off %d. Ends: %s" % [N.catches, N.starts, N.sends, O.starts, N.ends])
++	var lo: float = float(O.lost[0] + O.lost[1]) / float(O.mins)
++	var ln: float = float(N.lost[0] + N.lost[1]) / float(N.mins)
++	_row(up.call(lo, ln) >= -5.0, whole, "body lost a minute of waves, %s: %.1f to %.1f in 100 of a body, %+.1f in 100 (at most 5 lower); by chance alone +-%.1f" % ["one player" if _alone else "both players together", 100.0 * lo, 100.0 * ln, up.call(lo, ln), _chance(O.rate, N.rate)])
++	if not _alone:
++		var po: float = float(O.lost[1]) / float(O.mins)
++		var pn: float = float(N.lost[1]) / float(N.mins)
++		_row(up.call(po, pn) <= 20.0, whole, "the partner's own loss a minute (player two, who never chases): %.1f to %.1f, %+.1f in 100 (at most 20 more); by chance alone +-%.1f" % [100.0 * po, 100.0 * pn, up.call(po, pn), _chance(O.rate2, N.rate2)])
++	var wo: float = _mean(O.waves)
++	var wn: float = _mean(N.waves)
++	_row(absf(up.call(wo, wn)) <= 10.0, whole, "a wave's length: %.0f to %.0f ticks, %+.1f in 100 (within 10), %d and %d waves" % [wo, wn, up.call(wo, wn), O.waves.size(), N.waves.size()])
++	var so: float = 100.0 * float(O.bodies) / maxf(1.0, float(O.breaks))
++	var sn: float = 100.0 * float(N.bodies) / maxf(1.0, float(N.breaks))
++	_row(sn <= 20.0, whole, "enemies broken open by a flying body, of all broken: %.1f to %.1f in 100 (20 at most), %d of %d" % [so, sn, N.bodies, N.breaks])
++	if not _alone:
++		_row(int(N.lent) <= int(N.starts) and int(N.twice) == 0 and int(N.begun) == 0, whole, "swings a chase brought the partner: %d enemies lent for %d chases, %d swings, %d with a second one, %d already begun" % [N.lent, N.starts, N.swings, N.twice, N.begun])
++	_row(int(N.habit) == 0, whole, "chases after a last hit with the stick only still held, while the same press could have hit somebody: %d" % N.habit)
++	_row(int(N.cut) == 0, whole, "chases of a sliding enemy with the stick only still held, or at rest: %d; with a stick pushed after them: %d" % [N.cut, int(N.after) - int(N.cut)])
++	_row(int(N.soon) == 0 and int(O.soon) > 0, whole, "enemies player one sent off with a breaking B and hit again before 12 ticks: %d of %d; with the chase off, where it has to happen, %d of %d" % [N.soon, N.first, O.soon, O.first])
++	print("  print PC| enemies marked at player one who went to player two within 150 ticks of a chase by today's own rules (30 bh, or the player gone): %d; enemies who flew after: %d" % [N.flips, N.follow])
++	print("  print PC| the flight: from %.1f bh off (one in ten over %.1f), %.0f ticks (one in ten over %.0f); its longest step %.0f units (one in ten over %.0f, the longest %.0f), the enemy's own %.0f (one in ten over %.0f)" % [_at(N.gap, 0.5), _at(N.gap, 0.9),
++		_at(N.fly, 0.5), _at(N.fly, 0.9), _at(N.step, 0.5), _at(N.step, 0.9), _at(N.step, 1.0), _at(N.own, 0.5), _at(N.own, 0.9)])
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index c3e26d4..167b5aa 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -645,6 +645,36 @@
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
+     },
++    "chase": {
++      "type": "object",
++      "required": ["enabled", "catchTicks", "windowTicks", "nearBh", "coneDeg", "turnDeg", "heldAlone", "heldInCrowd", "owed", "owedTicks", "flight"],
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "catchTicks": { "type": "integer", "minimum": 0, "maximum": 60 },
++        "windowTicks": { "type": "integer", "minimum": 1, "maximum": 210 },
++        "nearBh": { "type": "number", "minimum": 0, "maximum": 8 },
++        "coneDeg": { "type": "number", "minimum": 1, "maximum": 90 },
++        "turnDeg": { "type": "number", "minimum": 1, "maximum": 180 },
++        "heldAlone": { "type": "boolean" },
++        "heldInCrowd": { "type": "boolean" },
++        "owed": { "type": "boolean" },
++        "owedTicks": { "type": "integer", "minimum": 1, "maximum": 600 },
++        "flight": {
++          "type": "object",
++          "required": ["speed", "minTicks", "maxTicks", "ride"],
++          "properties": {
++            "speed": { "type": "number", "minimum": 500, "maximum": 20000 },
++            "minTicks": { "type": "integer", "minimum": 1, "maximum": 60 },
++            "maxTicks": { "type": "integer", "minimum": 1, "maximum": 120 },
++            "ride": { "type": "number", "minimum": 0, "maximum": 1 }
++          },
++          "additionalProperties": false,
++          "patternProperties": { "^_": true }
++        }
++      },
++      "additionalProperties": false,
++      "patternProperties": { "^_": true }
++    },
+     "energyOnFall": {
+       "type": "object",
+       "required": ["enabled", "fodder", "grunt"],
