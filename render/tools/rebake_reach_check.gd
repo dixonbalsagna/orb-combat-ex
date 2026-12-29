@@ -23,6 +23,8 @@ extends SceneTree
 ##    sum. A new crater's floor goes by it till its tiles are in. (--coarse-note: in whole steps of 4 units, as until 2026-12-28: it must fail, and with --hills so must the ground's move from the first frame to the tiles)
 ##   (--own-reach: the new mark's own reach alone is read: row 9's first must fail)
 ##   (--short-close: the older grooves are looked for only as far as the trench reaches: every line of row 10 must fail)
+## With --heapsonly, instead of all these: 13. a heap's points worked out from the bare ground their tile keeps (RenderTileField._heap_node) are the whole read's, in heaps by themselves, over older marks, and with newer ones
+##    on them; and how long each way takes. (--wrongbare, with it: that ground a unit too high: it must fail)
 ## With --hills, instead of all these: craters of three sizes along the line where the game starts a match (--planet=, --size=), each on fresh ground. How many, and by how much, have ground in the picture that isn't the
 ##    match's: in the tiles once they're in, and between the crater's first frame and then.
 ##   (--loose-floor, with it or without: a crater's level floor cuts as deep as it likes beside it, as in the picture until 2026-12-28; on the new planets the match holds it to the hill's slope: they must fail)
@@ -360,6 +362,21 @@ func _each_kind(kinds: Array, places: Array) -> int:
 	return table
 
 
+## --heapsonly (at the top).
+func _heaps(places: Array) -> void:
+	RenderTileField.heaps_quick = true
+	RenderTileField.heaps_both = true
+	RenderTileField.heap_bare_off = 1.0 if "--wrongbare" in OS.get_cmdline_user_args() else 0.0
+	fd.heap_said = [0, 0.0, 0.0, 0.0, 0, 0]
+	for kind in ["crater", "trench", "heap", "heap", "crater", "heap", "flooded crater", "heap"]:
+		for d in places:
+			_mark(kind, _near(d, rng.randf_range(-90.0, 90.0), rng.randf_range(-90.0, 90.0)))
+			_settle()
+	var e: Array = fd.heap_said
+	_ok(int(e[0]) > 500 and float(e[1]) <= ROUND and float(e[2]) <= ROUND_WET and float(e[3]) <= ROUND, "13. %d points in heaps (over 500) from the bare ground their tile keeps, against the same points read whole: %.4f units apart at most in height (%.4f may be), %.4f in water (%.4f), %.4f in what's noted" % [e[0], e[1], ROUND, e[2], ROUND_WET, e[3]])
+	print("     told, not judged: %.1f us a point from the bare ground, %.1f read whole, on this machine" % [float(e[4]) / maxf(float(e[0]), 1.0), float(e[5]) / maxf(float(e[0]), 1.0)])
+
+
 ## --hills (at the top).
 const HILL_SIZES: Array = [[260.0, 90.0, 24], [520.0, 150.0, 40], [2400.0, 420.0, 10]]   # radius, depth, how many: a blow, a hard slam, a special
 const HILL_APART: float = 260.0   # units along the line from one to the next,
@@ -593,6 +610,11 @@ func _run() -> void:
 		_ground(d)
 	var boxes: int = fd.rebake_boxes
 	var reads: int = fd.rebake_nodes
+	if "--heapsonly" in OS.get_cmdline_user_args():
+		_heaps([here, corner, face])
+		print("REBAKE REACH: %d check(s) failed" % fails)
+		quit(1 if fails > 0 else 0)
+		return
 	# 1. every kind
 	var table: int = _each_kind(KINDS, [here, corner, face])
 	_ok(table == 0, "the table: every column in reach right after each mark (%d not)" % table)

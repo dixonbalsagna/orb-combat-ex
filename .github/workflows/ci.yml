@@ -1746,6 +1746,17 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL 1\. the camera still' "$out"
+      - name: "A heap's points made again from the bare ground their tile keeps are the whole read's (rebake_reach_check --heapsonly)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd -- --heapsonly'
+      - name: "... negative control (that ground a unit too high: must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/heaps-only.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd -- --heapsonly --wrongbare > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 13\.' "$out"
       - name: "A new crater over an old trench stands at its last depth from its first frame (floor_adds_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/floor_adds_check.gd'

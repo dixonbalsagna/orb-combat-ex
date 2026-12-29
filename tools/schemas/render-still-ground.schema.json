@@ -6,7 +6,7 @@
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds"],
+  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick"],
   "properties": {
     "schema": { "const": "render.still-ground/1" },
     "rims": { "type": "boolean" },
@@ -14,6 +14,7 @@
     "burns": { "type": "boolean" },
     "queue": { "type": "boolean" },
     "door": { "type": "boolean" },
-    "floorAdds": { "type": "boolean" }
+    "floorAdds": { "type": "boolean" },
+    "heapsQuick": { "type": "boolean" }
   }
 }

@@ -1120,6 +1120,8 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 		var r: Array
 		if _job_draft:
 			r = _draft_node(_point_dir(_job_key, a - 1, b - 1), q)
+		elif heaps_quick and _job_left and field_world:   # (only a heap's points come here: _quick_rows left them)
+			r = _heap_two(f, n, i, j, a - 1, b - 1, q) if heaps_both else _heap_node(f, n, i, j, a - 1, b - 1, q)
 		else:
 			r = node(node_dir(f, n, i, j, a - 1, b - 1)) if not field_world else _field_node(f, n, i, j, a - 1, b - 1)
 		_job_h[q] = r[0]
@@ -1145,7 +1147,7 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 			rebake_nodes += 1
 		_job_at += 1
 		_job_reads += 1
-		spend(RenderLook.TILE_STEADY_NODE_US)
+		spend(RenderLook.TILE_STEADY_HEAP_US if heaps_quick and _job_left else RenderLook.TILE_STEADY_NODE_US)
 		if _job_reads % 4 == 0 and clock_us() - t0 > budget_us:
 			return false
 	if together and not _job_part and not _job_dirty.is_empty():   # marks were shown that reach it while it baked: its nodes there again, before anyone sees it
@@ -1385,26 +1387,12 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 	var bare: float = h   # (for _quick_rows: the ground without the marks)
 	var bowl: float = 0.0   # what the vertex stage's bowls will take from it (0 or below, but for the rims)
 	if _job_marks:
-		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
-		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
-		WorldStore.givenG = under if nC > nN else NAN   # finer than World's lattice; a lattice node's own height isn't shown to be the same bits
-		var pp: PackedFloat64Array = _parts(dp[0], dp[1], dp[2])
-		WorldStore.givenG = NAN
-		var cut: bool = ((_job_key >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL   # a coarser tile's points can't carry a groove: one of them in it is a pit, not a trench
-		var mk: float = WorldStore.combine(pp[0], pp[1] if cut else 0.0, pp[2] if cut else 0.0, pp[4]) - pp[3]
-		h += mk
-		bowl = pp[3]
-		gro = pp[1] if cut else 0.0
-		dug = maxf(0.0, -mk)   # crater bands: how far a trench or a groove dug it, for the layers (the bowls' own the vertex stage knows)
-		# The rubble's colour (docs/rendering/pending/rubble-colour): with World's heap records on, a fallen house's heap is a record, not
-		# the strip's S.rubble; its height here by World's own rule (WorldStore.rubbleAt: the tallest heap, less what a later crater dug), for
-		# the vertex stage's rubble tint. 0 with the switch off.
-		if _job_heaps:
-			rub = _heap_here(dp[0], dp[1], dp[2], _job_earth)
-			if rub < 0.0:   # (what the ridge adds to World's cone here)
-				var add: float = -rub - _cone_here(dp[0], dp[1], dp[2])
-				h += add
-				dug = maxf(0.0, dug - add)
+		var m: PackedFloat64Array = _marks_on(dp, h, under if nC > nN else NAN)   # finer than World's lattice; a lattice node's own height isn't shown to be the same bits
+		h = m[0]
+		bowl = m[1]
+		gro = m[2]
+		dug = m[3]
+		rub = m[4]
 	if _job_recs and _job_wet and _job_lakes and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
 		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h, null, not WorldFill.floodOn())
 	# The planet's own water (World's WorldFill.floodOn; docs/world/planet-water.md). A pool is its hole's record, wherever the tile is, and its level goes as a SIGNED depth over the node's ground: that ground is without the
@@ -1421,6 +1409,83 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		var fi: int = int(_F.f[idx])
 		_pal_field[key] = RenderBiomeLook.id_of(WorldClimate.fineName(fi) if fi > 0 else str(WorldPlanetWorld.BIOME_NAME[clampi(int(_F.b[idx]), 0, WorldPlanetWorld.BIOME_NAME.size() - 1)]))
 	return [h, _pal_field[key], wet, rub, dug, gro, bare]
+
+
+## What the marks make of a point (planet direction dp) whose ground is h without them: [its height, what the vertex stage's bowls will take from it, how deep a groove cut it, how far the marks dug it, the rubble on it]. For both ways a
+## point in a heap is read (_field_node, _heap_node). given: the ground the marks' flatten reads there, or NAN: it reads it itself.
+func _marks_on(dp: Array, h: float, given: float) -> PackedFloat64Array:
+	var rub: float = 0.0
+	var dug: float = 0.0
+	var gro: float = 0.0
+	var bowl: float = 0.0
+	# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
+	# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
+	WorldStore.givenG = given
+	var pp: PackedFloat64Array = _parts(dp[0], dp[1], dp[2])
+	WorldStore.givenG = NAN
+	var cut: bool = ((_job_key >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL   # a coarser tile's points can't carry a groove: one of them in it is a pit, not a trench
+	var mk: float = WorldStore.combine(pp[0], pp[1] if cut else 0.0, pp[2] if cut else 0.0, pp[4]) - pp[3]
+	h += mk
+	bowl = pp[3]
+	gro = pp[1] if cut else 0.0
+	dug = maxf(0.0, -mk)   # crater bands: how far a trench or a groove dug it, for the layers (the bowls' own the vertex stage knows)
+	# The rubble's colour (docs/rendering/pending/rubble-colour): with World's heap records on, a fallen house's heap is a record, not
+	# the strip's S.rubble; its height here by World's own rule (WorldStore.rubbleAt: the tallest heap, less what a later crater dug), for
+	# the vertex stage's rubble tint. 0 with the switch off.
+	if _job_heaps:
+		rub = _heap_here(dp[0], dp[1], dp[2], _job_earth)
+		if rub < 0.0:   # (what the ridge adds to World's cone here)
+			var add: float = -rub - _cone_here(dp[0], dp[1], dp[2])
+			h += add
+			dug = maxf(0.0, dug - add)
+	return PackedFloat64Array([h, bowl, gro, dug, rub])
+
+
+## A re-bake's point in a heap, from the bare ground its tile keeps (heaps_quick): _field_node's own sum but for the planet's height, which it reads twice.
+static var heaps_quick: bool = false     # (data/render/still-ground.json heapsQuick; --heapsquick)
+static var heaps_both: bool = false      # tests only: each such point is read whole as well, and what's found is kept in heap_said
+static var heap_bare_off: float = 0.0    # tests only: the bare ground so much too high (rebake_reach_check --heapsonly --wrongbare must fail)
+var heap_said: Array = [0, 0.0, 0.0, 0.0, 0, 0]   # points, the most they differ by in height, in water, in what's noted, and how long each way took in all, in us
+func _heap_node(f: int, n: int, i: int, j: int, a: int, b: int, q: int) -> Array:
+	var nN: int = WorldField.cells()
+	var nC: int = n * CELLS
+	var dp: Array
+	if (nC <= nN and nN % nC != 0) or (nC > nN and (nN * 4) % nC != 0):
+		var nd: Vector3 = node_dir(f, n, i, j, a, b)
+		dp = [nd.x, nd.y, nd.z]
+	elif nC > nN:
+		var sub: int = nN * 4 / nC
+		dp = WorldField.dirOf(f, clampi((i * CELLS + a) * sub, 0, nN * 4), clampi((j * CELLS + b) * sub, 0, nN * 4), nN * 4)
+	else:
+		dp = WorldField.dirOf(f, clampi((i * CELLS + a) * (nN / nC), 0, nN), clampi((j * CELLS + b) * (nN / nC), 0, nN), nN)
+	reads += 1
+	var bare: float = float(_job_b[q]) + heap_bare_off
+	var m: PackedFloat64Array = _marks_on(dp, bare, bare) if _job_marks else PackedFloat64Array([bare, 0.0, 0.0, 0.0, 0.0])
+	var wet: float = 0.0
+	if _job_recs and _job_wet and _job_lakes:
+		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], m[0], null, not WorldFill.floodOn())
+	if _job_wet and WorldFill.floodOn() and int(_S.storeN) > 0:
+		wet = _hole_wet(dp[0], dp[1], dp[2], m[0], bare, m[1], wet)
+	return [m[0], int(_job_c[q * 4]) & KIND_BITS, wet, m[4], m[3], m[2], bare]
+
+
+## (tests only) ... and the same point read whole beside it, turn about which comes first.
+func _heap_two(f: int, n: int, i: int, j: int, a: int, b: int, q: int) -> Array:
+	var short: Array = []
+	var whole: Array = []
+	for way in ([0, 1] if int(heap_said[0]) % 2 == 0 else [1, 0]):
+		var t0: int = Time.get_ticks_usec()
+		if way == 0:
+			short = _heap_node(f, n, i, j, a, b, q)
+		else:
+			whole = _field_node(f, n, i, j, a, b)
+		heap_said[4 + way] += Time.get_ticks_usec() - t0
+	heap_said[0] += 1
+	heap_said[1] = maxf(heap_said[1], absf(float(short[0]) - float(whole[0])))
+	heap_said[2] = maxf(heap_said[2], absf(float(short[2]) - float(whole[2])))
+	for e in [3, 4, 5]:
+		heap_said[3] = maxf(heap_said[3], absf(float(short[e]) - float(whole[e])))
+	return short
 
 
 ## ... that depth at a point whose ground is h with the fight's marks but for the bowls, `bare` without any, and `bowl` what the bowls take: the level the holes' water ENDS at, whatever it stands at now
