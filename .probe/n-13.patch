@@ -1,0 +1,27 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 18996b3..90d0c79 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -4889,6 +4889,10 @@ func _test_beam_hand() -> void:
+ 	var seen: Array = []
+ 	for who in ["PROTAGONIST", "RIVAL"]:
+ 		var held: Dictionary = _hand_probe(who, false, 26, "held")
++		var fw: bool = RenderAnim.won_follow
++		RenderAnim.won_follow = false
++		var old: Dictionary = _hand_probe(who, false, 26, "held")
++		RenderAnim.won_follow = fw
+ 		var off: Dictionary = _hand_probe(who, true, 26, "held")
+ 		var press: Dictionary = _hand_probe(who, false, 26, "press")
+ 		var again: Dictionary = _hand_probe(who, false, 26, "again")
+@@ -4904,9 +4908,9 @@ func _test_beam_hand() -> void:
+ 		seen.append("%s: the hand %.1f units from where it fired at 3 s (without: %.1f), %.1f in the freeze (%.1f); up %d ticks held, %d pressed, %d let go and moved, %d without" % [who, held.fired, off.fired, held.freeze, off.freeze, up.call(held), up.call(press), up.call(again), up.call(off)])
+ 		if float(held.fired) > 6.0 or float(off.fired) < 12.0 or float(held.freeze) > 8.0 or float(off.freeze) < 12.0:
+ 			bad.append("%s: the hand isn't held out" % who)
+-		if absi(int(up.call(held)) - 24) > 1 or int(up.call(press)) != 7 or int(up.call(blast)) != int(up.call(held)) or int(up.call(again)) != 10 or int(up.call(off)) != 0 or int(held.nan) + int(press.nan) + int(again.nan) > 0:
++		if absi(int(up.call(held)) - 12) > 1 or absi(int(up.call(old)) - 24) > 1 or int(up.call(press)) != 7 or int(up.call(blast)) != int(up.call(held)) or int(up.call(again)) != 10 or int(up.call(off)) != 0 or int(held.nan) + int(press.nan) + int(again.nan) > 0:
+ 			bad.append("%s: up for %d held, %d pressed, %d moved again, %d pressed on the blast's tick and %d with it off" % [who, up.call(held), up.call(press), up.call(again), up.call(blast), up.call(off)])
+-	_expect(bad.is_empty(), "beam hand: out while the beam pours, the winner's through the freeze and 12 ticks after; a new press or a stick moved again ends it, a stick still held doesn't: %s (%s)" % [str(bad), " | ".join(seen)])
++	_expect(bad.is_empty(), "beam hand: out while the beam pours, the winner's through the freeze and 8 ticks after (control, the fixed count: 12 after); a new press or a stick moved again ends it, a stick still held doesn't: %s (%s)" % [str(bad), " | ".join(seen)])
+ 	print("beam hand: %s" % " | ".join(seen))
+ 
+ 
