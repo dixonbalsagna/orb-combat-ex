@@ -1,0 +1,348 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 30e7764d31310f94262bb8a5bdb22e9be93a0c20..8a2ebd05e089f8774102125b3d5b9c812a8235a9 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1757,6 +1757,17 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *FAIL 13\.' "$out"
++      - name: "The second at the start: ground made before the first tick, the match the same, never a longer wait (start_second_check)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/start_second_check.gd'
++      - name: "... negative control (without it: must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/start-second.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/start_second_check.gd -- --off > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 1\.' "$out"
+       - name: "A copied tile of ground takes a new crater at its own points, and nothing opens at its edges (copies_keep_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/copies_keep_check.gd'
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index 2cf07ec0404805226ffb95245a5b3d8384bf4a49..4fd4d76fa8f8ca120128264ea234e99e2ed6648c 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -5,6 +5,7 @@
+   "kept": false,
+   "burns": false,
+   "queue": false,
++  "startSecond": false,
+   "door": false,
+   "floorAdds": false,
+   "heapsQuick": false,
+diff --git a/render/core/ground_second.gd b/render/core/ground_second.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..8af88b48b4f343dae4781bebe3a0a58ea765ecfd
+--- /dev/null
++++ b/render/core/ground_second.gd
+@@ -0,0 +1,62 @@
++extends RefCounted
++## The second at the start (docs/rendering/ground-at-the-start.md; data/render/still-ground.json startSecond): the load goes on for up to a second with the tiles the opening's picture asks for first, so the fight doesn't begin on
++## ground that has only just been begun. It's a step of the match's build (main.gd _match_built_steps): the match stands at its first tick, and nothing of it is written.
++##   It stops when the second is over by the clock on the wall, or when nothing is wanted any more. A slow machine gets fewer tiles, never a longer wait: no step is begun that may not end in time.
++
++const LIMIT_US: int = 1000000        # the wait, at most (signed: more is the owner's to decide)
++const LIMIT_STEADY_US: int = 519480  # ... on a capture's work clock: what the development machine gets done in it, a point at 77 us where that clock counts TILE_STEADY_NODE_US (as qa/still-ground.gd's --sg-real)
++const STEP_US: int = 14000           # the ground's work in one step (two or so fit into a frame of the load, RenderLook.BOOT_STEP_MS)
++const STILL: int = 3                 # so many looks in a row with next to nothing to do, in each picture: nothing is wanted any more
++
++static var on: bool = false
++static var told: Dictionary = {}     # for tools: the last start's {tiles, us, wall_ms, steps, clock, why}
++static var limit_us: int = 0         # tests only: another limit (0: the ones above)
++static var drag_us: int = 0          # tests only: each step held up so long, for a slow machine
++
++var _from: int = -1
++var _wall: int = 0
++var _longest: int = 0
++var _idle: int = 0
++var _steps: int = 0
++var _had: Dictionary = {}
++
++
++## One look at the opening's picture with the ground's work after it, the pictures in turn. True: done.
++func step(panes: Array, host: SimHost) -> bool:
++	if not on:
++		return true
++	var who: Array = panes.filter(func(p) -> bool: return p._tiles != null and p._tiles.field != null)
++	if who.is_empty():
++		return true
++	var now: int = RenderTileField.clock_us()
++	if _from < 0:
++		_from = now
++		_wall = Time.get_ticks_usec()
++		_had = _whole(who)
++	var most: int = limit_us if limit_us > 0 else (LIMIT_STEADY_US if RenderTileField.steady_fill else LIMIT_US)
++	var left: int = most - (now - _from)
++	if left <= _longest or _idle >= STILL * who.size():
++		var n: int = 0
++		for k in _whole(who):
++			n += 0 if _had.has(k) else 1
++		told = {"tiles": n, "us": now - _from, "wall_ms": float(Time.get_ticks_usec() - _wall) / 1000.0, "steps": _steps, "clock": "the work clock (a capture's: the wall says nothing)" if RenderTileField.steady_fill else "the wall", "why": "nothing more is wanted" if _idle >= STILL * who.size() else "the time is up"}
++		return true
++	var tg: RenderTileGround = who[_steps % who.size()]._tiles
++	var slice: int = mini(STEP_US, left)
++	_idle = _idle + 1 if 2 * tg.at_load(host, slice) < slice else 0
++	if drag_us > 0:
++		OS.delay_usec(drag_us)
++	_steps += 1
++	_longest = maxi(_longest, RenderTileField.clock_us() - now)
++	return false
++
++
++## The tiles that are made whole, by picture.
++static func _whole(who: Array) -> Dictionary:
++	var out: Dictionary = {}
++	for i in range(who.size()):
++		var f: RenderTileField = who[i]._tiles.field
++		for k in f._layer:
++			if not f._drafts.has(k):
++				out[[i, k]] = true
++	return out
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 1f9aa76a69f21c2edce06731a7da58cc287a0bbb..2d487cf4ba53e43e3b43abf34a5ccf1e796a6370 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -63,6 +63,8 @@ var film_shake: bool = false         # ... and whether the picture still shakes
+ var flashcap: FlashCapture = null     # Tools' capture hook (--flashcap, on the web ?flashcap=1): the game is stepped from the page; null in normal play
+ static var render_scale: float = 1.0      # the 3D render scale (_render_scale): lower on a phone
+ var _build_queue: Array = []             # the boot's pane build still to run (_step_build): _match_built's steps
++const GroundSecond := preload("res://render/core/ground_second.gd")
++var _second: GroundSecond = null        # the second at the start: this match's
+ var _build_phase: String = ""            # the loading screen's phase while they run (the sim's last)
+ var _build_boot: bool = false             # ... the queue is the boot's first match (it compiles the panes' programs when done)
+ var _build_total: int = 0                 # ... the steps queued, for build_share
+@@ -328,6 +330,7 @@ func _ready() -> void:
+ 	RenderTileGround.rims = (RenderTileGround.still_data().get("rims", false) == true or args.has("groundrims") or args.has("groundread")) and not args.has("nogroundrims")   # closed edges between the ground's tiles (data/render/still-ground.json)
+ 	RenderTileStore.on = RenderTileGround.rims and (RenderTileGround.still_data().get("kept", false) == true or args.has("groundkept")) and not args.has("nogroundkept")   # the planet's own points kept, with closed edges only (RenderTileStore)
+ 	RenderTileField.burn_now = (RenderTileGround.still_data().get("burns", false) == true or args.has("burnsnow")) and not args.has("burnwaits")   # a beam's burn in the ground in its own frame (data/render/still-ground.json)
++	GroundSecond.on = (RenderTileGround.still_data().get("startSecond", false) == true or args.has("startsecond")) and not args.has("nostartsecond")   # up to a second more of the load for the ground of the opening's picture (render/core/ground_second.gd)
+ 	RenderTileField.queue_on = (RenderTileGround.still_data().get("queue", false) == true or args.has("groundqueue")) and not args.has("nogroundqueue") and not RenderTileGround.rims   # what's missing of the ground is made by how much it shows, and before it's in the picture (data/render/still-ground.json queue)
+ 	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
+ 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
+@@ -518,12 +521,13 @@ func _match_built_steps() -> Array:
+ 		steps.append(_mb_pane_hub.bind(p))
+ 		steps.append_array(p.build_steps(host.S))
+ 		steps.append(_mb_pane_flashes.bind(p))
+-	steps.append_array([_mb_end, _mb_picture, _mb_opening, _mb_attach])
++	steps.append_array([_mb_end, _mb_picture, _mb_second, _mb_opening, _mb_attach])
+ 	return steps
+ 
+ 
+ func _mb_begin() -> bool:
+ 	_match_ever = true
++	_second = GroundSecond.new()
+ 	if not manual and (args.has("nointro") or args.has("bench") or args.has("flashcap")):
+ 		print("match started (nointro, bench or flashcap run): %s" % ("a Pile-On" if host.S.hordeOn else "not a Pile-On"))
+ 	camera_roll.reset()
+@@ -563,6 +567,11 @@ func _mb_picture() -> bool:
+ 	return true
+ 
+ 
++## The tiles that first picture asks for, for up to a second (off: none), before the buildings are stood on them.
++func _mb_second() -> bool:
++	return _second.step(all_panes(), host)
++
++
+ ## The tile ground's buildings stood on it before the match's first frame (PlanetView.stand_opening), a share at a time,
+ ## so that frame finds them standing and does not stand every one in view at once. The boot's load, in steps behind the
+ ## loading screen, stands every building; a match built whole stands the first picture's alone (the rest as the sweep
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 83a7730c894e4cdb212bc57272a51d27753b4297..16e8a689cd3c2ceb2c502df11b18f80777a07e00 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -251,6 +251,7 @@ func carry_marks(p: int, q: int) -> void:
+ ## would put the strip's ground back).
+ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 	_got_x = NAN   # (surface_here)
++	_picture = [cam_x, vp, a]
+ 	var S: SimState = host.S
+ 	if S == null or not (S.planetRing is Dictionary) or S.planetRing.is_empty():
+ 		return
+@@ -387,7 +388,9 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		field.plough_off()
+ 		lap = RenderFrameParts.lap("- before the ground's work", lap)
+ 		field.hold_cards = rims and RenderTileRims.lean
+-		field.fill(_fill_slice())
++		var fill0: int = RenderTileField.clock_us()
++		field.fill(_fill_slice() if _load_us == 0 else _load_us)
++		_fill_used = RenderTileField.clock_us() - fill0
+ 		pane.planet.feet_now(S, _pv)
+ 		lap = RenderFrameParts.lap("- the ground's work, grooves and all", lap)
+ 		if rims:
+@@ -497,6 +500,24 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 	RenderFrameParts.lap("- the rest of the ground", lap)
+ 
+ 
++var _picture: Array = []     # the last picture's camera, window and share of a tick
++var _load_us: int = 0        # the load's slice for the fill (at_load), 0: play's own
++var _fill_used: int = 0      # what the last fill took
++
++
++## The load's: the last picture looked at once more, with so much time for the tiles it wants (render/core/ground_second.gd). What the fill took of it; 0 before a first picture.
++func at_load(host: SimHost, us: int) -> int:
++	if _picture.is_empty():
++		return 0
++	field.frame_room = false
++	_fill_used = 0
++	_load_us = us
++	apply(host, _picture[0], _picture[1], _picture[2])
++	_load_us = 0
++	_fill_at = 0   # (the first frame of play isn't measured from the load)
++	return _fill_used
++
++
+ ## The fill's slice: its least, and a share of the room this machine has under the frame's target, by the frame time smoothed over a few frames.
+ func _fill_slice() -> int:
+ 	var now: int = Time.get_ticks_usec()
+diff --git a/render/tools/start_second_check.gd b/render/tools/start_second_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..9027e8fd7d49b97b92e4b21d1b42811014455f12
+--- /dev/null
++++ b/render/tools/start_second_check.gd
+@@ -0,0 +1,73 @@
++extends SceneTree
++## The second at the start (render/core/ground_second.gd; docs/rendering/ground-at-the-start.md).
++##   1. tiles are made before the match's first tick, and the match stands at it;
++##   2. the match is the same, to its hash, with it and without it;
++##   3. by the clock on the wall, as in play, it's over within the second, three times on this machine and once on a slow one (each step held up 150 ms), there with fewer tiles;
++##   4. with time to spare it ends by itself, when nothing is wanted any more.
++##
++##   godot --headless --path . --script res://render/tools/start_second_check.gd [-- --off]   (without it: row 1 must fail)
++
++const GroundSecond := preload("res://render/core/ground_second.gd")
++const TICKS: int = 240
++const LEAST: int = 5        # tiles; the proof on the big planets made 14
++const WAIT_MS: float = 1000.0
++
++var main: Node
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	fails += 0 if cond else 1
++
++
++## A match begun with the second on or off: [what the second told, the tick it stands at, its hash after TICKS]
++func _match(on: bool, ticks: int) -> Array:
++	GroundSecond.on = on
++	GroundSecond.told = {}
++	main.start_match(4, {"p1": true, "p2": true}, {"horde": true, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	var at: int = main.host.S.tick
++	for t in range(ticks):
++		main.frame(1.0 / 60.0)
++	return [GroundSecond.told.duplicate(), at, str(SimHash.stateHash(main.host.S).gameplay), int(main.host.S.tick)]
++
++
++func _run() -> void:
++	await process_frame
++	var on: bool = "--off" not in OS.get_cmdline_user_args()
++	RenderTileField.steady_fill = true
++	var a: Array = _match(on, TICKS)
++	print("     told: the second is %s: %s" % ["on" if on else "OFF", str(a[0])])
++	_ok(int(a[0].get("tiles", 0)) >= LEAST and a[1] <= 1, "1. %d tiles made before the first tick (%d at least); the match stands at tick %d as the load ends" % [int(a[0].get("tiles", 0)), LEAST, a[1]])
++	var b: Array = _match(false, TICKS)
++	_ok(a[2] == b[2] and a[3] == b[3] and b[0].is_empty(), "2. the match with it and without it: %s and %s at ticks %d and %d" % [a[2], b[2], a[3], b[3]])
++	RenderTileField.steady_fill = false
++	var c: Array = _match(on, 0)
++	var walls: Array = [float(c[0].get("wall_ms", 9999.0))]
++	for _k in range(2):
++		walls.append(float(_match(on, 0)[0].get("wall_ms", 9999.0)))
++	GroundSecond.drag_us = 150000
++	var d: Array = _match(on, 0)
++	GroundSecond.drag_us = 0
++	walls.append(float(d[0].get("wall_ms", 9999.0)))
++	_ok(float(walls.max()) <= WAIT_MS and int(d[0].get("steps", 0)) >= 2 and int(d[0].get("steps", 0)) < int(c[0].get("steps", 0)), "3. on the wall clock it's over after %s ms (%.0f at most, each of them), the last of them held up: %d steps and %d tiles there; the first %.0f ms, %d steps, %d tiles" % [
++		", ".join(walls.map(func(w: float) -> String: return "%.0f" % w)), WAIT_MS, int(d[0].get("steps", 0)), int(d[0].get("tiles", 0)), float(c[0].get("wall_ms", -1.0)), int(c[0].get("steps", 0)), int(c[0].get("tiles", 0))])
++	RenderTileField.steady_fill = true
++	GroundSecond.limit_us = 60000000
++	var e: Array = _match(on, 0)
++	GroundSecond.limit_us = 0
++	_ok(e[0].get("why", "") == "nothing more is wanted", "4. with a minute's work allowed it ends by itself: %s" % str(e[0]))
++	print("START SECOND: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index bd0f91be360bd58c8b5f0ed58e22a571cd9bd6ca..4f2f9d67e5c59e9f6fa13e5cfad2f072e11c2a91 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322122,6 +322122,54 @@
+         "pointer": "/giants"
+       }
+     },
++    {
++      "id": "render-still-ground-start-second-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/startSecond": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/startSecond"
++      }
++    },
++    {
++      "id": "render-still-ground-start-second-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/startSecond": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/startSecond"
++      }
++    },
++    {
++      "id": "render-still-ground-start-second-no-null",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/startSecond": null
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/startSecond"
++      }
++    },
+     {
+       "id": "render-still-ground-rims-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index f8dd825a00b4531541c7b258d98cd5f069e96d75..6f1c9dbda4c48ceb4309b4f7d25e16cc318da794 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -13,6 +13,7 @@
+     "kept": { "type": "boolean" },
+     "burns": { "type": "boolean" },
+     "queue": { "type": "boolean" },
++    "startSecond": { "type": "boolean", "description": "Up to a second more of the load for the ground of the opening's picture (render/core/ground_second.gd; docs/rendering/ground-at-the-start.md). Page words: startsecond, nostartsecond." },
+     "door": { "type": "boolean" },
+     "floorAdds": { "type": "boolean" },
+     "heapsQuick": { "type": "boolean" },
