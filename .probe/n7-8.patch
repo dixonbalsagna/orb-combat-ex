@@ -1,0 +1,276 @@
+diff --git a/render/core/ground_second.gd b/render/core/ground_second.gd
+index 72610e5fcbd85fac56f24b9ea9aedff820fc2441..33ab10c4c18f67596d2620ae281ab10d9fbf2e50 100644
+--- a/render/core/ground_second.gd
++++ b/render/core/ground_second.gd
+@@ -39,7 +39,7 @@ func step(panes: Array, host: SimHost) -> bool:
+ 		var n: int = 0
+ 		for k in _whole(who):
+ 			n += 0 if _had.has(k) else 1
+-		told = {"tiles": n, "us": now - _from, "wall_ms": float(Time.get_ticks_usec() - _wall) / 1000.0, "steps": _steps, "why": "nothing more is wanted" if _idle >= STILL * who.size() else "the time is up"}
++		told = {"tiles": n, "us": now - _from, "wall_ms": float(Time.get_ticks_usec() - _wall) / 1000.0, "steps": _steps, "trial": who[0]._tiles.field.jump_told.duplicate(), "why": "nothing more is wanted" if _idle >= STILL * who.size() else "the time is up"}
+ 		return true
+ 	var tg: RenderTileGround = who[_steps % who.size()]._tiles
+ 	var slice: int = mini(STEP_US, left)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 1bd3015257cca42f4ebe8192c41c1ab1b2c3f931..f1a2dc0c269b2b961e186180f1a500c02e2cc42e 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -123,6 +123,15 @@ var _through: bool = false
+ var door_in: int = 0                 # let in after a wait; let in where it could be seen, for a fighter touches it; and dropped, for a hit reached it while it waited
+ var door_forced: int = 0
+ var door_lost: int = 0
++static var jump_word: bool = OS.get_cmdline_user_args().has("--secondjump")   # tests only: the second at the start makes the tile first whose coming would move the picture most (_jump_next; docs/rendering/late-ground-two-roads.md, B1)
++const JUMP_AT: Array = [[4, 5], [13, 5], [20, 5], [4, 12], [13, 12], [20, 12], [4, 21], [13, 21], [20, 21]]   # the nine trial points of a tile, most of them between the wider one's points
++const JUMP_PX: float = 2239.0        # units away at which a unit takes a pixel (1920 x 1200)
++var jump_first: bool = false         # ... now (RenderTileGround.at_load)
++var jump_away: Callable = Callable() # how far a tile is from the camera (RenderTileGround._away_of)
++var jump_told: Dictionary = {"trials": 0, "points_us": 0, "picks": 0}
++var jump_said: Dictionary = {}       # tile -> the pixels its trial points gave, as last worked out
++var jump_last: Dictionary = {}      # ... and kept when a neighbour's coming asks for them anew
++var _jump_have: Dictionary = {}      # tile -> [its points' directions, their heights]
+ var _show: Dictionary = {}           # a wanted tile -> how much its lateness shows (queue)
+ var _frame: int = 0
+ var _job_key: int = -1
+@@ -1150,7 +1159,12 @@ func fill(budget_us: int) -> void:
+ 			var best: int = -1
+ 			var bd: float = INF
+ 			var bl: int = LEVELS
+-			if copies and hold_seen:   # those a groove waits for, then the list as it stands: by when they come into the picture, wide or fine
++			if jump_first:
++				best = _jump_next(t0, budget_us)
++				if best == -2:
++					break   # (the slice is over with trial points still to read: the next look goes on with them)
++			var jumped: bool = best >= 0
++			if copies and hold_seen and not jumped:   # those a groove waits for, then the list as it stands: by when they come into the picture, wide or fine
+ 				for k in _whole_next + first:
+ 					if missing(k) and _free_slot(int(k)) >= 0 and not _on_draft(k):
+ 						best = k
+@@ -1163,15 +1177,15 @@ func fill(budget_us: int) -> void:
+ 							best = e[2]
+ 							break
+ 						_wanted.erase(e[2])
+-			for part in (range(3) if not (copies and hold_seen) else []):   # the wide tiles under the bodies, then those a groove waits for, then the bodies' fine ones
++			for part in (range(3) if not (copies and hold_seen) and not jumped else []):   # the wide tiles under the bodies, then those a groove waits for, then the bodies' fine ones
+ 				for k in (first if part != 1 else _whole_next):
+ 					if (part == 1 or (((int(k) >> 3) & 7) < RenderLook.TILE_GROOVE_LEVEL) == (part == 0)) and missing(k) and not _door.has(k) and _free_slot(int(k)) >= 0 and not _on_draft(k):
+ 						best = k
+ 						break
+ 				if best >= 0:
+ 					break
+-			var from: String = "the bodies' list" if best >= 0 else ""
+-			if best >= 0 and _whole_next.has(best) and not first.has(best):
++			var from: String = "the biggest jump" if jumped else ("the bodies' list" if best >= 0 else "")
++			if best >= 0 and not jumped and _whole_next.has(best) and not first.has(best):
+ 				from = "a groove waits"
+ 			if best < 0 and queue_on and not _show.is_empty():
+ 				var most: float = -1.0
+@@ -5630,6 +5644,59 @@ func line_ground(d: Vector3) -> Vector2:
+ 	return Vector2(h, h + wet if wet > 0.0 else -1.0e9)
+ 
+ 
++## Of the tiles that are missing, the one whose coming would move the picture most: its ground at nine points against what's drawn there now, by its distance. -1: none is missing; -2: out of time.
++func _jump_next(t0: int, budget_us: int) -> int:
++	var began: int = clock_us()
++	var best: int = -1
++	var most: float = -1.0
++	var asked: Dictionary = {}
++	for k in _wanted.keys() + first + _whole_next:
++		if asked.has(k) or _layer.has(k) or _door.has(k) or _on_draft(int(k)):
++			continue
++		asked[k] = true
++		if not _jump_have.has(k):
++			if clock_us() - t0 >= budget_us:
++				jump_told["points_us"] += clock_us() - began
++				return -2
++			var ds: Array = []
++			var hs: Array = []
++			for ab in JUMP_AT:
++				var d: Vector3 = _point_dir(int(k), ab[0], ab[1])
++				ds.append(d)
++				hs.append(_sim_ground(d))
++			spend(JUMP_AT.size() * RenderLook.TILE_STEADY_NODE_US)
++			_jump_have[k] = [ds, hs]
++			jump_told["trials"] += 1
++			jump_said.erase(k)
++		if not jump_said.has(k):   # (new, or a tile over or under it has come since)
++			var off: float = 0.0
++			for q in range(JUMP_AT.size()):
++				var now: float = height_at(_jump_have[k][0][q])
++				off = maxf(off, absf(float(_jump_have[k][1][q]) - now) if is_finite(now) and now > -1.0e8 else 1.0e4)
++			spend(JUMP_AT.size() * RenderLook.TILE_STEADY_SKIP_US)
++			jump_said[k] = off * JUMP_PX / maxf(200.0, float(jump_away.call(int(k))))
++			jump_last[k] = jump_said[k]
++		var px: float = jump_said[k]
++		if px > most or (px == most and int(k) < best):
++			most = px
++			best = int(k)
++	jump_told["points_us"] += clock_us() - began
++	if best < 0:
++		return -1
++	if _free_slot(best) < 0:
++		return -1
++	jump_told["picks"] += 1
++	print("SECOND PICK %d: f%d L%d %d,%d, its trial points say %.1f px; %d tiles missing" % [jump_told["picks"], best & 7, (best >> 3) & 7, (best >> 6) & 511, best >> 15, most, asked.size()])
++	for k in jump_said.keys():
++		if int(k) != best and (int(k) & 7) == (best & 7):
++			var wide: int = best if ((best >> 3) & 7) <= ((int(k) >> 3) & 7) else int(k)
++			var fine: int = int(k) if wide == best else best
++			var by: int = ((fine >> 3) & 7) - ((wide >> 3) & 7)
++			if (((fine >> 6) & 511) >> by) == ((wide >> 6) & 511) and ((fine >> 15) >> by) == (wide >> 15):
++				jump_said.erase(k)
++	return best
++
++
+ func _sim_ground(d: Vector3) -> float:
+ 	return WorldField.applyRecords(_S, d.x, d.y, d.z, SimField.heightOf(int(_S.frame.seed), int(_S.frame.gen), 1, d.x, d.y, d.z))
+ 
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index c7a61226e55feed933ab08c3e355649f3cbc36ee..585be510293646f453001ad79f4a99e198b690dd 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -174,6 +174,7 @@ var _missed: Dictionary = {}    # a tile a coarser one stood in for -> [the fram
+ var _under: Dictionary = {}     # every tile, of any size, that something drawn lies on
+ var _gives: Dictionary = {}     # this walk's: "from>to" -> [the two keys, drawn tiles, units, pixels, how far off, the frames it was missed, begun since, re-bakes since]
+ var _walk_n: int = 0
++var _came: Array = [0, 0.0, -1, "", 0, 0]   # tiles that came in on view by a pixel or more after the first tick: how many, the worst in pixels, its tick, its name; with trial points of the second's, of them those whose points said half of it at least
+ var _give_all := PackedInt32Array([0, 0, 0])
+ var _rough := PackedFloat32Array([0.0, 0.0])   # this walk's: how much of the picture is drawn from wider points than it should, and all of it (each tile by its width over how far off it is, squared)
+ var _rough_from: Dictionary = {}               # a drawn tile that stands rough -> since which frame
+@@ -547,8 +548,11 @@ func at_load(host: SimHost, us: int) -> int:
+ 	field.frame_room = false
+ 	_fill_used = 0
+ 	_load_us = us
++	field.jump_first = RenderTileField.jump_word
++	field.jump_away = _away_of
+ 	apply(host, _picture[0], _picture[1], _picture[2])
+ 	_load_us = 0
++	field.jump_first = false
+ 	_fill_at = 0   # (the first frame of play isn't measured from the load)
+ 	return _fill_used
+ 
+@@ -1867,6 +1871,19 @@ func _tell_rough(host: SimHost) -> void:
+ 	print("TILE ROUGH   anybody at all: %.1f under %s (tick %d); coming down %.1f under %s (tick %d)" % worst.slice(0, 6))
+ 
+ 
++## What came in on view after the first tick, so far: the judged line of docs/rendering/late-ground-two-roads.md, B1.
++func _came_told(tick: int) -> void:
++	print("START ORDER %s, to tick %d: %d tiles came in on view by a pixel or more after the first tick, the worst %.1f px (tick %d, %s); %d of them had trial points, which said at least half of it for %d; the points: %s" % [
++		"by the biggest jump" if RenderTileField.jump_word else "as today", tick, _came[0], _came[1], _came[2], _came[3], _came[4], _came[5], field.jump_told])
++
++
++## How far tile k's middle is from the camera, as _give has it.
++func _away_of(k: int) -> float:
++	var here: Vector3 = _center(k & 7, RenderTileField.level_n((k >> 3) & 7), (k >> 6) & 511, k >> 15)
++	var side := Vector2(here.dot(_hd) * field.R, _walk_z - here.dot(_sd) * field.R).length()
++	return maxf(200.0, Vector2(side, maxf(pane.cam_rig.position.y, 1.0)).length())
++
++
+ func _wide(L: int) -> int:
+ 	return int(round(RenderTileField.edge() / float(RenderTileField.level_n(L))))
+ 
+@@ -1882,6 +1899,18 @@ func _tell_gives(tick: int) -> void:
+ 		if float(g[4]) < 1.0:
+ 			continue
+ 		_give_all[1] += 1
++		if tick > 0:
++			_came[0] += 1
++			if float(g[4]) > float(_came[1]):
++				_came[1] = float(g[4])
++				_came[2] = tick
++				_came[3] = _name_of(g[1])
++			if field.jump_last.has(int(g[1])):
++				var said: float = float(field.jump_last[int(g[1])])
++				_came[4] += 1
++				_came[5] += 1 if said >= 0.5 * float(g[4]) else 0
++				print("CAME LATER tick %d: %s, %.1f px; the second's trial points had said %.1f" % [tick, _name_of(g[1]), float(g[4]), said])
++			_came_told(tick)
+ 		if _give_all[2] >= 80:
+ 			continue
+ 		_give_all[2] += 1
+@@ -1904,6 +1933,7 @@ func _tell_gives(tick: int) -> void:
+ 		print(line)
+ 	_gives.clear()
+ 	if _walk_n % 100 == 0:
++		_came_told(tick)
+ 		print("TILE GIVES so far, %d walks: %d gave way, %d of them a pixel or more" % [_walk_n, _give_all[0], _give_all[1]])
+ 
+ 
+diff --git a/render/tools/start_second_check.gd b/render/tools/start_second_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..9027e8fd7d49b97b92e4b21d1b42811014455f12
+--- /dev/null
++++ b/render/tools/start_second_check.gd
+@@ -0,0 +1,73 @@
++extends SceneTree
++## The second at the start (render/core/ground_second.gd; docs/rendering/ground-at-the-start.md).
++##   1. tiles are made before the match's first tick, and the match stands at it;
++##   2. the match is the same, to its hash, with it and without it;
++##   3. by the clock on the wall, as in play, it's over within the second, three times on this machine and once on a slow one (each step held up 150 ms), there with fewer tiles;
++##   4. with time to spare it ends by itself, when nothing is wanted any more.
++##
++##   godot --headless --path . --script res://render/tools/start_second_check.gd [-- --off]   (without it: row 1 must fail)
++
++const GroundSecond := preload("res://render/core/ground_second.gd")
++const TICKS: int = 240
++const LEAST: int = 5        # tiles; the proof on the big planets made 14
++const WAIT_MS: float = 1000.0
++
++var main: Node
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	fails += 0 if cond else 1
++
++
++## A match begun with the second on or off: [what the second told, the tick it stands at, its hash after TICKS]
++func _match(on: bool, ticks: int) -> Array:
++	GroundSecond.on = on
++	GroundSecond.told = {}
++	main.start_match(4, {"p1": true, "p2": true}, {"horde": true, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	var at: int = main.host.S.tick
++	for t in range(ticks):
++		main.frame(1.0 / 60.0)
++	return [GroundSecond.told.duplicate(), at, str(SimHash.stateHash(main.host.S).gameplay), int(main.host.S.tick)]
++
++
++func _run() -> void:
++	await process_frame
++	var on: bool = "--off" not in OS.get_cmdline_user_args()
++	RenderTileField.steady_fill = true
++	var a: Array = _match(on, TICKS)
++	print("     told: the second is %s: %s" % ["on" if on else "OFF", str(a[0])])
++	_ok(int(a[0].get("tiles", 0)) >= LEAST and a[1] <= 1, "1. %d tiles made before the first tick (%d at least); the match stands at tick %d as the load ends" % [int(a[0].get("tiles", 0)), LEAST, a[1]])
++	var b: Array = _match(false, TICKS)
++	_ok(a[2] == b[2] and a[3] == b[3] and b[0].is_empty(), "2. the match with it and without it: %s and %s at ticks %d and %d" % [a[2], b[2], a[3], b[3]])
++	RenderTileField.steady_fill = false
++	var c: Array = _match(on, 0)
++	var walls: Array = [float(c[0].get("wall_ms", 9999.0))]
++	for _k in range(2):
++		walls.append(float(_match(on, 0)[0].get("wall_ms", 9999.0)))
++	GroundSecond.drag_us = 150000
++	var d: Array = _match(on, 0)
++	GroundSecond.drag_us = 0
++	walls.append(float(d[0].get("wall_ms", 9999.0)))
++	_ok(float(walls.max()) <= WAIT_MS and int(d[0].get("steps", 0)) >= 2 and int(d[0].get("steps", 0)) < int(c[0].get("steps", 0)), "3. on the wall clock it's over after %s ms (%.0f at most, each of them), the last of them held up: %d steps and %d tiles there; the first %.0f ms, %d steps, %d tiles" % [
++		", ".join(walls.map(func(w: float) -> String: return "%.0f" % w)), WAIT_MS, int(d[0].get("steps", 0)), int(d[0].get("tiles", 0)), float(c[0].get("wall_ms", -1.0)), int(c[0].get("steps", 0)), int(c[0].get("tiles", 0))])
++	RenderTileField.steady_fill = true
++	GroundSecond.limit_us = 60000000
++	var e: Array = _match(on, 0)
++	GroundSecond.limit_us = 0
++	_ok(e[0].get("why", "") == "nothing more is wanted", "4. with a minute's work allowed it ends by itself: %s" % str(e[0]))
++	print("START SECOND: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
