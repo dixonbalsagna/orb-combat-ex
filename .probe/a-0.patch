@@ -1,0 +1,611 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 59facca..a8069bb 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -679,6 +679,9 @@ const SLD_MOVE1: int = 66
+ const SLD_STAY: int = 36               # ... it stays this many ticks after the stop, then goes back over SLD_BACK
+ const SLD_BACK: int = 120
+ const SLD_LET: int = 36               # ... over this many when the player goes for somebody else: it begins on that tick
++const SLD_FOE: float = 9.5             # ... the room an enemy about to hit a player needs is given at this rate a second (critically damped: nine tenths of it in 25 ticks) ...
++const SLD_SEEN: float = 20.0           # ... an enemy counts once this many units to either side of its middle are in the picture without the move, as whoever plays would see it
++const SLD_SOON: int = 24               # ... from this many ticks before they may begin to wind up (the shortest wind-up is 12, 24 at the slower attack speed)
+ const SLD_ME: float = 0.12             # ... a player's chest is never nearer the side edge for it than this share of the width
+ const SLD_LIES: float = 0.5            # ... the body lying there reaches this many body heights to either side of its middle ...
+ const SLD_AIR: float = 0.03            # ... and has this share of the width beside it
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 059f0ce..b581066 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -5690,7 +5690,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ ## slide-hold (docs/camera/pending/slide-hold): somebody a player finishes along the ground stops in the picture. Where they'll stop is known as they leave: the
+ ## game's own step is walked ahead on a copy of the body (WorldContact.stepBody, as DirLaunch does), SLD_STEPS of it a tick. The picture then goes over once, eased
+ ## along the whole way, just far enough to hold the stop and every player it holds now, stays SLD_STAY after the stop, and goes back over SLD_BACK. The players come
+-## first: the room beside them is never given up, and a blow of theirs at anybody else lets go at once (SLD_LET). The picture is no wider for it. A stop it can't hold leaves it where it is.
++## first: the room beside them is never given up. An enemy about to hit one of them comes next (section 16): what the picture shows of them without the move stays in it. A blow of theirs at anybody else lets go at once (SLD_LET). The picture is no wider for it. A stop it can't hold leaves it where it is.
+ ## Works on what is drawn (_mx, _my), zo its size (log). Reads the match and writes nothing in it.
+ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 	var z: float = exp(zo)
+@@ -5705,6 +5705,7 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 			by_me.append(S.fighters.find(kb[0]))
+ 	if me.is_empty():
+ 		_sld.clear()
++		_sld_by = Vector2.ZERO
+ 		return
+ 	for k in range(SimHorde.seats, S.fighters.size()):
+ 		var f = S.fighters[k]
+@@ -5720,6 +5721,7 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 		if not known:
+ 			_sld.append({"k": k, "at": at, "b": null, "n": 0, "rest": 0, "since": 0, "ready": false, "no": false, "x": 0.0, "y": 0.0, "z": f.z, "to": Vector2.ZERO, "v": Vector2.ZERO, "go": 0.0, "dur": 1.0, "end": -1, "back": 0.0, "by": by % 8 - 1, "let": false, "stop": 0, "asked": Vector2.ZERO})
+ 	if _sld.is_empty():
++		_sld_was.clear()
+ 		return
+ 	var side := Vector2.ZERO    # the room wanted to the right and to the left, and up and down: the fourth powers' sum, so that a second slide joins in softly
+ 	var up := Vector2.ZERO
+@@ -5730,6 +5732,22 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 		var dx: float = SimWrap.sdx(_mx, b.x) * _gk(b)
+ 		var fy: float = CamParams.PLANE_Y + (_my - _gy(b, SimWrap.sdx(_mx, b.x))) / H
+ 		most = Vector4(minf(most.x, dx + (0.5 - CamParams.SLD_ME) * W), minf(most.y, (0.5 - CamParams.SLD_ME) * W - dx), minf(most.z, (e1 - fy) * H), minf(most.w, (fy - e0) * H))
++	var foes: Array = _sld_threats(S, W, H) if sld_foes else []
++	var take := Vector4.ZERO
++	for q in foes:   # (the side edge keeps SLD_AIR free beside half a body)
++		var dx: float = SimWrap.sdx(_mx, q.x) * _gk(q)
++		var fy: float = CamParams.PLANE_Y + (_my - _gy(q, SimWrap.sdx(_mx, q.x))) / H
++		var side_room: float = (0.5 - CamParams.SLD_AIR) * W - CamParams.SLD_LIES * bh
++		var left := Vector4(dx + side_room, side_room - dx, (e1 - fy) * H, (fy - e0) * H)
++		for c in range(4):
++			take[c] = maxf(take[c], clampf(most[c] - left[c], 0.0, maxf(most[c], 0.0)))
++	if _sld_by.length() < 1.0 or sld_snap:   # (nothing of the move is drawn yet: no way to go)
++		_sld_foe = take
++		_sld_foe_v = Vector4.ZERO
++	else:
++		_sld_foe_v += (CamParams.SLD_FOE * CamParams.SLD_FOE * (take - _sld_foe) - 2.0 * CamParams.SLD_FOE * _sld_foe_v) * DT
++		_sld_foe += _sld_foe_v * DT
++	most -= _sld_foe
+ 	var stays: Array = []
+ 	for e in _sld:
+ 		_sld_walk(S, e)
+@@ -5740,6 +5758,8 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 			var gap: float = 0.0
+ 			for b in me:
+ 				gap = maxf(gap, absf(SimWrap.sdx(b.x, e.x)))
++			for q in foes:   # (one that would keep the picture from the stop: it doesn't set off for half of it)
++				gap = maxf(gap, absf(SimWrap.sdx(q.x, e.x)) - (CamParams.SLD_ME - CamParams.SLD_AIR) * W)
+ 			e.asked = Vector2(gap, (1.0 - CamParams.SLD_ME - CamParams.SLD_AIR) * W * CamParams.SLD_GROWS + (CamParams.SLD_OVER - CamParams.SLD_LIES) * bh)
+ 			if gap <= e.asked.y:
+ 				e.dur = float(clampi(e.stop - S.tick - CamParams.SLD_EARLY, CamParams.SLD_MOVE0, CamParams.SLD_MOVE1))
+@@ -5768,6 +5788,42 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 	_my += _sld_by.y
+ 
+ 
++## The enemies about to hit a player whose whole body the picture shows without the move: winding up at one, or free to within sld_soon ticks (DirHorde._mayWind's own terms: the tick they're
++## ready, a lane free at that player, and the 8 bh: there now, or by then at the pace of its last tick; no more than 60 units of it a tick). One that is only near gets no room.
++func _sld_threats(S: SimState, W: float, H: float) -> Array:
++	var out: Array = []
++	sld_near = [0, 0, 0]
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		var m: int = int(S.horde.mark[k])
++		if f.out or f.hd == null or m < 0 or m >= SimHorde.seats or S.fighters[m].out or f.hd.phase != 3 and f.hd.phase != 2 and not _in_reach(S, k):
++			_sld_was.erase(k)
++			continue
++		var d: float = DirBands.dist(S.fighters[m], f)
++		var had: Array = _sld_was.get(k, [m, d])
++		_sld_was[k] = [m, d]
++		var ahead: float = clampf(float(had[1]) - d, 0.0, 60.0) * sld_soon if sld_paced and int(had[0]) == m else 0.0
++		if f.hd.phase != 3 and d - ahead > CamParams.HORDE_REACH_BH * CamParams.BODY_H:
++			continue
++		var fy: float = CamParams.PLANE_Y + (_my - _gy(f, SimWrap.sdx(_mx, f.x))) / H
++		if absf(SimWrap.sdx(_mx, f.x) * _gk(f)) <= 0.5 * W - CamParams.SLD_SEEN and fy <= 1.0 and fy >= CamParams.BODY_H / H:
++			var P = S.fighters[m]
++			var kind: int = 0 if f.hd.phase == 3 else 1 if f.hd.phase == 2 and P.hd.phase == 2 and _sld_free(S, m, S.tick + sld_soon) and int(f.hd.ready) <= S.tick + sld_soon else 2
++			sld_near[kind] += 1
++			if kind < 2:
++				out.append(f)
++	return out
++
++
++## Whether a lane at player m is free by tick `by` (DirHorde._lane, looked at ahead).
++static func _sld_free(S: SimState, m: int, by: int) -> bool:
++	for i in range(DirHorde.perPlayer()):
++		var at: int = int(S.horde.lane[m * SimHorde.places + i])
++		if at >= 0 and at <= by:
++			return true
++	return false
++
++
+ ## Whether a player has a blow in hand for anybody but body k.
+ static func _sld_fights(S: SimState, P, k: int) -> bool:
+ 	if P.out or P.hd == null or P.hd.at == 0:
+@@ -6684,6 +6740,14 @@ var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
+ var slide_hold: bool = CamPlaces.piece("slideHold")   # slide-hold (CamParams.SH_*; data/camera/swing.json pieces, off): the picture goes over to where somebody a player sent along the ground stops: _sld_tick
+ var _sld: Array = []                      # ... the slides it knows, one a finished body, from the leaving until the picture is back
+ var sld_lets: bool = true                 # ... and lets go when the player goes for somebody else (a check turns it off)
++var sld_foes: bool = true                 # ... and leaves the enemies about to hit a player in the picture (a check turns it off)
++var sld_near: Array = [0, 0, 0]           # ... whom it saw this tick: winding up at a player, about to, only near them (these get no room; for the checks)
++var _sld_foe := Vector4.ZERO              # ... the room it leaves them, of the players' (right, left, up, down), and its pace
++var _sld_foe_v := Vector4.ZERO
++var sld_soon: int = CamParams.SLD_SOON    # ... from this many ticks before one may begin to wind up (the checks ask for others)
++var sld_snap: bool = false                # ... and gives them their room in one tick (tests only: the pace rows must fail)
++var sld_paced: bool = true                # ... one still further than 8 bh counts too, if at its pace it is that near by then (a check turns it off)
++var _sld_was: Dictionary = {}             # ... pack body: [the player it is on, how far from them, units] a tick ago
+ var _sld_by := Vector2.ZERO               # ... how far it's over for them, units (for the checks)
+ var _sld_ev: Array = []                   # ... what the walk ahead would tell; nobody hears it
+ var sld_told: Array = []                  # ... each answer: [tick, slot, where it stops, in how many ticks] (for the checks; cleared by reset)
+diff --git a/render/camera/tests/slide_hold_check.gd b/render/camera/tests/slide_hold_check.gd
+index d7e1845..92fe8ef 100644
+--- a/render/camera/tests/slide_hold_check.gd
++++ b/render/camera/tests/slide_hold_check.gd
+@@ -1,27 +1,36 @@
+ extends SceneTree
+ ## slide-hold (docs/camera/pending/slide-hold): somebody a player finishes along the ground in a Pile-On stops in the picture. Game Design's row
+ ## (docs/design/rulings-2026-12-22.md section 16): the whole body in the picture from a quarter second before the stop to a quarter after, without a break; the
+-## player whole and at least 8 in 100 of the height; on at least 9 finishes in 10. One player, big planets 7, 4, 5 and 9, the same fight with it and without.
++## player whole and at least 8 in 100 of the height; on 8 in 10 of all of them. One player, big planets 7, 4, 5 and 9, the same fight with it and without.
+ ##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/slide_hold_check.gd -- [--planets=7,4] [--size=big] [--long] [--old] [--jump] [--keep]
+ ## --long: with the long slide (horde.json juggle.finish.line.slide) on. Without it, today's sends.
+-## --old asks the same with the move off: the first row must fail. --jump puts the picture over there in one tick: the pace's row must fail.
++## --old asks the same with the move off: with --long, the first row must fail. --jump puts the picture over there in one tick: the pace's row must fail.
+ ## --keep: the picture doesn't let go when the player goes for somebody else: that row must fail.
+ ## A finish that isn't whole prints a MISS line with what the picture needed, what the player left it and what it got, and WHY counts them by reason.
+ ## Fights are added until the player went for somebody else LETS times; those extra ones count for that row and for the player's rows only.
++## --blind: no room for enemies about to hit the player: the staged rows must fail. --no-pace: one beyond 8 bh isn't looked out for: the real fights' row must fail. --snap: that room is
++## given in one tick: both rows on the way back must fail. The 8 in 10 is asked of the slide that ships: with --long it is a row, without it a line.
+ ## Nothing here knows a house in front of the body, nor what is drawn on the screen over it.
+ const VW := 1280.0
+ const VH := 720.0
+ const BH := 75.0
+ const EDGE := 15        # ticks: a quarter second
+ const HABITS: Array = ["toward", "toward", "toward", "down"]
+-const WHOLE_LEAST := 90.0   # the bars, set before the first run: finishes whole about the stop, of a hundred ...
++const SECOND_MOST := 2      # Game Design allows (section 16): the second staged case out on the first 2 of its 12 ticks ...
++const LATE_MOMENTS := 1     # ... and in real fights one enemy, over all the planets, that begins its wind-up outside the picture anyway,
++const LATE_TICKS := 4       # ... out for this many ticks more than without the move
++const TWO_LEAST := 70.0     # ... with two players on one picture, whoever sent them ...
++const TWO_APART := 15.0     # ... and a gap between the two that is said, not failed
++const WHOLE_LEAST := 80.0   # ... whole about the stop, of a hundred finishes in all, with today's slide and with the long one ...
+ const TALL_LEAST := 0.08    # ... the player's height, of the picture's (section 16)
+ const JOLT := 0.094         # ... the most the picture's pace may change in a tick, widths (the EP's line for a throw)
+ const FAST := 0.045         # ... and the most of the width the move itself may go in a tick
+ const LET_TURN := 15        # ... ticks from the player's blow at somebody else until the picture is on its way back ...
+ const LET_BACK := 45        # ... and until it's back
+ const LETS := 10            # times that has to have happened ...
+-const MORE := 16            # ... within this many extra fights
++const MORE := 30            # ... within this many extra fights
++const ENDS := 40            # finishes with one player that have to be counted: fights are added until they are ...
++const ADDED := 12           # ... at most this many
+ var failed := 0
+ var rows := 0
+ var old := false
+@@ -37,7 +46,20 @@ var fast := 0.0
+ var turned := 0               # moves that went back before the stop
+ var told: Array = []          # how far off the first answer was, body heights
+ var walk_us: Array = []
++var near_by: Array = [0, 0, 0]   # the last 75 ticks: how many had an enemy winding up at the player, about to, only near
++var near_n := 0
++var near_last: Array = []
+ var keep := false
++var paced := true           # --no-pace: an enemy beyond 8 bh isn't looked out for, and the real fights' row must fail
++var snap := false          # --snap: the room for enemies is given in one tick, and the two rows on the way back must fail
++var lates: Array = []      # real fights: each wind-up begun outside the picture without the move, that the move kept out longer: {planet, seats, pace, k, from, far, n, first}
++var far_side: Array = [[0, 0, {}], [0, 0, {}]]   # real fights with one player, with two: ticks an enemy on the far side winds up at a player with the picture over by 2 bh or more, how many the picture without the move shows, and the wind-ups
++var twos: Array = []       # with two players on one picture, each finish: [whole about the stop, the same without the move, who sent it, body heights from them]
++var gone_: Dictionary = {} # ... and those not counted, by reason
++var soon_ := -1             # --soon=N: looks out N ticks ahead instead of CamParams.SLD_SOON
++var two_fast: Array = [0, 0.0, 0]   # with two players: ticks the move went anywhere, the most of the width it went in one, and how many of them over FAST
++var winds: Array = [0, 0, 0]   # ticks an enemy winds up at a player with a slide in hand, how many of them the move alone takes it out of the picture, how many with the picture over by 2 bh or more
++var blind := false            # --blind: the move doesn't look out for enemies about to hit the player, and the staged row must fail
+ var more := false             # an extra fight: the player never stands and watches
+ var why: Dictionary = {}
+ var threats: Array = [0, 0]   # ticks a pack body winds up at the player with a slide in hand, and how many of them the move alone takes it out of the picture
+@@ -53,6 +75,11 @@ func _init() -> void:
+ 		old = old or a == "--old"
+ 		jump = jump or a == "--jump"
+ 		keep = keep or a == "--keep"
++		blind = blind or a == "--blind"
++		paced = paced and a != "--no-pace"
++		snap = snap or a == "--snap"
++		if a.begins_with("--soon="):
++			soon_ = int(a.substr(7))
+ 		long = long or a == "--long"
+ 		if a.begins_with("--planets="):
+ 			planets = a.substr(10).split(",", false)
+@@ -68,6 +95,11 @@ func _init() -> void:
+ 	for p in planets:
+ 		for n in range(2):
+ 			_fight(int(p), size, n)
++	var added := 0
++	while S_jug and ends[0].size() < ENDS and added < ADDED:   # (the planets hold more or fewer finishes a fight as the game changes)
++		_fight(int(planets[added % planets.size()]), size, 100 + added)
++		added += 1
++	print("ADDED FIGHTS for %d finishes: %d, %d finishes in all" % [ENDS, added, ends[0].size()])
+ 	var kept: Array = [ends.duplicate(true), skipped.duplicate(), told.duplicate(), why.duplicate()]
+ 	more = true
+ 	var extra := 0
+@@ -97,15 +129,35 @@ func _init() -> void:
+ 	var w: int = ends[0].filter(func(q): return q[0]).size()
+ 	var w1: int = ends[1].filter(func(q): return q[0]).size()
+ 	var n: int = ends[0].size()
+-	ok(n >= 40 and 100.0 * w / maxf(n, 1.0) >= WHOLE_LEAST, "the whole body is in the picture from %d ticks before the stop to %d after on %d of %d finishes, %.1f in 100 (at least %.0f; without it %d)" % [EDGE, EDGE, w, n, 100.0 * w / maxf(n, 1.0), WHOLE_LEAST, w1])
++	var fit: Array = ends[0].filter(func(q): return q[7])
++	var wf: int = fit.filter(func(q): return q[0]).size()
++	print("THAT FIT (no bar): of the stops one picture can hold with the player and everybody winding up at them, the whole body is in it about the stop on %d of %d, %.1f in 100" % [wf, fit.size(), 100.0 * wf / maxf(fit.size(), 1.0)])
++	var said: String = "the whole body is in the picture from %d ticks before the stop to %d after on %d of %d finishes, %.1f in 100 (at least %.0f; without it %d)" % [EDGE, EDGE, w, n, 100.0 * w / maxf(n, 1.0), WHOLE_LEAST, w1]
++	if long:
++		ok(n >= ENDS and 100.0 * w / maxf(n, 1.0) >= WHOLE_LEAST, said)
++	else:   # (the bar is the slide's that ships: the EP, 28 December)
++		print("TODAY'S SLIDE (no row, the bar is the long one's): %s" % said)
+ 	ok(own[0] > 5000 and own[1] == 0, "the player is whole in it on every one of %d ticks (%d not)" % [own[0], own[1]])
+ 	ok(own[0] > 5000 and small == 0, "... and never under %.0f in 100 of the height for the move (%d ticks; least of all %.1f in 100)" % [100.0 * TALL_LEAST, small, 100.0 * own[3]])
+ 	ok(own[0] > 5000 and own[2] == 0, "the picture is never wider for it (%d ticks; the widest of all %.1f bh)" % [own[2], own[4]])
+ 	ok(own[0] > 5000 and pace[0] <= JOLT, "the picture's pace changes by %.4f widths a tick at most (line %.3f; without it %.4f)" % [pace[0], JOLT, pace[1]])
+-	ok(n >= 40 and fast > 0.0 and fast <= FAST, "the move goes %.4f of the width in a tick at most (line %.3f)" % [fast, FAST])
++	ok(n >= ENDS and fast > 0.0 and fast <= FAST, "the move goes %.4f of the width in a tick at most (line %.3f; %d finishes, at least %d)" % [fast, FAST, n, ENDS])
+ 	ok(threats[0] > 100 and threats[1] == 0, "an enemy winding up at the player never leaves the picture for the move (%d of %d such ticks)" % [threats[1], threats[0]])
++	for p in planets:
++		for c in [[false, "slower"], [true, ""], [true, "slower"]]:
++			for n2 in ([0, 1] if c[0] and p == "4" and c[1] == "" else [0]):
++				_winds(int(p), size, n2, c[0], c[1])
++	ok(winds[0] > 2000 and winds[2] > 200 and winds[1] == 0, "... nor in real fights with two players, and at the slower attack speed with one and with two, one that the picture without the move shows as the wind-up begins (%d of %d ticks of every wind-up; the picture over by 2 bh or more on %d)" % [winds[1], winds[0], winds[2]])
++	for u in lates:
++		print("  LATE planet %d, %d player(s), %s: body %d began its wind-up on tick %d, %.1f bh outside the picture without the move; out for the move on %d ticks from tick %d" % [u.planet, u.seats, u.pace, u.k, u.from, u.far, u.n, u.first])
++	ok(winds[0] > 2000 and lates.size() <= LATE_MOMENTS and lates.all(func(u): return u.n <= LATE_TICKS), "... and one that begins it outside that picture comes in later for the move once at most, by %d ticks at most (allowed by Game Design, section 16): %d times, %d ticks at most" % [LATE_TICKS, lates.size(), lates.reduce(func(m, u): return maxi(m, u.n), 0)])
++	ok(two_fast[0] > 1000 and two_fast[1] <= FAST, "with two players the move goes %.4f of the width in a tick at most (line %.3f; over it on %d of the %d ticks it went anywhere)" % [two_fast[1], FAST, two_fast[2], two_fast[0]])
++	for i in range(2):
++		print("FAR SIDE, %s: an enemy on the other side winds up at a player with the picture over by 2 bh or more on %d ticks of %d wind-ups (the picture without the move shows them on %d)" % ["two players" if i == 1 else "one player at the slower speed", far_side[i][0], far_side[i][2].size(), far_side[i][1]])
++	_two_told()
++	_foe(size)
+ 	var late: int = lets.filter(func(q): return q[0] < 0 or q[0] > LET_TURN or q[1] < 0 or q[1] > LET_BACK).size()
+-	ok(lets.size() >= LETS and late == 0, "the player goes for somebody else with the picture over: on its way back within %d ticks and back within %d, %d of %d times (the slowest %d and %d)" % [LET_TURN, LET_BACK, lets.size() - late, lets.size(), lets.reduce(func(m, q): return maxi(m, q[0]), -1), lets.reduce(func(m, q): return maxi(m, q[1]), -1)])
++	ok(lets.size() >= LETS and late == 0, "the player goes for somebody else with the picture over: on its way back within %d ticks and back within %d, %d of %d times, at least %d (the slowest %d and %d)" % [LET_TURN, LET_BACK, lets.size() - late, lets.size(), LETS, lets.reduce(func(m, q): return maxi(m, q[0]), -1), lets.reduce(func(m, q): return maxi(m, q[1]), -1)])
+ 	_same()
+ 	print("slide_hold_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
+ 	quit(1 if failed > 0 else 0)
+@@ -144,8 +196,10 @@ func _told(i: int) -> void:
+ 
+ 
+ ## A match as the game starts one: the planet, its generation and its first start, as main.gd sets them.
+-func _setup(planet: int, size: String, n: int, two: bool = false) -> SimState:
++func _setup(planet: int, size: String, n: int, two: bool = false, pace_: String = "") -> SimState:
+ 	var su: Dictionary = {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size}
++	if pace_ != "":
++		su["pace"] = pace_
+ 	WorldStarts.data()["enabled"] = true
+ 	var st: Dictionary = WorldStarts.baked(su)
+ 	if not st.is_empty():
+@@ -169,6 +223,11 @@ func _rig(S: SimState, on: bool) -> SplitRig:
+ 	r.test_human_slot = -2
+ 	r.slide_hold = on
+ 	r.sld_lets = not keep
++	r.sld_foes = not blind
++	r.sld_paced = paced
++	r.sld_snap = snap
++	if soon_ >= 0:
++		r.sld_soon = soon_
+ 	r.reset(S, VW, VH)
+ 	return r
+ 
+@@ -223,6 +282,7 @@ func _why(u: Dictionary, k: int) -> void:
+ 	why[said] = int(why.get(said, 0)) + 1
+ 	nothing += int(u.set >= 0 and u.seen[0].count(true) == 0)
+ 	var a: Array = u.asks
++	print("  the enemies of the %d ticks before it: winding up at the player on %d, about to on %d, only near on %d" % [near_n, near_by[0], near_by[1], near_by[2]])
+ 	print("MISS planet %d body %d: %s | out %d of %d ticks, worst %.0f px over the %s at %+d ticks from the stop | the stop %.1f bh from the player, the picture %.1f across | needed %.1f, the player left %.1f, got %.1f bh, the way over at %.2f | told a stop %.1f off, the first time %.1f | known %d ticks before the stop, the way over takes %.0f, %d from leaving | rolled %s, %d slides at once | first asked: %.1f of %.1f bh, set off %d ticks later" % [u.planet, k, said, u.seen[0].count(false), u.seen[0].size(), -w.in, w.side, w.t - u.down, w.gap, w.wide, w.need, w.left, w.got, w.go, off, float(u.get("first", -1.0)), u.down - u.ready if u.ready >= 0 else -1, u.e.get("dur", 0.0), u.down - u.t, str(u.roll), w.n, a[1].x / BH if not a.is_empty() else -1.0, a[1].y / BH if not a.is_empty() else -1.0, u.set - a[0] if u.set >= 0 and not a.is_empty() else -1])
+ 
+ 
+@@ -257,6 +317,12 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 		if not rs[0]._sld.is_empty():
+ 			walk_us.append(us)
+ 		rs[1].step(S, VW, VH, ev)
++		near_last.append(rs[0].sld_near.map(func(q): return int(q > 0)) if not rs[0]._sld.is_empty() else [0, 0, 0])
++		if near_last.size() > 75:
++			near_last.pop_front()
++		near_n = near_last.size()
++		for c in range(3):
++			near_by[c] = near_last.reduce(func(a, q): return a + q[c], 0)
+ 		var plain: bool = not P.out and rs.all(func(r): return r.sep <= 0.0 and r.solo_kind == "" and not r.intro_active and r._poc_ok)
+ 		for k in range(SimHorde.seats, S.fighters.size()):
+ 			var f = S.fighters[k]
+@@ -308,6 +374,7 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 					u.edge[i] = q[1]
+ 				if i == 0:
+ 					u.rec.append(_room(rs[0], P, u, q, t))
++					u.rec[-1]["fits"] = _fits(S, P, u, VW / float(rs[0].current().cam_z[0]))
+ 					if u.down < 0 and u.rec.size() > EDGE:
+ 						u.rec.pop_front()
+ 			if u.down >= 0:
+@@ -317,7 +384,7 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 					fly.erase(k)
+ 				elif u.after >= EDGE:
+ 					for i in range(2):
+-						ends[i].append([u.seen[i].all(func(v): return v), u.gap, u.wide[i], u.down - u.t, u.edge[i], u.roll, planet])
++						ends[i].append([u.seen[i].all(func(v): return v), u.gap, u.wide[i], u.down - u.t, u.edge[i], u.roll, planet, u.rec.all(func(q): return q.fits)])
+ 					for q in rs[0].sld_told:
+ 						if q[1] == k and q[0] >= S.tick - 400 and q[0] <= S.tick - EDGE:
+ 							u.over = absf(SimWrap.sdx(q[2], u.x)) / BH
+@@ -379,10 +446,286 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## Whether one picture this wide can hold the stop, the player and everybody winding up at them, where they are now: half a body beside each, nothing more.
++func _fits(S: SimState, P, u: Dictionary, wide: float) -> bool:
++	var dx: float = SimWrap.sdx(P.x, u.x)
++	var lo: float = minf(-20.0, dx - 37.0)
++	var hi: float = maxf(20.0, dx + 37.0)
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var g = S.fighters[k]
++		if not g.out and g.hd != null and g.hd.phase == 3:
++			var x: float = SimWrap.sdx(P.x, g.x)
++			if absf(x) <= CamParams.HORDE_REACH_BH * BH:
++				lo = minf(lo, x - 20.0)
++				hi = maxf(hi, x + 20.0)
++	return hi - lo <= wide
++
++
+ func _count(_u: Dictionary, why: String) -> void:
+ 	skipped[why] = int(skipped.get(why, 0)) + 1
+ 
+ 
++## Game Design's row for enemies (section 16): the whole wind-up of every enemy at a player is in the picture while it is over for a slide, wherever the picture without the move
++## shows it. Real fights at both attack speeds, with one player and with two; planet 4's two-player one has an enemy that comes from beyond 8 bh and winds up on arriving (tick 3028).
++func _winds(planet: int, size: String, n: int, two: bool, pace_: String) -> void:
++	var S: SimState = _setup(planet, size, n, two, pace_)
++	var pads: Array = []
++	for s in range(2):
++		pads.append({"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0})
++	var rs: Array = [_rig(S, not old), _rig(S, false)]
++	var out := {}
++	var begun := {}       # body: [the tick its wind-up began, whether the picture without the move shows it there, how far outside it is, body heights]
++	var fly := {}         # with two players: the finishes in the air, as _fight keeps them
++	var had: Array = []   # the last tick's: where the move had the picture, the picture without it, the picture drawn, the players
++	for t in range(5400):
++		if S.horde.over != 0:
++			break
++		for s in range(2 if two else 1):
++			S.fighters[s].hp = S.fighters[s].maxhp
++			S.fighters[s].ki = maxf(S.fighters[s].ki, 60.0)
++		SimCore.step(S, [_pad(S, 0, pads[0], t), _pad(S, 1, pads[1], t) if two else null, null, null, null])
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for r in rs:
++			r.step(S, VW, VH, ev)
++		if two:
++			_two_stops(S, rs, fly, t)
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var b = S.fighters[k]
++			if b.out or b.hd == null or b.hd.phase != 3:
++				begun.erase(k)
++			elif not begun.has(k):
++				var at_: Array = _in(rs[1].current(), b.x, b.y, b.z, 20.0)
++				begun[k] = [t, at_[0] or not _plain(S, rs), maxf(-float(at_[2]), 0.0) / (float(rs[1].current().cam_z[0]) * BH)]
++		if not _plain(S, rs):
++			had = []
++			continue
++		var fr: SplitFrame = rs[0].current()
++		var now: Array = [rs[0]._sld_by.x, SimWrap.wrap(float(fr.cam_x[0]) - rs[0]._sld_by.x), float(fr.cam_x[0]), S.fighters[0].x, S.fighters[1].x]
++		if two and not had.is_empty() and now[0] != had[0]:
++			var went: float = absf(now[0] - had[0]) * float(fr.cam_z[0]) / VW
++			two_fast[0] += 1
++			two_fast[1] = maxf(two_fast[1], went)
++			if went > FAST:
++				two_fast[2] += 1
++				print("  FAST planet %d, %s: tick %d the move went %.4f of the width, %.1f to %.1f bh over; the picture drawn %.2f bh, without the move %.2f bh, the players %.2f and %.2f bh; %d slides" % [planet, "the usual speed" if pace_ == "" else pace_, t, went, had[0] / BH, now[0] / BH, SimWrap.sdx(had[2], now[2]) / BH, SimWrap.sdx(had[1], now[1]) / BH, SimWrap.sdx(had[3], now[3]) / BH, SimWrap.sdx(had[4], now[4]) / BH, rs[0]._sld.size()])
++		had = now
++		if rs[0]._sld.is_empty():
++			continue
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var g = S.fighters[k]
++			if g.out or g.hd == null or g.hd.phase != 3:
++				continue
++			winds[0] += 1
++			winds[2] += int(absf(rs[0]._sld_by.x) >= 2.0 * BH)
++			if absf(rs[0]._sld_by.x) >= 2.0 * BH and SimWrap.sdx(S.fighters[int(S.horde.mark[k])].x, g.x) * rs[0]._sld_by.x < 0.0:
++				var l: Array = far_side[1 if two else 0]
++				l[0] += 1
++				l[1] += int(_in(rs[1].current(), g.x, g.y, g.z, 20.0)[0])
++				l[2]["%d %d %s %d %d" % [planet, n, pace_, k, begun[k][0]]] = true
++			if _in(rs[1].current(), g.x, g.y, g.z, 20.0)[0] and not _in(rs[0].current(), g.x, g.y, g.z, 20.0)[0]:
++				if begun[k][1]:
++					winds[1] += 1
++				elif not lates.is_empty() and lates[-1].k == k and lates[-1].from == begun[k][0] and lates[-1].S == S.get_instance_id():
++					lates[-1].n += 1
++				else:
++					lates.append({"planet": planet, "seats": 2 if two else 1, "pace": "the usual speed" if pace_ == "" else pace_, "k": k, "from": begun[k][0], "far": begun[k][2], "n": 1, "first": t, "S": S.get_instance_id()})
++				if not out.has(k) or out[k] < t - 60:
++					print("  OUT planet %d, %d player(s), %s: tick %d body %d winding up at player %d, %.1f bh from them, blow in %d ticks, the picture over by %.1f bh" % [planet, 2 if two else 1, "the usual speed" if pace_ == "" else pace_, t, k, int(S.horde.mark[k]) + 1, SimWrap.sdx(S.fighters[int(S.horde.mark[k])].x, g.x) / BH, int(g.hd.at) - S.tick, rs[0]._sld_by.x / BH])
++				out[k] = t
++	SimCore.dispose(S)
++
++
++## Two players on one picture: each finish's stop, counted as _fight counts one player's, with the player who sent it (rulings-2026-12-22.md section 16: 7 in 10 of all).
++func _two_stops(S: SimState, rs: Array, fly: Dictionary, t: int) -> void:
++	var plain: bool = _plain(S, rs) and not S.fighters[1].out
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		var by: int = 0 if f.hd == null else DirHorde._tg(f, DirFinish.F_BY)
++		var at: int = 0 if f.hd == null else DirHorde._tg(f, DirFinish.F_AT)
++		var on: bool = SplitRig._sld_flies(f) and by % 8 in [1, 2] and (by / 8) in [DirFinish.ACROSS, DirFinish.DOWN_AWAY, DirFinish.PAST]
++		if on and (not fly.has(k) or fly[k].at != at):
++			if fly.has(k):
++				_not_two("another finish in the same place")
++			fly[k] = {"at": at, "seat": by % 8 - 1, "seen": [[], []], "x": 0.0, "y": 0.0, "z": 0.0, "down": false, "after": 0, "slid": false, "let": false, "gap": 0.0}
++		if not fly.has(k):
++			continue
++		var u: Dictionary = fly[k]
++		for e in rs[0]._sld:
++			if e.k == k and e.at == u.at:
++				u.let = u.let or e.let
++		if not u.down and on:
++			u.x = f.x
++			u.y = f.y
++			u.z = f.z
++			u.slid = f.slide > 0.0
++		elif not u.down:
++			u.down = true
++			u.gap = absf(SimWrap.sdx(S.fighters[u.seat].x, u.x)) / BH
++			if not u.slid:
++				_not_two("didn't stop on the ground")
++				fly.erase(k)
++				continue
++		if not plain:
++			_not_two("the picture was a split's or a shot's")
++			fly.erase(k)
++			continue
++		for i in range(2):
++			u.seen[i].append(_in(rs[i].current(), u.x, u.y, u.z, 37.0)[0])
++			if not u.down and u.seen[i].size() > EDGE:
++				u.seen[i].pop_front()
++		if u.down:
++			u.after += 1
++			if u.after >= EDGE:
++				if u.let:
++					_not_two("the player went for somebody else")
++				else:
++					twos.append([u.seen[0].all(func(v): return v), u.seen[1].all(func(v): return v), u.seat, u.gap])
++				fly.erase(k)
++
++
++func _not_two(why_: String) -> void:
++	gone_[why_] = int(gone_.get(why_, 0)) + 1
++
++
++func _two_told() -> void:
++	var share: Array = []
++	for s in range(2):
++		var l: Array = twos.filter(func(q): return q[2] == s)
++		var w: int = l.filter(func(q): return q[0]).size()
++		share.append(100.0 * w / maxf(l.size(), 1.0))
++		print("TWO PLAYERS, sent by player %d: whole about the stop on %d of %d, %.1f in 100 (without the move %d); the stop from them, bh: middle %.1f" % [s + 1, w, l.size(), share[s], l.filter(func(q): return q[1]).size(), _mid(l.map(func(q): return q[3]))])
++	var all_w: int = twos.filter(func(q): return q[0]).size()
++	print("TWO PLAYERS, the gap between the two: %.1f in 100%s; not counted %s" % [absf(share[0] - share[1]), " <- MORE THAN %.0f APART: back to Game Design" % TWO_APART if absf(share[0] - share[1]) > TWO_APART else "", str(gone_)])
++	var said: String = "with two players on one picture the whole body is in it about the stop on %d of %d finishes, %.1f in 100 (at least %.0f)" % [all_w, twos.size(), 100.0 * all_w / maxf(twos.size(), 1.0), TWO_LEAST]
++	if long:
++		ok(twos.size() >= 40 and 100.0 * all_w / maxf(twos.size(), 1.0) >= TWO_LEAST, said)
++	else:
++		print("TODAY'S SLIDE (no row, the bar is the long one's): %s" % said)
++
++
++static func _mid(l: Array) -> float:
++	l.sort()
++	return _at(l, 0.5)
++
++
++## One picture, no split and no shot, in both cameras.
++static func _plain(S: SimState, rs: Array) -> bool:
++	return not S.fighters[0].out and rs.all(func(r): return r.sep <= 0.0 and r.solo_kind == "" and not r.intro_active and r._poc_ok)
++
++
++## Encounter's find (28 December, slide-rule probe 13) staged: once the picture is over by 2 bh and more, a pack body stands on the player's other side, 3.2 or 7 bh off, free to
++## wind up the look-ahead's ticks later, then winding up for LONGS ticks (horde.json's own at both speeds). Whole in the picture on each of the last 24 ticks before the blow, or
++## of a shorter wind-up, wherever the picture without the move shows it. The letting go is off, so that nothing else brings the picture back.
++const LONGS: Array = [12, 12, 14, 18, 24, 26, 30, 32]
++func _foe(size: String) -> void:
++	var times := 0
++	var done := 0
++	var seen := [0, 0]
++	var second: Array = []   # the case Game Design lets off: the ticks of its 12 it is out on, the first is 1
++	var second_done := false
++	var px := 0.0
++	var most := 0.0       # ... the most the move went in a tick beyond the player's own movement, and the most the picture went in all, widths
++	var drawn_most := 0.0
++	var old_most := 0.0   # (the measure until the tenth cut: the move in all)
++	for n in range(10):
++		if times >= LONGS.size():
++			break
++		var S: SimState = _setup(7 if n % 2 == 0 else 9, size, 40 + n)
++		var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
++		var rs: Array = [_rig(S, not old), _rig(S, false)]
++		rs[0].sld_lets = false
++		var soon: int = rs[0].sld_soon
++		var at := -1
++		var who := -1
++		var way := 1.0
++		var far := 0.0
++		var lost := 0
++		for t in range(3600):
++			if S.horde.over != 0 or times >= LONGS.size() and at < 0:
++				break
++			var P = S.fighters[0]
++			P.hp = P.maxhp
++			P.ki = maxf(P.ki, 60.0)
++			SimCore.step(S, [_pad(S, 0, pad, t), null, null, null, null])
++			var ev: Array = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			if at < 0 and _plain(S, rs) and absf(rs[0]._sld_by.x) > 2.0 * BH and rs[0]._sld.all(func(e): return e.go >= 1.0 and e.back <= 0.0):
++				who = -1
++				for k in range(SimHorde.seats, S.fighters.size()):
++					if not S.fighters[k].out and S.fighters[k].hd != null and S.fighters[k].state != "launched" and not rs[0]._sld.any(func(e): return e.k == k):
++						who = k
++				if who >= 0:
++					at = t
++					lost = 0
++					way = -signf(rs[0]._sld_by.x)
++					far = (3.2 if times % 2 == 0 else 7.0) * BH
++					times += 1
++			var long_: int = LONGS[maxi(times - 1, 0)]
++			if at >= 0:
++				var g = S.fighters[who]
++				g.x = SimWrap.wrap(P.x + way * far)
++				g.y = P.y
++				g.z = P.z
++				g.vx = 0.0
++				g.vy = 0.0
++				S.horde.mark[who] = 0
++				P.hd.phase = 2
++				g.hd.phase = 3 if t - at >= soon else 2
++				g.hd.ready = S.tick + soon - (t - at)
++				if t - at < soon:
++					S.horde.lane[0] = 0
++			var by: Vector2 = rs[0]._sld_by
++			var bare0: float = rs[1].current().cam_x[0] if rs[1].current() != null else 0.0
++			var drawn0: float = rs[0].current().cam_x[0] if rs[0].current() != null else 0.0
++			var went_p: float = SimWrap.sdx(px, P.x) / BH
++			px = P.x
++			for r in rs:
++				r.step(S, VW, VH, ev)
++			if at < 0:
++				continue
++			if not _plain(S, rs):   # (a split or a shot of its own took the picture: this one says nothing)
++				print("  staged %d given up: a split or a shot after %d ticks" % [times, t - at])
++				S.fighters[who].hd.phase = 2
++				if times == 2:
++					second.clear()
++				times -= 1
++				at = -1
++				continue
++			var zoom: float = float(rs[0].current().cam_z[0]) / VW
++			var move: float = rs[0]._sld_by.x - by.x
++			var ran: float = went_p * BH - SimWrap.sdx(bare0, rs[1].current().cam_x[0])   # (how much further the player went than the picture without the move)
++			var beyond: float = absf(move - clampf(ran, minf(move, 0.0), maxf(move, 0.0))) * zoom
++			var whole_: float = absf(SimWrap.sdx(drawn0, rs[0].current().cam_x[0])) * zoom
++			if beyond > FAST or whole_ > JOLT:
++				print("  staged %d, %d ticks in: the move went %.4f of the width in a tick, %.4f of it beyond the player's own movement; the picture in all %.4f; %.1f to %.1f bh over" % [times, t - at, absf(move) * zoom, beyond, whole_, by.x / BH, rs[0]._sld_by.x / BH])
++			most = maxf(most, beyond)
++			drawn_most = maxf(drawn_most, whole_)
++			old_most = maxf(old_most, absf(move) * zoom)
++			var g = S.fighters[who]
++			if t - at >= soon + maxi(0, long_ - 24) and _in(rs[1].current(), g.x, g.y, g.z, 20.0)[0]:
++				seen[0] += 1
++				if not _in(rs[0].current(), g.x, g.y, g.z, 20.0)[0]:
++					lost += 1
++					if times == 2:
++						second.append(t - at - soon + 1)
++			if t - at >= soon + long_ - 1:
++				print("  staged %d: %.1f bh off, a wind-up of %d ticks: out on %d of its last %d" % [times, far / BH, long_, lost, mini(long_, 24)])
++				if times == 2:
++					second_done = true
++				else:
++					seen[1] += lost
++				done += 1
++				g.hd.phase = 2
++				at = -1
++	ok(done >= 8 and seen[0] >= 80 and seen[1] == 0, "staged: an enemy winds up on the player's other side while the picture is over for a slide, %d times: whole in the picture for the last 24 ticks before the blow, or all of a shorter wind-up, in all but the second (out on %d of the %d ticks the picture without the move shows it)" % [done, seen[1], seen[0]])
++	ok(second_done and second.size() <= SECOND_MOST and second == range(1, second.size() + 1), "allowed by Game Design, section 16: the second (7 bh off, a wind-up of 12 ticks) is out on the first %d of its 12 at most and whole from then to the blow (out on ticks %s)" % [SECOND_MOST, str(second)])
++	ok(done >= 8 and most <= FAST, "... and it comes back for them by %.4f of the width in a tick at most beyond the player's own movement (line %.3f; the move in all %.4f)" % [most, FAST, old_most])
++	ok(done >= 8 and drawn_most <= JOLT, "... the whole picture by %.4f in a tick at most (line %.3f)" % [drawn_most, JOLT])
++
++
+ ## The camera leaves the match as it is.
+ func _same() -> void:
+ 	var a: SimState = _setup(7, "medium", 5)

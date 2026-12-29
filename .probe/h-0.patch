@@ -1,0 +1,28 @@
+diff --git a/render/camera/tests/pile_wider_check.gd b/render/camera/tests/pile_wider_check.gd
+index 11ffc3a..4340588 100644
+--- a/render/camera/tests/pile_wider_check.gd
++++ b/render/camera/tests/pile_wider_check.gd
+@@ -294,6 +294,7 @@ func _horizon() -> void:
+ 		S.out.feed.clear()
+ 	var A = S.fighters[0]
+ 	var x0: float = PC._tilt_flat(S, float(A.x))
++	var from_: float = SimWrap.sdx(float(A.x), x0)
+ 	var g0: float = WorldTerrain.groundY(S, x0)
+ 	var at: Array = []
+ 	for w in [share, 0.0]:
+@@ -311,6 +312,15 @@ func _horizon() -> void:
+ 			A.face = 1.0
+ 			r.step(S, VW, VH, [])
+ 		at.append(PC._tilt_horizon(S, r.current()))
++		var near_: float = 1.0e9
++		for k in range(SimHorde.seats, S.fighters.size()):
++			near_ = minf(near_, absf(SimWrap.sdx(x0, S.fighters[k].x)))
++		var lo: float = 1.0e9
++		var hi: float = -1.0e9
++		for j in range(-30, 31):
++			lo = minf(lo, WorldTerrain.groundY(S, SimWrap.wrap(x0 + 100.0 * j)) - g0)
++			hi = maxf(hi, WorldTerrain.groundY(S, SimWrap.wrap(x0 + 100.0 * j)) - g0)
++		print("  HORIZON share %.2f: planet %s; the place %.0f units from the start, its ground %.0f to %.0f within 3,000; the nearest enemy %.0f off; the picture's zoom %.4f, without the widening %.4f, the widening asked %.4f; the player drawn %.1f px tall; tilt %.2f degrees; split %.2f" % [w, str(su.get("planet", "")), from_, lo, hi, near_, r.current().cam_z[0], r._pw_today().cam_z[0], r._pw_w, r._pw_small(r.current(), 0, 0, r.current().cam_z[0]) * CamParams.BODY_H * float(r.current().cam_z[0]), r.pitch_deg + r.ht, r.sep])
+ 	ok(at[0] >= HORIZON and at[0] < at[1] + 0.001, "the horizon on the small planet, 8 body heights up: %.3f of the height from the top, against %.3f (no higher than %.2f)" % [at[0], at[1], HORIZON])
+ 	SimCore.dispose(S)
+ 
