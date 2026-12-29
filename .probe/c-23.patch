@@ -1,0 +1,567 @@
+diff --git a/tools/flash/chase_film.gd b/tools/flash/chase_film.gd
+new file mode 100644
+index 0000000..2da5172
+--- /dev/null
++++ b/tools/flash/chase_film.gd
+@@ -0,0 +1,427 @@
++extends RefCounted
++## Scratch only, never lands: the chase's film (docs/director/pending/pile-chase/film-scenes.md). Four staged clips on the big planet 7, for flash_worst.gd --only=chase-<clip>. Each is found and
++## judged without the game first; the game's run is held to the same places tick by tick and judged again. What the check stages (pile_chase_check.gd _scene, _enemy, _fresh) is copied from there.
++const BH: float = 75.0
++const STAGE: int = 40      # ticks of the match before the scene is set
++const LEAD: int = 150      # ... and from there to the press of B: the camera has settled
++const BEFORE: int = 60     # the pictures begin this long before that press, and end AFTER ticks after the hit or the miss
++const AFTER: int = 60
++const PLANET: int = 7
++const CLIPS: Dictionary = {"ordinary": "1 ordinary", "hard": "2 very hard", "house": "3 a house in the way", "miss": "4 an honest miss"}
++static var _made: Array = []   # [the match without the game, its state after STAGE ticks]
++
++var clip: String = ""
++var c: Dictionary = {}       # the scene: x and y of the player, the stick, the ticks B is held, the ticks to X, the house
++var lead: int = LEAD
++var r: Dictionary = {}
++var way: Array = []          # where the player and the enemy were, tick by tick, without the game
++var here: Array = []
++var body = null
++var rows: Array = []         # the presses, a line a tick, for the page
++var _n: int = 0
++var _was: Dictionary = {}    # before the last step
++
++
++static func setup() -> Dictionary:
++	DirFinish.force = 1
++	DirHorde.setChargeForce(1)
++	DirBeamMove.setStrikeForce(1)
++	DirInterrupt.data().target.enabled = true
++	DirPileChase.force = 1
++	WorldStarts.data()["enabled"] = true
++	var su: Dictionary = {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "planet": PLANET, "planetSize": "big", "planetGen": 3, "touch": 3}
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	return su
++
++
++static func off() -> void:
++	DirFinish.force = -1
++	DirHorde.setChargeForce(-1)
++	DirBeamMove.setStrikeForce(-1)
++	DirPileChase.force = -1
++
++
++static func _fresh_match(sd: int) -> SimState:
++	if _made.is_empty() or int(_made[2]) != sd:
++		var B := SimCore.createSim()
++		SimCore.newMatch(B, sd, {"p1": false, "p2": true}, setup())
++		for _t in range(STAGE):
++			SimCore.step(B, [SimIntent.new(), null, null, null, null])
++			B.out.fx.clear()
++			B.out.feed.clear()
++		_made = [B, NetSnapshot.take(B), sd]
++	var S: SimState = _made[0]
++	NetSnapshot.restore(S, _made[1])
++	SimConst.setPlanet(S.planetNC)
++	SimConst.setArena(S.arenaCols)
++	WorldBiomes.planetCols = S.planetCols
++	WorldBiomes.fineCols = S.fineCols
++	WorldClimate.curGen = S.planetGen
++	WorldBiomes.worldId = S.worldId
++	SimField.bindStep(S)
++	S.out.fx.clear()
++	S.out.feed.clear()
++	return S
++
++
++# ------------------------------------------------------------------------------------------------------------- finding the scene
++
++## Finds the clip's scene without the game: each candidate is played short, the first that meets the clip's conditions is played again in the film's own time. pick: that one alone (what an earlier run
++## named). False: none counts, and the reasons are said.
++func prove(p_clip: String, sd: int, pick: int = -1) -> bool:
++	clip = p_clip
++	if not CLIPS.has(clip):
++		print("CHASE %s: no such clip; there are %s" % [clip, str(CLIPS.keys())])
++		return false
++	var S: SimState = _fresh_match(sd)
++	print("CHASE %s: planet %d, %s, generation %d, %d columns, start arena %s; %d enemies' places" % [clip, int(S.frame.seed) if S.frame != null else -1, WorldPlanetSize.nameOfCols(S.planetNC), S.planetGen, S.planetNC, str(setup().has("arena")), SimHorde.placeEnd() - SimHorde.seats])
++	var all: Array = _candidates(S)
++	var why: Dictionary = {}
++	for k in range(all.size()):
++		if pick >= 0 and k != pick:
++			continue
++		var bad: Array = _alone(sd, all[k], 4)
++		if bad.is_empty() and clip == "house":
++			bad = _without(sd, all[k])
++		if bad.is_empty():
++			bad = _alone(sd, all[k], LEAD)
++			if bad.is_empty():
++				way = here
++				print("CHASE %s: candidate %d of %d: %s" % [clip, k, all.size(), String(c.said)])
++				print("CHASE %s without the game: %s" % [clip, told()])
++				return true
++			bad = ["in the film's own time: " + String(bad[0])]
++		var one: String = String(bad[0])
++		if not why.has(one):
++			why[one] = [0, String(all[k].said) + ": " + told()]
++		why[one][0] += 1
++	print("CHASE %s: DOESN'T COUNT, none of %d candidates does" % [clip, all.size()])
++	for x in why:
++		print("  %d: %s; the first, %s" % [why[x][0], x, why[x][1]])
++	return false
++
++
++func _alone(sd: int, scene: Dictionary, p_lead: int, gone: Array = []) -> Array:
++	var S: SimState = _fresh_match(sd)
++	for b in gone:
++		S.buildings[b].alive = false
++	begin(scene, p_lead, STAGE)
++	while not done():
++		var i: SimIntent = step(S)
++		SimCore.step(S, [i, null, null, null, null])
++		events(S, S.out.fx)
++		S.out.fx.clear()
++		S.out.feed.clear()
++	step(S)
++	return verdict()
++
++
++## The same send with no house there: the flight over it has to take longer.
++func _without(sd: int, scene: Dictionary) -> Array:
++	var had: int = int(r.ticks)
++	var S: SimState = _fresh_match(sd)
++	var gone: Array = WorldStructures.along(S, SimWrap.wrap(scene.x - 2.0 * BH), SimWrap.wrap(scene.x + 60.0 * BH), SimDepth.rx)
++	_alone(sd, scene, 4, gone)
++	scene["bare"] = int(r.ticks) if int(r.catches) == 1 else -1
++	if int(scene.bare) < 0:
++		return ["the same send without the house isn't met, so there's nothing to compare"]
++	return [] if had > int(scene.bare) else ["no longer than without the house"]
++
++
++func _candidates(S: SimState) -> Array:
++	var out: Array = []
++	var F = load("res://sim/world/tools/find_ground.gd")
++	if clip in ["ordinary", "hard", "miss"]:
++		var spots: Array = []
++		for part in range(6):
++			var at: Dictionary = F.soil(S, SimWrap.wrap(S.fighters[0].x + float(part) * SimConst.W / 6.0))
++			if not at.ok or spots.any(func(q): return absf(SimWrap.sdx(q, at.x)) < BH):
++				continue
++			spots.append(float(at.x))
++			var sends: Array = [[8.0, 0.94, 0.34]]
++			if clip == "miss":
++				sends = [[5.0, 1.0, 0.0], [3.0, 1.0, 0.0], [8.0, 0.94, -0.34], [5.0, 0.94, -0.34], [3.0, 0.94, -0.34], [8.0, 0.77, -0.64], [5.0, 0.77, -0.64]]
++			for q in sends:
++				for press in ([18, 16, 20] if clip == "hard" else [18]):
++					var x: float = SimWrap.wrap(at.x - 1.2 * BH)
++					out.append({"x": x, "y": SimJuggle._surface(S, at.x, 1.0e6, 0.0) + float(q[0]) * BH, "sx": q[1], "sy": q[2], "press": press, "hold": 84 if clip == "hard" else 0, "tier": 2.0 if clip == "hard" else 1.0, "b": -1,
++						"said": "open ground at %.0f, %.0f body heights up, the stick (%.2f, %.2f), X after %d ticks" % [at.x, q[0], q[1], q[2], press]})
++	if clip in ["house", "miss"]:
++		var on: Array = []
++		for k in range(S.buildings.size()):
++			var b = S.buildings[k]
++			var tall: float = WorldStructures.curH(b) / BH if b.alive else 0.0
++			if tall >= 2.0 and SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
++				on.append([tall, k, SimBox.lo, SimBox.hi])
++		on.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
++		if clip == "miss":
++			on.reverse()
++		print("  %d houses of 2 body heights or more stand on the line%s" % [on.size(), "" if on.is_empty() else ", from %.1f to %.1f" % [minf(on[0][0], on[-1][0]), maxf(on[0][0], on[-1][0])]])
++		for q in on.slice(0, 14):
++			var b = S.buildings[int(q[1])]
++			var foot: float = WorldStructures.baseY(S, b)
++			for near in [1.0, 2.5, 5.0]:
++				for up in [0.5, 2.0]:
++					var ex: float = SimWrap.wrap(b.x + float(q[2]) - near * BH)
++					var x: float = SimWrap.wrap(ex - 1.2 * BH)
++					var y: float = maxf(foot, maxf(SimFighter.floorFor(S, S.fighters[0], x, 0.0), SimFighter.floorFor(S, S.fighters[0], ex, 0.0))) + up * BH
++					if DirWalls.inside(S, x, y, 0.0) != null or DirWalls.inside(S, ex, y, 0.0) != null:
++						continue
++					for st in [[0.94, 0.34], [0.77, 0.64], [0.5, 0.87]]:
++						out.append({"x": x, "y": y, "sx": st[0], "sy": st[1], "press": 18, "hold": 0, "tier": 1.0, "b": int(q[1]),
++							"said": "house %d of %.1f body heights, the enemy %.1f before it and %.1f up, the stick (%.2f, %.2f), X after 18 ticks" % [q[1], q[0], near, up, st[0], st[1]]})
++	return out
++
++
++# ------------------------------------------------------------------------------------------------------------- playing it
++
++func begin(scene: Dictionary, p_lead: int = LEAD, from: int = 0) -> void:
++	c = scene
++	lead = p_lead
++	_n = from
++	body = null
++	here = []
++	rows = []
++	_was = {}
++	r = {"level": "", "blow": -1, "left": -1, "speed": 0.0, "starts": 0, "at": -1, "catches": 0, "miss": 0, "why": "", "end": -1, "ticks": 0, "step": 0.0, "past": -INF, "over": false, "roof": 0.0, "beyond": false, "low": false, "back": -1, "others": 0, "first": -1, "seen": 0, "out": 0, "outM": 0}
++
++
++func film_from() -> int:
++	return STAGE + lead - BEFORE
++
++
++func done() -> bool:
++	return (int(r.end) >= 0 and _n >= int(r.end) + AFTER) or (int(r.end) < 0 and _n > STAGE + lead + int(c.hold) + 260)
++
++
++## Player one's input for the next step. What the last step did is read first.
++func step(S: SimState) -> SimIntent:
++	var i := SimIntent.new()
++	_look(S)
++	if done():
++		return i
++	if _n == STAGE:
++		_quiet(S, _lay)
++	if _n >= STAGE:
++		var A = S.fighters[0]
++		var since: int = _n - STAGE - lead   # from the press of B on
++		A.hp = A.maxhp
++		if int(r.blow) < 0:
++			A.ki = 100.0
++			_quiet(S, _hold)
++			i.sig = since == 0
++			i.sigHeld = since >= 0 and since < int(c.hold)
++			if since >= maxi(0, int(c.hold) - 10):
++				i.mx = c.sx
++				i.my = c.sy
++		elif int(r.end) < 0:
++			i.mx = c.sx
++			i.my = c.sy
++			i.light = int(r.left) >= 0 and _n - int(r.left) == int(c.press)
++		elif clip == "miss":
++			i.mx = -1.0   # turned round on the tick after the miss
++		_was = {"x": A.x, "y": A.y, "fl": DirPileChase.flying(A), "lim": DirPileChase.limit(A)}
++	rows.append([_n, i.mx, i.my, i.light, i.heavy, i.sig or i.sigHeld, false, 1.0])
++	_n += 1
++	return i
++
++
++## Staging writes no event into the match: nothing of it is drawn or heard.
++func _quiet(S: SimState, what: Callable) -> void:
++	var a: int = S.out.fx.size()
++	var b: int = S.out.feed.size()
++	what.call(S)
++	S.out.fx.resize(mini(a, S.out.fx.size()))
++	S.out.feed.resize(mini(b, S.out.feed.size()))
++
++
++func _lay(S: SimState) -> void:
++	var R = S.horde
++	R.rest = 0
++	R.wave = maxi(R.wave, 1)
++	R.mix = PackedInt32Array([0, 0, 0])
++	R.up = 1
++	for i in range(R.lane.size()):
++		R.lane[i] = S.tick + 1000000   # nobody swings
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		if not S.fighters[k].out:
++			DirHorde._away(S, k, "check")
++		S.fighters[k].hd.t = S.tick + 1000000   # no place refills
++	var A = S.fighters[0]
++	A.x = c.x
++	A.y = c.y
++	A.z = 0.0
++	A.face = 1.0
++	A.state = "free"
++	A.rush = null
++	A.vx = 0.0
++	A.vy = 0.0
++	A.tier = c.tier
++	A.power = 50.0
++	S.fighters[1].x = SimWrap.wrap(c.x + 0.5 * SimConst.W)
++	var k: int = SimHorde.seats
++	SimHorde.fresh(S, k, String(SimHorde.packCfg(1).fighter), A.x, 0.0)
++	var f = S.fighters[k]
++	f.out = false
++	SimHorde.clearBody(f.hd)
++	f.hd.kind = 1
++	f.hd.worth = 1.0
++	f.hd.phase = 5
++	f.hd.t = S.tick + 100000
++	f.x = SimWrap.wrap(A.x + 1.2 * BH)
++	f.y = A.y
++	f.z = 0.0
++	S.horde.mark[k] = 0
++	S.horde.mark[0] = k
++	DirHorde._ts(A, DirHorde.T_ON, 1)
++	DirHorde._break(S, A, f, 1, 0)
++
++
++## Until the blow lands the enemy hangs where it is, broken open as if just now, and the player stays before it.
++func _hold(S: SimState) -> void:
++	var A = S.fighters[0]
++	if A.hd.at == 0:
++		A.x = c.x
++		A.y = c.y
++		A.vx = 0.0
++		A.vy = 0.0
++	body = null
++	for f in S.fighters:
++		if DirHorde.broken(f):
++			body = f
++	if body == null or DirFinish.held(body):
++		return
++	body.x = SimWrap.wrap(float(c.x) + 1.2 * BH)
++	body.y = c.y
++	var rose: int = DirHorde._tg(body, DirHorde.T_JR)
++	SimJuggle.send(S, body, 0.0, 1.0)
++	body.vx = 0.0
++	body.vy = 0.0
++	DirHorde._ts(body, DirHorde.T_JS, S.tick + 1)
++	DirHorde._ts(body, DirHorde.T_J0, S.tick + 1)
++	DirHorde._ts(body, DirHorde.T_JR, rose)
++	DirHorde._ts(body, DirHorde.T_JOK, 1)
++
++
++## The events of the step just made.
++func events(S: SimState, evs: Array) -> void:
++	var at: int = _n - 1
++	for e in evs:
++		if e.type == "launch" and body != null and int(e.actor) >= 0 and S.fighters[int(e.actor)] == body and int(r.blow) >= 0 and int(r.left) < 0:
++			r.left = at
++			r.speed = SimDetMath.hypot(body.vx, body.vy) * SimConst.DT
++		if e.type != "cue":
++			continue
++		match String(e.kind):
++			"horde_charge":
++				if int(e.actor) == 0 and String(e.text) == "release":
++					r.level = String(e.source)
++			"horde_finish":
++				if int(r.blow) < 0 and body != null and S.fighters[int(e.actor)] == body:
++					r.blow = at
++					if int(e.n) == 0:
++						r.left = at
++						r.speed = SimDetMath.hypot(body.vx, body.vy) * SimConst.DT
++			"horde_chase":
++				if int(e.actor) != 0:
++					continue
++				match String(e.text):
++					"start":
++						r.starts += 1
++						r.at = at
++					"catch":
++						r.catches += 1
++						r.end = at
++					"miss":
++						r.miss += 1
++						r.why = String(e.source)
++						r.end = at
++					"off":
++						r.why = "off " + String(e.source)
++						r.end = at
++
++
++## Where the last step took them.
++func _look(S: SimState) -> void:
++	if _was.is_empty():
++		return
++	var A = S.fighters[0]
++	var st: float = SimDetMath.hypot(SimWrap.sdx(_was.x, A.x), A.y - float(_was.y))
++	here.append([A.x, A.y, body.x if body != null else 0.0, body.y if body != null else 0.0])
++	if _was.fl:
++		r.ticks += 1
++		r.step = maxf(r.step, st)
++		r.past = maxf(r.past, st - float(_was.lim))
++		if int(c.b) >= 0:
++			var b = S.buildings[int(c.b)]
++			var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
++			if SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
++				var d: float = SimWrap.sdx(b.x, A.x)
++				r.low = r.low or (d < SimBox.lo and A.y < top)
++				r.over = r.over or (d > SimBox.lo and d < SimBox.hi and A.y >= top - 1.0)
++				r.beyond = d >= SimBox.hi
++				r.roof = maxf(r.roof, (A.y - top) / BH)
++	if clip == "miss" and int(r.miss) == 1 and int(r.back) < 0 and _n - 1 > int(r.end) and SimWrap.sdx(_was.x, A.x) < -1.0:
++		r.back = _n - 1 - int(r.end)
++
++
++# ------------------------------------------------------------------------------------------------------------- does it count
++
++func verdict() -> Array:
++	var bad: Array = []
++	var need: Callable = func(good: bool, what: String) -> void:
++		if not good:
++			bad.append(what)
++	need.call(int(r.blow) >= 0, "B never landed as a last hit")
++	need.call(int(r.left) >= 0, "the enemy never left")
++	need.call(int(r.starts) == 1, "%d chases began, not one" % r.starts)
++	if clip == "miss":
++		need.call(int(r.miss) == 1 and String(r.why) in ["long", "late"], "no miss that says long or late (%s)" % ("it landed" if int(r.catches) > 0 else String(r.why)))
++		need.call(int(r.back) >= 0 and int(r.back) <= 10, "the stick turned left didn't move the player left within 10 ticks")
++		return bad
++	need.call(int(r.catches) == 1, "the chase didn't land (%s)" % String(r.why))
++	match clip:
++		"ordinary":
++			need.call(float(r.step) < 85.0, "a step of 85 units or more")
++		"hard":
++			need.call(String(r.level) == "3", "the charge's cue says level '%s', not 3" % r.level)
++			need.call(float(r.speed) >= 60.0, "the enemy left slower than 60 units a tick")
++			need.call(float(r.step) <= 117.0, "a step over 117 units")
++		"house":
++			need.call(r.low, "the player wasn't before the house and under its roof")
++			need.call(r.over, "it never went over the house")
++			need.call(r.beyond, "it didn't end beyond the house")
++			need.call(float(r.past) <= 0.05, "a step past its limit")
++	return bad
++
++
++func told() -> String:
++	var bad: Array = verdict()
++	return "%s. The flight: %d ticks, its longest step %.1f units (%.2f past its limit); level '%s', the enemy left at %.1f units a tick, X %d ticks after; %d met, %d missed %s%s%s" % ["COUNTS" if bad.is_empty() else "DOESN'T COUNT: " + "; ".join(bad), r.ticks, r.step, r.past, r.level, r.speed, c.press, r.catches, r.miss, r.why,
++		"; over the roof by %.1f body heights at most, %d ticks without the house" % [r.roof, int(c.get("bare", -1))] if int(c.b) >= 0 and clip == "house" else "", "; the stick moved the player left %d ticks after the miss" % r.back if clip == "miss" else ""]
++
++
++## The game's run against the one without it: the first tick they part, or -1.
++func parted() -> int:
++	for k in range(here.size()):
++		if k >= way.size() or here[k] != way[k]:
++			return k
++	return -1 if here.size() == way.size() else here.size()
++
++
++## In the game: is the player whole in the picture, and the enemy, on each tick from B's press to the hit?
++func picture(S: SimState, rig) -> void:
++	if _n <= STAGE + lead or int(r.end) >= 0 or body == null:
++		return
++	r.seen += 1
++	for who in [S.fighters[0], body]:
++		for q in [[0.0, 2.0], [0.0, 73.0], [-20.0, CamParams.CHEST], [20.0, CamParams.CHEST]]:
++			var p: Vector2 = DrawnPlace.at(rig.current(), 0, who.x + float(q[0]), who.y, who.z, float(q[1]))
++			if p.x < 0.0 or p.x > rig.vw or p.y < 0.0 or p.y > rig.vh:
++				if who == body:
++					r.outM += 1
++				else:
++					r.out += 1
++				break
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index cd787d3..7095afc 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -44,6 +44,10 @@ const STRAIGHT: Dictionary = {"sentrow": 4200.0, "sentknock": 2500.0, "sentrowfa
+ ##   brawl       one on one, a plain brawl and no signature from player one: the light tapped, a heavy every 96 ticks, against the computer
+ ##   pilebrawl   the same presses as a match that names no mode plays them: the Pile-On
+ const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": ["clash", 540, true], "single": ["signature", 460, true], "pilebeam": ["signature", 180, false], "brawl": ["brawl", 720, true], "pilebrawl": ["brawl", 720, false]}
++const ChaseFilm = preload("res://tools/flash/chase_film.gd")   # scratch only: --only=chase-ordinary,chase-hard,chase-house,chase-miss [--chase-pick=2,0,14,31, the candidates an earlier run named, in that order]
++var f_ch = null
++var f_pick: Array = []
++var f_last: int = -1
+ ## --hide=beam,effects,particles,heads,figures: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
+ const HIDEABLE: Array = ["beam", "effects", "particles", "heads", "figures"]
+ 
+@@ -97,6 +101,8 @@ func _initialize() -> void:
+ 			out_dir = a.substr(6)
+ 		elif a.begins_with("--only="):
+ 			only = Array(a.substr(7).split(","))
++		elif a.begins_with("--chase-pick="):
++			f_pick = Array(a.substr(13).split(",")).map(func(q): return int(q))
+ 		elif a.begins_with("--heldcam="):
+ 			heldcam = int(a.substr(10))
+ 		elif a == "--held-live-place":
+@@ -201,6 +207,9 @@ func _run() -> void:
+ 	for named in NAMED:
+ 		if only.has(named):
+ 			list.append({"id": named, "ticks": NAMED[named][1]})
++	for q in only:
++		if str(q).begins_with("chase-"):
++			list.append({"id": q, "ticks": 1200})
+ 	for sd in list:
+ 		var sc: String = str(sd["id"])
+ 		if not only.is_empty() and not only.has(sc):
+@@ -256,7 +265,7 @@ static func _top(ev: Dictionary) -> String:
+ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) -> Dictionary:
+ 	VfxBiome.override_biome = ""      # the plume clips force a biome for their own run only (_plume)
+ 	var base: String = NAMED[sc][0] if NAMED.has(sc) else sc     # the scene that drives it
+-	var ai: Array = [false, true] if base == "brawl" else AI_SLOTS[base]   # the brawl is only ever a named scene: Rendering's capture hook has no slot for it
++	var ai: Array = [false, true] if base == "brawl" or sc.begins_with("chase-") else AI_SLOTS[base]   # the brawl is only ever a named scene: Rendering's capture hook has no slot for it
+ 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
+ 	for i in range(2, slots.size()):
+ 		ai_set["p%d" % (i + 1)] = sc == "ring"   # the ring's bodies past the pair fight; any other scene's stand
+@@ -264,6 +273,20 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	var setup = null if slots.is_empty() else {"slots": slots}
+ 	if POSED.has(sc):
+ 		setup = {"startTier": 4, "intro": false, "horde": false, "meet": posed_meet, "walls": posed_walls}
++	if sc.begins_with("chase-"):
++		main.host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT or destruction_asked
++		f_ch = ChaseFilm.new()
++		var nth: int = only.filter(func(q): return str(q).begins_with("chase-")).find(sc)
++		if not f_ch.prove(sc.substr(6), seed, int(f_pick[nth]) if nth < f_pick.size() else -1):
++			failed = true
++			f_ch = null
++			return {"scenario": sc, "seed": seed, "ticks": 0, "rows": [], "summary": {"granted": 0, "refused": 0, "worst_second": 0}, "events": {}}
++		setup = ChaseFilm.setup()
++		f_ch.begin(f_ch.c)
++		cap_skip = f_ch.film_from()
++		f_last = -1
++		for o in [["control_hints", "off"], ["show_prompts", false], ["match_end_feedback", false]]:
++			main.ui_hud.opts[o[0]] = o[1]
+ 	if STRAIGHT.has(sc):
+ 		setup.merge({"planet": 7, "touch": 1, "planetGen": 3})
+ 	_sent_gone = false
+@@ -332,6 +355,14 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 				var k2: String = "sig:%s" % str(host.S.fighters[int(e.actor)].id)
+ 				events[k2] = int(events.get(k2, 0)) + 1
+ 	host.drained.connect(cb)
++	var chb := func(evs: Array, _l: Array): f_ch.events(host.S, evs)
++	if f_ch != null:
++		host.drained.connect(chb)
++		var on: Array = []
++		for q in ["more_horizon", "height_tilt", "launch_room", "launch_room_top", "slide_hold", "near_ground", "lens_floor"]:
++			var v = main.split_rig.get(q)
++			on.append("%s %s" % [q, "isn't in this tree" if v == null else ("on" if v else "off")])
++		print("CHASE %s in the game: the camera has %s" % [f_ch.clip, ", ".join(on)])
+ 	_held_frame = null
+ 	_held_at = []
+ 	_held_worst = 0.0
+@@ -360,17 +391,40 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 		if trace and host.ticks != before and host.ticks % 60 == 0:
+ 			var S2: SimState = host.S
+ 			print("  t%d dx %.0f  %s/%s  hp %.0f/%.0f  ki %.0f/%.0f  ai %s/%s  held %s" % [host.ticks, SimWrap.sdx(S2.fighters[0].x, S2.fighters[1].x), S2.fighters[0].state, S2.fighters[1].state, S2.fighters[0].hp, S2.fighters[1].hp, S2.fighters[0].ki, S2.fighters[1].ki, S2.fighters[0].ai != null, S2.fighters[1].ai != null, held.keys()])
++		if f_ch != null and host.ticks != before:
++			if host.ticks != before + 1:
++				push_error("%s: %d ticks in one frame, so a press was missed" % [sc, host.ticks - before])
++				failed = true
++				break
++			f_ch.picture(host.S, main.split_rig)
+ 		if capture_dir != "" and host.ticks != before and host.ticks > cap_skip:
+ 			await _picture(sc, reduced, host.ticks - cap_skip)
+ 		if heldcam >= 0 and host.ticks != before and _held_frame != null:
+ 			_watch_held(host.ticks)
+ 		if host.ticks != before:
+ 			_watch_body(host.S, host.ticks)
++			if f_ch != null and f_ch.done():
++				break
+ 			reduced_seen = reduced_seen or host.vfx.flashes.reduced
+ 			motion_seen = motion_seen or host.vfx.reduced_motion
+ 			calm_seen = PaneWorld.flash_calm
+ 			rf_seen = host.vfx.reduced_flashing
+ 	host.drained.disconnect(cb)
++	if f_ch != null:
++		host.drained.disconnect(chb)
++		host.film_in = [null, null]
++		f_ch.step(host.S)   # (reads the last step)
++		var part: int = f_ch.parted()
++		var good: bool = part < 0 and f_ch.verdict().is_empty()
++		print("CHASE %s in the game: %s" % [f_ch.clip, f_ch.told()])
++		print("CHASE %s in the game: %s" % [f_ch.clip, "the player and the enemy are where the run without the game had them on all %d ticks" % f_ch.here.size() if part < 0 else "ELSEWHERE from tick %d after the staging on: %s against %s" % [part, str(f_ch.here[part]) if part < f_ch.here.size() else "over", str(f_ch.way[part]) if part < f_ch.way.size() else "over"]])
++		print("CHASE %s in the game: from B to the end %d ticks; the player not whole in the picture on %d of them, the enemy on %d; pictures from tick %d to %d: %s" % [f_ch.clip, f_ch.r.seen, f_ch.r.out, f_ch.r.outM, cap_skip, host.ticks, "TO BE SHOWN" if good else "NOT TO BE SHOWN"])
++		failed = failed or not good
++		var lf := FileAccess.open(_abs(out_dir if capture_dir == "" else capture_dir).path_join("%s-%d.json" % [sc, seed]), FileAccess.WRITE)
++		lf.store_string(JSON.stringify({"scene": sc, "seed": seed, "at": f_ch.r.blow, "tick": f_ch.r.blow, "skip": cap_skip, "said": [f_ch.told()], "seat": 0, "rows": f_ch.rows}))
++		lf.close()
++		f_ch = null
++		ChaseFilm.off()
+ 	if heldcam >= 0:
+ 		_say_held()
+ 	_release_all()
+@@ -583,6 +637,13 @@ func _walk(S: SimState, near: float) -> void:
+ 
+ 
+ func _drive(sc: String, t: int, S: SimState) -> void:
++	if f_ch != null:
++		if t == f_last or main.host.loading() or not S.hordeOn or f_ch.done():
++			return
++		f_last = t
++		main.ui_hud.set("_report_hint_done", true)   # (a new match asks for its line again)
++		main.host.film_in = [f_ch.step(S), null]
++		return
+ 	match sc:
+ 		"hithouse", "hittower", "sentchain", "sentembed", "sentbounce", "sentglance", "sentrow", "sentknock", "sentrowfast":
+ 			_sent(sc, t, S)

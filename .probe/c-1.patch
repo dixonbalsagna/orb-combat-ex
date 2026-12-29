@@ -1,0 +1,25 @@
+diff --git a/render/camera/tests/more_horizon_check.gd b/render/camera/tests/more_horizon_check.gd
+index 0107386..9a1eade 100644
+--- a/render/camera/tests/more_horizon_check.gd
++++ b/render/camera/tests/more_horizon_check.gd
+@@ -43,6 +43,7 @@ func ok(c: bool, what: String) -> void:
+ 
+ 
+ func _rig(S: SimState, on: bool) -> SplitRig:
++	RenderTileGround.on = true   # (as main.gd sets it before it builds its camera; without it the camera knows no curve, no height tilt, no swing: the runs of 29 December)
+ 	var r := SplitRig.new()
+ 	r.swing_view = CamPlaces.piece("swingView") and RenderTileGround.on
+ 	r.peak_launch = CamPlaces.piece("peakLaunch") and RenderTileGround.on
+@@ -99,9 +100,9 @@ func _flight(planet: int, two: bool) -> void:
+ 		B.y = g0
+ 	var rs: Array = [_rig(S, false), _rig(S, not today)]
+ 	var name_: String = "planet %d big, %s" % [planet, "two fighters in one picture" if two else "one player in a Pile-On"]
+-	print("FLIGHT %s: generation %d, %.0f round; height tilt %s, held at %.2f, cap %.1f, near-ground %s, lens-floor %s, pile-wider %.2f; more-horizon %s beside %s" % [name_, int(S.frame.gen) if S.frame != null else -1, SimConst.W, str(rs[1].height_tilt), rs[1].ht_horizon, rs[1].ht_cap, str(rs[1].near_ground), str(rs[1].lens_floor), rs[1].pile_wider, str(rs[1].more_horizon), str(rs[0].more_horizon)])
+-	if not rs[1].height_tilt:
+-		ok(false, "%s: the height tilt is off in this data: run in Orb's state" % name_)
++	print("FLIGHT %s: generation %d, %.0f round; height tilt %s, curve %s, held at %.2f, cap %.1f, near-ground %s, lens-floor %s, pile-wider %.2f; more-horizon %s beside %s" % [name_, int(S.frame.gen) if S.frame != null else -1, SimConst.W, str(rs[1].height_tilt), str(rs[1].curve), rs[1].ht_horizon, rs[1].ht_cap, str(rs[1].near_ground), str(rs[1].lens_floor), rs[1].pile_wider, str(rs[1].more_horizon), str(rs[0].more_horizon)])
++	if not rs[1].height_tilt or not rs[1].curve:
++		ok(false, "%s: the height tilt is off in this data, or the camera knows no curve: nothing here counts" % name_)
+ 		SimCore.dispose(S)
+ 		return
+ 	var below: Array = [[], []]
