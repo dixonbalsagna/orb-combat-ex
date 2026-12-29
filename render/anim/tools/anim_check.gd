@@ -47,10 +47,6 @@ func _initialize() -> void:
 				print("ANIM CHECK: --part=i/n wants 1 <= i <= n, got %s" % a.substr(7))
 				quit(2)
 				return
-	if set_name != "" and part_n != 0:
-		print("ANIM CHECK: --set and --part do not go together")
-		quit(2)
-		return
 	if OS.get_cmdline_user_args().has("--parts-selftest"):
 		_parts_selftest.call_deferred()
 		return
@@ -13589,7 +13585,7 @@ const SECTIONS := [
 	"_test_water_stance",   # last: it runs a match with the floor switched on, and what that leaves in the sim's statics is not undone
 	"_test_water_stance_globe",   # after it, for the same reason: it too leaves the floor as it found it
 ]
-## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
+## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (with --part=i/n, the i-th share of the set). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
 	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
@@ -13923,9 +13919,10 @@ func _run() -> void:
 	var all: Array = _sections()
 	var mine: Array = all if part_n == 0 else _partition(all, SECONDS, part_n)[part_i - 1]
 	if set_name != "":
-		mine = all.filter(func(nm): return SETS[set_name].has(nm))
-		if mine.size() != SETS[set_name].size():
-			fails.append("set %s names %d sections and %d are in this run (--seeds?)" % [set_name, SETS[set_name].size(), mine.size()])
+		var in_set: Array = all.filter(func(nm): return SETS[set_name].has(nm))
+		if in_set.size() != SETS[set_name].size():
+			fails.append("set %s names %d sections and %d are in this run (--seeds?)" % [set_name, SETS[set_name].size(), in_set.size()])
+		mine = in_set if part_n == 0 else _partition(in_set, SECONDS, part_n)[part_i - 1]   # --part: that share of the set
 	var first_match: int = SECTIONS.find("matches")
 	var in_matches: bool = false
 	var pinned: bool = false

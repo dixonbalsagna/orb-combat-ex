@@ -861,10 +861,17 @@ jobs:
       # A fresh clone has no class cache: the import pass registers the class_name scripts.
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
-      - name: 'Horde, part c of tools/horde-split.mjs (t23 and up, and any new section)'
-        run: |
-          rows="$(node tools/horde-split.mjs c)"
-          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- "--only=$rows"
+      - parallel:
+          - name: 'Horde, part c of tools/horde-split.mjs (c and d side by side)'
+            run: |
+              export XDG_DATA_HOME="$RUNNER_TEMP/side-1"
+              rows="$(node tools/horde-split.mjs c)"
+              node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- "--only=$rows"
+          - name: 'Horde, part d of tools/horde-split.mjs (c and d side by side)'
+            run: |
+              export XDG_DATA_HOME="$RUNNER_TEMP/side-2"
+              rows="$(node tools/horde-split.mjs d)"
+              node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- "--only=$rows"
       - name: 'Horde, one player left up (the pack plays one-player values at once, with its negative control inside; Encounter, about 3 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_lone_check.gd'
       - name: 'Set pieces (Pile-On, juggle on: a planned building or roof smash reaches its building before it can be caught, with two seats mashing, in three set-ups, and its negative control inside; Encounter, CI size, about 2 min)'
@@ -1298,11 +1305,19 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
-      - name: 'Horde, in Orb''s state, part c (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
-        if: ${{ !cancelled() }}
-        run: |
-          rows="$(node tools/horde-split.mjs c)"
-          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
+      - parallel:
+          - name: 'Horde, in Orb''s state, part c (tools/horde-split.mjs; c and d side by side; Encounter)'
+            if: ${{ !cancelled() }}
+            run: |
+              export XDG_DATA_HOME="$RUNNER_TEMP/side-1"
+              rows="$(node tools/horde-split.mjs c)"
+              node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
+          - name: 'Horde, in Orb''s state, part d (tools/horde-split.mjs; c and d side by side; Encounter)'
+            if: ${{ !cancelled() }}
+            run: |
+              export XDG_DATA_HOME="$RUNNER_TEMP/side-2"
+              rows="$(node tools/horde-split.mjs d)"
+              node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
 
   orb-state-b:
     name: Orb's full state 2 of 2 (the flight, the build and the bodies)
@@ -1420,9 +1435,17 @@ jobs:
       - name: "Animation check, the parts are the whole (every section once, no match played)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --parts-selftest'
-      - name: "Animation check, the push set, in Orb's state (about 15 min)"
-        if: ${{ !cancelled() }}
-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --set=push'
+      - parallel:
+          - name: "Animation check, the push set, in Orb's state, half 1 of 2 (side by side)"
+            if: ${{ !cancelled() }}
+            run: |
+              export XDG_DATA_HOME="$RUNNER_TEMP/side-1"
+              node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --set=push --part=1/2
+          - name: "Animation check, the push set, in Orb's state, half 2 of 2 (side by side)"
+            if: ${{ !cancelled() }}
+            run: |
+              export XDG_DATA_HOME="$RUNNER_TEMP/side-2"
+              node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --set=push --part=2/2
 
   # A fourth job for Orb's full state (2026-12-13): orb-state-b ran 17 minutes of 30 and orb-state-c 18 to 23, and these two checks are about 15 more together. A new check in Orb's state goes to orb-state-c above.
   orb-state-d:
