@@ -1,0 +1,141 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 68312b8..a829601 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -3180,6 +3180,28 @@ static func inRear(f, P) -> bool:
+ 	return beh * beh >= c * c * (beh * beh + dy * dy) and DirBands.dist(f, P) <= float(_rearCfg().bh) * DirBands.BH
+ 
+ 
++## Whose turn it is from behind (Game Design, rulings-2026-12-13.md section 5, 28 December): of the bodies that could swing at P from its rear
++## third on this tick, the one that has been ready longest, then the lower slot. So a body that has just swung or been hit goes to the back
++## (its `ready` is new), and one out of the rear third is passed over and keeps its place. True when f is that one. A body asked too early is
++## refused here, and the right one is asked in the same tick: the places are asked in slot order, all before anybody moves.
++static var turnForTests: bool = true   # tests only: false, the first one asked, as it was
++
++
++static func _turnBehind(S: SimState, f, P) -> bool:
++	if not turnForTests:
++		return true
++	var k: int = S.fighters.find(f)
++	for j in range(SimHorde.seats, S.fighters.size()):
++		var g = S.fighters[j]
++		if j == k or g.out or g.hd == null or g.hd.kind == 0 or g.hd.phase != 2 or S.horde.mark[j] != S.horde.mark[k]:
++			continue
++		if g.hd.ready > f.hd.ready or (g.hd.ready == f.hd.ready and j > k):
++			continue
++		if _mayWind(S, g, P, DirBands.dist(g, P)) and inRear(g, P):
++			return false
++	return true
++
++
+ ## A read for checks and probes: would pack body f, free to wind up now, be held back by its mark's rear-third gap?
+ static func rearHeld(S: SimState, f) -> bool:
+ 	if not rearOn() or not S.hordeOn or S.horde.over != 0 or f.out or f.hd == null or f.hd.kind == 0 or f.hd.phase != 2:
+@@ -3421,8 +3443,8 @@ static func aiInput(S: SimState, f, i) -> bool:
+ 	DirWalls.steer(S, f, i, absf(cx))
+ 	var ln: int = _lane(S, P) if _mayWind(S, f, P, d) else -1
+ 	var rear: bool = ln >= 0 and rearOn() and inRear(f, P)   # from its mark's rear third (play.rear; off on main)
+-	if rear and S.tick < P.hd.ready:
+-		ln = -1   # the mark's rear-third gap isn't over: it circles on, and may swing once it's out of the rear third
++	if rear and (S.tick < P.hd.ready or not _turnBehind(S, f, P)):
++		ln = -1   # the mark's rear-third gap isn't over, or another there has waited longer: it circles on, and may swing once it's out of the rear third
+ 	if ln >= 0:
+ 		h.phase = 3
+ 		h.ln = ln
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index fe32876..a26de41 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -4962,6 +4962,7 @@ func _t28() -> void:
+ 		DirAI.level = lv
+ 		_t28seats(S, f)
+ 	SimCore.dispose(S)
++	_t28turns()
+ 	for two in [false, true]:
+ 		_t28run(true, two)
+ 	_t28run(false, false)
+@@ -5593,6 +5594,84 @@ func _t28gap(S: SimState, f) -> void:
+ 	P.hd.ready = 0
+ 
+ 
++## Whose turn it is from behind (rulings-2026-12-13.md section 5, 28 December): three bodies held behind a player who doesn't turn. The one that
++## has waited longest swings, then the next; with the same wait the lower slot. The control is the order as it was: the first one asked, every time.
++func _t28turns() -> void:
++	var lv: String = DirAI.level
++	var rc: Dictionary = SimHorde.data().play.rear
++	var on: bool = bool(rc.enabled)
++	rc["enabled"] = true
++	DirAI.level = "hard"   # (the shortest gap: three turns in the fewest ticks)
++	var a: Array = _t28three([100, 200, 300], true)
++	var b: Array = _t28three([100, 100, 100], true)
++	var c: Array = _t28three([100, 200, 300], false)
++	rc["enabled"] = on
++	DirAI.level = lv
++	ok(a[0] == [2, 1, 0], "T28 turns: three held behind a player who doesn't turn, the last place waiting longest: over three turns the longest wait swings first and all three swing (places %s; %s)" % [str(a[0]), a[1]])
++	ok(b[0] == [0, 1, 2], "T28 turns: three who have waited equally long swing in the order of their places (places %s; %s)" % [str(b[0]), b[1]])
++	ok(c[0] == [0, 0, 0], "T28 turns, the control: asked in the old order it's the same one every time (places %s; %s)" % [str(c[0]), c[1]])
++
++
++## Three pack bodies kept in the rear third of a seat that never turns, ready since `waits` ticks before the first turn (by place), until three
++## have wound up there. [the places that wound up, in order; what the run was]
++func _t28three(waits: Array, turns: bool) -> Array:
++	var S: SimState = _t7match()
++	var P = S.fighters[0]
++	var pack: Array = []
++	for _t in range(1800):
++		pack = []
++		for k in range(SimHorde.seats, SimHorde.seats + 3):
++			if not S.fighters[k].out and S.fighters[k].hd.phase == 2 and S.horde.mark[k] == 0:
++				pack.append(S.fighters[k])
++		if pack.size() == 3:
++			break
++		_t7step(S, 1)
++	if pack.size() < 3:
++		SimCore.dispose(S)
++		return [[], "three were never in the fight at once"]
++	DirHorde.turnForTests = turns
++	var x0: float = P.x
++	var y0: float = WorldTerrain.groundY(S, P.x, P.z) + 20.0 * BHU   # (high over the houses)
++	for i in range(3):
++		pack[i].hd.ready = S.tick - int(waits[i])
++	P.hd.ready = 0
++	for i in range(S.horde.lane.size()):
++		S.horde.lane[i] = 0
++	var who: Array = []
++	var gaps: Array = []
++	var t0: int = S.tick
++	var rear: int = 0
++	while who.size() < 3 and S.tick - t0 < 4 * int(SimHorde.data().play.rear.gapTicks["hard"]):
++		P.x = x0
++		P.y = y0
++		P.vx = 0.0
++		P.vy = 0.0
++		P.face = 1.0
++		var was: Array = []
++		for i in range(3):
++			var f = pack[i]
++			was.append(f.hd.phase)
++			if f.hd.phase == 2:   # held: 3 body heights behind, one straight, one above, one below
++				var a: float = float(i - 1) * 30.0 * SimMathx.PI / 180.0
++				f.x = SimWrap.wrap(x0 - 3.0 * BHU * SimDetMath.cos(a))
++				f.y = y0 + 3.0 * BHU * SimDetMath.sin(a)
++				f.z = P.z
++				f.zT = P.zT
++				f.vx = 0.0
++				f.vy = 0.0
++		var gate: int = P.hd.ready
++		_t7step(S, 1)
++		for i in range(3):
++			if was[i] == 2 and pack[i].hd.phase == 3:
++				who.append(i)
++				gaps.append(S.tick - t0)
++				rear += 1 if P.hd.ready > gate else 0
++	DirHorde.turnForTests = true
++	var said: String = "wound up %s ticks in, %d of them from the rear third" % [str(gaps), rear]
++	SimCore.dispose(S)
++	return [who if rear == who.size() else [], said]
++
++
+ ## Each player has their own gap: a blow from seat 0's rear third holds the next there, and a body behind seat 1 swings at once, warned.
+ func _t28seats(S: SimState, f) -> void:
+ 	var k: int = S.fighters.find(f)
