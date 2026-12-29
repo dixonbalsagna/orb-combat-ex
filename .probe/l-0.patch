@@ -1,0 +1,40 @@
+World, 29 December (EP): the check asks for the new planets itself (planet 7, generation 3, WorldPin.newPlanet) and prints what each case was laid on. NOT PARSED, NOT RUN. On eb7ff8a77 after checks-by-pin.
+
+diff --git a/sim/world/tools/lake_first_build_check.gd b/sim/world/tools/lake_first_build_check.gd
+index f9f06f5..71f3a3e 100644
+--- a/sim/world/tools/lake_first_build_check.gd
++++ b/sim/world/tools/lake_first_build_check.gd
+@@ -14,12 +14,16 @@ func ok(c: bool, what: String) -> void:
+ 		fails += 1
+ 
+ 
++var kind: String = ""   # what the last match was laid on, read back from it
++
++
+ func _recs(seed_: int, size: String) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planet": seed_, "planetSize": size})
++	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planet": 7, "planetGen": 3, "planetSize": size})
+ 	var out: Array = []
+ 	for r in S.fieldRecs:
+ 		out.append(var_to_bytes(r))
++	kind = "planet %s, generation %d, %d cols" % [str(S.planetRing.get("seed", "none")), S.planetGen, S.planetNC]
+ 	SimCore.dispose(S)
+ 	return out
+ 
+@@ -42,13 +46,14 @@ func _row(seed_: int, size: String) -> void:
+ 	var third: Array = _recs(seed_, size)
+ 	var d12: Array = _differ(first, second)
+ 	var d23: Array = _differ(second, third)
+-	ok(first.size() > 0 and d12.is_empty() and d23.is_empty(), "%s, seed %d: the first build's %d records are the later builds' (records that differ, first against second %s; second against third %s)" % [size, seed_, first.size(), str(d12), str(d23)])
++	ok(first.size() > 0 and d12.is_empty() and d23.is_empty(), "%s, seed %d (%s): the first build's %d records are the later builds' (records that differ, first against second %s; second against third %s)" % [size, seed_, kind, first.size(), str(d12), str(d23)])
+ 
+ 
+ func _init() -> void:
+ 	var negative: bool = Array(OS.get_cmdline_user_args()).has("--negative-control")
+ 	WorldWaterRec.twinsUnfilled = negative
+ 	WorldFieldCache.enabledOverride = 0
++	WorldPin.newPlanet()   # the new planets, whatever the data says: today's kind lays no records here, and an empty case proves nothing
+ 	for seed_ in [4242, 77, 999]:
+ 		_row(seed_, "small")
+ 	_row(4242, "medium")
