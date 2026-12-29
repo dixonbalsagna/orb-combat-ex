@@ -1,0 +1,87 @@
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index b1be1be..4e54b21 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -424,6 +424,9 @@ func _awayRow() -> void:
+ 	var tab: Array = _seenThrows("upAway", asks, [33.75, 45.0, 56.25])
+ 	var mine: Dictionary = tab[0]
+ 	var old: Dictionary = tab[asks.find(45.0)]
++	if int(mine.baked) < AWAY.size():
++		_ok(false, "up and away: nothing is judged, only %d of %d planets start from the place the game bakes. The others were refused: data/biomes/starts-baked.json is older than the ground's data (World's). As read from other places: %.1f to %.1f" % [mine.baked, AWAY.size(), mine.lo, mine.hi])
++		return
+ 	_ok(mine.fair and mine.bad.is_empty() and mine.lo >= 42.0 and mine.hi <= 48.0,
+ 		"up and away is seen to leave at 45 degrees, within 3: %d of %d throws read, %d met something first, %.1f to %.1f; gone another way or not read: %s" % [mine.seen.size(), mine.n, mine.met, mine.lo, mine.hi, str(mine.bad.slice(0, 4))])
+ 	_ok(old.fair and old.hi < 42.0, "negative control: asked for 45, not one of %d is seen within 3 degrees of it (the nearest %.1f)" % [old.seen.size(), old.hi])
+@@ -435,6 +438,9 @@ func _upRow() -> void:
+ 	var tab: Array = _seenThrows("up", asks, [90.0, 80.0, 70.0])
+ 	var mine: Dictionary = tab[0]
+ 	var old: Dictionary = tab[1]
++	if int(mine.baked) < AWAY.size():
++		_ok(false, "straight up: nothing is judged, only %d of %d planets start from the place the game bakes. The others were refused: data/biomes/starts-baked.json is older than the ground's data (World's). As read from other places: %.1f to %.1f" % [mine.baked, AWAY.size(), mine.lo, mine.hi])
++		return
+ 	_ok(mine.fair and mine.bad.is_empty() and mine.lo >= 75.0 and mine.hi <= 84.5,
+ 		"straight up is seen to leave at 75 to 84 degrees, always a little away: %d of %d throws read, %d met something first, %.1f to %.1f; gone another way or not read: %s" % [mine.seen.size(), mine.n, mine.met, mine.lo, mine.hi, str(mine.bad.slice(0, 4))])
+ 	_ok(old.fair and old.lo < 72.0, "negative control: asked for 70 to 80, the furthest over is seen at %.1f" % old.lo)
+@@ -459,7 +465,7 @@ func _seenThrows(way: String, asks: Array, sticks: Array) -> Array:
+ 	var baked: int = 0
+ 	var tab: Array = []
+ 	for a in asks:
+-		tab.append({"seen": [], "off": [], "speed": [], "bad": [], "met": 0, "weak": 0, "strong": 0, "fair": false, "n": 12 * AWAY.size(), "lo": INF, "hi": -INF})
++		tab.append({"seen": [], "off": [], "speed": [], "bad": [], "met": 0, "weak": 0, "strong": 0, "fair": false, "baked": 0, "n": 12 * AWAY.size(), "lo": INF, "hi": -INF})
+ 	for q in range(AWAY.size()):
+ 		var su: Dictionary = {"planet": int(AWAY[q]), "planetGen": 3, "planetSize": "medium"}
+ 		var st: Dictionary = WorldStarts.baked(su)
+@@ -513,6 +519,7 @@ func _seenThrows(way: String, asks: Array, sticks: Array) -> Array:
+ 	print("      %s on planets %s, %d of them from the start the game bakes" % [way, str(AWAY), baked])
+ 	for i in range(asks.size()):
+ 		var t: Dictionary = tab[i]
++		t.baked = baked
+ 		t.fair = baked == AWAY.size() and t.seen.size() >= t.n - 8 and t.weak > 0 and t.strong > 0   # every planet from the start the game bakes, five of six throws read, the weakest and the strongest among them
+ 		if t.seen.is_empty():
+ 			continue
+diff --git a/sim/director/tools/hands_off_check.gd b/sim/director/tools/hands_off_check.gd
+index 0a6a6d2..1b08c5a 100644
+--- a/sim/director/tools/hands_off_check.gd
++++ b/sim/director/tools/hands_off_check.gd
+@@ -213,8 +213,25 @@ func _init() -> void:
+ 	quit(1 if fails > 0 else 0)
+ 
+ 
++## The practice range's set-up on planet k, without its computer thrower; no "arena" in it: this build has none there.
++func _range(k: int) -> Dictionary:
++	if not range_.has(k):
++		var stood: bool = bool(WorldStarts.data().get("enabled", false))
++		WorldStarts.data()["enabled"] = true   # (what the range stands on, whatever the data says)
++		range_[k] = DirThrower.setupFor(k)
++		WorldStarts.data()["enabled"] = stood
++		range_[k].erase("thrower")
++		range_[k]["takeOff"] = true
++	return range_[k]
++
++
+ ## Real take-offs: the real throw on the practice range's ground, LT held until the skid says a take-off is open, and let go with the stick pushed up.
+ func _takeOffs(wait: int, ci: bool) -> void:
++	var planets: Array = RANGE.slice(0, 3 if ci else 7)
++	var none: Array = planets.filter(func(k): return not _range(k).has("arena"))
++	if not none.is_empty():   # (its ground is World's prepared start: refused, there's no range, no skid's ways out and nothing to read)
++		ok(false, "real take-offs: no practice ground on planets %s, so nothing here was read. Its prepared starts are missing or refused: data/biomes/starts-baked.json is older than the ground's data (World's), or the throw is off" % str(none))
++		return
+ 	for h in [0, 1]:
+ 		DirHands.setForce(h)
+ 		var on: int = 0     # a chase was on as they let go
+@@ -270,14 +287,7 @@ func _takeOffs(wait: int, ci: bool) -> void:
+ ## One of them. who: "early" X at once after the throw, till it takes; "before" X once, as a take-off opens, 2 ticks before the let-go; "during" X on each tick from the let-go until they leave; "mash" X every 4 ticks from then on.
+ func _off(k: int, tier: int, who: String) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	if not range_.has(k):
+-		var stood: bool = bool(WorldStarts.data().get("enabled", false))
+-		WorldStarts.data()["enabled"] = true   # (what the range stands on, whatever the data says)
+-		range_[k] = DirThrower.setupFor(k)
+-		WorldStarts.data()["enabled"] = stood
+-		range_[k].erase("thrower")
+-		range_[k]["takeOff"] = true
+-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, range_[k].duplicate(true))
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, _range(k).duplicate(true))
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	for f in S.fighters:
