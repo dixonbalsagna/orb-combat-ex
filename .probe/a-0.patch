@@ -1,0 +1,1018 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 9f08285..6b60996 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -131,8 +131,8 @@
+   "_juggle": "Game Design, rulings-2026-12-20.md section 2: a spent toughness breaks a body into a juggle (sim/core/juggle.gd; the director's side DirHorde). enabled: the switch (S.jugOn; a setup's \"juggle\"). The core's numbers (Combat's to tune): hangGrav, the share of the launched step's gravity a juggled body falls under; hangTicks, the least live ticks a send's arc takes before it lands, its clock slowed for it but never below paceFloor of real pace; fullPaceFrom, units a second: with the body hit on (data/fight/bodyhit.json, or a setup's \"bodyHit\"), a send whose own speed is this or more is never slowed (rulings-2026-12-20 section 2, Into the pack: 900, the speed that bowls in the air; keep it no higher than bodyhit.json least.air); with the body hit off it is not read; reboundKeep, the share of its speed a rebound keeps off a building's face or ground sloped ricochet.json minSlope or more, below ricochet.json line, at most maxInRow in a row; slam.speed, units a second straight down to the ground or a roof. flight.perSeatJuggle: a seat's flight slots with it on The director's keys (Encounter, DirHorde; Combat's numbers): the break sends by weight (send: bh, riseDeg; the speed derived, Combat's: what flies bh at riseDeg under the hang's gravity, so a plain send fills the 40-tick hang at real pace; a light on a standing body pops popBh at popRiseDeg; a heavy, or a charge from level 1, is the planner's launch at plannerShare, and the juggle starts at its first catch); for windowTicks after each send it can be hit, each catch flying bh x rehitMul for each catch before it (the first whole), a stick up strike at stickUpRiseDeg, a down strike at stickDownRiseDeg, never a rise after a rise, its bearing inside coneDeg; capBlows or capTicks in the air, then it falls and a catch slams it; B or the stick's down strike on it slams it (slam: bh down at speed, the drive-down bury and a crater by tier, inside its coneDeg); its first landing bounces bounceBh; after a landing that wasn't a slam, the ground window (ground: windowTicks, blows, each a bounceBh hop, windows a body) A juggled body's sends rise only under its ceiling, ceilingBh above where it broke or last touched the ground (Combat's first value; rulings-2026-12-20 section 2): at or over it a send keeps its speed and goes level along its line, an up strike's too",
+   "charge": {"enabled": false, "worth": [6, 9, 12], "landsOnRelease": false, "shrugsLight": false, "shrug": {"hits": 1, "from": ["fodder", "speedster"]}},
+   "_charge": "Game Design, rulings-2026-12-20.md section 5: a held B and a held right-stick strike climb the fight's one ladder in Pile-On (the stick's strikeStages in data/director/stick.json: its stages, its flash, its prices, paid at the release), and are thrown at their release. worth: a charged blow's toughness by level 1, 2 and 3; a quick strike or a tap of B keeps blow.worth (the stick's 2.5, B's 6). B is a heavy at any level; the stick's quick strike a medium, from level 1 a heavy. A heavy break launches at juggle.plannerShare by level. A pack blow that lands spoils a hold, and no ki is spent. landsOnRelease (rulings-2026-12-22.md section 12 (4)): the hold is the wind-up, so a charged blow from level 1 lands as soon after the release as a fight's (interrupts.json brawl.heavy.charge.landTicks), plus a lunge's flight when the enemy is out of reach; off, the blow's own wind-up comes after the hold. shrugsLight (the same section, its second part): from the first flash until the blow lands, a charge outlasts shrug.hits hits from the kinds in shrug.from; each hurts in full. A hit before the first flash, one more, or a kind not listed spoils it. Off on main: a press throws at once, as before",
+-  "grab": {"enabled": false, "reachBh": 4, "tellTicks": 10, "holdTicks": 20, "missTicks": 20, "gap": 34, "startSpeed": 430, "toll": 6, "send": 395, "backShare": 0.6, "cap": 2500, "lift": 214, "upBh": 4, "straightDeg": 22.5},
+-  "_grab": "Game Design, docs/design/the-open-hand.md: A in Pile-On takes an enemy in reach, flies with it and lets it go along the left stick (sim/director/open_hand.gd; docs/director/open-hand-build.md). It needs the juggle, toughByWave and the body hits (data/fight/bodyhit.json); without them A is refused as before. reachBh: how far a tap reaches, body heights. tellTicks: the step in, stopped by a blow that lands. holdTicks: from the hand closing to the release. missTicks: open after a hand that closed on nothing (the guard down, a blow waits). gap: the two, centre to centre, units. startSpeed: units a second, the least a pair starts at. toll: the toughness a throw takes. send: units a second the release adds along the stick; upBh: up, what climbs this many body heights; down is juggle.slam.speed. backShare: the share kept of speed thrown back the way it came. cap: units a second, the most the release brings a throw to (a faster pair keeps its speed). lift: units a second upward a level throw is turned to when it would land inside juggle.hangTicks. straightDeg: how near straight up or down counts as it. enabled: the switch",
++  "grab": {"enabled": false, "reachBh": 4, "tellTicks": 10, "holdTicks": 20, "waitTicks": 60, "lowFrom": [0, 900, 1500, 2100], "missTicks": 20, "gap": 34, "startSpeed": 430, "toll": 6, "send": 395, "backShare": 0.6, "cap": 2500, "lift": 214, "upBh": 4, "straightDeg": 22.5},
++  "_grab": "Game Design, docs/design/the-open-hand.md: A in Pile-On takes an enemy in reach, flies with it and lets it go along the left stick (sim/director/open_hand.gd; docs/director/open-hand-build.md). It needs the juggle, toughByWave and the body hits (data/fight/bodyhit.json); without them A is refused as before. reachBh: how far a tap reaches, body heights. tellTicks: the step in, stopped by a blow that lands. holdTicks: from the hand closing to the release, the most a hold can last. waitTicks: the most an A waits for a blow on its way. lowFrom (Combat, first numbers): a beaten enemy let go near the ground goes along it as a finish across does (juggle.finish.line.slide; off, it is the plain throw), at that finish's row 0 to 3 by the speed it leaves at, units a second. missTicks: open after a hand that closed on nothing (the guard down, a blow waits). gap: the two, centre to centre, units. startSpeed: units a second, the least a pair starts at. toll: the toughness a throw takes. send: units a second the release adds along the stick; upBh: up, what climbs this many body heights; down is juggle.slam.speed. backShare: the share kept of speed thrown back the way it came. cap: units a second, the most the release brings a throw to (a faster pair keeps its speed). lift: units a second upward a level throw is turned to when it would land inside juggle.hangTicks. straightDeg: how near straight up or down counts as it. enabled: the switch",
+   "beams": {"enabled": false, "worthPerStage": 2},
+   "_beams": "Game Design, rulings-2026-12-20.md section 5: the right stick's beam in Pile-On, as in a fight (the beam in space, DirBeamSpace; with its trial off the refusal stays). Its column touches each pack body on its line once, never a player; a touch is worthPerStage x its stage of toughness (2 to 12), through any guard, and a body it breaks is sent along its line (the juggle on) or falls heavy; a speedster may step out by the computer's draw. It carves as in a fight, its price the stage's ki, and a pack blow that lands spoils its charge before it fires (no ki). Off on main",
+   "energyOnFall": {"enabled": false, "fodder": 2, "grunt": 4, "slamBonus": 2},
+diff --git a/sim/director/bands.gd b/sim/director/bands.gd
+index e2a086c..8c53c73 100644
+--- a/sim/director/bands.gd
++++ b/sim/director/bands.gd
+@@ -446,6 +446,8 @@ static func arrive(S: SimState, f, dt: float) -> void:
+ 	var o = DirBrawl.rivalOf(S, f)
+ 	if o == null or o == f:
+ 		return
++	if S.hordeOn and DirOpenHand.past(S, f, o):
++		return   # the one they just let go of from a grab: that never stops them (Orb, 26 December); toward everybody else it eases as ever
+ 	var c: Dictionary = data().arrive
+ 	var dx: float = SimWrap.sdx(f.x, o.x)
+ 	var dy: float = o.y - f.y
+diff --git a/sim/director/finish.gd b/sim/director/finish.gd
+index 4050755..57a7810 100644
+--- a/sim/director/finish.gd
++++ b/sim/director/finish.gd
+@@ -519,11 +519,11 @@ static func shot(S: SimState, A, M) -> void:
+ ## The blow of a finish that isn't the spike: everything but the send is done now, and the body goes, or is held n ticks first (_hold).
+ ## piece: the set piece settled at the press. kept: what the stick asked for (F_PLAN past its low bit: 1, + 2 for the left, + 4 x the plain way), 0 nothing.
+ ## t: how high it pointed (tilt).
+-static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, by: String, n: int = 0, kept: int = 0, t: int = 0) -> void:
++static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, by: String, n: int = 0, kept: int = 0, t: int = 0, far: float = 0.0) -> void:   # far: how far it slides, in body heights, in the place of r's length (0: r's; a grab let go low)
+ 	var s: int = S.fighters.find(A)
+ 	var k: int = S.fighters.find(M)
+ 	var hx: float = _hx(A, M) if kept & 1 == 0 else (-1.0 if kept & 2 != 0 else 1.0)
+-	var p: Dictionary = _plan(S, A, M, way, lowAtPress, piece, r, S.tick, hx, kept >> 2, t)
++	var p: Dictionary = _plan(S, A, M, way, lowAtPress, piece, r, S.tick, hx, kept >> 2, t, true, false, far)
+ 	way = int(p.way)
+ 	_remember(A, ACROSS if way == PAST else way)
+ 	if way == INTO:
+@@ -556,7 +556,7 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
+ 	e.n = n   # the ticks it's held before it leaves (a hit on the striker cuts them short: the launch event is the leaving); 0, it leaves now
+ 	if bool(p.slide):
+ 		var sl: Dictionary = cfg().line.slide
+-		e.amount = float(sl.sets[String(sl.set)].bh[r])   # ... and how far it's meant to slide, in body heights, for the room Camera makes from the blow on
++		e.amount = far if far > 0.0 else float(sl.sets[String(sl.set)].bh[r])   # ... and how far it's meant to slide, in body heights, for the room Camera makes from the blow on
+ 	DirHorde.paid(A, M, true)
+ 	if DirHorde.targetOn():
+ 		DirHorde._fallen(S, k, A)
+@@ -568,7 +568,7 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
+ ## fin false: a break's send, not a finish (sendBroken): no line.slide for it.
+ ## settled: the blow already said whether it's low (letGo), so lowAtPress is that, whatever the body's height by now.
+ ## at and hx: the blow's tick and its side (the drawn degrees and the way forward are its own, wherever the striker is by the time the body goes).
+-static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float, plain: int = 0, t: int = 0, fin: bool = true, settled: bool = false) -> Dictionary:
++static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float, plain: int = 0, t: int = 0, fin: bool = true, settled: bool = false, far: float = 0.0) -> Dictionary:
+ 	var s: int = S.fighters.find(A)
+ 	var c: Dictionary = cfg()
+ 	var plan: Dictionary = {}
+@@ -611,7 +611,7 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r:
+ 		if not isLow and not bool(line[1]) and t == 0 and not unsettledForTests:   # (a stick at rest: as for a level one, and it goes on across's own line)
+ 			line[1] = _touch(S, M, _line(float(c.line.slide.toDeg), hx), v, float(c.line.stick.viewBh) * DirBands.BH) < 0.0
+ 		if not bool(line[1]):
+-			var sl: Array = slidePlan(S, A, M, hx, r, isLow, t)
++			var sl: Array = slidePlan(S, A, M, hx, r, isLow, t, far)
+ 			slide = isLow or unsettledForTests or float(sl[2]) <= float(c.line.stick.viewBh) * DirBands.BH
+ 			if slide:
+ 				plan = sl[0]
+@@ -986,7 +986,7 @@ static func sliding(S: SimState) -> bool:
+ ## further off, and has less room left), so it's a few rounds, each between the speeds that stopped short and those that went too far. Unsettled after the last
+ ## one, it's the fastest that stopped short: never past the length meant. Returned third: where it touches, in units ahead of M (INF: nowhere in the march).
+ ## t: the stick's height (line.stick); 0, at rest or with that off: line.slide.toDeg down at most.
+-static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int = 0) -> Array:
++static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int = 0, meant: float = 0.0) -> Array:
+ 	var c: Dictionary = cfg().line.slide
+ 	var st: Dictionary = c.sets[String(c.set)]
+ 	var gap: float = SimWrap.sdx(A.x, M.x) * hx   # how far ahead of the striker it leaves from
+@@ -1006,7 +1006,7 @@ static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int
+ 			settled = true
+ 			break   # it meets nothing in the march: at this speed, then
+ 		at = m[0]
+-		var far: float = float(st.bh[r]) * DirBands.BH
++		var far: float = (meant if meant > 0.0 else float(st.bh[r])) * DirBands.BH
+ 		if float(st.withinBh) > 0.0:
+ 			far = minf(far, float(st.withinBh) * DirBands.BH - gap - m[0])
+ 		var was: float = v
+diff --git a/sim/director/open_hand.gd b/sim/director/open_hand.gd
+index e22eb7c..8dcfafd 100644
+--- a/sim/director/open_hand.gd
++++ b/sim/director/open_hand.gd
+@@ -5,7 +5,7 @@ extends RefCounted
+ ## holdTicks later the player lets go along the left stick. The held body stays phase 5, with G_BY its holder, so nothing that sorts the pack has to
+ ## learn a new kind; its place stays taken. One function ends every hold (_end), so the pair, the marks and the cue always go together.
+ ## The cue horde_grab, actor the seat, source the body's keys: "reach", "catch", then one of "miss", "throw", "drop", "lost". Each of those four
+-## means the grab is over (Controls' latch). Numbers: data/fight/horde.json grab. Float64, the sim's own trig, no draw from S.rng.
++## means the grab is over (Controls' latch), and the cue's cause says why (CAUSES). Numbers: data/fight/horde.json grab. Float64, the sim's own trig, no draw from S.rng.
+ 
+ const G_AT: int = 132     # (DirHorde's list, past the finish's 119 to 130) on a seat: the press's tick plus 1 while the hand reaches; 0 none
+ const G_TO: int = 133     # ... the body it reaches for or holds, plus 1 (it follows the body into a flight slot: DirHorde._carryRefs); 0 nobody
+@@ -16,10 +16,17 @@ const G_WX: int = 137     # ... the way to the body at the press, in thousandths
+ const G_WY: int = 138
+ const G_OPEN: int = 139   # ... the tick the opening after a miss ends, plus 1; 0 none
+ const G_SPENT: int = 140  # ... 1 after a hold, until a blow or a shot of theirs has touched somebody
+-const G_WAIT: int = 141   # ... 1 while an A waits for the blow on its way
++const G_WAIT: int = 141   # ... the tick an A began to wait for the blow on its way, plus 1; 0 none
++const G_LAST: int = 143   # ... the body they let go of last, plus 1; 0 none
++const G_LAT: int = 144    # ... the tick of it
+ const G_BY: int = 142     # on a pack body: the seat that holds it, plus 1; 0 nobody
+ 
++## Why a grab ended, on the end's cue: time (holdTicks), guard (a fresh LB), holder (hit, down, sent or gone), taken (a blow or a body struck the held one),
++## gone (the held one isn't there any more), wall, house, ground (met at the pair's struck speed or more), run (the run is over), reach (never closed).
++const CAUSES: Array = ["time", "guard", "holder", "taken", "gone", "wall", "house", "ground", "run", "reach"]
++
+ static var _force: int = -1   # a check's switch: 1 on, 0 off, -1 the data's
++static var blind: String = ""   # checks only: the mend left out ("met", "owner", "wait", "newest", "even", "past"), so a row can be seen to fail without it
+ 
+ 
+ static func setForce(v: int) -> void:
+@@ -87,7 +94,8 @@ static func press(S: SimState, A) -> void:
+ 	if DirHorde.chargeOn() and DirHorde._tg(A, DirHorde.T_CH) != 0 and not DirFinish.holding(A):
+ 		DirHorde._chargeRelease(S, A)   # a held blow goes now, as at any other press, and the grab waits for it
+ 	if _blowComing(A):
+-		_s(A, G_WAIT, 1)
++		if _g(A, G_WAIT) == 0 or blind != "newest":
++			_s(A, G_WAIT, S.tick + 1)   # (a second A is the newest press: it waits its own time)
+ 		return
+ 	_reach(S, A)
+ 
+@@ -184,10 +192,22 @@ static func seatTick(S: SimState, A) -> void:
+ 		_s(A, G_OPEN, 0)
+ 		_guardBack(S, A)
+ 		_kept(S, A)
++	elif S.tick > _g(A, G_WAIT) - 1 and _newer(A) and blind != "newest":
++		_s(A, G_WAIT, 0)   # the newest press wins (docs/design/control-rules.md): the grab gives way to it, unsaid, as to a blow's
+ 	elif not _blowComing(A):
+ 		_s(A, G_WAIT, 0)
+ 		if A.state == "free" and A.stunTicks <= 0:
+ 			_reach(S, A)
++	elif S.tick - (_g(A, G_WAIT) - 1) >= int(cfg().get("waitTicks", 60)) and blind != "wait":
++		_s(A, G_WAIT, 0)   # the blow it waited for never came: the press is let go of, and says so
++		DirExchange.refused(S, A, "busy")
++
++
++## A press that isn't a blow's (takes has those) came while an A waits: a fresh LB, a dodge, a charge, a loadout press. (The right stick
++## clears it through takes.)
++static func _newer(A) -> bool:
++	var i = A.input
++	return i != null and (i.guardPress or i.dodge or i.powerPress or i.charge or i.special > 0)
+ 
+ 
+ ## The press acts: the body is chosen, the player's speed is noted, the guard goes down and the step in starts. Nobody in reach: the hand goes out all the same.
+@@ -224,10 +244,10 @@ static func _reach(S: SimState, A) -> void:
+ static func _tell(S: SimState, A) -> void:
+ 	if A.input != null and (A.input.guardPress or A.input.dodge) and S.tick > _g(A, G_AT) - 1:
+ 		A.hd.buf = 0   # called off by the player's own dodge or guard, as a blow's step in is (LB and A down on one tick is an A)
+-		_end(S, A, "lost")
++		_end(S, A, "lost", "reach")
+ 		return
+ 	if A.state != "free" or A.stunTicks > 0:
+-		_end(S, A, "lost")
++		_end(S, A, "lost", "reach")
+ 		return
+ 	_guardOff(A)
+ 	var M = S.fighters[_g(A, G_TO) - 1] if _g(A, G_TO) != 0 else null
+@@ -240,7 +260,7 @@ static func _tell(S: SimState, A) -> void:
+ 	if M != null and DirBands.dist(A, M) <= _tol(M):
+ 		_catch(S, A, M)
+ 		return
+-	_end(S, A, "miss")
++	_end(S, A, "miss", "reach")
+ 	_s(A, G_OPEN, S.tick + int(cfg().missTicks) + 1)
+ 	_guardOff(A)
+ 
+@@ -267,7 +287,7 @@ static func _catch(S: SimState, A, M) -> void:
+ 	M.rush = null
+ 	A.rush = null
+ 	if not SimPair.take(S, A, M, vx, vy):   # (never while on(S) says yes and the match runs)
+-		_end(S, A, "lost")
++		_end(S, A, "lost", "reach")
+ 		_reel(S, M)
+ 		return
+ 	A.hd.buf = 0   # (a blow pressed while the hand was reaching is the release)
+@@ -283,13 +303,17 @@ static func _catch(S: SimState, A, M) -> void:
+ static func _carry(S: SimState, A) -> void:
+ 	var M = S.fighters[_g(A, G_TO) - 1]
+ 	if A.state != "free" or A.stunTicks > 0 or _g(M, G_BY) != S.fighters.find(A) + 1 or not SimPair.holding(A):
+-		_drop(S, A)   # (the core lets go by itself when either is launched or starts a rush, and says nothing: it's asked here)
++		_drop(S, A, "gone" if not _mine(S, A, M) else "holder")   # (the core lets go by itself when either is launched or starts a rush, and says nothing: it's asked here)
+ 		return
+ 	if M.hd.phase != 5:
+-		_end(S, A, "lost")   # (back in the fight by its own clock, with nobody asking for the hold meanwhile: it's nobody's)
++		_end(S, A, "lost", "gone")   # (back in the fight by its own clock, with nobody asking for the hold meanwhile: it's nobody's)
+ 		return
+ 	if A.input != null and A.input.guardPress:
+-		_drop(S, A)   # a fresh LB: no throw, and the same press raises the guard
++		_drop(S, A, "guard")   # a fresh LB: no throw, and the same press raises the guard
++		return
++	var met: int = SimPair.met(A)
++	if met != SimPair.MET_NONE and blind != "met":
++		_ram(S, A, M, met)
+ 		return
+ 	_guardOff(A)
+ 	if A.act.dodgeTick == S.tick:
+@@ -304,12 +328,13 @@ static func _carry(S: SimState, A) -> void:
+ 
+ ## The one end of every reach and every hold: the pair parts, every mark goes, the guard is the player's again, and it's said. The body that was held, or null;
+ ## what becomes of it is the caller's.
+-static func _end(S: SimState, A, word: String):
++static func _end(S: SimState, A, word: String, cause: String):
+ 	var M = bodyOf(S, A)
+ 	var to: int = _g(A, G_TO)
+ 	if M != null:
+ 		SimPair.end(S, A)
+-		_s(M, G_BY, 0)
++		if _mine(S, A, M):
++			_s(M, G_BY, 0)   # (a body that came into its place since may be in the partner's hands: that mark is theirs)
+ 		_s(A, G_SPENT, 1)
+ 	else:
+ 		A.rush = null   # (the step in)
+@@ -317,39 +342,108 @@ static func _end(S: SimState, A, word: String):
+ 		_s(A, i, 0)
+ 	_guardBack(S, A)
+ 	SimFx.cue(S, A, "horde_grab", word, String(S.fighters[to - 1].keys) if to != 0 else "")
++	S.out.fx[S.out.fx.size() - 1].cause = cause
+ 	return M
+ 
+ 
+-## Let go with a throw. A body whose toughness the throw spends breaks open and flies as a beaten one; any other flies, pays where it lands, lies and comes back.
++## Whether the body in A's hand's place is still the one A took.
++static func _mine(S: SimState, A, M) -> bool:
++	return blind == "owner" or _g(M, G_BY) == S.fighters.find(A) + 1
++
++
++## Let go with a throw, along the left stick.
+ static func _throw(S: SimState, A, M) -> void:
+ 	var c: Dictionary = cfg()
+ 	var u: PackedFloat64Array = _stick(A)
+-	var toll: float = float(c.toll)
+-	var spent: bool = M.hd.worth <= toll + 1.0e-9
+-	var way: int = _wayOf(u)
+-	var v: PackedFloat64Array = throwSpeed(S, M, A.vx, A.vy, u, spent)
+-	_end(S, A, "throw")
+-	if not spent:
++	var v: PackedFloat64Array = throwSpeed(S, M, A.vx, A.vy, u, M.hd.worth <= float(c.toll) + 1.0e-9)
++	_end(S, A, "throw", "time")
++	_go(S, A, M, v, _wayOf(u))
++	_let(S, A, M)
++
++
++## The pair met something at the pair's struck speed or more (SimPair.met): the hold is over and the enemy goes on into it at the pair's speed, with no send
++## added. The player keeps that speed too (Orb, 26 December: a grab never halts the fight) and only their own flight answers what is in THEIR way: a wall on
++## the line stops them there, a house of the front row or the ground doesn't.
++static func _ram(S: SimState, A, M, met: int) -> void:
++	var v: PackedFloat64Array = SimPair.metVelocity(A)
++	_end(S, A, "throw", "wall" if met == SimPair.MET_WALL else ("house" if met == SimPair.MET_HOUSE else "ground"))
++	_go(S, A, M, v, 0)
++	_let(S, A, M)
++
++
++## Body M leaves the hand at velocity v. A body whose toughness the throw spends breaks open and flies as a beaten one, or, let go near the ground, goes along it
++## (_low); any other flies, pays where it lands, lies and comes back. way: 1 thrown up, -1 down, 0 anything else.
++static func _go(S: SimState, A, M, v: PackedFloat64Array, way: int) -> void:
++	var toll: float = float(cfg().toll)
++	if M.hd.worth > toll + 1.0e-9:
+ 		if not DirOffFeet.start(S, A, M, v[0], v[1], toll):
+ 			_reel(S, M)
+ 		return
+ 	M.hd.worth -= toll
+ 	var sp: float = SimDetMath.hypot(v[0], v[1])
+-	DirHorde._break(S, A, M, 2, 0, -1, PackedFloat64Array([v[0] / sp, v[1] / sp]), "grab", 0, sp)
+-	if way < 0:   # down: the slam a juggle's down strike gives
++	var along: bool = way == 0 and _low(S, M)   # (asked before the break: a broken body near the ground is read as one lying)
++	DirHorde._break(S, A, M, 2, 0, -1, PackedFloat64Array([v[0] / sp, v[1] / sp]) if sp > 0.0 else PackedFloat64Array([A.face, 0.0]), "grab", 0, maxf(sp, 1.0))
++	if along:
++		# the finish across on a low body, with its slide as the data has it: kept 1 aimed, + 2 to the left, + 4 x the plain way
++		# n is 0, the body leaves at once: the length passed in holds only then. Held some ticks first, the finish plans again as it leaves, and the length is lost
++		DirFinish.go(S, A, M, DirFinish.ACROSS, true, 0, _row(sp), "grab", 0, 1 + (2 if v[0] < 0.0 else 0) + 4 * DirFinish.ACROSS, 0, 0.0 if blind == "even" else _far(sp))
++	elif way < 0:   # down: the slam a juggle's down strike gives
+ 		SimJuggle.slam(S, M, A)
+ 		DirHorde._ts(M, DirHorde.T_JSB, (S.fighters.find(A) + 1) | (2 << 3))
+ 		DirHorde._ts(M, DirHorde.T_JOK, 0)
+ 
+ 
++## Let go near the ground: under the finish's own low line, over the ground itself, with the finish and its slide on (horde.json juggle.finish.line.slide). With
++## either off it's the plain throw.
++static func _low(S: SimState, M) -> bool:
++	return DirFinish.on(S) and DirFinish.slideOn() and DirFinish.overGround(S, M) and DirFinish.height(S, M) < float(DirFinish.cfg().line.low.underBh) * DirBands.BH
++
++
++## The slide's row (the finish's: 0 a light one to 3 the longest) by how fast the throw leaves: lowFrom's last speed it reaches.
++static func _row(sp: float) -> int:
++	var from: Array = cfg().get("lowFrom", [0, 900, 1500, 2100])
++	var r: int = 0
++	for i in range(mini(4, from.size())):
++		if sp >= float(from[i]):
++			r = i
++	return r
++
++
+ ## Dropped: at the pair's speed, and it costs the body nothing. That speed is read off the body: the player's own may be a launch's by now. A body that
+ ## something else has already sent or moved is only let go of.
+-static func _drop(S: SimState, A) -> void:
++## How far it slides, in body heights: the finish's four lengths, growing evenly between lowFrom's speeds (Game Design, 28 December: no steps).
++static func _far(sp: float) -> float:
++	var from: Array = cfg().get("lowFrom", [0, 900, 1500, 2100])
++	var sl: Dictionary = DirFinish.cfg().line.slide
++	var bh: Array = sl.sets[String(sl.set)].bh
++	var n: int = mini(from.size(), bh.size())
++	for i in range(1, n):
++		if sp < float(from[i]):
++			return lerpf(float(bh[i - 1]), float(bh[i]), clampf((sp - float(from[i - 1])) / (float(from[i]) - float(from[i - 1])), 0.0, 1.0))
++	return float(bh[n - 1])
++
++
++static func _drop(S: SimState, A, cause: String) -> void:
+ 	var M = bodyOf(S, A)
+-	var mine: bool = M != null and M.state == "free" and M.rush == null
+-	_end(S, A, "drop" if mine else "lost")
++	var mine: bool = M != null and not M.out and M.state == "free" and M.rush == null and _mine(S, A, M)
++	_end(S, A, "drop" if mine else "lost", cause)
+ 	if mine and not DirOffFeet.start(S, A, M, M.vx, M.vy):
+ 		_reel(S, M)
++	if mine:
++		_let(S, A, M)
++
++
++## M was let go of now (asked once it's in its place: a broken body changes places as it leaves).
++static func _let(S: SimState, A, M) -> void:
++	_s(A, G_LAST, S.fighters.find(M) + 1)
++	_s(A, G_LAT, S.tick)
++
++
++## Whether o is the enemy f just let go of, still reeling, falling or flying from it, for as long after as a hold lasts (holdTicks): the dash's easing into its
++## target (DirBands.arrive) passes them by, or the player would stop dead in front of the one they threw. Pure.
++static func past(S: SimState, f, o) -> bool:
++	var k: int = _g(f, G_LAST) - 1
++	return k >= 0 and blind != "past" and S.tick - _g(f, G_LAT) <= int(cfg().holdTicks) and k < S.fighters.size() and S.fighters[k] == o and o.hd.phase >= 5
+ 
+ 
+ static func _reel(S: SimState, M) -> void:
+@@ -361,18 +455,18 @@ static func _reel(S: SimState, M) -> void:
+ ## their return.
+ static func cut(S: SimState, A, gone: bool = false) -> void:
+ 	if holding(A):
+-		_drop(S, A)
++		_drop(S, A, "holder")
+ 	elif reaching(A):
+-		_end(S, A, "lost")
++		_end(S, A, "lost", "holder")
+ 	if gone:
+-		for i in [G_OPEN, G_SPENT, G_WAIT]:
++		for i in [G_OPEN, G_SPENT, G_WAIT, G_LAST]:
+ 			_s(A, i, 0)
+ 
+ 
+ ## Something else took body M (DirHorde._spoil: a partner's blow or shot, a body flying into it): the hold is over, and that blow decides what it does.
+ static func freed(S: SimState, M) -> void:
+ 	if held(M):
+-		_end(S, holderOf(S, M), "lost")
++		_end(S, holderOf(S, M), "lost", "taken")
+ 
+ 
+ ## The run is over: whoever is held is let go where they are.
+@@ -380,7 +474,7 @@ static func over(S: SimState) -> void:
+ 	for q in range(SimHorde.seats):
+ 		var A = S.fighters[q]
+ 		if reaching(A) or holding(A):
+-			_end(S, A, "lost")
++			_end(S, A, "lost", "run")
+ 
+ 
+ # ---- the throw's sum
+diff --git a/sim/director/tools/open_hand_check.gd b/sim/director/tools/open_hand_check.gd
+index a972021..13cfedb 100644
+--- a/sim/director/tools/open_hand_check.gd
++++ b/sim/director/tools/open_hand_check.gd
+@@ -5,6 +5,8 @@ extends SceneTree
+ ## The pair's own rows are Simulation's (sim/core/tools/pair_check.gd); here it's taken, flown and let go for real.
+ ##   godot --headless --path . --script res://sim/director/tools/open_hand_check.gd [-- --only=tap,reach,...] [--played]
+ ## --played: every row with the walls and the finish as the data lies, for a run in Orb's state.
++##   --only=many [--catches=200]: whole runs on the big planet, one player and two, until so many catches: every catch has one end, and none lasts too long.
++##   It takes long, so it's played only when asked for.
+ ## Ends on the verdict line.
+ 
+ const BH: float = 75.0
+@@ -14,7 +16,7 @@ const BRUISER: int = 2
+ 
+ var failed: int = 0
+ var checks: int = 0
+-var _bases: Dictionary = {}   # walls on or off -> [state, snapshot]
++var _bases: Dictionary = {}   # [walls on or off, planet] -> [state, snapshot, where player one stands]
+ var _played: bool = false
+ 
+ 
+@@ -33,10 +35,14 @@ func _init() -> void:
+ 		if a.begins_with("--only="):
+ 			only = Array(a.substr(7).split(","))
+ 	for r in [["tap", _tap], ["reach", _reach], ["who", _who], ["sum", _sum], ["throw", _throw], ["miss", _miss], ["blow", _blow], ["waits", _waits], ["hit", _hit], ["guard", _guard], ["drop", _dropped],
+-			["lt", _lt], ["beam", _beam], ["stolen", _stolen], ["over", _over], ["place", _place], ["house", _house], ["seam", _seam], ["rewind", _rewind], ["off", _off]]:
++			["lt", _lt], ["beam", _beam], ["stolen", _stolen], ["over", _over], ["place", _place], ["house", _house], ["seam", _seam], ["rewind", _rewind], ["off", _off],
++			["ways", _ways], ["ram", _ram], ["swap", _swap], ["wait", _wait], ["newest", _newest], ["others", _others], ["water", _water], ["hole", _hole], ["low", _low]]:
+ 		if only.is_empty() or only.has(r[0]):
+ 			print("-- " + r[0])
+ 			(r[1] as Callable).call()
++	if only.has("many"):
++		print("-- many")
++		_many()
+ 	print("      %d checks" % checks)
+ 	print("OPEN HAND: %d check(s) failed" % failed)   # (the gate's verdict line: nothing after "failed")
+ 	quit(1 if failed > 0 or checks == 0 else 0)
+@@ -49,16 +55,52 @@ func _ok(good: bool, what: String) -> void:
+ 		failed += 1
+ 
+ 
++var _planet: int = 7   # the planet a scene is played on (the house rows look on others too: _frontAt)
++
++
++## Lowest and highest ground from 6 bh behind x to 17 ahead, in bh from the ground at x; [INF, INF] with water or a roof in it.
++func _ground(S: SimState, x: float) -> Array:
++	var g0: float = WorldTerrain.groundY(S, x, 0.0)
++	var lo: float = 0.0
++	var hi: float = 0.0
++	for j in range(-6, 18):
++		var tx: float = SimWrap.wrap(x + float(j) * BH)
++		var g: float = WorldTerrain.groundY(S, tx, 0.0)
++		if WorldTerrain.seaAt(S, tx) or SimJuggle._surface(S, tx, g + 40.0 * BH, 0.0) > g + 1.0:
++			return [INF, INF]
++		lo = minf(lo, (g - g0) / BH)
++		hi = maxf(hi, (g - g0) / BH)
++	return [lo, hi]
++
++
++## Where player one stands in a scene: the planet's own starting place if its ground is level enough (2 bh up or down at most), or else the nearest open place that
++## is. The starting places move with every bake of the planets, and a row that puts an enemy at the player's height needs no hill in the way. Printed.
++func _stage(S: SimState) -> float:
++	var x0: float = S.fighters[0].x
++	var a: Array = _ground(S, x0)
++	var said: String = "water or a roof in it" if a[0] == INF else "%.1f to %.1f bh" % a
++	for i in range(1200):
++		var x: float = SimWrap.wrap(x0 + float((i + 1) / 2) * (2.0 if i % 2 == 1 else -2.0) * BH)
++		var b: Array = _ground(S, x)
++		if b[0] >= -2.0 and b[1] <= 2.0:
++			print("      the stage on planet %d: the start's ground goes %s; the rows stand %s, ground %.1f to %.1f bh" % [_planet, said, "there" if i == 0 else "%.0f bh off" % (SimWrap.sdx(x0, x) / BH), b[0], b[1]])
++			return x
++	print("      the stage on planet %d: the start's ground goes %s, and no level place was found: the rows stand at the start" % [_planet, said])
++	return x0
++
++
+ ## A match with both players apart, at rest `h` body heights up, and no enemy: each row puts its own.
+ func _scene(h: float = 3.0, walls: bool = _played and SimDepth.walls()) -> SimState:
+-	if not _bases.has(walls):
++	var key: Array = [walls, _planet]
++	if not _bases.has(key):
+ 		var B := SimCore.createSim()
+-		SimCore.newMatch(B, 21, {"p1": false, "p2": false}, PLAYS.merged({"walls": walls}, true))
++		SimCore.newMatch(B, 21, {"p1": false, "p2": false}, PLAYS.merged({"walls": walls, "planet": _planet}, true))
+ 		for _t in range(40):
+ 			SimCore.step(B, [SimIntent.new(), SimIntent.new(), null, null, null])
+-		_bases[walls] = [B, NetSnapshot.take(B)]
+-	var S: SimState = _bases[walls][0]
+-	NetSnapshot.restore(S, _bases[walls][1])
++		_bases[key] = [B, NetSnapshot.take(B), _stage(B)]
++	var S: SimState = _bases[key][0]
++	NetSnapshot.restore(S, _bases[key][1])
++	S.fighters[0].x = _bases[key][2]
+ 	S.bodyHitOn = true
+ 	var R = S.horde
+ 	R.rest = 0
+@@ -632,12 +674,29 @@ func _front(S: SimState) -> int:
+ 	return -1
+ 
+ 
++var _home: int = 0      # the planet with such a house, and which one it is; looked for once
++var _homeAt: int = -1
++func _frontAt() -> int:
++	if _home == 0:
++		for p in [7, 4, 5, 9, 1, 2, 3]:
++			_home = p
++			_planet = p
++			_homeAt = _front(_scene(0.6, true))
++			if _homeAt >= 0:
++				break
++		_planet = 7
++		print("      the house rows: %s" % ("house %d on planet %d" % [_homeAt, _home] if _homeAt >= 0 else "no fitting house on seven planets"))
++	return _homeAt
++
++
+ ## Both players' scene with player one `short` body heights before that house and one enemy `off` ahead of them; `line`: the house is brought onto the fight's line.
+ func _atHouse(short: float, off: float, line: bool, worth: float) -> Dictionary:
+-	var bi: int = _front(_scene(0.6, true))
++	var bi: int = _frontAt()
+ 	if bi < 0:
+ 		return {}
++	_planet = _home
+ 	var S := _scene(0.6, true)
++	_planet = 7
+ 	var b = S.buildings[bi]
+ 	var face: float = WorldBrunt.nearEdge(b, 1.0, 0.0)
+ 	if line:
+@@ -687,9 +746,11 @@ func _house() -> void:
+ 				var pair: float = 0.0
+ 				var out: float = 0.0
+ 				var far: float = -INF
++				var met: bool = false   # the hold ended because the pair met that house (_ram)
+ 				for t in range(140):
+ 					S.out.fx.clear()
+ 					_step(S, _in("", 1.0, 0.0, lt) if threw < 0 else _in())
++					met = met or S.out.fx.any(func(e): return e.type == "cue" and String(e.kind) == "horde_grab" and String(e.cause) in ["wall", "house"])
+ 					words.append_array(_words(S))
+ 					held += 1 if DirOpenHand.held(M) else 0
+ 					pair = maxf(pair, absf(A.vx)) if DirOpenHand.held(M) else pair
+@@ -707,7 +768,7 @@ func _house() -> void:
+ 							hit = "into a house %d ticks after the throw" % (t - threw)
+ 						fell += 1 if e.type == "building_fall" else 0
+ 				var say: String = "%s, %.1f body heights off, %.0f toughness, coming in at %.0f" % [where, row[1], worth, row[0]]
+-				_ok(held >= 15 and wrong == 0 and words.has("throw"), "%s: carried toward it for %d ticks at up to %.0f, and nobody ends up in it (%s)" % [say, held, pair, ", ".join(PackedStringArray(words))])
++				_ok((held >= 15 or met) and wrong == 0 and words.has("throw"), "%s: carried toward it for %d ticks at up to %.0f, and nobody ends up in it (%s)" % [say, held, pair, ", ".join(PackedStringArray(words))])
+ 				var what: String = "leaves at %.0f, %s, %d fell; it gets %.1f body heights past the face" % [out, hit if hit != "" else "meets no house", fell, far]
+ 				if row[2] and worth <= 6.0:
+ 					_ok(hit != "" and fell > 0, "... and the throw goes through it: " + what)
+@@ -775,3 +836,479 @@ func _off() -> void:
+ 		ends.append(str(SimHash.stateHash(S)))
+ 	_ok(ends[0] == ends[1], "nobody grabs: a match with the switch on is the one with it off")
+ 	DirOpenHand.setForce(1)
++
++
++# ---- every way out (Combat, 28 December 2026; docs/combat/pending/grab-ways-out)
++
++## The switches and numbers a row was read under, so a green row can't hide that something was off.
++func _under(S: SimState) -> String:
++	var c: Dictionary = DirOpenHand.cfg()
++	return "[grab %s, pair %s, juggle %s, body hits %s, tough %s, walls %s, meet %s, front row %s bh, finish %s, slide %s; hold %d, wait %d ticks%s]" % [DirOpenHand.on(S), S.pairOn, S.jugOn, S.bodyHitOn, DirHorde.toughOn(),
++		S.wallsOn, S.meetOn, str(WorldBrunt.cfg().get("reachBH", 0.0)), DirFinish.on(S), DirFinish.slideOn(), int(c.holdTicks), int(c.get("waitTicks", -1)), "" if DirOpenHand.blind == "" else "; WITHOUT the mend: " + DirOpenHand.blind]
++
++
++## The end of player `q`'s last grab: [the word, why, ticks since its catch], or empty while there's none.
++func _endOf(S: SimState, q: int = 0) -> Array:
++	var at: int = -1
++	var out: Array = []
++	for e in S.out.fx:
++		if e.type != "cue" or String(e.kind) != "horde_grab" or int(e.actor) != q:
++			continue
++		var t: int = S.tick if int(e.tick) == 0 else int(e.tick)   # (said between two ticks: _grabs' own rule)
++		if String(e.text) == "catch":
++			at = t
++			out = []
++		elif String(e.text) != "reach" and at >= 0:
++			out = [String(e.text), String(e.cause), t - at]
++			at = -1
++	return out
++
++
++## Nobody is left between two things: no hold, no pair, the player answers again, and the enemy is back on its feet in the fight or counted down and gone.
++## n: the ticks they get for it.
++func _settles(S: SimState, M, n: int = 900) -> bool:
++	var A = S.fighters[0]
++	for _t in range(n):
++		if _clean(S) and not DirOpenHand.opened(A) and (M.out or (M.state == "free" and M.hd.phase <= 5 and not DirOffFeet.on(M))):
++			return true
++		_step(S)
++	return false
++
++
++## Each cause against the same hold without it, which has to run to its time: so the row reads the cause and not the clock.
++func _ways() -> void:
++	var hold: int = int(DirOpenHand.cfg().holdTicks)
++	var rows: Array = [
++		["a fresh LB", "drop", "guard", func(S, _M): _step(S, _in("LB"))],
++		["the player goes down", "drop", "holder", func(S, _M): DirHorde._down(S, S.fighters[0])],
++		["the player is hit", "drop", "holder", func(S, _M): DirOpenHand.cut(S, S.fighters[0])],
++		["the player is sent flying", "drop", "holder", func(S, _M): S.fighters[0].state = "launched"],
++		["the partner's blow", "lost", "taken", func(S, M): DirHorde._spoil(S, M)],
++		["the held one is beaten by the partner", "lost", "taken", func(S, M): DirHorde._break(S, S.fighters[1], M, 2, 0)],
++		["the held one leaves the field", "lost", "taken", func(S, M): DirHorde._away(S, S.fighters.find(M), "check")],
++		["the run is over", "lost", "run", func(S, _M): DirHorde._end(S, 3)]]
++	for row in rows:
++		var got: Array = []
++		var settled: bool = false
++		var none: Array = []
++		var under: String = ""
++		for cause in [true, false]:
++			var S := _scene(8.0)
++			var M = S.fighters[_put(S, 0, 2.0, 0.0, 50.0)]
++			_grab(S, 14)
++			under = _under(S)
++			if not DirOpenHand.holding(S.fighters[0]):
++				_ok(false, "%s: nobody was caught, so nothing was read %s" % [row[0], under])
++				return
++			if cause:
++				(row[3] as Callable).call(S, M)
++			for _t in range(3 if cause else hold + 3):
++				if S.horde.over == 0:
++					_step(S)
++			if cause:
++				got = _endOf(S)
++				settled = S.horde.over != 0 or S.fighters[0].hd.phase == 7 or S.fighters[0].state != "free" or _settles(S, M)
++				settled = settled and _clean(S)
++			else:
++				none = _endOf(S)
++		_ok(got.size() == 3 and got[0] == row[1] and got[1] == row[2] and got[2] < hold and settled, "%s ends the hold: %s, and nobody stays stuck (%s) %s" % [row[0], got, settled, under])
++		_ok(none == ["throw", "time", hold], "   ... and without it the same hold runs to its time: %s" % [none])
++	var was = DirOpenHand.cfg().holdTicks
++	for n in [hold, 40]:   # the time itself: the data's number is the most a hold lasts
++		DirOpenHand.cfg().holdTicks = n
++		var S := _scene(8.0)
++		_put(S, 0, 2.0, 0.0, 50.0)
++		_grab(S, 14 + n)
++		_ok(_endOf(S) == ["throw", "time", n], "the most a hold lasts is the data's number: %s for %d %s" % [_endOf(S), n, _under(S)])
++	DirOpenHand.cfg().holdTicks = was
++
++
++## Met at the pair's struck speed or more: the enemy goes on into it, the player flies on. Read with the mend and without.
++func _ram() -> void:
++	var was: float = float(WorldBrunt.cfg().reachBH)
++	WorldBrunt.cfg()["reachBH"] = 3.0
++	for what in ["house", "wall", "ground", "time", "guard"]:   # (time: an ordinary throw in the air with LT held, nothing met; guard: LB drops them)
++		for worth in [6.0, 50.0]:
++			for blind in ["", "met", "past"]:   # (past: the dash's easing into its target, DirBands.arrive, takes the one just let go for one to stop at)
++				if (blind == "met" and what in ["time", "guard"]) or (blind == "past" and what == "wall"):
++					continue
++				DirOpenHand.blind = blind
++				var S: SimState
++				var k: int
++				var mx: float = 1.0
++				var my: float = 0.0
++				if what in ["time", "guard"]:
++					S = _scene(10.0)
++					k = _put(S, 0, 1.0, 0.0, worth)
++					S.fighters[0].vx = 3500.0
++				elif what == "ground":
++					S = _scene(3.0)
++					k = _put(S, 0, 1.0, 0.0, worth)
++					mx = 0.7
++					my = -0.7
++					S.fighters[0].vx = 1800.0   # (half of it is the pair's: down at 900 already, and across as fast)
++					S.fighters[0].vy = -1800.0
++				else:
++					var c := _atHouse(9.0, 3.4, what == "wall", worth)
++					if c.is_empty():
++						_ok(false, "a house on level ground for the %s row" % what)
++						continue
++					S = c.S
++					k = c.k
++					S.fighters[0].vx = 3500.0
++				var A = S.fighters[0]
++				var M = S.fighters[k]
++				_step(S, _in("A", mx, my, ["dash"]))
++				var before: float = 0.0   # the pair's speed the tick before the end
++				var after: float = -1.0   # the player's, two ticks after it
++				var n: int = 0
++				var trace: String = ""
++				for t in range(60):
++					if DirOpenHand.holding(A):
++						before = SimDetMath.hypot(A.vx, A.vy)
++					_step(S, _in("LB" if what == "guard" and t == 14 else "", mx, my, ["dash"]))
++					if not _endOf(S).is_empty():
++						n += 1
++						var O = SimRoster.opp(S, A)
++						trace += " [tick +%d: %d, %d a second, %s, rush %s, stun %d, target %s %.1f bh off]" % [n - 1, round(A.vx), round(A.vy), A.state, A.rush != null, A.stunTicks, "the one let go" if O == M else "another", DirBands.dist(A, O) / BH]
++						if n == 2:
++							after = SimDetMath.hypot(A.vx, A.vy)
++							break
++				var got: Array = _endOf(S)
++				var under: String = _under(S)
++				var settled: bool = _settles(S, M) and not _inside(S, A)
++				var said: String = "%s, %s, the pair at %d, the player at %d two ticks later, settled %s %s" % [got, "beaten" if worth <= 6.0 else "with toughness left", round(before), round(after), settled, under]
++				print("      after it:" + trace)
++				if blind == "past":
++					_ok(got.size() == 3 and got[1] == what and after < before * 0.5, "   ... and without the mend the dash's easing stops them: %s" % said)
++				elif blind == "":
++					_ok(got.size() == 3 and got[1] == what and settled and (what == "wall" or after >= before * 0.5), "%s: the enemy goes on%s: %s" % ["thrown in the air" if what == "time" else ("dropped with LB" if what == "guard" else "met a " + what), "" if what == "wall" else " and the player flies on", said])
++				else:
++					_ok(got.size() < 3 or got[1] != what, "   ... and without the mend nobody notices: %s" % said)
++	DirOpenHand.blind = ""
++	WorldBrunt.cfg()["reachBH"] = was
++
++
++## The held one's place is given to somebody else while the hand is closed, with nobody told.
++func _swap() -> void:
++	for blind in ["", "owner"]:
++		DirOpenHand.blind = blind
++		var S := _scene(8.0)
++		var k: int = _put(S, 0, 2.0, 0.0, 50.0)
++		_grab(S, 14)
++		SimHorde.park(S.fighters[k])
++		_put(S, 0, 6.0, 0.0, 50.0)
++		var N = S.fighters[k]
++		var y0: float = N.y
++		_step(S)
++		_step(S)
++		var good: bool = _clean(S) and not DirOffFeet.on(N) and absf(N.y - y0) < 1.0 and _endOf(S).size() == 3 and _endOf(S)[1] == "gone"
++		_ok(good == (blind == ""), "%s: %s, off its feet %s %s" % ["somebody new in the held one's place is left alone" if blind == "" else "   ... and without the mend they're dropped in its stead", _endOf(S), DirOffFeet.on(N), _under(S)])
++	DirOpenHand.blind = ""
++
++
++## An A that waits for a blow on its way, and the blow never comes.
++func _wait() -> void:
++	var most: int = int(DirOpenHand.cfg().get("waitTicks", 60))
++	for blind in ["", "wait"]:
++		DirOpenHand.blind = blind
++		var S := _scene(8.0)
++		_put(S, 0, 2.0, 0.0, 50.0)
++		var A = S.fighters[0]
++		A.hd.at = S.tick + 100000
++		A.hd.t = S.tick + 100000
++		_step(S, _in("A"))
++		var began: bool = DirOpenHand._g(A, DirOpenHand.G_WAIT) != 0
++		var n: int = 1
++		while DirOpenHand._g(A, DirOpenHand.G_WAIT) != 0 and n < most + 30:
++			A.hd.at = S.tick + 100000
++			A.hd.t = S.tick + 100000
++			_step(S)
++			n += 1
++		_ok(began and (absi(n - most) <= 2) == (blind == ""), "%s after %d ticks (it began to wait: %s) %s" % ["a grab that waits for a blow gives up" if blind == "" else "   ... and without the mend it still waits", n, began, _under(S)])
++	DirOpenHand.blind = ""
++
++
++## The newest press wins: anything pressed after an A that waits takes its place at once, and a second A waits its own time.
++func _newest() -> void:
++	for blind in ["", "newest"]:
++		for what in ["guardPress", "dodge", "rsStart", "powerPress", "charge", "special", "A"]:
++			if blind != "" and what == "rsStart":
++				continue   # (the right stick clears it as a blow's press does, with or without this mend: only watched)
++			DirOpenHand.blind = blind
++			var S := _scene(8.0)
++			_put(S, 0, 2.0, 0.0, 50.0)
++			var A = S.fighters[0]
++			var most: int = int(DirOpenHand.cfg().get("waitTicks", 60))
++			A.hd.at = S.tick + 100000
++			A.hd.t = S.tick + 100000
++			_step(S, _in("A"))
++			var began: bool = DirOpenHand._g(A, DirOpenHand.G_WAIT) != 0
++			for _t in range(20):
++				A.hd.at = S.tick + 100000
++				A.hd.t = S.tick + 100000
++				_step(S)
++			var still: bool = DirOpenHand._g(A, DirOpenHand.G_WAIT) != 0
++			var i := _in("A") if what == "A" else _in()
++			if what == "special":
++				i.special = 1
++			elif what != "A":
++				i.set(what, true)
++			A.hd.at = S.tick + 100000
++			A.hd.t = S.tick + 100000
++			_step(S, i)
++			var n: int = 1   # ticks it still waits after that press
++			while DirOpenHand._g(A, DirOpenHand.G_WAIT) != 0 and n < most + 30:
++				A.hd.at = S.tick + 100000
++				A.hd.t = S.tick + 100000
++				_step(S)
++				n += 1
++			var good: bool = began and still and (absi(n - most) <= 2 if what == "A" else n <= 2)
++			_ok(good == (blind == ""), "%s%s after an A that waits: it waits %d more ticks (it waited before: %s, %s) %s" % ["" if blind == "" else "   ... and without the mend, ", what, n, began, still, _under(S)])
++	DirOpenHand.blind = ""
++
++
++## The dash still eases into everybody else: another enemy in front right after a throw stops them as it always did.
++func _others() -> void:
++	var S := _scene(10.0)
++	var k: int = _put(S, 0, 1.0, 0.0, 50.0)
++	var A = S.fighters[0]
++	A.vx = 3500.0
++	_step(S, _in("A", 1.0, 0.0, ["dash"]))
++	for _t in range(60):
++		if not _endOf(S).is_empty():
++			break
++		_step(S, _in("", 1.0, 0.0, ["dash"]))
++	var got: Array = _endOf(S)
++	var before: float = SimDetMath.hypot(A.vx, A.vy)
++	DirHorde._away(S, k, "check")
++	var e: int = _put(S, 1, 1.5, 0.0, 50.0)
++	S.horde.mark[0] = e
++	_step(S, _in("", 1.0, 0.0, ["dash"]))
++	var after: float = SimDetMath.hypot(A.vx, A.vy)
++	_ok(got.size() == 3 and got[1] == "time" and SimRoster.opp(S, A) == S.fighters[e] and before > 900.0 and after < before * 0.5, "another enemy 1.5 bh ahead right after a throw: the dash still eases into them, from %d to %d (%s) %s" % [round(before), round(after), got, _under(S)])
++
++
++## The flattest open ground on the planet, 17 bh of it, for a low release: its x, looked for once. NAN: none.
++var _flat: float = INF
++func _level(S: SimState) -> float:
++	if _flat != INF:
++		return _flat
++	var best: float = INF
++	_flat = NAN
++	for i in range(600):
++		var x: float = SimWrap.wrap(S.fighters[0].x + float(i) * 2.0 * BH)
++		var lo: float = INF
++		var hi: float = -INF
++		for j in range(-1, 17):
++			var tx: float = SimWrap.wrap(x + float(j) * BH)
++			var g: float = WorldTerrain.groundY(S, tx, 0.0)
++			if WorldTerrain.seaAt(S, tx) or SimJuggle._surface(S, tx, g + 40.0 * BH, 0.0) > g + 1.0:
++				hi = INF
++				break
++			lo = minf(lo, g)
++			hi = maxf(hi, g)
++		if hi - lo < best:
++			best = hi - lo
++			_flat = x
++	print("      the flattest open ground: %.2f bh from its lowest to its highest point over 17 bh" % (best / BH))
++	return _flat
++
++
++## Over water: pressed down on it the pair rides over it, and the hold ends as any does.
++func _water() -> void:
++	for worth in [6.0, 50.0]:
++		var S := _scene(1.0)
++		var A = S.fighters[0]
++		var x: float = NAN
++		for i in range(0, 1200):
++			var tx: float = SimWrap.wrap(A.x + float(i) * 2.0 * BH)
++			if WorldTerrain.seaAt(S, tx) and WorldTerrain.seaAt(S, SimWrap.wrap(tx + 20.0 * BH)) and WorldTerrain.seaAt(S, SimWrap.wrap(tx + 10.0 * BH)):
++				x = tx
++				break
++		if is_nan(x):
++			_ok(false, "20 body heights of water on this planet")
++			return
++		A.x = x
++		A.y = SimFighter.floorFor(S, A, x, 0.0) + 0.6 * BH
++		S.fighters[1].x = SimWrap.wrap(x + 60.0 * BH)
++		var M = S.fighters[_put(S, 0, 1.0, 0.0, worth)]
++		var low: float = INF
++		_step(S, _in("A", 0.6, -0.6))
++		for _t in range(40):
++			if DirOpenHand.holding(A):
++				low = minf(low, minf(A.y - SimFighter.floorFor(S, A, A.x, A.z), M.y - SimFighter.floorFor(S, M, M.x, M.z)))
++			_step(S, _in("", 0.6, -0.6))
++		var got: Array = _endOf(S)
++		var under: String = _under(S)
++		var settled: bool = _settles(S, M)
++		_ok(got.size() == 3 and low > -1.0 and settled, "over water, %s: %s, never more than a unit under its floor (%.1f), and nobody stays in it (%s) %s" % ["beaten" if worth <= 6.0 else "with toughness left", got, low, settled, under])
++
++
++## A hole's edge: the pair flies on level over it, and the one let go over it isn't left hanging.
++func _hole() -> void:
++	for worth in [6.0, 50.0]:
++		var S := _scene(0.3)
++		var A = S.fighters[0]
++		var x: float = SimWrap.wrap(A.x + 6.0 * BH)
++		var g0: float = WorldTerrain.groundY(S, x, 0.0)
++		WorldCrater.dig(S, x, 300.0, null, "impact", 0.0, 1.0)
++		var deep: float = (g0 - WorldTerrain.groundY(S, x, 0.0)) / BH
++		var M = S.fighters[_put(S, 0, 1.0, 0.0, worth)]
++		_step(S, _in("A", 1.0, 0.0))
++		var under_: int = 0
++		for _t in range(60):
++			_step(S, _in("", 1.0, 0.0))
++			if A.y < SimFighter.floorFor(S, A, A.x, A.z) - 1.0:
++				under_ += 1
++		var got: Array = _endOf(S)
++		var under: String = _under(S)
++		var settled: bool = _settles(S, M)
++		_ok(deep >= 0.5 and got.size() == 3 and under_ == 0 and settled, "over a hole %.1f bh deep, %s: %s, the player under the ground %d ticks, nobody left hanging (%s) %s" % [deep, "beaten" if worth <= 6.0 else "with toughness left", got, under_, settled, under])
++
++
++## Let go near the ground: a beaten enemy goes along it as the finish across does, with that finish's slide on; with it off, or one with toughness left, or up
++## high, it's the plain throw. The bar, set before any run: at least 3 bh along the ground, with its feet within 1 bh of it all the way.
++func _low() -> void:
++	var line: Dictionary = DirFinish.cfg().line
++	var had: bool = bool(line.slide.enabled)
++	var force: int = DirFinish.force
++	for row in [["beaten, low, the slide on", true, 0.3, 6.0, true], ["   ... the slide off: a plain throw", false, 0.3, 6.0, false], ["   ... with toughness left: a plain throw", true, 0.3, 50.0, false],
++			["   ... 5 bh up: a plain throw", true, 5.0, 6.0, false]]:
++		DirFinish.force = 1
++		line.slide.enabled = row[1]
++		var S := _scene(row[2])
++		var x: float = _level(S)
++		if is_nan(x):
++			_ok(false, "17 body heights of open ground on this planet")
++			break
++		S.fighters[0].x = x
++		S.fighters[0].y = SimFighter.floorFor(S, S.fighters[0], x, 0.0) + row[2] * BH
++		S.fighters[1].x = SimWrap.wrap(x - 40.0 * BH)
++		var M = S.fighters[_put(S, 0, 1.0, 0.0, row[3])]
++		_step(S, _in("A", 1.0, 0.0))
++		var x0: float = NAN
++		var most: float = 0.0
++		var far: float = 0.0
++		var i: int = 0
++		var up: float = INF   # the held one's height, and whether that's open ground, the tick before the release
++		var open: bool = false
++		while i < 200 and not M.out:
++			if DirOpenHand.held(M):
++				up = DirFinish.height(S, M) / BH
++				open = DirFinish.overGround(S, M)
++			_step(S, _in("", 1.0, -0.5 if i < 13 and row[2] < 1.0 else 0.0) if _endOf(S).is_empty() else _in())   # (carried down to the ground first, then level)
++			i += 1
++			if _endOf(S).is_empty() or M.out:
++				continue
++			if is_nan(x0):
++				x0 = M.x
++			most = maxf(most, (M.y - SimFighter.floorFor(S, M, M.x, M.z)) / BH)
++			far = maxf(far, absf(SimWrap.sdx(x0, M.x)) / BH)
++		var slid: bool = _said(S, "horde_finish", "grab") == 1
++		var meant: float = 0.0
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "horde_finish" and String(e.source) == "grab":
++				meant = e.amount
++		var under: String = _under(S)
++		var settled: bool = _settles(S, M)
++		_ok(slid == row[4] and settled and open and (up < 1.0) == (row[2] < 1.0) and _endOf(S).size() == 3 and (not row[4] or (far >= 3.0 and most <= 1.0)), "%s: %s, let go %.2f bh up, over open ground %s; along the ground %s, meant to go %.2f bh, went %.1f bh, at most %.1f bh up, nobody stuck (%s) %s" % [row[0], _endOf(S), up, open, slid, meant, far, most, settled, under])
++	line.slide.enabled = had
++	DirFinish.force = force
++	var from: Array = DirOpenHand.cfg().get("lowFrom", [0, 900, 1500, 2100])   # the length grows evenly: no step anywhere, and the finish's own four at the four speeds
++	var bh: Array = line.slide.sets[String(line.slide.set)].bh
++	var finest: float = 0.0
++	var steps: float = 0.0   # the same by whole rows, as it was
++	for sp in range(1, int(from[-1]) + 200):
++		finest = maxf(finest, DirOpenHand._far(float(sp)) - DirOpenHand._far(float(sp - 1)))
++		steps = maxf(steps, float(bh[DirOpenHand._row(float(sp))]) - float(bh[DirOpenHand._row(float(sp - 1))]))
++	_ok(finest < 0.05 and range(4).all(func(q): return is_equal_approx(DirOpenHand._far(float(from[q])), float(bh[q]))), "a low release's length grows evenly with its speed: at most %.3f bh for one unit a second more, and %s bh at %s" % [finest, bh, from])
++	_ok(steps >= 1.0, "   ... by whole rows it jumps by %.1f bh" % steps)
++
++
++## Whole runs, as Orb plays them: the big planet, nothing put by hand. The players tap A whenever somebody can be taken, and X otherwise.
++func _many() -> void:
++	var want: int = 200
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--catches="):
++			want = maxi(2, int(a.substr(10)))
++	var hold: int = int(DirOpenHand.cfg().holdTicks)
++	var picks: Dictionary = {"thrown in the air": [], "let go along the ground": [], "met a house, a wall or the ground": []}   # for a film's starts
++	for two in [false, true]:
++		var catches: int = 0
++		var ends: Dictionary = {}
++		var ended: int = 0
++		var orphans: int = 0   # an end after a catch that had ended already
++		var longest: int = 0
++		var open: int = 0      # still held as a run stopped
++		var ticks: int = 0
++		var runs: int = 0
++		var slides: int = 0
++		var under: String = ""
++		while catches < want / 2 and runs < 40:
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, 2700 + runs, {"p1": false, "p2": not two}, PLAYS.merged({"touch": 3, "walls": SimDepth.walls()}, true))
++			S.bodyHitOn = true
++			runs += 1
++			var rng := RandomNumberGenerator.new()
++			rng.seed = 900 + runs
++			var since: Array = [-1, -1]
++			var way: Array = [Vector2.RIGHT, Vector2.LEFT]
++			for _t in range(60 * 240):
++				if S.horde.over != 0 or catches >= want / 2:
++					break
++				var ins: Array = [null, null]
++				for q in range(2 if two else 1):
++					var P = S.fighters[q]
++					if S.tick % 45 == q:
++						way[q] = Vector2.from_angle(rng.randf() * TAU) if rng.randf() < 0.6 else Vector2.ZERO
++					var press: String = ""
++					if S.tick % 8 == q and not DirOpenHand.holding(P) and not P.out:
++						press = "A" if DirOpenHand._g(P, DirOpenHand.G_SPENT) == 0 and DirOpenHand.choose(S, P) >= 0 else "X"
++					ins[q] = _in(press, way[q].x, way[q].y, ["dash"] if rng.randf() < 0.3 else [])
++				S.out.fx.clear()
++				_step(S, ins[0], ins[1])
++				ticks += 1
++				under = _under(S)
++				for e in S.out.fx:
++					if e.type != "cue":
++						continue
++					if String(e.kind) == "horde_finish" and String(e.source) == "grab":
++						slides += 1
++					if String(e.kind) != "horde_grab" or String(e.text) == "reach":
++						continue
++					var q: int = int(e.actor)
++					if String(e.text) == "catch":
++						if since[q] >= 0:
++							orphans += 1
++						catches += 1
++						since[q] = S.tick
++					elif String(e.cause) != "reach":
++						if since[q] < 0:
++							if not (String(e.text) == "lost" and String(e.cause) in ["holder", "run"]):   # (a reach that was cut says so too)
++								orphans += 1
++							continue
++						ended += 1
++						longest = maxi(longest, S.tick - since[q])
++						var key: String = String(e.text) + " " + String(e.cause)
++						ends[key] = int(ends.get(key, 0)) + 1
++						var P = S.fighters[q]
++						var kind: String = "met a house, a wall or the ground" if String(e.cause) in ["house", "wall", "ground"] else ("thrown in the air" if String(e.cause) == "time" else "")
++						if kind == "thrown in the air" and S.out.fx.any(func(g): return g.type == "cue" and String(g.kind) == "horde_finish" and String(g.source) == "grab" and int(g.attacker) == q):
++							kind = "let go along the ground"
++						if kind != "":
++							picks[kind].append([SimDetMath.hypot(P.vx, P.vy), (P.y - SimFighter.floorFor(S, P, P.x, P.z)) / BH, 2700 + runs - 1, int(since[q]), S.tick, "two" if two else "one", q + 1, String(e.cause)])
++						since[q] = -1
++			for q in range(2):
++				if since[q] >= 0:
++					open += 1
++		_ok(catches >= want / 2 and ended + open == catches and orphans == 0 and open <= runs * 2 and longest <= hold + 1, "%s: %d catches in %d run(s), %d ticks; %d ended %s, %d still held as a run stopped, %d ends without a catch, the longest %d ticks (at most %d); %d went along the ground %s" % [
++			"two players" if two else "one player", catches, runs, ticks, ended, ends, open, orphans, longest, hold + 1, slides, under])
++	for kind in picks:   # the middle one by the pair's speed, so a film shows what usually happens
++		var l: Array = picks[kind]
++		if l.is_empty():
++			print("      a film's start, %s: none in these runs" % kind)
++			continue
++		l.sort_custom(func(a, b): return a[0] < b[0])
++		var m: Array = l[l.size() / 2]
++		print("      a film's start, %s (the middle of %d by speed, %d to %d): %d units a second, %.1f bh up, match %d, caught at tick %d, let go at %d, %s player(s), player %d, %s" % [kind, l.size(), round(l[0][0]), round(l[-1][0]), round(m[0]), m[1], m[2], m[3], m[4], m[5], m[6], m[7]])
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index c3e26d4..bff4c35 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -621,6 +621,8 @@
+         "reachBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 16 },
+         "tellTicks": { "type": "integer", "minimum": 1, "maximum": 60 },
+         "holdTicks": { "type": "integer", "minimum": 1, "maximum": 90 },
++        "waitTicks": { "type": "integer", "minimum": 1, "maximum": 300 },
++        "lowFrom": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0, "maximum": 6000 } },
+         "missTicks": { "type": "integer", "minimum": 0, "maximum": 120 },
+         "gap": { "type": "number", "exclusiveMinimum": 0, "maximum": 150 },
+         "startSpeed": { "type": "number", "exclusiveMinimum": 0, "maximum": 3500 },
