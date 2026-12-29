@@ -1,0 +1,477 @@
+World, 28 December (EP): the giants as a rise of 4,000 over the natural summit, picked from the ground alone (no list). Same content as giants-rule-7 then -8 without the wish: use this INSTEAD of both. After giants-rule-6, on perf/bake-next. NOT PARSED, NOT RUN.
+
+diff --git a/data/biomes/giants.json b/data/biomes/giants.json
+index 5abba38..fe42dc2 100644
+--- a/data/biomes/giants.json
++++ b/data/biomes/giants.json
+@@ -1,12 +1,9 @@
+ {
+   "schema": "biomes.giants/1",
+-  "_about": "The giants' rule (sim/world/ranges.gd): each planet's one giant peak stands `over` times as high as the highest ground there would be without it, read out to `outer` times ranges.json's giantW; its own height is added inside `inner`, never over `top`. Its height is a share of giantH, `least` wanted of a peak that is picked, `most` at most. Off, nothing here is read and no planet changes; ranges.json's ranges must be on for it to act. `over` is planet 3's giant as Orb saw it, to be set to the figure sim/world/tools/giants_sheet.gd measures (1.3 is a stand-in).",
++  "_about": "The giants' rule (sim/world/ranges.gd): each new planet's one giant is a mountain of its own, its summit `rise` units over the natural summit at its place (the strongest peak of the pairs of closing plates), `wide` + `per` * `rise` in radius. Read from the ground alone, for any seed. Off, nothing here is read and no planet changes. `rise` is Orb's picture read back, the EP's choice from three.",
+   "enabled": false,
+   "count": 1,
+-  "over": 1.3,
+-  "inner": 1.1,
+-  "outer": 2.2,
+-  "top": 20000,
+-  "least": 0.5,
+-  "most": 1.6
++  "rise": 4000,
++  "wide": 2000,
++  "per": 1.2
+ }
+diff --git a/sim/world/land.gd b/sim/world/land.gd
+index 1f0d3f3..2c672a9 100644
+--- a/sim/world/land.gd
++++ b/sim/world/land.gd
+@@ -75,6 +75,8 @@ class Plates extends RefCounted:
+ 	var pairs := PackedFloat64Array()
+ 	var waves := PackedFloat64Array()   # WorldRanges.belt's seeded draws, a row a stream a pair (WorldRanges._waveTable)
+ 	var giants := PackedFloat64Array()
++	var domes := PackedFloat64Array()   # under the giants' rule: a mountain of its own at each giant (WorldRanges)
++	var told: Dictionary = {}   # and what the rule chose, for tools
+ 	var dots := PackedFloat64Array()
+ 	var list := PackedInt32Array()
+ 	var lx: float = 0.0
+diff --git a/sim/world/ranges.gd b/sim/world/ranges.gd
+index 2f7c101..86bb9d2 100644
+--- a/sim/world/ranges.gd
++++ b/sim/world/ranges.gd
+@@ -12,10 +12,12 @@ const FLANK := 1.0771   # where flank() reaches 0
+ const EASE := 0.5   # how gently ranges that cross come to share the ground
+ const PAIR := 13   # a pair's numbers in Plates.pairs: the centres' difference (3); the range's half-width there; the direction along the edge, not of length 1 (3); its length; 1 if the first plate has the foothills; how far from the edge the pair is read; the middle of the edge (3)
+ const BIG := 4   # a giant's numbers in Plates.giants: its pair; where it stands along the edge; how far off it; its height as a share of giantH (1 without the rule)
+-const RULE_PATH := "res://data/biomes/giants.json"   # the giants' rule: each planet's giant stands `over` times as high as the ground round it
++const RULE_PATH := "res://data/biomes/giants.json"   # the giants' rule: each planet's giant stands `rise` units over the natural summit at its place
+ const RULE_SCHEMA := "biomes.giants/1"
+-const RULE_KEYS := ["count", "over", "inner", "outer", "top", "least", "most"]
+-const RULE_STEPS := 14   # the ground is read on a square grid this many steps each way
++const RULE_KEYS := ["count", "rise", "wide", "per"]
++const RULE_STEPS := 20   # the ground is read on a square grid this many steps each way
++const RULE_FOOT := 3000.0   # units round a peak: the natural summit a giant rises over
++const DOME := 5   # a giant's mountain in Plates.domes: its centre (3), its height there, its radius in units
+ const WAVE := 2.9   # segments between the turns of the noise that spaces the peaks unevenly
+ const SWELL := 5.5   # segments between the turns of a range's high and low parts
+ const BREAK := 3.3   # and of its breaks
+@@ -170,20 +172,20 @@ static func _loadRule() -> void:
+ 			_errors.append("giants.json: %s is missing" % k)
+ 			return
+ 		r[k] = float(j[k])
+-	if r.count < 1.0 or r.over < 1.0 or r.inner <= 0.0 or r.outer <= r.inner or r.top <= 0.0 or r.least < 0.0 or r.most < r.least:
+-		_errors.append("giants.json: count and over are at least 1, outer over inner over 0, top over 0, most at least least")
++	if r.count < 1.0 or r.rise <= 0.0 or r.wide <= 0.0 or r.per < 0.0 or r.per < 0.0:
++		_errors.append("giants.json: count at least 1, rise and wide over 0, per not under 0")
+ 		return
+ 	_rule = r
+ 	rule = r.duplicate() if j.enabled else {}
+ 
+ 
+-## For tools and checks: the giants' rule for this process (the file is not touched), `over` other than the file's if given.
+-static func setGiantRule(yes: bool, over: float = -1.0) -> void:
++## For tools and checks: the giants' rule for this process (the file is not touched), `rise` other than the file's if given.
++static func setGiantRule(yes: bool, rise: float = -1.0) -> void:
+ 	if not _loaded:
+ 		_load()
+ 	rule = _rule.duplicate() if yes else {}
+-	if yes and over > 0.0 and not rule.is_empty():
+-		rule.over = over
++	if yes and rise > 0.0 and not rule.is_empty():
++		rule.rise = rise
+ 	WorldPlanet.forget()
+ 
+ 
+@@ -343,45 +345,53 @@ static func _giants(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates) ->
+ 	return out
+ 
+ 
+-## Under the rule: the strongest peak that can stand `over` times as high as the ground round it at a share of giantH of at least `least` (none can: the one that comes nearest), and so for each of
+-## `count` giants. Its share is the one that brings its summit to that height and no higher.
++## Under the rule, `count` giants among the pairs' strongest peaks: a mountain of its own at the chosen peak, round, `wide` + `per` * `rise` units in radius, its summit `rise` over the natural summit there.
++## Which peak: the strongest, from the ground alone (no list of planets or of starts: any seed). Its chain term is 0.
+ static func _ruled(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, found: Array, want: int) -> PackedFloat64Array:
+ 	var out := PackedFloat64Array()
++	var domes := PackedFloat64Array()
++	var order: Array = range(found.size())
++	order.sort_custom(func(a, b): return found[a][0] > found[b][0] or (found[a][0] == found[b][0] and a < b))
++	var natural := PackedFloat64Array()
++	natural.resize(found.size())
++	var highest: float = -1.0e9
++	for m in order:
++		var top: float = -1.0e9
++		var near: PackedFloat64Array = _around(P, found[m][4], found[m][5], found[m][6], RULE_FOOT, 12)
++		for i in range(0, near.size(), 3):
++			top = maxf(top, _standing(q, P, near[i], near[i + 1], near[i + 2]))
++		natural[m] = top
++		highest = maxf(highest, top)
++	var rho: float = rule.wide + rule.per * rule.rise
+ 	for g in range(mini(want, found.size())):
+ 		var pick: int = -1
+-		var share: float = -1.0
+-		var left: Array = []
+-		for m in range(found.size()):
++		for m in order:
+ 			if found[m][0] > 0.0:
+-				left.append(m)
+-		left.sort_custom(func(a, b): return found[a][0] > found[b][0] or (found[a][0] == found[b][0] and a < b))
+-		for m in left:
+-			var f: Array = found[m]
+-			var k: float = float(giantRead(q, P, pl, PackedFloat64Array([float(f[1]), f[2], f[3], 1.0]), f[4], f[5], f[6]).share)
+-			if k > share:
+-				share = k
+ 				pick = m
+-			if k >= rule.least:
+ 				break
+ 		if pick < 0:
+ 			break
+-		out.append_array(PackedFloat64Array([float(found[pick][1]), found[pick][2], found[pick][3], minf(share, rule.most)]))
++		var f: Array = found[pick]
++		var target: float = natural[pick] + rule.rise
++		var add: float = INF
++		var one := PackedFloat64Array([f[4], f[5], f[6], 1.0, rho])
++		var under: PackedFloat64Array = _around(P, f[4], f[5], f[6], rho, RULE_STEPS)
++		for i in range(0, under.size(), 3):
++			var share: float = _dome(q, P, one, 0, under[i], under[i + 1], under[i + 2])
++			if share > 0.05:
++				add = minf(add, (target - _standing(q, P, under[i], under[i + 1], under[i + 2])) / share)
++		add = 0.0 if add == INF else maxf(add, 0.0)
++		domes.append_array(PackedFloat64Array([f[4], f[5], f[6], add, rho]))
++		out.append_array(PackedFloat64Array([float(f[1]), f[2], f[3], 0.0]))
++		pl.told = {"natural": natural[pick], "highest": highest, "add": add, "places": order.size()}
+ 		found[pick][0] = 0.0
++	pl.domes = domes   # (only now: the natural ground above is read without them)
+ 	return out
+ 
+ 
+-## The ground at a place as the giants are judged by it: the continent's height and the ranges on it.
+-static func _standing(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z: float) -> float:
+-	var c: Dictionary = P.c
+-	var h0: float = ((WorldPlanet._fbm(P.nm, P.R, x, y, z, c.contScale, int(c.contOct), P.seed) - 0.5) * 2.0 + c.seaShift) * c.hMul
+-	return h0 + belt(P, x, y, z) * (WorldLand.K_R_SEA + (1.0 - WorldLand.K_R_SEA) * WorldPlanet._ss((h0 + 600.0) / 900.0))
+-
+-
+-## One giant (its pair, place along and off, at share 1 of giantH) read against its surroundings, around the peak at x, y, z: `ring`, the highest ground without it anywhere out to `outer`
+-## times giantW; `summit`, the highest with it inside `inner`; and, under the rule, `share`: the share of giantH at which the summit is `over` times the ring (top at most). Also for tools.
+-static func giantRead(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, one: PackedFloat64Array, x: float, y: float, z: float) -> Dictionary:
+-	var held: PackedFloat64Array = pl.giants
+-	var numbers: Dictionary = rule if not rule.is_empty() else _rule
++## Points on a square grid round a place, `radius` units out, `steps` each way. Three numbers a point.
++static func _around(P: WorldPlanet.Planet, x: float, y: float, z: float, radius: float, steps: int) -> PackedFloat64Array:
++	var out := PackedFloat64Array()
+ 	var ux: float = z
+ 	var uz: float = -x
+ 	var ul: float = sqrt(ux * ux + uz * uz)
+@@ -394,42 +404,46 @@ static func giantRead(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, o
+ 	var vx: float = y * uz
+ 	var vy: float = z * ux - x * uz
+ 	var vz: float = -y * ux
+-	var near: float = q.giantW * numbers.inner
+-	var far: float = q.giantW * numbers.outer
+-	var step: float = far / float(RULE_STEPS)
+-	var ring: float = 0.0
+-	var inside := PackedFloat64Array()   # x, y, z, the ground without the giant
+-	pl.giants = PackedFloat64Array()
+-	for i in range(-RULE_STEPS, RULE_STEPS + 1):
+-		for j in range(-RULE_STEPS, RULE_STEPS + 1):
+-			var u: float = i * step
+-			var v: float = j * step
+-			var d: float = sqrt(u * u + v * v)
+-			if d > far:
++	var step: float = radius / P.R / float(steps)
++	for i in range(-steps, steps + 1):
++		for j in range(-steps, steps + 1):
++			if i * i + j * j > steps * steps:
+ 				continue
+-			var px: float = x + ux * u + vx * v
+-			var py: float = y + vy * v
+-			var pz: float = z + uz * u + vz * v
++			var px: float = x + (ux * i + vx * j) * step
++			var py: float = y + vy * j * step
++			var pz: float = z + (uz * i + vz * j) * step
+ 			var l: float = sqrt(px * px + py * py + pz * pz)
+-			px /= l
+-			py /= l
+-			pz /= l
+-			var h: float = _standing(q, P, px, py, pz)
+-			ring = maxf(ring, h)
+-			if d < near:
+-				inside.append_array(PackedFloat64Array([px, py, pz, h]))
+-	var target: float = minf(numbers.over * ring, numbers.top)
+-	pl.giants = one
+-	var share: float = INF
+-	var summit: float = 0.0
+-	for i in range(0, inside.size(), 4):
+-		var with_: float = _standing(q, P, inside[i], inside[i + 1], inside[i + 2])
+-		summit = maxf(summit, with_)
+-		var add: float = with_ - inside[i + 3]
+-		if add > 1.0:
+-			share = minf(share, (target - inside[i + 3]) / add)
+-	pl.giants = held
+-	return {"share": 0.0 if share == INF else maxf(share, 0.0), "ring": ring, "summit": summit}
++			out.append(px / l)
++			out.append(py / l)
++			out.append(pz / l)
++	return out
++
++
++## What a giant's mountain adds at a place: a flank from its centre to its radius, its face broken a little by noise.
++static func _dome(q: Numbers, P: WorldPlanet.Planet, m: PackedFloat64Array, g: int, px: float, py: float, pz: float) -> float:
++	var dx: float = px - m[g]
++	var dy: float = py - m[g + 1]
++	var dz: float = pz - m[g + 2]
++	var d2: float = dx * dx + dy * dy + dz * dz
++	var r: float = m[g + 4] / P.R
++	if d2 >= r * r:
++		return 0.0
++	return m[g + 3] * _flank(FLANK * sqrt(d2) / r) * (1.0 + 0.2 * (WorldPlanet._fbm(P.nm, P.R, px, py, pz, 1400.0, 2, P.seed + q.sRough + 31) - 0.5))
++
++
++## The ground at a place as the giants are judged by it: the continent's height and the ranges on it.
++static func _standing(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z: float) -> float:
++	var c: Dictionary = P.c
++	var h0: float = ((WorldPlanet._fbm(P.nm, P.R, x, y, z, c.contScale, int(c.contOct), P.seed) - 0.5) * 2.0 + c.seaShift) * c.hMul
++	return h0 + belt(P, x, y, z) * (WorldLand.K_R_SEA + (1.0 - WorldLand.K_R_SEA) * WorldPlanet._ss((h0 + 600.0) / 900.0))
++
++
++## The planet's giants' mountains (centre, height, radius), made if no read has made them yet. Empty without the rule.
++static func domesOf(P: WorldPlanet.Planet) -> PackedFloat64Array:
++	if on == null or rule.is_empty():
++		return PackedFloat64Array()
++	belt(P, 0.0, 0.0, 1.0)
++	return P.plates.domes
+ 
+ 
+ ## The plates that can matter within BALL of a place: both of every pair that could pass belt()'s tests there. Every dot product moves by at most the distance the point moves, so a difference of two by at most twice that.
+@@ -472,6 +486,15 @@ static func _gather(pl: WorldLand.Plates, px: float, py: float, pz: float, reach
+ 
+ ## In place of WorldLand._terms while the switch is on: how far the ranges raise the ground here, units. Leaves the ranges' strength and the rifts' in WorldLand._rA and _rB.
+ static func belt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> float:
++	var lift: float = _chains(P, px, py, pz)
++	var pl: WorldLand.Plates = P.plates if P.plates != null else WorldLand.platesOf(P)
++	for g in range(0, pl.domes.size(), DOME):
++		lift += _dome(on, P, pl.domes, g, px, py, pz)
++	return lift
++
++
++## The ranges' chains (and, without the rule, their giants).
++static func _chains(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> float:
+ 	var q: Numbers = on
+ 	var pl: WorldLand.Plates = P.plates if P.plates != null else WorldLand.platesOf(P)
+ 	var n: int = pl.n
+diff --git a/sim/world/tools/giants_sheet.gd b/sim/world/tools/giants_sheet.gd
+index 4efa0ca..20e73b9 100644
+--- a/sim/world/tools/giants_sheet.gd
++++ b/sim/world/tools/giants_sheet.gd
+@@ -1,7 +1,7 @@
+ extends SceneTree
+ ## The giants' sheet and figures (data/biomes/giants.json): each planet made with no giant and with the rule's, printed as height grids and profiles that giants_sheet.mjs draws. Headless.
+-##   godot --headless --path . --script res://sim/world/tools/giants_sheet.gd -- --size=big --seeds=1,2,3 [--over=1.3]
+-## Run node tools/orb-state.mjs . first, so the planets are the new ones. Without --over the multiple is measured from planet 3's flat giant (the one Orb saw).
++##   godot --headless --path . --script res://sim/world/tools/giants_sheet.gd -- --size=big --seeds=1,2,3 [--rise=4000]
++## Run node tools/orb-state.mjs . first, so the planets are the new ones. --rise other than giants.json's.
+ 
+ const FOOT := 0.35   # radians round a summit that the figures are read in
+ const MW := 160
+@@ -23,10 +23,10 @@ func _arg(name: String, fallback: String) -> String:
+ 	return fallback
+ 
+ 
+-func _make(seed: int, giants: bool, over: float) -> WorldPlanet.Planet:
++func _make(seed: int, giants: bool, rise: float) -> WorldPlanet.Planet:
+ 	WorldDeep.setOn(true)
+ 	WorldRanges.setOn(true, 0)
+-	WorldRanges.setGiantRule(giants, over)
++	WorldRanges.setGiantRule(giants, rise)
+ 	return WorldPlanet.make(seed)
+ 
+ 
+@@ -154,24 +154,9 @@ func _init() -> void:
+ 	SimConst.setPlanet(WorldPlanetSize.colsOf({"planetGen": 3, "planetSize": size}))
+ 	WorldRanges.isOn()
+ 	ok(WorldRanges.dataErrors().is_empty(), "ranges.json and giants.json load: %s" % str(WorldRanges.dataErrors()))
+-	WorldDeep.setOn(true)
+-	WorldRanges.setOn(true, 1)
+-	WorldRanges.setGiantRule(false)
+-	var P3: WorldPlanet.Planet = WorldPlanet.make(3)
+-	var g3: Array = []
+-	_h(P3, Vector3.FORWARD)
+-	g3 = _giant(P3)
+-	var measured: float = 0.0
+-	if not g3.is_empty():
+-		var c = g3[0]
+-		var one: PackedFloat64Array = g3[1]
+-		var read: Dictionary = WorldRanges.giantRead(WorldRanges.on, P3, P3.plates, one, c[0], c[1], c[2])
+-		measured = read.summit / maxf(read.ring, 1.0)
+-		print("OVER planet 3's flat giant stands %.3f times its surroundings (summit %.0f, ring %.0f)" % [measured, read.summit, read.ring])
+-	ok(measured > 1.0, "planet 3's flat giant stands out, so there is a figure to copy")
+-	var over: float = float(_arg("over", "%.3f" % measured))
++	var over: float = float(_arg("rise", "-1"))   # (the rise asked for; -1: the file's)
+ 	var seeds: PackedStringArray = _arg("seeds", "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18").split(",", false)
+-	var shares: Array = []
++	var chosen: int = 0
+ 	for s in seeds:
+ 		var seed: int = int(s)
+ 		var off: WorldPlanet.Planet = _make(seed, false, over)
+@@ -187,7 +172,8 @@ func _init() -> void:
+ 			continue
+ 		var c := Vector3(g[0][0], g[0][1], g[0][2]).normalized()
+ 		var one: PackedFloat64Array = g[1]
+-		var read: Dictionary = WorldRanges.giantRead(WorldRanges.on, on, on.plates, one, g[0][0], g[0][1], g[0][2])
++		var told: Dictionary = on.plates.told
++		var rise: float = float(WorldRanges.rule.rise)
+ 		var top: Array = _summit(on, c)
+ 		var at: Vector3 = top[0]
+ 		_map(on, seed, "on")
+@@ -204,17 +190,32 @@ func _init() -> void:
+ 			if gOff.h[i] < 0.0 and gOn.h[i] >= 0.0:
+ 				sea += 1
+ 		var raised: int = _raised(offAgain, on, at)   # (each planet keeps the giants it was made with)
+-		shares.append(one[3])
+-		if one[3] >= float(WorldRanges._rule.most) - 1.0e-6:
+-			print("CAP planet %d: its giant is stopped at %.2f of giantH and stands %.3f times its surroundings, not %.3f: a little lower than the others, no wider" % [seed, one[3], read.summit / maxf(read.ring, 1.0), over])
+-		if seed == 3 and _arg("over", "") == "":
+-			ok(absf(one[3] - 1.0) < 0.02, "planet 3 under the rule keeps the giant Orb saw: share %.3f of giantH" % one[3])
++		chosen += 1
++		print("PLACE planet %d: natural summit %.0f, the highest of %d places %.0f" % [seed, told.natural, told.places, told.highest])
+ 		print("GS G %d %s" % [seed, JSON.stringify({"lat": snappedf(rad_to_deg(asin(clampf(at.y, -1.0, 1.0))), 0.1), "lon": snappedf(rad_to_deg(atan2(at.x, at.z)), 0.1),
+-				"share": snappedf(one[3], 0.001), "ring": roundi(read.ring), "ruleSummit": roundi(read.summit), "over": snappedf(read.summit / maxf(read.ring, 1.0), 0.001),
++				"natural": roundi(told.natural), "highest": roundi(told.highest), "rise": roundi(rise),
+ 				"summit": roundi(top[1]), "summitOff": roundi(_summit(offAgain, c)[1]), "steep": gOn.steep, "steepOff": gOff.steep, "over45": gOn.over45, "over45Off": gOff.over45,
+ 				"places": pOn.within, "nearest": pOn.nearest, "placesRaised": raised, "seaFilled": snappedf(100.0 * sea / 3721.0, 0.1), "circleOver": lineOn, "circleOverOff": lineOff})])
++		print("RISE planet %d: built summit %.0f, natural %.0f, asked %.0f over it" % [seed, top[1], told.natural, rise])
+ 		ok(top[1] < SimConst.CEILING, "planet %d's summit %.0f is under the flight ceiling %.0f" % [seed, top[1], SimConst.CEILING])
+-	ok(shares.size() == seeds.size(), "every planet asked has its giant (%d of %d)" % [shares.size(), seeds.size()])
+-	ok(shares.size() < 2 or shares.min() != shares.max(), "the rule gives the planets different shares of giantH (%s to %s): it is measuring, not one height" % [str(shares.min()), str(shares.max())])
+-	print("GIANTS SHEET: size %s, over %.3f: %s" % [size, over, "1 check(s) failed" if bad else "done"])
++	if seeds.has("3"):   # why big planet 3 is other ground than research's: the same planet with World's own range numbers at the values that leave the JavaScript's ground
++		var mine: Dictionary = {}
++		var plain: Dictionary = {"cross": 0.0, "uneven": 0.0, "swellLo": 1.0, "swellHi": 1.0, "breaks": 0.0, "spur": 0.0, "topFrom": 0.0, "topCap": 0.0}
++		var with_: WorldPlanet.Planet = _make(3, false, over)
++		_h(with_, Vector3.FORWARD)
++		var at: Vector3 = Vector3(cos(deg_to_rad(-1.0)) * sin(deg_to_rad(-34.1)), sin(deg_to_rad(-1.0)), cos(deg_to_rad(-1.0)) * cos(deg_to_rad(-34.1)))
++		var a: float = _summit(with_, at)[1]
++		for k in plain:
++			mine[k] = WorldRanges._n.get(k)
++			WorldRanges._n.set(k, plain[k])
++		WorldPlanet.forget()
++		var bare: WorldPlanet.Planet = WorldPlanet.make(3)
++		_h(bare, Vector3.FORWARD)
++		var b: float = _summit(bare, at)[1]
++		for k in mine:
++			WorldRanges._n.set(k, mine[k])
++		WorldPlanet.forget()
++		print("OWN planet 3 at %s: highest ground within %.2f rad of the first giant's place: %.0f as the game has it, %.0f with World's own range numbers out (research's rule)" % [size, FOOT, a, b])
++	ok(chosen == seeds.size(), "every planet asked has its giant (%d of %d)" % [chosen, seeds.size()])
++	print("GIANTS SHEET: size %s, rise %s: %s" % [size, _arg("rise", "the file's"), "1 check(s) failed" if bad else "done"])
+ 	quit(1 if bad else 0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index f2dfa24..691d28f 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -321851,35 +321851,35 @@
+       }
+     },
+     {
+-      "id": "giants-over-under-one",
++      "id": "giants-rise-too-small",
+       "schema": "biomes-giants.schema.json",
+       "mutate": [
+         {
+           "file": "data/biomes/giants.json",
+           "set": {
+-            "/over": 0.5
++            "/rise": 1
+           }
+         }
+       ],
+       "expect": {
+         "rule": "minimum",
+-        "pointer": "/over"
++        "pointer": "/rise"
+       }
+     },
+     {
+-      "id": "giants-top-over-the-ceiling",
++      "id": "giants-rise-too-tall",
+       "schema": "biomes-giants.schema.json",
+       "mutate": [
+         {
+           "file": "data/biomes/giants.json",
+           "set": {
+-            "/top": 30000
++            "/rise": 30000
+           }
+         }
+       ],
+       "expect": {
+         "rule": "maximum",
+-        "pointer": "/top"
++        "pointer": "/rise"
+       }
+     },
+     {
+diff --git a/tools/schemas/biomes-giants.schema.json b/tools/schemas/biomes-giants.schema.json
+index e954204..6218b5a 100644
+--- a/tools/schemas/biomes-giants.schema.json
++++ b/tools/schemas/biomes-giants.schema.json
+@@ -9,12 +9,9 @@
+     "_about",
+     "enabled",
+     "count",
+-    "over",
+-    "inner",
+-    "outer",
+-    "top",
+-    "least",
+-    "most"
++    "rise",
++    "wide",
++    "per"
+   ],
+   "additionalProperties": false,
+   "patternProperties": {
+@@ -34,36 +31,20 @@
+       "maximum": 4,
+       "description": "Giants a planet."
+     },
+-    "over": {
++    "rise": {
+       "type": "number",
+-      "description": "The summit, as a multiple of the highest ground round it.",
+-      "minimum": 1,
+-      "maximum": 3
++      "description": "Units the summit stands over the natural summit at its place.",
++      "minimum": 100,
++      "maximum": 12000
+     },
+-    "inner": {
++    "wide": {
+       "type": "number",
+-      "description": "Where the surroundings begin, in ranges.json giantW.",
++      "description": "Radius in units at no rise.",
+       "exclusiveMinimum": 0
+     },
+-    "outer": {
+-      "type": "number",
+-      "description": "Where they end, in ranges.json giantW; above inner.",
+-      "exclusiveMinimum": 0
+-    },
+-    "top": {
+-      "type": "number",
+-      "description": "No summit is brought higher than this.",
+-      "exclusiveMinimum": 0,
+-      "maximum": 23000
+-    },
+-    "least": {
+-      "type": "number",
+-      "description": "A peak is picked if its share of giantH comes to this.",
+-      "minimum": 0
+-    },
+-    "most": {
++    "per": {
+       "type": "number",
+-      "description": "The largest share of giantH; at least `least`.",
++      "description": "Radius added for each unit of rise.",
+       "minimum": 0
+     }
+   }

@@ -1,0 +1,15 @@
+World, 28 December (EP): a planet the cap stops says so by name in the sheet's log. After giants-rule-3. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/giants_sheet.gd b/sim/world/tools/giants_sheet.gd
+index 040ab25..4efa0ca 100644
+--- a/sim/world/tools/giants_sheet.gd
++++ b/sim/world/tools/giants_sheet.gd
+@@ -205,6 +205,8 @@ func _init() -> void:
+ 				sea += 1
+ 		var raised: int = _raised(offAgain, on, at)   # (each planet keeps the giants it was made with)
+ 		shares.append(one[3])
++		if one[3] >= float(WorldRanges._rule.most) - 1.0e-6:
++			print("CAP planet %d: its giant is stopped at %.2f of giantH and stands %.3f times its surroundings, not %.3f: a little lower than the others, no wider" % [seed, one[3], read.summit / maxf(read.ring, 1.0), over])
+ 		if seed == 3 and _arg("over", "") == "":
+ 			ok(absf(one[3] - 1.0) < 0.02, "planet 3 under the rule keeps the giant Orb saw: share %.3f of giantH" % one[3])
+ 		print("GS G %d %s" % [seed, JSON.stringify({"lat": snappedf(rad_to_deg(asin(clampf(at.y, -1.0, 1.0))), 0.1), "lon": snappedf(rad_to_deg(atan2(at.x, at.z)), 0.1),
