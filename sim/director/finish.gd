@@ -557,6 +557,9 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
 	if bool(p.slide):
 		var sl: Dictionary = cfg().line.slide
 		e.amount = far if far > 0.0 else float(sl.sets[String(sl.set)].bh[r])   # ... and how far it's meant to slide, in body heights, for the room Camera makes from the blow on
+	if by == DirPileChase.AGAIN:
+		return   # flown after and hit once more: it was paid, and the targets moved on, at its last hit
+	DirPileChase.sent(S, A, M, DirPileChase.LAST, n <= 0)
 	DirHorde.paid(A, M, true)
 	if DirHorde.targetOn():
 		DirHorde._fallen(S, k, A)
@@ -630,6 +633,7 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 static func _leave(S: SimState, A, M, p: Dictionary, at: int, what: String = "finish ") -> void:
 	SimFx.launchPlan(S, A, M, what + NAMES[int(p.way)] + (" low" if p.low else ""), String(p.plan.name))   # the debug feed's line
 	DirLaunch.doLaunch(S, A, M, p.plan, forceFor(S, A, M, p.plan, float(p.v)), false, (at * 4 + S.fighters.find(A)) & 0x3fffffff)
+	DirPileChase.along(S, M, bool(p.low) or bool(p.slide))   # (chase)
 
 
 # ------------------------------------------------------------------------------------------------------- the feel: the quick B and the hold
@@ -718,6 +722,7 @@ static func letGo(S: SimState, M) -> void:
 		DirHorde._ts(M, F_TILT, 0)
 	_leave(S, A, M, _plan(S, A, M, (v >> 3) & 7, v & 1 == 1, ((v >> 10) & 16383) - 1, (v >> 1) & 3, at, -1.0 if v & 512 != 0 else 1.0, v >> 24, t, true, true), at)
 	DirHorde._ts(M, F_AT, S.tick + 1)   # its downTicks start as it goes
+	DirPileChase.left(S, M)
 
 
 ## Once a live tick for a seat (DirHorde.tick): it faces the body it holds, until the hold is over; then the body goes and the seat's presses act.
@@ -829,7 +834,7 @@ static func tick(S: SimState, k: int) -> void:
 	if held(f):
 		bodyTick(S, f)
 		return
-	var late: bool = S.tick - (DirHorde._tg(f, F_AT) - 1) >= int(cfg().get("downTicks", 210)) and not stuckForTests
+	var late: bool = S.tick - (DirPileChase.since(f, DirHorde._tg(f, F_AT)) - 1) >= int(cfg().get("downTicks", 210)) and not stuckForTests
 	if not late and (f.state == "launched" or f.rush != null):
 		return
 	if f.state == "launched":

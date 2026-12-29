@@ -419,7 +419,7 @@ static func _far(sp: float) -> float:
 	var n: int = mini(from.size(), bh.size())
 	for i in range(1, n):
 		if sp < float(from[i]):
-			return lerpf(float(bh[i - 1]), float(bh[i]), clampf((sp - float(from[i - 1])) / (float(from[i]) - float(from[i - 1])), 0.0, 1.0))
+			return SimMathx.jlerp(float(bh[i - 1]), float(bh[i]), clampf((sp - float(from[i - 1])) / (float(from[i]) - float(from[i - 1])), 0.0, 1.0))
 	return float(bh[n - 1])
 
 

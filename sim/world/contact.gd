@@ -160,7 +160,11 @@ static func dataHash() -> String:
 		_load()
 	var h := SimHash.Hasher.new()
 	h.text("biomes.contact")
-	FighterData._canon(h, _parsed)   # the parsed data without the "_" notes, like the other loaders: a changed note keeps old replays
+	var c: Dictionary = _parsed
+	if c.has("houseFallNoCrater") and not bool(c.houseFallNoCrater):   # off: left out, so a replay's header is as it was before the key
+		c = c.duplicate()
+		c.erase("houseFallNoCrater")
+	FighterData._canon(h, c)   # the parsed data without the "_" notes, like the other loaders: a changed note keeps old replays
 	if WorldFill.on():
 		h.text("biomes.water")
 		var w: Dictionary = WorldFill.parsed()
@@ -240,6 +244,26 @@ static func _load() -> void:
 
 
 static var _slideWas: float = -1.0   # tumble.endBelow as the data had it before setSlideOut turned it on; -1: not turned on by it
+static var _bedWas: int = -1   # water.bed.enabled as the data had it before setBed turned it on (0 or 1); -1: not turned on by it
+
+
+## The sea bed's drag (water.bed.enabled) on or off in this process as in a build whose file says so (net/tools/trial.gd's
+## bed_slide): the parsed data, and so the header's hash, and the switch the slide reads. Off gives the file's own value back.
+static func setBed(on: bool) -> void:
+	if not _loaded:
+		_load()
+	if not _errors.is_empty() or not _d.water.has("bed"):
+		return
+	var now: bool = bool(_d.water.bed.get("enabled", false))
+	var v: bool = on
+	if on:
+		if _bedWas < 0:
+			_bedWas = int(now)
+	else:
+		v = _bedWas == 1 if _bedWas >= 0 else now
+		_bedWas = -1
+	_d.water.bed.enabled = v
+	BED_ON = v
 
 
 ## The slide-out switch (tumble.endBelow) on at `under` u/s in this process, as in a build whose file says so, or back to what the data had (the network checks'
@@ -1737,14 +1761,16 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 		if bool(e.get("dig", true)):
 			var sh: PackedFloat64Array = WorldCraters.shapeAt(S, f.x)   # the material's bowl (craters.json, off: empty, today's bowl); read before the dig changes the ground
 			var buriable: bool = WorldWater.burialOK(S, f.x)   # rulings 2026-10-30 row 11: a burial needs water under half of wade.below at his column; deeper, no embed (this one's included) and he comes up by the surfacing. Read before the dig: the hole is not yet refilled, so the water there reads as if the ground had not moved
-			var rc = WorldCrater.dig(S, f.x, E, by, "impact", f.vx / f.launchT / maxf(sp, 0.000001), vert, f.launchSpecial, f.z, sh)
-			var bowl = rc if rc != null else (WorldCrater.refusalBowl(S) if buryRefused else null)
+			# a last hit through a roof ends inside the house, at its depth: a bowl would open on the line, away from him, so none opens (and none buries him; contact.json houseFallNoCrater)
+			var inHouse: bool = first and bool(_d.get("houseFallNoCrater", false)) and f.splashed.has(WorldBrunt.MARK_ROOF) and f.splashed.has(WorldBrunt.MARK_HOUSE)
+			var rc = null if inHouse else WorldCrater.dig(S, f.x, E, by, "impact", f.vx / f.launchT / maxf(sp, 0.000001), vert, f.launchSpecial, f.z, sh)
+			var bowl = rc if rc != null else (WorldCrater.refusalBowl(S) if buryRefused and not inHouse else null)
 			if bowl != null:
 				reached = bowl.r
 			var sit: float = bowl.depth if bowl != null else 0.0   # how deep the bowl he sits in is: a dug crater's depth, or on a dented spot the whole bowl (WorldCrater.sitDepth), so a hard blow the cap left little to dig still buries
 			if bowl != null and buryRefused:
 				sit = maxf(sit, WorldCrater.sitDepth)   # a dig refused because the spot is already as dented as this blow can dig (the shaft cap, GW1c) still buries him, against the bowl that is there (vision.md: a hard impact buries): its depth is the relief, nothing is dug
-			var broke: bool = WorldCraters.after(S, rc, sh, f.z) if sh.size() > 0 else false   # a floe broken through is water, not a bowl to sit in
+			var broke: bool = WorldCraters.after(S, rc, sh, f.z) if sh.size() > 0 and not inHouse else false   # a floe broken through is water, not a bowl to sit in
 			var swallow: float = float(_hk.get("embed", 0.0)) if String(_hk.get("kind", "")) == "MARSH SWALLOW" else 0.0
 			if rc != null and first and not broke and buriable and swallow > 0.0:
 				_swallow(S, f, rc, sh, swallow)   # biomes W6: the marsh always embeds, the body that much deeper

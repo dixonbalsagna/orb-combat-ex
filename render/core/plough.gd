@@ -128,6 +128,7 @@ static func shape() -> Shape:
 var closing: Array = []  # slides that ended off the ground's own end (a hop, a catch): [the Slide as it was, what World ended it with or null, the tick, the body while he may still come down within hopBH, else -1]; the ground eases from the one to the other
 var cuts: Array = []     # by body (SimHost: the fighters, then the other fights' bodies): the Slide the frames up to the next tick draw, or null
 const LATELY: int = 20   # ticks a slide's line is still a body's own after its last one: the end's pieces, and a frame that ran several ticks
+static var down_again: bool = false  # a body that comes down again after a hop opens the ground from there on (data downAgain; main.gd)
 static var cut_first: bool = false   # the match's own trench along a slide goes into the ground before every other groove that waits (data cutFirst; main.gd)
 var _lately: Dictionary = {}   # by body: [the tick, evt, x0, dir, z, from, to], units along the slide
 var _now: Array = []     # by body: where each is at this tick, null when it isn't sliding
@@ -263,8 +264,10 @@ func _read(S: SimState, f, was: Slide) -> Slide:
 	b.tumble = f.tumbleT >= 0
 	if b.tumble and not b.thrown:
 		return null   # (only a thin furrow is left there)
-	b.start = WorldContact._downAt(f) if b.thrown else 0.0
+	b.start = WorldContact._downAt(f) if b.thrown else (was.start if was != null and was.evt == b.evt else 0.0)
 	b.s = SimWrap.sdx(b.x0, f.x) * b.dir
+	if down_again and not b.thrown and was == null and b.s > 2.0 * absf(f.vx) * SimConst.DT + SimConst.COL:
+		b.start = b.s   # down again further on (a hop): what he flew over, and what he cut before, isn't his to open. From his first touch on, 281 units of ground opened at once, for one frame (29 December)
 	b.tier = WorldBrunt._sender(S, f).tier
 	b.force = f.slideE
 	b.v = f.slide

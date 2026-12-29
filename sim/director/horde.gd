@@ -144,6 +144,7 @@ static func tick(S: SimState, dt: float) -> void:
 	if S.horde.over != 0:
 		return
 	_marks(S)
+	DirPileChase.ends(S)   # (chase)
 	if roofOn():
 		_roofRead(S)
 	for k in range(S.fighters.size()):
@@ -168,11 +169,13 @@ static func tick(S: SimState, dt: float) -> void:
 			if DirFinish.on(S):
 				DirFinish.keepAim(f)   # section 2a: a kept strike's aim, as its stick is let go
 				DirFinish.seatTick(S, f)   # ... and its hold at a finish's blow
+				DirPileChase.seatTick(S, f)   # the stick since its last send, and the swing a chase owes (chase)
 			if chargeOn() and _tg(f, T_CH) != 0:
 				_chargeTick(S, f, dt)   # section 5: a held B or stick strike climbs the ladder, and goes at its release
 			if heldOn() and _tg(f, H_N) != 0:
 				_heldStep(S, f)   # section 2b: X still down after its blow landed: the flurry's next blow, or its end
 			if h.at != 0 and (h.t > 0 or f.rush != null) and (f.input.dodge or f.input.guardPress):
+				DirPileChase.off(S, f, "dodge" if f.input.dodge else "guard")   # (chase)
 				h.at = 0   # the player's own lunge, called off by a dodge or a guard press: at once, at no cost
 				h.buf = 0
 				h.t = 0
@@ -194,6 +197,8 @@ static func tick(S: SimState, dt: float) -> void:
 				h.ready = S.tick + int(_c().play.settleTicks)
 			if h.phase == 5 and DirOffFeet.tick(S, f):
 				continue   # knocked off its feet, and the landing broke it open
+		if h.kind == 0 and h.at != 0:
+			DirPileChase.stands(S, f)   # (chase) where the walls will have it, and inside its limit, before its next step is planned or its blow read
 		if h.kind == 0 and h.at != 0 and h.t <= 0 and f.rush != null:   # (below 0: the run's count, _noNearer)
 			_pace(S, f)   # the lunge in flight: paced by distance, never past its reach
 		if h.at != 0 and S.tick >= h.at:
@@ -924,6 +929,8 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 	be.attacker = float(s)   # the player whose blow broke it (UI's hint)
 	be.cause = cause   # what broke it (Camera's partner inset): "blow", "beam", "signature" (a beam at its top stage) or "shot". A cue's own fields only: not hashed
 	be.stage = maxi(0, lvl) if cause == "blow" else stage   # a blow's charge level (0 a tap, 1 to 3), a beam's stage
+	if w >= 3 and cause == "blow" and asked != DirFinish.SPIKE:
+		DirPileChase.sent(S, A, B, DirPileChase.BREAK, true)
 	if asked == DirFinish.SPIKE:
 		DirFinish.clear(A)
 		_ts(A, DirFinish.F_ASK, 0)
@@ -1025,6 +1032,9 @@ static func _jugTick(S: SimState, k: int) -> void:
 			S.out.fx[S.out.fx.size() - 1].attacker = float((sb & 7) - 1)
 			_jugDown(S, k, true)
 		return
+	if DirPileChase.waits(S, f):
+		_ts(f, T_JOK, 1)
+		return   # its sender is on the way to it (chase): it waits for that blow, in the air or where it lies
 	var cl: int = _tg(f, T_JC)
 	if cl != 0:
 		var P = S.fighters[cl - 1]
@@ -1126,15 +1136,24 @@ static func _pressJug(S: SimState, A, M, w: int) -> bool:
 			code = lc
 	if id == "":
 		id = jugPiece(S, A, M, PIECE_POOLS[code], chargeOn() and _tg(A, T_CL) >= 2)   # (a charged blow, section 5: Animation's charged slam piece)
+	_ts(A, T_PP, _pieceNo(A, code, id))
+	return slam
+
+
+## A press's piece as T_PP keeps it: the pool and the place in it, plus 1; 0 none.
+static func _pieceNo(A, code: int, id: String) -> int:
 	var list = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(A), {}).get(PIECE_POOLS[code])
-	var idx: int = -1
 	if list is Array:
 		for q in range((list as Array).size()):
 			if String(list[q].id) == id:
-				idx = q
-				break
-	_ts(A, T_PP, 1 + (code & 7) + 8 * idx + 1024 * (code >> 3) if idx >= 0 else 0)
-	return slam
+				return 1 + (code & 7) + 8 * q + 1024 * (code >> 3)
+	return 0
+
+
+## The strike of a chase's blow at a body already finished, drawn at its press from Combat's pool `code` (DirPileChase.takes).
+static func notePiece(S: SimState, A, M, code: int) -> void:
+	_ts(A, T_JB, S.fighters.find(M) + 1)
+	_ts(A, T_PP, _pieceNo(A, code, jugPiece(S, A, M, PIECE_POOLS[code])))
 
 
 ## A claimed slam's contact: it's slammed, in the air or where it lies (a lying body is spiked: the core drives it down and it lands at once).
@@ -1601,6 +1620,8 @@ static func _throwKept(S: SimState, A, w: int) -> void:
 static func _throw(S: SimState, A, w: int, pf: int = -1, pl: int = -1, dir: int = -1) -> void:
 	var k: int = -1
 	if targetOn():
+		if not DirStick.asking and DirPileChase.takes(S, A, w):
+			return   # after the one the seat's last hit sent (chase; docs/design/chase-in-pile-on.md)
 		var right: bool = DirStick.asking   # a right-stick strike is aimed by the right stick (the spec's ruling for Pile-On's first size)
 		var sx: float = A.heldMx
 		var sy: float = A.heldMy
@@ -1642,7 +1663,12 @@ static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1)
 	A.hd.t = S.tick   # in reach: the step in at once, following the body, timed to land on the weight's own tick (a circling body moves 560 units in a medium's 12)
 	var gap: int = -1   # a lunge's gap in whole body heights (horde_lunge, below); -1, a step in
 	var fl: int = 0
-	if d > _offset() * 1.5:
+	var ch: int = DirPileChase.breakTicks(S, A, M)   # after a body the seat's own break sent: the flight's own ticks (chase); 0, any other blow
+	if ch > 0:
+		lead = maxi(ch, wind)
+		A.hd.t = 0
+		gap = int(d / DirBands.BH)
+	elif d > _offset() * 1.5:
 		fl = clampi(int(ceil(d / (_lungeSpeed(S) * SimConst.DT))), int(_lungeCfg().minTicks), int(_lungeCfg().maxTicks))
 		wind = _lungeWind(w) if wind < 0 else wind
 		A.hd.t = S.tick + wind   # the lunge's wind-up, then the flight (_fly)
@@ -1653,10 +1679,12 @@ static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1)
 	var slam: bool = _pressJug(S, A, M, w)
 	var fin: String = DirFinish.pressWay(S, A) if slam else ""
 	DirFinish.pressBreak(S, A, M, w, _tg(A, T_CL) - 1 if chargeOn() else -1)   # section 2a: where a charged blow sends a body it breaks (finish.breakAim)
-	if fin != "" and w >= 3 and _tg(A, T_KDIR) == 0:
+	if fin != "" and w >= 3 and _tg(A, T_KDIR) == 0 and ch == 0:
 		DirFinish.quicken(S, A, _heldFor if _releasing else 0, fl)   # section 2a: a finishing B lands sooner
 	SimFx.cue(S, A, "horde_blow", "start", "slam" if slam and fin in ["", "spike", "downAway"] else String(M.keys))   # (section 2: Animation's piece is the one drawn at the press, and a "slam" is kept)
 	S.out.fx[S.out.fx.size() - 1].cause = fin   # section 2a: the finish's way (DirFinish.NAMES), "" for any other blow
+	if ch > 0:
+		DirPileChase.begin(S, A, M, DirPileChase.BREAK)
 	if gap >= 0:
 		SimFx.cue(S, A, "horde_lunge", str(gap), "")   # a lunge's close, said at the press as a Versus close is felt: Controls' pad surge (close_surge from haptics.hordeLunge.minBh). Not a "rush" event, which starts views and sounds a Pile-On lunge must not; the step in says nothing
 
@@ -1762,7 +1790,10 @@ static func _pace(S: SimState, A) -> void:
 			A.rush = null   # no way beside it: A stays at that house, and the blow comes on its tick from there (_land reads whether it reaches)
 			return
 	var path: float = SimDetMath.hypot(SimWrap.sdx(A.x, SimWrap.wrap(r.tgt.x + r.off)), _endY(S, A, r.tgt, r.off) - A.y)
-	if path > lungeReach(S):
+	var off: bool = path > lungeReach(S)
+	if DirPileChase.flying(A):
+		off = DirPileChase.lost(S, A) or DirPileChase.spent(S, A)   # (a chase was in reach at its press, and follows its body while there is one)
+	if off:
 		A.rush = null
 		A.hd.at = S.tick   # spent now, as a whiff (_land runs after this, on this tick)
 		return
@@ -1771,6 +1802,8 @@ static func _pace(S: SimState, A) -> void:
 		return   # the blow is due: _land reads where he is (a rush the clock's rounding kept alive a hair past its last move ends there)
 	var chase: float = minf(_lungeSpeed(S), SimDetMath.hypot(r.tgt.vx, r.tgt.vy)) * SimConst.DT   # the body's own move a tick, at most the lunge's: a lunge keeps up with a body in the fight
 	var n: int = int(ceil(path / (_lungeSpeed(S) * SimConst.DT + chase) - 1.0e-9))   # the ticks he still needs (0: he's there)
+	if DirPileChase.flying(A):
+		n = maxi(n, DirPileChase.needs(S, A))   # (a chase held up on its way: later, never faster than its own limit)
 	var put: bool = S.tick + n > A.hd.at
 	if put:
 		A.hd.at = S.tick + n
@@ -1779,7 +1812,7 @@ static func _pace(S: SimState, A) -> void:
 		A.rush = null
 		A.hd.at = S.tick   # now, from where the seat is: it lands if it reaches, or it's a whiff (_land runs after this, on this tick)
 		return
-	r.end = _rushEnd(S, A.hd.at)
+	r.end = DirPileChase.eased(S, A) if DirPileChase.flying(A) else _rushEnd(S, A.hd.at)
 
 
 ## The floor under every seat's run, whatever holds it up (the Executive Producer, 28 December): true when its blow has been put off for play.runTicks' first number of ticks in a row and the seat
@@ -2830,6 +2863,8 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 			_throwAt(S, A, w, fp, pf, pl)
 			return
 	if B != null and _downward(B) and not (_live(S, A) and S.horde.mark[S.fighters.find(A)] != S.fighters.find(B) and _tg(A, T_MID) == 1):   # B fell: the 1.5 bh step, unless the player's own press chose another target during this blow (a shot's point); one the fall's rule handed over doesn't take it (the stand-in's reading of cut 2)
+		if fp < 0 and _tg(A, T_KDIR) == 0 and DirPileChase.takes(S, A, w, B):
+			return   # nobody else for this kept press: after the one that blow sent (chase)
 		var b: int = S.fighters.find(B)
 		var n: int = -1
 		var bd: float = -1.0 if manual(A) else float(_tc().stringStepBh) * DirBands.BH   # (auto-target off: no step; the press is dropped, said)
@@ -2874,6 +2909,7 @@ static func _land(S: SimState, A) -> void:
 	h.at = 0
 	h.t = 0
 	A.rush = null
+	var ride: PackedFloat64Array = DirPileChase.meets(A, M)   # a chase's blow: the body's speed as it's met
 	var lvl: int = _tg(A, T_CL) - 1 if chargeOn() else -1   # section 5: the blow's level, read now and cleared (a press kept behind it is its own)
 	if lvl >= 0:
 		_ts(A, T_CL, 0)
@@ -2889,7 +2925,9 @@ static func _land(S: SimState, A) -> void:
 	var met: bool = true
 	var felled: bool = false   # (this blow felled its body: the kept press's fall is the player's own)
 	var tol: float = maxf(float(DirData.contact().reach), _offset() * 1.5) + SimDetMath.hypot(M.vx, M.vy) * SimConst.DT   # (a seat steps before the pack: its step-in ends where the body was, and the body has moved one tick since)
-	if _gone(M) or M.hd.kind == 0 or DirBands.dist(A, M) > tol:
+	if DirPileChase.lands(S, A, M, w, lvl, tol):
+		pass   # one more blow at a body already finished, sent where the stick points now (chase)
+	elif _gone(M) or M.hd.kind == 0 or DirBands.dist(A, M) > tol:
 		SimFx.cue(S, A, "horde_blow", "whiff", "")
 		met = false
 	elif broken(M):
@@ -2898,6 +2936,7 @@ static func _land(S: SimState, A) -> void:
 		if hn >= 3:
 			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # section 2b: the flurry's lighter hit, from its third blow on
 		_landCue(S, A, M, w, lvl, false)
+		DirPileChase.breakLands(S, A, M, w, lvl)
 		if _tg(M, T_JC) == S.fighters.find(A) + 1:
 			if DirFinish.on(S):
 				S.out.fx[S.out.fx.size() - 1].n = DirFinish.holdFor(DirFinish.row(w, _tg(A, T_KDIR), lvl))   # section 2a: the ticks both hold still at this blow
@@ -2938,6 +2977,7 @@ static func _land(S: SimState, A) -> void:
 				_knock(S, A, M, w, _tg(A, T_KDIR))   # section 3: knocked along the blow's line, and it reels where that takes it
 	if hn != 0 and (hn >= 2 or h.buf == 0):   # (a press kept behind this blow has its own landing to come)
 		_heldLanded(S, A, M, w, met)
+	DirPileChase.after(S, A, M, ride, met)
 	if h.buf != 0 and not DirFinish.holding(A):   # the kept press: the string's next (section 2a: after a finish's hold, DirFinish.after)
 		var nw: int = h.buf
 		h.buf = 0
@@ -3444,6 +3484,7 @@ static func aiInput(S: SimState, f, i) -> bool:
 	var h = f.hd
 	if f.out or h.kind == 0 or h.phase == 1 or h.phase >= 4 or S.horde.over != 0:
 		return true   # away, an empty seat, arriving (its entrance flies it), open, reeling or sent, or the run is over: nothing is pressed
+	DirPileChase.home(S, f)   # (one lent to the partner whose swing is over goes back before it can begin another: chase)
 	var P = DirBrawl.rivalOf(S, f)
 	var c: Dictionary = SimHorde.packCfg(h.kind)
 	var sm: float = float(c.speedMul)
@@ -3492,6 +3533,7 @@ static func aiInput(S: SimState, f, i) -> bool:
 	if ln >= 0:
 		h.phase = 3
 		h.ln = ln
+		DirPileChase.swings(f)   # (one lent to the partner for this swing: chase)
 		var p: int = S.fighters.find(P)
 		S.horde.lane[p * SimHorde.places + ln] = -1   # the lane is taken until this blow is over
 		var behind: bool = dx * P.face > 0.0   # the mark faces away from this body

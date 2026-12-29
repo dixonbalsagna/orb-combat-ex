@@ -25,6 +25,8 @@
         "throwWide": { "type": "boolean" },
         "calmBrawl": { "type": "boolean" },
         "launchRoom": { "type": "boolean" },
+        "launchRoomTop": { "type": "boolean" },
+        "struggleBeam": { "type": "boolean" },
         "slideHold": { "type": "boolean" },
         "pileOnCalm": { "type": "boolean" },
         "swingView": { "type": "boolean" },
@@ -39,10 +41,12 @@
         "throwOpen": { "type": "boolean" },
         "heightTilt": { "type": "boolean" },
         "nearGround": { "type": "boolean" },
+        "moreHorizon": { "type": "boolean" },
         "lensFloor": { "type": "boolean" },
         "lensFloorLow": { "type": "boolean" },
         "craterTip": { "type": "boolean" },
         "layoutCalmNormal": { "type": "boolean" },
+        "stripWaits": { "type": "boolean" },
         "partnerInset": { "type": "boolean" },
         "partnerView": { "type": "boolean" }
       }

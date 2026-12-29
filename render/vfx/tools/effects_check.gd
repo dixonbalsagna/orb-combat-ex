@@ -281,8 +281,10 @@ func _run() -> void:
 	_spark_reach()
 	_beam_trial()
 	_ghost_from_parts()
+	_struggle_burst_depth()
 	_clash_wave()
 	_struggle_burst()
+	_struggle_burst_long()
 	_shot_from_outside()
 	_crack_heights()
 	_beam_pattern()
@@ -8624,7 +8626,6 @@ func _struggle_burst() -> void:
 	_check(b != null and b.age == 1 and b.calm and first.size() >= 12 and cols[0] and cols[1] and b.R * 2.0 >= 4.0 * VfxLook.BH - 0.01, "it is there on the end cue's own tick, calm under Reduce flashing, in both lane colours, %.1f body heights across at tier 1 (%d discs)" % [(b.R * 2.0 / VfxLook.BH) if b != null else -1.0, first.size()])
 	var high: VfxHub = end.call(land, 0.0, 4.0, true)
 	_check(b != null and high.burst.booms.size() == 1 and high.burst.booms[0].R > b.R * 1.5, "wider by tier (%.0f units radius at tier 4 against %.0f)" % [high.burst.booms[0].R if high.burst.booms.size() == 1 else -1.0, b.R if b != null else -1.0])
-	_check(b != null and VfxBurst.discs(b, VfxBurst.pf("gone_tick")).is_empty() and VfxBurst.pf("gone_tick") <= 16.0, "the core is gone by tick %d, about a quarter of a second" % int(VfxBurst.pf("gone_tick")))
 	var ring := SimState.FxEvent.new()      # a real event: the small-rings pass copies it
 	ring.type = "ring"
 	ring.x = land
@@ -8699,9 +8700,9 @@ func _struggle_burst() -> void:
 		_tick(S, hw, [VfxMock.ev("cue", {"actor": who, "kind": "beam_end", "text": "time" if who >= 0 else "detonate", "source": "burst", "target": 1 - who if who >= 0 else -1, "x": x, "amount": amount})])
 		return hw.burst.booms[0].R if hw.burst.booms.size() == 1 else 0.0
 	var r_even: float = wide.call(-1, 0.5, 0.5)
-	var r_won: Array = [wide.call(0, 0.95, 0.6), wide.call(1, 0.05, 0.4)]
+	var r_won: Array = [wide.call(0, 0.95, 0.55), wide.call(1, 0.05, 0.45)]
 	var r_ran: float = wide.call(0, 0.95, 0.95)
-	_check(r_won[0] >= 0.75 * r_even and is_equal_approx(r_won[0], r_won[1]) and r_ran < 0.7 * r_won[0], "a win's blast is at least three quarters of an even one's (%.0f and %.0f units radius against %.0f); the control, sized by where the point ran to, is %.0f" % [r_won[0], r_won[1], r_even, r_ran])
+	_check(r_won[0] >= 0.85 * r_even and is_equal_approx(r_won[0], r_won[1]) and is_equal_approx(r_ran, VfxBurst.pf("win_k") * r_even), "a win's blast takes its size from where the point stood as pushing closed (%.0f and %.0f units radius against %.0f for an even one); the control, sized by where the point ran to, is left only the floor (%.0f)" % [r_won[0], r_won[1], r_even, r_ran])
 	var cl := SimState.Clash.new()
 	var forced: int = DirBeam.burstForce
 	var ask: Array = []
@@ -8717,9 +8718,134 @@ func _struggle_burst() -> void:
 	S.game.clash = null
 
 
+## The same burst's longer life (break at tick 10, gone at 26): whole through the hit's freeze, never behind a body, trailing the thrown two, and a win no smaller than
+## `win_k` of the tie. Its own sim, so the rows above keep the ticks, and with them the pieces' places, that they had.
+func _struggle_burst_long() -> void:
+	print("the struggle's burst, longer")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 6)
+	var f0 = S.fighters[0]
+	var f1 = S.fighters[1]
+	var land: float = SimWrap.wrap(2250.0 * SimConst.PS)
+	var end := func(x: float, up: float, tier: float, reduced: bool) -> VfxHub:
+		var at: float = WorldWater.surfaceAt(S, x)
+		var base: float = WorldTerrain.groundY(S, x) if at == WorldWater.DRY else at
+		f0.x = SimWrap.wrap(x - 300.0)
+		f1.x = SimWrap.wrap(x + 300.0)
+		for f in [f0, f1]:
+			f.y = base + up
+			f.tier = tier
+		var h := VfxHub.new()
+		h.reset(S, 6)
+		h.reduced_flashing = reduced
+		h.px_per_unit = 0.6
+		_tick(S, h, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
+		_tick(S, h, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5})])
+		return h
+	var h: VfxHub = end.call(land, 0.0, 1.0, true)
+	var b = h.burst.booms[0] if h.burst.booms.size() == 1 else null
+	var first: Array = VfxBurst.discs(b, float(b.age)) if b != null else []
+	var brk: int = int(VfxBurst.pf("break_tick"))
+	var gone: int = int(VfxBurst.pf("gone_tick"))
+	_check(b != null and brk >= 10 and VfxBurst.discs(b, float(brk)).size() >= first.size() and VfxBurst.discs(b, float(gone)).is_empty() and gone <= 26, "whole through the hit's freeze (%d discs at tick %d against %d on the first), gone by tick %d" % [VfxBurst.discs(b, float(brk)).size() if b != null else -1, brk, first.size(), gone])
+	# no puff stays behind a body's outline once broken. The worst case: the two close in from the start and standing still, so nothing trails a puff away from them
+	var near := VfxHub.new()
+	near.reset(S, 6)
+	near.reduced_flashing = false
+	near.px_per_unit = 0.6
+	S.fighters[0].x = SimWrap.wrap(land - 130.0)
+	S.fighters[1].x = SimWrap.wrap(land + 130.0)
+	_tick(S, near, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
+	_tick(S, near, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5})])
+	var nb = near.burst.booms[0]
+	var behind: int = 0
+	var most: int = 0
+	var drawn: int = 999
+	for k in range(gone):
+		_tick(S, near, [])
+		var age: float = float(nb.age) + 0.999
+		var ds: Array = VfxBurst.discs(nb, age)
+		most = maxi(most, ds.size())
+		if age < float(brk + 2):
+			continue
+		if age < float(brk + 4):
+			drawn = mini(drawn, ds.size())
+		for d in ds:
+			for f in [S.fighters[0], S.fighters[1]]:
+				if Vector2(d[0], d[1]).distance_to(Vector2(SimWrap.sdx(nb.x, f.x), f.y + 0.5 * VfxLook.BH - nb.y)) < float(d[2]) + 0.5 * VfxLook.BH - 0.5:
+					behind += 1
+	_check(behind == 0 and drawn >= 12 and drawn < 999, "from tick %d no disc is behind a body's outline, the two close in and still (%d found), and the blast is still drawn there (%d discs)" % [brk + 2, behind, drawn])
+	_check(most <= 43, "at most 43 discs at any tick (%d at the worst)" % most)
+	# the trail: the same blast with the bodies gone 600 units each way, against them where they stood
+	var shift := func(boom, a: Vector2, d: Vector2) -> Array:
+		var ca_x: Array = [0.0, 0.0]
+		var age: float = float(brk + 4)
+		for moved in range(2):
+			boom.age = brk + 4
+			boom.at = [boom.from[0] + a * float(moved), boom.from[1] + d * float(moved)]
+			boom.was = boom.at.duplicate()
+			var sum: Array = [0.0, 0.0]
+			var cnt: Array = [0, 0]
+			for q in VfxBurst.discs(boom, age):
+				var c: Color = q[3]
+				var which: int = 0 if absf(c.h - boom.ca.h) < 0.03 else (1 if absf(c.h - boom.cb.h) < 0.03 else -1)
+				if which >= 0:
+					sum[which] += float(q[0])
+					cnt[which] += 1
+			for w in range(2):
+				ca_x[w] += (sum[w] / maxf(float(cnt[w]), 1.0)) * (1.0 if moved == 1 else -1.0)
+		return ca_x
+	var tie: VfxHub = end.call(land, 0.0, 1.0, false)
+	var tb = tie.burst.booms[0]
+	var t_move: Array = shift.call(tb, Vector2(-600.0, 0.0), Vector2(600.0, 0.0))
+	_check(t_move[0] < -10.0 and t_move[1] > 10.0, "on a tie each colour trails its own fighter (%.0f and %.0f units)" % [t_move[0], t_move[1]])
+	var wide := func(text: String, mid: float) -> VfxHub:
+		var w := VfxHub.new()
+		w.reset(S, 6)
+		w.px_per_unit = 0.1
+		S.fighters[0].x = SimWrap.wrap(land - 600.0)
+		S.fighters[1].x = SimWrap.wrap(land + 600.0)
+		_tick(S, w, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
+		_tick(S, w, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": text, "source": "burst", "target": 1, "x": mid, "amount": mid})])
+		return w
+	var lost: VfxHub = wide.call("time", 0.95)
+	var even: VfxHub = wide.call("detonate", 0.5)
+	var wb = lost.burst.booms[0]
+	_check(wb.loser == 1 and even.burst.booms[0].loser == -1 and wb.R >= 0.75 * even.burst.booms[0].R - 0.5, "a win is at least three quarters of the tie on the same line (%.0f units radius against %.0f)" % [wb.R, even.burst.booms[0].R])
+	var full: VfxHub = wide.call("overwhelmed", 0.95)      # the full push: counted as won, and no smaller than a win or a tie
+	var fb = full.burst.booms[0]
+	var cap: float = maxf(0.7 * 768.0 / 0.1, 4.0 * VfxLook.BH)
+	_check(fb.loser == 1 and fb.R > wb.R and fb.R >= even.burst.booms[0].R - 0.5 and 2.0 * fb.R <= cap + 0.5, "three endings, three sizes in order: full push %.0f, tie %.0f, win %.0f units radius, the full push no wider than 0.7 of the picture" % [fb.R, even.burst.booms[0].R, wb.R])
+	var w_move: Array = shift.call(wb, Vector2(-600.0, 0.0), Vector2(600.0, 0.0))
+	_check(w_move[0] > 5.0 and w_move[1] > w_move[0], "on a win both lean after the loser, the winner's less (%.0f and %.0f units)" % [w_move[0], w_move[1]])
+	var soft: VfxHub = end.call(land, 0.0, 1.0, true)
+	var hard: VfxHub = end.call(land, 0.0, 1.0, false)
+	var at_tick: float = float(brk + 4)
+	var n_soft: int = VfxBurst.discs(soft.burst.booms[0], at_tick).size()
+	var n_hard: int = VfxBurst.discs(hard.burst.booms[0], at_tick).size()
+	_check(n_hard > n_soft, "Reduce flashing sheds no small pieces (%d discs at tick %d against %d)" % [n_soft, int(at_tick), n_hard])
+
+
 ## The clash's shockwave (docs/vfx/clash-shockwave.md; docs/world/struggle-meet.md; Legal RL-246): the growth rings come from World's cue `struggle_ring`, at most one in 2 s whatever arrives, rising over at least 6 ticks, behind the fighters,
 ## and none for a pulse; ONE release at the end (`beam_clash_end` with r, rGlass, dug and `shape`): one rise of at least 0.3 s and one fall of at least 1 s, a ring out to the bowl, or a thin ring at the glass radius with the burn
 ## in the air for scorch and air, a dust dome at most 6 body heights across, on the cue's own tick (release_delay 0), never two in one tick; a cue without the fields reads the crater by tier; off with the switch.
+## A blast lies behind both fighters whichever stands deeper, and a beam with no speed of its own still has a width.
+func _struggle_burst_depth() -> void:
+	for za: float in [-300.0, 300.0]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 6)
+		S.fighters[0].z = za
+		S.fighters[1].z = -za
+		var w := VfxHub.new()
+		w.reset(S, 6)
+		_tick(S, w, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
+		_tick(S, w, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5})])
+		var front: float = w.burst.booms[0].z - VfxBurst.pf("z_back")
+		_check(front < minf(S.fighters[0].z, S.fighters[1].z), "no disc of the blast is in front of either fighter (discs at %.0f, deeper fighter %.0f)" % [front, minf(S.fighters[0].z, S.fighters[1].z)])
+		SimCore.dispose(S)
+	_check(VfxBeamWidth.on({"sv": 0.0, "hw": 40.0}), "a beam running on with no speed of its own still counts")
+
+
 func _clash_wave() -> void:
 	print("the clash's shockwave")
 	var S := SimCore.createSim()

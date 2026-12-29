@@ -69,6 +69,7 @@
   },
   "end": {
     "overwhelmed": {"fade_ms": 350, "sound": "tug.fall", "gain_db": -3.0, "with": {"sound": "energy.blast", "gain_db": -4.0, "pitch": 0.9}},
+    "overwhelmed/burst": {"fade_ms": 350, "sound": "tug.fall", "gain_db": -3.0, "cap": 3, "with": {"sound": "energy.blast", "gain_db": -1.5, "pitch": 0.75}, "under": {"sound": "horde.slam", "gain_db": -9.0, "pitch": 0.7}},
     "detonate": {"fade_ms": 60, "sound": "impact.double", "gain_db": -3.0, "with": {"sound": "energy.blast", "gain_db": -5.0, "pitch": 1.0}},
     "time": {"fade_ms": 300, "sound": "impact.medium", "gain_db": -2.0},
     "priority": 82,

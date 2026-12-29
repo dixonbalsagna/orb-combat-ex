@@ -464,6 +464,10 @@
       "schema": "render-slide-heap.schema.json"
     },
     {
+      "match": "data/render/beam-end.json",
+      "schema": "render-beam-end.schema.json"
+    },
+    {
       "match": "data/render/sight-line.json",
       "schema": "render-sight-line.schema.json"
     },

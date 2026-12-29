@@ -13,6 +13,8 @@
   "_ownOpening": "Off on main; trial row own_opening, which needs see_through. On, while see-through acts: each player has an opening of their own, and it opens only a house that stands between the camera and them, or the target they have picked in a Pile-On, as the house is drawn (docs/rendering/own-opening.md). A house behind a fighter stays whole. Off: one opening for the fight, which also opens houses between neighbours.",
   "treesWhole": false,
   "_treesWhole": "Off on main; trial row trees_whole. On, whether see-through acts or not: when a hard throw turns the planet, a tree or a small plant that comes round to the fight stays whole until its foot gets there, and then it is gone. Off: each corner of it was asked by itself, so a wide crown went in part and the rest was stretched into a dark slab as tall as the picture (docs/rendering/pending/trees-whole).",
+  "slideBody": false,
+  "_slideBody": "Off on main; trial row slide_house, which needs own_opening. On: while Camera's picture is over for an enemy the player has finished along the ground (swing.json's slideHold), a house that hides that enemy opens too, until the picture is back (docs/rendering/pending/slide-house). One enemy, never the pack. Off: a house closed once the enemy was no longer the player's target, with the picture still on them.",
   "lensClear": 300,
   "_lensClear": "Units: a building whose front face is nearer the lens than this isn't drawn, in the way or not, so the lens never stands inside its walls (Camera's caution, 2026-12-19)."
 }

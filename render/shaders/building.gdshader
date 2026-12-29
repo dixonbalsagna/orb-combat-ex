@@ -1072,9 +1072,10 @@ void fragment() {
 	if (v_look.z > 0.001) {
 		// The rows' haze: the air's colour toward the horizon in this direction, more of it the farther back the row.
 		vec3 far_c = sky_color(min(elevation(v_view), horizon + 0.3 * sky_tan));
-		col = mix(col, far_c, v_look.z);
-		calm_w = mix(calm_w, far_c, v_look.z);
-		gplain = mix(gplain, far_c, v_look.z);
+		float row_h = v_look.z * (1.0 - air_thin * space);   // (above the air there's none: that sky is black, and took half of every far wall with it)
+		col = mix(col, far_c, row_h);
+		calm_w = mix(calm_w, far_c, row_h);
+		gplain = mix(gplain, far_c, row_h);
 	}
 	float gh_all = gh_on && !gh_line ? gh_k : 0.0;
 	if (calm_k > 0.0) {

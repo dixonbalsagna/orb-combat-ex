@@ -129,6 +129,12 @@ var _ng_turn: bool = false         # the world turns, or is about to
 var _ng_size: PackedFloat64Array = PackedFloat64Array([1.0, 1.0])  # ... and how much nearer it goes for that (CamParams.NG_SIZE)
 var _pitch_shot: float = 0.0             # the pitch in use less the height tilt's: a shot's (and the player's), what makes "the height is the shot's"
 var height_tilt: bool = CamPlaces.piece("heightTilt")   # the height tilt (CamParams.HT_*; data/camera/swing.json pieces, off on main)
+var more_horizon: bool = CamPlaces.piece("moreHorizon")   # more-horizon (CamParams.MH_*; data/camera/swing.json pieces, off), with the height tilt only: the higher, the more planet it keeps in the picture
+var mh_near: float = CamParams.MH_NEAR   # ... (a check asks for 1: as it was until 29 December)
+var mh_wide: bool = true   # ... (a check asks for false: pile-wider's size floor as it was until then)
+var mh_own: bool = true                      # ... and it keeps up with a player's own climb (CamParams.MH_OWN_*; a check asks for false: as it was until then)
+var _mh_here: int = 0                        # ... the players in the match, each once
+var _mh_goal: float = 0.0                    # ... the tilt that climb needs, degrees
 var ht_horizon: float = CamParams.HT_HORIZON   # ... Orb's dials (render/core/dev_dials.gd): where the horizon is held ...
 var ht_cap: float = CamParams.HT_CAP           # ... and the most it tips, degrees (0: off)
 var ht: float = 0.0                      # ... the tilt now, degrees (read by the checks)
@@ -258,6 +264,10 @@ var _pn_earned_t: float = -1.0e9
 var _derived_beams_t: float = -1.0e9      # when a swat or split cue last came: the new beams of that tick are not signatures
 var _sig_attack_t: Array = [-1.0e9, -1.0e9]   # when each fighter last asked for a signature
 var _sig_done: Array = [true, true]            # ... and whether its panel has been made    # when each fighter's last signature fire beat asked for a panel
+var strip_waits: bool = CamPlaces.piece("stripWaits")   # strip-waits (CamParams.STW_*; data/camera/swing.json pieces, off): a struggle's strip after the flight, not over it
+var _stw: Dictionary = {}                 # ... from a struggle's end until the flight is over: ticks, who flies (-1: nobody yet), the strip asked for ([] none)
+var stw_tell: bool = false                # ... (checks: what became of every request, [tick, kind, slot, what])
+var stw_said: Array = []
 var panel_floor: float = 0.0              # UI's lowest HUD edge at the top, px (UiHud.panel_floor_y()); the top band starts below it
 var _beams_seen: Dictionary = {}         # instance ids of the beams already counted (a new one is a signature's fire beat)
 var _parry_t: Array = [-1.0e9, -1.0e9]   # when each fighter last parried, for the riposte
@@ -830,6 +840,7 @@ func _target_any(S: SimState, k: int) -> float:
 # ---------------------------------------------------------------------------------------------------- public
 
 func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+	_mh_goal = 0.0
 	_above = {}
 	_fr = 0.0
 	_lr = 0.0
@@ -839,7 +850,11 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_sld_w = 0.0
 	sld_told.clear()
 	_lr_goal = 0.0
+	_lrt.clear()
+	_ljt = {}
+	_lrt_on = Vector2.ZERO
 	_fr_t = -100.0
+	_sb_t = -1.0
 	_tw_t = -1.0
 	_tw_slot = -1
 	_fr_at = -1
@@ -851,6 +866,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_cb_go = 0.0
 	_cb_s = 0.0
 	ht = 0.0   # (the height tilt starts level)
+	_stw = {}
 	_ht_goal = 0.0
 	_ht_v = 0.0
 	_to_n = -1   # (throw-open: no throw under way, and the large share is the player's)
@@ -1426,6 +1442,9 @@ func _update_trigger(S: SimState) -> void:
 		_tw_t = -1.0   # (throw-wide: as wide as it goes and it can't hold them both: the split's again)
 	if _tw_t >= 0.0 and split_wanted:
 		return   # (throw-wide: the split is opening)
+	if _sb_waits(S):
+		_below_t = 0.0
+		return   # (struggle-beam: the winner's beam is still drawn, and both are in the picture)
 	if _tw_t >= 0.0 and _tw_far:
 		_set_split(true, "thrown far")
 		return
@@ -2134,6 +2153,8 @@ func _rush_commit(S: SimState) -> void:
 
 
 func _read_events(S: SimState, events: Array) -> void:
+	if strip_waits:
+		_stw_tick(S, events)
 	for ev in events:
 		var bt: String = String(_ef(ev, "type", ""))
 		if bt == "damage" and int(_ef(ev, "attacker", -1)) >= 0:
@@ -2257,6 +2278,9 @@ func _read_events(S: SimState, events: Array) -> void:
 				# then takes 20 ticks to arrive); a swat or a split adds beams to the state in the tick of its cue, and those
 				# are the defender's play, not signatures: no panel for them.
 				var cue_kind: String = String(_ef(ev, "kind", ""))
+				if struggle_beam and cue_kind == "beam_end" and String(_ef(ev, "text", "")) == "overwhelmed" and String(_ef(ev, "source", "")) == "burst" and int(_ef(ev, "actor", -1)) in [0, 1]:
+					_sb_t = time
+					_sb_win = int(_ef(ev, "actor", 0))
 				if struggle_framing and not reduced_motion:
 					var ctext: String = String(_ef(ev, "text", ""))
 					if cue_kind == "beam_struggle":
@@ -2830,34 +2854,93 @@ func _ko_ends(S: SimState) -> bool:
 ## one panel per PANEL_EARNED_GAP seconds. A stronger panel replaces a running weaker one; an equal or weaker one is
 ## dropped. `slot` is whose close-up it is: the attacker for a signature, a finisher and an earned hit, the broken
 ## fighter for a crippling blow, the winner for the KO (the main view is on the loser then).
-func _panel_request(S: SimState, kind: String, slot: int) -> void:
+## strip-waits: the struggle has ended, so its strip waits. The flight is over when the thrown one is no longer launched: down, caught, or in the next exchange;
+## then the strip asked for meanwhile comes, once. Longer than STW_MOST, and it doesn't come; a knockout's comes all the same, by STW_KO.
+func _stw_tick(S: SimState, events: Array) -> void:
+	for ev in events:
+		if String(_ef(ev, "type", "")) == "cue" and String(_ef(ev, "kind", "")) == "beam_end":
+			_stw = {"n": 0, "who": -1, "want": []}
+			return
+	if _stw.is_empty():
+		return
+	_stw.n += 1
+	var over: bool = false
+	if int(_stw.who) < 0:
+		for i in range(2):
+			if S.fighters[i].state == "launched":
+				_stw.who = i
+				break
+		over = int(_stw.who) < 0 and int(_stw.n) >= CamParams.STW_START
+	else:
+		var f = S.fighters[_stw.who]
+		over = f.state != "launched"
+	var want: Array = _stw.want
+	if int(_stw.n) > CamParams.STW_MOST and not want.is_empty() and want[0] != "ko":
+		_stw_say(S, want[0], want[1], "the flight took too long: it doesn't come")
+		_stw.want = []
+		want = []
+	if over or int(_stw.n) >= CamParams.STW_KO:
+		_stw = {}
+		if not want.is_empty():
+			_panel_request(S, want[0], want[1], true)
+
+
+func _stw_say(S: SimState, kind: String, slot: int, what: String) -> void:
+	if stw_tell:
+		stw_said.append([S.tick, kind, slot, what])
+
+
+## late: asked for by a struggle and kept until now (strip-waits).
+func _panel_request(S: SimState, kind: String, slot: int, late: bool = false) -> void:
+	if stw_tell:
+		var why: String = "" if panel_mode != "off" else "strips are off"
+		why = why if _pk_phase == "" else "the peak shot is on"
+		why = why if slot >= 0 and slot <= 1 else "no fighter's own"
+		why = why if not fold_active else "the fold is on"
+		why = why if solo_kind != "transform" else "a transformation"
+		why = why if not intro_active else "the intro"
+		why = why if _sw_ticks < CamParams.SWING_SHOT_TICKS else "the swing's shot is on"
+		why = why if not (flash_reduced and panel_flash_off.has(kind)) else "not with Reduce flashing"
+		if why == "" and not late and kind == "signature" and slot >= 0 and slot <= 1 and (bool(_sig_done[slot]) or time - float(_sig_attack_t[slot]) > CamParams.SIG_WINDOW):
+			why = "that signature has had its strip" if bool(_sig_done[slot]) else "that signature was asked for too long ago"
+		if why != "":
+			_stw_say(S, kind, slot, why)
 	_pc_big_t = time   # a strip-worthy moment (a signature, a clash, a riposte) is a peak, whether or not its strip is drawn
 	if panel_mode == "off" or _pk_phase != "" or slot < 0 or slot > 1 or fold_active or solo_kind == "transform" or intro_active or _sw_ticks >= CamParams.SWING_SHOT_TICKS:
 		return
 	if flash_reduced and panel_flash_off.has(kind):
 		return
 	var k: Dictionary = CamParams.PANEL_KINDS[kind]
-	if kind == "signature":
+	if kind == "signature" and not late:
 		# One panel for each signature asked for, from whichever of the fire beat's cue, the outcome event and the new
 		# beam comes first, within SIG_WINDOW of the request.
 		if bool(_sig_done[slot]) or time - float(_sig_attack_t[slot]) > CamParams.SIG_WINDOW:
 			return
 		_sig_done[slot] = true
+	if strip_waits and not _stw.is_empty() and (kind == "ko" or int(_stw.n) <= CamParams.STW_MOST):
+		if (_stw.want as Array).is_empty() or int(k["prio"]) > int(CamParams.PANEL_KINDS[_stw.want[0]]["prio"]):
+			_stw.want = [kind, slot]
+		_stw_say(S, kind, slot, "waits for the flight's end")
+		return
 	if bool(k["earned"]) and time - _pn_earned_t < CamParams.PANEL_EARNED_GAP:
+		_stw_say(S, kind, slot, "too soon after another earned one")
 		panels_dropped += 1
 		return
 	if not _pn.is_empty() and String(_pn["kind"]) == "partner":
 		_pn = {}   # (the partner inset: your own strip comes first; it shuts at once, as the strip's replace does)
 	var held: bool = _lc_on() and not bool(k["earned"]) and not _pn.is_empty() and float(_pn["t"]) >= float(CamParams.PANEL_KINDS[String(_pn["kind"])]["dur"])
 	if not _pn.is_empty() and int(k["prio"]) <= int(_pn["prio"]) and not held:   # (reduced-layout-calm: a peak replaces a strip only held open)
+		_stw_say(S, kind, slot, "a strip as strong is open")
 		panels_dropped += 1
 		return
 	if _lc_on() and bool(k["earned"]) and time - _lc_last_t < CamParams.LAYOUT_GAP_REDUCED:
+		_stw_say(S, kind, slot, "within a second of a layout change")
 		panels_dropped += 1   # reduced-layout-calm: an earned strip not within a second of the last layout change (the peaks always play)
 		layout_calm_holds += 1
 		return
 	var band: int = _panel_band(S)
 	if band < 0:
+		_stw_say(S, kind, slot, "no band free of the fighters")
 		panels_dropped += 1
 		return
 	_pn = {"kind": kind, "slot": slot, "prio": int(k["prio"]), "dur": float(k["dur"]), "t": 0.0, "band": band}
@@ -2867,6 +2950,7 @@ func _panel_request(S: SimState, kind: String, slot: int) -> void:
 	if bool(k["earned"]):
 		_pn_earned_t = time
 	panels += 1
+	_stw_say(S, kind, slot, "OPENS")
 	panel_log.append([time, kind, slot])
 
 
@@ -4208,6 +4292,29 @@ func _tw_lost() -> bool:
 	return false
 
 
+## struggle-beam: whether the split waits: the winner's beam of a struggle pushed all the way is still there, one view has the screen, and nobody is about to leave it.
+func _sb_waits(S: SimState) -> bool:
+	if _sb_t < 0.0:
+		return false
+	var w = _F[_sb_win]
+	if split_wanted or sep > 0.001 or solo_kind != "" or time - _sb_t > CamParams.SB_MOST or not S.beams.any(func(b): return b.A == w):
+		_sb_t = -1.0
+		return false
+	var mid := Vector2(float(_F[0].vx) + float(_F[1].vx), float(_F[0].vy) + float(_F[1].vy)) * 0.5   # (the picture goes with the middle of the two)
+	for f in _F.slice(0, 2):
+		var go: Vector2 = (Vector2(float(f.vx), float(f.vy)) - mid) * CamParams.SB_LOOK
+		var gk: float = _tw_gk(f)
+		var half: float = CamParams.TW_LIES if f.state in ["launched", "down"] else CamParams.TW_STANDS
+		var dx: float = SimWrap.sdx(_mx, f.x) * gk
+		var feet: float = vh * CamParams.PLANE_Y - (float(f.y) + minf(go.y, 0.0) - _my) * _mz
+		var head: float = vh * CamParams.PLANE_Y - (float(f.y) + CamParams.BODY_H + maxf(go.y, 0.0) - _my) * _mz
+		if maxf(absf(dx), absf(dx + go.x * gk)) * _mz > 0.5 * vw - half * _mz or head < 0.0 or feet > vh:
+			_sb_t = -1.0
+			sb_gave += 1
+			return false
+	return true
+
+
 func _tw_tick(S: SimState) -> void:
 	if _tw_t < 0.0:
 		return
@@ -4353,7 +4460,7 @@ func _merged_target(S: SimState) -> Vector3:
 			brink_ticks += 1
 	if solo_kind == "ko":
 		pass
-	var pz: float = _ng_size[0] / cos(deg_to_rad(_pitch_now))
+	var pz: float = _ng_size[0] / _pitch_short(_pitch_now)
 	var gov_m: float = 1.0
 	if A.state != "launched" and B.state != "launched":
 		gov_m = _scroll_gov(maxf(_vsm_m, _gov_armed()), z * pz)   # the picture's scale is the zoom times the pitch's: that is what the scenery crosses at
@@ -4529,30 +4636,45 @@ func _two_strained() -> bool:
 ## (flat: no horizon to hold) and with the switch or the cap at 0.
 func _ht_tick(S: SimState) -> void:
 	var want: float = 0.0
+	var own: float = 0.0   # (more-horizon: what a player's own climb needs)
 	if height_tilt and ht_cap > 0.0 and curve and sep <= 0.001 and solo_kind == "" and not intro_active and _cur != null and _cur.cam_z.size() > 0:
 		var z: float = float(_cur.cam_z[0])
 		var cx: float = float(_cur.cam_x[0])
 		var eye: float = float(_cur.cam_y[0]) + 0.2 * vh / z - maxf(WorldTerrain.groundY(S, cx), WorldWater.SEA_LEVEL)
 		var fall: float = 0.0
 		var lo: float = 1.0e18
+		var me = null
+		var here: int = 0
 		for k in range(mini(SimHorde.seats if _horde else 2, _F.size())):
 			var f = _F[k]
 			if f == null or f.out:
 				continue
+			me = f
+			here += int(not (_horde and k < _F_out.size() and bool(_F_out[k])))   # (alone in a Pile-On the empty seat holds the player once more)
 			if float(f.y) < lo:
 				lo = float(f.y)
 				fall = minf(float(f.vy), 0.0)
 		if lo < 1.0e17:
 			want = _ht_want(eye + fall * CamParams.HT_LEAD, z)
+			if more_horizon and mh_own and here == 1:
+				own = _mh_climb(S, me, eye, fall, z)
+		_mh_here = here
+	_mh_goal = own
 	_ht_goal += (want - _ht_goal) * (1.0 - exp(-DT / (CamParams.HT_TAU if want > _ht_goal else CamParams.HT_TAU_BACK)))
-	var err: float = _ht_goal - ht
+	var err: float = maxf(_ht_goal, _mh_goal) - ht
 	var acc: float = CamParams.HT_ACC if err > 0.0 else CamParams.HT_ACC_BACK
 	var vw_: float = signf(err) * minf(CamParams.HT_RATE if err > 0.0 else CamParams.HT_RATE_BACK, sqrt(2.0 * acc * absf(err)))   # (braked in time)
 	if vw_ < 0.0:   # ... and braked for level itself, on the curve for steps of a tick (the speed it can still stop from in `ht`, its change capped at
 		# HT_ACC_BACK a second): with the smooth curve a goal still falling let it reach 0 at 2 degrees a second and stop in one tick
 		var lb: float = CamParams.HT_ACC_BACK * DT * 0.5
 		vw_ = maxf(vw_, -(sqrt(lb * lb + 2.0 * CamParams.HT_ACC_BACK * ht) - lb))
-	var dv: float = (CamParams.HT_ACC if vw_ > _ht_v and _ht_v >= 0.0 else CamParams.HT_ACC_BACK) * DT
+	var gather: float = CamParams.HT_ACC
+	if _mh_goal > ht:
+		var climb: float = minf(CamParams.MH_OWN_RATE, sqrt(2.0 * CamParams.HT_ACC_BACK * (_mh_goal - ht)))   # (braked in time)
+		if climb > vw_:
+			vw_ = climb
+			gather = CamParams.MH_OWN_ACC
+	var dv: float = (gather if vw_ > _ht_v and _ht_v >= 0.0 else CamParams.HT_ACC_BACK) * DT
 	_ht_v += clampf(vw_ - _ht_v, -dv, dv)
 	ht = maxf(ht + _ht_v * DT, 0.0)
 	if ht == 0.0 and want == 0.0 and _ht_goal < 0.01:
@@ -4740,20 +4862,67 @@ func _ng_low(deg: float, i: int = 0) -> float:
 	return minf(0.0, maxf(deg, maxf(_ng_want(i, CamParams.NG_CLEAR.y), look) - pitch_deg - ht))
 
 
+## more-horizon: the tilt a player's own climb needs, so that MH_OWN_KEEP of the height stays under the horizon where they will be in MH_OWN_LEAD. Only their own flight raises
+## it; whatever happens to them after that, it only falls, with the height, until the slower aim has caught up with it: one tip forward and one back.
+func _mh_climb(S: SimState, me, eye: float, fall: float, z: float) -> float:
+	var up: float = float(me.y) - maxf(WorldTerrain.groundY(S, me.x), WorldWater.SEA_LEVEL)   # (the player's own height: the camera trails a climb by five body heights and more, so by its height the tilt began too late)
+	if _mh_flies(S, me) and up >= CamParams.MH_OWN_FROM * CamParams.BODY_H:
+		return maxf(_mh_goal, _ht_want(eye + float(me.vy) * CamParams.MH_OWN_LEAD, z, 1.0 - CamParams.MH_OWN_KEEP))
+	if _mh_goal <= 0.0:
+		return 0.0
+	return minf(_mh_goal, _ht_want(eye + fall * CamParams.HT_LEAD, z, 1.0 - CamParams.MH_OWN_KEEP))
+
+
+## more-horizon: do they fly up by their own hand: free, the stick held up, and rising; not in an exchange, a lunge or a hold, not sent or stunned, not in the chase after a launch.
+func _mh_flies(S: SimState, f) -> bool:
+	return _mh_stops(S, f) == ""
+
+
+## ... and if they don't, why: a film and a check say it.
+func _mh_stops(S: SimState, f) -> String:
+	if f.state != "free":
+		return "not free"
+	if f.rush != null:
+		return "in a lunge"
+	if f.pr != null:
+		return "in a hold"
+	if f.stunTicks > 0:
+		return "stunned"
+	if float(f.heldMy) < 0.3:
+		return "the stick isn't up"
+	if float(f.vy) <= 0.0:
+		return "not rising"
+	var in_ex = S.dirS.ex
+	if in_ex != null and (in_ex.A == f or in_ex.D == f):
+		return "in an exchange"
+	if f.hd != null and DirHorde._tg(f, DirHorde.T_HR) != 0:
+		return "in a chase"
+	return ""
+
+
 ## The height tilt for a level eye e units over the ground at zoom z: the least tilt that holds the horizon at ht_horizon of the height (0 when it is
 ## already higher), at most ht_cap. A few fixed-point steps: the tilt raises the camera, which lowers the horizon a little.
-func _ht_want(e: float, z: float) -> float:
+func _ht_want(e: float, z: float, hold_at: float = -1.0) -> float:   # (hold_at: hold it there instead, a share of the height from the top)
 	var t: float = CamParams.TAN_HALF_FOV
 	var dist: float = vh / (2.0 * z * t)
 	var h0: float = maxf(e, 0.0)
 	var r: float = SimField.R
-	var a: float = atan((2.0 * ht_horizon - 1.0) * t)
+	var line: float = ht_horizon
+	var most: float = ht_cap
+	if more_horizon:
+		var up: float = maxf(h0 - 0.2 * vh / z, 0.0)   # (the picture's own height over the ground, without what a wider one adds to the eye's)
+		line -= CamParams.MH_RISE * _smootherstep(clampf((up / CamParams.BODY_H - CamParams.MH_FROM) / (CamParams.MH_TO - CamParams.MH_FROM), 0.0, 1.0))
+		line -= CamParams.MH_TOP * _smootherstep(clampf((up / CamParams.BODY_H - CamParams.MH_TO) / (SimConst.CEILING / CamParams.BODY_H - CamParams.MH_TO), 0.0, 1.0))
+		most += CamParams.MH_CAP_MORE * sin(0.5 * PI * clampf((up / r - CamParams.MH_CAP_FROM) / (CamParams.MH_CAP_TO - CamParams.MH_CAP_FROM), 0.0, 1.0))
+	if hold_at >= 0.0:
+		line = hold_at
+	var a: float = atan((2.0 * line - 1.0) * t)
 	var p: float = 0.0
 	for _k in range(4):
 		var hc: float = h0 + dist * sin(p)
 		var zc: float = dist * cos(p)
 		var dep: float = atan2(r + hc, zc) - asin(clampf(r / Vector2(r + hc, zc).length(), -1.0, 1.0))
-		p = clampf(dep - a, 0.0, deg_to_rad(ht_cap))
+		p = clampf(dep - a, 0.0, deg_to_rad(most))
 	return rad_to_deg(p)
 
 
@@ -5661,6 +5830,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			poc_snap_t = time
 			_poc_vel.y = maxf(_poc_vel.y, 0.0) if hy > 0.0 else minf(_poc_vel.y, 0.0)
 	var fr_b = null
+	_lrt_one = false
 	if finish_room and whole_body and not two and not reduced_motion:
 		for kb in keep:
 			if fr_b == null and bool(kb[1]) and not kb[0] is Dictionary:
@@ -5668,7 +5838,12 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		_fr_tick(S, S.fighters.find(fr_b) if fr_b != null else -1)
 		if launch_room:
 			_lr_tick(S, S.fighters.find(fr_b) if fr_b != null else -1, zo)
-			zo -= _lr + (log(1.0 + CamParams.FR_WIDE) * _fr if launch_room_wide else 0.0)
+			var fr_w: float = log(1.0 + CamParams.FR_WIDE) * _fr if launch_room_wide else 0.0
+			if launch_room_top:   # (never under launch-room's own size for it, also when calm-sweep takes the picture out while it's still on its way back)
+				_lrt_one = true
+				zo -= minf(_lr, maxf(zo - fr_w - log(CamParams.LR_SMALLEST * vh / CamParams.BODY_H), 0.0)) + fr_w
+			else:
+				zo -= _lr + fr_w
 		else:
 			zo -= log(1.0 + CamParams.FR_WIDE) * _fr
 		Hn = vh / exp(zo)
@@ -5676,13 +5851,19 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		_lr = 0.0
 		_lr_v = 0.0
 		_lr_goal = 0.0
+		_lrt.clear()
+		_lrt_on = Vector2.ZERO
 	var down: float = _fr if not launch_room else maxf(_fr, _smootherstep(clampf(_lr / CamParams.LR_LOWER, 0.0, 1.0)))
+	if launch_room_top:   # (the player stays let down as long as it stays out: finish-room's own room shuts after FR_HOLD)
+		down = maxf(down, _smootherstep(clampf(_lrt_on.x, 0.0, 1.0)))
 	var room: float = 0.0   # finish-room: how much higher the picture is drawn, for him to stand at FR_Y in it (the follower doesn't know, so nothing is left to undo)
 	if fr_b != null and down > 0.0:
 		var at_y: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(fr_b, SimWrap.sdx(_poc_pos.x, fr_b.x))) / Hn
 		room = down * maxf(minf(CamParams.FR_Y, _wb_edge1(exp(zo))) - at_y, 0.0) * Hn
 	_mx = _poc_pos.x
 	_my = _poc_pos.y + room
+	if launch_room_top and not two:
+		_ljt_tick(S, exp(zo), room, fr_b != null)
 	if slide_hold:   # (drawn only, as the room above: the follower doesn't know)
 		_sld_tick(S, keep, zo)
 	_my = clampf(_my, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
@@ -5699,7 +5880,7 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
 	var z: float = exp(zo)
 	if sld_drawn and _pw_w > 0.0:   # (the size _pw_widen will draw it at: further out by the share, but not past the size floor)
 		var out: float = z * exp(-_pw_w)
-		z = clampf(CamParams.READ_FAST * vh_s / CamParams.BODY_H, out, z)
+		z = clampf(_pw_floor() * vh_s / CamParams.BODY_H, out, z)
 	var bh: float = CamParams.BODY_H
 	var W0: float = vw / z   # (the picture without the opening)
 	var H0: float = vh / z
@@ -5762,6 +5943,10 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
 			left += Vector4(minf(gox, 0.0), minf(-gox, 0.0), minf(goy, 0.0), minf(-goy, 0.0))
 		for c in range(4):
 			take[c] = maxf(take[c], clampf(most[c] - left[c], 0.0, maxf(most[c], 0.0)))
+	for q in (_sld_close if sld_foes else []):   # (up and down only: to the side it would cost the slide its room for somebody who may never strike)
+		var fy: float = CamParams.PLANE_Y + (_my - _gy(q, SimWrap.sdx(_mx, q.x))) / H
+		take.z = maxf(take.z, clampf(most.z - (e1 - fy) * H, 0.0, maxf(most.z, 0.0)))
+		take.w = maxf(take.w, clampf(most.w - (fy - e0) * H, 0.0, maxf(most.w, 0.0)))
 	if _sld_by.length() < 1.0 or sld_snap:   # (nothing of the move is drawn yet: no way to go)
 		_sld_foe = take
 		_sld_foe_v = Vector4.ZERO
@@ -5779,6 +5964,7 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
 			var gap: float = 0.0
 			for b in me:
 				gap = maxf(gap, absf(SimWrap.sdx(b.x, e.x)))
+			var aside: float = gap
 			for q in foes:   # (one that would keep the picture from the stop: it doesn't set off for half of it)
 				gap = maxf(gap, absf(SimWrap.sdx(q.x, e.x)) - (CamParams.SLD_ME - CamParams.SLD_AIR) * W)
 			e.asked = Vector2(gap, (1.0 - CamParams.SLD_ME - CamParams.SLD_AIR) * vw / exp(zo) * CamParams.SLD_GROWS + (CamParams.SLD_OVER - CamParams.SLD_LIES) * bh)
@@ -5786,7 +5972,7 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
 			for b in me:
 				under = maxf(under, _gy(b, SimWrap.sdx(_mx, b.x)) - _gy(e, SimWrap.sdx(_mx, e.x)))
 			var opens: bool = _sld_takes(gap, under, W0, H0, 0.0) <= exp(may) and _sld_takes(gap, under, W0, H0, CamParams.SLD_SPARE * bh) > 1.0
-			if gap <= e.asked.y or opens:
+			if (gap <= e.asked.y or opens) and (not sld_near_only or aside <= CamParams.SLD_ASIDE * bh and under <= CamParams.SLD_DEEP * bh):
 				if opens:   # (once, as it sets off, and only as far as this stop needs)
 					e.wide = may if sld_open_all else clampf(log(_sld_takes(gap, under, W0, H0, CamParams.SLD_SPARE * bh)), 0.0, may)
 				e.dur = float(clampi(e.stop - S.tick - CamParams.SLD_EARLY, CamParams.SLD_MOVE0, CamParams.SLD_MOVE1))
@@ -5820,6 +6006,7 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
 func _sld_threats(S: SimState, W: float, H: float) -> Array:
 	var out: Array = []
 	sld_near = [0, 0, 0]
+	_sld_close = []
 	for k in range(SimHorde.seats, S.fighters.size()):
 		var f = S.fighters[k]
 		var m: int = int(S.horde.mark[k])
@@ -5839,6 +6026,8 @@ func _sld_threats(S: SimState, W: float, H: float) -> Array:
 			sld_near[kind] += 1
 			if kind < 2:
 				out.append(f)
+			elif d <= CamParams.SLD_CLOSE * CamParams.BODY_H:
+				_sld_close.append(f)
 	return out
 
 
@@ -5943,26 +6132,35 @@ static func _sld_least(n: float, most: float) -> float:
 func _lr_tick(S: SimState, seat: int, zo: float) -> void:
 	var goal: float = 0.0
 	var any: bool = false
+	var stays: bool = false   # (launch-room-top: somebody is kept past launch-room's own ticks, or will be)
 	if seat >= 0:
 		var me = S.fighters[seat]
+		var hit: bool = me.hurtT != _lrt_hurt
+		_lrt_hurt = me.hurtT
 		var z: float = exp(zo)
 		var at_y: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(me, SimWrap.sdx(_poc_pos.x, me.x))) * z / vh
 		var stand: float = maxf(at_y, minf(CamParams.FR_Y, _wb_edge1(z)))
 		var most: float = maxf(log(z * CamParams.BODY_H / (CamParams.LR_SMALLEST * vh)), 0.0)
 		for k in range(SimHorde.seats, S.fighters.size()):
 			var f = S.fighters[k]
-			if f.hd == null or f.out or not DirFinish.sent(f) or DirFinish.held(f) or f.vy <= 0.0:
+			if f.hd == null or f.out or not DirFinish.sent(f) or DirFinish.held(f) or f.vy <= 0.0 and not launch_room_top:
 				continue
 			var by: int = DirHorde._tg(f, DirFinish.F_BY)
 			var left: int = launch_room_ticks - (S.tick - (DirHorde._tg(f, DirFinish.F_AT) - 1))
-			if by % 8 != seat + 1 or not (by / 8) in [DirFinish.UP, DirFinish.UP_AWAY] or left <= 0:
+			if by % 8 != seat + 1 or not (by / 8) in [DirFinish.UP, DirFinish.UP_AWAY]:
+				continue
+			var more: int = _lrt_left(S, k, f, hit) if launch_room_top else 0
+			if more <= 0 and (left <= 0 or f.vy <= 0.0):
 				continue
 			any = true
-			var t: float = minf(left * DT, f.vy / SimJuggle.G_BASE)
+			stays = stays or more > 0
+			if more > 0:
+				left = mini(maxi(left, CamParams.LRT_LEAD), more)
+			var t: float = minf(left * DT, maxf(f.vy, 0.0) / SimJuggle.G_BASE)
 			var head: float = f.y - me.y + f.vy * t - 0.5 * SimJuggle.G_BASE * t * t + (1.0 + CamParams.LR_AIR) * CamParams.BODY_H - CamParams.CHEST
 			var wider: float = log(1.0 + CamParams.FR_WIDE) * _fr if launch_room_wide else 0.0
 			if launch_room_sides:   # (the picture widens about its middle)
-				var side: float = absf(SimWrap.sdx(_poc_pos.x, f.x) + f.vx * t) + CamParams.LR_SIDE * CamParams.BODY_H
+				var side: float = absf(SimWrap.sdx(_poc_pos.x, f.x) + f.vx * (left * DT if more > 0 else t)) + CamParams.LR_SIDE * CamParams.BODY_H
 				goal = maxf(goal, clampf(log(z * side / ((0.5 - CamParams.WB_EDGE) * vw)) - wider, 0.0, most))
 			if head > 0.0:
 				goal = maxf(goal, clampf(log(z * head / ((stand - CamParams.WB_EDGE) * vh)) - wider, 0.0, most))
@@ -5970,11 +6168,63 @@ func _lr_tick(S: SimState, seat: int, zo: float) -> void:
 		_lr_goal = maxf(_lr_goal, goal)
 	else:   # (staying out for the next launch was tried: fewer trips out, but the fighters small for a fifth of the time and more)
 		_lr_goal = 0.0
+	if launch_room_top:
+		var wo: float = CamParams.LR_IN if stays else CamParams.LR_BACK
+		var vo: float = _lrt_on.y + (wo * wo * (float(stays) - _lrt_on.x) - 2.0 * wo * _lrt_on.y) * DT
+		_lrt_on = Vector2(_lrt_on.x + vo * DT, vo)
 	var w: float = CamParams.LR_IN if _lr_goal > _lr else CamParams.LR_BACK
 	_lr_v += (w * w * (_lr_goal - _lr) - 2.0 * w * _lr_v) * DT
 	_lr = maxf(_lr + _lr_v * DT, 0.0)
 	if _lr == 0.0:
 		_lr_v = maxf(_lr_v, 0.0)
+
+
+## launch-room-top: no jump up or down. The room that lets the player down holds them at one height of the picture, so whatever moves them in one tick, or takes the
+## room away in one, moves the whole picture. What a tick would add to the pace beyond LRT_JUMP is kept out (_ljt.off) and given back over LRT_CALM. The player's head
+## and feet come first: never out of the picture for it.
+func _ljt_tick(S: SimState, z: float, room: float, has: bool) -> void:
+	var me = null
+	for s in range(mini(SimHorde.seats, _F.size())):
+		if me == null and _F[s] != null and not _F[s].out:
+			me = _F[s]
+	var raw: float = _my
+	var py: float = float(me.y) if me != null else 0.0
+	if _ljt.is_empty() or int(_ljt.tick) != S.tick - 1 or absf(raw - float(_ljt.raw)) * z > 0.5 * vw:   # (the first tick, back from another picture, or a cut)
+		_ljt = {"tick": S.tick, "raw": raw, "step": 0.0, "off": 0.0, "v": 0.0, "py": py, "room": room, "poc": _poc_pos.y, "has": has, "new": true}
+		return
+	var step: float = raw - float(_ljt.raw)
+	var more: float = step - float(_ljt.step)
+	if absf(more) * z / vw > CamParams.LRT_JUMP and not bool(_ljt.new):
+		if lrt_tell:
+			lrt_jumps.append([S.tick, more * z / vw, py - float(_ljt.py), room - float(_ljt.room), _poc_pos.y - float(_ljt.poc), bool(_ljt.has), has, me.state if me != null else "nobody", me != null and me.rush != null])
+		if lrt_ease:
+			var takes: float = signf(more) * CamParams.LRT_JUMP * vw / z   # (a pace that stays is reached in a few ticks)
+			_ljt.off = float(_ljt.off) - (more - takes)
+			step = float(_ljt.step) + takes
+	_ljt.v = float(_ljt.v) + (-CamParams.LRT_CALM * CamParams.LRT_CALM * float(_ljt.off) - 2.0 * CamParams.LRT_CALM * float(_ljt.v)) * DT
+	_ljt.off = float(_ljt.off) + float(_ljt.v) * DT
+	_my = raw + float(_ljt.off)
+	if me != null and _ljt.off != 0.0:
+		var chest: float = _gy(me, SimWrap.sdx(_mx, me.x))
+		var H: float = vh / z
+		_my = clampf(_my, minf(raw, chest + (_wb_edge0(z) - CamParams.PLANE_Y) * H), maxf(raw, chest + (_wb_edge1(z) - CamParams.PLANE_Y) * H))
+		_ljt.off = _my - raw
+	_ljt.merge({"tick": S.tick, "raw": raw, "step": step, "py": py, "room": room, "poc": _poc_pos.y, "has": has, "new": false}, true)
+
+
+## launch-room-top: how many ticks more the picture stays out for body k: until LRT_PAST after the top its speed gave it as it left. None once it is down or caught,
+## and none for any of them once the player is hit (launch-room's own ticks go on).
+func _lrt_left(S: SimState, k: int, f, hit: bool) -> int:
+	var at: int = DirHorde._tg(f, DirFinish.F_AT)
+	var e: Array = _lrt.get(k, [-1, 0])
+	if int(e[0]) != at:
+		if f.vy <= 0.0:
+			return 0
+		e = [at, S.tick + int(ceil(f.vy / SimJuggle.G_BASE / DT)) + CamParams.LRT_PAST]
+	if hit:
+		e[1] = S.tick
+	_lrt[k] = e
+	return maxi(int(e[1]) - S.tick, 0) if _sld_flies(f) else 0
 
 
 ## finish-room: how far the room over him is open (_fr, 0 to 1), for a body this seat has just finished upward. From the blow, FR_IN seconds in, open until
@@ -6288,11 +6538,20 @@ func _snap_merged(S: SimState) -> void:
 	_tgf_dsh_p = 0.0
 
 
+## How much shorter a pitch draws a standing fighter, as the picture's size makes up for it: its cosine. With more-horizon only a part of it past the cap (MH_NEAR).
+func _pitch_short(deg: float) -> float:
+	var c: float = cos(deg_to_rad(deg))
+	if not more_horizon or deg <= ht_cap:
+		return c
+	var most: float = cos(deg_to_rad(ht_cap))
+	return most * pow(c / most, mh_near)
+
+
 func _own_zoom_target(S: SimState, i: int) -> float:
 	var f = _F[i]
 	var m: float = _m()
 	var r: float = CamParams.R_PANE * m
-	var pz: float = _ng_size[i] / cos(deg_to_rad(_pp(i)))   # a pitched camera foreshortens a standing fighter by cos(pitch)
+	var pz: float = _ng_size[i] / _pitch_short(_pp(i))   # a pitched camera foreshortens a standing fighter by cos(pitch)
 	if chase_slot == i:
 		r = CamParams.R_LAUNCH * m
 	var tier_f: float = 1.0 - CamParams.REF_TIER * (f.tier - 1.0)
@@ -6790,6 +7049,8 @@ var sld_open: float = CamParams.SLD_OPEN  # ... and how far the picture may open
 var sld_open_all: bool = false            # ... all of that, whatever the stop needs (tests only: the row for the width must fail)
 var _sld_w: float = 0.0                   # ... how far it is open now (log)
 var sld_low: bool = true                  # ... and holds the lowest the body lies on its last SLD_EARLY ticks, not only the stop (off: slide_hold_check --no-low)
+var sld_near_only: bool = true            # ... leaves a stop alone that is further off than SLD_ASIDE or deeper than SLD_DEEP (a check turns it off)
+var _sld_close: Array = []                # ... enemies no further than SLD_CLOSE from a player and not about to strike yet
 var sld_leads: bool = true                # ... and for where they'll be when the room is there (off: where they are, up to 14 ticks out of the picture: slide_hold_check --no-lead)
 var sld_soon: int = CamParams.SLD_SOON    # ... from this many ticks before one may begin to wind up (the checks ask for others)
 var sld_snap: bool = false                # ... and gives them their room in one tick (tests only: the pace rows must fail)
@@ -6799,6 +7060,10 @@ var _sld_was: Dictionary = {}             # ... pack body: [the player it is on,
 var _sld_by := Vector2.ZERO               # ... how far it's over for them, units (for the checks)
 var _sld_ev: Array = []                   # ... what the walk ahead would tell; nobody hears it
 var sld_told: Array = []                  # ... each answer: [tick, slot, where it stops, in how many ticks] (for the checks; cleared by reset)
+var struggle_beam: bool = CamPlaces.piece("struggleBeam")   # struggle-beam (CamParams.SB_*; data/camera/swing.json pieces, off): the split waits for the winner's beam after a full push
+var _sb_t: float = -1.0         # when the ending came (-1: no wait)
+var _sb_win: int = 0            # ... and whose beam it is
+var sb_gave: int = 0            # waits given up because a fighter was about to leave the picture (for the check)
 var launch_room: bool = CamPlaces.piece("launchRoom")   # launch-room (CamParams.LR_*; data/camera/swing.json pieces, off on main): the picture goes out for a launch only when that body would leave it too soon, and only as far as it needs: _lr_tick
 var launch_room_ticks: int = CamParams.LR_TICKS
 var launch_room_sides: bool = true   # ... by the side as well as over the top
@@ -6806,6 +7071,15 @@ var launch_room_wide: bool = false   # ... and finish-room's own 8 in 100 wider 
 var _lr: float = 0.0            # ... how much wider the picture is for it (log), its pace a second, and where it is going
 var _lr_v: float = 0.0
 var _lr_goal: float = 0.0
+var launch_room_top: bool = CamPlaces.piece("launchRoomTop")   # launch-room-top (CamParams.LRT_*; data/camera/swing.json pieces, off), with launch_room only: out until past the top, not for launch_room_ticks
+var _lrt: Dictionary = {}       # ... body: [the tick it left, the tick it's let go]
+var lrt_ease: bool = true       # ... jumps up and down are taken out (a check asks for false: as it was until then)
+var lrt_tell: bool = false      # ... (a check) and written down: [tick, widths, the player's own step, the room's, the follower's, a player for the room before and now, state, in a lunge]
+var lrt_jumps: Array = []
+var _ljt: Dictionary = {}
+var _lrt_one: bool = false      # ... the picture is one player's, with launch-room in it
+var _lrt_on := Vector2.ZERO     # ... whether one is kept, eased (value, pace)
+var _lrt_hurt: float = -99.0    # ... the player's last hurt, a tick ago
 var _fr: float = 0.0            # ... how far it is open, and when it last opened
 var _fr_t: float = -100.0
 var _fr_at: int = -1            # ... the last such blow's clock, and its body
@@ -8410,7 +8684,7 @@ func _pw_widen(f: SplitFrame) -> void:
 	_pw_cam = []
 	if _pw_w <= 0.0:
 		return
-	var least: float = CamParams.READ_FAST * vh_s / CamParams.BODY_H
+	var least: float = _pw_floor() * vh_s / CamParams.BODY_H
 	var k: float = _smootherstep(sep)
 	for i in range(2):
 		var z: float = f.cam_z[i]
@@ -8433,6 +8707,11 @@ func _pw_widen(f: SplitFrame) -> void:
 			f.cam_y[i] = lerpf(o.y, to.y, k)
 
 
+## The size floor, a share of the height.
+func _pw_floor() -> float:
+	return CamParams.LRT_FLOOR if _lrt_one else CamParams.READ_FAST
+
+
 ## The size of the player the floor counts, of those below: the smaller of the two in the one view (one who is out isn't counted), a half's own in a split.
 func _pw_least(f: SplitFrame, i: int, k: float, z: float) -> float:
 	var a: float = _pw_small(f, i, 0, z)
@@ -8448,8 +8727,11 @@ func _pw_small(f: SplitFrame, i: int, b: int, z: float) -> float:
 	if g.out:
 		return 1.0
 	var deep: float = float(g.z) - f.focus_z[i]
-	var foot: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch_of(i), vw, vh, g.x, g.y, deep)
-	var head: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch_of(i), vw, vh, g.x, g.y + CamParams.BODY_H, deep)
+	var tipped: float = f.pitch_of(i)
+	if more_horizon and mh_wide:   # (as tall as they'd be drawn at the old cap: with all of more-horizon's tilt, one at the bottom edge took the whole share away)
+		tipped = minf(tipped, ht_cap)
+	var foot: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, tipped, vw, vh, g.x, g.y, deep)
+	var head: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, tipped, vw, vh, g.x, g.y + CamParams.BODY_H, deep)
 	return clampf((head - foot).length() / (CamParams.BODY_H * z), 0.1, 2.0 if pw_drawn else 1.0)   # (more than 1: they stand nearer, or low in a tilted picture)
 
 

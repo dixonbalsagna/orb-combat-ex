@@ -26,6 +26,7 @@
     "ease",
     "redraw",
     "cutFirst",
+    "downAgain",
     "level"
   ],
   "properties": {
@@ -116,6 +117,9 @@
       "minimum": 1,
       "maximum": 12,
       "description": "ticks in which the ground goes back to the match's own where he leaves it or is taken out of the slide"
+    },
+    "downAgain": {
+      "type": "boolean"
     },
     "cutFirst": {
       "type": "boolean",

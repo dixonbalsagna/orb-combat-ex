@@ -4751,6 +4751,26 @@
                 }
               }
             },
+            "through": {
+              "type": "object",
+              "description": "A push all the way: the winner's beam that goes on through the loser. life: the seconds it is lit, as a beam's own (its tail closes from 0.4 on).",
+              "additionalProperties": false,
+              "required": [
+                "life",
+                "ticks"
+              ],
+              "properties": {
+                "life": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.4
+                },
+                "ticks": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The ticks of the match it is lit after the ending's own, at any distance: it starts that much older, and a far one lives longer. 0: as old as its front is far, and life alone ends it."
+                }
+              }
+            },
             "run": {
               "type": "object",
               "description": "From the last window's close to the blast: nothing pressed counts, and the point breaks through to the loser, or stands when even.",

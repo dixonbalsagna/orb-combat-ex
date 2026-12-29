@@ -769,6 +769,7 @@ static func dirUpdate(S: SimState, dt: float) -> void:
 	DirOutside.tick(S, dt)   # 2v2: a blow from outside lands on an opening, waits or whiffs
 	DirHorde.tick(S, dt)   # the horde: the run, the waves, the refills, the pack (sim/director/horde.gd)
 	DirWalls.tick(S)   # the walls (ADR 0015), last: the rushes arc over, and a body left inside a building is put out
+	DirPileChase.keep(S)   # ... and a chase the walls or the ground held up stays inside its own step (sim/director/pile_chase.gd)
 
 
 static func _update(S: SimState, dt: float) -> void:

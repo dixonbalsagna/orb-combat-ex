@@ -2097,6 +2097,9 @@ func _quiet_step(m: UiFighterModel) -> void:
 		_quiet_on[s] = false   # the one row that works now stays up
 		_quiet_t[s] = 0.0
 		return
+	if UiFormPrompt.spend_on and not hub.tug.is_empty() and str(hub.tug.get("end", "")) != "":
+		_quiet_on[s] = true   # the struggle is decided: its list goes before the blast, teaching line or not
+		return
 	if not m.beat_rows.is_empty():
 		_quiet_on[s] = false   # one of the first beam struggles of a match: the clash rows (what to press on the beat) stay up for the whole struggle, before the rule below
 		_quiet_t[s] = 0.0
@@ -3284,6 +3287,7 @@ func _menu_practice() -> void:
 
 
 var _menu_via_pad := false   # the last press in the start menu came from a pad (a key clears it)
+var _full_spent: Array = [false, false]
 var _menu_tip := false       # this visit to the list of modes shows the one line "a controller feels best" (the first visit only, remembered; never with a controller plugged in)
 
 
@@ -7334,7 +7338,9 @@ func _update_form(reduced: bool) -> void:
 		if ready and not bool(_form_ready_prev[i]):
 			form_prompt_shown.emit(i, m.device)
 		_form_ready_prev[i] = ready
-		var full: bool = UiFormPrompt.full_wanted(m) and not hub.sim_paused and _lb < 0.5   # full_sign: a full stick takes the slot
+		_full_spent[i] = UiFormPrompt.full_spent(_full_spent[i], not hub.tug.is_empty() or m.rs_spent, m.rs_held)
+		m.rs_spent = false
+		var full: bool = UiFormPrompt.full_wanted(m) and not _full_spent[i] and not hub.sim_paused and _lb < 0.5   # full_sign: a full stick takes the slot
 		var want: bool = full or (UiFormPrompt.wanted(m) and not hub.sim_paused and _lb < 0.5)
 		if want and o.is_empty():
 			o = _o()

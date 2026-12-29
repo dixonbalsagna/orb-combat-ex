@@ -272,5 +272,5 @@ func _init() -> void:
 
 func _finish() -> void:
 	_restore()
-	print("undermine_check: %s" % ("ok" if fails == 0 else "%d check(s) failed" % fails))
+	print("UNDERMINE: %d check(s) failed" % fails)
 	end_check(1 if fails > 0 else 0)

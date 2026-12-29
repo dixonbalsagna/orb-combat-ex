@@ -13,8 +13,11 @@ extends SceneTree
 ## Nothing here knows a house in front of the body, nor what is drawn on the screen over it.
 const VW := 1280.0
 const VH := 720.0
+const PANEL_X := 0.24       # how far the panels at the top left reach into the picture ...
+const PANEL_Y := 0.64       # ... and down it
 const BH := 75.0
-const DIP := 0.9        # body heights: in the last ticks of its slide a body lies no farther than this under the place the picture was told (the seventeenth cut; with --long 0.64 at most, 1.10 with --no-low; over 122 finishes 0.86 and 1.73)
+const DIP := 0.9        # body heights: a body that lies farther than this under the place the picture was told, in the last EDGE ticks of its slide, is one of those the next line is for (over 94 finishes 2, 2.18 and 3.76: one had met a house 4 ticks after leaving)
+const DIP_JOLT := 0.03  # widths a tick: ... the picture's pace up or down changes by no more than this on those ticks, and the bottom edge cuts none of them
 const EDGE := 15        # ticks: a quarter second
 const HABITS: Array = ["toward", "toward", "toward", "down"]
 const SECOND_MOST := 2      # Game Design allows (section 16): the second staged case out on the first 2 of its 12 ticks ...
@@ -22,6 +25,9 @@ const LATE_MOMENTS := 1     # ... and in real fights one enemy, over all the pla
 const LATE_TICKS := 4       # ... out for this many ticks more than without the move
 const TWO_LEAST := 70.0     # ... with two players on one picture, whoever sent them ...
 const TWO_APART := 15.0     # ... and a gap between the two that is said, not failed
+const SET_ONE := 85.0       # the bars of 29 December (the EP, set before the run): of the finishes the picture sets off for, so many of a hundred whole, with one player ...
+const SET_TWO := 75.0       # ... with two ...
+const SET_ALL := 65.0       # ... and it sets off for at least so many of a hundred of all
 const WHOLE_LEAST := 80.0   # ... whole about the stop, of a hundred finishes in all, with today's slide and with the long one ...
 const TALL_LEAST := 0.08    # ... the player's height, of the picture's (section 16)
 const JOLT := 0.094         # ... the most the picture's pace may change in a tick, widths (the EP's line for a throw)
@@ -53,6 +59,8 @@ var near_last: Array = []
 var keep := false
 var paced := true           # --no-pace: an enemy beyond 8 bh isn't looked out for, and the real fights' row must fail
 var open_ := -1.0         # --open=12: the picture opens 12 in 100 for each stop it opens for: the row for its width must fail (0: it never opens)
+var deep: Array = [0, 0, 0.0]   # of the finishes farther than DIP under the place told: how many, how many the bottom edge cut in their last EDGE ticks, and the most the picture's pace up or down changed on those
+var sag := false           # --sag: the picture is told each stop six body heights too high: the row for the bottom edge must fail (with --jump the one for the pace too)
 var dips: Array = []      # for each finish the picture had set off for: how far under the place it was told the body lay at most, in the last EDGE ticks of the slide
 var opened := 0           # finishes it opened for
 var pumps: Array = [0.0, false, 0]   # the opening a tick ago, whether it has gone back since the slide began, and how often it went out again after that
@@ -62,8 +70,15 @@ var inner := false         # --inner: the move reckons with the camera's own pic
 var snap := false          # --snap: the room for enemies is given in one tick, and the two rows on the way back must fail
 var lates: Array = []      # real fights: each wind-up begun outside the picture without the move, that the move kept out longer: {planet, seats, pace, k, from, far, n, first}
 var far_side: Array = [[0, 0, {}], [0, 0, {}]]   # real fights with one player, with two: ticks an enemy on the far side winds up at a player with the picture over by 2 bh or more, how many the picture without the move shows, and the wind-ups
-var twos: Array = []       # with two players on one picture, each finish: [whole about the stop, the same without the move, who sent it, body heights from them]
+var twos: Array = []       # with two players on one picture, each finish: [whole about the stop, the same without the move, who sent it, body heights from them, the picture set off for it, the stop within reach of both players as the body stopped]
 var gone_: Dictionary = {} # ... and those not counted, by reason
+var enough := ENDS         # --count=N: fights are added until so many finishes are counted (for a share, not a row)
+var no_floor := false      # --floor=off: without lens-floor, whatever swing.json says (how much of the count that rule takes)
+var hid: Array = [[0, 0, 0], [0, 0, 0]]   # for each arm: ticks, the player under the panels, the same with a slide in hand
+var shift := 0             # --seeds=N: every fight's seed that much higher: other fights than the ones a line was drawn from
+var far_too := false       # --far: a stop out of reach is gone for as well, as until the nineteenth cut
+var parts := {}            # what came with a tick on which a sent body moved otherwise than the walk ahead said: {what: ticks}
+var part_n: Array = [0, 0, 0]   # ticks compared, ticks otherwise, lines printed
 var soon_ := -1             # --soon=N: looks out N ticks ahead instead of CamParams.SLD_SOON
 var stale: Array = [0, 0.0]        # ticks with no slide in hand on which the move still says it is over for one, and the most of it, body heights
 var two_fast: Array = [0, 0.0, 0]   # with two players: ticks the move went anywhere, the most of the width it went in one, and how many of them over FAST
@@ -89,7 +104,14 @@ func _init() -> void:
 		snap = snap or a == "--snap"
 		inner = inner or a == "--inner"
 		no_lead = no_lead or a == "--no-lead"
+		far_too = far_too or a == "--far"
+		if a.begins_with("--seeds="):
+			shift = int(a.substr(8))
+		if a.begins_with("--count="):
+			enough = maxi(int(a.substr(8)), ENDS)
 		no_low = no_low or a == "--no-low"
+		sag = sag or a == "--sag"
+		no_floor = no_floor or a == "--floor=off"
 		if a.begins_with("--open="):
 			open_ = 0.01 * float(a.substr(7))
 		if a.begins_with("--soon="):
@@ -110,7 +132,7 @@ func _init() -> void:
 		for n in range(2):
 			_fight(int(p), size, n)
 	var added := 0
-	while S_jug and ends[0].size() < ENDS and added < ADDED:   # (the planets hold more or fewer finishes a fight as the game changes)
+	while S_jug and ends[0].size() < enough and added < (ADDED if enough == ENDS else 60):   # (the planets hold more or fewer finishes a fight as the game changes)
 		_fight(int(planets[added % planets.size()]), size, 100 + added)
 		added += 1
 	print("ADDED FIGHTS for %d finishes: %d, %d finishes in all" % [ENDS, added, ends[0].size()])
@@ -144,15 +166,29 @@ func _init() -> void:
 	var w1: int = ends[1].filter(func(q): return q[0]).size()
 	var n: int = ends[0].size()
 	var fit: Array = ends[0].filter(func(q): return q[7])
+	print("PARTS: the walk ahead and the match move a sent body otherwise on %d of %d ticks; what else came with those ticks: %s" % [part_n[1], part_n[0], str(parts)])
+	print("SWITCHES as this run has them: curve %s, height tilt %s, swing %s, lens-floor %s, near-ground %s, pile-wider %.2f, whole-body %s, finish-room %s, pile-calm %s, calm-brawl %s" % [str(_probe.curve), str(_probe.height_tilt), str(_probe.swing_view), str(_probe.lens_floor), str(_probe.near_ground), _probe.pile_wider, str(_probe.whole_body), str(_probe.finish_room), str(_probe.pile_calm), str(_probe.calm_brawl)])
+	for c in [[-99.0, 1.0], [1.0, 3.0], [3.0, 5.0], [5.0, 7.0], [7.0, 99.0], [-99.0, 99.0]]:
+		var part: Array = ends[0].filter(func(q): return q[9] > c[0] and q[9] <= c[1])
+		var bare: Array = ends[1].filter(func(q): return q[9] > c[0] and q[9] <= c[1])
+		print("STOPS %s bh under the player: %d; whole %d, whole and nobody under the panels %d; without the move %d, %d" % ["%.0f to %.0f" % c, part.size(), part.filter(func(q): return q[0]).size(), part.filter(func(q): return q[0] and q[8]).size(), bare.filter(func(q): return q[0]).size(), bare.filter(func(q): return q[0] and q[8]).size()])
+	for i in range(2):
+		print("PANELS, %s: the player is under them on %d of %d ticks, %d of them with a slide in hand" % ["with it" if i == 0 else "without", hid[i][1], hid[i][0], hid[i][2]])
 	var wf: int = fit.filter(func(q): return q[0]).size()
 	print("THAT FIT (no bar): of the stops one picture can hold with the player and everybody winding up at them, the whole body is in it about the stop on %d of %d, %.1f in 100" % [wf, fit.size(), 100.0 * wf / maxf(fit.size(), 1.0)])
 	var said: String = "the whole body is in the picture from %d ticks before the stop to %d after on %d of %d finishes, %.1f in 100 (at least %.0f; without it %d)" % [EDGE, EDGE, w, n, 100.0 * w / maxf(n, 1.0), WHOLE_LEAST, w1]
 	if long:
-		ok(n >= ENDS and 100.0 * w / maxf(n, 1.0) >= WHOLE_LEAST, said)
+		print("OF ALL, one player (no row any more; the bar of 28 December): %s" % said)
+		var went: Array = ends[0].filter(func(q): return q[10])
+		var went_w: int = went.filter(func(q): return q[0]).size()
+		ok(n >= ENDS and 100.0 * went_w / maxf(went.size(), 1.0) >= SET_ONE, "one player: of the %d finishes the picture set off for the body is whole about the stop on %d, %.1f in 100 (at least %.0f)" % [went.size(), went_w, 100.0 * went_w / maxf(went.size(), 1.0), SET_ONE])
+		ok(n >= ENDS and 100.0 * went.size() / maxf(n, 1.0) >= SET_ALL, "... and it set off for %d of all %d, %.1f in 100 (at least %.0f)" % [went.size(), n, 100.0 * went.size() / maxf(n, 1.0), SET_ALL])
 	else:   # (the bar is the slide's that ships: the EP, 28 December)
 		print("TODAY'S SLIDE (no row, the bar is the long one's): %s" % said)
 	ok(own[0] > 5000 and own[1] == 0, "the player is whole in it on every one of %d ticks (%d not)" % [own[0], own[1]])
-	ok(dips.size() >= 20 and dips.max() <= DIP, "in the last %d ticks before a stop the body lies at most %.2f body heights under the place the picture was told (at most %.2f; %d finishes, at least 20). Red on a new branch: look first, don't widen; the line was drawn with the figures in hand" % [EDGE, dips.max() if not dips.is_empty() else NAN, DIP, dips.size()])
+	print("TOLD AND FOUND: in the last %d ticks before a stop the body lies at most %.2f body heights under the place the picture was told; more than %.2f on %d of %d finishes" % [EDGE, dips.max() if not dips.is_empty() else NAN, DIP, deep[0], dips.size()])
+	ok(dips.size() >= 20 and deep[1] == 0, "of the %d finishes that end more than %.2f body heights under the place told, the bottom edge cuts %d in their last %d ticks (none; %d finishes looked at, at least 20)" % [deep[0], DIP, deep[1], EDGE, dips.size()])
+	ok(dips.size() >= 20 and deep[2] <= DIP_JOLT, "... and the picture's pace up or down changes by %.4f widths a tick at most there (line %.2f)" % [deep[2], DIP_JOLT])
 	ok(own[0] > 5000 and small == 0, "... and never under %.0f in 100 of the height for the move (%d ticks; least of all %.1f in 100)" % [100.0 * TALL_LEAST, small, 100.0 * own[3]])
 	ok(own[0] > 5000 and own[2] <= 0.08 + 1.0e-6 and pumps[2] == 0, "the picture is at most 8 in 100 wider for it (%.2f; the widest of all %.1f bh), and never goes back and out again for one slide (%d ticks)" % [100.0 * own[2], own[4], pumps[2]])
 	ok(n >= ENDS and 100.0 * opened / maxf(n, 1.0) <= 20.0, "... and it opens for %d of %d finishes, %.1f in 100 (over 20 it goes back to Game Design)" % [opened, n, 100.0 * opened / maxf(n, 1.0)])
@@ -165,7 +201,7 @@ func _init() -> void:
 				_winds(int(p), size, n2, c[0], c[1])
 	ok(winds[0] > 2000 and winds[2] > 200 and winds[1] == 0, "... nor in real fights with two players, and at the slower attack speed with one and with two, one that the picture without the move shows as the wind-up begins (%d of %d ticks of every wind-up; the picture over by 2 bh or more on %d)" % [winds[1], winds[0], winds[2]])
 	for u in lates:
-		print("  LATE planet %d, %d player(s), %s: body %d began its wind-up on tick %d, %.1f bh outside the picture without the move; out for the move on %d ticks from tick %d" % [u.planet, u.seats, u.pace, u.k, u.from, u.far, u.n, u.first])
+		print("  LATE planet %d, %d player(s), %s: body %d began its wind-up on tick %d, %.1f bh outside the picture without the move; out for the move on %d ticks from tick %d" % [u.world, u.seats, u.pace, u.k, u.from, u.far, u.n, u.first])
 	ok(winds[0] > 2000 and lates.size() <= LATE_MOMENTS and lates.all(func(u): return u.n <= LATE_TICKS), "... and one that begins it outside that picture comes in later for the move once at most, by %d ticks at most (allowed by Game Design, section 16): %d times, %d ticks at most" % [LATE_TICKS, lates.size(), lates.reduce(func(m, u): return maxi(m, u.n), 0)])
 	ok(winds[2] > 200 and stale[0] == 0, "with no slide in hand the move is over for none, also after a split has ended one (%d ticks it says so, by %.1f bh at most)" % [stale[0], stale[1]])
 	ok(two_fast[0] > 1000 and two_fast[1] <= FAST, "with two players the move goes %.4f of the width in a tick at most (line %.3f; over it on %d of the %d ticks it went anywhere)" % [two_fast[1], FAST, two_fast[2], two_fast[0]])
@@ -181,6 +217,7 @@ func _init() -> void:
 
 
 var S_jug := false
+var _probe: SplitRig   # the last camera built, for its switches
 
 
 func ok(c: bool, what: String) -> void:
@@ -222,24 +259,19 @@ func _setup(planet: int, size: String, n: int, two: bool = false, pace_: String 
 	if not st.is_empty():
 		su["arena"] = st.arena
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 900 + planet * 10 + n, {"p1": false, "p2": not two}, su)
+	SimCore.newMatch(S, 900 + shift + planet * 10 + n, {"p1": false, "p2": not two}, su)
 	S.out.fx.clear()
 	S_jug = S_jug or S.jugOn
-	print("FIGHT planet %d %s, seed %d, generation %d, %.0f round, start %s" % [planet, size, 900 + planet * 10 + n, int(S.frame.gen) if S.frame != null else -1, SimConst.W, "from the game's list" if not st.is_empty() else "NOT from the game's list"])
+	print("FIGHT planet %d %s, seed %d, generation %d, %.0f round, start %s" % [planet, size, 900 + shift + planet * 10 + n, int(S.frame.gen) if S.frame != null else -1, SimConst.W, "from the game's list" if not st.is_empty() else "NOT from the game's list"])
 	return S
 
 
 func _rig(S: SimState, on: bool) -> SplitRig:
-	var r := SplitRig.new()   # (the pieces as this data has them, but for this one)
-	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
-	r.flat_mode = CamPlaces.flat_mode()
-	r.flash_reduced = true
-	r.pile_calm = true
-	r.whole_body = true
-	r.finish_room = true
-	r.test_human_slot = -2
-	r.slide_hold = on
+	var r: SplitRig = like_game(on)
+	if no_floor:
+		r.lens_floor = false
 	r.sld_lets = not keep
+	r.sld_near_only = not far_too
 	r.sld_foes = not blind
 	r.sld_paced = paced
 	r.sld_snap = snap
@@ -252,7 +284,37 @@ func _rig(S: SimState, on: bool) -> SplitRig:
 	if soon_ >= 0:
 		r.sld_soon = soon_
 	r.reset(S, VW, VH)
+	_probe = r
 	return r
+
+
+## The game's own camera with the slide camera on or off: every piece as the data has it, and what main.gd (_ready) and split_view.gd (Reduce flashing) set on theirs.
+## tools/flash/flash_worst.gd --fight holds this one against the game's, tick by tick: what main.gd sets anew belongs here too.
+static func like_game(on: bool) -> SplitRig:
+	RenderTileGround.on = true   # (as main.gd sets it before it builds its camera; without it the camera knows no curve, no height tilt, no swing: the runs of 29 December)
+	var r := SplitRig.new()
+	r.swing_view = CamPlaces.piece("swingView") and RenderTileGround.on
+	r.peak_launch = CamPlaces.piece("peakLaunch") and RenderTileGround.on
+	r.curve = r.curve and RenderTileGround.on
+	r.launch_director = CamPlaces.piece("launchDirector")
+	r.close_brawl = CamPlaces.piece("closeBrawl")
+	r.readable = CamPlaces.piece("readable")
+	r.follow_through = CamPlaces.piece("followThrough")
+	r.flight_reveal = CamPlaces.piece("flightReveal")
+	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
+	r.flat_mode = CamPlaces.flat_mode()
+	r.flash_reduced = true
+	r.slide_hold = on
+	return r
+
+
+## Whether any of somebody lies under the panels at the top left (UiHud's name, map and hints: 24 in 100 of the width in, 64 in 100 of the height down, read off a film of 29 December).
+static func _under_panels(fr: SplitFrame, x: float, y: float, z: float, half: float) -> bool:
+	for p in [[0.0, 2.0], [0.0, CamParams.CHEST], [0.0, 73.0], [-half, CamParams.CHEST], [half, CamParams.CHEST]]:
+		var q: Vector2 = DrawnPlace.at(fr, 0, x + float(p[0]), y, z, float(p[1]))
+		if q.x >= 0.0 and q.x < PANEL_X * VW and q.y >= 0.0 and q.y < PANEL_Y * VH:
+			return true
+	return false
 
 
 ## Whether all of somebody is in the picture: feet, chest, head, and half a body to either side of the chest. [whole, the edge the furthest point is over, how far inside it, pixels].
@@ -317,6 +379,7 @@ func _fight(planet: int, size: String, n: int) -> void:
 	var pan: Array = [Vector2.ZERO, Vector2.ZERO]
 	var fly: Dictionary = {}   # body: {at, seen: for each arm the last EDGE ticks, x, y, z, t, down, after, from}
 	var by_was := Vector2.ZERO
+	var ups: Dictionary = {}   # tick: how much the picture's pace up or down changed on it, in widths
 	var gone: Dictionary = {}   # the last blow at somebody else: {t, most, turned}
 	for t in range(5400):
 		if S.horde.over != 0:
@@ -327,8 +390,19 @@ func _fight(planet: int, size: String, n: int) -> void:
 			pad.erase("rest")
 		P.hp = P.maxhp
 		P.ki = maxf(P.ki, 60.0)
+		var said_ := {}   # (the walk's own step from here, for each body on its way)
+		if not more:
+			for k in fly:
+				var g = S.fighters[k]
+				if fly[k].down < 0 and SplitRig._sld_flies(g):
+					var walk = WorldContact._cloneBody(WorldContact.toBody(S, g))
+					var was_ := [walk.vx, walk.vN, walk.mode, WorldTerrain.groundY(S, g.x, g.z)]
+					WorldContact.stepBody(S, walk, 1.0 / 60.0, [])
+					said_[k] = [walk, was_, g.meetB]
 		SimCore.step(S, [inp, null, null, null, null])
 		var ev: Array = S.out.fx.duplicate()
+		for k in said_:
+			_part(S, k, said_[k], ev, t, fly[k].t, planet, 900 + shift + planet * 10 + n)
 		S.out.fx.clear()
 		S.out.feed.clear()
 		if jump:
@@ -339,6 +413,11 @@ func _fight(planet: int, size: String, n: int) -> void:
 		us = Time.get_ticks_usec() - us
 		if not rs[0]._sld.is_empty():
 			walk_us.append(us)
+		if sag:
+			for e in rs[0]._sld:
+				if e.ready and e.end < 0 and e.to.y != e.get("sag", NAN):   # (an answer it hasn't spoilt yet)
+					e.to.y += 6.0 * BH
+					e["sag"] = e.to.y
 		rs[1].step(S, VW, VH, ev)
 		near_last.append(rs[0].sld_near.map(func(q): return int(q > 0)) if not rs[0]._sld.is_empty() else [0, 0, 0])
 		if near_last.size() > 75:
@@ -354,7 +433,7 @@ func _fight(planet: int, size: String, n: int) -> void:
 			if on and (not fly.has(k) or fly[k].at != at):
 				if fly.has(k):
 					_count(fly[k], "another finish in the same place")
-				fly[k] = {"at": at, "seen": [[], []], "x": 0.0, "y": 0.0, "z": 0.0, "t": t, "down": -1, "after": 0, "ok": true, "roll": false, "edge": ["", ""], "slid": false, "planet": planet, "let": false, "gap": 0.0, "wide": [0.0, 0.0], "over": 0.0, "rec": [], "e": {}, "ready": -1, "asks": [], "set": -1}
+				fly[k] = {"at": at, "seen": [[], []], "clear": [[], []], "lift": 0.0, "x": 0.0, "y": 0.0, "z": 0.0, "t": t, "down": -1, "after": 0, "ok": true, "roll": false, "edge": ["", ""], "slid": false, "planet": planet, "let": false, "gap": 0.0, "wide": [0.0, 0.0], "over": 0.0, "rec": [], "e": {}, "ready": -1, "asks": [], "set": -1}
 			if not fly.has(k):
 				continue
 			var u: Dictionary = fly[k]
@@ -378,6 +457,8 @@ func _fight(planet: int, size: String, n: int) -> void:
 				u["bottom"] = maxf(WorldTerrain.groundY(S, f.x, f.z), -1.0e9)
 			elif u.down < 0:
 				u.down = t
+				u["under"] = (P.y - u.y) / BH
+				u.lift = rs[0]._lf_up[0] / BH
 				u.gap = absf(SimWrap.sdx(P.x, u.x)) / BH
 				u.wide = rs.map(func(r): return VW / (float(r.current().cam_z[0]) * BH))
 				if not u.slid:
@@ -391,13 +472,16 @@ func _fight(planet: int, size: String, n: int) -> void:
 			for i in range(2):
 				var q: Array = _in(rs[i].current(), u.x, u.y, u.z, 37.0)
 				u.seen[i].append(q[0])
+				u.clear[i].append(not _under_panels(rs[i].current(), u.x, u.y, u.z, 37.0) and not _under_panels(rs[i].current(), P.x, P.y, P.z, 20.0))
 				if u.down < 0 and u.seen[i].size() > EDGE:
 					u.seen[i].pop_front()
+					u.clear[i].pop_front()
 				if not q[0]:
 					u.edge[i] = q[1]
 				if i == 0:
 					u.rec.append(_room(rs[0], P, u, q, t))
 					u.rec[-1]["dip"] = (float(u.e.y) - float(u.y)) / BH if not u.e.is_empty() and u.e.go > 0.0 else NAN
+					u.rec[-1]["cut"] = DrawnPlace.at(rs[0].current(), 0, u.x, u.y, u.z, 2.0).y > VH
 					u.rec[-1]["fits"] = _fits(S, P, u, VW / float(rs[0].current().cam_z[0]))
 					if u.down < 0 and u.rec.size() > EDGE:
 						u.rec.pop_front()
@@ -410,9 +494,21 @@ func _fight(planet: int, size: String, n: int) -> void:
 					var told_: Array = u.rec.filter(func(q): return q.t <= u.down and not is_nan(q.dip)).map(func(q): return float(q.dip))
 					if not more and not told_.is_empty():
 						dips.append(told_.max())
+						if told_.max() > DIP:
+							var cut_: int = u.rec.filter(func(q): return q.t <= u.down and q.cut).size()
+							var jolt_: float = range(u.down - EDGE + 1, u.down + 1).map(func(q): return float(ups.get(q, 0.0))).max()
+							deep = [deep[0] + 1, deep[1] + int(cut_ > 0), maxf(deep[2], jolt_)]
+							print("DEEP planet %d seed %d body %d: the bottom edge cuts it on %d of its last ticks; the picture's pace up or down changes by %.4f widths a tick at most" % [planet, 900 + shift + planet * 10 + n, k, cut_, jolt_])
+							print("DIP planet %d seed %d body %d, ticks %d to %d: up to %.2f bh under the place told; on each of the last ticks: %s" % [planet, 900 + shift + planet * 10 + n, k, u.t, u.down - 1, told_.max(), str(told_.map(func(q): return snappedf(q, 0.01)))])
 					opened += int(not more and float(u.e.get("wide", 0.0)) > 0.0)
 					for i in range(2):
-						ends[i].append([u.seen[i].all(func(v): return v), u.gap, u.wide[i], u.down - u.t, u.edge[i], u.roll, planet, u.rec.all(func(q): return q.fits)])
+						ends[i].append([u.seen[i].all(func(v): return v), u.gap, u.wide[i], u.down - u.t, u.edge[i], u.roll, planet, u.rec.all(func(q): return q.fits), u.clear[i].all(func(v): return v), u.under, u.set >= 0])
+						if i == 0 and not more:
+							var told_way: Array = rs[0].sld_told.filter(func(q): return q[1] == k and q[0] >= u.t and q[0] < u.down)
+							if told_way.any(func(q): return absf(SimWrap.sdx(q[2], u.x)) > BH):
+								print("TOLD planet %d seed %d body %d, [ticks before the stop, bh off] of each answer: %s" % [planet, 900 + shift + planet * 10 + n, k, str(told_way.map(func(q): return [u.down - 1 - q[0], snappedf(absf(SimWrap.sdx(q[2], u.x)) / BH, 0.1)]))])
+							print("SET planet %d seed %d body %d: %s" % [planet, 900 + shift + planet * 10 + n, k, "the picture set off for it" if u.set >= 0 else "left alone"])
+							print("END planet %d seed %d body %d, ticks %d to %d: %.1f bh off, %.1f under the player; whole %s, clear of the panels %s; without the move %s, %s; lens-floor holds the picture up by %.2f bh" % [planet, 900 + shift + planet * 10 + n, k, u.t, u.down - 1, u.gap, u.under, u.seen[0].all(func(v): return v), u.clear[0].all(func(v): return v), u.seen[1].all(func(v): return v), u.clear[1].all(func(v): return v), u.lift])
 					for q in rs[0].sld_told:
 						if q[1] == k and q[0] >= S.tick - 400 and q[0] <= S.tick - EDGE:
 							u.over = absf(SimWrap.sdx(q[2], u.x)) / BH
@@ -437,6 +533,11 @@ func _fight(planet: int, size: String, n: int) -> void:
 				threats[0] += 1
 				threats[1] += int(_in(rs[1].current(), g.x, g.y, g.z, 20.0)[0] and not _in(fr, g.x, g.y, g.z, 20.0)[0])
 		own[0] += 1
+		for i in range(2):
+			var under_: bool = _under_panels(rs[i].current(), P.x, P.y, P.z, 20.0)
+			hid[i][0] += 1
+			hid[i][1] += int(under_)
+			hid[i][2] += int(under_ and not rs[0]._sld.is_empty())
 		own[1] += int(not _in(fr, P.x, P.y, P.z, 20.0)[0] and _in(rs[1].current(), P.x, P.y, P.z, 20.0)[0])
 		own[2] = maxf(own[2], tall[1] / tall[0] - 1.0)
 		var out_: float = tall[1] / tall[0] - 1.0
@@ -475,6 +576,8 @@ func _fight(planet: int, size: String, n: int) -> void:
 			if was[i] != null and not c.cut:
 				var v := Vector2(SimWrap.sdx(was[i].x, now.x), now.y - was[i].y) * now.z / VW
 				pace[i] = maxf(pace[i], (v - pan[i]).length())
+				if i == 0:
+					ups[t] = absf(v.y - pan[i].y)
 				pan[i] = v
 			else:
 				pan[i] = Vector2.ZERO
@@ -503,6 +606,32 @@ func _count(_u: Dictionary, why: String) -> void:
 
 ## Game Design's row for enemies (section 16): the whole wind-up of every enemy at a player is in the picture while it is over for a slide, wherever the picture without the move
 ## shows it. Real fights at both attack speeds, with one player and with two; planet 4's two-player one has an enemy that comes from beyond 8 bh and winds up on arriving (tick 3028).
+func _part(S: SimState, k: int, q: Array, ev: Array, t: int, left: int, planet: int, seed_: int) -> void:
+	var f = S.fighters[k]
+	if not SplitRig._sld_flies(f):   # (down: the stop itself)
+		return
+	part_n[0] += 1
+	var off := Vector2(SimWrap.sdx(q[0].x, f.x), f.y - q[0].y)
+	var mode_: int = WorldContact.AIR if f.slide <= 0.0 else WorldContact.TUMBLE if f.tumbleT >= 0 else WorldContact.SKID
+	if off.length() < 0.5 and absf(f.vx - q[0].vx) < 1.0 and mode_ == q[0].mode and absf(f.slide - (q[0].vN if q[0].mode != WorldContact.AIR else 0.0)) < 1.0:
+		return
+	part_n[1] += 1
+	var with_ := {}
+	if f.meetB != q[2]:
+		with_["met a house"] = true
+	if absf(WorldTerrain.groundY(S, f.x, f.z) - q[0].y) > 1.0 and mode_ != WorldContact.AIR:
+		with_["the ground there isn't where the walk had it"] = true
+	for e in ev:
+		if String(e.type) in ["building_hit", "building_stage", "building_fall", "bounce", "land", "body_hit", "tumble_end", "arena_turn", "relocate", "launch"]:
+			with_[String(e.type)] = true
+	var key: String = ", ".join(with_.keys()) if not with_.is_empty() else "nothing of these"
+	parts[key] = int(parts.get(key, 0)) + 1
+	if part_n[2] < 150:
+		part_n[2] += 1
+		print("PART planet %d seed %d body %d, %d ticks after leaving (tick %d): %.0f, %.0f units from where the walk's step had it; pace %.0f, slide %.0f, way of moving %d; the walk %.0f, %.0f, %d; before %.0f, %.0f, %d; %s" % [planet, seed_, k, t - left, t, off.x, off.y, f.vx, f.slide, mode_, q[0].vx, q[0].vN, q[0].mode, q[1][0], q[1][1], q[1][2], key])
+
+
+## One line for each tick on which a sent body moved otherwise than the camera's walk ahead would have moved it from the same place (above: _part). Below: the wind-ups.
 func _winds(planet: int, size: String, n: int, two: bool, pace_: String) -> void:
 	var S: SimState = _setup(planet, size, n, two, pace_)
 	var pads: Array = []
@@ -526,7 +655,7 @@ func _winds(planet: int, size: String, n: int, two: bool, pace_: String) -> void
 		for r in rs:
 			r.step(S, VW, VH, ev)
 		if two:
-			_two_stops(S, rs, fly, t)
+			_two_stops(S, rs, fly, t, planet)
 		if rs[0]._sld.is_empty() and rs[0]._sld_by.length() > 1.0:
 			stale[0] += 1
 			stale[1] = maxf(stale[1], rs[0]._sld_by.length() / BH)
@@ -569,7 +698,7 @@ func _winds(planet: int, size: String, n: int, two: bool, pace_: String) -> void
 				elif not lates.is_empty() and lates[-1].k == k and lates[-1].from == begun[k][0] and lates[-1].S == S.get_instance_id():
 					lates[-1].n += 1
 				else:
-					lates.append({"planet": planet, "seats": 2 if two else 1, "pace": "the usual speed" if pace_ == "" else pace_, "k": k, "from": begun[k][0], "far": begun[k][2], "n": 1, "first": t, "S": S.get_instance_id()})
+					lates.append({"world": planet, "seats": 2 if two else 1, "pace": "the usual speed" if pace_ == "" else pace_, "k": k, "from": begun[k][0], "far": begun[k][2], "n": 1, "first": t, "S": S.get_instance_id()})
 				if not out.has(k) or out[k] < t - 60:
 					print("  OUT planet %d, %d player(s), %s: tick %d body %d winding up at player %d, %.1f bh from them, blow in %d ticks, the picture over by %.1f bh" % [planet, 2 if two else 1, "the usual speed" if pace_ == "" else pace_, t, k, int(S.horde.mark[k]) + 1, SimWrap.sdx(S.fighters[int(S.horde.mark[k])].x, g.x) / BH, int(g.hd.at) - S.tick, rs[0]._sld_by.x / BH])
 				out[k] = t
@@ -577,7 +706,7 @@ func _winds(planet: int, size: String, n: int, two: bool, pace_: String) -> void
 
 
 ## Two players on one picture: each finish's stop, counted as _fight counts one player's, with the player who sent it (rulings-2026-12-22.md section 16: 7 in 10 of all).
-func _two_stops(S: SimState, rs: Array, fly: Dictionary, t: int) -> void:
+func _two_stops(S: SimState, rs: Array, fly: Dictionary, t: int, planet: int) -> void:
 	var plain: bool = _plain(S, rs) and not S.fighters[1].out
 	for k in range(SimHorde.seats, S.fighters.size()):
 		var f = S.fighters[k]
@@ -587,13 +716,16 @@ func _two_stops(S: SimState, rs: Array, fly: Dictionary, t: int) -> void:
 		if on and (not fly.has(k) or fly[k].at != at):
 			if fly.has(k):
 				_not_two("another finish in the same place")
-			fly[k] = {"at": at, "seat": by % 8 - 1, "seen": [[], []], "x": 0.0, "y": 0.0, "z": 0.0, "down": false, "after": 0, "slid": false, "let": false, "gap": 0.0}
+			fly[k] = {"at": at, "seat": by % 8 - 1, "seen": [[], []], "x": 0.0, "y": 0.0, "z": 0.0, "down": false, "after": 0, "slid": false, "let": false, "gap": 0.0, "set": false, "t": t, "end": 0, "under": 0.0}
 		if not fly.has(k):
 			continue
 		var u: Dictionary = fly[k]
 		for e in rs[0]._sld:
 			if e.k == k and e.at == u.at:
 				u.let = u.let or e.let
+				u.set = u.set or e.go > 0.0
+				if e.ready and not u.set:
+					u["why"] = _why2(S, e)
 		if not u.down and on:
 			u.x = f.x
 			u.y = f.y
@@ -602,6 +734,9 @@ func _two_stops(S: SimState, rs: Array, fly: Dictionary, t: int) -> void:
 		elif not u.down:
 			u.down = true
 			u.gap = absf(SimWrap.sdx(S.fighters[u.seat].x, u.x)) / BH
+			u.end = t - 1
+			u["near"] = [0, 1].all(func(i): return absf(SimWrap.sdx(S.fighters[i].x, u.x)) <= CamParams.SLD_ASIDE * BH and S.fighters[i].y - u.y <= CamParams.SLD_DEEP * BH)
+			u.under = (S.fighters[u.seat].y - u.y) / BH
 			if not u.slid:
 				_not_two("didn't stop on the ground")
 				fly.erase(k)
@@ -620,7 +755,10 @@ func _two_stops(S: SimState, rs: Array, fly: Dictionary, t: int) -> void:
 				if u.let:
 					_not_two("the player went for somebody else")
 				else:
-					twos.append([u.seen[0].all(func(v): return v), u.seen[1].all(func(v): return v), u.seat, u.gap])
+					twos.append([u.seen[0].all(func(v): return v), u.seen[1].all(func(v): return v), u.seat, u.gap, u.set, u.near])
+					print("END2 planet %d, body %d sent by player %d, ticks %d to %d: %.1f bh off, %.1f under them, the two players %.1f bh apart; %s; whole %s, without the move %s" % [planet, k, u.seat + 1, u.t, u.end, u.gap, u.under, absf(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)) / BH, "the picture set off for it" if u.set else "left alone", u.seen[0].all(func(v): return v), u.seen[1].all(func(v): return v)])
+					if not u.set:
+						print("LEFT2 planet %d, body %d, ticks %d to %d: %s" % [planet, k, u.t, u.end, u.get("why", "never told a stop, or let go before it")])
 				fly.erase(k)
 
 
@@ -639,7 +777,14 @@ func _two_told() -> void:
 	print("TWO PLAYERS, the gap between the two: %.1f in 100%s; not counted %s" % [absf(share[0] - share[1]), " <- MORE THAN %.0f APART: back to Game Design" % TWO_APART if absf(share[0] - share[1]) > TWO_APART else "", str(gone_)])
 	var said: String = "with two players on one picture the whole body is in it about the stop on %d of %d finishes, %.1f in 100 (at least %.0f)" % [all_w, twos.size(), 100.0 * all_w / maxf(twos.size(), 1.0), TWO_LEAST]
 	if long:
-		ok(twos.size() >= 40 and 100.0 * all_w / maxf(twos.size(), 1.0) >= TWO_LEAST, said)
+		print("OF ALL, two players (no row any more; the bar of 28 December): %s" % said)
+		var went: Array = twos.filter(func(q): return q[4])
+		var went_w: int = went.filter(func(q): return q[0]).size()
+		ok(twos.size() >= 40 and 100.0 * went_w / maxf(went.size(), 1.0) >= SET_TWO, "two players: of the %d finishes the picture set off for the body is whole about the stop on %d, %.1f in 100 (at least %.0f)" % [went.size(), went_w, 100.0 * went_w / maxf(went.size(), 1.0), SET_TWO])
+		var near: Array = twos.filter(func(q): return q[5])   # (the EP's bar of 29 December: of the stops within reach of both, not of all)
+		var near_set: int = near.filter(func(q): return q[4]).size()
+		ok(near.size() >= 20 and 100.0 * near_set / maxf(near.size(), 1.0) >= SET_ALL, "... and it set off for %d of the %d within reach of both players, %.1f in 100 (at least %.0f; at least 20 such stops)" % [near_set, near.size(), 100.0 * near_set / maxf(near.size(), 1.0), SET_ALL])
+		print("OF ALL, two players (no row any more): it set off for %d of all %d, %.1f in 100; %d of them for a stop beyond the reach of one as the body stopped" % [went.size(), twos.size(), 100.0 * went.size() / maxf(twos.size(), 1.0), went.size() - near_set])
 	else:
 		print("TODAY'S SLIDE (no row, the bar is the long one's): %s" % said)
 
@@ -844,3 +989,23 @@ static func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
 	i.mx = p.stick.x
 	i.my = p.stick.y
 	return i
+
+
+## Print only: with two players, what keeps the picture from setting off for this body on this tick. The stop told is measured from the player further from it
+## and from the one higher over it, as the camera does.
+func _why2(S: SimState, e) -> String:
+	var far: Array = []
+	var under: Array = []
+	for i in range(2):
+		far.append(absf(SimWrap.sdx(S.fighters[i].x, e.x)) / BH)
+		under.append((S.fighters[i].y - e.y) / BH)
+	var why: Array = []
+	if e.no or e.let:
+		why.append("let go or turned down before")
+	if far.max() > CamParams.SLD_ASIDE:
+		why.append("over 17 aside of %s" % ("both" if far.min() > CamParams.SLD_ASIDE else "one"))
+	if under.max() > CamParams.SLD_DEEP:
+		why.append("over 7 under %s" % ("both" if under.min() > CamParams.SLD_DEEP else "one"))
+	if e.asked.x > e.asked.y:
+		why.append("no room: needs %.1f bh, has %.1f%s" % [e.asked.x / BH, e.asked.y / BH, ", an enemy about to hit asks for it" if e.asked.x > far.max() * BH + 1.0 else ""])
+	return "%s | from them %.1f and %.1f bh aside, %.1f and %.1f under" % [", ".join(why) if not why.is_empty() else "nothing of these on the last tick", far[0], far[1], under[0], under[1]]

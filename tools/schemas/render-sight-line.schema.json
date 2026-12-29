@@ -6,11 +6,22 @@
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
-  "required": ["schema", "swingLine", "endsOnWater", "ramp"],
+  "required": ["schema", "swingLine", "endsOnWater", "air", "ramp"],
   "properties": {
     "schema": { "const": "render.sight-line/1" },
     "swingLine": { "type": "boolean" },
     "endsOnWater": { "type": "boolean" },
+    "air": {
+      "type": "object",
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "required": ["on", "from", "to"],
+      "properties": {
+        "on": { "type": "boolean" },
+        "from": { "type": "number", "minimum": 60, "maximum": 300 },
+        "to": { "type": "number", "minimum": 61, "maximum": 320 }
+      }
+    },
     "ramp": {
       "type": "object",
       "patternProperties": { "^_": {} },

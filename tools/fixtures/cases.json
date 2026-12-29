@@ -288312,6 +288312,12 @@
       }
     },
     {
+      "id": "audio-tug-cues-burst-cap-missing",
+      "schema": "audio-tug-cues.schema.json",
+      "mutate": [{"file": "audio/data/tug_cues.json", "del": ["/end/overwhelmed~1burst/cap"]}],
+      "expect": {"rule": "required", "pointer": "/end/overwhelmed~1burst"}
+    },
+    {
       "id": "audio-tug-cues-valid",
       "schema": "audio-tug-cues.schema.json",
       "mutate": [
@@ -319619,6 +319625,54 @@
       }
     },
     {
+      "id": "render-beam-end-required",
+      "schema": "render-beam-end.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/throughRunsOut"
+          ],
+          "file": "data/render/beam-end.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-beam-end-type",
+      "schema": "render-beam-end.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/throughRunsOut": 1
+          },
+          "file": "data/render/beam-end.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/throughRunsOut"
+      }
+    },
+    {
+      "id": "render-beam-end-extra",
+      "schema": "render-beam-end.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/allBeams": true
+          },
+          "file": "data/render/beam-end.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/allBeams"
+      }
+    },
+    {
       "id": "render-sight-line-swingline-required",
       "schema": "render-sight-line.schema.json",
       "mutate": [
@@ -319664,6 +319718,102 @@
       "expect": {
         "rule": "type",
         "pointer": "/swingLine"
+      }
+    },
+    {
+      "id": "render-sight-line-air-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/air"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-sight-line-air-from-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/air/from"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/air"
+      }
+    },
+    {
+      "id": "render-sight-line-air-on-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/air/on": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/air/on"
+      }
+    },
+    {
+      "id": "render-sight-line-air-from-low",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/air/from": 20
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/air/from"
+      }
+    },
+    {
+      "id": "render-sight-line-air-to-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/air/to": "high"
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/air/to"
+      }
+    },
+    {
+      "id": "render-sight-line-air-unknown-key",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/air/extra": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/air/extra"
       }
     },
     {
@@ -320099,6 +320249,54 @@
       }
     },
     {
+      "id": "render-see-through-slide-body-required",
+      "schema": "render-see-through.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/slideBody"
+          ],
+          "file": "data/render/see-through.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-see-through-slide-body-number",
+      "schema": "render-see-through.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/slideBody": 1
+          },
+          "file": "data/render/see-through.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/slideBody"
+      }
+    },
+    {
+      "id": "render-see-through-slide-body-word",
+      "schema": "render-see-through.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/slideBody": "on"
+          },
+          "file": "data/render/see-through.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/slideBody"
+      }
+    },
+    {
       "id": "render-crater-bands-tones-required",
       "schema": "render-crater-bands.schema.json",
       "mutate": [
@@ -320281,6 +320479,54 @@
         {
           "del": [
             "/cutFirst"
+          ],
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-plough-down-again-not-bool",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/downAgain": 1
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/downAgain"
+      }
+    },
+    {
+      "id": "render-plough-down-again-a-word",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/downAgain": "on"
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/downAgain"
+      }
+    },
+    {
+      "id": "render-plough-down-again-required",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/downAgain"
           ],
           "file": "data/render/plough.json"
         }
@@ -322123,6 +322369,54 @@
       }
     },
     {
+      "id": "render-still-ground-start-second-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/startSecond": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/startSecond"
+      }
+    },
+    {
+      "id": "render-still-ground-start-second-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/startSecond": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/startSecond"
+      }
+    },
+    {
+      "id": "render-still-ground-start-second-no-null",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/startSecond": null
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/startSecond"
+      }
+    },
+    {
       "id": "render-still-ground-rims-required",
       "schema": "render-still-ground.schema.json",
       "mutate": [
@@ -322504,6 +322798,54 @@
       "expect": {
         "rule": "type",
         "pointer": "/groovesKeep"
+      }
+    },
+    {
+      "id": "render-still-ground-bodies-stand-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/bodiesStand"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-bodies-stand-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/bodiesStand": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/bodiesStand"
+      }
+    },
+    {
+      "id": "render-still-ground-bodies-stand-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/bodiesStand": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/bodiesStand"
       }
     },
     {

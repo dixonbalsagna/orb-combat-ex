@@ -1,0 +1,5 @@
+{
+  "schema": "render.beam-end/1",
+  "_about": "Rendering's switch for how the beam that goes on through the loser of a struggle ends (render/core/beam_view.gd; docs/rendering/pending/beam-runs-out). throughRunsOut: it stays at full strength until its tail leaves the hand and falls over what is left; off, it falls from 0.3 s like every beam, before its tail has moved. Every other beam is as it was. Page words: beamrunsout, nobeamrunsout.",
+  "throughRunsOut": false
+}
