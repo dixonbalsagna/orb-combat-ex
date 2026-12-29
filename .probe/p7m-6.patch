@@ -1,0 +1,268 @@
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index a1e4121a5..57059b003 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -184,6 +184,9 @@ var _tan: float = 0.5
+ func _init(p: PaneWorld, f: RenderTileField) -> void:
+ 	pane = p
+ 	field = f
++	for w in OS.get_cmdline_user_args():
++		if w.begins_with("--partsat="):   # tests only: what each part of the drawing adds at a place (render/tools/ground_parts.gd; builds leave it out)
++			load("res://render/tools/ground_parts.gd").watch(self)
+ 
+ 
+ ## data/render/sight-line.json, read once (empty when missing): the sight line's switches (swingLine).
+diff --git a/render/tools/ground_parts.gd b/render/tools/ground_parts.gd
+new file mode 100644
+index 000000000..8efed231c
+--- /dev/null
++++ b/render/tools/ground_parts.gd
+@@ -0,0 +1,248 @@
++extends RefCounted
++## What each part of the drawing adds to the ground at a place, the frame before and in a frame (Rendering, 2026-12-28; docs/rendering/pending/blow-rims/README.md). Tests only, off without its words:
++##   --partsat=<match tick>[,...]          the frames asked about
++##   --partsin=<face.level.i.j>[,...]      the tiles looked over, as QA's count names them ("tile f5 L4 62,80" is 5.4.62.80)
++## Reads what the frame has drawn, last in the frame, through drawn_ground.gd's own parts, and changes nothing. Every line begins with PARTS.
++
++const D := preload("res://render/tools/drawn_ground.gd")
++const MOVED: float = 3.0   # units: a node that moves by more is counted
++const STOOD: float = 0.5   # ... where the match's own ground moved by less than this
++const TOLD: int = 2        # nodes told in full of each kind
++const APART: int = 3       # ... at least so many nodes from each other
++
++static var _views: int = 0
++
++
++class Late extends Node:
++	var go: Callable
++
++	func _process(_dt: float) -> void:
++		go.call()
++
++
++## One look at one view's ground, each frame, after everything that draws it.
++static func watch(tg) -> void:
++	var ticks: Array = []
++	var tiles: Array = []
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--partsat="):
++			for s in a.get_slice("=", 1).split(",", false):
++				ticks.append(int(s))
++		elif a.begins_with("--partsin="):
++			for s in a.get_slice("=", 1).split(",", false):
++				var n: PackedStringArray = s.split(".")
++				if n.size() == 4:
++					tiles.append([int(n[0]), int(n[1]), int(n[2]), int(n[3])])
++	var view: int = _views
++	_views += 1
++	print("PARTS asked: view %d, at ticks %s, in tiles %s; craters only cut: %s; rims taken out from the first frame: %s" % [view, ticks, tiles, WorldCraters.globeCutOnly(), RenderTileField.rims_in])
++	if ticks.is_empty() or tiles.is_empty():
++		return
++	var late := Late.new()
++	late.process_priority = 99999   # (QA's count reads at 100000)
++	var kept: Dictionary = {}   # tile -> what it had in the frame before
++	var of: WeakRef = weakref(tg)
++	late.go = func() -> void:
++		var g = of.get_ref()
++		if g == null:
++			late.queue_free()
++			return
++		_look(g, view, ticks, tiles, kept)
++	Engine.get_main_loop().root.add_child.call_deferred(late)
++
++
++static func _look(tg, view: int, ticks: Array, tiles: Array, kept: Dictionary) -> void:
++	var S: SimState = tg.field._S
++	if S == null or kept.get("done", -1) == S.tick:
++		return
++	kept["done"] = S.tick
++	if ticks.has(int(S.tick)):
++		for at in tiles:
++			_tell(tg, S, view, at, kept.get(str(at), {}), _nodes(tg, S, at))
++	if ticks.has(int(S.tick) + 1):
++		for at in tiles:
++			kept[str(at)] = _nodes(tg, S, at)
++
++
++## The place of a tile in the view's buffer, or -1.
++static func _place(tg, at: Array) -> int:
++	var B: PackedFloat32Array = tg._buf
++	var face: Vector3 = RenderTileField.FACES[at[0]][0]
++	for q in range(int(tg._drawn)):
++		var o: int = q * 16
++		var size: float = B[o + 11]
++		if size <= 0.0 or face.dot(Vector3(B[o], B[o + 4], B[o + 8])) < 0.9:
++			continue
++		if int(round(log(2.0 / (size * float(RenderTileField.LEVEL0))) / log(2.0))) == at[1] and int(round((B[o + 3] + 1.0) / size)) == at[2] and int(round((B[o + 7] + 1.0) / size)) == at[3]:
++			return o
++	return -1
++
++
++## Every node of a tile as this frame draws it: {tick, marks, layer, wider, nodes: Vector2i -> its parts}, or {} where the view doesn't draw the tile.
++static func _nodes(tg, S: SimState, at: Array) -> Dictionary:
++	var o: int = _place(tg, at)
++	if o < 0:
++		return {}
++	var tf = tg.field
++	var B: PackedFloat32Array = tg._buf
++	var lay: int = int(B[o + 12] + 0.01)
++	var wider: bool = int(floor(B[o + 15] / 16.0)) != int(at[1])
++	var out: Dictionary = {}
++	for b in range(26):
++		for a in range(26):
++			var c: Array = D._corner(S, tg.pane, tg, tf, o, a, b)
++			var g: Vector2 = c[0]
++			var d: Vector3 = D._dir(Vector3(B[o], B[o + 4], B[o + 8]), Vector3(B[o + 1], B[o + 5], B[o + 9]), Vector3(B[o + 2], B[o + 6], B[o + 10]), B[o + 3] + g.x / 25.0 * B[o + 11], B[o + 7] + g.y / 25.0 * B[o + 11])
++			var p: Dictionary = {"d": d, "held": float(c[1]), "bare": float(c[2]), "sim": float(tf._sim_ground(d))}
++			var bowls: float = D.bowls(tg, d)
++			p["bowls"] = bowls
++			p["strip"] = D.laid(S, tg.pane, tg, d) - bowls
++			if not wider:
++				var q: int = (int(round(g.y)) + 1) * 28 + int(round(g.x)) + 1
++				p["tile"] = float(tf._hs[lay][q])
++				p["dug"] = float(RenderTileField.dug_of(tf._cs[lay], q))
++				var over: Vector2 = D._rims_over(tg.mat, d) if WorldCraters.globeCutOnly() else Vector2.ZERO
++				p["rims"] = -over.y
++				p["rims_old"] = over.x
++				p["floors"] = D.floors(tg, d, p["tile"], p["dug"]) + over.y
++			else:   # (a wider size's points stand in: its height and the floors in one)
++				p["tile"] = float(D._corner(S, tg.pane, tg, tf, o, a, b, true)[2])
++				p["dug"] = 0.0
++				p["rims"] = 0.0
++				p["rims_old"] = 0.0
++				p["floors"] = 0.0
++			p["each_bowl"] = _each_bowl(tg, S, d)
++			p["each_floor"] = _each_floor(tg, d, p["tile"], p["dug"])
++			out[Vector2i(a, b)] = p
++	return {"tick": int(S.tick), "marks": int(S.storeN), "layer": lay, "wider": wider, "nodes": out}
++
++
++## Each bowl the vertex stage lays there: mark -> [what it adds as open as it is, how far open]. The mark is looked up by its place; -1 - k where none is found.
++static func _each_bowl(tg, S: SimState, d: Vector3) -> Dictionary:
++	var m: ShaderMaterial = tg.mat
++	var out: Dictionary = {}
++	var got = m.get_shader_parameter("cb_n")
++	if got == null or int(got) <= 0:
++		return out
++	var A = m.get_shader_parameter("cb_a")
++	var B = m.get_shader_parameter("cb_b")
++	var now: float = float(m.get_shader_parameter("cb_now"))
++	var opens: float = float(m.get_shader_parameter("cb_open"))
++	var rim: Vector2 = m.get_shader_parameter("cb_rim")
++	for k in range(int(got)):
++		var a: Vector4 = A[k]
++		var b: Vector4 = B[k]
++		var u: float = (d - Vector3(a.x, a.y, a.z)).length() * float(tg._reff) / a.w
++		if u >= 1.0 + rim.y:
++			continue
++		var t: float = clampf((now - b.z) / opens, 0.0, 1.0)
++		out[_mark(S, Vector3(a.x, a.y, a.z), a.w, k)] = [WorldCrater.profile(u, b.x, b.y) * t * t * (3.0 - 2.0 * t), t]
++	return out
++
++
++static func _mark(S: SimState, at: Vector3, radius: float, k: int) -> int:
++	for i in range(int(S.storeN) - 1, -1, -1):
++		var o: int = i * WorldStore.STRIDE
++		if absf(float(S.store[o + 4]) - radius) < 0.01 and at.distance_to(Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])) < 1.0e-6:
++			return i
++	return -1 - k
++
++
++## Each level floor that reaches there: mark -> [how far it pulls the ground by itself, its level, its weight, how far open].
++static func _each_floor(tg, d: Vector3, h: float, dug: float) -> Dictionary:
++	var m: ShaderMaterial = tg.mat
++	var out: Dictionary = {}
++	var got = m.get_shader_parameter("fl_n")
++	if got == null or int(got) <= 0:
++		return out
++	var A = m.get_shader_parameter("fl_a")
++	var B = m.get_shader_parameter("fl_b")
++	var ease: float = float(m.get_shader_parameter("fl_ease"))
++	for k in range(int(got)):
++		var a: Vector4 = A[k]
++		var b: Vector4 = B[k]
++		var v: Vector3 = d - Vector3(a.x, a.y, a.z)
++		var u: float = v.length() * a.w
++		var w: float = 1.0 - clampf((u - 1.0) * ease, 0.0, 1.0)
++		if w <= 0.0:
++			continue
++		var may: float = D._floor_most(m, k, v, u, 1.0 + 1.0 / ease, b.z) if b.w > 0.5 else 1.0e9
++		w *= w * (3.0 - 2.0 * w)
++		out[int(tg.field.floors[k][0]) if k < tg.field.floors.size() else -1 - k] = [b.y * maxf(w * minf(0.0, b.x - h - dug), -may), b.x, w, b.y]
++	return out
++
++
++static func _tell(tg, S: SimState, view: int, at: Array, was: Dictionary, now: Dictionary) -> void:
++	var name: String = "tick %d, view %d, tile f%d L%d %d,%d" % [int(S.tick), view, at[0], at[1], at[2], at[3]]
++	if was.is_empty() or now.is_empty():
++		print("PARTS %s: not drawn in this view %s: nothing said" % [name, "in this frame" if now.is_empty() else "in the frame before"])
++		return
++	var ups: Array = []
++	var downs: Array = []
++	var off: Array = []
++	for k in now.nodes:
++		var a: Dictionary = was.nodes[k]
++		var b: Dictionary = now.nodes[k]
++		var by: float = b.bare - a.bare
++		if absf(b.sim - a.sim) < STOOD:
++			if by > MOVED:
++				ups.append([by, k])
++			elif by < -MOVED:
++				downs.append([-by, k])
++		elif absf(b.bare - b.sim) > MOVED:
++			off.append([absf(b.bare - b.sim), k])
++	print("PARTS %s: marks %d -> %d; its points %s; %d of %d nodes RISE by over %.0f units and %d DROP where the match's ground stood still; at %d the match's ground moved in this frame and the picture is over %.0f off it" % [name, was.marks, now.marks,
++			"from a wider size" if now.wider else ("as before" if was.layer == now.layer and not was.wider and _same(was, now) else "NEW in this frame"), ups.size(), now.nodes.size(), MOVED, downs.size(), off.size(), MOVED])
++	for kind in [["rises", ups], ["drops", downs], ["is off the match", off]]:
++		var list: Array = kind[1]
++		list.sort_custom(func(x, y) -> bool: return x[0] > y[0])
++		var told: Array = []
++		for e in list:
++			var k: Vector2i = e[1]
++			if told.size() >= TOLD:
++				break
++			if told.any(func(q) -> bool: return maxi(absi(q.x - k.x), absi(q.y - k.y)) < APART):
++				continue
++			told.append(k)
++			_node(tg, S, kind[0], k, was, now)
++
++
++static func _same(was: Dictionary, now: Dictionary) -> bool:
++	for k in now.nodes:
++		if was.nodes[k].tile != now.nodes[k].tile:
++			return false
++	return true
++
++
++static func _node(tg, S: SimState, what: String, k: Vector2i, was: Dictionary, now: Dictionary) -> void:
++	var a: Dictionary = was.nodes[k]
++	var b: Dictionary = now.nodes[k]
++	var line: String = "PARTS   node %d,%d %s: drawn %.1f -> %.1f, the match %.1f -> %.1f |" % [k.x, k.y, what, a.bare, b.bare, a.sim, b.sim]
++	for part in [["tile", "the tile"], ["dug", "(of it dug)"], ["floors", "level floors"], ["rims", "rims taken out"], ["rims_old", "(rims it has out already)"], ["bowls", "bowls"], ["strip", "the strip"]]:
++		line += " %s %.1f -> %.1f," % [part[1], a[part[0]], b[part[0]]]
++	line += " the lens rule %.1f -> %.1f" % [a.held - a.bare, b.held - b.bare]
++	line += " | the sum is off by %.2f and %.2f" % [a.bare - a.tile - a.floors - a.rims - a.bowls - a.strip, b.bare - b.tile - b.floors - b.rims - b.bowls - b.strip]
++	print(line)
++	var all: float = WorldStore.heightDelta(S, b.d.x, b.d.y, b.d.z)
++	for i in range(int(S.storeN)):
++		var gives: float = all - WorldStore.heightDeltaX(S, b.d.x, b.d.y, b.d.z, i)
++		var drawn: bool = a.each_bowl.has(i) or b.each_bowl.has(i) or a.each_floor.has(i) or b.each_floor.has(i)
++		if absf(gives) < 0.05 and not drawn:
++			continue
++		var o: int = i * WorldStore.STRIDE
++		var s: String = "PARTS     mark %d%s, kind %d, %.0f wide, %.0f deep, rim %.0f, stands for %d: the match has %.1f of it here" % [i, " NEW" if i >= int(was.marks) else "", int(S.store[o]), float(S.store[o + 4]), float(S.store[o + 5]), float(S.store[o + 6]), int(S.store[o + WorldStore.O_SUP]), gives]
++		s += "; bowl %s -> %s" % [_bowl(a.each_bowl.get(i)), _bowl(b.each_bowl.get(i))]
++		s += "; level floor %s -> %s" % [_floor(a.each_floor.get(i)), _floor(b.each_floor.get(i))]
++		s += "; the tiles being made %s" % ("leave it to the vertex stage" if tg.field._hide_all.has(i) else "hold it")
++		print(s)
++	for n in b.each_bowl:
++		if int(n) < 0:
++			print("PARTS     a bowl with no mark in the match: %s -> %s" % [_bowl(a.each_bowl.get(n)), _bowl(b.each_bowl.get(n))])
++
++
++static func _bowl(e) -> String:
++	return "none" if e == null else "%.1f (%.2f open)" % [e[0], e[1]]
++
++
++static func _floor(e) -> String:
++	return "none" if e == null else "%.1f (level %.1f, weight %.2f, %.2f open)" % [e[0], e[1], e[2], e[3]]
