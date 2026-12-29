@@ -1,0 +1,124 @@
+diff --git a/ui/core/ui_event_hub.gd b/ui/core/ui_event_hub.gd
+index 8b0e8e5..779ff60 100644
+--- a/ui/core/ui_event_hub.gd
++++ b/ui/core/ui_event_hub.gd
+@@ -896,6 +896,7 @@ func _on_press_ack(m: UiFighterModel, d: Dictionary) -> void:
+ 			_sig_state(m, "expired")
+ 		"sig_fired":
+ 			_sig_state(m, "fired")
++			m.rs_spent = true   # the beam left, struggle or not
+ 		"chase_no_ki", "chase_late":
+ 			_refusal(m, str(d.get("kind", "")))   # Encounter's press-wait: a chase press with no energy, or one that ran out
+ 		"refused", "energy", "held", "lapsed", "empty", "stunned":   # stunned: a press made in a stun, cleared by Encounter's press-wait; it shows as a refused press does
+diff --git a/ui/core/ui_fighter_model.gd b/ui/core/ui_fighter_model.gd
+index 8411b95..b6b69db 100644
+--- a/ui/core/ui_fighter_model.gd
++++ b/ui/core/ui_fighter_model.gd
+@@ -102,6 +102,7 @@ var cstage_capped: bool = false         # it stopped rising at what the energy p
+ var cstage_t: float = 0.0
+ var cstage_beam: bool = false          # the charge began with Energy held: a beam, not a blow (full_sign's words)
+ var rs_held: bool = false              # the right stick is held, as the sim reads it this tick (full_sign: no chip once it is let go)
++var rs_spent := false   # a beam left on this hold of the stick
+ var charge_on: bool = false
+ var launcher_known: bool = false       # the director says whether this fighter's launcher is ready or resting (patch keys launcher_ready and launcher_rest_left): the plate's LAUNCH or RESTING mark
+ var launcher_ready: bool = false
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 116fdf7..011e563 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -2097,6 +2097,9 @@ func _quiet_step(m: UiFighterModel) -> void:
+ 		_quiet_on[s] = false   # the one row that works now stays up
+ 		_quiet_t[s] = 0.0
+ 		return
++	if UiFormPrompt.spend_on and not hub.tug.is_empty() and str(hub.tug.get("end", "")) != "":
++		_quiet_on[s] = true   # the struggle is decided: its list goes before the blast, teaching line or not
++		return
+ 	if not m.beat_rows.is_empty():
+ 		_quiet_on[s] = false   # one of the first beam struggles of a match: the clash rows (what to press on the beat) stay up for the whole struggle, before the rule below
+ 		_quiet_t[s] = 0.0
+@@ -3284,6 +3287,7 @@ func _menu_practice() -> void:
+ 
+ 
+ var _menu_via_pad := false   # the last press in the start menu came from a pad (a key clears it)
++var _full_spent: Array = [false, false]
+ var _menu_tip := false       # this visit to the list of modes shows the one line "a controller feels best" (the first visit only, remembered; never with a controller plugged in)
+ 
+ 
+@@ -7334,7 +7338,9 @@ func _update_form(reduced: bool) -> void:
+ 		if ready and not bool(_form_ready_prev[i]):
+ 			form_prompt_shown.emit(i, m.device)
+ 		_form_ready_prev[i] = ready
+-		var full: bool = UiFormPrompt.full_wanted(m) and not hub.sim_paused and _lb < 0.5   # full_sign: a full stick takes the slot
++		_full_spent[i] = UiFormPrompt.full_spent(_full_spent[i], not hub.tug.is_empty() or m.rs_spent, m.rs_held)
++		m.rs_spent = false
++		var full: bool = UiFormPrompt.full_wanted(m) and not _full_spent[i] and not hub.sim_paused and _lb < 0.5   # full_sign: a full stick takes the slot
+ 		var want: bool = full or (UiFormPrompt.wanted(m) and not hub.sim_paused and _lb < 0.5)
+ 		if want and o.is_empty():
+ 			o = _o()
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 49575e5..3029931 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -10672,6 +10672,7 @@ func _full_sign_rules() -> void:
+ 	m.ai = true
+ 	var cpu: bool = UiFormPrompt.full_wanted(m)
+ 	m.ai = false
++	_ok(UiFormPrompt.full_spent(false, true, true) and UiFormPrompt.full_spent(true, false, true) and not UiFormPrompt.full_spent(true, false, false) and not UiFormPrompt.full_spent(false, false, true), "full sign: a struggle spends the hold, until the stick is let go")
+ 	_ok(on and not off and not early and not gone and not cpu, "full sign: only with its row on, at the top stage, while a person holds the stick")
+ 	var lay := UiLayout.new()
+ 	lay.compute(Vector2(1280, 720), false)
+@@ -10713,6 +10714,35 @@ func _full_sign_rules() -> void:
+ 		say.call(how[0], how[1])
+ 		await _frames(hud, 3)
+ 		ends.append(was and not full_up.call() and fm.cstage == 0)
++	var seen: Array = []; var stage := ""; var was: Dictionary = UiData._feature_override.duplicate()
++	for mended in [true, false]:
++		UiFormPrompt.spend_on = mended
++		for cause in ["struggle", "beam"]:
++			hud.hub.patch(0, {"rs_held": false})
++			await _frames(hud, 3)
++			UiData.set_feature("full_sign", true); charge.call()   # as the rows above do: form_free off and the stick_stage cue
++			await _frames(hud, 3)
++			var before: bool = full_up.call(); stage = "wanted=%s row=%s held=%s stage=%s/%s ai=%s ko=%s cine='%s' form_free=%s paused=%s lb=%s plan=%s" % [UiFormPrompt.full_wanted(fm), UiData.feature("full_sign"), fm.rs_held, fm.cstage, fm.cstage_of, fm.ai, fm.ko, fm.cinematic, fm.form_free, hud.hub.sim_paused, hud._lb, hud._form_plan[0]] if stage == "" else stage
++			if cause == "struggle":
++				hud.hub.tug = {"a": 0, "d": 1, "end_n": 0, "k": 0, "pulse_t": 99.0, "age": 0.0, "mid": 0.5, "marks": [], "end_t": 0.0, "end": ""}
++			else:
++				fm.rs_spent = true
++			await _frames(hud, 3)
++			var during: bool = full_up.call()
++			hud.hub.tug = {}
++			await _frames(hud, 3)
++			seen.append([before, during, full_up.call()])
++		fm.teach = "x"
++		fm.teach_left = 5.0
++		hud.hub.tug = {"a": 0, "d": 1, "end_n": 0, "k": 0, "pulse_t": 99.0, "age": 0.0, "mid": 0.5, "marks": [], "end_t": 0.0, "end": "won"}
++		await _frames(hud, 3)
++		UiData.set_feature("legend_quiet", true); fm.skid = ""; fm.practice = false; hud._quiet_step(fm); seen.append(hud._quiet_on[0])
++		hud.hub.tug = {}
++		fm.teach = ""
++	UiFormPrompt.spend_on = true; print("full sign stage left: overrides before ", was, " after ", UiData._feature_override); UiData._feature_override = was.duplicate(); hud.hub.tug = {}; fm.teach = ""; fm.teach_left = 0.0; fm.rs_spent = false; hud.hub.patch(0, {"rs_held": false, "cstage": 0, "form_free": true}); hud._quiet_on = [false, false]; hud._quiet_t = [0.0, 0.0]
++	_ok(seen[0][0], "the stage: the sign is up before the struggle (%s)" % stage)
++	_ok(seen.slice(0, 3) == [[true, false, false], [true, false, false], true], "full sign: through the HUD, none in a struggle or after a beam leaves until the stick is let go, and the hint list goes once decided (struggle before/during/after %s; beam left before/during/after %s; list gone once decided %s)" % [seen[0], seen[1], seen[2]])
++	_ok(seen.slice(3, 6) == [[true, true, true], [true, true, true], false], "full sign, control: with the mend off the sign stays and so does the list (struggle before/during/after %s; beam left before/during/after %s; list gone once decided %s)" % [seen[3], seen[4], seen[5]])
+ 	_ok(up and not ends.has(false), "full sign: up inside an exchange, and gone when the stick is let go or the charge is lost, spoiled or thrown (%s)" % str(ends))
+ 	hud.hub.patch(0, {"avail_transform": true, "form_free": true, "rs_held": false})
+ 	await _frames(hud, 3)
+diff --git a/ui/widgets/ui_form_prompt.gd b/ui/widgets/ui_form_prompt.gd
+index 9a32992..69515a7 100644
+--- a/ui/widgets/ui_form_prompt.gd
++++ b/ui/widgets/ui_form_prompt.gd
+@@ -27,6 +27,14 @@ static func wanted(m: UiFighterModel) -> bool:
+ 
+ 
+ ## full_sign: whether a held right stick at its top stage is to be told (the HUD adds the pause).
++## A struggle spends this hold of the stick: the sign stays away, in it and after, until the stick is let go.
++static var spend_on := true   # hud_check turns the mend off, to see its rows fail without it
++
++
++static func full_spent(spent: bool, struggle: bool, held: bool) -> bool:
++	return spend_on and (struggle or (spent and held))
++
++
+ static func full_wanted(m: UiFighterModel) -> bool:
+ 	return UiData.feature("full_sign") and not m.ai and m.rs_held and m.cstage_of > 0 and m.cstage >= m.cstage_of and not m.ko and m.cinematic == ""
+ 
