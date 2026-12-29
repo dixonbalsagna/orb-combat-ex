@@ -1,0 +1,233 @@
+World, 28 December (EP): after Rendering's beside.patch. tile_ground_check takes nothing from neighbours; a probe (NOT TO LAND) times a tile with one and two finished beside it, taken against worked out. NOT PARSED, NOT RUN. On perf/joined-next.
+After the two planet rows:  godot --headless --path . --script res://sim/world/tools/tile_beside_probe.gd -- --planets=7,4
+
+diff --git a/sim/world/tools/tile_beside_probe.gd b/sim/world/tools/tile_beside_probe.gd
+new file mode 100644
+index 0000000..2d66f64
+--- /dev/null
++++ b/sim/world/tools/tile_beside_probe.gd
+@@ -0,0 +1,212 @@
++extends SceneTree
++## NOT TO LAND (World, 28 December; EP). Where a finest render tile's milliseconds go. render/core/tile_field.gd itself is compiled here with a timer round five of its calls (nothing else
++## changed): the height worked out, the field's records, the store's marks (craters), the planet's water at a point, the holes' water. The rest is colours, the loop and the store of the tile.
++##   godot --headless --path . --script res://sim/world/tools/tile_beside_probe.gd -- --planets=7,4
++
++const PARTS: Array = [
++	["height", "h = SimField.heightOf(int(_S.frame.seed), int(_S.frame.gen), 1, dp[0], dp[1], dp[2])"],
++	["field records", "h = WorldField.applyRecords(_S, dp[0], dp[1], dp[2], h)"],
++	["crater marks", "var pp: PackedFloat64Array = _parts(dp[0], dp[1], dp[2])"],
++	["planet water", "wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h, null, not WorldFill.floodOn())"],
++	["hole water", "wet = _hole_wet(dp[0], dp[1], dp[2], h, bare, bowl, wet)"]]
++const EXTRA: String = """
++
++var spent: Array = [0, 0, 0, 0, 0]
++var calls: Array = [0, 0, 0, 0, 0]
++"""
++
++var S: SimState
++
++
++func _copy() -> GDScript:
++	var src: String = FileAccess.get_file_as_string("res://render/core/tile_field.gd").replace("\r\n", "\n")
++	for i in range(PARTS.size()):
++		var l: String = PARTS[i][1]
++		if src.count(l) != 1:
++			print("TILE BESIDE: FAIL, the line to time is there %d times: %s" % [src.count(l), l])
++			return null
++		src = src.replace(l, "var _u%d: int = Time.get_ticks_usec(); %s; spent[%d] += Time.get_ticks_usec() - _u%d; calls[%d] += 1" % [i, l, i, i, i])
++	src = src.replace("class_name RenderTileField", "")
++	var g := GDScript.new()
++	g.source_code = src + EXTRA
++	return g if g.reload() == OK else null
++
++
++func _ready_field(fd) -> void:
++	fd.begin(S)
++	while not fd.boot(100000):
++		pass
++
++
++## Forget what was read for tile k, so each timed build starts cold (the bake's own nodes stay).
++func _forget(k: int) -> void:
++	var F = WorldField.of(WorldPlanet.make(int(S.frame.seed)))
++	F.sh = {}
++	F.sb = {}
++	F.shOld = {}
++	F.sbOld = {}
++	for n in _nodes_of(F, k):
++		if (n[1] % F.stride != 0 or n[2] % F.stride != 0):
++			F.b[n[0]] = WorldField.UNKNOWN
++
++
++## The canonical nodes under and round tile k: [index, i, j].
++func _nodes_of(F, k: int) -> Array:
++	var t: Array = _parts(k)
++	var out: Array = []
++	var n: int = RenderTileField.level_n(t[1])
++	var per: float = float(F.N) / float(n)
++	for j in range(maxi(0, int(t[3] * per) - 3), mini(F.N, int((t[3] + 1) * per) + 3) + 1):
++		for i in range(maxi(0, int(t[2] * per) - 3), mini(F.N, int((t[2] + 1) * per) + 3) + 1):
++			out.append([t[0] * F.side * F.side + j * F.side + i, i, j])
++	return out
++
++
++## [face, level, i, j] of a tile key, found through key_of (no knowledge of its bits).
++var _made: Dictionary = {}
++func _parts(k: int) -> Array:
++	return _made[k]
++
++
++func _key(dir: Vector3) -> int:
++	var L: int = RenderTileField.LEVELS - 1
++	var k: int = RenderTileField.key_at(dir, L)
++	var n: int = RenderTileField.level_n(L)
++	WorldField._locate(dir.x, dir.y, dir.z, n)
++	_made[k] = [WorldField._lf, L, clampi(int(WorldField._la), 0, n - 1), clampi(int(WorldField._lb), 0, n - 1)]
++	return k
++
++
++func _build(fd, k: int) -> float:
++	_forget(k)
++	var t0: int = Time.get_ticks_usec()
++	fd._start(k)
++	var turns: int = 0
++	while not fd._fill_job(fd.clock_us(), 1000000000) and turns < 1000:
++		turns += 1
++	return float(Time.get_ticks_usec() - t0) / 1000.0
++
++
++func _say(what: String, v: Array) -> String:
++	if v.is_empty():
++		return "%s none" % what
++	var s: Array = v.duplicate()
++	s.sort()
++	return "%s %.2f / %.2f" % [what, s[s.size() / 2], s[mini(s.size() - 1, int(s.size() * 0.95))]]
++
++
++func _time(name: String, fa, fb, keys: Array) -> void:   # fa unused. Each tile after one and two of its neighbours are made and stored, with every point worked out and with the shared ones taken
++	for beside in [1, 2]:
++		var times: Array = [[], []]
++		var sums: Array = [[0.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]
++		var taken: int = 0
++		var worst: float = 0.0
++		var n: int = 0
++		for pass_ in range(2):
++			for k in keys:
++				var side: int = RenderTileField.level_n((k >> 3) & 7)
++				if ((k >> 6) & 511) + 1 >= side or ((k >> 15) & 511) + 1 >= side:
++					continue
++				var got: Array = []
++				for all_ in [true, false]:
++					fb._touched.clear()
++					_build(fb, k + (1 << 6))
++					if beside == 2:
++						_build(fb, k + (1 << 15))
++					fb.read_all = all_
++					fb.spent = [0, 0, 0, 0, 0]
++					var had: int = fb.beside_nodes
++					var t: float = _build(fb, k)
++					fb.read_all = false
++					var w: int = 0 if all_ else 1
++					times[w].append(t)
++					sums[w][5] += t
++					for q in range(5):
++						sums[w][q] += float(fb.spent[q]) / 1000.0
++					if not all_:
++						taken += fb.beside_nodes - had
++					got.append(fb._job_h.duplicate())
++				n += 1
++				for q in range(mini(got[0].size(), got[1].size())):
++					worst = maxf(worst, absf(got[0][q] - got[1][q]))
++		if n == 0 or taken == 0:
++			print("VOID %s, %d beside: no point was taken from a neighbour (%d tiles)" % [name, beside, n])
++			continue
++		for w in range(2):
++			var line: String = ""
++			var rest: float = sums[w][5] / n
++			for q in range(5):
++				line += "%s %.1f; " % [PARTS[q][0], sums[w][q] / n]
++				rest -= sums[w][q] / n
++			print("BESIDE %s, %d finished beside, %s: %d tiles; ms middle / 95th %s; MEAN %.1f: %sthe rest %.1f" % [name, beside, "every point worked out" if w == 0 else "shared points taken", n, _say("", times[w]), sums[w][5] / n, line, rest])
++		print("BESIDE %s, %d beside: %d points taken a tile; heights differ by %.4f at most" % [name, beside, taken / n, worst])
++
++
++func _random(planet: int) -> Dictionary:
++	var out: Dictionary = {"land": [], "coast": [], "mountain": []}
++	var F = WorldField.of(WorldPlanet.make(planet))
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 1000 + planet
++	var n: int = RenderTileField.level_n(RenderTileField.LEVELS - 1)
++	for tries in range(60000):
++		if out.land.size() >= 60 and out.coast.size() >= 60 and out.mountain.size() >= 60:
++			break
++		var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
++		var k: int = _key(d)
++		var t: Array = _parts(k)
++		var wet: int = 0
++		for c in [[0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98], [0.5, 0.5]]:
++			var q: Array = WorldField.dirOf(t[0], int((t[2] + c[0]) * 1000), int((t[3] + c[1]) * 1000), n * 1000)
++			wet += 1 if SimField.heightOf(planet, int(S.frame.gen), 1, q[0], q[1], q[2]) < WorldWater.SEA_LEVEL else 0
++		var idx: int = WorldField.ensure(F, t[0], clampi(int((t[2] + 0.5) * F.N / n), 0, F.N), clampi(int((t[3] + 0.5) * F.N / n), 0, F.N))
++		var kind: String = "coast" if wet > 0 and wet < 5 else ("" if wet == 5 else ("mountain" if int(F.b[idx]) == WorldPlanet.BIO_MOUNTAINS else "land"))
++		if kind != "" and out[kind].size() < 60:
++			out[kind].append(k)
++	return out
++
++
++func _init() -> void:
++	var planets: Array = [7, 4]
++	for arg in OS.get_cmdline_user_args():
++		if str(arg).begins_with("--planets="):
++			planets = Array(str(arg).get_slice("=", 1).split(",")).map(func(s): return int(s))
++	var copy: GDScript = _copy()
++	if copy == null:
++		quit(1)
++		return
++	WorldFill.setFlood(true)
++	WorldDeep.setOn(true)
++	WorldRanges.setOn(true)
++	WorldCraters.setCutOnly(true)
++	WorldCraters.setFlattenHeld(true)
++	for planet in planets:
++		S = SimCore.createSim()
++		SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"horde": false, "planet": planet, "touch": 1, "planetGen": 3, "planetSize": "big", "intro": false})
++		var fa := RenderTileField.new()
++		_ready_field(fa)
++		var fb = copy.new()
++		_ready_field(fb)
++		print("planet %d, big: %d columns" % [planet, SimConst.NC])
++		var sets: Dictionary = _random(planet)
++		for kind in sets:
++			pass
++		var line: Array = []
++		var spots: Array = []
++		for s in range(6):
++			var x0: float = float(SimConst.NC) * SimConst.COL * (float(s) + 0.5) / 6.0
++			spots.append(x0)
++			for m in range(10):
++				SimField.pointAt(S, SimWrap.wrap(x0 + float(m - 5) * 800.0))
++				line.append(_key(Vector3(SimField.ox, SimField.oy, SimField.oz).normalized()))
++		var had: int = int(S.storeN)
++		for x0 in spots:
++			for c in range(10):
++				WorldCrater.dig(S, SimWrap.wrap(x0 + float(c - 5) * 800.0), 30.0, S.fighters[0], "impact", 0.0, 1.0, false)
++		print("planet %d: %d records dug" % [planet, int(S.storeN) - had])
++		for fd in [fa, fb]:
++			for turn in range(200):
++				fd.fill(100000)
++		_time("planet %d the same tiles with 10 craters near" % planet, fa, fb, line)
++		SimCore.dispose(S)
++	print("TILE BESIDE: done")
++	quit(0)
+diff --git a/sim/world/tools/tile_ground_check.gd b/sim/world/tools/tile_ground_check.gd
+index 2c69dd7..0a06ff6 100644
+--- a/sim/world/tools/tile_ground_check.gd
++++ b/sim/world/tools/tile_ground_check.gd
+@@ -51,6 +51,7 @@ func _match_read(at: Array) -> Array:   # what the match reads at these points
+ 
+ 
+ func _init() -> void:
++	RenderTileField.read_all = true   # no tile takes points from another here: one made 500 too high would hand them on
+ 	var t_all: int = Time.get_ticks_msec()
+ 	for planet in [7, 4]:
+ 		WorldFill.setFlood(true)

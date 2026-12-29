@@ -1,0 +1,311 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 9b8479b169c49e9ec2c6675f6c2d32eb0e6b807f..d5739e2e8e35b195a1f9c40daafc04733af4a9c8 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1720,6 +1720,9 @@ jobs:
+       - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
++      - name: "A new tile of ground takes the points it shares with the finished tiles beside it from them, the same to the byte as worked out (tile_beside_check)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/tile_beside_check.gd'
+       - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd'
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 9de25c2f6ae43c78a1db536704c906b8b9f65a09..1125b4fb5863d989a35a4e01919e340a390a3415 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -120,6 +120,10 @@ var _job_at: int = 0
+ var _job_recs: bool = false
+ var _job_wet: bool = false
+ var _job_lakes: bool = true         # ... and a lake's or a river's record reaches it: its nodes ask the records for water (_quick_rows asks the same way)
++var _touched: Dictionary = {}       # a tile made whole by its own reads -> the part of it a mark has changed, or asked for, since (an empty rect: none). Tiles beside each other share three rows of points:
++var beside_nodes: int = 0           # ... a new one takes them from those outside that part, and so many have been taken (_beside)
++static var read_all: bool = false   # tests only: every point of a new tile is worked out, as until 2026-12-28 (tile_beside_check: the same bytes)
++static var beside_any: bool = false # tests only: a tile's points are taken whatever has changed since (tile_beside_check: it must show)
+ static var all_water: bool = false  # tests only: every tile a record reaches asks for water, as until 2026-12-28 (tile_ground_check: the same bytes)
+ var _job_band: bool = false
+ var _job_marks: bool = false        # the job's nodes take the store's grooves (a field world, level 1 and finer, a store with marks)
+@@ -1046,6 +1050,7 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 	var rw: int = _job_rect[2] - a0 + 1
+ 	if _job_quick and not _quick_rows(t0, budget_us):
+ 		return false
++	var beside: Array = _beside(f, L, i, j, n)
+ 	while _job_at < _job_n:
+ 		var a: int = a0 + _job_at % rw
+ 		var b: int = b0 + _job_at / rw
+@@ -1057,6 +1062,13 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 			if _job_skips % 8 == 0 and clock_us() - t0 > budget_us:
+ 				return false
+ 			continue
++		if not beside.is_empty() and _from_beside(beside, a, b, q):
++			_job_at += 1
++			_job_skips += 1
++			spend(RenderLook.TILE_STEADY_SKIP_US)
++			if _job_skips % 8 == 0 and clock_us() - t0 > budget_us:
++				return false
++			continue
+ 		var r: Array
+ 		if _job_draft:
+ 			r = _draft_node(_point_dir(_job_key, a - 1, b - 1), q)
+@@ -1105,6 +1117,61 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 	return true
+ 
+ 
++## The four tiles beside the job's own on its face (right, left, below, above) whose points it may take, each as [heights, water, bytes, grooves, bare ground, the part changed since], [] for none;
++## no list at all where every point has to be read. A shared point is the same node of World's lattice, by whole numbers, so what's worked out there is the same to the byte: as long as the tile
++## beside was read whole, no mark has touched the point since, and every mark in the store has been asked for and cut.
++func _beside(f: int, L: int, i: int, j: int, n: int) -> Array:
++	if read_all or _job_part or _job_by != null or not field_world or _job_free:
++		return []
++	if not beside_any and (_marks_n != int(_S.storeN) or _marks_hash != int(_S.storeHash) or not _cuts.is_empty()):
++		return []
++	var out: Array = []
++	var some: bool = false
++	for e in [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]:
++		var k: int = f | (L << 3) | (int(e[0]) << 6) | (int(e[1]) << 15)
++		var is_there: bool = int(e[0]) >= 0 and int(e[0]) < n and int(e[1]) >= 0 and int(e[1]) < n and _touched.has(k) and _layer.has(k)
++		some = some or is_there
++		out.append(_as_shown(int(_layer[k])) + [_touched[k]] if is_there else [])
++	return out if some else []
++
++
++## Point a, b of the job (its place q) from a tile beside it, if one has it as a fresh read would give it.
++func _from_beside(beside: Array, a: int, b: int, q: int) -> bool:
++	var last: int = TEX - CELLS   # (the rows two tiles share)
++	if a >= last and a < CELLS and b >= last and b < CELLS:
++		return false
++	for s in range(4):
++		var e: Array = beside[s]
++		if e.is_empty():
++			continue
++		var a1: int = a - CELLS if s == 0 else (a + CELLS if s == 1 else a)
++		var b1: int = b - CELLS if s == 2 else (b + CELLS if s == 3 else b)
++		var at: int = a if s < 2 else b
++		if (at < CELLS) if s % 2 == 0 else (at >= last):
++			continue
++		var rc: PackedInt32Array = e[5]
++		if not beside_any and not rc.is_empty() and a1 >= rc[0] and a1 <= rc[2] and b1 >= rc[1] and b1 <= rc[3]:
++			continue
++		var p: int = b1 * TEX + a1
++		_job_h[q] = e[0][p]
++		_job_t[q] = 0.0 if (e[1] as PackedFloat32Array).is_empty() else e[1][p]
++		for c in range(4):
++			_job_c[q * 4 + c] = e[2][p * 4 + c]
++		_job_g[q] = 0.0 if (e[3] as PackedFloat32Array).is_empty() else e[3][p]
++		_job_b[q] = e[0][p] if (e[4] as PackedFloat32Array).is_empty() else e[4][p]   # (none kept: made before the first mark, or outside every one)
++		if _job_t[q] != 0.0 or _job_h[q] < 0.0:
++			_job_any_wet = true
++		beside_nodes += 1
++		return true
++	return false
++
++
++## Part rc of tile k has changed, or will: no tile beside it takes those points any more.
++func _touch(k: int, rc: PackedInt32Array) -> void:
++	if _touched.has(k):
++		_touched[k] = rc if (_touched[k] as PackedInt32Array).is_empty() else _union(_touched[k], rc)
++
++
+ ## Does any of the marks the job is for reach its node a, b? One that none reaches is as it was stored: a record adds exactly nothing past its reach
+ ## (WorldStore._near's own rule), and the ground under it, the planet's and its records', doesn't change in a match. A mark that lands while the job
+ ## runs asks for itself. The point is the one _field_node reads: past the face's rim, the rim's.
+@@ -1468,6 +1535,8 @@ func _store() -> void:
+ 				break
+ 	var made: int = _job_key
+ 	_put(slot)
++	if not _job_part and _job_by == null:   # (a mark that came while it was made: part of it was worked out from its bare ground, a sum of 32-bit steps)
++		_touched[made] = PackedInt32Array()
+ 	if together:
+ 		_set_join(made)
+ 	elif not _job_dirty.is_empty():
+@@ -1495,6 +1564,8 @@ func _put(slot: int) -> void:
+ 			_ready.erase(_keys[slot])
+ 			_unready(_keys[slot])
+ 		_layer.erase(_keys[slot])
++		_touched.erase(_keys[slot])
++	_touched.erase(_job_key)
+ 	_keys[slot] = _job_key
+ 	_stamp[slot] = _frame
+ 	_layer[_job_key] = slot
+@@ -1901,6 +1972,7 @@ func _box_rect(box: Array, n: int, i: int, j: int) -> PackedInt32Array:
+ 
+ ## The groove at store place o into tile key, at the rect rc of its points.
+ func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over: Array = [], wet: bool = false) -> void:
++	_touch(key, rc)
+ 	if _stand_by.has(key):
+ 		_stand_ask.append(key)
+ 	_cut_is = []
+@@ -2056,6 +2128,7 @@ func _cut_told(what: String, t0: int) -> void:
+ 
+ ## A tile whose points a groove changed, to the graphics card.
+ func _cut_shown(key: int, rc: PackedInt32Array) -> void:
++	_touch(key, rc)
+ 	var slot: int = int(_layer[key])
+ 	version += 1
+ 	_stored.append([version, key, key, rc])   # (rc: nothing else of it changed)
+@@ -2259,6 +2332,7 @@ func _plough(e: Array) -> void:
+ 
+ 
+ func _plough_tile(key: int, rc: PackedInt32Array, c: RenderPlough.Slide, s: float, n: RenderPlough.Shape, p0: Vector3, along: Vector3, side: Vector3, share: float, to: RenderPlough.Slide) -> void:
++	_touch(key, rc)
+ 	var slot: int = int(_layer[key])
+ 	var h: PackedFloat32Array = (_hs[slot] as PackedFloat32Array).duplicate()
+ 	var g: PackedFloat32Array = (_gs[slot] as PackedFloat32Array).duplicate()
+@@ -3874,6 +3948,7 @@ func _let_go(k: int) -> void:
+ 	var lay: int = int(_layer[k])
+ 	_off_tile(k, _whole())
+ 	_layer.erase(k)
++	_touched.erase(k)
+ 	_keys[lay] = -1
+ 	_drafts.erase(k)
+ 	_draft_of.erase(k)
+@@ -4239,6 +4314,7 @@ func _whole() -> PackedInt32Array:
+ 
+ ## A tile a new mark reaches, asked to be baked again: its rect grows to hold the new one's, and it stays due from its first ask.
+ func _ask_rebake(k: int, rc: PackedInt32Array, at: int, by: Array) -> void:
++	_touch(k, rc)
+ 	if _rebake.has(k):
+ 		rc = _union(_rebake_rect[k], rc)
+ 		(_rebake_by[k] as Array).append_array(by)
+diff --git a/render/tools/tile_beside_check.gd b/render/tools/tile_beside_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..a895031ba01f9e2a45fefdd925b7fcb79604c70b
+--- /dev/null
++++ b/render/tools/tile_beside_check.gd
+@@ -0,0 +1,134 @@
++extends SceneTree
++## A new tile takes the points it shares with the finished tiles beside it from them (RenderTileField._beside): each of its arrays must be the same, to the byte, as with every point worked out.
++## On planets 7 and 4 (big, the new kind), at an arena, a building, the shore and elsewhere, the three finest sizes, with all four tiles beside it made: untouched; with a crater, a burn and
++## a trench across the edge it shares with one of them that the tiles haven't been told of yet; once they have; and with that one made anew.
++## Controls: points taken whatever has changed since, and a tile beside it a unit too high, must both show.
++##   godot --headless --path . --script res://render/tools/tile_beside_check.gd
++
++const SHARED: int = RenderTileField.TEX * RenderTileField.TEX - (2 * RenderTileField.CELLS - RenderTileField.TEX) * (2 * RenderTileField.CELLS - RenderTileField.TEX)   # the points four tiles beside it have
++
++var S: SimState
++var fd: RenderTileField
++var fails: int = 0
++
++
++func _ok(c: bool, what: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", what])
++	fails += 0 if c else 1
++
++
++## Tile k made whole and stored; its arrays, and how many points it took from the tiles beside it.
++func _bake(k: int, alone: bool) -> Array:
++	RenderTileField.read_all = alone
++	var had: int = fd.beside_nodes
++	fd._start(k)
++	while not fd._fill_job(RenderTileField.clock_us(), 1000000000):
++		pass
++	RenderTileField.read_all = false
++	return [[fd._job_h.duplicate(), fd._job_t.duplicate(), fd._job_c.duplicate(), fd._job_g.duplicate(), fd._job_b.duplicate(), fd._job_any_wet], fd.beside_nodes - had]
++
++
++## Until every mark is in the tiles.
++func _settle() -> bool:
++	for turn in range(600):
++		fd.fill(100000)
++		if turn > 2 and fd._marks_n == int(S.storeN) and fd._cuts.is_empty() and fd._rebake.is_empty() and fd._ready.is_empty() and fd._hide_all.is_empty() and fd._job_key < 0:
++			return true
++	return false
++
++
++func _arr(d: Vector3) -> Array:
++	return [d.x, d.y, d.z]
++
++
++func _init() -> void:
++	var t_all: int = Time.get_ticks_msec()
++	for planet in [7, 4]:
++		WorldFill.setFlood(true)
++		WorldDeep.setOn(true)
++		WorldRanges.setOn(true)
++		WorldCraters.setCutOnly(true)
++		WorldCraters.setFlattenHeld(true)
++		S = SimCore.createSim()
++		SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"horde": false, "planet": planet, "touch": 1, "planetGen": 3, "planetSize": "big", "intro": false})
++		fd = RenderTileField.new()
++		fd.begin(S)
++		while not fd.boot(100000):
++			pass
++		var spots: Array = [S.fighters[0].x, S.buildings[0].x, float(SimConst.NC) * SimConst.COL * 0.3]
++		for i in range(SimConst.NC):
++			if absf(WorldTerrain.groundY(S, float(i) * SimConst.COL) - WorldWater.SEA_LEVEL) < 40.0:
++				spots.append(float(i) * SimConst.COL)
++				break
++		var n_tiles: int = 0
++		var fine: int = 0
++		var bad: Dictionary = {"untouched": [], "not told yet": [], "told": [], "one made anew": []}
++		var took: Dictionary = {"untouched": 0, "not told yet": 0, "told": 0, "one made anew": 0}
++		var any_seen: int = 0
++		var high_seen: int = 0
++		var wet: int = 0
++		var late: int = 0
++		for x in spots:
++			for L in [RenderTileField.LEVELS - 1, RenderTileField.LEVELS - 2, RenderTileField.LEVELS - 3]:
++				SimField.pointAt(S, SimWrap.wrap(x))
++				var k: int = RenderTileField.key_at(Vector3(SimField.ox, SimField.oy, SimField.oz).normalized(), L)
++				var n: int = RenderTileField.level_n(L)
++				var f: int = k & 7
++				var i: int = clampi((k >> 6) & 511, 1, n - 2)
++				var j: int = clampi((k >> 15) & 511, 1, n - 2)
++				k = f | (L << 3) | (i << 6) | (j << 15)
++				var right: int = f | (L << 3) | ((i + 1) << 6) | (j << 15)
++				n_tiles += 1
++				fine += 1 if L >= RenderLook.TILE_GROOVE_LEVEL else 0
++				late += 0 if _settle() else 1
++				for b in [right, f | (L << 3) | ((i - 1) << 6) | (j << 15), f | (L << 3) | (i << 6) | ((j + 1) << 15), f | (L << 3) | (i << 6) | ((j - 1) << 15)]:
++					_bake(b, true)
++				var one: Array = _pair("untouched", k, bad, took)
++				wet += 1 if one[5] else 0
++				var slot: int = int(fd._layer[right])
++				var was: PackedFloat32Array = (fd._hs[slot] as PackedFloat32Array).duplicate()
++				var high: PackedFloat32Array = was.duplicate()
++				for q in range(high.size()):
++					high[q] += 1.0
++				fd._hs[slot] = high
++				high_seen += 1 if _bake(k, false)[0] != one else 0
++				fd._hs[slot] = was
++				var r: float = minf(0.3 * RenderTileField.edge() / float(n), 240.0)
++				var mid: Vector3 = RenderTileField.node_dir(f, n, i, j, RenderTileField.CELLS, RenderTileField.CELLS / 2)
++				var end: Vector3 = RenderTileField.node_dir(f, n, i, j, RenderTileField.CELLS, RenderTileField.CELLS / 2 + 6)
++				WorldStore.add(S, mid.x, mid.y, mid.z, r, r * 0.35, 0.2, 1.0, 0, 0, S.T, 0)
++				WorldStore.addScorch(S, _arr(end), r * 0.5, 12.0, 1.0, S.T, 0)
++				WorldStore.addTrench(S, _arr(mid), _arr(end), 24.0, 60.0, S.T, 0)
++				var dug: Array = _pair("not told yet", k, bad, took)
++				RenderTileField.beside_any = true
++				any_seen += 1 if L >= RenderLook.TILE_GROOVE_LEVEL and _bake(k, false)[0] != dug else 0
++				RenderTileField.beside_any = false
++				_bake(k, true)
++				late += 0 if _settle() else 1
++				_pair("told", k, bad, took)
++				_bake(right, true)
++				_pair("one made anew", k, bad, took)
++		var p: String = "planet %d, " % planet
++		for row in bad:
++			_ok((bad[row] as Array).is_empty(), "%s%s: %d tiles, every array the same to the byte (not: %s); points taken, a tile: %.0f of %d" % [p, row, n_tiles, bad[row], float(took[row]) / float(n_tiles), SHARED])
++		_ok(int(took["untouched"]) == SHARED * n_tiles, "%suntouched, every shared point is taken" % p)
++		_ok(int(took["not told yet"]) == 0, "%swith a mark the tiles haven't been told of, none is" % p)
++		_ok(int(took["told"]) > 0 and int(took["one made anew"]) > int(took["told"]), "%sonce they have, those the marks left alone are; more with one made anew" % p)
++		_ok(late == 0, "%severy mark got into the tiles (%d times not)" % [p, late])
++		_ok(wet > 0, "%ssome of these tiles have water (%d)" % [p, wet])
++		_ok(any_seen == fine and fine > 0, "%scontrol: points taken whatever has changed show (%d of %d tiles that hold a trench)" % [p, any_seen, fine])
++		_ok(high_seen == n_tiles, "%scontrol: a tile beside it a unit too high shows (%d of %d)" % [p, high_seen, n_tiles])
++		SimCore.dispose(S)
++	print("TILE BESIDE: %d check(s) failed, %.0f s" % [fails, float(Time.get_ticks_msec() - t_all) / 1000.0])
++	quit(1 if fails > 0 else 0)
++
++
++## Tile k with every point worked out, then with what the tiles beside it have.
++func _pair(row: String, k: int, bad: Dictionary, took: Dictionary) -> Array:
++	var own: Array = _bake(k, true)[0]
++	var got: Array = _bake(k, false)
++	took[row] += int(got[1])
++	for a in range(own.size()):
++		if own[a] != got[0][a]:
++			(bad[row] as Array).append("%d: %s" % [k, ["heights", "water", "bytes", "grooves", "bare ground", "any water"][a]])
++	return own
