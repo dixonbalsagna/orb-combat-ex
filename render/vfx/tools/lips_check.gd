@@ -309,6 +309,17 @@ func _every_row() -> void:
 	var lips := VfxLips.new()
 	lips.reset(3)
 	var S: SimState = RealThrow.run(4.0, func(at): lips.step(at))
+	# too few clods to say anything about their ages: more throws, each on soil World finds, into the same list
+	var want: int = VfxLipsView.AGAIN_PER_FRAME * VfxLipsView.REREAD
+	for k in 6:
+		if lips.pieces.size() > want:
+			break
+		var at: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(S, SimWrap.wrap(2250.0 * SimConst.PS + 4000.0 * float(k)))
+		if not bool(at.get("ok", false)):
+			print("  no soil for another throw: %s" % str(at.get("why", "")))
+			continue
+		S = RealThrow.run(4.0, func(t): lips.step(t), float(at["x"]))
+		print("  another throw on soil at x %.0f: %d clods" % [float(at["x"]), lips.pieces.size()])
 	for p in lips.pieces:
 		p.placed = true
 	for f in S.fighters:      # nobody stands over them
@@ -325,6 +336,10 @@ func _every_row() -> void:
 		oldest = maxi(oldest, view._frame - int(e[2]))
 	var n: int = lips.pieces.size()
 	var round_: int = ceili(float(n) / float(view.AGAIN_PER_FRAME)) + view.REREAD
-	_check(n > view.AGAIN_PER_FRAME * view.REREAD and view._built.size() == n and oldest <= round_, "no clod is left unread: of %d, the longest is %d frames old (%d at most)" % [n, oldest, round_])
+	var need: int = view.AGAIN_PER_FRAME * view.REREAD
+	if n <= need:
+		_check(false, "no stage: %d clods laid, needs more than %d to say anything" % [n, need])
+	else:
+		_check(view._built.size() == n and oldest <= round_, "no clod is left unread: of %d, the longest is %d frames old (%d at most)" % [n, oldest, round_])
 	view.queue_free()
 	SimCore.dispose(S)

@@ -24,11 +24,12 @@ func _plough_rows() -> void:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 6)
 	var bh: float = VfxSkidSteps.BH
-	var x0: float = SimWrap.wrap(2250.0 * SimConst.PS)
+	var x0: float = _soil_place(S, "the slides")
 	var wrote: Array = [0]
 	var peak: Array = [0.0, 0.0]      # the highest thrown in the first third of the slide and in the last
 	var puffs_at_stop: Array = [0]
 	# a slide from 3,000, braking to a stop, by a thrower of the given tier
+	var place: Array = [x0]      # an array, so a row can move the slide (a lambda keeps its own copy of a plain value)
 	var slide := func(tier: int, look: String, feet: bool) -> VfxPlough:
 		var pl := VfxPlough.new()
 		pl.reset(3)
@@ -47,7 +48,7 @@ func _plough_rows() -> void:
 			d += v / 60.0
 			v -= 35.0
 			f.slide = v
-			f.x = SimWrap.wrap(x0 + d)
+			f.x = SimWrap.wrap(float(place[0]) + d)
 			f.vx = v
 			var had: String = str(SimHash.stateHash(S).gameplay)
 			var before: int = pl.pieces.size()
@@ -202,7 +203,11 @@ func _plough_rows() -> void:
 	k["enabled"] = was
 	view.calm = false
 	_check(tones[0] == 0 and tones[1] == 0 and tones[2] > 0, "only with the switch and Reduce flashing both on are any tones softened (%d, %d, %d)" % tones)
+	# the rock row stands where it did (find_ground has no finder for rock); every other slide is on soil
+	place[0] = SimWrap.wrap(2250.0 * SimConst.PS)
+	print("  stage for the rock chips: planet of match seed 6, ground %s, x %.0f" % [WorldBiomes.biomeAt(float(place[0])), float(place[0])])
 	var chips: VfxPlough = slide.call(4, "rock", false)
+	place[0] = x0
 	var stones: int = chips.pieces.filter(func(p): return p.stone).size()
 	_check(stones == chips.pieces.size() and stones > 0 and not run.pile.is_empty() and run.pile.all(func(h): return not h.stone) and float(k["keep_rock"]) <= float(k["keep"]), "rock chips are marked (%d of %d), earth on the plains is not, and rock goes at least as far" % [stones, chips.pieces.size()])
 	view.clear()
@@ -417,6 +422,18 @@ func _jet_rows() -> void:
 
 
 ## A knock back on the feet: the long skid (the sim's slide) and the short one (a carry, with no slide of its own).
+## The place these rows stand: soil, asked of World, not a fixed place (the ground moves). None found is red.
+func _soil_place(S, what: String) -> float:
+	var from: float = SimWrap.wrap(2250.0 * SimConst.PS)
+	var at: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(S, from)
+	var x: float = float(at.get("x", from))
+	if not bool(at.get("ok", false)):
+		_check(false, "no stage for %s: no soil on this planet (match seed 6): %s" % [what, str(at.get("why", ""))])
+	else:
+		print("  stage for %s: planet of match seed 6, ground %s, x %.0f" % [what, WorldBiomes.biomeAt(x), x])
+	return x
+
+
 func _feet_rows() -> void:
 	print("a knock back on the feet throws earth")
 	var was: Dictionary = VfxPlough.cfg()["feet"].duplicate()
@@ -428,7 +445,7 @@ func _feet_rows() -> void:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 6)
 	var f = S.fighters[1]
-	f.x = SimWrap.wrap(2250.0 * SimConst.PS)
+	f.x = _soil_place(S, "the knock back on the feet")
 	f.z = 0.0
 	f.y = WorldTerrain.groundY(S, f.x)
 	var ev := SimState.FxEvent.new()
@@ -644,6 +661,7 @@ func _roll_rows() -> void:
 	SimCore.newMatch(S, 6)
 	var f = S.fighters[1]
 	var bh: float = VfxSkidSteps.BH
+	var soil_x: float = _soil_place(S, "the rolling body")
 	for on: bool in [false, true]:
 		VfxPlough.cfg()["roll"]["enabled"] = on
 		var pl := VfxPlough.new()
@@ -651,7 +669,7 @@ func _roll_rows() -> void:
 		pl.look_over = "soil"
 		var mine := VfxPlough.RollStrikes.new()
 		var hits: int = 0
-		f.x = SimWrap.wrap(2250.0 * SimConst.PS)
+		f.x = soil_x
 		f.z = 0.0
 		f.y = WorldTerrain.groundY(S, f.x)
 		f.state = "launched"

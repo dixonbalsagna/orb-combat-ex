@@ -6,7 +6,7 @@ const PIVOT := 4000.0      # units past where the body stops
 
 
 ## A match on a field world with one body thrown low at the ground and followed to its stop. each.call(S) runs after every sim step.
-static func run(tier: float, each: Callable) -> SimState:
+static func run(tier: float, each: Callable, from: float = -1.0) -> SimState:
 	var was_on: bool = WorldTrench.on()
 	WorldTrench.setOn(true)
 	var S: SimState = SimCore.createSim()
@@ -16,7 +16,7 @@ static func run(tier: float, each: Callable) -> SimState:
 	var f = S.fighters[1]
 	by.tier = tier
 	by.power = 50.0
-	var x: float = SimWrap.wrap(f.x + 2000.0)
+	var x: float = from if from >= 0.0 else SimWrap.wrap(f.x + 2000.0)
 	var speed: float = SimPower.speed(by, 1.0) * 0.8
 	var a: float = deg_to_rad(8.0)
 	f.launchBy = by
