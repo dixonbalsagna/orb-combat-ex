@@ -1,0 +1,556 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 78ffa15ee..86e4f9cc1 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1729,9 +1729,24 @@ jobs:
+       - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
++      - name: "... and with beams' burns cut in at once as well (rebake_reach_check --burnsnow)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd -- --burnsnow'
+       - name: "A new tile of ground takes the points it shares with the finished tiles beside it from them, the same to the byte as worked out (tile_beside_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/tile_beside_check.gd'
++      - name: "A beam's burn is in the ground the frame it comes, in one step, with trenches on (burn_ground_check)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/burn_ground_check.gd'
++      - name: "... negative control (burns wait for a set of tiles, as until 2026-12-28: must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/burn-waits.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/burn_ground_check.gd -- --burnwaits > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 1\. a burn' "$out"
++          grep -qE '^ *FAIL 4\. taken back' "$out"
+       - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd'
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index 2be8b23a8..8bc3131d8 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -1,6 +1,7 @@
+ {
+   "schema": "render.still-ground/1",
+-  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept.",
++  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed.",
+   "rims": false,
+-  "kept": false
++  "kept": false,
++  "burns": false
+ }
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 82e6c1525..75c4692cc 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -333,6 +333,7 @@ func _ready() -> void:
+ 		RenderTileField.share = RenderTileField.copies and args.has("groundshare")
+ 	RenderTileGround.fill_fixed = int(args.get("groundfill", 0)) if args.has("bench") else 0
+ 	RenderTileStore.on = RenderTileGround.rims and (RenderTileGround.still_data().get("kept", false) == true or args.has("groundkept")) and not args.has("nogroundkept")   # the planet's own points kept, with closed edges only (RenderTileStore)
++	RenderTileField.burn_now = (RenderTileGround.still_data().get("burns", false) == true or args.has("burnsnow")) and not args.has("burnwaits")   # a beam's burn in the ground in its own frame (data/render/still-ground.json)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
+ 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 33727b553..ee17970f1 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -169,6 +169,7 @@ var tile_frames: float = 6.0          # frames a new tile takes from its start t
+ var _job_from: int = 0
+ var first: Array = []                # the tiles under the bodies and just ahead of a fast one, in the order they're needed: made before any other (RenderTileGround._under_bodies; the first pane sets it)
+ static var old_cut: bool = false     # tests only: a groove is read with the rest of the marks, by re-bakes, and no draft is made (slide_feet_check --old-cut)
++static var burn_now: bool = false    # a beam's burn is cut into the tiles in the frame it comes, as a trench is (data/render/still-ground.json burns; --burnsnow). Off: it waits for a set of tiles
+ var _cuts: Array = []                # grooves that have come and aren't cut into the tiles yet, oldest first: the store's places (_cut_slice)
+ var _drafts: Dictionary = {}         # tiles standing as a draft: a wider tile's ground copied to finer points, and the grooves cut into it (_draft). Key -> that copied ground, without them
+ var _draft_of: Dictionary = {}       # ... key -> the level its ground was copied from
+@@ -1907,7 +1908,7 @@ func _cut_slice(t0: int, budget_us: int) -> void:
+ 		var k: int = _cuts.pop_front()
+ 		if k < int(_S.storeN):
+ 			_cut(k, touched)
+-		n += 1
++		n += 1 if k >= int(_S.storeN) or int(_S.store[k * WorldStore.STRIDE]) != WorldStore.KIND_SCORCH else RenderLook.TILE_CUT_LEAST   # (a burn has thousands of points: past the frame's time, one a frame)
+ 		if clock_us() - t0 > budget_us and n >= RenderLook.TILE_CUT_LEAST and not cut_all:
+ 			break
+ 	cut_all = false
+@@ -1952,10 +1953,11 @@ func _stand_cut(o: int) -> void:
+ 	if _stand_ask.is_empty():
+ 		return
+ 	var st: PackedFloat64Array = _S.store
+-	var a0 := Vector3(st[o + 1], st[o + 2], st[o + 3])
+-	var run := Vector3(st[o + 4] - st[o + 1], st[o + 5] - st[o + 2], st[o + 6] - st[o + 3])
++	var ends: Array = _groove_of(st, o)
++	var a0: Vector3 = ends[0]
++	var run := Vector3.ZERO if int(st[o]) == WorldStore.KIND_SCORCH else Vector3(st[o + 4] - st[o + 1], st[o + 5] - st[o + 2], st[o + 6] - st[o + 3])
+ 	var per: float = 1.0 / run.length_squared() if run.length_squared() > 1.0e-24 else 0.0
+-	var wide: float = (R / float(st[o + 8])) * (R / float(st[o + 8]))
++	var wide: float = (R / float(ends[2])) * (R / float(ends[2]))
+ 	for key in _stand_ask:
+ 		var on: Array = _stand_by[key]
+ 		spend(on.size())
+@@ -1971,7 +1973,7 @@ func _stand_cut(o: int) -> void:
+ 			_stood.append([o / WorldStore.STRIDE, e, int(e[1]), t])
+ 			if _stood.size() > RenderLook.TILE_STOOD_MOST:
+ 				_stood.pop_front()
+-			if -float(st[o + 7]) * u * u < STAND_LEFT:
++			if -float(ends[3]) * u * u < STAND_LEFT:
+ 				t.basis = t.basis.scaled(Vector3.ZERO)
+ 				mm.set_instance_transform(int(e[1]), t)
+ 				e[1] = -1   # (_crater_slice drops it)
+@@ -1989,19 +1991,28 @@ func _cut_tiles(k: int, touched: Dictionary) -> void:
+ 		over.append([Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3]), (R / float(_S.store[o + 4])) * (R / float(_S.store[o + 4]))])
+ 	var wet: bool = false   # it holds water: how deep is read once it's cut, in a tile that was dry too
+ 	if WorldFill.floodOn():
+-		var o: int = k * WorldStore.STRIDE
+-		var m: Vector3 = Vector3(_S.store[o + 1] + _S.store[o + 4], _S.store[o + 2] + _S.store[o + 5], _S.store[o + 3] + _S.store[o + 6]).normalized()
++		var ends: Array = _groove_of(_S.store, k * WorldStore.STRIDE)
++		var m: Vector3 = ((ends[0] as Vector3) + (ends[1] as Vector3)).normalized()
+ 		wet = WorldStore.waterLevelAt(_S, m.x, m.y, m.z) > WorldStore.DRY * 0.5
+ 	for e in _groove_tiles(_S.store, k * WorldStore.STRIDE):
+ 		_cut_tile(e[0], k * WorldStore.STRIDE, e[1], touched, over, wet)
+ 
+ 
++## The groove at place o of a store: [from, to, half its width, how deep]. A beam's burn is a round one: it has one place, and other numbers where a trench has its second.
++func _groove_of(st: PackedFloat64Array, o: int) -> Array:
++	var a0 := Vector3(st[o + 1], st[o + 2], st[o + 3])
++	if int(st[o]) == WorldStore.KIND_SCORCH:
++		return [a0, a0, float(st[o + 4]), float(st[o + 5])]
++	return [a0, Vector3(st[o + 4], st[o + 5], st[o + 6]), float(st[o + 8]), float(st[o + 7])]
++
++
+ ## The tiles the groove at place o of a store reaches, those fine enough to hold one, each with the rect of its points: [[key, rect]].
+ func _groove_tiles(st: PackedFloat64Array, o: int) -> Array:
+-	var a0 := Vector3(st[o + 1], st[o + 2], st[o + 3]).normalized()
+-	var b0 := Vector3(st[o + 4], st[o + 5], st[o + 6]).normalized()
+-	_off_late.append([_frame] + _off_span([a0, b0], float(st[o + 8])))
+-	return _tiles_round(a0, b0, float(st[o + 8]))
++	var e: Array = _groove_of(st, o)
++	var a0: Vector3 = (e[0] as Vector3).normalized()
++	var b0: Vector3 = (e[1] as Vector3).normalized()
++	_off_late.append([_frame] + _off_span([a0, b0], float(e[2])))
++	return _tiles_round(a0, b0, float(e[2]))
+ 
+ 
+ ## ... those within `reach` of the run from a0 to b0.
+@@ -2045,15 +2056,17 @@ func _close(was: PackedFloat64Array, gone: Array, n0: int) -> void:
+ 	var mid := Vector3.ZERO
+ 	for k in gone:
+ 		var o: int = int(k) * WorldStore.STRIDE
+-		mid += Vector3(was[o + 1] + was[o + 4], was[o + 2] + was[o + 5], was[o + 3] + was[o + 6])
++		var ends: Array = _groove_of(was, o)
++		mid += (ends[0] as Vector3) + (ends[1] as Vector3)
+ 		for e in _groove_tiles(was, o):
+ 			rects[e[0]] = _union(rects[e[0]], e[1]) if rects.has(e[0]) else e[1]
+ 	mid = mid.normalized()
+ 	var wide: float = 0.0
+ 	for k in gone:
+ 		var o: int = int(k) * WorldStore.STRIDE
+-		for q in [1, 4]:
+-			wide = maxf(wide, (Vector3(was[o + q], was[o + q + 1], was[o + q + 2]) - mid).length() * R + float(was[o + 8]))
++		var ends: Array = _groove_of(was, o)
++		for q in range(2):
++			wide = maxf(wide, ((ends[q] as Vector3) - mid).length() * R + float(ends[2]))
+ 	if not short_close:
+ 		for key in rects:   # every point of a tile's rect is cleared below, and a slanting groove's rect has corners well past the groove: an older mark that reaches a corner alone is cut in again too
+ 			wide = maxf(wide, _rect_far(key, rects[key], mid))
+@@ -2294,14 +2307,15 @@ func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over
+ 			touched[key] = _union(touched[key], rc) if touched.has(key) else rc
+ 			if wet or not (_wets[slot] as PackedFloat32Array).is_empty():   # a tile with water: how deep it stands over the groove is read with the rest of the marks
+ 				var st: PackedFloat64Array = _S.store
+-				var p: Vector3 = Vector3(st[o + 1], st[o + 2], st[o + 3]) * R
+-				var along: Vector3 = Vector3(st[o + 4], st[o + 5], st[o + 6]) * R - p
+-				var by: Array = [[rc, [p, along, along.length_squared(), (float(st[o + 8]) * reach_scale + MARK_PAD) * (float(st[o + 8]) * reach_scale + MARK_PAD)]]]
++				var ends: Array = _groove_of(st, o)
++				var p: Vector3 = (ends[0] as Vector3) * R
++				var along: Vector3 = (ends[1] as Vector3) * R - p
++				var by: Array = [[rc, [p, along, along.length_squared(), (float(ends[2]) * reach_scale + MARK_PAD) * (float(ends[2]) * reach_scale + MARK_PAD)]]]
+ 				if together:
+ 					_next.append([key, rc, by])
+ 				else:
+ 					_ask_rebake(key, rc, -1, by)
+-	elif rc[0] < TEX - 2 and rc[2] > 1 and rc[1] < TEX - 2 and rc[3] > 1:   # (only where it reaches the tile's own ground, not the row past its edge alone)
++	elif int(_S.store[o]) != WorldStore.KIND_SCORCH and rc[0] < TEX - 2 and rc[2] > 1 and rc[1] < TEX - 2 and rc[3] > 1:   # (only where it reaches the tile's own ground, not the row past its edge alone)
+ 		var t1: int = clock_us()
+ 		if not _looked_at(key):
+ 			_dug[key] = true
+@@ -2341,11 +2355,13 @@ func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g:
+ 	var i: float = float((k >> 6) & 511)
+ 	var j: float = float((k >> 15) & 511)
+ 	var st: PackedFloat64Array = _S.store
++	var burn: bool = int(st[o]) == WorldStore.KIND_SCORCH
+ 	var a0 := Vector3(st[o + 1], st[o + 2], st[o + 3])
+-	var run := Vector3(st[o + 4] - st[o + 1], st[o + 5] - st[o + 2], st[o + 6] - st[o + 3])
++	var run: Vector3 = Vector3.ZERO if burn else Vector3(st[o + 4] - st[o + 1], st[o + 5] - st[o + 2], st[o + 6] - st[o + 3])
+ 	var per: float = 1.0 / run.length_squared() if run.length_squared() > 1.0e-24 else 0.0
+-	var wide: float = (R / float(st[o + 8])) * (R / float(st[o + 8]))
+-	var deep: float = -float(st[o + 7])
++	var half: float = float(st[o + 4 if burn else o + 8])
++	var wide: float = (R / half) * (R / half)
++	var deep: float = -float(st[o + 5 if burn else o + 7])
+ 	var any: bool = false
+ 	var kept: bool = not keep.is_empty()
+ 	var at := PackedInt32Array()
+@@ -3656,6 +3672,8 @@ static func _less_dug(c: PackedByteArray, q: int, up: float) -> void:
+ 
+ ## Is the record at place o one that's cut straight into the tiles?
+ func _cuts_in(store: PackedFloat64Array, o: int) -> bool:
++	if int(store[o]) == WorldStore.KIND_SCORCH:   # a beam's burn: in the tiles it's a round groove and nothing else. Left to a set of tiles, its ground came 7 to 34 frames after the match's
++		return burn_now and together and not old_cut and WorldTrench.cutsFromFloor()
+ 	return (int(store[o]) == WorldStore.KIND_TRENCH or int(store[o]) == WorldStore.KIND_SCAR) and not old_cut and WorldTrench.cutsFromFloor() and store[o + WorldStore.O_LIP] <= 0.0
+ 
+ 
+diff --git a/render/tools/burn_ground_check.gd b/render/tools/burn_ground_check.gd
+new file mode 100644
+index 000000000..1e5424e8c
+--- /dev/null
++++ b/render/tools/burn_ground_check.gd
+@@ -0,0 +1,210 @@
++extends SceneTree
++## A beam's burn is a groove the match digs in one tick. The tiles have it in the frame it comes, as they have a trench (RenderTileField._cuts_in), and nothing moves there after (Rendering, 2026-12-28;
++## docs/rendering/pending/burns-now/README.md). World's trenches are on here whatever the data says, as in the game's own state: with them off the match lays a groove another way and burns wait as before.
++## On dry ground with no mark on it, the ground's work held to the least slice play gives it (TILE_FILL_US, in counted work, so every machine reads the same) and with no more of it for what is near the camera, as on a
++## machine with no room in its frame; and a great crater's tiles are in the making a way off when the burn comes, as in a fight. (Until 2026-12-28, evening, the burn had six times the slice to itself here and was there in a
++## frame though it waited.)
++## 1. one burn as wide and deep as a great beam's: the frames till every point of the tiles there is the match's ground to half a pixel, and in how many steps it got there. Six frames at most, one step.
++## 2. three in one tick, crossing each other: each within six frames.
++## 3. nothing moves there afterwards, however long the ground's work goes on.
++## 4. taken back by a rollback, the ground is as it was in the first frame.
++## 5. a newer bowl on a burn takes its share of it: once all is done the tiles are the match's ground.
++##   godot --headless --path . --script res://render/tools/burn_ground_check.gd [-- --burnwaits]   (burns wait for a set of tiles, as until 2026-12-28: rows 1 and 4 must fail)
++
++const WIDE: float = 330.0   # units: half a burn's width
++const DEEP: float = 45.0
++const FAR_CRATER: float = 1600.0
++const BAR: int = 6          # frames, the EP's (28 December)
++const LONG: int = 90        # frames looked at
++const PX_AT: float = 2239.0 # the lens this many units off, a unit is a pixel at 1920x1200
++
++var main: Node
++var tg: RenderTileGround
++var fd: RenderTileField
++var S: SimState
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	fails += 0 if cond else 1
++
++
++func _frame() -> void:
++	main.host._marks0 = int(S.storeN)
++	main.host.acc += SimConst.DT
++	tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
++
++
++func _settle() -> void:
++	var slice: int = RenderTileField.steady_slice
++	RenderTileField.steady_slice = 200000
++	var quiet: int = 0
++	for k in range(30000):
++		_frame()
++		quiet = quiet + 1 if fd.at_rest() and fd._off_late.is_empty() and not fd._off_open and int(S.storeN) == fd._marks_n and int(S.storeHash) == fd._marks_hash else 0
++		if quiet >= 12:
++			break
++	RenderTileField.steady_slice = slice
++	if quiet < 12:
++		_ok(false, "the ground's work runs out")
++
++
++func _near(d: Vector3, dx: float, dz: float) -> Vector3:
++	var t1: Vector3 = (tg._hd - d * tg._hd.dot(d)).normalized()
++	return (d + (t1 * dx + d.cross(t1) * dz) / fd.R).normalized()
++
++
++func _bare(d: Vector3) -> bool:
++	var p: PackedFloat64Array = WorldStore.parts(S, d.x, d.y, d.z)
++	return p[0] == 0.0 and p[1] == 0.0
++
++
++## The points of the finest two sizes of tile within a reach of the places: [tile, point].
++func _points(at: Array, reach: float) -> Array:
++	var out: Array = []
++	for k in fd._layer:
++		var L: int = (int(k) >> 3) & 7
++		if L < RenderLook.TILE_GROOVE_LEVEL:
++			continue
++		var c: Vector3 = RenderTileField.node_dir(int(k) & 7, RenderTileField.level_n(L), (int(k) >> 6) & 511, (int(k) >> 15) & 511, RenderTileField.CELLS / 2, RenderTileField.CELLS / 2)
++		if at.all(func(d: Vector3) -> bool: return (c - d).length() * fd.R > reach + RenderTileField.edge() / float(RenderTileField.level_n(L))):
++			continue
++		for b in range(1, 27):
++			for a in range(1, 27):
++				var p: Vector3 = fd._point_dir(int(k), a - 1, b - 1)
++				if at.any(func(d: Vector3) -> bool: return (p - d).length() * fd.R <= reach):
++					out.append([int(k), b * RenderTileField.TEX + a])
++	return out
++
++
++func _drawn(pts: Array) -> PackedFloat64Array:
++	var out := PackedFloat64Array()
++	for e in pts:
++		out.append(float(fd._hs[int(fd._layer[e[0]])][e[1]]) if fd._layer.has(e[0]) else NAN)
++	return out
++
++
++## What the tiles should have: the ground they had with no mark on it, and what the match's marks dig there now, less the bowls (the vertex stage lays those).
++func _match(pts: Array, clean: PackedFloat64Array) -> PackedFloat64Array:
++	var out := PackedFloat64Array()
++	for i in range(pts.size()):
++		var e: Array = pts[i]
++		var d: Vector3 = fd._point_dir(e[0], int(e[1]) % RenderTileField.TEX - 1, int(e[1]) / RenderTileField.TEX - 1)
++		out.append(clean[i] + WorldStore.heightDelta(S, d.x, d.y, d.z) - WorldStore.bowlsAt(S, d.x, d.y, d.z))
++	return out
++
++
++static func _most(a: PackedFloat64Array, b: PackedFloat64Array) -> float:
++	var most: float = 0.0
++	for i in range(a.size()):
++		most = maxf(most, absf(a[i] - b[i]) if not (is_nan(a[i]) or is_nan(b[i])) else INF)
++	return most
++
++
++## Frames on after a mark came: [the frame from which all is within `near` of the match (LONG: never), in how many frames anything moved by more, how far off it was at the start, the most it moved after it was there].
++func _follow(pts: Array, was: PackedFloat64Array, near: float) -> Array:
++	var want: PackedFloat64Array = _match(pts, was)
++	var dug: float = _most(was, want)
++	var there: int = LONG
++	var steps: int = 0
++	var after: float = 0.0
++	var last: PackedFloat64Array = was
++	for k in range(LONG):
++		_frame()
++		var now: PackedFloat64Array = _drawn(pts)
++		var by: float = _most(last, now)
++		steps += 1 if by > near else 0
++		if there < LONG:
++			after = maxf(after, by)
++		elif _most(now, want) <= near:
++			there = k
++		last = now
++	return [there, steps, dug, after]
++
++
++func _burn(d: Vector3) -> void:
++	WorldStore.addScorch(S, [d.x, d.y, d.z], WIDE, DEEP, 1.0, S.T, 0)
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	RenderTileField.burn_now = "--burnwaits" not in OS.get_cmdline_user_args()   # (whatever the data says: render/core/main.gd has read that by now)
++	WorldTrench.setOn(true)
++	WorldCraters.setCutOnly(true)
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	S = main.host.S
++	for t in range(40):
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++	tg = main.pane._tiles
++	fd = tg.field
++	_frame()
++	_settle()
++	var px: float = main.pane.cam_rig.dist / PX_AT
++	var at := Vector3.ZERO
++	for q in range(60):   # (dry ground with no mark on it)
++		var d: Vector3 = _near(tg._pv, 500.0 * float((q % 12 + 1) / 2) * (1.0 if q % 2 == 0 else -1.0), -500.0 * float(q / 12))
++		var good: bool = true
++		for a in range(9):
++			var e: Vector3 = d if a == 8 else _near(d, 900.0 * cos(float(a) * PI / 4.0), 900.0 * sin(float(a) * PI / 4.0))
++			good = good and WorldStore._fieldH(S, e.x, e.y, e.z) > 150.0 and _bare(e)
++		if good:
++			at = d
++			break
++	_ok(at != Vector3.ZERO, "there is dry ground with no mark on it")
++	if at == Vector3.ZERO:
++		return _end()
++	RenderTileField.steady_slice = RenderLook.TILE_FILL_US
++	RenderTileField.steady_room = false
++	print("burns at once: %s; trenches on: %s, laid from the floor: %s; the ground's slice %d counted us, more for what is near: %s; half a pixel is %.2f units" % [RenderTileField.burn_now, WorldTrench.on(), WorldTrench.cutsFromFloor(), RenderTileField.steady_slice, RenderTileField.steady_room, 0.5 * px])
++	var three: Array = [_near(at, -260.0, 40.0), _near(at, 30.0, -60.0), _near(at, 300.0, 50.0)]
++	var one: Array = _points([at], WIDE * 1.02)
++	var bare: PackedFloat64Array = _drawn(one)
++	_ok(one.size() > 200 and _most(bare, _match(one, bare)) < 0.05, "... and nothing digs there before the burn (%d points)" % one.size())
++	var off: Vector3 = _near(at, 0.0, -FAR_CRATER)
++	WorldStore.add(S, off.x, off.y, off.z, 400.0, 120.0, 0.0, 1.0, 0, 0, S.T, 0)
++	for k in range(2):
++		_frame()
++	_ok(not fd.at_rest() and _most(_drawn(one), bare) < 0.05, "... a crater %.0f off has its tiles in the making, and moves nothing here" % FAR_CRATER)
++	var keep: PackedFloat64Array = S.store.duplicate()
++	var keep_n: int = S.storeN
++	var keep_h: int = S.storeHash
++	_burn(at)
++	var r: Array = _follow(one, bare, 0.5 * px)
++	_ok(float(r[2]) > 0.8 * DEEP and int(r[0]) <= BAR and int(r[1]) == 1, "1. a burn %.0f wide each way, %.1f deep at its points: the tiles have it %s, in %d step(s) (%d frames at most, one step)" % [WIDE, r[2], "in frame %d" % r[0] if int(r[0]) < LONG else "not in %d frames" % LONG, r[1], BAR])
++	_settle()
++	_ok(float(r[3]) < 0.05 and _most(_drawn(one), _match(one, bare)) < 0.05, "3. nothing moves there after (%.3f units at most in the frames looked at, %.3f off the match once all is done)" % [r[3], _most(_drawn(one), _match(one, bare))])
++	S.store = keep.duplicate()
++	S.storeN = keep_n
++	S.storeHash = keep_h
++	_frame()
++	_ok(_most(_drawn(one), bare) < 0.05, "4. taken back by a rollback, the ground is as it was in the first frame (%.3f units off at most)" % _most(_drawn(one), bare))
++	_settle()
++	var all: Array = _points(three, WIDE * 1.02)
++	var was: PackedFloat64Array = _drawn(all)
++	for d in three:
++		_burn(d)
++	_ok(int(S.storeN) == keep_n + 3, "... three burns in one tick are three marks (%d)" % (int(S.storeN) - keep_n))
++	r = _follow(all, was, 0.5 * px)
++	_ok(int(r[0]) <= BAR and float(r[2]) > 0.8 * DEEP, "2. three burns in one tick: the tiles have them all %s (%d at most), %d points" % ["in frame %d" % r[0] if int(r[0]) < LONG else "not in %d frames" % LONG, BAR, all.size()])
++	WorldStore.add(S, at.x, at.y, at.z, 240.0, 80.0, 0.0, 1.0, 0, 0, S.T, 0)
++	_settle()
++	_ok(_most(_drawn(all), _match(all, was)) < 0.05, "5. a newer bowl on them: once all is done the tiles are the match's ground (%.3f units off at most)" % _most(_drawn(all), _match(all, was)))
++	_end()
++
++
++func _end() -> void:
++	print("BURN GROUND: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/rebake_reach_check.gd b/render/tools/rebake_reach_check.gd
+index 88d456b30..403d7c1f7 100644
+--- a/render/tools/rebake_reach_check.gd
++++ b/render/tools/rebake_reach_check.gd
+@@ -730,24 +730,49 @@ func _run() -> void:
+ 		WorldStore.addScorch(S, _arr(q4), 7.0, 20.0, 1.0, S.T, 0)
+ 		_settle()
+ 		var tb4: int = _table()
+-		_ok(fd.rebakes > r4 and fd.version == v4, "a mark between nodes: %d re-bakes, no tile stored again (%d)" % [fd.rebakes - r4, fd.version - v4])
++		# (a burn cut in at once, data/render/still-ground.json burns with World's trenches on, needs no re-bake at all: 2026-12-28)
++		var at_once: bool = RenderTileField.burn_now and WorldTrench.cutsFromFloor()
++		_ok((fd.rebakes == r4 if at_once else fd.rebakes > r4) and fd.version == v4, "a mark between nodes, burns %s: %d re-bakes, no tile stored again (%d)" % ["cut in at once, so none are asked for" if at_once else "read with the tiles", fd.rebakes - r4, fd.version - v4])
+ 		_ok(fd._off[at % RenderTileField.OFF_N * 2 + 1] != g4 and tb4 == 0, "... and the table has it: the ground stood on there moved %.2f units (%d columns wrong)" % [fd._off[at % RenderTileField.OFF_N * 2 + 1] - g4, tb4])
+ 		# ... and what a pane wanted while such a re-bake took the frame is asked for again, the camera still and no tile stored to bring it back
+ 		var k4: int = RenderTileField.key_at(tg._pv, 4)
+ 		var lay: int = fd.layer_of(k4)
+-		fd._layer.erase(k4)
+-		fd._keys[lay] = -1
+-		tg._walk_v = -1
+ 		RenderTileField.steady_slice = 1
+ 		RenderTileField.steady_room = false
+ 		q4 = fd.dir_at(float(spots[1]) * SimConst.COL, 0.0, S.frame)
++		var now4: bool = RenderTileField.burn_now
++		RenderTileField.burn_now = false   # (this row needs a re-bake under way, and a burn left to the tiles is the mark that asks for one)
+ 		WorldStore.addScorch(S, _arr(q4), 7.0, 20.0, 1.0, S.T, 0)
+-		_frame()
+-		var put_off: bool = lay >= 0 and fd._job_part and not fd.has(k4)
++		var went: int = 0       # frames since the mark
++		var began: int = -1     # ... when its re-bake was under way
++		while began < 0 and went < 600:
++			_frame()
++			went += 1
++			if fd._job_key >= 0 and fd._job_part:
++				began = went
++		var stage: bool = lay >= 0 and began >= 0 and fd.layer_of(k4) == lay and fd._job_key != k4
++		var asked: int = -1
++		var put_off: bool = false
++		if stage:   # only now is the tile gone, and the pane wants it in a frame the re-bake has
++			fd._layer.erase(k4)
++			fd._keys[lay] = -1
++			tg._walk_v = -1
++			_frame()
++			went += 1
++			asked = went
++			put_off = not fd.has(k4) and fd._job_key != k4 and int(fd._held.get("k", -1)) != k4
++		_ok(put_off, "a tile wanted while a re-bake runs is put off, burns waiting: %s" % (("the re-bake began at frame %d after the mark, the tile was asked for at frame %d and %s" % [began, asked, "not begun" if put_off else ("was there at once" if fd.has(k4) else "was begun at once")]) if stage else ("no stage: " + ("the tile under the camera isn't stored" if lay < 0 else ("no re-bake in %d frames" % went if began < 0 else "the re-bake is that tile's own, or took its place")))))
+ 		RenderTileField.steady_slice = RenderLook.TILE_FILL_STEADY_US
+ 		RenderTileField.steady_room = true
++		var came: int = went if stage and fd.has(k4) else -1
++		while stage and came < 0 and went < 3000:
++			_frame()
++			went += 1
++			if fd.has(k4):
++				came = went
++		_ok(put_off and came >= 0, "... and it still comes, the camera still: %s" % ("no stage" if not put_off else ("at frame %d, %d frames after it was asked for" % [came, came - asked] if came >= 0 else "not by frame %d, %d frames after it was asked for" % [went, went - asked])))
+ 		_settle()
+-		_ok(put_off and fd.has(k4), "... and a tile wanted while one ran still comes, the camera still")
++		RenderTileField.burn_now = now4
+ 	else:
+ 		_ok(false, "two places between nodes were found")
+ 	# 5. a place along the line where no tile finer than the planet's coarsest is stored (and none is let come): no re-bake brings a mark's columns
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index b3bf318a1..dcafe03f2 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322170,6 +322170,54 @@
+         "pointer": "/kept"
+       }
+     },
++    {
++      "id": "render-still-ground-burns-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/burns"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-burns-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/burns": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/burns"
++      }
++    },
++    {
++      "id": "render-still-ground-burns-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/burns": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/burns"
++      }
++    },
+     {
+       "id": "render-ground-borders-shore-required",
+       "schema": "render-ground-borders.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index 9e1deee65..ede7b003e 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,10 +6,11 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept"],
++  "required": ["schema", "rims", "kept", "burns"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+-    "kept": { "type": "boolean" }
++    "kept": { "type": "boolean" },
++    "burns": { "type": "boolean" }
+   }
+ }
