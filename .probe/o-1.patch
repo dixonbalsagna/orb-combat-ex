@@ -1,0 +1,65 @@
+diff --git a/sim/director/tools/dbg_knock_same.gd b/sim/director/tools/dbg_knock_same.gd
+new file mode 100644
+index 0000000..46a0a02
+--- /dev/null
++++ b/sim/director/tools/dbg_knock_same.gd
+@@ -0,0 +1,59 @@
++extends SceneTree
++## Is a match the same, tick for tick, with and without a patch? Run it on both trees and compare the lines "K| hash" (never lands).
++## A Pile-On on planet 7, one player on a scripted pad near the ground: X, Y, B and right-stick strikes, so that standing bodies are knocked.
++## Prints how often that happened, by the button, and FAIL when it was too seldom to say anything. The hash holds the whole gameplay state.
++
++const TICKS: int = 7200
++const BH: float = 75.0
++
++
++func _pad(t: int) -> SimIntent:
++	var i := SimIntent.new()
++	i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
++	i.my = -1.0 if (t / 30) % 3 == 0 else 0.0   # down to the ground every so often
++	i.light = t % 17 == 0
++	i.heavy = t % 61 == 0
++	i.sig = t % 83 == 0
++	if t % 47 == 0:
++		i.rsStart = true
++		i.rsHeld = true
++		i.rsDir = SimStrikeRead.DOWN if (t / 47) % 2 == 0 else SimStrikeRead.RIGHT
++	elif t % 47 == 1:
++		i.rsRelease = true
++		i.rsDir = SimStrikeRead.DOWN if (t / 47) % 2 == 0 else SimStrikeRead.RIGHT
++	return i
++
++
++func _initialize() -> void:
++	var knock: Dictionary = SimHorde.data().knock
++	print("K| the data's state: the knock %s, along the ground %s" % [str(knock.enabled), str(knock.get("alongGround", "not in this tree"))])
++	var most: int = 0
++	var fails: int = 0
++	for seed in [5, 11, 23]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, seed, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
++		var stood: Dictionary = {}
++		var air: int = 0
++		for t in range(TICKS):
++			S.fighters[0].hp = S.fighters[0].maxhp
++			SimCore.step(S, [_pad(t)])
++			for e in S.out.fx:
++				if e.type == "cue" and String(e.kind) == "horde_knock" and int(e.actor) >= 0 and int(e.actor) < S.fighters.size():
++					var M = S.fighters[int(e.actor)]
++					if M.y <= SimFighter.floorFor(S, M, M.x, M.z) + float(knock.standBh) * BH:
++						stood[String(e.text)] = int(stood.get(String(e.text), 0)) + 1
++						most += 1
++					else:
++						air += 1
++			S.out.fx.clear()
++			S.out.feed.clear()
++			if t % 600 == 599:
++				print("K| hash seed %d tick %d: %s" % [seed, t + 1, str(SimHash.stateHash(S).gameplay)])
++		print("K| seed %d: %d bodies, a Pile-On %s; knocks on a standing body by weight %s, in the air %d" % [seed, S.fighters.size(), str(S.hordeOn), str(stood), air])
++		fails += 0 if S.hordeOn else 1
++		SimCore.dispose(S)
++	if most < 20:
++		print("FAIL  K: only %d knocks on a standing body in the three matches: they say nothing" % most)
++		fails += 1
++	print("KNOCK SAME: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
