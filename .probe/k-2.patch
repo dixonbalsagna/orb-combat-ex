@@ -1,0 +1,35 @@
+diff --git a/render/tools/copies_set_check.gd b/render/tools/copies_set_check.gd
+index 7b48c571a8fd097cad401113a009383a7d3e4cb6..1db30bf4ea8bd3f935b19bc8be003fae897dfda6 100644
+--- a/render/tools/copies_set_check.gd
++++ b/render/tools/copies_set_check.gd
+@@ -10,6 +10,9 @@ extends SceneTree
+ ##   godot --headless --path . --script res://render/tools/copies_set_check.gd [-- --asbefore | --onemissing]   (rows 1 and 3 must fail; one of the points it reaches left out: row 4 must)
+ 
+ const WIDE: float = 240.0   # units: how far round the place copies are looked for, as in copies_keep_check
++## A depth's note is kept in whole DUG_STEPs and up to three DUG_FINE either way, so the values it can have lie DUG_FINE apart, and where two whole steps meet a little more. Two ways of getting at one depth may end on neighbours.
++const NOTE_STEP: float = maxf(RenderTileField.DUG_FINE, RenderTileField.DUG_STEP - 6.0 * RenderTileField.DUG_FINE)
++const NOTE_OFF: float = maxf(0.5 * RenderTileField.DUG_FINE, 0.5 * RenderTileField.DUG_STEP - 3.0 * RenderTileField.DUG_FINE)   # ... and so far off is one written once, from the depth itself
+ const SAME: float = 0.05    # ... what two ways of adding up the same numbers may be apart
+ 
+ var main: Node
+@@ -160,7 +163,7 @@ func _run() -> void:
+ 			S.storeHash = h0
+ 			_settle()
+ 		_ok(int(got[0][0]) == 0 and int(got[1][0]) > 0, "1. a crater falls: %d grooves cut again in the copies (0), %d the old way (more than 0). Told, not judged: the tiles have it after %d frames, %d the old way" % [got[0][0], got[1][0], got[0][1], got[1][1]])
+-		var off: Array = [0.0, 0.0, 0.0]
++		var off: Array = [0.0, 0.0, 0.0, 0.0, 0.0]
+ 		var both: int = 0
+ 		for k in keys:
+ 			if not (got[0][2] as Dictionary).has(k) or not (got[1][2] as Dictionary).has(k):
+@@ -172,7 +175,10 @@ func _run() -> void:
+ 				off[0] = maxf(off[0], absf(a[0][q] - b[0][q]))
+ 				off[1] = maxf(off[1], absf(RenderTileField.dug_of(a[1], q) - RenderTileField.dug_of(b[1], q)))
+ 				off[2] = maxf(off[2], absf((a[2][q] if a[2].size() > q else 0.0) - (b[2][q] if b[2].size() > q else 0.0)))
+-		_ok(both == keys.size() and off[0] <= SAME and off[1] <= RenderTileField.NOTE_ROOM and off[2] <= SAME, "2. the same ground both ways, in %d of %d copies: %.4f units apart at most in height, %.4f in its grooves (%.2f may be), %.2f in the note of how deep it was dug (%.1f)" % [both, keys.size(), off[0], off[2], SAME, off[1], RenderTileField.NOTE_ROOM])
++				for w in range(2):   # each way's note against the groove it has there itself
++					var own: PackedFloat32Array = [a, b][w][2]
++					off[3 + w] = maxf(off[3 + w], absf(RenderTileField.dug_of([a, b][w][1], q) + (own[q] if own.size() > q else 0.0)))
++		_ok(both == keys.size() and off[0] <= SAME and off[1] <= NOTE_STEP + 0.001 and off[3] <= NOTE_OFF + 0.001 and off[2] <= SAME, "2. the same ground both ways, in %d of %d copies: %.4f units apart at most in height, %.4f in its grooves (%.2f may be), %.4f between the notes of how deep it was dug (%.4f, one step of how they're kept); a note against its own groove %.4f at most (%.4f), cut again %.4f" % [both, keys.size(), off[0], off[2], SAME, off[1], NOTE_STEP, off[3], NOTE_OFF, off[4]])
+ 		RenderTileField.copies_keep = true
+ 		RenderTileField.keep_as_before = again
+ 		var kept: int = fd.copies_kept

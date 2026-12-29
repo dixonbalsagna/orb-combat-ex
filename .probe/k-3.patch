@@ -1,0 +1,388 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index a23196e03e2885c2aa6317c7ba4c6bc3b95d7864..3e6bad403772fac01e83fc940038a5c5a80162f7 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1795,6 +1795,14 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *FAIL 4\.' "$out"
++      - name: "... negative control (a copy that is off at one point made anew, as before: row 6 must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/copies-thrown.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/copies_set_check.gd -- --thrownaway > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 6\.' "$out"
+       - name: "A heap leaves the trenches in a copied tile of ground as they are, and the ground is the same (heap_copies_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/heap_copies_check.gd'
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index 2cf07ec0404805226ffb95245a5b3d8384bf4a49..a647d97947122f286b4c965a72bd1d0494b6cd05 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "render.still-ground/1",
+-  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep.",
++  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. copiesMend (the same page, with copiesKeep): where such a copy and the wider tile don't agree, it's put right by as much, and isn't copied again either. Page words: copiesmend, nocopiesmend. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep.",
+   "rims": false,
+   "kept": false,
+   "burns": false,
+@@ -9,5 +9,6 @@
+   "floorAdds": false,
+   "heapsQuick": false,
+   "copiesKeep": false,
++  "copiesMend": false,
+   "groovesKeep": false
+ }
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 1f9aa76a69f21c2edce06731a7da58cc287a0bbb..5690150aa1992a572edb93ce15af986f8a473819 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -330,6 +330,7 @@ func _ready() -> void:
+ 	RenderTileField.burn_now = (RenderTileGround.still_data().get("burns", false) == true or args.has("burnsnow")) and not args.has("burnwaits")   # a beam's burn in the ground in its own frame (data/render/still-ground.json)
+ 	RenderTileField.queue_on = (RenderTileGround.still_data().get("queue", false) == true or args.has("groundqueue")) and not args.has("nogroundqueue") and not RenderTileGround.rims   # what's missing of the ground is made by how much it shows, and before it's in the picture (data/render/still-ground.json queue)
+ 	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
++	RenderTileField.copies_mend = (RenderTileGround.still_data().get("copiesMend", false) == true or args.has("copiesmend")) and not args.has("nocopiesmend")   # a copied tile that doesn't agree with the wider one is put right, not copied again (with copies_keep, below)
+ 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
+ 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+ 	RenderTileField.copies_keep = (RenderTileGround.still_data().get("copiesKeep", false) == true or args.has("copieskeep")) and not args.has("nocopieskeep")   # a copied tile takes a new crater's floor at its own points (data/render/still-ground.json copiesKeep)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index cd5302fd26848ec5448869c833d33a41b97ac0bd..05a4a8dbc979ccdceacf872e7faf3c57b03eb00f 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -195,6 +195,7 @@ var _drafts: Dictionary = {}         # tiles standing as a draft: a wider tile's
+ var _draft_of: Dictionary = {}       # ... key -> the level its ground was copied from
+ var _draft_dug: Dictionary = {}      # ... key -> how deep new craters' level floors dug it at its own points since it was copied (copies_keep), or not there
+ static var copies_keep: bool = false # a new crater: a draft keeps its ground and takes the crater's floor at its own points (_draft_keep; data/render/still-ground.json copiesKeep)
++static var copies_mend: bool = false # ... and where the two don't agree it's put right by as much, not copied again (_draft_mend; data/render/still-ground.json copiesMend)
+ static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
+ static var keep_as_before: bool = false   # tests only: a crater's set cuts every groove of a copy again, and a heap the wider tile has no note of is a disagreement (copies_set_check's control)
+ static var keep_floor: int = 0        # tests only: where a kept copy works out a new crater's floor. 0: where it reaches; 1: at every point, as before; 2: where it reaches, but for one point (copies_set_check's control)
+@@ -203,6 +204,7 @@ var crater_cuts: int = 0              # for tools: grooves cut again in the copi
+ static var grooves_keep: bool = false # a set with only heaps in it: a draft's grooves stay as they are (data/render/still-ground.json groovesKeep)
+ var heap_cuts: int = 0               # ... how many grooves were cut again in drafts for such sets
+ var copies_kept: int = 0             # ... how often one did,
++var copies_mended: int = 0           # ... how often one was put right (copies_mend),
+ var copies_again: int = 0            # ... and how often it was copied again all the same: it didn't agree with the wider tile
+ var _unburnt: Dictionary = {}        # ... key -> the beam burns it doesn't show, {record: true}: older ones, on ground no finer tile had been made for, so they weren't on screen before it either
+ var _near_memo: Array = [-1, 0, 0, PackedInt32Array(), 0]   # _groove_here's records: the tile, the store's count and hash they were read at, and they
+@@ -2895,6 +2897,10 @@ func _draft(k: int, later: bool = false) -> bool:
+ 						if a == 1 or a == CELLS + 1 or b == 1 or b == CELLS + 1:
+ 							outer[b * TEX + a] = _on_lines(wide_on, a_at + float(a - 1) * part, b_at + float(b - 1) * part) - top[b * TEX + a]
+ 			keep = [0, ground.duplicate(), deep, room, outer]
++			if copies_mend:   # for _draft_mend: how its points lie on the wider tile's; its own ground and depths as they were; how far apart the two are at each point they share; do they not agree somewhere
++				var apart := PackedFloat32Array()
++				apart.resize(TEX * TEX)
++				keep.append_array([Vector3(a_at, b_at, part), ground.duplicate(), deep.duplicate(), apart, false])
+ 		_half = [k, [ground, L - up, bare, h, c, g, PackedFloat32Array()], top, near.duplicate(), 0, cut, keep, still]
+ 		return true
+ 	if _job_key == k:   # it was being made whole
+@@ -3019,6 +3025,14 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 	if not _drafts.has(k):   # (let go meanwhile)
+ 		_half[6] = []
+ 		return true
++	if int(at[0]) >= TEX:
++		if not _draft_mend(k, at, t0, budget_us):
++			return false
++		_draft_kept(k, at[1], at[2])
++		return true
++	var mends: bool = at.size() > 5
++	var own: PackedFloat32Array = at[6] if mends else PackedFloat32Array()
++	var apart: PackedFloat32Array = at[8] if mends else PackedFloat32Array()
+ 	var was: PackedFloat32Array = _drafts[k]
+ 	var copied: PackedFloat32Array = e[0]
+ 	var h: PackedFloat32Array = at[1]
+@@ -3043,9 +3057,16 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 				if keep_floor != 2 or a != (boxes[0][0] + boxes[0][2]) / 2 or b != (boxes[0][1] + boxes[0][3]) / 2:
+ 					y += floor_lift(_point_dir(k, a - 1, b - 1), y, deep[p], true)
+ 			var up: float = copied[p] - y   # (higher by no more than the heap here: that's the heap. The wider tile's note of it is lost where a groove was cut or it's under 1.5 units, _mark_byte; and no other mark raises ground)
+-			if room[p] > 0.0 and absf(up) > room[p] and (up < 0.0 or on.is_empty() or up > on[p] + room[p]):
+-				agree = false
+-				break
++			var no_heap: bool = up < 0.0 or on.is_empty() or up > on[p] + room[p]
++			if mends:
++				own[p] = y
++				apart[p] = up if absf(up) <= room[p] or no_heap else INF   # (INF: higher by its heap alone, whose note is lost)
++			if room[p] > 0.0 and absf(up) > room[p] and no_heap:
++				if mends:
++					at[9] = true
++				else:
++					agree = false
++					break
+ 			if (a == 1 or a == CELLS + 1 or b == 1 or b == CELLS + 1) and not copies_loose:
+ 				y = copied[p] if outer.is_empty() else outer[p]
+ 			deep[p] = maxf(0.0, deep[p] + was[p] - y)
+@@ -3057,13 +3078,70 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 			break
+ 	floors = all
+ 	if agree and b < TEX:
+-		_half[6] = [b, h, deep, room, outer]
++		_half[6] = [b, h, deep, room, outer] + ([at[5], own, at[7], apart, at[9]] if mends else [])
++		return false
++	if mends and at[9]:   # put right, some rows a frame
++		_half[6] = [TEX, h, deep, room, outer, at[5], own, at[7], apart, true]
+ 		return false
+ 	_half[6] = []
+ 	if not agree:
+ 		copies_again += 1
+ 		return true
+ 	copies_kept += 1
++	_draft_kept(k, h, deep)
++	return true
++
++
++## (copies_mend) The set's draft in hand and the wider tile don't agree at a point they share. The points they share and its outermost ones take the wider tile's ground, as a copy made again has it; those between keep their own shape and
++## move by what the shared points round them are apart, on the wider tile's own triangles: 0.8 units at one point had all the others on straight lines, up to 32.8 off (29 December). Some rows a frame; false: not done yet.
++func _draft_mend(k: int, at: Array, t0: int, budget_us: int) -> bool:
++	var h: PackedFloat32Array = at[1]
++	var deep: PackedFloat32Array = at[2]
++	var room: PackedFloat32Array = at[3]
++	var on_wide: Vector3 = at[5]
++	var own: PackedFloat32Array = at[6]
++	var deep0: PackedFloat32Array = at[7]
++	var apart: PackedFloat32Array = at[8]
++	var copied: PackedFloat32Array = _half[1][0]
++	var was: PackedFloat32Array = _drafts[k]
++	var wide := PackedFloat32Array()   # how far apart, at the wider tile's points
++	wide.resize(TEX * TEX)
++	var lo := Vector2(INF, INF)        # ... and the first and last of them on this tile
++	var hi := Vector2(-INF, -INF)
++	for p in range(TEX * TEX):
++		if room[p] > 0.0:
++			var g := Vector2(on_wide.x + float(p % TEX - 1) * on_wide.z, on_wide.y + float(p / TEX - 1) * on_wide.z)
++			wide[int(g.y) * TEX + int(g.x)] = apart[p] if is_finite(apart[p]) else 0.0
++			lo = lo.min(g)
++			hi = hi.max(g)
++	var b: int = int(at[0]) - TEX
++	while b < TEX:
++		for a in range(TEX):
++			var p: int = b * TEX + a
++			var y: float = own[p]
++			if a == 1 or a == CELLS + 1 or b == 1 or b == CELLS + 1 or (room[p] > 0.0 and is_finite(apart[p])):
++				y = copied[p]
++			elif room[p] <= 0.0:
++				y += _on_lines(wide, clampf(on_wide.x + float(a - 1) * on_wide.z, lo.x, hi.x), clampf(on_wide.y + float(b - 1) * on_wide.z, lo.y, hi.y))
++			h[p] = y
++			deep[p] = maxf(0.0, deep0[p] + was[p] - y)
++		b += 1
++		spend(TEX * RenderLook.TILE_STEADY_DRAFT_US)
++		if clock_us() - t0 > budget_us:
++			break
++	at[0] = TEX + b
++	at[1] = h
++	at[2] = deep
++	if b < TEX:
++		return false
++	_half[6] = []
++	copies_mended += 1
++	return true
++
++
++## The set's draft in hand has ground h, dug `deep` by the set's new floors.
++func _draft_kept(k: int, h: PackedFloat32Array, deep: PackedFloat32Array) -> void:
++	var e: Array = _half[1]
+ 	var top: PackedFloat32Array = _half[2]
+ 	var c: PackedByteArray = e[4]
+ 	e[0] = h
+@@ -3076,7 +3154,6 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 		_dug_deeper(c, p, deep[p])
+ 	e[4] = c
+ 	e[6] = deep
+-	return true
+ 
+ 
+ ## Tile k's draft was let go or made anew: what the set in hand had made of it isn't it.
+diff --git a/render/tools/copies_set_check.gd b/render/tools/copies_set_check.gd
+index 1db30bf4ea8bd3f935b19bc8be003fae897dfda6..d78d15ae53db37a7bcc5e92a3c260fd27e89431a 100644
+--- a/render/tools/copies_set_check.gd
++++ b/render/tools/copies_set_check.gd
+@@ -5,14 +5,18 @@ extends SceneTree
+ ##   1. a crater falls on them: no groove is cut again;
+ ##   2. the ground, how deep it says it was dug and its grooves are what cutting them all again gives;
+ ##   3. a heap over the trenches, then a crater beside it: no copy is copied again;
+-##   4. a kept copy works out the crater's floor only where it reaches, and its ground is to the last figure what working it out at every point gives.
++##   4. a kept copy works out the crater's floor only where it reaches, and its ground is to the last figure what working it out at every point gives;
++##   5. the stage for the last two (copies_mend): one point the copy shares with the wider tile is OFF units off. The copy is made anew then, and its other points go onto the wider tile's straight lines;
++##   6. put right instead: no point in between goes further from its own ground than the shared points round it are apart, and 0.1;
++##   7. the points they share and its outermost ones are, to the last bit, what making it anew gives.
+ ##
+-##   godot --headless --path . --script res://render/tools/copies_set_check.gd [-- --asbefore | --onemissing]   (rows 1 and 3 must fail; one of the points it reaches left out: row 4 must)
++##   godot --headless --path . --script res://render/tools/copies_set_check.gd [-- --asbefore | --onemissing | --thrownaway]   (rows 1 and 3 must fail; one of the points it reaches left out: row 4 must; the copy made anew as before: row 6 must)
+ 
+ const WIDE: float = 240.0   # units: how far round the place copies are looked for, as in copies_keep_check
+ ## A depth's note is kept in whole DUG_STEPs and up to three DUG_FINE either way, so the values it can have lie DUG_FINE apart, and where two whole steps meet a little more. Two ways of getting at one depth may end on neighbours.
+ const NOTE_STEP: float = maxf(RenderTileField.DUG_FINE, RenderTileField.DUG_STEP - 6.0 * RenderTileField.DUG_FINE)
+ const NOTE_OFF: float = maxf(0.5 * RenderTileField.DUG_FINE, 0.5 * RenderTileField.DUG_STEP - 3.0 * RenderTileField.DUG_FINE)   # ... and so far off is one written once, from the depth itself
++const OFF: float = 1.5      # units: rows 5 to 7: how far one shared point is put off (0.6 is allowed; in a match the first found were 0.7 to 15.3)
+ const SAME: float = 0.05    # ... what two ways of adding up the same numbers may be apart
+ 
+ var main: Node
+@@ -107,6 +111,70 @@ func _blow(d: Vector3, keys: Array) -> Array:
+ 	return [fd.crater_cuts - cuts, frames, out]
+ 
+ 
++## Rows 5 to 7. The same crater three times on copy k: as it is (its outermost points at their own ground too, to have what they were), with one shared point off and put right, and with it off and made anew.
++func _mends(best: Vector3, k: int, back: Callable) -> void:
++	var T: int = RenderTileField.TEX
++	var last: int = RenderTileField.CELLS + 1
++	var step: int = 1 << (((k >> 3) & 7) - int(fd._draft_of.get(k, 0)))   # the wider tile's points lie so many of the copy's apart
++	var shares := func(a: int, along: int) -> bool: return posmod(along * RenderTileField.CELLS + a - 1, step) == 0
++	var i: int = (k >> 6) & 511
++	var j: int = k >> 15
++	var at: int = -1   # the shared point furthest from the crater, not on the rim
++	var far: float = -1.0
++	for b in range(2, last):
++		for a in range(2, last):
++			var gone: float = fd._point_dir(k, a - 1, b - 1).distance_to(best)
++			if shares.call(a, i) and shares.call(b, j) and gone > far:
++				far = gone
++				at = b * T + a
++	var got: Array = []
++	var did: Array = []
++	for way in range(3):
++		back.call()
++		RenderTileField.copies_loose = way == 0
++		RenderTileField.copies_mend = way == 1 and not "--thrownaway" in OS.get_cmdline_user_args()
++		if way > 0:
++			var y: PackedFloat32Array = fd._drafts[k]
++			y[at] += OFF
++			fd._drafts[k] = y
++		var n: Array = [fd.copies_kept, fd.copies_mended, fd.copies_again]
++		var out: Dictionary = _blow(best, [k])[2]
++		got.append((out[k] as Array)[0] if out.has(k) else PackedFloat32Array())
++		did.append([fd.copies_kept - n[0], fd.copies_mended - n[1], fd.copies_again - n[2]])
++	RenderTileField.copies_loose = false
++	RenderTileField.copies_mend = false
++	if got.any(func(h: PackedFloat32Array) -> bool: return h.size() != T * T):
++		_ok(false, "5. the stage: the copy is there after each of the three craters")
++		return
++	var own: PackedFloat32Array = got[0]
++	var apart := func(q: int) -> float: return absf(got[2][q] - own[q] - (OFF if q == at else 0.0))   # the two at a shared point
++	var between: int = 0
++	var over: int = 0
++	var worst: float = 0.0
++	var worst_anew: float = 0.0
++	var other: int = 0
++	var alike: int = 0
++	for b in range(T):
++		for a in range(T):
++			var q: int = b * T + a
++			if a == 1 or a == last or b == 1 or b == last or (shares.call(a, i) and shares.call(b, j)):
++				alike += 1
++				other += 1 if got[1][q] != got[2][q] else 0
++				continue
++			var most: float = 0.0
++			for a1 in range(a - posmod(i * RenderTileField.CELLS + a - 1, step), a + step, step):
++				for b1 in range(b - posmod(j * RenderTileField.CELLS + b - 1, step), b + step, step):
++					if a1 >= 0 and a1 < T and b1 >= 0 and b1 < T and absi(a1 - a) < step and absi(b1 - b) < step:
++						most = maxf(most, apart.call(b1 * T + a1))
++			between += 1
++			worst = maxf(worst, absf(got[1][q] - own[q]) - most)
++			worst_anew = maxf(worst_anew, absf(got[2][q] - own[q]) - most)
++			over += 1 if absf(got[1][q] - own[q]) > most + 0.1 else 0
++	_ok(did[0][0] > 0 and did[0][2] == 0 and did[2][2] > 0 and at >= 0 and between > 300 and worst_anew > 1.0, "5. the stage: with no point off the copy kept its ground %d times (over 0); with one %.1f off it was made anew %d times (over 0), and a point in between went %.2f further than its shared ones are apart (over 1)" % [did[0][0], OFF, did[2][2], worst_anew])
++	_ok(over == 0 and between > 300, "6. put right %d times: %d of %d points in between went further than the shared points round them are apart and 0.1 (0); the worst %.3f further" % [did[1][1], over, between, worst])
++	_ok(other == 0 and alike > 100, "7. the shared points and the outermost: %d of %d are other than when it's made anew (0)" % [other, alike])
++
++
+ func _run() -> void:
+ 	await process_frame
+ 	var again: bool = "--asbefore" in OS.get_cmdline_user_args()
+@@ -211,5 +279,15 @@ func _run() -> void:
+ 					apart = maxf(apart, absf(way[0][0][k][0][q] - way[1][0][k][0][q]))
+ 					apart = maxf(apart, absf(RenderTileField.dug_of(way[0][0][k][1], q) - RenderTileField.dug_of(way[1][0][k][1], q)))
+ 		_ok(same_n == keys.size() and way[0][2] > 0 and way[0][2] == way[1][2] and way[0][1] > 0 and way[0][1] < way[1][1] and apart == 0.0, "4. the floor only where the crater reaches: %d points against %d, in %d copies kept against %d; their ground %.6f units apart at most (0), %d of %d copies looked at. Told, not judged: %d frames against %d" % [way[0][1], way[1][1], way[0][2], way[1][2], apart, same_n, keys.size(), way[0][3], way[1][3]])
++		var here: int = RenderTileField.key_at(best, RenderTileField.LEVELS - 1)
++		if fd._drafts.has(here):
++			var back: Callable = func() -> void:
++				S.store = store0.duplicate()
++				S.storeN = n0
++				S.storeHash = h0
++				_settle()
++			_mends(best, here, back)
++		else:
++			_ok(false, "5. the stage: the tile under the crater is a copy")
+ 	print("COPIES SET: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index bd0f91be360bd58c8b5f0ed58e22a571cd9bd6ca..76cc24467b0265a33a439489c81d9f4000dd83cd 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322410,6 +322410,54 @@
+         "pointer": "/heapsQuick"
+       }
+     },
++    {
++      "id": "render-still-ground-copies-mend-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/copiesMend"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-copies-mend-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/copiesMend": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/copiesMend"
++      }
++    },
++    {
++      "id": "render-still-ground-copies-mend-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/copiesMend": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/copiesMend"
++      }
++    },
+     {
+       "id": "render-still-ground-copies-keep-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index f8dd825a00b4531541c7b258d98cd5f069e96d75..cdd861d4251bf13ab269c455d43584697064735f 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep", "groovesKeep"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep", "copiesMend", "groovesKeep"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+@@ -17,6 +17,7 @@
+     "floorAdds": { "type": "boolean" },
+     "heapsQuick": { "type": "boolean" },
+     "copiesKeep": { "type": "boolean" },
++    "copiesMend": { "type": "boolean" },
+     "groovesKeep": { "type": "boolean" }
+   }
+ }
