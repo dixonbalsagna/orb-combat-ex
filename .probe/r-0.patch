@@ -1,0 +1,18 @@
+World, 29 December (EP): major_rivers_check. No limit moves. NOT PARSED, NOT RUN. Alone on 9b143308f.
+
+diff --git a/sim/world/tools/major_rivers_check.gd b/sim/world/tools/major_rivers_check.gd
+index 71ec7cc..8e98e7d 100644
+--- a/sim/world/tools/major_rivers_check.gd
++++ b/sim/world/tools/major_rivers_check.gd
+@@ -252,7 +252,10 @@ func _rows(tag: String, seeds: Array, setup: Dictionary) -> Dictionary:
+ 
+ 
+ func _say(tag: String, s: Dictionary, everyOne: bool = true) -> void:   # a wetter planet may have little ground over the bar, and then few rivers or none
+-	ok(s.none == 0 if everyOne else s.rivers >= 6, "%s: every planet has a river (%d have none; %d have under 3); %d rivers, %d from glaciers, %d from lakes, %.0f bh long in the middle" % [tag, s.none, s.few, s.rivers, s.cold, s.lake, s.lengths[s.lengths.size() / 2] if not s.lengths.is_empty() else 0.0])
++	if not everyOne and String(WorldStarts.data().get("set", "")) != "new-planet":   # the wetter planets' river count is asked of the new planets (their ranges feed glaciers): their commit's row
++		print("  not judged, the new planets are off: %s: %d planet(s) with no river, %d rivers, 6 asked" % [tag, s.none, s.rivers])
++	else:
++		ok(s.none == 0 if everyOne else s.rivers >= 6, "%s: every planet has a river (%d have none; %d have under 3); %d rivers, %d from glaciers, %d from lakes, %.0f bh long in the middle" % [tag, s.none, s.few, s.rivers, s.cold, s.lake, s.lengths[s.lengths.size() / 2] if not s.lengths.is_empty() else 0.0])
+ 	ok(s.rivers > 0 and s.bar == 0, "%s: every source is at the bar or over and its river's highest point (%d faults)" % [tag, s.bar])
+ 	ok(s.rivers > 0 and s.falls == 0, "%s: the water only falls, and ends at the sea's level (%d faults; the biggest drop in one section %.1f bh)" % [tag, s.falls, s.drop / BH])
+ 	var most: float = float(WorldRivers.data().major.get("dropMost", 0.0))

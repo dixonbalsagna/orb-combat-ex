@@ -1,0 +1,19 @@
+World, 29 December (EP): sea_level_check. No limit moves. NOT PARSED, NOT RUN. Alone on 9b143308f.
+
+diff --git a/sim/world/tools/sea_level_check.gd b/sim/world/tools/sea_level_check.gd
+index 286888a..32ff2b8 100644
+--- a/sim/world/tools/sea_level_check.gd
++++ b/sim/world/tools/sea_level_check.gd
+@@ -90,6 +90,12 @@ func _init() -> void:
+ 				var land: int = posmod(i + 1 if here else i, NC)
+ 				if coasts.is_empty() or absi(land - int(coasts[-1][0])) > 60:
+ 					coasts.append([land, 1 if here else -1])
++		for c in coasts:   # the stage: on inland to the first column above the sea (today's planets have a drowned shelf before it)
++			for j in range(200):
++				var i2: int = posmod(int(c[0]) + int(c[1]) * j, NC)
++				if WorldTerrain.baseAt(S, i2) > WorldWater.SEA_LEVEL:
++					c[0] = i2
++					break
+ 		var before: Array = _sea(S)
+ 		if coasts.is_empty() or before[3] == 0:
+ 			print("  planet %d: no sea on the line, skipped" % planet)

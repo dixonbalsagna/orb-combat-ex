@@ -1,0 +1,16 @@
+World, 29 December (EP): water_moves_check. No limit moves. NOT PARSED, NOT RUN. Alone on 9b143308f.
+
+diff --git a/sim/world/tools/water_moves_check.gd b/sim/world/tools/water_moves_check.gd
+index 7863e3d..6b52c5d 100644
+--- a/sim/world/tools/water_moves_check.gd
++++ b/sim/world/tools/water_moves_check.gd
+@@ -29,6 +29,9 @@ func _find() -> SimState:
+ 	for p in (w.random.pool as Array):
+ 		if not tried.has(int(p)):
+ 			tried.append(int(p))
++	for p in range(1, 41):   # the stage: every one of today's first forty planets after the pool
++		if not tried.has(p):
++			tried.append(p)
+ 	for p in tried:
+ 		planet_ = p
+ 		WorldPlanet.forget()
