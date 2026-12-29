@@ -1,0 +1,279 @@
+diff --git a/sim/director/tools/finish_count.gd b/sim/director/tools/finish_count.gd
+index 20eda79..23122fb 100644
+--- a/sim/director/tools/finish_count.gd
++++ b/sim/director/tools/finish_count.gd
+@@ -23,6 +23,157 @@ var _run: int = 0   # --waves: how many waves this run has (0: the data's own, f
+ const HABITS: Array = ["rest", "toward", "aims"]
+ 
+ 
++var _base: Dictionary = {}   # --waves with --planets: the planet, generation 3 and size a run is played on
++var _named: bool = false
++var _start: String = "none named"
++var _head: String = ""   # printed under the SETUP line, at the first match's start
++
++
++## What the running match has, read from it and from the data, never from the words asked.
++var _still: bool = false   # --still: the pads press but never move, reported by itself (Game Design: only pads that move and turn decide)
++const WAIT_4S: int = 240
++
++
++func _who(S: SimState) -> String:
++	var out: PackedStringArray = []
++	for s in range(2):
++		var P = S.fighters[s]
++		out.append("%d %s" % [s + 1, "empty" if P.out else ("computer" if P.ai != null else ("pad that stands still" if _still else "pad that moves"))])
++	return ", ".join(out)
++
++
++## Game Design's figures (rulings-2026-12-13.md section 5, at the end), one tick of a match, read after the step. Per seat and wave: ticks of fighting,
++## [1] an enemy held behind and nobody else winding up or able to, [2] every living enemy behind, [3] every enemy after that player behind.
++func _rear(S: SimState, T: Dictionary) -> void:
++	if not T.has("rear"):
++		T["rear"] = {"t": {}, "spell": {}, "was": {}, "wait": {}, "got": [0, 0], "of": [0, 0], "refused": [0, 0], "heldTicks": [0, 0], "long": [[0, 0, 0], [0, 0, 0]]}
++	var R: Dictionary = T.rear
++	if S.horde.rest > 0 or S.horde.over != 0:
++		R.spell.clear()
++		R.was.clear()
++		R.wait.clear()
++		return
++	var held: Array = [[], []]
++	var front: Array = [false, false]
++	var alive: int = 0
++	var behindAll: Array = [0, 0]
++	var after: Array = [0, 0]
++	var behindAfter: Array = [0, 0]
++	for k in range(S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd == null or f.hd.kind == 0:
++			R.spell.erase(k)
++			R.was.erase(k)
++			R.wait.erase(k)
++			continue
++		alive += 1
++		for s in range(2):
++			if not S.fighters[s].out and DirHorde.inRear(f, S.fighters[s]):
++				behindAll[s] += 1
++		var m: int = S.horde.mark[k]
++		if m > 1 or S.fighters[m].out:
++			continue
++		var P = S.fighters[m]
++		after[m] += 1
++		if DirHorde.inRear(f, P):
++			behindAfter[m] += 1
++		var h: bool = DirHorde.rearHeld(S, f)
++		var may: bool = f.hd.phase == 2 and DirHorde._mayWind(S, f, P, DirBands.dist(f, P))
++		if f.hd.phase == 3 or (may and not h):
++			front[m] = true
++		if h:
++			held[m].append(k)
++			R.heldTicks[m] += 1
++			if not R.was.get(k, false):
++				R.refused[m] += 1
++				if not R.spell.has(k):
++					R.spell[k] = [S.tick, m]
++		R.was[k] = h
++		if may and not R.wait.has(k):
++			R.wait[k] = S.tick
++		elif f.hd.phase != 2:
++			R.wait.erase(k)
++		if R.spell.has(k):
++			var sp: Array = R.spell[k]
++			if f.hd.phase == 3 or not DirHorde.inRear(f, S.fighters[sp[1]]):
++				R.got[sp[1]] += 1
++				R.of[sp[1]] += 1
++				R.spell.erase(k)
++			elif S.tick - int(sp[0]) >= WAIT_4S:
++				R.of[sp[1]] += 1
++				R.spell.erase(k)
++	for k in R.wait:
++		var m: int = S.horde.mark[k]
++		if m > 1:
++			continue
++		var long: int = S.tick - int(R.wait[k])
++		if long > int(R.long[m][0]):
++			var house: int = 0
++			for j in held[m]:
++				house += 1 if DirHorde._foldSide(S, S.fighters[m], j) != 0.0 else 0
++			R.long[m] = [long, held[m].size(), house]
++	var w: int = T.waves.size()
++	for s in range(2):
++		var P = S.fighters[s]
++		if P.out or P.hd.phase == 7:
++			continue
++		if not R.t.has([s, w]):
++			R.t[[s, w]] = [0, 0, 0, 0]
++		var c: Array = R.t[[s, w]]
++		c[0] += 1
++		c[1] += 1 if not held[s].is_empty() and not front[s] else 0
++		c[2] += 1 if alive > 0 and behindAll[s] == alive else 0
++		c[3] += 1 if after[s] > 0 and behindAfter[s] == after[s] else 0
++
++
++func _rearSay(all: Array) -> void:
++	for s in range(1 if _alone else 2):
++		var sum: Array = [0, 0, 0, 0]
++		var got: int = 0
++		var of: int = 0
++		var refused: int = 0
++		var ticks: int = 0
++		var long: Array = [0, 0, 0]
++		var waves: Dictionary = {}
++		for R in all:
++			got += int(R.got[s])
++			of += int(R.of[s])
++			refused += int(R.refused[s])
++			ticks += int(R.heldTicks[s])
++			if int(R.long[s][0]) > int(long[0]):
++				long = R.long[s]
++			for key in R.t:
++				if int(key[0]) != s:
++					continue
++				var c: Array = waves.get(int(key[1]), [0, 0, 0, 0])
++				for i in range(4):
++					c[i] += int(R.t[key][i])
++					sum[i] += int(R.t[key][i])
++				waves[int(key[1])] = c
++		for w in waves:
++			var c2: Array = waves[w]
++			print("  REAR| player %d, wave %d: held behind and nobody else %.1f in 100; all enemies behind %.1f; all those after them behind %.1f (%d ticks)" % [s + 1, w + 1, 100.0 * c2[1] / maxf(1.0, c2[0]), 100.0 * c2[2] / maxf(1.0, c2[0]), 100.0 * c2[3] / maxf(1.0, c2[0]), c2[0]])
++		var a: float = 100.0 * float(sum[1]) / maxf(1.0, float(sum[0]))
++		var b: float = float(got) / maxf(1.0, float(of))
++		print("REAR| player %d: (a) %.1f in 100, bar 10 at most: %s; (b) %d of %d held swing or are out within 4 s (%.2f), bar 0.90 at least: %s; (c) longest wait %d ticks, %d held then, %d of them keeping to a house's side; %d refusals, %d ticks held" % [s + 1, a, "nothing changes" if a <= 10.0 else "STEP 1", got, of, b, "none held" if of == 0 else ("nothing changes" if b >= 0.9 else "STEP 1"), long[0], long[1], long[2], refused, ticks])
++
++
++func _setup(S: SimState) -> String:
++	var harder: Array = SimHorde.data().pack.twoPlayers.damageByWaves
++	var planet: String = str(S.planetRing.seed) if S.planetRing is Dictionary and S.planetRing.has("seed") else "not on the state"
++	return "SETUP| planet %s, %d columns round (arena %d), generation %d, field world %s, start %s, P1 at x %.0f; %d waves; %s; clear circle %s, stand clear %s, play.rear %s, seats %s" % [planet, S.planetNC, S.arenaCols, S.planetGen, "yes" if S.frame != null else "NO", _start, S.fighters[0].x, _run, "harder " + str(harder) if not harder.is_empty() else "as before", "ON" if DirHorde.clearOn() else "OFF", "ON" if DirHorde.standClear() else "OFF", "ON" if DirHorde.rearOn() else "OFF", _who(S)]
++
++
++## The game's own first start on the planet (World's list), or one of three of its own by the match, as --circle takes it.
++func _extra(i: int) -> Dictionary:
++	if _base.is_empty():
++		return {}
++	var ask: Dictionary = _base.merged({"touch": 3})
++	var b: Dictionary = WorldStarts.baked(ask)
++	_start = "from the list yes" if b.has("arena") else "from the list NO (touch 3, no arena named)"
++	return ask.merged({"arena": b.arena} if b.has("arena") else {})
++
++
+ func _init() -> void:
+ 	var seeds: Array = SEEDS
+ 	var ticks: int = 5400
+@@ -39,9 +190,12 @@ func _init() -> void:
+ 			which = [1] if a.substr(7) == "on" else [0]
+ 		elif a == "--alone":
+ 			_alone = true
++		elif a == "--still":
++			_still = true
+ 		elif a == "--circle":
+ 			_circle = true
+ 		elif a.begins_with("--planets="):
++			_named = true
+ 			planets = Array(a.substr(10).split(",")).map(func(q): return int(q))
+ 		elif a.begins_with("--size="):
+ 			size = a.substr(7)
+@@ -65,7 +219,14 @@ func _init() -> void:
+ 		quit(_circles(seeds, planets, size, 3 if runs.is_empty() else int(runs[0])))
+ 		return
+ 	if not runs.is_empty():
+-		quit(_runs(seeds, runs))
++		if not _named:
++			quit(_runs(seeds, runs))
++			return
++		var code: int = 0
++		for p in planets:
++			_base = {"planet": int(p), "planetGen": 3, "planetSize": size}
++			code = maxi(code, _runs(seeds, runs))
++		quit(code)
+ 		return
+ 	print("the finish's landing: %s" % str(DirFinish.cfg().landing))
+ 	var bad: int = 0
+@@ -129,11 +290,14 @@ func _tally() -> Dictionary:
+ ## --waves: each length's runs, one line a run and one for them all. The exit code is 1 when the data's switches aren't Orb's.
+ func _runs(seeds: Array, runs: Array) -> int:
+ 	var d: Dictionary = SimHorde.data()
+-	print("run by run, %s, Medium: x%.2f to break for two, the pack's blows by the run's waves %s, bruisers guard from wave %d; hostWaves %s, toughByWave %s" % ["one pad, alone" if _alone else "two pads",
+-		float(d.toughByWave.twoMul), str(d.pack.twoPlayers.damageByWaves), int(d.toughByWave.guard.fromWave), str(d.play.hostWaves), str(d.toughByWave.enabled)])
++	_head = "run by run, %s, Medium: x%.2f to break for two, the pack's blows by the run's waves %s, bruisers guard from wave %d; hostWaves %s, toughByWave %s" % ["one pad, alone" if _alone else "two pads",
++		float(d.toughByWave.twoMul), str(d.pack.twoPlayers.damageByWaves), int(d.toughByWave.guard.fromWave), str(d.play.hostWaves), str(d.toughByWave.enabled)]
+ 	if not bool(d.play.hostWaves) or not bool(d.toughByWave.enabled):
+ 		print("FINISH COUNT: the data isn't Orb's state, so nothing is counted")
+ 		return 1
++	if not DirHorde.rearOn():
++		print("FINISH COUNT: VOID, play.rear is off, so nothing is counted")
++		return 1
+ 	DirFinish.force = 1
+ 	for n in runs:
+ 		_run = int(n)
+@@ -141,17 +305,30 @@ func _runs(seeds: Array, runs: Array) -> int:
+ 		var by: Array = []
+ 		for w in range(_run):
+ 			by.append([])
++		var rears: Array = []
++		var unfinished: PackedStringArray = []
+ 		for sd in seeds:
+ 			var T: Dictionary = _tally()
+ 			T["by"] = [0.0, 0.0]
+-			_match(int(sd), 60000, T)
++			_match(int(sd), 60000, T, _extra(seeds.find(sd)))
++			var done: bool = int(T.over) != 0
+ 			var part: PackedStringArray = []
+-			for s in range(1 if _alone else 2):
+-				each.append(100.0 * float(T.by[s]))
+-				part.append("%.1f" % each[-1])
+-			for w in range(mini(T.waves.size(), _run)):
+-				by[w].append(int(T.waves[w]))
++			for q in range(1 if _alone else 2):
++				part.append("%.1f" % (100.0 * float(T.by[q])))
++			if done:
++				for q in range(1 if _alone else 2):
++					each.append(100.0 * float(T.by[q]))
++				for w in range(mini(T.waves.size(), _run)):
++					by[w].append(int(T.waves[w]))
++				if T.has("rear"):
++					rears.append(T.rear)
++			else:
++				unfinished.append(str(sd))
+ 			print("  %d waves, seed %d: body lost %s in 100; waves cleared %d%s, ticks %s; hits %d, enemies beaten %d" % [_run, int(sd), " and ".join(part), T.waves.size(), "" if int(T.over) == 1 else " (NOT TO ITS END: over %d)" % int(T.over), str(T.waves), int(T.hits), int(T.felled)])
++		print("UNFINISHED| %d of %d runs did not reach their end and are in no average: %s" % [unfinished.size(), unfinished.size() + rears.size(), ", ".join(unfinished)])
++		if each.is_empty():
++			continue
++		_rearSay(rears)
+ 		each.sort()
+ 		var sum: float = 0.0
+ 		for q in each:
+@@ -226,6 +403,10 @@ func _circles(seeds: Array, planets: Array, size: String, waves: int) -> int:
+ func _match(sd: int, ticks: int, T: Dictionary, extra: Dictionary = {}) -> void:
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}.merged({"waves": _run, "aiLevel": "medium"} if _run > 0 else {}).merged(extra))
++	if _head != "":
++		print(_setup(S))
++		print(_head)
++		_head = ""
+ 	var houses: int = 0
+ 	for b in S.buildings:
+ 		houses += 1 if b.alive else 0
+@@ -256,7 +437,13 @@ func _match(sd: int, ticks: int, T: Dictionary, extra: Dictionary = {}) -> void:
+ 			P.hp = P.maxhp
+ 			P.ki = maxf(P.ki, 60.0)
+ 		var plan: Array = [DirHorde._tg(S.fighters[0], DirFinish.F_B), DirHorde._tg(S.fighters[1], DirFinish.F_B)]
++		if _still:
++			for q in range(2):
++				ins[q].mx = 0.0
++				ins[q].my = 0.0
+ 		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		if _run > 0:
++			_rear(S, T)
+ 		if T.has("roof"):
+ 			_readCircle(S, T)
+ 		for s in range(2):
+@@ -393,7 +580,7 @@ func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
+ 	var k: int = S.horde.mark[s]
+ 	var M = S.fighters[k]
+ 	if M.out or M.hd.kind == 0:
+-		i.light = _circle and S.horde.rest <= 0 and A.hd.at == 0 and t % 7 == s   # nobody marked while a wave is on: X, which looks on every side (the game marks somebody by itself only in front)
++		i.light = S.horde.rest <= 0 and A.hd.at == 0 and t % 7 == s   # nobody marked while a wave is on: X, which looks on every side (the game marks somebody by itself only in front)
+ 		return i
+ 	var dx: float = SimWrap.sdx(A.x, M.x)
+ 	var dy: float = M.y - A.y
