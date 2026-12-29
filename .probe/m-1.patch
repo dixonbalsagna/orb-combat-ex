@@ -1,0 +1,31 @@
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index 035d9a7..aced01f 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -998,6 +998,15 @@ class Struggler extends Player:
+ 				i.rsRelease = held == hold
+ 				i.rsAim = DirBeamSpace.sectorTo(S, A, D)
+ 				_toward(i, A, D)
++		elif DirBeamSpace.on():   # a beam in space opens no window: a player answers by firing one back
++			var back: int = f - (fireAt + 3)
++			var need: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(D) - 1]) + 2
++			if back >= 0 and back <= need:
++				i.rsStart = back == 0
++				i.rsHeld = back < need
++				i.rsRelease = back == need
++				i.rsAim = DirBeamSpace.sectorTo(S, D, A)
++				_toward(i, D, A)
+ 		elif answeredAt == f or (answeredAt < 0 and DirBeamPlay.windowOpen(S, D)):
+ 			answeredAt = f
+ 			i.rsStart = true
+@@ -1733,6 +1742,10 @@ func _close(r: Dictionary) -> void:
+ 
+ 
+ func _init() -> void:
++	if OS.get_cmdline_user_args().has("--only-struggle"):   # that row alone; red when it is
++		_struggleRow()
++		quit(0 if fails == 0 else 1)
++		return
+ 	var negative: bool = false
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--ticks="):
