@@ -1,0 +1,250 @@
+World, 28 December (EP): one finest tile, worked out against read from a file. NOT TO LAND, NOT PARSED, NOT RUN. A new file only; on a0a5e1654.
+First the two planet rows (as your other GitHub jobs do), then:
+  godot --headless --path . --script res://sim/world/tools/tile_time_probe.gd -- --planets=7,4
+
+diff --git a/sim/world/tools/tile_time_probe.gd b/sim/world/tools/tile_time_probe.gd
+new file mode 100644
+--- /dev/null
++++ b/sim/world/tools/tile_time_probe.gd
+@@ -0,0 +1,241 @@
++extends SceneTree
++## NOT TO LAND (World, 28 December; EP). One finest render tile (RenderTileField level 4) with its heights worked out (A) and read from a planet's file made in memory (B), in one process, A, B, A, B.
++## B is render/core/tile_field.gd itself, compiled here with two lines changed: the sub-node's height and its canonical node's values come from zstd blocks of 25 by 25 points (heights float32) and
++## their nodes (float64). Headless: no GPU upload in either. Records, water and colours are worked out in both, as a game reading only the ground from a file would.
++##   godot --headless --path . --script res://sim/world/tools/tile_time_probe.gd -- --planets=7,4
++
++const HEIGHT_LINE: String = "h = SimField.heightOf(int(_S.frame.seed), int(_S.frame.gen), 1, dp[0], dp[1], dp[2])"
++const NODE_LINE: String = "idx = WorldField.ensure(_F, f, mini((qi + 2) / 4, nN), mini((qj + 2) / 4, nN))"
++const EXTRA: String = """
++
++var file_points: Dictionary = {}   # block -> zstd bytes of 625 float32
++var file_nodes: Dictionary = {}    # node index -> [h, b, f]
++var open_blocks: Dictionary = {}
++var asked: Array = []
++
++func _file_h(f: int, qi: int, qj: int) -> float:
++	var key: int = f * 100000000 + (qj / 25) * 10000 + qi / 25
++	var a = open_blocks.get(key)
++	if a == null:
++		a = (file_points[key] as PackedByteArray).decompress(625 * 4, FileAccess.COMPRESSION_ZSTD).to_float32_array()
++		open_blocks[key] = a
++	asked.append([f, qi, qj])
++	return a[(qj % 25) * 25 + qi % 25]
++
++func _file_node(f: int, i: int, j: int) -> int:
++	var idx: int = f * _F.side * _F.side + j * _F.side + i
++	if _F.b[idx] == WorldField.UNKNOWN:
++		var v: Array = file_nodes[idx]
++		_F.h[idx] = v[0]
++		_F.f[idx] = v[2]
++		_F.b[idx] = v[1]
++	return idx
++"""
++
++var S: SimState
++
++
++func _copy() -> GDScript:
++	var src: String = FileAccess.get_file_as_string("res://render/core/tile_field.gd").replace("\r\n", "\n")
++	for l in [HEIGHT_LINE, NODE_LINE]:
++		if src.count(l) != 1:
++			print("TILE TIME: FAIL, the line to change is there %d times: %s" % [src.count(l), l])
++			return null
++	src = src.replace("class_name RenderTileField", "")
++	src = src.replace(HEIGHT_LINE, "h = _file_h(f, qi, qj)").replace(NODE_LINE, "idx = _file_node(f, mini((qi + 2) / 4, nN), mini((qj + 2) / 4, nN))")
++	var g := GDScript.new()
++	g.source_code = src + EXTRA
++	return g if g.reload() == OK else null
++
++
++func _ready_field(fd) -> void:
++	fd.begin(S)
++	while not fd.boot(100000):
++		pass
++
++
++## Forget what was read for tile k, so each timed build starts cold (the bake's own nodes stay).
++func _forget(k: int) -> void:
++	var F = WorldField.of(WorldPlanet.make(int(S.frame.seed)))
++	F.sh = {}
++	F.sb = {}
++	F.shOld = {}
++	F.sbOld = {}
++	for n in _nodes_of(F, k):
++		if (n[1] % F.stride != 0 or n[2] % F.stride != 0):
++			F.b[n[0]] = WorldField.UNKNOWN
++
++
++## The canonical nodes under and round tile k: [index, i, j].
++func _nodes_of(F, k: int) -> Array:
++	var t: Array = _parts(k)
++	var out: Array = []
++	var n: int = RenderTileField.level_n(t[1])
++	var per: float = float(F.N) / float(n)
++	for j in range(maxi(0, int(t[3] * per) - 3), mini(F.N, int((t[3] + 1) * per) + 3) + 1):
++		for i in range(maxi(0, int(t[2] * per) - 3), mini(F.N, int((t[2] + 1) * per) + 3) + 1):
++			out.append([t[0] * F.side * F.side + j * F.side + i, i, j])
++	return out
++
++
++## [face, level, i, j] of a tile key, found through key_of (no knowledge of its bits).
++var _made: Dictionary = {}
++func _parts(k: int) -> Array:
++	return _made[k]
++
++
++func _key(dir: Vector3) -> int:
++	var L: int = RenderTileField.LEVELS - 1
++	var k: int = RenderTileField.key_at(dir, L)
++	var n: int = RenderTileField.level_n(L)
++	WorldField._locate(dir.x, dir.y, dir.z, n)
++	_made[k] = [WorldField._lf, L, clampi(int(WorldField._la), 0, n - 1), clampi(int(WorldField._lb), 0, n - 1)]
++	return k
++
++
++## The file's blocks and nodes that tile k reads, made from the planet (not timed).
++func _make_file(fb, k: int) -> void:
++	var t: Array = _parts(k)
++	var F = WorldField.of(WorldPlanet.make(int(S.frame.seed)))
++	var sub: int = F.N * 4 / (RenderTileField.level_n(t[1]) * RenderTileField.CELLS)
++	var C: int = RenderTileField.CELLS
++	for bj in range(maxi(0, (t[3] * C - 2) * sub / 25), mini(F.N * 4, ((t[3] + 1) * C + 2) * sub) / 25 + 1):
++		for bi in range(maxi(0, (t[2] * C - 2) * sub / 25), mini(F.N * 4, ((t[2] + 1) * C + 2) * sub) / 25 + 1):
++			var key: int = t[0] * 100000000 + bj * 10000 + bi
++			if fb.file_points.has(key):
++				continue
++			var a := PackedFloat32Array()
++			a.resize(625)
++			for q in range(625):
++				var d: Array = WorldField.dirOf(t[0], mini(bi * 25 + q % 25, F.N * 4), mini(bj * 25 + q / 25, F.N * 4), F.N * 4)
++				a[q] = SimField.heightOf(int(S.frame.seed), int(S.frame.gen), 1, d[0], d[1], d[2])
++			fb.file_points[key] = a.to_byte_array().compress(FileAccess.COMPRESSION_ZSTD)
++	for n in _nodes_of(F, k):
++		var idx: int = WorldField.ensure(F, t[0], n[1], n[2])
++		fb.file_nodes[idx] = [F.h[idx], F.b[idx], F.f[idx]]
++
++
++func _build(fd, k: int) -> float:
++	_forget(k)
++	var t0: int = Time.get_ticks_usec()
++	fd._start(k)
++	var turns: int = 0
++	while not fd._fill_job(fd.clock_us(), 1000000000) and turns < 1000:
++		turns += 1
++	return float(Time.get_ticks_usec() - t0) / 1000.0
++
++
++func _say(what: String, v: Array) -> String:
++	if v.is_empty():
++		return "%s none" % what
++	var s: Array = v.duplicate()
++	s.sort()
++	return "%s %.2f / %.2f" % [what, s[s.size() / 2], s[mini(s.size() - 1, int(s.size() * 0.95))]]
++
++
++func _time(name: String, fa, fb, keys: Array) -> void:
++	var a: Array = []
++	var first: Array = []
++	var later: Array = []
++	var heights: Array = []
++	var worst: float = 0.0
++	var differ: int = 0
++	var points: int = 0
++	for k in keys:
++		_make_file(fb, k)
++	for pass_ in range(2):
++		for k in keys:
++			a.append(_build(fa, k))
++			var ha: PackedFloat32Array = fa._job_h.duplicate()
++			fb.open_blocks.clear()
++			fb.asked.clear()
++			first.append(_build(fb, k))
++			var hb: PackedFloat32Array = fb._job_h.duplicate()
++			var list: Array = fb.asked.duplicate()
++			later.append(_build(fb, k))
++			var bad: bool = ha.size() != hb.size()
++			for q in range(mini(ha.size(), hb.size())):
++				worst = maxf(worst, absf(ha[q] - hb[q]))
++				bad = bad or ha[q] != hb[q]
++			differ += 1 if bad else 0
++			points = maxi(points, list.size())
++			var N4: int = WorldField.cells() * 4
++			_forget(k)
++			var t0: int = Time.get_ticks_usec()
++			for p in list:
++				var d: Array = WorldField.dirOf(p[0], p[1], p[2], N4)
++				SimField.heightOf(int(S.frame.seed), int(S.frame.gen), 1, d[0], d[1], d[2])
++			heights.append(float(Time.get_ticks_usec() - t0) / 1000.0)
++	print("TILE %s: %d tiles, %d points worked out a tile; ms, middle / 95th: %s; %s; %s; %s; tiles that differ %d of %d, by %.4f units at most" % [name, keys.size(), points,
++		_say("A", a), _say("B first touch", first), _say("B later", later), _say("A's heights alone", heights), differ, keys.size() * 2, worst])
++
++
++func _random(planet: int) -> Dictionary:
++	var out: Dictionary = {"land": [], "coast": [], "mountain": []}
++	var F = WorldField.of(WorldPlanet.make(planet))
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 1000 + planet
++	var n: int = RenderTileField.level_n(RenderTileField.LEVELS - 1)
++	for tries in range(60000):
++		if out.land.size() >= 60 and out.coast.size() >= 60 and out.mountain.size() >= 60:
++			break
++		var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
++		var k: int = _key(d)
++		var t: Array = _parts(k)
++		var wet: int = 0
++		for c in [[0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98], [0.5, 0.5]]:
++			var q: Array = WorldField.dirOf(t[0], int((t[2] + c[0]) * 1000), int((t[3] + c[1]) * 1000), n * 1000)
++			wet += 1 if SimField.heightOf(planet, int(S.frame.gen), 1, q[0], q[1], q[2]) < WorldWater.SEA_LEVEL else 0
++		var idx: int = WorldField.ensure(F, t[0], clampi(int((t[2] + 0.5) * F.N / n), 0, F.N), clampi(int((t[3] + 0.5) * F.N / n), 0, F.N))
++		var kind: String = "coast" if wet > 0 and wet < 5 else ("" if wet == 5 else ("mountain" if int(F.b[idx]) == WorldPlanet.BIO_MOUNTAINS else "land"))
++		if kind != "" and out[kind].size() < 60:
++			out[kind].append(k)
++	return out
++
++
++func _init() -> void:
++	var planets: Array = [7, 4]
++	for arg in OS.get_cmdline_user_args():
++		if str(arg).begins_with("--planets="):
++			planets = Array(str(arg).get_slice("=", 1).split(",")).map(func(s): return int(s))
++	var copy: GDScript = _copy()
++	if copy == null:
++		quit(1)
++		return
++	WorldFill.setFlood(true)
++	WorldDeep.setOn(true)
++	WorldRanges.setOn(true)
++	WorldCraters.setCutOnly(true)
++	WorldCraters.setFlattenHeld(true)
++	for planet in planets:
++		S = SimCore.createSim()
++		SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"horde": false, "planet": planet, "touch": 1, "planetGen": 3, "planetSize": "big", "intro": false})
++		var fa := RenderTileField.new()
++		_ready_field(fa)
++		var fb = copy.new()
++		_ready_field(fb)
++		print("planet %d, big: %d columns" % [planet, SimConst.NC])
++		var sets: Dictionary = _random(planet)
++		for kind in sets:
++			_time("planet %d %s, untouched" % [planet, kind], fa, fb, sets[kind])
++		var line: Array = []
++		var spots: Array = []
++		for s in range(6):
++			var x0: float = float(SimConst.NC) * SimConst.COL * (float(s) + 0.5) / 6.0
++			spots.append(x0)
++			for m in range(10):
++				SimField.pointAt(S, SimWrap.wrap(x0 + float(m - 5) * 800.0))
++				line.append(_key(Vector3(SimField.ox, SimField.oy, SimField.oz).normalized()))
++		_time("planet %d under the fight's line, untouched" % planet, fa, fb, line)
++		var had: int = int(S.storeN)
++		for x0 in spots:
++			for c in range(10):
++				WorldCrater.dig(S, SimWrap.wrap(x0 + float(c - 5) * 800.0), 30.0, S.fighters[0], "impact", 0.0, 1.0, false)
++		print("planet %d: %d records dug" % [planet, int(S.storeN) - had])
++		for fd in [fa, fb]:
++			for turn in range(200):
++				fd.fill(100000)
++		_time("planet %d the same tiles with 10 craters near" % planet, fa, fb, line)
++		SimCore.dispose(S)
++	print("TILE TIME: done")
++	quit(0)
