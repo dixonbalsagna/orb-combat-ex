@@ -1,0 +1,29 @@
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index 9f05b49..cca582c 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -1003,6 +1003,13 @@ class Struggler extends Player:
+ 			i.rsStart = true
+ 			i.rsHeld = true
+ 			_toward(i, D, A)
++		if OS.get_cmdline_user_args().has("--only-struggle"):
++			set_meta("n", int(get_meta("n", 0)) + 1)
++			if S.game.clash != null or int(get_meta("n")) % 10 == 0:
++				var q: Array = [int(get_meta("n")), way, str(S.game.clash.mid) if S.game.clash != null else "none", str(S.dirS.ex).left(90), str(S.get("beams")).left(90)]
++				for fi_ in [S.fighters[0], S.fighters[1]]:
++					q.append([fi_.get("x"), fi_.get("y"), fi_.get("ki"), fi_.get("state"), fi_.get("act")])
++				print("T%d %s clash %s ex %s beams %s | %s | %s" % (q))
+ 		if S.game.clash != null:
+ 			if start < 0.0:
+ 				start = float(S.game.clash.mid)
+@@ -1733,6 +1740,10 @@ func _close(r: Dictionary) -> void:
+ 
+ 
+ func _init() -> void:
++	if OS.get_cmdline_user_args().has("--only-struggle"):
++		_struggleRow()
++		quit(0)
++		return
+ 	var negative: bool = false
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--ticks="):
