@@ -1,0 +1,59 @@
+diff --git a/render/camera/tests/launch_room_check.gd b/render/camera/tests/launch_room_check.gd
+index 6f79c86..63b647d 100644
+--- a/render/camera/tests/launch_room_check.gd
++++ b/render/camera/tests/launch_room_check.gd
+@@ -1,9 +1,11 @@
+ extends SceneTree
+ ## launch-room (docs/camera/pending/launch-room): one player's Pile-On, an enemy sent up that would be gone in a blink stays in the picture for half a second, and
+ ## what it costs stays small. calm_brawl_check's own six fights, with the room and without it side by side.
+-##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/launch_room_check.gd -- [--old]
++##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/launch_room_check.gd -- [--old] [--planet=N] [--size=medium|big] [--gen=N]
+ ## --old asks the same with the room off: the first row must fail.
+ ## --together counts the ticks calm-sweep has the picture out with all the others, as before: the row of 45 px must fail (42, in Orb's state).
++## --planet, --size and --gen: the planet as the game names it, from the game's own first start where its list has one; without them, the setup that names no
++## planet, as before. The first line says which.
+ const PC = preload("res://render/camera/tests/pile_calm_check.gd")
+ const VW := 1280.0
+ const VH := 720.0
+@@ -54,6 +56,8 @@ func _out(o: Array, tall: float) -> void:
+ 
+ 
+ func _init() -> void:
++	var su: Dictionary = _su(1017191)
++	print("PLANET %s, size %s, generation %s, 1 player (and one row with 2), launchRoom %s in the data, start %s" % [str(su.get("planet", "none: the hand-made arena")), str(su.get("planetSize", "as the data has it")), str(su.get("planetGen", "as the data has it")), "on" if CamPlaces.piece("launchRoom") else "off", "from the game's list" if su.has("arena") else "not from the game's list"])
+ 	DirInterrupt.data().target.enabled = true
+ 	DirFinish.force = 1
+ 	for a in ARMS:
+@@ -89,9 +93,31 @@ func ok(c: bool, what: String) -> void:
+ 	print("%s %s" % ["ok  " if c else "FAIL", what])
+ 
+ 
++## The match's setup: the planet the command line names, or none.
++func _su(sd: int) -> Dictionary:
++	var su: Dictionary = {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []]}
++	var named: Dictionary = {}
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planet="):
++			named["planet"] = int(a.substr(9))
++		elif a.begins_with("--size="):
++			named["planetSize"] = a.substr(7)
++		elif a.begins_with("--gen="):
++			named["planetGen"] = int(a.substr(6))
++	if named.is_empty():
++		return WorldDefault.apply(su, sd, true)
++	su.merge({"planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	su.merge(named, true)
++	WorldStarts.data()["enabled"] = true
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	return su
++
++
+ func _setup(sd: int, two: bool) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, sd, {"p1": false, "p2": not two}, WorldDefault.apply({"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []]}, sd, true))
++	SimCore.newMatch(S, sd, {"p1": false, "p2": not two}, _su(sd))
+ 	S.out.fx.clear()
+ 	return S
+ 
