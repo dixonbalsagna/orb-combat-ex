@@ -1,0 +1,40 @@
+diff --git a/sim/director/tools/struggle_burst_check.gd b/sim/director/tools/struggle_burst_check.gd
+--- a/sim/director/tools/struggle_burst_check.gd
++++ b/sim/director/tools/struggle_burst_check.gd
+@@ -343,6 +343,7 @@ func _through() -> void:
+ 	var word: Array = [[], []]
+ 	var holes: Array = [[], []]
+ 	var left: Array = [[], []]
++	var still: Array = []
+ 	_wide = DirBeamSpace.half(3)
+ 	for on in 2:
+ 		WorldStruggleMeet.block()["enabled"] = on == 1
+@@ -353,6 +354,7 @@ func _through() -> void:
+ 			(left[on] as Array).append(float(b[3]) if b.size() == 5 else -1.0)
+ 			(word[on] as Array).append("%s %s" % [r.how, r.source])
+ 			(holes[on] as Array).append(int(r.get("holes", -1)))
++			still.append(int(r.frozen))
+ 	WorldStruggleMeet.block()["enabled"] = was
+ 	var full: float = _wide
+ 	_wide = 0.0
+@@ -362,6 +364,8 @@ func _through() -> void:
+ 	_ok((word[0] + word[1]).all(func(t): return t == "overwhelmed burst"), "through, the word: the ending says it goes off, which is what opens the blast and ends the clash's air (off %s, on %s)" % [str(word[0]), str(word[1])])
+ 	_ok((beam[0] + beam[1]).all(func(b): return (b as Array).size() == 5 and float(b[4]) >= 0.8 * full), "through, the width: it goes on at least 0.8 as wide as the winner's beam in the struggle (%.0f; %s)" % [full, str((beam[0] + beam[1]).map(func(b): return b[4] if (b as Array).size() == 5 else -1.0))])
+ 	_ok((left[0] + left[1]).all(func(v): return float(v) > 0.2 and float(v) < 0.5), "through, the end: it is gone within half a second of the match's time, about as the cloud is (seconds left: %s)" % str((left[0] + left[1]).map(func(v): return snappedf(float(v), 0.01))))
++	var stop: int = int(DirBeam._bs().burst.run.freezeTicks)
++	_ok(still.all(func(n): return absi(int(n) - stop) <= 1), "through, the stop: the match stands still about as long as at a win with a break-through, and the loser leaves (%d ticks; %s)" % [stop, str(still)])
+ 	print("  through, holes dug on that tick (a figure, no row): without World's crater %s, with it %s" % [str(holes[0]), str(holes[1])])
+ 
+ 
+diff --git a/sim/director/beam.gd b/sim/director/beam.gd
+--- a/sim/director/beam.gd
++++ b/sim/director/beam.gd
+@@ -696,7 +696,7 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
+ 		else:
+ 			var ov: Dictionary = bs.overwhelm
+ 			Ls.state = "locked"
+-			SimDamage.hit(S, ex, Wn, Ls, beam * (float(ov.winnerBeam) + float(ov.ownBeam)), {"ignoreStance": true, "stop": 0.16, "shake": 18.0, "big": true})
++			SimDamage.hit(S, ex, Wn, Ls, beam * (float(ov.winnerBeam) + float(ov.ownBeam)), {"ignoreStance": true, "stop": float(bs.burst.run.freezeTicks) / DirData.TICKS_PER_SEC if burst else 0.16, "shake": 18.0, "big": true})
+ 			_blast(S, Wn, Ls.x, Ls.y + 30.0, (70.0 + Wn.tier * 32.0) * SimConst.WS)
+ 			_cue(S, Wn, Ls, "beam_end", "overwhelmed", mid, "burst" if burst else "")
+ 			_clashEnd(S, A, D, Wn, Ls, "win", "overwhelmed", mid, st, res)

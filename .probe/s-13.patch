@@ -1,0 +1,77 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 0722cf070..9bc4d18e4 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -4232,6 +4232,10 @@ func _sb_waits(S: SimState) -> bool:
+ 		var feet: float = vh * CamParams.PLANE_Y - (float(f.y) + minf(go.y, 0.0) - _my) * _mz
+ 		var head: float = vh * CamParams.PLANE_Y - (float(f.y) + CamParams.BODY_H + maxf(go.y, 0.0) - _my) * _mz
+ 		if maxf(absf(dx), absf(dx + go.x * gk)) * _mz > 0.5 * vw - half * _mz or head < 0.0 or feet > vh:
++			if sb_from < 0.0:
++				sb_from = time - _sb_t
++			if sb_always:
++				continue
+ 			_sb_t = -1.0
+ 			sb_gave += 1
+ 			return false
+@@ -6832,6 +6836,8 @@ var sld_told: Array = []                  # ... each answer: [tick, slot, where
+ var struggle_beam: bool = CamPlaces.piece("struggleBeam")   # struggle-beam (CamParams.SB_*; data/camera/swing.json pieces, off): the split waits for the winner's beam after a full push
+ var _sb_t: float = -1.0         # when the ending came (-1: no wait)
+ var _sb_win: int = 0            # ... and whose beam it is
++var sb_always: bool = false     # for the check alone: the split waits for the beam whoever leaves
++var sb_from: float = -1.0       # ... how long after the ending somebody was first said to be leaving, s
+ var sb_gave: int = 0            # waits given up because a fighter was about to leave the picture (for the check)
+ var launch_room: bool = CamPlaces.piece("launchRoom")   # launch-room (CamParams.LR_*; data/camera/swing.json pieces, off on main): the picture goes out for a launch only when that body would leave it too soon, and only as far as it needs: _lr_tick
+ var launch_room_ticks: int = CamParams.LR_TICKS
+diff --git a/render/camera/tests/struggle_beam_check.gd b/render/camera/tests/struggle_beam_check.gd
+index 579bd0886..b8f0d1b0d 100644
+--- a/render/camera/tests/struggle_beam_check.gd
++++ b/render/camera/tests/struggle_beam_check.gd
+@@ -15,10 +15,12 @@ const FORMS: Array = [[11.0, 0.0, 3.0, 1.0, 1.0], [11.0, 0.0, 3.0, 4.0, 1.0], [1
+ var rows := 0
+ var failed := 0
+ var old := false
++var always := false   # --always: a third question instead of the rows: the split waits for the beam whoever leaves; how often is somebody then really cut who isn't today?
+ 
+ 
+ func _init() -> void:
+ 	old = OS.get_cmdline_user_args().has("--old")
++	always = OS.get_cmdline_user_args().has("--always")
+ 	if not CamPlaces.piece("throwWide"):
+ 		print("struggle_beam_check: FAILED to start: it needs Orb's state (node tools/orb-state.mjs .)")
+ 		quit(2)
+@@ -34,6 +36,14 @@ func _init() -> void:
+ 				for human in [0, -2]:   # (against the computer, and two people on one PC)
+ 					all.append(_one(planet, form, win, human))
+ 	var n: int = all.size()
++	if always:
++		var worse: Array = all.filter(func(c): return c.new.lost > c.today.lost)
++		var held: Array = all.filter(func(c): return c.new.split < 0 or c.new.split > c.beam)
++		var more: Array = worse.map(func(c): return c.new.lost - c.today.lost)
++		more.sort()
++		print("ALWAYS: the split waited for the beam in %d of %d; somebody is cut on more ticks than today in %d of them (more ticks, each: %s); in the rest nobody is" % [held.size(), n, worse.size(), str(more)])
++		quit(0 if held.size() == n else 1)
++		return
+ 	var word: int = all.filter(func(c): return c.word == "overwhelmed burst" and c.beam > 0).size()
+ 	_ok(word == n, "staged: the ending says it goes off and the winner's beam goes on: %d of %d" % [word, n])
+ 	var cut_new: Array = all.filter(func(c): return c.new.split >= 0 and c.new.split <= c.beam and not c.new.gave)
+@@ -79,6 +89,7 @@ func _rig(S: SimState, human: int, new_: bool) -> SplitRig:
+ 	r.test_human_slot = human
+ 	r.throw_wide = true
+ 	r.struggle_beam = new_
++	r.sb_always = new_ and always
+ 	r.reset(S, VW, VH)
+ 	return r
+ 
+@@ -137,10 +148,11 @@ func _one(planet: int, form: int, win: int, human: int) -> Dictionary:
+ 		if end >= 0 and t - end >= AFTER:
+ 			break
+ 	got[1].gave = rigs[1].sb_gave > 0
++	var from: float = rigs[1].sb_from
+ 	for g in got:
+ 		g.erase("was")
+ 		g.erase("pace")
+-	print("  planet %d, %.0f bh apart, %.0f higher, power %d on %d, won by %d, %s: %s; the beam is there to tick %d; the split is asked for at %d (today %d)%s; not whole %d (%d); pace %.4f (%.4f)" % [planet, fo[0], fo[1], fo[3], fo[4], win + 1, "two people" if human == -2 else "the computer", word, beam, got[1].split, got[0].split, ", a fighter would leave" if got[1].gave else "", got[1].lost, got[0].lost, got[1].jolt, got[0].jolt])
++	print("  planet %d, %.0f bh apart, %.0f higher, power %d on %d, won by %d, %s: %s; the beam is there to tick %d; the split is asked for at %d (today %d)%s; not whole %d (%d); pace %.4f (%.4f); first said to be leaving at tick %.0f" % [planet, fo[0], fo[1], fo[3], fo[4], win + 1, "two people" if human == -2 else "the computer", word, beam, got[1].split, got[0].split, ", a fighter would leave" if got[1].gave else "", got[1].lost, got[0].lost, got[1].jolt, got[0].jolt, from * 60.0])
+ 	SimCore.dispose(S)
+ 	return {"word": word, "beam": beam, "today": got[0], "new": got[1]}
+ 
