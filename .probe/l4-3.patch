@@ -1,0 +1,38 @@
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 856cdb205337e3ada557aa430e313d2406716ad9..d204a529988a111cc74ddefa840baf03a0879424 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -1689,11 +1689,14 @@ func _tell_landings(host: SimHost) -> void:
+ 			_land_was.erase(i)
+ 			continue
+ 		var over: float = float(f.y) - WorldTerrain.groundY(S, f.x, f.z)
+-		if String(f.state) == "launched" and float(f.slide) <= 0.0 and over > 1.0:
++		if String(f.state) in ["launched", "juggled"] and float(f.slide) <= 0.0 and over > 1.0:
+ 			var had: Dictionary = _land_was.get(i, {})
+ 			if had.is_empty() or int(had.n) != int(f.launchN):
+ 				had = {"n": int(f.launchN), "from": [S.tick, float(f.vx), float(f.vy), float(f.z)], "by": S.fighters.find(f.launchBy)}
+ 			had["why"] = "aimed at a building" if int(f.aimB) >= 0 else ("came through a roof" if f.splashed.has(WorldBrunt.MARK_ROOF) else ("met %d buildings on the way" % int(f.flightHits) if int(f.flightHits) > 0 else "nothing, he eases back"))
++			if String(f.state) == "juggled":   # (SimJuggle._air: with depth off his depth stays what it was when he was first hit up)
++				had["why"] = "a juggle, which holds his depth"
++			had["state"] = String(f.state)
+ 			had["special"] = bool(f.launchSpecial)
+ 			had["v"] = [float(f.vx), float(f.vy)]
+ 			_land_was[i] = had
+@@ -1717,7 +1720,7 @@ func _tell_landings(host: SimHost) -> void:
+ 		_land_all[3] += 1 if hole < INF else 0
+ 		_land_all[4] += 1 if hole < INF and hole > 75.0 else 0
+ 		_land_all[5] = maxf(_land_all[5], side)
+-		print("LANDS tick %d, fighter %d%s: %.0f beside the line, his crater %s; sent by %s at tick %d from %.0f beside it, going %.0f across and %.0f up%s; kept out there: %s; he hit at %.0f across, %.0f up" % [S.tick, i, " (a player's seat)" if i < 2 else "", float(f.z),
++		print("LANDS tick %d, fighter %d%s, %s, now %s: %.0f beside the line, his crater %s; sent by %s at tick %d from %.0f beside it, going %.0f across and %.0f up%s; kept out there: %s; he hit at %.0f across, %.0f up" % [S.tick, i, " (a player's seat)" if i < 2 else "", w.state, f.state, float(f.z),
+ 			"none in that tick" if hole == INF else "%.0f from him" % hole, "nobody" if int(w.by) < 0 else ("fighter %d" % int(w.by)), w.from[0], w.from[3], w.from[1], w.from[2], ", a big one (signature, finisher or break)" if w.special else "", w.why, w.v[0], w.v[1]])
+ 	_land_n = int(S.storeN)
+ 
+@@ -1744,7 +1747,7 @@ func _tell_rough(host: SimHost) -> void:
+ 			var off: float = absf(drawn + WorldStore.bowlsAt(S, d.x, d.y, d.z) - ground)
+ 			if off > 20.0 and i < S.fighters.size():
+ 				var L: int = (int(field._keys[lay]) >> 3) & 7 if lay >= 0 else -1
+-				print("FEET tick %d, fighter %d: %.1f off; drawn from points %.0f apart, %s; its tile %.1f, bowls %.1f, the match's ground %.1f, of it marks %.1f; %.0f over the ground, going %.0f across and %.0f up; %d marks" % [S.tick, i, off, RenderTileField.edge() / float(RenderTileField.level_n(L)) / float(RenderTileField.CELLS) if L >= 0 else -1.0,
++				print("FEET tick %d, fighter %d, %s: %.1f off; drawn from points %.0f apart, %s; its tile %.1f, bowls %.1f, the match's ground %.1f, of it marks %.1f; %.0f over the ground, going %.0f across and %.0f up; %d marks" % [S.tick, i, b.state, off, RenderTileField.edge() / float(RenderTileField.level_n(L)) / float(RenderTileField.CELLS) if L >= 0 else -1.0,
+ 					"a copy" if lay >= 0 and field._drafts.has(int(field._keys[lay])) else "made whole", drawn, WorldStore.bowlsAt(S, d.x, d.y, d.z), ground, WorldStore.heightDelta(S, d.x, d.y, d.z), float(b.y) - ground, float(b.vx), float(b.vy), int(S.storeN)])
+ 				var at: Array = []   # the three points of the tile's triangle he's over: what the tile has, and the match's own ground at that very point
+ 				if lay >= 0:
