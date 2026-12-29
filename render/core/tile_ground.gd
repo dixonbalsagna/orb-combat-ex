@@ -373,6 +373,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		_look_ahead(S, tk)
 		field.first = _under_bodies(host, a)
 		field.new_from = host.marks_before()
+		field.own_lines = host.plough.lines(field, S) if RenderPlough.on and RenderPlough.cut_first else []
 		field.still = host.paused
 		field.cut_all = field.cut_all or (host.paused and pause_still)   # (what's left of a trench, all of it in the pause's first frame)
 		field.last_fill = host.paused and pause_still and host.ticks > 0   # (before the first tick the fill goes on behind the menu: held)

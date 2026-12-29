@@ -12,6 +12,7 @@ extends SceneTree
 ##   6. in the air (a hop, a flight) nothing is drawn open that the match hasn't cut, once the ground has eased to it (the data's ease, six ticks, from a body height past the take-off: a shorter hop is ploughed through), and after the slide the tiles hold World's trench and nothing else;
 ##   ... and the stop RenderPlough guesses is right to GUESS over the last three body heights, where the slope up to it is (against World's own forecast, WorldContact.journey), and so is the place he
 ##      leaves the ground at for a hop longer than a body height; it foresees none that doesn't come;
+##   8. with --busy (and --slow): the same rows while a crowd's work waits in the ground's queue (a great crater, two more bodies sliding), and no place behind him comes up again as he stops;
 ##   7. nothing in the match reads the ground drawn open, ahead of him or anywhere: it's the same with it on and off: the throw run again from the same tick without it ends in the same state, bit for bit.
 ##   godot --headless --path . --script res://render/tools/plough_check.gd [-- --tiers=1,2,3,4 --spots=2 --from=0 --hz=60 --split --slow --all --catch --off --late --deep]
 ## With World's trench off in the data (as main has it until Orb's copy) it checks only that nothing is drawn open and the match is the same.
@@ -29,6 +30,12 @@ const CORNER: float = 48.0   # ... and corner to corner of the tiles' squares
 const WHOLE: float = 6.0   # ... and whole ground reads up to 3 on the mesh: it's flat between the points
 const STEP: float = 9.0
 const SINK: float = 13.0
+const BUSY_OFF: float = 1400.0
+const BUSY_AFTER: int = 20
+const STAGE_LONG: float = 6000.0   # how far a throw and its slide go at most, units; the ground looked over for them, a step at a time
+const STAGE_STEP: float = 64.0
+const STAGE_CLIMB: float = 0.25    # he doesn't slide up more than this, over four steps
+const STAGE_NEXT: float = 800.0    # how far on the next place is tried
 const GUESS: float = 3.0   # ... and the guessed stop, over the last three body heights, and the guessed place he leaves the ground at for a real hop
 const SPOTS: Array = [[23200.0, 1.0], [26400.0, -1.0], [87120.0, 1.0], [90320.0, -1.0], [98560.0, 1.0], [101600.0, -1.0]]   # slide_feet_check.gd's
 
@@ -68,6 +75,56 @@ func _row(ok: bool, what: String) -> void:
 	bad += 0 if ok else 1
 	rows += 1
 	print("%s %s" % ["ok  " if ok else "FAIL", what])
+
+
+## --busy: what a crowd leaves in the ground's work beside his slide, BUSY_OFF units off his line, where it digs nothing of his: a great crater as he starts, and each tick the pieces of two more bodies sliding.
+func _others(S: SimState, x: float, d: float, first: bool) -> void:
+	var tf = main.pane.planet.tile_field
+	if first:
+		var q: Vector3 = tf.dir_at(x, -BUSY_OFF - 900.0, S.frame)
+		WorldStore.add(S, q.x, q.y, q.z, 600.0, 160.0, 0.0, 1.0, 0, 0, S.T, 0, -1)
+	for z in [-BUSY_OFF, BUSY_OFF]:
+		for k in range(2):
+			var a: Vector3 = tf.dir_at(SimWrap.wrap(x + d * 20.0 * float(k)), z, S.frame)
+			var b: Vector3 = tf.dir_at(SimWrap.wrap(x + d * 20.0 * float(k + 1)), z, S.frame)
+			WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], 40.0, 150.0, S.T, 0)
+
+
+## Why a body thrown from x couldn't plough there, "" if it could: by the match's own ground along his way.
+func _unfit(S: SimState, x: float, d: float, tier: int) -> String:
+	if not WorldStructures.near(S, SimWrap.wrap(x + d * 0.5 * STAGE_LONG), 0.5 * STAGE_LONG).is_empty():
+		return "buildings on the way"
+	var was: Array = []
+	for k in range(int(STAGE_LONG / STAGE_STEP) + 1):
+		var at: float = SimWrap.wrap(x + d * STAGE_STEP * float(k))
+		var look: String = WorldContact.lookAt(S, at)
+		if WorldTerrain.seaAt(S, at):
+			return "the sea %.0f on" % (STAGE_STEP * float(k))
+		if float(WorldTrench.thrownFloor(float(tier), look)[1]) <= 0.0:
+			return "%s %.0f on, which nobody digs into" % [look, STAGE_STEP * float(k)]
+		was.append(WorldTerrain.groundY(S, at))
+		if k >= 4 and float(was[k]) - float(was[k - 4]) > 4.0 * STAGE_STEP * STAGE_CLIMB:
+			return "a climb of %.0f in %.0f, %.0f on" % [float(was[k]) - float(was[k - 4]), 4.0 * STAGE_STEP, STAGE_STEP * float(k - 4)]
+	return ""
+
+
+## The first place where he can plough: x itself wherever that will do, else the next one round the whole ring the way he's thrown, else the same thrown the other way. [the place, the way]; empty: none.
+func _stage(S: SimState, x: float, d: float, tier: int) -> Array:
+	var whys: Dictionary = {}
+	var first: String = ""
+	for way in [d, -d]:
+		for k in range(int(SimConst.W / STAGE_NEXT)):
+			var at: float = SimWrap.wrap(x + way * STAGE_NEXT * float(k))
+			var why: String = _unfit(S, at, way, tier)
+			if why == "":
+				if k > 0 or way != d:
+					print("stage: tier %d from x %.0f thrown %s, not x %.0f %s: %s" % [tier, at, "right" if way > 0.0 else "left", x, "right" if d > 0.0 else "left", first])
+				return [at, way]
+			first = why if first == "" else first
+			var sort: String = " ".join(why.split(" ").slice(0, 2))
+			whys[sort] = int(whys.get(sort, 0)) + 1
+	print("stage: tier %d, none on the whole ring either way: %s" % [tier, whys])
+	return []
 
 
 ## The groove at a planet direction as the mesh draws it, units down, NAN where no tile lies: the ground the finest tile there has with no groove in it, less the drawn ground with no foreground rule.
@@ -187,6 +244,9 @@ func _throw(x: float, d: float, tier: int) -> void:
 	var seen_hops: Array = []    # each tick of a slide: [the match's number of it and where he came down, how far along he is, where the plough thinks he'll leave the ground]
 	var hops: Array = []         # each time he left it: [where, how far off the last three body heights' worth of those were, where he came down]
 	var up_by: Array = [0.0, ""]  # the most a place behind him came up in one frame, whatever moved it, and when
+	var his: Array = [0, 0]      # --busy: the most pieces of his own cut in one frame, and the most of those past the frame's time
+	var wait: Array = [0, 0]     # --busy: the most pieces of trenches still waiting to be cut after a frame, while he slides and in the BUSY_AFTER frames from his stop on
+	var stopped: int = -1        # ... frames since the stop
 	var guess: Array = []        # each tick: [how far he still goes, how far off the plough's own guess of the stop is]
 	for _k in range(1500):
 		if has.has("catch") and slide_ticks >= int(opt.after) and not gone:
@@ -208,6 +268,13 @@ func _throw(x: float, d: float, tier: int) -> void:
 		if main.host.ticks != was_tick:
 			was_tick = main.host.ticks
 			slide_ticks += 1 if D.slide > 0.0 else 0
+			if has.has("busy") and D.slide > 0.0:
+				_others(S, D.x, d, slide_ticks == 1)
+		if has.has("busy") and slide_ticks > 0:
+			stopped += 1 if D.slide <= 0.0 else 0
+			his = [maxi(his[0], tf.own_cut), maxi(his[1], tf.own_over)]
+			if stopped < BUSY_AFTER:
+				wait[0 if stopped < 0 else 1] = maxi(wait[0 if stopped < 0 else 1], tf._cuts.size())
 		var a: float = main.host.alpha()
 		var wx: float = main.host.fighter_x(1, a)
 		var z: float = main.host.fighter_z(1, a)
@@ -349,13 +416,18 @@ func _throw(x: float, d: float, tier: int) -> void:
 		_row(over[7] == 0, "%s: as wide beside him as the trench is on %d looks, %d wrong, the worst %+.1f (%s)" % [what, n[7], over[7], most[7], said[7]])
 		_row(n[3] > 0 and over[3] <= 1 and absf(most[3]) <= 2.0 * (DEEP + loose), "%s: its full depth a body height behind his back edge at %d places, %d wrong, the worst %+.1f (%s)" % [what, n[3], over[3], most[3], said[3]])
 		_row((n[4] > 0 or has.has("split")) and over[4] == 0, "%s: and there it stays, %d looks, %d wrong, the worst %+.1f (%s); it came up by %.1f in a frame at most (%s)" % [what, n[4], over[4], most[4], said[4], up_by[0], up_by[1]])
+		if has.has("busy"):
+			_row(wait[0] + wait[1] > 0, "%s: 8. a crowd's work about him: at most %d pieces of trenches wait after a frame of his slide, %d in the %d frames from his stop on (none at all, and this proves nothing)" % [what, wait[0], wait[1], BUSY_AFTER])
+			_row((his[0] > 0) == RenderPlough.cut_first, "%s: 8. ... his own pieces first: %s; at most %d of them cut in a frame, %d of those past the frame's time" % [what, "on" if RenderPlough.cut_first else "off, so none is told apart", his[0], his[1]])
+			_row(float(up_by[0]) <= STEP, "%s: 8. ... and no place behind him comes up by more than %.0f in a frame: %.1f at most (%s)" % [what, STEP, up_by[0], up_by[1]])
 		_row(n[5] > 0 and over[5] == 0 and (level < NEAR + 0.6 * short and short < 40.0 or has.has("split")), "%s: his feet on it and no jolt on %d, %d wrong, the worst %+.1f (%s); %.1f under level %.0f from the stop" % [what, n[5], over[5], most[5], said[5], level, short])
 	_row(n[6] > 0 and over[6] == 0 and tf._pl.is_empty() and tf._pl_up.is_empty() and tf._pl_out.is_empty(), "%s: with no body ploughing, nothing open but World's own trench on %d looks, %d wrong (%s)" % [what, n[6], over[6], said[6]])
 	if us[0] > 0:
 		print("note %s: %.2f ms a frame for %d frames of it, the most %.2f ms (this machine, a debug build; as good as the machine is quiet)" % [what, float(us[1]) / float(us[0]) / 1000.0, us[0], float(us[2]) / 1000.0])
 	if gone:
 		return
-	_same(S, snap, word, n0 + 1, what)
+	if not has.has("busy"):   # (the others' marks are this check's own: the match run again hasn't got them)
+		_same(S, snap, word, n0 + 1, what)
 
 
 ## 7: the throw's ticks again from the release, without it: the match ends in the same state (and had at least this many marks on the ground).
@@ -439,7 +511,10 @@ func _run() -> void:
 		while main.host.loading():
 			main.frame(1.0 / 60.0)
 		for k in range(int(opt.from), mini(int(opt.from) + int(opt.spots), SPOTS.size())):
-			_throw(float(SPOTS[k][0]), float(SPOTS[k][1]), int(t))
+			var at: Array = _stage(main.host.S, float(SPOTS[k][0]), float(SPOTS[k][1]), int(t)) if WorldTrench.on() else SPOTS[k]
+			_row(not at.is_empty(), "tier %s from x %.0f: there's a place to plough" % [t, float(SPOTS[k][0])])
+			if not at.is_empty():
+				_throw(float(at[0]), float(at[1]), int(t))
 	var least: int = str(opt.tiers).split(",").size() * mini(int(opt.spots), SPOTS.size() - int(opt.from))
 	print("plough check %s" % ("passed" if bad == 0 and rows >= least and least > 0 else "FAILED (%d of %d rows)" % [bad, rows]))
 	quit(0 if bad == 0 and rows >= least and least > 0 else 1)

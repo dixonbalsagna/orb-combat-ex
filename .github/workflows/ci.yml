@@ -1981,6 +1981,9 @@ jobs:
       - name: "The body ploughs: the ground is open under him and full deep a body height behind him on every frame, in every tier, and the match is the same without it (plough_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=1,2,3,4 --spots=2 --slow'
+      - name: "... and while a crowd's work waits in the ground's queue: his own trench is cut first, and nothing closes up behind him (plough_check --busy --slidefirst)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,4 --spots=2 --slow --busy --slidefirst'
       - name: "... and a hole on the way, 150 units deep: tier 2 flies out of it, tiers 3 and 4 go through it"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,3,4 --spots=2 --slow --dip=150'

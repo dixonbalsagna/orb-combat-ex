@@ -171,6 +171,10 @@ var first: Array = []                # the tiles under the bodies and just ahead
 static var old_cut: bool = false     # tests only: a groove is read with the rest of the marks, by re-bakes, and no draft is made (slide_feet_check --old-cut)
 static var burn_now: bool = false    # a beam's burn is cut into the tiles in the frame it comes, as a trench is (data/render/still-ground.json burns; --burnsnow). Off: it waits for a set of tiles
 var _cuts: Array = []                # grooves that have come and aren't cut into the tiles yet, oldest first: the store's places (_cut_slice)
+var own_lines: Array = []            # the lines bodies have just ploughed along (RenderPlough.lines; data/render/plough.json cutFirst). Empty: grooves are cut in the order they came
+var own_cut: int = 0                 # pieces of theirs cut in the last frame, and how many of those past the frame's time (the checks)
+var own_over: int = 0
+var _first_n: int = 0                # how many of _cuts, from the front, lie on such a line
 var _drafts: Dictionary = {}         # tiles standing as a draft: a wider tile's ground copied to finer points, and the grooves cut into it (_draft). Key -> that copied ground, without them
 var _draft_of: Dictionary = {}       # ... key -> the level its ground was copied from
 var _unburnt: Dictionary = {}        # ... key -> the beam burns it doesn't show, {record: true}: older ones, on ground no finer tile had been made for, so they weren't on screen before it either
@@ -1611,12 +1615,18 @@ func _cut_slice(t0: int, budget_us: int) -> void:
 	var real0: int = Time.get_ticks_usec() if cut_tell else 0
 	var lap: int = RenderFrameParts.start()
 	cut_parts = {}
+	own_cut = 0
+	own_over = 0
 	while not _cuts.is_empty():
+		if _first_n > 0:
+			_first_n -= 1
+			own_cut += 1
+			own_over += 1 if clock_us() - t0 > budget_us and n >= RenderLook.TILE_CUT_LEAST else 0
 		var k: int = _cuts.pop_front()
 		if k < int(_S.storeN):
 			_cut(k, touched)
 		n += 1 if k >= int(_S.storeN) or int(_S.store[k * WorldStore.STRIDE]) != WorldStore.KIND_SCORCH else RenderLook.TILE_CUT_LEAST   # (a burn has thousands of points: past the frame's time, one a frame)
-		if clock_us() - t0 > budget_us and n >= RenderLook.TILE_CUT_LEAST and not cut_all:
+		if clock_us() - t0 > budget_us and n >= RenderLook.TILE_CUT_LEAST and not cut_all and _first_n <= 0:   # (a body's own pieces all come in their frame: the furrow drawn over that ground is gone in the next)
 			break
 	cut_all = false
 	while not _dug_seen.is_empty() and clock_us() - t0 <= budget_us:
@@ -2984,6 +2994,7 @@ func _marks_ask() -> void:
 		return
 	var c: int = RenderLineMarks.same(_S.store, _marks_was, mini(n, _marks_n))
 	if c < _marks_n:   # (taken back by a rollback: what waits to be cut asks again below, by its new place)
+		_first_n = _cuts.slice(0, _first_n).filter(func(q: int) -> bool: return q < c).size()
 		_cuts = _cuts.filter(func(q: int) -> bool: return q < c)
 	var gone: Array = []
 	if together and c < _marks_n:
@@ -3086,6 +3097,10 @@ func _mark_came(store: PackedFloat64Array, k: int, gone: bool = false) -> void:
 	if groove and together and WorldFill.floodOn() and float(store[o + WorldStore.O_WATER]) > WorldStore.DRY * 0.5:
 		_water_ask(store, k)   # (its ground goes into the finest tiles alone, at once; its water is in the others too, and is read)
 	if not gone and _cuts_in(store, o):
+		if _on_own_line(store, o):
+			_cuts.insert(_first_n, k)
+			_first_n += 1
+			return
 		_cuts.append(k)   # a groove and nothing else, laid on what's there: cut at once (_cut_slice). One with a raised lip, or by the older rule, is read with the rest of the marks
 		return
 	var sk: int = int(store[k * WorldStore.STRIDE + WorldStore.O_SUP])
@@ -3349,6 +3364,23 @@ static func _less_dug(c: PackedByteArray, q: int, up: float) -> void:
 	if c[q * 4 + 3] < 128:
 		c[q * 4 + 3] = _mark_byte(0.0, dug)
 	_fine_note(c, q, dug)
+
+
+## Does the groove at place o lie along a line a body has just ploughed? By where it lies: the store doesn't say whose it is. A stranger's piece there is cut early, and that's all: grooves take the deeper
+## of two, so the order they're cut in changes nothing in the end.
+func _on_own_line(store: PackedFloat64Array, o: int) -> bool:
+	if own_lines.is_empty() or not (int(store[o]) == WorldStore.KIND_TRENCH or int(store[o]) == WorldStore.KIND_SCAR):
+		return false
+	var d := Vector3(store[o + 1] + store[o + 4], store[o + 2] + store[o + 5], store[o + 3] + store[o + 6]).normalized()
+	for l in own_lines:
+		var p: Vector3 = l[0]
+		var n: Vector3 = l[1]
+		if absf(d.dot(n)) * R > maxf(WorldTrench.BH, 0.5 * float(store[o + 8])):
+			continue
+		var at: float = atan2(d.dot(n.cross(p)), d.dot(p)) * R
+		if at >= 0.0 and at <= float(l[2]):
+			return true
+	return false
 
 
 ## Is the record at place o one that's cut straight into the tiles?

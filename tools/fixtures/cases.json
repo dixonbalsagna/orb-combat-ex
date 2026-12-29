@@ -320243,6 +320243,54 @@
       }
     },
     {
+      "id": "render-plough-cut-first-not-bool",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/cutFirst": 1
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/cutFirst"
+      }
+    },
+    {
+      "id": "render-plough-cut-first-a-word",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/cutFirst": "on"
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/cutFirst"
+      }
+    },
+    {
+      "id": "render-plough-cut-first-required",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/cutFirst"
+          ],
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
       "id": "render-plough-corner-below-zero",
       "schema": "render-plough.schema.json",
       "mutate": [

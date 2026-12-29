@@ -127,6 +127,9 @@ static func shape() -> Shape:
 
 var closing: Array = []  # slides that ended off the ground's own end (a hop, a catch): [the Slide as it was, what World ended it with or null, the tick, the body while he may still come down within hopBH, else -1]; the ground eases from the one to the other
 var cuts: Array = []     # by body (SimHost: the fighters, then the other fights' bodies): the Slide the frames up to the next tick draw, or null
+const LATELY: int = 20   # ticks a slide's line is still a body's own after its last one: the end's pieces, and a frame that ran several ticks
+static var cut_first: bool = false   # the match's own trench along a slide goes into the ground before every other groove that waits (data cutFirst; main.gd)
+var _lately: Dictionary = {}   # by body: [the tick, evt, x0, dir, z, from, to], units along the slide
 var _now: Array = []     # by body: where each is at this tick, null when it isn't sliding
 
 
@@ -145,6 +148,7 @@ func tick(S: SimState, bodies: Array, new_from: int) -> void:
 	cuts = []
 	if not on or S.frame == null or not WorldTrench.on():
 		closing = []
+		_lately.clear()
 		return
 	for e in closing:   # up for a short hop World's trench goes on through (_thrownLands): the ground waits for him
 		if int(e[3]) < 0:
@@ -201,6 +205,34 @@ func tick(S: SimState, bodies: Array, new_from: int) -> void:
 			b.up = b.hop if not b.thrown and b.hop < b.stop else FAR
 			_shape(S, b, a if same else null, b.tum)
 			cuts.append(b)
+		if cut_first:
+			_line_of(S, i, cuts[i])
+
+
+## Body i's line, kept up while it slides and let go LATELY ticks after (or as a rollback goes back before it).
+func _line_of(S: SimState, i: int, c: Slide) -> void:
+	var l = _lately.get(i)
+	if l != null and (S.tick < int(l[0]) or S.tick - int(l[0]) >= LATELY):
+		_lately.erase(i)
+		l = null
+	if c == null:
+		return
+	var from: float = c.start
+	if l != null and l[1] == c.evt and l[2] == c.x0:
+		from = minf(from, float(l[5]))   # (down again after a short hop: that stretch's pieces come in one go)
+	_lately[i] = [S.tick, c.evt, c.x0, c.dir, c.z, from, c.s]
+
+
+## The lines bodies have just ploughed along, for the ground's queue (RenderTileField.own_lines): [the planet direction each begins at, the normal of its great circle, its length in units].
+func lines(field: RenderTileField, S: SimState) -> Array:
+	var out: Array = []
+	for i in _lately:
+		var l: Array = _lately[i]
+		var pad: float = 3.0 * WorldTrench.BH   # (a piece can begin behind where he came down, and end a step past him)
+		var p: Vector3 = field.dir_at(SimWrap.wrap(float(l[2]) + float(l[3]) * (float(l[5]) - pad)), float(l[4]), S.frame)
+		var q: Vector3 = field.dir_at(SimWrap.wrap(float(l[2]) + float(l[3]) * (float(l[6]) + pad)), float(l[4]), S.frame)
+		out.append([p, p.cross(q).normalized(), p.angle_to(q) * field.R])
+	return out
 
 
 ## Has World cut a trench in this tick? It finishes one where a body stops or leaves the ground.
