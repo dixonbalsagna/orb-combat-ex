@@ -1,0 +1,158 @@
+World, 29 December (EP): a giant clears the planet's high by 1,500; the second peak and its dip are sized from the ground under them, on a narrower summit; the row asks a second top 0.1 to 0.35 of the rise under the summit with a dip of 0.06; a new control. NOT PARSED, NOT RUN. After giants-crown-4.
+
+diff --git a/sim/world/ranges.gd b/sim/world/ranges.gd
+index 477d40a..7fcf143 100644
+--- a/sim/world/ranges.gd
++++ b/sim/world/ranges.gd
+@@ -25,16 +25,18 @@ const SHOULDER_WIDE := 0.45  # its own radius, in radii
+ const SHOULDER_HIGH := 0.62  # its height, as a share of the mountain's
+ # The second peak beside a big planet's summit, along the line of flight (east and west at the giant), where the mountain has none of its own.
+ const SECOND_AT := [0.44, 0.55]     # radii from the summit, by the seed
+-const SECOND_HIGH := [0.73, 0.85]   # its height as a share of the mountain's
++const SECOND_UNDER := [0.14, 0.26]  # its top lies this share of the rise under the summit, ground and mountain together, by the seed
++const SECOND_NARROW := 1.2          # the summit's own flank is this much narrower where a second peak is added
+ const SECOND_WIDE := 0.38           # its own radius, in radii
+-const SADDLE := 0.14                # the dip between them lies this far under the second peak, as a share
++const SADDLE := 0.14                # the dip between them aims this share of the rise under the second top
+ static var secondOff: bool = false   # tests only: no second peak (ranges_check's control)
+ const RULE_NEAR := 0.05   # peaks this near the highest natural summit (a share of it) count as its equals: the strongest of them holds the giant
+-const RULE_LEAD := 500.0   # units a giant clears the planet's highest natural ground by, at least
++const RULE_LEAD := 1500.0  # units a giant clears the planet's highest natural ground by, at least (that ground is read as land and ranges; the finished ground differs by some hundreds)
++static var raiseOff: bool = false   # tests only: no raise over the planet's high (ranges_check's control)
+ const RULE_LOOK := 48      # that ground is read on this many points a cube face edge, then again round the best LOOK_BEST
+ const LOOK_BEST := 12
+ const RULE_FOOT := 3000.0   # units round a peak: the natural summit a giant rises over
+-const DOME := 10  # a giant's mountain in Plates.domes: its centre (3), its height there, its radius in units, how much of the big planet's crown it takes, its second peak (centre 3, height as a share; 0: none)
++const DOME := 11  # a giant's mountain in Plates.domes: its centre (3), its height there, its radius in units, how much of the big planet's crown it takes, its second peak (centre 3, height and the dip's floor as shares; height 0: none)
+ const WAVE := 2.9   # segments between the turns of the noise that spaces the peaks unevenly
+ const SWELL := 5.5   # segments between the turns of a range's high and low parts
+ const BREAK := 3.3   # and of its breaks
+@@ -394,17 +396,17 @@ static func _ruled(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, foun
+ 		if pick < 0:
+ 			break
+ 		var f: Array = found[pick]
+-		var target: float = maxf(natural[pick] + rule.rise, top_ + RULE_LEAD)   # a giant is the planet's highest: where a mountain the places did not hold is taller, it stands higher
++		var target: float = maxf(natural[pick] + rule.rise, -1.0e9 if raiseOff else top_ + RULE_LEAD)   # a giant is the planet's highest: where a mountain the places did not hold is taller, it stands higher
+ 		var rho: float = rule.wide + rule.per * (target - natural[pick])   # and wider by the same rule, so no steeper
+ 		var add: float = INF
+ 		var crown: float = 0.0
+ 		if SimConst.PLANET_NC > SimConst.PLANET_NC_MEDIUM:
+ 			crown = 1.0   # every big planet's giant, judged by eye (EP, 29 December; a measure on the ground's points could not tell a dome from a crest)
+-		var second := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
++		var second := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0])
+ 		if crown > 0.0 and not secondOff:
+-			var trial := PackedFloat64Array([f[4], f[5], f[6], target - natural[pick], rho, crown, 0.0, 0.0, 0.0, 0.0])
++			var trial := PackedFloat64Array([f[4], f[5], f[6], target - natural[pick], rho, crown, 0.0, 0.0, 0.0, 0.0, 0.0])
+ 			if not secondTop(_outline(q, P, trial), target - natural[pick]):   # (the mountain as it would be has none: give it one)
+-				second = _secondPeak(q, P, f[4], f[5], f[6], rho / P.R)
++				second = _secondPeak(q, P, f[4], f[5], f[6], rho / P.R, target, target - natural[pick])
+ 		var one := PackedFloat64Array([f[4], f[5], f[6], 1.0, rho, crown])
+ 		one.append_array(second)
+ 		var under: PackedFloat64Array = _around(P, f[4], f[5], f[6], rho, RULE_STEPS * (2 if SimConst.PLANET_NC > SimConst.PLANET_NC_MEDIUM else 1))   # (crest lines need the finer grid)
+@@ -504,7 +506,8 @@ static func _crowned(q: Numbers, P: WorldPlanet.Planet, m: PackedFloat64Array, g
+ 	var x: float = m[g]
+ 	var y: float = m[g + 1]
+ 	var z: float = m[g + 2]
+-	if m[g + 9] > 0.0:   # a second peak of its own: a dip toward it (the crest lines fade in the dip), the peak, and no shoulder
++	if m[g + 9] > 0.0:   # a second peak of its own: a narrower summit, a dip toward the peak (the crest lines fade in the dip and on the peak's tip), and no shoulder
++		share = _flank(FLANK * SECOND_NARROW * t)
+ 		var mx: float = x + m[g + 6]
+ 		var my: float = y + m[g + 7]
+ 		var mz: float = z + m[g + 8]
+@@ -513,12 +516,13 @@ static func _crowned(q: Numbers, P: WorldPlanet.Planet, m: PackedFloat64Array, g
+ 		var ey: float = py - my / ml
+ 		var ez: float = pz - mz / ml
+ 		var k: float = 1.0 - WorldPlanet._ss(sqrt(ex * ex + ey * ey + ez * ez) / (0.2 * r))
+-		share -= k * maxf(0.0, share - (m[g + 9] - SADDLE))
++		share -= k * maxf(0.0, share - m[g + 10])
+ 		ex = px - m[g + 6]
+ 		ey = py - m[g + 7]
+ 		ez = pz - m[g + 8]
+ 		share = maxf(share, m[g + 9] * _flank(FLANK * sqrt(ex * ex + ey * ey + ez * ez) / (SECOND_WIDE * r)))
+-		return share * (1.0 + m[g + 5] * (1.0 - k) * _crest(q, P, m[g + 4], px, py, pz, t))
++		var tip: float = 1.0 - WorldPlanet._ss(sqrt(ex * ex + ey * ey + ez * ez) / (0.15 * r))
++		return share * (1.0 + m[g + 5] * (1.0 - k) * (1.0 - tip) * _crest(q, P, m[g + 4], px, py, pz, t))
+ 	var v: Array = WorldPlateB._randUnit(P.seed, q.sRough + 58, 0)   # the shoulder's side of the mountain, seeded (no sine or cosine: the sim's rule)
+ 	var along: float = v[0] * x + v[1] * y + v[2] * z
+ 	var tx: float = v[0] - along * x
+@@ -539,8 +543,9 @@ static func _crest(q: Numbers, P: WorldPlanet.Planet, rho: float, px: float, py:
+ 	return CREST * 2.0 * (1.0 - absf(2.0 * n - 1.0) - 0.7) * (1.0 - WorldPlanet._ss(t / CROWN))
+ 
+ 
+-## The second peak's centre and height: east or west of the summit (the seed), its distance and height the seed's, a little off the line.
+-static func _secondPeak(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z: float, r: float) -> PackedFloat64Array:
++## The second peak: east or west of the summit (the seed), its distance the seed's, a little off the line. Its height and the dip's floor are sized from the ground under
++## each, so that the two together stand where a second top and a dip should: the ground falls away from the summit by far more than any share of the mountain.
++static func _secondPeak(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z: float, r: float, target: float, rise: float) -> PackedFloat64Array:
+ 	var ul: float = maxf(sqrt(x * x + z * z), 1.0e-9)
+ 	var ax: float = z / ul
+ 	var az: float = -x / ul
+@@ -551,7 +556,17 @@ static func _secondPeak(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z
+ 	var py: float = y + (z * ax - x * az) * v
+ 	var pz: float = z + az * u + (-y * ax) * v
+ 	var l: float = sqrt(px * px + py * py + pz * pz)
+-	return PackedFloat64Array([px / l, py / l, pz / l, lerpf(SECOND_HIGH[0], SECOND_HIGH[1], WorldPlateB.draw(P.seed, q.sRough + 59, 3))])
++	px /= l
++	py /= l
++	pz /= l
++	var mx: float = x + px
++	var my: float = y + py
++	var mz: float = z + pz
++	var ml: float = sqrt(mx * mx + my * my + mz * mz)
++	var top: float = target - lerpf(SECOND_UNDER[0], SECOND_UNDER[1], WorldPlateB.draw(P.seed, q.sRough + 59, 3)) * rise
++	var high: float = clampf((top - _standing(q, P, px, py, pz)) / maxf(rise, 1.0), 0.4, 1.4)
++	var floor_: float = maxf(0.0, (top - SADDLE * rise - _standing(q, P, mx / ml, my / ml, mz / ml)) / maxf(rise, 1.0))
++	return PackedFloat64Array([px, py, pz, high, floor_])
+ 
+ 
+ ## The outline of a mountain seen from the side of the line of flight: 81 columns out to 0.8 of its radius each way, each the highest point over its depth.
+@@ -578,8 +593,8 @@ static func _outline(q: Numbers, P: WorldPlanet.Planet, m: PackedFloat64Array) -
+ 	return out
+ 
+ 
+-## Whether an outline (_outline's columns) has a second top a player would read: 0.25 to 0.75 of the radius from the summit, no more than 0.35 of the rise under it,
+-## and a dip between them at least a tenth of the rise under the second.
++## Whether an outline (_outline's columns) has a second top a player would read: 0.25 to 0.75 of the radius from the summit, 0.1 to 0.35 of the rise under it,
++## and a dip between them at least 0.06 of the rise under the second.
+ static func secondTop(o: PackedFloat64Array, rise: float) -> bool:
+ 	var at: int = 0
+ 	for i in range(o.size()):
+@@ -591,7 +606,7 @@ static func secondTop(o: PackedFloat64Array, rise: float) -> bool:
+ 		while i > 0 and i < o.size() - 1:
+ 			var d: float = 0.02 * absf(float(i - at))
+ 			low = minf(low, o[i])
+-			if d >= 0.25 and d <= 0.75 and o[i] >= o[i - 1] and o[i] >= o[i + 1] and o[i] >= o[at] - 0.35 * rise and o[i] - low >= 0.1 * rise:
++			if d >= 0.25 and d <= 0.75 and o[i] >= o[i - 1] and o[i] >= o[i + 1] and o[i] >= o[at] - 0.35 * rise and o[i] <= o[at] - 0.1 * rise and o[i] - low >= 0.06 * rise:
+ 				return true
+ 			i += way
+ 	return false
+diff --git a/sim/world/tools/ranges_check.gd b/sim/world/tools/ranges_check.gd
+index 9d99683..d837b2e 100644
+--- a/sim/world/tools/ranges_check.gd
++++ b/sim/world/tools/ranges_check.gd
+@@ -133,7 +133,7 @@ func _second(seed_: int) -> bool:
+ 	WorldPlanet.forget()
+ 	var P: WorldPlanet.Planet = WorldPlanet.make(seed_)
+ 	_height(P, Vector3.RIGHT)
+-	if P.plates.domes.size() < 10:
++	if P.plates.domes.size() < 11:
+ 		return false
+ 	var c: Vector3 = Vector3(P.plates.domes[0], P.plates.domes[1], P.plates.domes[2]).normalized()
+ 	var r: float = P.plates.domes[4] / P.R
+@@ -168,10 +168,12 @@ func _highest() -> void:
+ 	ok(not _second(7) or not _second(12), "control: without the second peak, planet 7 or 12 has no second top")
+ 	WorldRanges.secondOff = false
+ 	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)
+-	WorldRanges.strongestFirst = true
+-	var was: Array = _giant_and_rest(7)
+-	ok(not was.is_empty() and float(was[0]) < float(was[1]), "control: planet 7 with the giant at the strongest peak is not its highest ground: %s" % str(was))
+-	WorldRanges.strongestFirst = false
++	SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": 1, "planetGen": 3, "planetSize": "big"}))
++	WorldRanges.raiseOff = true
++	var was: Array = _giant_and_rest(2)
++	ok(not was.is_empty() and float(was[0]) < float(was[1]), "control: big planet 2 without the raise, the giant is not its highest ground: %s" % str(was))
++	WorldRanges.raiseOff = false
++	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)
+ 	WorldRanges.setGiantRule(false)
+ 	WorldClimate.useGen(0)
+ 	WorldPlanet.forget()

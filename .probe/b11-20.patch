@@ -1,0 +1,190 @@
+World, 29 December (EP, crown6): the first giant is raised until the built ground (WorldPlanet.ground) shows it 400 over the built ground elsewhere; the second-top row prints its numbers; the control is big planet 9. NOT PARSED, NOT RUN. After giants-crown-5.
+
+diff --git a/sim/world/ranges.gd b/sim/world/ranges.gd
+index 7fcf143..5d7741a 100644
+--- a/sim/world/ranges.gd
++++ b/sim/world/ranges.gd
+@@ -35,6 +35,9 @@ const RULE_LEAD := 1500.0  # units a giant clears the planet's highest natural g
+ static var raiseOff: bool = false   # tests only: no raise over the planet's high (ranges_check's control)
+ const RULE_LOOK := 48      # that ground is read on this many points a cube face edge, then again round the best LOOK_BEST
+ const LOOK_BEST := 12
++const LOOK_KEEP := 96   # of them kept for _clear, which reads the built ground at each
++const CLIMBS := 8
++const RULE_CLEAR := 400.0   # units the built summit clears the highest built ground elsewhere by (the surface detail is 150 either way, and the looks are on a grid)
+ const RULE_FOOT := 3000.0   # units round a peak: the natural summit a giant rises over
+ const DOME := 11  # a giant's mountain in Plates.domes: its centre (3), its height there, its radius in units, how much of the big planet's crown it takes, its second peak (centre 3, height and the dip's floor as shares; height 0: none)
+ const WAVE := 2.9   # segments between the turns of the noise that spaces the peaks unevenly
+@@ -382,7 +385,8 @@ static func _ruled(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, foun
+ 			top = maxf(top, _standing(q, P, near[i], near[i + 1], near[i + 2]))
+ 		natural[m] = top
+ 		highest = maxf(highest, top)
+-	var top_: float = _planetHigh(q, P)
++	var look: Array = []   # the highest places of the simpler ground, for _clear
++	var top_: float = _planetHigh(q, P, look)
+ 	for g in range(mini(want, found.size())):
+ 		var pick: int = -1
+ 		var tallest: float = -1.0e9
+@@ -421,11 +425,13 @@ static func _ruled(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, foun
+ 		pl.told = {"natural": natural[pick], "highest": highest, "add": add, "top": top_, "places": order.size(), "crown": crown, "second": second[3]}
+ 		found[pick][0] = 0.0
+ 	pl.domes = domes   # (only now: the natural ground above is read without them)
++	if domes.size() >= DOME and not raiseOff:
++		_clear(P, pl, look)
+ 	return out
+ 
+ 
+ ## The planet's highest natural ground, wherever it is (every seed's; no places, no rules): a coarse grid on the six cube faces, then finer round its best points.
+-static func _planetHigh(q: Numbers, P: WorldPlanet.Planet) -> float:
++static func _planetHigh(q: Numbers, P: WorldPlanet.Planet, keep: Array) -> float:
+ 	var best: Array = []   # [height, x, y, z], the highest first
+ 	for f in range(6):
+ 		var c: float = 1.0 if f % 2 == 0 else -1.0
+@@ -438,15 +444,16 @@ static func _planetHigh(q: Numbers, P: WorldPlanet.Planet) -> float:
+ 				var z: float = b if f < 4 else c
+ 				var l: float = sqrt(x * x + y * y + z * z)
+ 				var h: float = _standing(q, P, x / l, y / l, z / l)
+-				if best.size() < LOOK_BEST or h > float(best[-1][0]):
++				if best.size() < LOOK_KEEP or h > float(best[-1][0]):
+ 					var at: int = best.size()
+ 					while at > 0 and h > float(best[at - 1][0]):
+ 						at -= 1
+ 					best.insert(at, [h, x / l, y / l, z / l])
+-					if best.size() > LOOK_BEST:
++					if best.size() > LOOK_KEEP:
+ 						best.pop_back()
+ 	var high: float = -1.0e9
+-	for e in best:
++	keep.append_array(best)
++	for e in best.slice(0, LOOK_BEST):
+ 		var near: PackedFloat64Array = _around(P, e[1], e[2], e[3], 2.0 * P.R / float(RULE_LOOK), 8)
+ 		high = maxf(high, float(e[0]))
+ 		for i in range(0, near.size(), 3):
+@@ -454,6 +461,84 @@ static func _planetHigh(q: Numbers, P: WorldPlanet.Planet) -> float:
+ 	return high
+ 
+ 
++## The first giant stands over the planet's built ground everywhere else. The solve above reads a simpler ground than the one that is built (_standing: no relief noise,
++## no shoreline or plateaus), so the built one is measured here and the mountain raised until it clears it. A planet that already clears it keeps its numbers to the bit.
++static func _clear(P: WorldPlanet.Planet, pl: WorldLand.Plates, look: Array) -> void:
++	var m: PackedFloat64Array = pl.domes
++	var r: float = m[4] / P.R
++	var far: Array = []   # [built height, x, y, z] outside the mountain
++	for g in range(DOME, m.size(), DOME):
++		look.append([0.0, m[g], m[g + 1], m[g + 2]])
++	for e in look:
++		var dx: float = float(e[1]) - m[0]
++		var dy: float = float(e[2]) - m[1]
++		var dz: float = float(e[3]) - m[2]
++		if dx * dx + dy * dy + dz * dz > r * r:
++			far.append([WorldPlanet.ground(P, e[1], e[2], e[3]), e[1], e[2], e[3]])
++	far.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
++	var other: float = -1.0e9
++	for e in far.slice(0, CLIMBS):
++		other = maxf(other, _climbBuilt(P, e[1], e[2], e[3], 2.0 * P.R / float(RULE_LOOK), m, false))
++	for pass_ in range(3):
++		var summit: float = _climbBuilt(P, m[0], m[1], m[2], 0.2 * m[4], m, true)
++		if m[9] > 0.0:
++			summit = maxf(summit, _climbBuilt(P, m[6], m[7], m[8], 0.1 * m[4], m, true))
++		var short: float = other + RULE_CLEAR - summit
++		if short <= 0.0:
++			return
++		m[3] += 1.1 * short
++		pl.domes = m
++		pl.told["add"] = m[3]
++
++
++## The highest built ground found from a place, by halved steps, kept inside the first giant's mountain or outside it.
++static func _climbBuilt(P: WorldPlanet.Planet, x: float, y: float, z: float, step: float, m: PackedFloat64Array, inside: bool) -> float:
++	var r: float = m[4] / P.R
++	var bx: float = x
++	var by: float = y
++	var bz: float = z
++	var high: float = WorldPlanet.ground(P, x, y, z)
++	while step > 60.0:
++		var near: PackedFloat64Array = _around(P, bx, by, bz, step, 3)
++		for i in range(0, near.size(), 3):
++			var dx: float = near[i] - m[0]
++			var dy: float = near[i + 1] - m[1]
++			var dz: float = near[i + 2] - m[2]
++			if (dx * dx + dy * dy + dz * dz <= r * r) != inside:
++				continue
++			var h: float = WorldPlanet.ground(P, near[i], near[i + 1], near[i + 2])
++			if h > high:
++				high = h
++				bx = near[i]
++				by = near[i + 1]
++				bz = near[i + 2]
++		step *= 0.5
++	return high
++
++
++## The outline in numbers (secondTop's): where its highest column stands, and on each side the local top between 0.25 and 0.75 of the radius with the deepest dip before it.
++static func secondRead(o: PackedFloat64Array, rise: float) -> String:
++	var at: int = 0
++	for i in range(o.size()):
++		if o[i] > o[at]:
++			at = i
++	var said: String = "highest column %.2f radius off centre, rise %.0f" % [0.02 * float(at - 40), rise]
++	for way in [-1, 1]:
++		var low: float = o[at]
++		var i: int = at + way
++		var deepest: float = -1.0
++		var found: String = "no top"
++		while i > 0 and i < o.size() - 1:
++			var d: float = 0.02 * absf(float(i - at))
++			low = minf(low, o[i])
++			if d >= 0.25 and d <= 0.75 and o[i] >= o[i - 1] and o[i] >= o[i + 1] and o[i] - low > deepest:
++				deepest = o[i] - low
++				found = "at %.2f, %.3f under, dip %.3f" % [d, (o[at] - o[i]) / maxf(rise, 1.0), deepest / maxf(rise, 1.0)]
++			i += way
++		said += "; %s: %s" % ["left" if way < 0 else "right", found]
++	return said
++
++
+ ## Points on a square grid round a place, `radius` units out, `steps` each way. Three numbers a point.
+ static func _around(P: WorldPlanet.Planet, x: float, y: float, z: float, radius: float, steps: int) -> PackedFloat64Array:
+ 	var out := PackedFloat64Array()
+diff --git a/sim/world/tools/ranges_check.gd b/sim/world/tools/ranges_check.gd
+index d837b2e..8c53302 100644
+--- a/sim/world/tools/ranges_check.gd
++++ b/sim/world/tools/ranges_check.gd
+@@ -129,6 +129,9 @@ func _giant_and_rest(seed_: int) -> Array:
+ 
+ 
+ ## The giant's outline along the line, read from the finished ground: has it a second top?
++var _said: String = ""
++
++
+ func _second(seed_: int) -> bool:
+ 	WorldPlanet.forget()
+ 	var P: WorldPlanet.Planet = WorldPlanet.make(seed_)
+@@ -145,7 +148,9 @@ func _second(seed_: int) -> bool:
+ 		for j in range(-12, 13):
+ 			top = maxf(top, _height(P, (c + east * ((-0.8 + 0.02 * float(i)) * r) + north * (0.05 * float(j) * r)).normalized()))
+ 		o.append(top)
+-	return WorldRanges.secondTop(o, float(P.plates.told.get("add", 0.0)))
++	var rise: float = float(P.plates.told.get("add", 0.0))
++	_said = "finished ground: %s. As the generator reads it: %s" % [WorldRanges.secondRead(o, rise), WorldRanges.secondRead(WorldRanges._outline(WorldRanges.on, P, P.plates.domes.slice(0, 11)), rise)]
++	return WorldRanges.secondTop(o, rise)
+ 
+ 
+ func _highest() -> void:
+@@ -163,15 +168,15 @@ func _highest() -> void:
+ 		var b: Array = _giant_and_rest(seed_)
+ 		ok(not b.is_empty() and float(b[0]) >= float(b[1]), "big planet %d: the giant is the highest ground: its summit %.0f, the highest elsewhere %.0f (%s)" % [seed_, -1.0 if b.is_empty() else float(b[0]), -1.0 if b.is_empty() else float(b[1]), "no giant" if b.is_empty() else str(b[2])])
+ 	for seed_ in range(1, 13) + MORE_SEEDS.slice(0, 5):
+-		ok(_second(seed_), "big planet %d: a second top beside the summit along the line, with a dip between (one was added: %s)" % [seed_, str(float(WorldPlanet.make(seed_).plates.told.get("second", 0.0)) > 0.0)])
++		ok(_second(seed_), "big planet %d: a second top beside the summit along the line, with a dip between (one was added: %s) [%s]" % [seed_, str(float(WorldPlanet.make(seed_).plates.told.get("second", 0.0)) > 0.0), _said])
+ 	WorldRanges.secondOff = true
+ 	ok(not _second(7) or not _second(12), "control: without the second peak, planet 7 or 12 has no second top")
+ 	WorldRanges.secondOff = false
+ 	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)
+ 	SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": 1, "planetGen": 3, "planetSize": "big"}))
+ 	WorldRanges.raiseOff = true
+-	var was: Array = _giant_and_rest(2)
+-	ok(not was.is_empty() and float(was[0]) < float(was[1]), "control: big planet 2 without the raise, the giant is not its highest ground: %s" % str(was))
++	var was: Array = _giant_and_rest(9)
++	ok(not was.is_empty() and float(was[0]) < float(was[1]), "control: big planet 9 without the raise, the giant is not its highest ground: %s" % str(was))
+ 	WorldRanges.raiseOff = false
+ 	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)
+ 	WorldRanges.setGiantRule(false)
