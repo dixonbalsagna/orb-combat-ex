@@ -8,7 +8,7 @@
     "power_world_check",
     "memory_model_check",
     "control_check", "craters_check", "deepencheck", "deep_check", "demostart_check", "density_check", "depthreads_check", "directcheck", "epoch_check", "far_check", "farmap_check",
-    "farsites_check", "field_check", "field_plan_check", "field_crater_check", "field_water_check", "field_lot_check", "everywhere_check", "far_people_check", "places_cache_check", "field_crack_check", "field_scorch_check", "field_trench_check", "field_cache_check", "planet_cache_check", "field_load_check", "field_records_check", "field_subcap_check", "fill_check", "still_check", "store_check", "fire_check", "gen2_state_check", "ground_check", "ground_props_check", "host_check", "interior_check", "isect_check", "lakes_check",
+    "farsites_check", "field_check", "field_plan_check", "field_crater_check", "field_water_check", "field_lot_check", "everywhere_check", "far_people_check", "places_cache_check", "field_crack_check", "field_scorch_check", "field_trench_check", "field_cache_check", "planet_cache_check", "field_load_check", "field_records_check", "field_subcap_check", "fill_check", "still_check", "town_ground_check", "store_check", "fire_check", "gen2_state_check", "ground_check", "ground_props_check", "host_check", "interior_check", "isect_check", "lakes_check",
     "default_gate_check",
     "land_check", "minecheck", "noise_check", "planet_check", "planet_world_check", "props_check", "repeat_check", "ringpick_check", "rivers_check", "sea_rules_check",
     "beam_grid_check",
@@ -126,6 +126,7 @@
     "field_subcap_check": 22,
     "fill_check": 4,
     "still_check": 25,
+    "town_ground_check": 91,
     "store_check": 2,
     "fire_check": 5,
     "gen2_state_check": 10,
@@ -266,7 +267,6 @@
     "touch_prof": "profile (timing), no verdict",
     "try_prof": "profile (timing), no verdict",
     "turn_ticks": "profile: the cost of each tick of a calm turn's warm-up, no verdict",
-    "warm_ring_prof": "profile (timing), no verdict",
-    "town_ground_check": "a check, not run yet (written 28 December, docs/world/pending/built-ground): move it to run, with its seconds, once it has passed on GitHub"
+    "warm_ring_prof": "profile (timing), no verdict"
   }
 }
