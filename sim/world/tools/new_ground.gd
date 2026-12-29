@@ -88,6 +88,11 @@ static func failed(S: SimState, st: Dictionary) -> String:
 			if int(S.store[k * WorldStore.STRIDE]) == WorldStore.KIND_CRATER:
 				var q: Array = WorldStore.centreOf(S, k)
 				dug = maxf(dug, -WorldStore.heightDelta(S, q[0], q[1], q[2]))
-		return "" if dug > 10.0 else "the slam dug %.1f units (over 10): sent at x %.0f, he is now at x %.0f, y %.0f, state %s; records %d -> %d; craters only cut %s; ground at the send point %.0f -> %.0f" % [dug, st.x, D.x, D.y, D.state, st.records, int(S.storeN), str(WorldCraters.globeCutOnly()), float(st.ground[5]), WorldTerrain.groundY(S, st.x)]
+		for k in range(-5, 6):   # and the ground's own drop at the points noted before the send: only this send happened since
+			dug = maxf(dug, float(st.ground[k + 5]) - WorldTerrain.groundY(S, SimWrap.wrap(float(st.x) + float(k) * 30.0)))
+		var kinds: Array = []
+		for k in range(int(st.records), int(S.storeN)):
+			kinds.append(int(S.store[k * WorldStore.STRIDE]))
+		return "" if dug > 10.0 else "new record kinds %s; " % [kinds] + "the slam dug %.1f units (over 10): sent at x %.0f, he is now at x %.0f, y %.0f, state %s; records %d -> %d; craters only cut %s; ground at the send point %.0f -> %.0f" % [dug, st.x, D.x, D.y, D.state, st.records, int(S.storeN), str(WorldCraters.globeCutOnly()), float(st.ground[5]), WorldTerrain.groundY(S, st.x)]
 	var b = S.buildings[st.house]
 	return "" if (not b.alive or float(b.hp) < st.hp or int(D.flightHits) > 0) else "the sent body never struck house %d" % st.house

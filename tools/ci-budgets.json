@@ -1,6 +1,10 @@
 {
   "_about": "The written time budget of every job of .github/workflows/ci.yml (A-TOOLS-08, 2026-11-14). limitMin is the job's timeout-minutes; budgetMin is what the job may take on a run (the rule: no job runs above about two thirds of its limit on three consecutive runs). measuredMin is the last measured range, in minutes, and the runs it came from. node tools/ci-budgets-check.mjs reads this file against ci.yml (every job has an entry, the limit is the entry's, the budget is two thirds of it or less) and, with --runs, against the last successful runs of GitHub.",
   "jobs": {
+    "render-checks-orb-part2": {"limitMin":45,"budgetMin":30,"measuredMin":"new 2026-12-29, split from render-checks-orb (run 52573430235 hit its limit); the next run measures it"},
+    "render-checks-orb-part3": {"limitMin":45,"budgetMin":30,"measuredMin":"new 2026-12-29, split from render-checks-orb (run 52573430235 hit its limit); the next run measures it"},
+    "render-checks-orb-d-seen": {"limitMin":60,"budgetMin":40,"measuredMin":"new 2026-12-29, split from render-checks-orb-d (run 52573430235 hit its limit); the next run measures it"},
+    "orb-state-i-slide": {"limitMin":60,"budgetMin":40,"measuredMin":"new 2026-12-29, split from orb-state-i (run 52573430235 hit its limit); the next run measures it"},
     "qa": { "limitMin": 15, "budgetMin": 10, "measuredMin": "1.1", "runs": "45069273235" },
     "sim": { "limitMin": 20, "budgetMin": 13, "measuredMin": "1 to 3", "runs": "43553420852, 43554356718, 43569719695" },
     "new-planets": { "limitMin": 18, "budgetMin": 12, "measuredMin": "9.9", "runs": "52554407037" },

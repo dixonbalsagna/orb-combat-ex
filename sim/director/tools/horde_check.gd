@@ -6144,6 +6144,12 @@ func _t31staged() -> void:
 		DirSwing._showSample(S)
 		ok(DirHorde.shown(S, int(st[1])), "T31 (section 7.2): the fight %.0f units inside a %s's edge, %.0f from its point (radius %.0f, closeD %.0f): shown at one sample" % [float(st[5]), String(st[2]), float(st[3]), float(st[4]), close])
 	# section 7.1: no unshown town or city in reach and no building send: no tip (the data's fallback none); the switch's "direction" would have tipped
+	WorldLandmarks.horizonOverride = 0   # the rows above marked some shown, and on the new planets that was every one the spot search could use: all unshown again
+	for L in WorldLandmarks.inView(S, DirSwing._frame(S, float(A.x)).M, 0.0):
+		if String(L.kind) == "city" or String(L.kind) == "town":
+			DirHorde._setBit(S, DirHorde.T_SHOWN, int(L.id), false)
+	WorldLandmarks.horizonOverride = -1
+	DirHorde.setLensLast(S, [])
 	var cs3: Array = _t31spot(S, A, float(tc.minDeg), float(tc.windowDeg))
 	if not cs3.is_empty():
 		A.x = float(cs3[0])
@@ -6158,8 +6164,8 @@ func _t31staged() -> void:
 	tc["fallback"] = "direction"
 	var rd: Dictionary = _t31tip(S, A, {}, 1000)
 	tc["fallback"] = fb1
-	ok(fb1 == "none" and not cs3.is_empty() and rn.cues.is_empty() and not bool(rn.asked) and (rd.cues.is_empty() or String(rd.cues[0][0]) == "direction"),
-		"T31 (section 7.1): the unshown towns and cities in reach marked shown (%s), no building send: the data's fallback %s, no tip (%s); with fallback direction, the direction score's best or nothing (%s)" % [str(marked), fb1, str(rn.cues), str(rd.cues)])
+	ok(fb1 == "none" and not cs3.is_empty() and not marked.is_empty() and rn.cues.is_empty() and not bool(rn.asked) and (rd.cues.is_empty() or String(rd.cues[0][0]) == "direction"),
+		"T31 (section 7.1): %sthe unshown towns and cities in reach marked shown (%s), no building send: the data's fallback %s, no tip (%s); with fallback direction, the direction score's best or nothing (%s)" % ["" if not cs3.is_empty() and not marked.is_empty() else "saw nothing: ", str(marked), fb1, str(rn.cues), str(rd.cues)])
 	SimCore.dispose(S)
 	# two players: a standing partner past the sweep limit refuses it
 	var S2: SimState = _horde(7, true, {"planetSize": "small", "aiLevel": "medium"})

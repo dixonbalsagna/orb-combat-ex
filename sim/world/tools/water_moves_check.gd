@@ -29,6 +29,9 @@ func _find() -> SimState:
 	for p in (w.random.pool as Array):
 		if not tried.has(int(p)):
 			tried.append(int(p))
+	for p in range(1, 41):   # the stage: every one of today's first forty planets after the pool
+		if not tried.has(p):
+			tried.append(p)
 	for p in tried:
 		planet_ = p
 		WorldPlanet.forget()

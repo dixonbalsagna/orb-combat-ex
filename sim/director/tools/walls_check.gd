@@ -2,7 +2,7 @@ extends SceneTree
 ## The walls' director side (ADR 0015; Game Design's docs/design/rulings-2026-12-19.md sections 1, 4, 5 and 7; sim/director/walls.gd), on
 ## Simulation's switch (S.wallsOn; a setup's "walls"): godot --headless --path . --script res://sim/director/tools/walls_check.gd
 ## Every row stages its fight among the standing buildings the line meets on field planet 7 (planetGen 3 with no "touch": the default world (touch 3) never reaches a town in
-## two minutes, and its unturned line meets almost none), and sets the walls itself, on and off. -- --only=w1,w3 runs those rows alone.
+## two minutes, and its unturned line meets almost none; on the new planets planet 7's meets none at all, so the stage is searched first, by planet and touch-down: _findStage), and sets the walls itself, on and off. -- --only=w1,w3 runs those rows alone.
 ## W1: a lunge at a rival behind a building arcs over it: never inside it, over its roof by clearBh, and it closes (its blow lands, or it ends
 ##     in the blow's reach, out of the building). Off (the control): it goes through.
 ## W2: the climb: a body steered along the line at a building (an approach, a retreat) rises over the roof by clearBh and comes on, never
@@ -40,6 +40,7 @@ extends SceneTree
 ## W18: with play.clearCircle, no circling place is nearer the player than 2 bh, at any height, over a town or not, and no waiting body passes through.
 
 const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15", "w16", "w17", "w18"]
+var stageAt: Dictionary = {"planet": 7, "touch": 0}   # where the rows stage their fights (_findStage)
 var fails: int = 0
 var checks: int = 0
 
@@ -58,6 +59,7 @@ func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			run = a.substr(7).split(",")
+	_findStage()
 	for nm in run:
 		if not SECTIONS.has(String(nm)):
 			ok(false, "--only: no section %s" % String(nm))
@@ -68,12 +70,45 @@ func _initialize() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-## A duel on field planet 7, the walls as asked, both seats players (ai: both the computer's). Pile-On off by name: in Orb's state it is the
+## The stage: the first planet and touch-down whose line meets every building the rows ask for (a low house, a wide one with open ground before it, a tower to be sent into, W15's tower and
+## house, W16's house). Chosen before anything is played, and printed with each place tried. None has them all: red, and the rows play where the most are.
+func _findStage() -> void:
+	var best: int = -1
+	var pick: Dictionary = stageAt
+	for planet in [7, 4, 5, 9]:
+		for touch in range(6):
+			stageAt = {"planet": planet, "touch": touch}
+			var S: SimState = _duel(5, true)
+			var line: Array = _across(S, 150.0, 4000.0, 900.0)
+			var low: Array = _across(S, 150.0, 900.0, 900.0)
+			var tall: Array = _across(S, 400.0, 3000.0, 900.0)
+			var has: Dictionary = {
+				"low": not _across(S, 150.0, 700.0, 380.0).is_empty(),
+				"open": not _pick(S, low, [[-120.0, 0.0], [-230.0, 0.0]]).is_empty() and not _pick(S, low, [[-1.0, 0.0], [-3.0 * DirBands.BH, 0.0]]).is_empty(),
+				"tall": not _pick(S, tall, [[-150.0, 200.0], [-260.0, 200.0]]).is_empty() and not _pick(S, tall, [[-30.0, 200.0], [-140.0, 200.0]]).is_empty(),
+				"tower": not _pick(S, line.filter(func(w): return WorldBrunt.strengthClass(S.buildings[int(w[0])]) >= 1 and float(w[3]) - WorldTerrain.groundY(S, float(w[1]), 0.0) > 400.0), [[-100.0, 150.0], [-60.0, 150.0]]).is_empty(),
+				"house": not _pick(S, line.filter(func(w): return WorldBrunt.isHouse(S.buildings[int(w[0])])), [[-100.0, 60.0], [-60.0, 60.0]]).is_empty()}
+			var n: int = has.values().count(true)
+			print("  stage: planet %d, touch-down %d, %d columns, generation %d: %d buildings standing, %d on the line; %s" % [planet, touch, S.planetNC, S.planetGen, S.buildings.size(), line.size(), str(has)])
+			SimCore.dispose(S)
+			if n > best:
+				best = n
+				pick = stageAt
+			if best == has.size():
+				break
+		if best == 5:
+			break
+	stageAt = pick
+	print("  stage: the rows play on planet %d, touch-down %d (%d of 5 kinds of building on its line)" % [int(pick.planet), int(pick.touch), best])
+	ok(best == 5, "the stage: a line that meets every kind of building the rows ask for" + ("" if best == 5 else ": saw nothing, the best has %d of 5" % best))
+
+
+## A duel on the stage's planet, the walls as asked, both seats players (ai: both the computer's). Pile-On off by name: in Orb's state it is the
 ## default match, and a computer seat there is an empty one.
 ## meet: the projectile meeting, -1 as the data has it, 0 off, 1 on.
 func _duel(seed: int, walls: bool, ai: bool = false, meet: int = -1) -> SimState:
 	var S := SimCore.createSim()
-	var o := {"planet": 7, "planetGen": 3, "intro": false, "walls": walls, "v2": [true, true], "horde": false}
+	var o := {"planet": stageAt.planet, "touch": int(stageAt.get("touch", 0)), "planetGen": 3, "intro": false, "walls": walls, "v2": [true, true], "horde": false}
 	if meet >= 0:
 		o["meet"] = meet == 1
 	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, o)
@@ -170,6 +205,9 @@ func _w1() -> void:
 		got.append(_w1run(walls))
 	var on: Dictionary = got[0]
 	var off: Dictionary = got[1]
+	if not on.found or not off.found:
+		ok(false, "W1: saw nothing: no building across the line")
+		return
 	var cb: float = float(DirWalls.cfg().clearBh) * DirInterrupt.BH
 	ok(bool(on.found) and int(on.inside) == 0 and float(on.over) >= float(on.roof) + 0.9 * cb and bool(on.landed),
 		"W1 walls on: the lunge never inside the building (%d ticks), over its roof by %.0f at the least (clearBh %.0f; the roof %.0f), and it closed: in reach of the rival, out of the building, at tick %d (%s)" % [int(on.inside), float(on.over) - float(on.roof), cb, float(on.roof), int(on.at), String(on.how)])
@@ -229,6 +267,9 @@ func _w2() -> void:
 	for way in [1.0, -1.0]:
 		var on: Dictionary = _w2run(way, true)
 		var off: Dictionary = _w2run(way, false)
+		if not on.found or not off.found:
+			ok(false, "W2: saw nothing: no building across the line")
+			continue
 		ok(bool(on.found) and bool(on.crossed) and int(on.inside) == 0 and float(on.over) >= float(on.roof) + cb * 0.9,
 			"W2 %s: steered at a building, it climbs and crosses in %d ticks, never inside (%d), over the roof by %.0f at the least (clearBh %.0f)" % ["toward +x (an approach)" if way > 0.0 else "toward -x (a retreat)", int(on.ticks), int(on.inside), float(on.over) - float(on.roof), cb])
 		ok(bool(off.found) and not bool(off.crossed) and float(off.still) >= 180.0,
@@ -281,7 +322,7 @@ func _w2run(way: float, climb: bool) -> Dictionary:
 func _w3() -> void:
 	print("-- W3: a pack body's circling place inside a building takes the nearest open place on its circle")
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "planetGen": 3, "walls": true})
+	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": stageAt.planet, "touch": int(stageAt.get("touch", 0)), "planetGen": 3, "walls": true})
 	var list: Array = _across(S, 150.0, 900.0, 900.0)
 	var found: bool = false
 	var good: bool = true
@@ -379,7 +420,7 @@ func _w5() -> void:
 			"W5 duel seed %d: %d body-ticks within 2 bh of a face (%d at one), %d inside a building at a tick's end %s, %d stuck computer bodies (3 s at a face)" % [sd, int(r.near), int(r.atWall), int(r.inside), str(r.first), int(r.stuck)])
 		SimCore.dispose(S)
 	var H := SimCore.createSim()
-	SimCore.newMatch(H, 7, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "planetGen": 3, "walls": true, "v2": [true, true]})
+	SimCore.newMatch(H, 7, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": stageAt.planet, "touch": int(stageAt.get("touch", 0)), "planetGen": 3, "walls": true, "v2": [true, true]})
 	var hr: Dictionary = _w5run(H, 2400)
 	ok(int(hr.inside) == 0 and int(hr.stuck) == 0 and int(hr.near) > 0,
 		"W5 Pile-On: %d body-ticks within 2 bh of a face (%d at one), %d inside a building at a tick's end %s, %d stuck computer bodies" % [int(hr.near), int(hr.atWall), int(hr.inside), str(hr.first), int(hr.stuck)])
@@ -589,6 +630,9 @@ func _w8run(walls: bool) -> Dictionary:
 func _w9() -> void:
 	print("-- W9: a knock-back's drift at or over walls.sendLine into a building takes World's brunt there; under the line, or the walls off, it's the rush it was")
 	var a: Dictionary = _w9run(4.0, true)
+	if not a.found:
+		ok(false, "W9: saw nothing: no tower across the line with open ground before it")
+		return
 	var b: Dictionary = _w9run(4.0, false)
 	var c: Dictionary = _w9run(3.0, true, false, 0)
 	ok(bool(a.found) and int(a.aim) == int(a.b) and String(a.state) == "launched" and not bool(a.rush),
@@ -625,7 +669,7 @@ func _metSaid(m: Dictionary) -> String:
 
 func _w9run(tier: float, walls: bool, noPlan: bool = false, meet: int = -1) -> Dictionary:
 	var S: SimState = _duel(5, walls, false, meet)
-	var r := {"found": false, "aim": -1, "b": -1, "state": "", "rush": false, "sp": 0.0, "gap": -1.0, "inside": 0}
+	var r := {"found": false, "aim": -1, "b": -1, "state": "", "rush": false, "sp": 0.0, "gap": -1.0, "inside": 0, "meets": {"hit": "", "past": 0.0, "inside": 0, "b": -1, "tick": -1}}
 	var w: Array = _pick(S, _across(S, 400.0, 3000.0, 900.0), [[-150.0, 200.0], [-260.0, 200.0]])
 	if w.is_empty():
 		SimCore.dispose(S)
@@ -817,7 +861,7 @@ func _w11knock(walls: bool, meet: int) -> Dictionary:
 
 func _w11send(walls: bool, meet: int) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "planetGen": 3, "walls": walls, "meet": meet == 1, "hordeFlight": false})
+	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": stageAt.planet, "touch": int(stageAt.get("touch", 0)), "planetGen": 3, "walls": walls, "meet": meet == 1, "hordeFlight": false})
 	var r := {"found": false, "inside": 0, "sent": false, "gap": -1.0, "b": -1, "meets": {"hit": "", "past": 0.0, "inside": 0}}
 	var M = null
 	for t in range(1200):   # the first wave's bodies in the crowd (felling one before then clears an empty wave)
@@ -1069,7 +1113,7 @@ func _w15send(row: Array) -> Dictionary:
 	var w: Array = row[1]
 	var meet: bool = bool(row[5])
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": 7, "planetGen": 3, "intro": false, "walls": true, "meet": meet, "v2": [true, true], "horde": false})
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": stageAt.planet, "touch": int(stageAt.get("touch", 0)), "planetGen": 3, "intro": false, "walls": true, "meet": meet, "v2": [true, true], "horde": false})
 	var b = S.buildings[int(w[0])]
 	var f = S.fighters[0]
 	_ground(S, S.fighters[1], float(w[2]) + 3000.0)
@@ -1135,7 +1179,7 @@ func _w15send(row: Array) -> Dictionary:
 ## A spike straight down from 300 over the tower's roof to the ground under it: it stops on the roof, with no meeting.
 func _w15roof(w: Array) -> Dictionary:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": 7, "planetGen": 3, "intro": false, "walls": true, "meet": true, "v2": [true, true], "horde": false})
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": stageAt.planet, "touch": int(stageAt.get("touch", 0)), "planetGen": 3, "intro": false, "walls": true, "meet": true, "v2": [true, true], "horde": false})
 	var f = S.fighters[0]
 	_ground(S, S.fighters[1], float(w[2]) + 3000.0)
 	var mid: float = SimWrap.wrap(float(w[1]) + SimWrap.sdx(float(w[1]), float(w[2])) * 0.5)
@@ -1204,7 +1248,7 @@ func _w16() -> void:
 	SimCore.dispose(S)
 
 	S = SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "planetGen": 3, "walls": true})
+	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": stageAt.planet, "touch": int(stageAt.get("touch", 0)), "planetGen": 3, "walls": true})
 	var w: Array = _pick(S, _across(S, 150.0, 900.0, 900.0), [[-1.0, 0.0], [-3.0 * DirBands.BH, 0.0]])
 	if w.is_empty():
 		ok(false, "W16: field planet 7 has a house across the line with open ground before it")

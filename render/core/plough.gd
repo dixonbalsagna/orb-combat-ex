@@ -485,14 +485,15 @@ func _piece(S: SimState, c: Slide, d0: float, d1: float, share: float) -> void:
 		c.low.append_array(PackedFloat32Array([d0, d1, td]))
 
 
-## The width and depth World gives a piece that ends d along the slide: by the ground there, and through a hole that deep under the ground around it, not under the hole.
+## The width and depth World gives a piece that ends d along the slide: by the ground there, and through a hole that deep under the ground around it, not under the hole. In one too deep to go through (_hole 2) World cuts it
+## at its full depth, as anywhere (WorldContact._thrownPiece).
 func _floor_at(S: SimState, c: Slide, d: float) -> Array:
 	var key: int = int(round(d))
 	if c.floors.has(key):
 		return c.floors[key]
 	var x: float = SimWrap.wrap(c.x0 + c.dir * d)
 	var fl: Array = WorldTrench.thrownFloor(c.tier, WorldContact.lookAt(S, x)).duplicate()
-	if WorldContact.plowOn() and WorldContact._holeAt(S, x) > 0.0:
+	if _hole(S, c, d, c.v, 0.0) == 1:
 		fl.append(true)
 		fl[1] = maxf(0.15 * float(fl[1]), float(fl[1]) + minf(0.0, WorldTerrain.groundY(S, x, c.z) - WorldContact.aroundY(S, x, c.z)))
 	c.floors[key] = fl

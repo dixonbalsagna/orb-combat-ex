@@ -28,6 +28,8 @@ var on := true
 var trace := false
 var door := true
 var focus := -99
+var whole := -1.0   # --whole=<widths>: SplitRig.throw_whole, instead of the data's (0: off)
+var freeze := -1   # --freeze=<ticks>: how long the blow that ends a struggle holds the thrown one (beamStruggle.burst.run.freezeTicks), instead of the data's
 var want: PackedStringArray = []
 var rows := 0
 var meet_most := 0.0   # how far apart the halves' pictures are while the split is nearly shut, the worst of all throws, of the width
@@ -56,6 +58,8 @@ func _rig(S: SimState, red: bool, human: int, seat: int) -> SplitRig:
 	r.test_human_slot = human
 	r.net_seat = seat
 	r.throw_wide = on
+	if whole >= 0.0:
+		r.throw_whole = whole
 	r.door_ease = door
 	r.reset(S, VW, VH)
 	return r
@@ -68,12 +72,18 @@ func _init() -> void:
 		door = door and a != "--no-door-ease"   # the rows below fail without the ease in the door (SplitRig.door_ease)
 		if a.begins_with("--focus="):
 			focus = int(a.substr(8))
+		if a.begins_with("--whole="):
+			whole = float(a.substr(8))
+		if a.begins_with("--freeze="):
+			freeze = int(a.substr(9))
+			DirInterrupt.data().beamStruggle.burst.run.freezeTicks = freeze
 		if a.begins_with("--want="):
 			want = a.substr(7).split(",")
 	if not CamPlaces.piece("throwWide"):
 		print("throw_real_check: FAILED to start: it needs Orb's state (node tools/orb-state.mjs .): the move is built on switches that are off in this data")
 		quit(2)
 		return
+	print("throw_real_check: struggle burst %s, the blow holds him %s ticks, throw-whole %.3f" % [str(DirInterrupt.data().beamStruggle.burst.enabled), str(DirInterrupt.data().beamStruggle.burst.run.freezeTicks), whole if whole >= 0.0 else SplitRig.new().throw_whole])
 	var forms := ["flat", "up", "down"]
 	var thrown := {}
 	for sd in range(1, 11):
@@ -146,7 +156,7 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
 	var toward: int = SimStrikeRead.RIGHT if SimWrap.sdx(xa, xd) >= 0.0 else SimStrikeRead.LEFT
 	var flick := {}
 	var rel := -1
-	var n := {"off": [], "meet": 0.0, "meet_u": -1, "wide": false, "excused": 0, "door": 0, "push": 0, "side": 0, "next": -1, "shot": "", "cuts": 0, "jolt": 0.0, "at": -1, "zin": 0.0, "split": -1, "far": Vector2.ZERO, "small": 9999.0, "under": 0.0, "back": -1, "opens": 0, "part": [], "hop": 0.0, "hop_at": -1}
+	var n := {"out": [0.0, "", -1, 0], "off": [], "meet": 0.0, "meet_u": -1, "wide": false, "excused": 0, "door": 0, "push": 0, "side": 0, "next": -1, "shot": "", "cuts": 0, "jolt": 0.0, "at": -1, "zin": 0.0, "split": -1, "far": Vector2.ZERO, "small": 9999.0, "under": 0.0, "back": -1, "opens": 0, "part": [], "hop": 0.0, "hop_at": -1}
 	var loser := -1
 	var was: Array = []
 	var pace := Vector2.ZERO
@@ -228,6 +238,10 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
 					var here: Array = []
 					if not _whole(g, at, f.state in ["launched", "down"], here) and u - dropped >= DROP_FOR and not n.part.has(u):
 						n.part.append(u)
+					if al == 1.0:
+						var past: Array = _past(g, at, f.state in ["launched", "down"])
+						if float(past[0]) > float(n.out[0]) and u - dropped >= DROP_FOR:
+							n.out = [past[0], past[1], u, k + 1]
 					var least := 9.0
 					for p0 in (drawn[k] if drawn[k] != null else []):
 						for p1 in here:
@@ -352,6 +366,8 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
 	SimCore.dispose(S)
 	var how: String = "%s, Reduce flashing %s: %s" % [tag, "on" if red else "off", "nobody thrown" if loser < 0 else "player %d thrown, %.0f across and %.0f up and down at the most" % [loser + 1, n.far.x, n.far.y]]
 	ok(loser == 1 - win and n.off.is_empty() and n.part.is_empty() and n.push == 0, "%s; somebody not whole on %d ticks%s%s" % [how, n.off.size(), ("" if n.off.is_empty() else " (%s)" % str(n.off).left(60)) + ("" if n.part.is_empty() else ", between two ticks at %s" % str(n.part).left(60)), "" if n.excused == 0 else "; %d more as the simulation dropped a body" % n.excused] + ("" if n.next < 0 else "; the next blow parts them at %d" % n.next) + ("" if n.side == 0 else "; the winner past the side in the close-up on %d" % n.side) + ("" if n.push == 0 else "; NOT WHOLE during the push on %d (from its second second on)" % n.push) + ("" if n.door == 0 else "; in the closing doorway on %d" % n.door))
+	if float(n.out[0]) > 0.0:
+		print("  OUT %s: at most %.0f px of player %d past %s, at tick %d (at 1280x720)" % [tag, n.out[0], n.out[3], n.out[1], n.out[2]])
 	print("  MEET %.4f of the width between the halves' pictures while nearly shut (tick %d)" % [n.meet, n.meet_u])
 	if float(n.meet) > meet_most:
 		meet_most = n.meet
@@ -381,6 +397,30 @@ func _whole(g: SplitFrame, at: Vector3, flat: bool, here: Array) -> bool:
 			any[h] = any[h] or seen
 		one = one or all
 	return one or (g.sep < 0.999 and not any.has(false))
+
+
+## How far a body at `at` is past the edge of the picture g, or past the line between the halves, in the half that has most of them: [px, which].
+func _past(g: SplitFrame, at: Vector3, flat: bool) -> Array:
+	var half: float = LIES if flat else STANDS
+	var here: Array = []
+	if _whole(g, at, flat, here):
+		return [0.0, ""]
+	var best: Array = [1.0e9, "everything"]
+	for i in range(2):
+		if not g.shows(i):
+			continue
+		var most: Array = [0.0, ""]
+		for p in [[0.0, 2.0], [0.0, 73.0], [-half, CamParams.CHEST], [half, CamParams.CHEST]]:
+			var q: Vector2 = DrawnPlace.at(g, i, at.x + p[0], at.y, at.z, p[1])
+			var x: float = maxf(-q.x, q.x - VW)
+			var y: float = maxf(-q.y, q.y - VH)
+			var l: float = (q - g.c).dot(g.n) * (1.0 if i == 0 else -1.0) if g.shows(1 - i) else 0.0
+			for w in [[x, "the side"], [y, "the top or bottom"], [l, "the line between the halves"]]:
+				if float(w[0]) > float(most[0]):
+					most = w
+		if float(most[0]) < float(best[0]):
+			best = most
+	return best
 
 
 func _hurt(A, D) -> bool:

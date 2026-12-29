@@ -1246,7 +1246,10 @@
       "file": "data/director/interrupts.json",
       "path": ["beamStruggle", "burst", "enabled"],
       "from": false,
-      "to": true
+      "to": true,
+      "more": [
+        { "file": "data/camera/swing.json", "path": ["pieces", "throwWhole"], "from": false, "to": true }
+      ]
     },
     {
       "id": "pile_circle_clear",
