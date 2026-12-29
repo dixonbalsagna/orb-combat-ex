@@ -1,0 +1,102 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index efa845b2843064b3df1478f4f74249a03d77e7ba..aa768500dd2ec9004eea567bcbcb6e4ee83d0d8d 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -1151,6 +1151,9 @@ func fill(budget_us: int) -> void:
+ 						break
+ 				if best >= 0:
+ 					break
++			var from: String = "the bodies' list" if best >= 0 else ""
++			if best >= 0 and _whole_next.has(best) and not first.has(best):
++				from = "a groove waits"
+ 			if best < 0 and queue_on and not _show.is_empty():
+ 				var most: float = -1.0
+ 				for k in _wanted:
+@@ -1181,6 +1184,10 @@ func fill(budget_us: int) -> void:
+ 					continue
+ 				break
+ 			_set_last = false
++			if from == "":
++				from = "a copy made whole" if _drafts.has(best) else ("the queue" if _show.has(best) else "the old order")
++			if RenderTileGround.tell_gives and not _layer.has(best):
++				_chosen(best, from)
+ 			_wanted.erase(best)
+ 			_whole_next.erase(best)
+ 			if _layer.has(best) and not _drafts.has(best):
+@@ -1228,6 +1235,33 @@ func fill(budget_us: int) -> void:
+ ## A job: tile k's nodes, all of them, or a rebake's rect of a stored tile (its other nodes stay as stored).
+ var told: Array = []                 # --tilegives (a test's print): each tile begun for the first time, [the frame, its key], and how many re-bakes were begun
+ var told_again: int = 0
++var chose: Dictionary = {}           # ... from which list each came: [how many 6,400, 3,200, 1,600 and 800 wide]
++var passed_by: Array = [0, 0]        # ... tiles begun from the bodies' list while the queue had one that shows more than twice as much; and all begun from that list while the queue had any
++var show_sum: Array = [0.0, 0.0]     # ... how much those show, and the queue's best beside them
++## Tests only: 1, the list round every fighter wherever he'll be no longer goes before the queue; 2, and the queue ranks by what's seen of a tile's faults, with ground outside the picture after what's in it.
++static var queue_fair: int = 2 if OS.get_cmdline_user_args().has("--queuefair=2") else (1 if OS.get_cmdline_user_args().has("--queuefair=1") else 0)
++
++
++## --tilegives: tile k is begun, from the list `from`.
++func _chosen(k: int, from: String) -> void:
++	var by: Array = chose.get(from, [0, 0, 0, 0, 0])
++	by[(k >> 3) & 7] += 1
++	chose[from] = by
++	if from != "the bodies' list" or _show.is_empty():
++		return
++	var top: float = 0.0
++	for q in _wanted:
++		if q != k:
++			top = maxf(top, float(_show.get(q, 0.0)))
++	if top <= 0.0:
++		return
++	var own: float = float(_show.get(k, 0.0))
++	passed_by[1] += 1
++	passed_by[0] += 1 if top > own * 2.0 else 0
++	show_sum[0] += own
++	show_sum[1] += top
++
++
+ func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> void:
+ 	if RenderTileGround.tell_gives and rect.is_empty():
+ 		told.append([_frame, k])
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index c71af31d071129f91d7cd81b1105a7d99f4f5222..d2d7b68ce19c11195d602ab2c0bff3685dc4b1c2 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -864,7 +864,7 @@ func _under_bodies(host: SimHost, a: float) -> Array:
+ 			var k: int = RenderTileField.key_at(d, L)
+ 			if not field.has(k) and not out.has(k):
+ 				out.append(k)
+-	if RenderTileField.queue_on:   # ... and round every fighter, however high he flies, and where he'll be: he may come down there
++	if RenderTileField.queue_on and RenderTileField.queue_fair < 1:   # ... and round every fighter, however high he flies, and where he'll be: he may come down there
+ 		for L in range(1, RenderTileField.LEVELS - 1):
+ 			for i in range(S.fighters.size()):
+ 				if host.away(i):
+@@ -1519,6 +1519,9 @@ func _ask_for(f: int, L: int, i: int, j: int, cam_d: float, cam_h: float, has_l:
+ 	if L > 0:
+ 		var near: float = maxf(Vector3(x, cam_h, depth).length() - reach, 200.0)
+ 		var show: float = (float(1 << (L - now)) - 1.0) * w / near * minf(1.0, w * w / (near * near))
++		if RenderTileField.queue_fair > 1:   # by its middle, not its nearest edge; ground seen flat shows less of a fault; what's outside comes after
++			near = maxf(Vector3(x, cam_h, depth).length(), 200.0)
++			show = (float(1 << (L - now)) - 1.0) * w / near * minf(1.0, w * w / (near * near)) * minf(1.0, 3.0 * cam_h / near) / pow(1.0 + maxf(off, 0.0) / 300.0, 2.0)
+ 		if RenderTileField.door_on and off <= 0.0:
+ 			show *= 0.25   # (it would wait at the door: what isn't in the picture yet goes first)
+ 		field.want(k, d, maxf(show, 1.0e-9))
+@@ -1624,6 +1627,7 @@ func _give(f: int, L: int, i: int, j: int, dl: int) -> void:
+ 	_gives["%d>%d" % [from, to]] = g
+ 
+ 
++var _order_was: Array = [0, 0.0]   # --tilegives: the frames and the sum of shares at the last line
+ ## Once a frame: the picture's rough share, and under everybody near the ground how far the drawn ground lies off the match's. Every 300 ticks a line, with the match's own hash: two runs are one match only if those agree.
+ func _tell_rough(host: SimHost) -> void:
+ 	var S: SimState = host.S
+@@ -1656,6 +1660,11 @@ func _tell_rough(host: SimHost) -> void:
+ 	_rough_tick = S.tick
+ 	print("MATCH HASH tick %d: %s" % [S.tick, str(SimHash.stateHash(S)).left(80)])
+ 	print("TILE ROUGH to tick %d: door %s, queue %s; drawn from wider points than it should be: %.0f in 100 of the picture on average, %.0f at most; longest %d frames (%s); at the door %d, let in %d, seen under a body %d, dropped %d" % [S.tick, "on" if RenderTileField.door_on else "off", "on" if RenderTileField.queue_on else "off", 100.0 * float(_rough_all[1]) / float(_rough_all[0]), 100.0 * float(_rough_all[2]), _rough_all[3], _rough_all[4], field._door.size(), field.door_in, field.door_forced, field.door_lost])
++	print("TILE ORDER to tick %d: queuefair %d; rough in these ticks alone %.0f in 100; camera %.0f off, %.0f up; still wanted: %d in the queue, %d on the bodies' list" % [S.tick, RenderTileField.queue_fair, 100.0 * (_rough_all[1] - _order_was[1]) / maxf(float(_rough_all[0] - _order_was[0]), 1.0), pane.cam_rig.position.z, pane.cam_rig.position.y, field._wanted.size(), field.first.filter(func(k) -> bool: return not field.has(int(k))).size()])
++	_order_was = [_rough_all[0], _rough_all[1]]
++	for from in field.chose:
++		print("TILE ORDER   from %s: 6400 %d, 3200 %d, 1600 %d, 800 %d" % ([from] + (field.chose[from] as Array).slice(1)))
++	print("TILE ORDER   begun from the bodies' list while the queue had any: %d, of them passing by one that shows over twice as much: %d (they show %.3f in all, the queue's best beside them %.3f)" % [field.passed_by[1], field.passed_by[0], field.show_sum[0], field.show_sum[1]])
+ 	var worst: Array = [0.0, "nobody", -1, 0.0, "nobody", -1, 0]
+ 	for i in _off_all:
+ 		var e: Array = _off_all[i]
