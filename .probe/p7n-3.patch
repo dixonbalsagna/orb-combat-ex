@@ -1,0 +1,79 @@
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+index ef58b4a..096f420 100644
+--- a/qa/still-ground.gd
++++ b/qa/still-ground.gd
+@@ -369,6 +369,8 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 	var told: Array = []                 # frames with a place over the limit: [frame, the match's tick, places, of them by the hold alone, the worst, frames since the match last dug, is the planet turning]
+ 	var turn_frames: int = 0
+ 	var last_dug: int = -1000000
++	var info: Dictionary = {}   # the late print: place -> first followed, its excuse, the sim's own height at it
++	var ex_len: int = int(opts.get("sg-excuse", str(EXCUSE)))
+ 	RenderTileField.tell_made = name == "match"
+ 	fd.made_log.clear()
+ 	for k in range(n + 1):   # frame 0 only sets where each point was
+@@ -379,6 +381,7 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 		await _frame(true)
+ 		var turns_now: bool = S.swing != null and S.swing.active
+ 		turn_frames += 1 if turns_now and k > 0 else 0
++		var rows: Array = []
+ 		var here: Array = [0, 0, 0.0]        # places over the limit in this frame, of them by the hold alone, the worst
+ 		speed = maxf(speed, absf(SimWrap.sdx(x0, S.fighters[0].x)) * 60.0)
+ 		_index()
+@@ -450,14 +453,24 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 				res.seen += 1
+ 				if turning and not seen_h.has(key):
+ 					seen_h[key] = h
++				info[key] = {"first": k, "ex_b": -1, "ex_e": -1, "sim": _land(d), "moved": -1}
+ 				next[key] = [d, h, hn, R, got[0], data, 0.0, -1, _dug(d) if int(S.storeN) > 0 else 0.0, stand, dkey, 0.0, 0.0, 0.0, _why(d)]
+ 				continue
+ 			var p: Array = points[key]
+ 			var why: PackedFloat64Array = _why(d)
++			var I: Dictionary = info[key]
++			var sim0: float = I.sim
++			if dug_changed:
++				I.sim = _land(d)
++				if absf(float(I.sim) - sim0) > 0.5:
++					I.moved = k
+ 			if dug_changed:
+ 				var now: float = _dug(d) if int(S.storeN) > 0 else 0.0
+ 				if absf(now - float(p[P_DUG])) > 0.5:
+-					p[P_EXCUSE] = k + EXCUSE
++					if k > int(I.ex_e):
++						I.ex_b = k
++					I.ex_e = k + ex_len
++					p[P_EXCUSE] = I.ex_e
+ 					p[P_DUG] = now
+ 			if k <= int(p[P_EXCUSE]):
+ 				excused += 1
+@@ -496,6 +509,7 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 					here[0] += 1
+ 					here[1] += 1 if named.size() == 1 and named[0] == "press" else 0
+ 					here[2] = maxf(here[2], step)
++					rows.append([step, "+".join(named), h0, h, sim0, float(I.sim), int(I.moved), int(I.first), int(I.ex_b), int(I.ex_e), int(p[P_TILE]), int(p[P_DKEY]), int(got[0]), dkey])
+ 					if turning:
+ 						moves.append([key, d, step, k, h > h0])
+ 					var behind: int = -1
+@@ -516,6 +530,11 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 			p[P_DKEY] = dkey
+ 			p[P_WHY] = why
+ 			next[key] = p
++		if here[0] > 50 or (last_dug == k and here[0] >= 20):   # the late print: 5 worst places of a big frame, 3 of a smaller one that dug
++			rows.sort_custom(func(a, b): return a[0] > b[0])
++			for r in rows.slice(0, 5 if here[0] > 50 else 3):
++				_out("SG LATE excuse %d sg-real %s opens %s | frame %d (tick %d), %d places, %.1f px %s | first followed %d | excused %s | sim height before %.1f now %.1f, drawn %.1f to %.1f | sim last moved %s | before: tile %s, data %s | now: tile %s, data %s" % [
++					ex_len, str(opts.get("sg-real", "-")), str(opts.get("sg-opens", "-")), k, S.tick, here[0], r[0], r[1], r[7], "never" if r[8] < 0 else "%d to %d" % [r[8], r[9]], r[4], r[5], r[2], r[3], "never since followed" if r[6] < 0 else "frame %d, %d back" % [r[6], k - r[6]], _tile_words(r[10]), _tile_words(r[11]), _tile_words(r[12]), _tile_words(r[13])])
+ 		for key in points:   # it left the picture: its totals are done
+ 			if not next.has(key):
+ 				_total(res, points[key])
+@@ -918,6 +937,11 @@ const MOUNTAIN: float = 500.0   # land this high over the sea, in the picture be
+ 
+ 
+ ## The match's ground at a unit direction, digs counted.
++## A tile key (RenderTileField.key_of) in words: face, size (0 the widest), place.
++func _tile_words(t: int) -> String:
++	return "f%d L%d %d,%d" % [t & 7, (t >> 3) & 7, (t >> 6) & 511, t >> 15]
++
++
+ func _land(d: Vector3) -> float:
+ 	var h: float = WorldStore._fieldH(S, d.x, d.y, d.z)
+ 	if int(S.storeN) > 0:

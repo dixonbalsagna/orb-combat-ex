@@ -1,0 +1,169 @@
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+index 096f420..233534b 100644
+--- a/qa/still-ground.gd
++++ b/qa/still-ground.gd
+@@ -369,6 +369,11 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 	var told: Array = []                 # frames with a place over the limit: [frame, the match's tick, places, of them by the hold alone, the worst, frames since the match last dug, is the planet turning]
+ 	var turn_frames: int = 0
+ 	var last_dug: int = -1000000
++	var owed: Dictionary = {}    # a blow's bowl not yet seen at a place: place -> [blow frame, drawn height before, the sim's new height]
++	var blows: Dictionary = {}   # blow frame -> {tick, waits, never, worst}
++	var recent: Array = []       # [blow frame, first new record, end] of the last BOWL_WINDOW frames
++	var recs_seen: int = int(S.storeN)
++	var lone: Array = [{}, 0, 0.0]   # late land not dug since it was first followed: frames, places, worst px
+ 	var info: Dictionary = {}   # the late print: place -> first followed, its excuse, the sim's own height at it
+ 	var ex_len: int = int(opts.get("sg-excuse", str(EXCUSE)))
+ 	RenderTileField.tell_made = name == "match"
+@@ -421,6 +426,11 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 		var R: float = float(tg._reff)
+ 		var dug_changed: bool = int(S.storeHash) != _store
+ 		_store = int(S.storeHash)
++		while not recent.is_empty() and k - int(recent[0][0]) >= BOWL_WINDOW:
++			recent.pop_front()
++		if int(S.storeN) > recs_seen and k > 0:
++			recent.append([k, recs_seen, int(S.storeN)])
++		recs_seen = int(S.storeN)
+ 		if dug_changed and k > 0:
+ 			last_dug = k
+ 		var cand: Dictionary = _candidates(R)
+@@ -455,6 +465,13 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 					seen_h[key] = h
+ 				info[key] = {"first": k, "ex_b": -1, "ex_e": -1, "sim": _land(d), "moved": -1}
+ 				next[key] = [d, h, hn, R, got[0], data, 0.0, -1, _dug(d) if int(S.storeN) > 0 else 0.0, stand, dkey, 0.0, 0.0, 0.0, _why(d)]
++				var blow_at: int = _blow_over(recent, d)
++				if blow_at >= 0:   # first followed after a blow: its excuse starts at the blow's frame, and its bowl is owed from then
++					next[key][P_EXCUSE] = blow_at + ex_len
++					info[key].moved = blow_at
++					info[key].ex_b = blow_at
++					info[key].ex_e = blow_at + ex_len
++					_owe(owed, blows, key, blow_at, d, hn, float(info[key].sim), R)
+ 				continue
+ 			var p: Array = points[key]
+ 			var why: PackedFloat64Array = _why(d)
+@@ -464,6 +481,7 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 				I.sim = _land(d)
+ 				if absf(float(I.sim) - sim0) > 0.5:
+ 					I.moved = k
++					_owe(owed, blows, key, k, d, float(p[P_HN]), float(I.sim), R)
+ 			if dug_changed:
+ 				var now: float = _dug(d) if int(S.storeN) > 0 else 0.0
+ 				if absf(now - float(p[P_DUG])) > 0.5:
+@@ -472,6 +490,16 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 					I.ex_e = k + ex_len
+ 					p[P_EXCUSE] = I.ex_e
+ 					p[P_DUG] = now
++			if owed.has(key):   # seen: what is drawn (no foreground hold) has come at least half the way to the sim's new ground
++				var ow: Array = owed[key]
++				var bl: Dictionary = blows[ow[0]]
++				if (hn - float(ow[1])) / (float(ow[2]) - float(ow[1])) >= 0.5:
++					bl.waits.append(k - int(ow[0]))
++					bl.frames[k] = true
++					owed.erase(key)
++				elif k - int(ow[0]) >= BOWL_WINDOW:
++					bl.never += 1
++					owed.erase(key)
+ 			if k <= int(p[P_EXCUSE]):
+ 				excused += 1
+ 			else:
+@@ -484,6 +512,10 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 				var ground: float = _px(_world(d, hn, R)).distance_to(_px(_world(d, hn0, R)))
+ 				var late: bool = (dkey == p[P_DKEY] and data != int(p[P_DATA])) or (not _field.is_empty() and not _field.has(dkey)) or (dkey != p[P_DKEY] and (stand or bool(p[P_STAND])))
+ 				var part: Array = [ground if late else 0.0, 0.0 if late else ground, press]
++				if late and ground > LIMIT_FRAME and int(I.moved) < 0:
++					lone[0][k] = true
++					lone[1] += 1
++					lone[2] = maxf(lone[2], ground)
+ 				if step >= SMALL:
+ 					p[P_SUM] = float(p[P_SUM]) + step
+ 				res.worst = maxf(res.worst, step)
+@@ -535,6 +567,9 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 			for r in rows.slice(0, 5 if here[0] > 50 else 3):
+ 				_out("SG LATE excuse %d sg-real %s opens %s | frame %d (tick %d), %d places, %.1f px %s | first followed %d | excused %s | sim height before %.1f now %.1f, drawn %.1f to %.1f | sim last moved %s | before: tile %s, data %s | now: tile %s, data %s" % [
+ 					ex_len, str(opts.get("sg-real", "-")), str(opts.get("sg-opens", "-")), k, S.tick, here[0], r[0], r[1], r[7], "never" if r[8] < 0 else "%d to %d" % [r[8], r[9]], r[4], r[5], r[2], r[3], "never since followed" if r[6] < 0 else "frame %d, %d back" % [r[6], k - r[6]], _tile_words(r[10]), _tile_words(r[11]), _tile_words(r[12]), _tile_words(r[13])])
++		for key in points:
++			if not next.has(key):
++				owed.erase(key)
+ 		for key in points:   # it left the picture: its totals are done
+ 			if not next.has(key):
+ 				_total(res, points[key])
+@@ -594,6 +629,7 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 		for q in range(4):
+ 			_out("SG MOVES   %s: %d places in %d frames of %d" % [["the picture stood", "the lens came closer", "the body moved on", "both at once"][q], by_view[q], frames_by[q], n])
+ 	var alone: int = 0
++	_bowl_say(name, blows, owed.size(), lone)
+ 	var in_turn: Array = [0, 0, 0.0]
+ 	var by_dig: Array = [0, 0]
+ 	for e in told:
+@@ -942,6 +978,72 @@ func _tile_words(t: int) -> String:
+ 	return "f%d L%d %d,%d" % [t & 7, (t >> 3) & 7, (t >> 6) & 511, t >> 15]
+ 
+ 
++const BOWL_WINDOW: int = 60   # frames a bowl is waited for
++const BOWL_BAR: int = 6       # a blow's own bowl is seen at most this many frames after it, in one step
++const BOWL_FAULT: int = 17
++
++
++## A place whose sim ground a blow moved by more than 2 px of what is drawn there is owed its bowl from that frame.
++func _owe(owed: Dictionary, blows: Dictionary, key, at: int, d: Vector3, drawn: float, sim: float, R: float) -> void:
++	if _px(_world(d, drawn, R)).distance_to(_px(_world(d, sim, R))) <= 2.0:
++		return
++	if owed.has(key):
++		owed[key][2] = sim
++		return
++	owed[key] = [at, drawn, sim]
++	if not blows.has(at):
++		blows[at] = {"tick": S.tick, "waits": [], "never": 0, "frames": {}}
++
++
++## The frame of the latest recent blow one of whose new height records reaches the place, or -1.
++func _blow_over(recent: Array, d: Vector3) -> int:
++	var R: float = WorldStore._R()
++	var q: Vector3 = d * R
++	for n in range(recent.size() - 1, -1, -1):
++		for k in range(int(recent[n][1]), mini(int(recent[n][2]), int(S.storeN))):
++			var o: int = k * WorldStore.STRIDE
++			var kind: int = int(S.store[o])
++			var c: Vector3 = Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]) * R
++			var reach: float = S.store[o + 4] * WorldStore.REACH_R
++			var near: Vector3 = c
++			if kind == WorldStore.KIND_SCORCH:
++				reach = S.store[o + 4]
++			elif kind == WorldStore.KIND_CRACK or kind == WorldStore.KIND_TRENCH or kind == WorldStore.KIND_SCAR:
++				reach = S.store[o + 8] * 2.0
++				near = Geometry3D.get_closest_point_to_segment(q, c, Vector3(S.store[o + 4], S.store[o + 5], S.store[o + 6]) * R)
++			if q.distance_to(near) <= reach:
++				return int(recent[n][0])
++	return -1
++
++
++## "Frames from the blow to its bowl seen", a row a blow, judged on the last place seen; and the late land nobody dug.
++func _bowl_say(name: String, blows: Dictionary, still_owed: int, lone: Array) -> void:
++	var ats: Array = blows.keys()
++	ats.sort()
++	var late: int = 0
++	var fault: int = 0
++	var worst: int = 0
++	var small: int = 0
++	for at in ats:
++		var B: Dictionary = blows[at]
++		var w: Array = B.waits
++		w.sort()
++		var last: int = BOWL_WINDOW if B.never > 0 else (int(w[-1]) if not w.is_empty() else -1)
++		if last < 0:
++			continue
++		worst = maxi(worst, last)
++		fault += 1 if last > BOWL_FAULT else 0
++		late += 1 if last > BOWL_BAR and last <= BOWL_FAULT else 0
++		if w.size() + int(B.never) < 5:
++			small += 1
++			continue
++		_out("SG BOWL %s blow at frame %d (tick %d): %d places, seen after %s, in %d steps, %d not seen in %d frames: %s" % [name, at, B.tick, w.size() + int(B.never),
++			"none" if w.is_empty() else "%d first, %d half, %d nine in ten, %d last" % [w[0], w[w.size() / 2], w[(w.size() - 1) * 9 / 10], w[-1]], B.frames.size(), B.never, BOWL_WINDOW,
++			"FAULT" if last > BOWL_FAULT else ("late" if last > BOWL_BAR else ("ok" if B.frames.size() <= 1 else "ok in time, not in one step"))])
++	_out("SG BOWL %s frames from the blow to its bowl seen, bar %d: %d blows, worst %d, %d late (%d to %d), %d faults (over %d), %d of them under 5 places and not listed, %d places still waiting at the end" % [name, BOWL_BAR, ats.size(), worst, late, BOWL_BAR + 1, BOWL_FAULT, fault, BOWL_FAULT, small, still_owed])
++	_out("SG BOWL %s late untouched land (apart, no excuse): %d places in %d frames, worst %.2f px" % [name, lone[1], lone[0].size(), lone[2]])
++
++
+ func _land(d: Vector3) -> float:
+ 	var h: float = WorldStore._fieldH(S, d.x, d.y, d.z)
+ 	if int(S.storeN) > 0:
