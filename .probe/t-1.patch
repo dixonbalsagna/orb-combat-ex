@@ -1,0 +1,110 @@
+World, 28 December (EP): the turn count in the duel and in a Pile-On for one and for two, the seats AI this time. After turn-count.patch. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/turn_count.gd b/sim/world/tools/turn_count.gd
+index b6c51b7..e281e73 100644
+--- a/sim/world/tools/turn_count.gd
++++ b/sim/world/tools/turn_count.gd
+@@ -1,5 +1,5 @@
+ extends SceneTree
+-## A count: the turns the chooser takes in matches begun at a named start, and the land the line sweeps over in each. No verdict but that turns were seen. Run node tools/orb-state.mjs . first.
++## A count, in the duel and in a Pile-On for one seat and for two, every seat an AI: the turns the chooser takes in matches begun at a named start, and the land the line sweeps over in each. No verdict but that turns were seen. Run node tools/orb-state.mjs . first.
+ ##   godot --headless --path . --script res://sim/world/tools/turn_count.gd -- [--planet=7 --size=big --start=beds,1 --matches=12 --seconds=40]
+ 
+ func _arg(name: String, fallback: String) -> String:
+@@ -33,41 +33,59 @@ func _init() -> void:
+ 	var turns := 0
+ 	var like := 0
+ 	var firstLike := 0
+-	for m in range(int(_arg("matches", "12"))):
+-		var S: SimState = SimCore.createSim()
+-		SimCore.newMatch(S, m + 1, {"p1": false, "p2": false}, su.duplicate(true))
+-		var was := false
+-		var from := 0.0
+-		var x := 0.0
+-		var before := 0.0
+-		var top := 0.0
+-		var total := 0.0
+-		var k := 0
+-		var said := ""
+-		for t in range(int(_arg("seconds", "40")) * 60):
+-			SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+-			for e in S.out.feed:
+-				if str(e).contains("SWING "):
+-					said = str(e)
+-			S.out.feed.clear()
+-			S.out.fx.clear()
+-			var now: bool = S.swing != null and S.swing.active
+-			if now and not was:
+-				x = float(S.fighters[0].x)
+-				from = 0.0
+-				before = _high(S, x)
+-				top = before
+-				total = float(S.swing.left)
+-			if now:
+-				top = maxf(top, _high(S, x))
+-			if was and not now:
+-				k += 1
+-				turns += 1
+-				var is45: bool = absf(total - 45.0) <= 10.0
+-				like += 1 if is45 else 0
+-				firstLike += 1 if is45 and k == 1 else 0
+-				print("TURN match %d number %d at %.1f s: asked %.0f deg%s, land on the line %.0f before, %.0f at its highest in the sweep, %.0f after | %s" % [m + 1, k, t / 60.0, total, " (LIKE QA'S)" if is45 else "", before, top, _high(S, x), said.left(700)])
+-			was = now
++	var dead := 0
++	for mode in ["duel", "pile-on for one", "pile-on for two"]:
++		var setup: Dictionary = su.duplicate(true)
++		setup["horde"] = mode != "duel"
++		if mode == "pile-on for one":
++			setup["slots"] = FighterData.order().slice(0, 1)
++		var inMode := 0
++		var lost := 0.0
++		for m in range(int(_arg("matches", "12"))):
++			var S: SimState = SimCore.createSim()
++			SimCore.newMatch(S, m + 1, {"p1": true, "p2": true}, setup.duplicate(true))
++			if m == 0:
++				print("MODE %s: horde %s, turns switch on %s, motion %s, a field line %s, start %s, seats %s" % [mode, str(S.hordeOn), str(DirSwing.on(S)), str(S.swing.motion) if S.swing != null else "no swing", str(S.frame != null), _arg("start", "beds,1"), str(setup.get("slots", "two"))])
++			var hp: float = S.fighters[0].hp + S.fighters[1].hp
++			var low: float = hp
++			var was := false
++			var from := 0.0
++			var x := 0.0
++			var before := 0.0
++			var top := 0.0
++			var total := 0.0
++			var k := 0
++			var said := ""
++			for t in range(int(_arg("seconds", "40")) * 60):
++				SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++				low = minf(low, S.fighters[0].hp + S.fighters[1].hp)
++				for e in S.out.feed:
++					if str(e).contains("SWING "):
++						said = str(e)
++				S.out.feed.clear()
++				S.out.fx.clear()
++				var now: bool = S.swing != null and S.swing.active
++				if now and not was:
++					x = float(S.fighters[0].x)
++					from = 0.0
++					before = _high(S, x)
++					top = before
++					total = float(S.swing.left)
++				if now:
++					top = maxf(top, _high(S, x))
++				if was and not now:
++					k += 1
++					turns += 1
++					inMode += 1
++					var is45: bool = absf(total - 45.0) <= 10.0
++					like += 1 if is45 else 0
++					firstLike += 1 if is45 and k == 1 else 0
++					print("TURN " + mode + " match %d number %d at %.1f s: asked %.0f deg%s, land on the line %.0f before, %.0f at its highest in the sweep, %.0f after | %s" % [m + 1, k, t / 60.0, total, " (LIKE QA'S)" if is45 else "", before, top, _high(S, x), said.left(700)])
++				was = now
++			lost += hp - low
++		print("MODE %s: %d turns, %.0f health lost by the first two in all" % [mode, inMode, lost])
++		dead += 1 if lost <= 0.0 else 0
+ 	print("TURNS %d in all; %d of 35 to 55 degrees the way of QA's, %d of them a match's first" % [turns, like, firstLike])
+-	print("TURN COUNT: %s" % ("done" if turns > 0 else "1 check(s) failed: no turn seen, so nothing was counted"))
+-	quit(0 if turns > 0 else 1)
++	var good: bool = turns > 0 and dead == 0
++	print("TURN COUNT: %s" % ("done" if good else "1 check(s) failed: %d turns seen, %d modes where nobody was hurt (nothing was fought)" % [turns, dead]))
++	quit(0 if good else 1)

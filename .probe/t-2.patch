@@ -1,0 +1,86 @@
+World, 28 December (EP): the Pile-On modes as the game starts them (no slots given, scripted pads as QA), horde off is a red row, sizes in bands. After turn-count-2. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/turn_count.gd b/sim/world/tools/turn_count.gd
+index e281e73..a593d72 100644
+--- a/sim/world/tools/turn_count.gd
++++ b/sim/world/tools/turn_count.gd
+@@ -31,19 +31,25 @@ func _init() -> void:
+ 		return
+ 	su["arena"] = list[n].arena if list[n].has("arena") else WorldRingPick.arenaOf(WorldRingPick.throughSpec(list[n].t, J._cols, list[n].phi))
+ 	var turns := 0
+-	var like := 0
+-	var firstLike := 0
++	var bands: Array = [0, 0, 0]   # under 35 degrees, 35 to 60, over 60 (either way)
++	var firsts: Array = [0, 0, 0]
++	var off := 0
+ 	var dead := 0
+ 	for mode in ["duel", "pile-on for one", "pile-on for two"]:
+ 		var setup: Dictionary = su.duplicate(true)
+ 		setup["horde"] = mode != "duel"
+-		if mode == "pile-on for one":
+-			setup["slots"] = FighterData.order().slice(0, 1)
++		if mode != "duel":   # as qa/nightly/pileon_big.gd: the game sets the slots itself; a computer seat is parked out of a Pile-On
++			setup.merge({"intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "waves": 3, "aiLevel": "medium"})
++		var pads: int = 0 if mode == "duel" else (1 if mode == "pile-on for one" else 2)
+ 		var inMode := 0
+ 		var lost := 0.0
+ 		for m in range(int(_arg("matches", "12"))):
+ 			var S: SimState = SimCore.createSim()
+-			SimCore.newMatch(S, m + 1, {"p1": true, "p2": true}, setup.duplicate(true))
++			SimCore.newMatch(S, m + 1, {"p1": pads < 1, "p2": pads != 2}, setup.duplicate(true))
++			if mode != "duel" and not S.hordeOn:
++				print("  FAIL %s match %d: horde false, this is no Pile-On" % [mode, m + 1])
++				off += 1
++				break
+ 			if m == 0:
+ 				print("MODE %s: horde %s, turns switch on %s, motion %s, a field line %s, start %s, seats %s" % [mode, str(S.hordeOn), str(DirSwing.on(S)), str(S.swing.motion) if S.swing != null else "no swing", str(S.frame != null), _arg("start", "beds,1"), str(setup.get("slots", "two"))])
+ 			var hp: float = S.fighters[0].hp + S.fighters[1].hp
+@@ -57,7 +63,24 @@ func _init() -> void:
+ 			var k := 0
+ 			var said := ""
+ 			for t in range(int(_arg("seconds", "40")) * 60):
+-				SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++				var ins: Array = [SimIntent.new(), SimIntent.new()]
++				for p in range(pads):   # QA's scripted pad: toward the nearest of the horde, light on a beat
++					var P = S.fighters[p]
++					var best = null
++					var close: float = 1.0e18
++					for j in range(2, S.fighters.size()):
++						var o = S.fighters[j]
++						if o.out or o.hd == null or o.hd.kind == 0:
++							continue
++						var d: float = absf(SimWrap.sdx(P.x, o.x)) + absf(o.y - P.y)
++						if d < close:
++							close = d
++							best = o
++					if best != null:
++						ins[p].mx = signf(SimWrap.sdx(P.x, best.x))
++						ins[p].my = signf(best.y - P.y) if absf(best.y - P.y) > 30.0 else 0.0
++					ins[p].light = S.horde.rest <= 0 and t % 7 == p
++				SimCore.step(S, [ins[0], ins[1], null, null, null] if pads > 0 else ins)
+ 				low = minf(low, S.fighters[0].hp + S.fighters[1].hp)
+ 				for e in S.out.feed:
+ 					if str(e).contains("SWING "):
+@@ -77,15 +100,15 @@ func _init() -> void:
+ 					k += 1
+ 					turns += 1
+ 					inMode += 1
+-					var is45: bool = absf(total - 45.0) <= 10.0
+-					like += 1 if is45 else 0
+-					firstLike += 1 if is45 and k == 1 else 0
+-					print("TURN " + mode + " match %d number %d at %.1f s: asked %.0f deg%s, land on the line %.0f before, %.0f at its highest in the sweep, %.0f after | %s" % [m + 1, k, t / 60.0, total, " (LIKE QA'S)" if is45 else "", before, top, _high(S, x), said.left(700)])
++					var band: int = 0 if absf(total) < 35.0 else (1 if absf(total) <= 60.0 else 2)
++					bands[band] += 1
++					firsts[band] += 1 if k == 1 else 0
++					print("TURN " + mode + " match %d number %d at %.1f s: asked %.0f deg%s, land on the line %.0f before, %.0f at its highest in the sweep, %.0f after | %s" % [m + 1, k, t / 60.0, total, [" (under 35)", " (35 to 60)", " (over 60)"][band], before, top, _high(S, x), said.left(700)])
+ 				was = now
+ 			lost += hp - low
+ 		print("MODE %s: %d turns, %.0f health lost by the first two in all" % [mode, inMode, lost])
+ 		dead += 1 if lost <= 0.0 else 0
+-	print("TURNS %d in all; %d of 35 to 55 degrees the way of QA's, %d of them a match's first" % [turns, like, firstLike])
+-	var good: bool = turns > 0 and dead == 0
+-	print("TURN COUNT: %s" % ("done" if good else "1 check(s) failed: %d turns seen, %d modes where nobody was hurt (nothing was fought)" % [turns, dead]))
++	print("TURNS %d in all: under 35 degrees %d, 35 to 60 %d, over 60 %d; a match's first: %d, %d, %d" % [turns, bands[0], bands[1], bands[2], firsts[0], firsts[1], firsts[2]])
++	var good: bool = turns > 0 and dead == 0 and off == 0
++	print("TURN COUNT: %s" % ("done" if good else "1 check(s) failed: %d turns seen, %d modes where nobody was hurt, %d Pile-On modes with the horde off" % [turns, dead, off]))
+ 	quit(0 if good else 1)
