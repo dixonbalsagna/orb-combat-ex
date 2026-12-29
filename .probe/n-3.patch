@@ -1,0 +1,324 @@
+diff --git a/sim/world/tools/beam_house_check.gd b/sim/world/tools/beam_house_check.gd
+new file mode 100644
+index 000000000..7020a50f4
+--- /dev/null
++++ b/sim/world/tools/beam_house_check.gd
+@@ -0,0 +1,305 @@
++extends "res://sim/world/tools/check_base.gd"
++# The one shot of the 27 December report, staged (small houses break with their ground; no floors below the floor line): a fighter beside a group of small village houses
++# holds the right stick to its top stage, aimed down at the middle of the group, and lets go. The beam is the game's own (the stick's hold through SimCore.step, the trial
++# beam and its stream as Orb's build plays them); nothing here calls a dig. The group is found, not written down: the first planet and touch whose match line holds a town
++# with at least GROUP_MIN small houses within GROUP_R of one of them. Every dig lies on the fight line (depth 0), and the houses stand behind it: only the hole's width
++# reaches them. Run at two tiers, on today's planets and on the new ones (rows crater_cut_only and planet_change, with heap records).
++# Each shot is played twice. Switch off (stages.json undermine): which houses the hole reaches, and the tick each one's ground dropped; some must be left standing over it,
++# or the rows prove nothing. Switch on: each of those is down by that tick, and no small house is left standing over more than a body height of hole, read two ways (the
++# rule's own drop, and the ground at its middle and sides against what it was before the shot).
++#   godot --headless --path . --script res://sim/world/tools/beam_house_check.gd -- [--planet=7] [--touch=3] [--tier=4]
++const DROP: float = 75.0        # one body height
++const GROUP_R: float = 600.0    # a group: small houses of one town within this of one of them, along the line
++const GROUP_MIN: int = 4
++const WATCH_R: float = 6000.0   # the houses watched: within this of the group's middle
++const HIGH: float = 900.0       # the shooter's hand above the ground at the middle
++const SECTOR: int = 27          # the stick's aim: down and toward +x, 56 degrees below level (0 is right, counter-clockwise, 11.25 degrees each)
++const MUST_TIER: int = 4        # at this tier the shot must reach a house; at tier 1 reaching none is told, not failed
++const PTS: Array = [[0.0, 0.0], [-1.0, 0.0], [1.0, 0.0], [0.0, -1.0], [0.0, 1.0]]
++var fails: int = 0
++var planets: Array = [7, 4, 5, 9]
++var touches: Array = [3, 1, 2]
++var tiers: Array = [1, 4]
++
++
++func ok(cond: bool, what: String) -> void:
++	if cond:
++		print("  ok   ", what)
++	else:
++		fails += 1
++		print("  FAIL ", what)
++
++
++func _setup(planet: int, touch: int) -> Dictionary:
++	var setup: Dictionary = {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": "big", "beamSeg": true}
++	var spot: Dictionary = WorldStarts.baked(setup)   # where the game starts such a match, when the data says starts are on
++	if spot.has("arena"):
++		setup["arena"] = spot["arena"]
++	return setup
++
++
++func _match(planet: int, touch: int) -> SimState:
++	WorldClimate.useGen(3)
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, _setup(planet, touch))
++	for f in S.fighters:
++		f.ai = null
++		f.act.v2 = true
++		f.hp = 100000.0
++	for i in range(10):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	S.out.fx.clear()
++	return S
++
++
++func _small(b) -> bool:
++	return b.kind == "house" and b.landmark == 0 and WorldBrunt.isHouse(b)
++
++
++## The largest group of standing small houses of one town on this match's line: [its members' indices, its middle x], or [] when none has GROUP_MIN.
++func _group(S: SimState, planet: int) -> Array:
++	var P: WorldPlanet.Planet = WorldPlanet.make(planet)
++	var town: Array = []
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		var pl: int = int(b.place)
++		if b.alive and _small(b) and pl >= 0 and pl < P.kind.size() and int(P.kind[pl]) == WorldPlanet.KIND_TOWN:
++			town.append(i)
++	var best: Array = []
++	var bestX: float = 0.0
++	for i in town:
++		var c = S.buildings[i]
++		var members: Array = []
++		var sum: float = 0.0
++		for j in town:
++			var m = S.buildings[j]
++			var d: float = SimWrap.sdx(c.x, m.x)
++			if int(m.place) == int(c.place) and absf(d) <= GROUP_R:
++				members.append(j)
++				sum += d
++		if members.size() > best.size():
++			best = members
++			bestX = SimWrap.wrap(float(c.x) + sum / float(members.size()))
++	if best.size() < GROUP_MIN:
++		return []
++	return [best, bestX]
++
++
++## The first planet and touch that has a group: [planet, touch, members, middle x], or [] when none does.
++func _find() -> Array:
++	for p in planets:
++		for t in touches:
++			var S: SimState = _match(int(p), int(t))
++			var g: Array = _group(S, int(p))
++			SimCore.dispose(S)
++			if not g.is_empty():
++				return [int(p), int(t), g[0], g[1]]
++	return []
++
++
++## The ground at house b's middle and four sides, as the game reads it at each depth.
++func _ground5(S: SimState, b) -> Array:
++	var out: Array = []
++	for at in PTS:
++		var px: float = SimWrap.wrap(float(b.x) + float(at[0]) * 0.5 * float(b.w))
++		var pz: float = float(b.z) + float(at[1]) * 0.5 * float(b.d)
++		out.append(WorldTerrain.groundY(S, px, pz))
++	return out
++
++
++func _sunk(before: Array, after: Array) -> float:
++	var most: float = 0.0
++	for k in range(before.size()):
++		most = maxf(most, float(before[k]) - float(after[k]))
++	return most
++
++
++func _stick(t: int, hold: int) -> SimIntent:
++	var i := SimIntent.new()
++	i.rsStart = t == 0
++	i.rsHeld = t < hold
++	i.rsRelease = t == hold
++	if t <= hold:
++		i.rsMask = DirStick.RB
++		i.stanceMask = DirStick.RB
++		i.rsDir = SimStrikeRead.RIGHT
++		i.rsAim = SECTOR
++	return i
++
++
++## One shot at the group. Returns what was seen; "bad" names why nothing could be measured.
++func _shot(found: Array, tier: int, on: bool) -> Dictionary:
++	WorldStructures.setUndermine(on)
++	var S: SimState = _match(int(found[0]), int(found[1]))
++	var cx: float = float(found[3])
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	A.tier = float(tier)
++	A.power = float(A.ld.thresholds[tier - 2]) if tier >= 2 else 0.0   # as a match that stands at this tier (sim/core/boons.gd)
++	A.ki = 100.0
++	var gc: float = WorldTerrain.groundY(S, cx)
++	var a: float = float(SECTOR) * 11.25 * PI / 180.0
++	A.x = SimWrap.wrap(cx - HIGH * cos(a) / -sin(a))
++	A.y = gc + HIGH - 38.0
++	A.z = 0.0
++	A.vx = 0.0
++	A.vy = 0.0
++	A.face = 1.0
++	D.x = SimWrap.wrap(cx + 3500.0)   # beyond the village and high: far off the aim, so the beam goes where the stick points
++	D.y = gc + 2400.0
++	D.z = 0.0
++	D.vx = 0.0
++	D.vy = 0.0
++	var watch: Array = []
++	var before: Dictionary = {}
++	var xs: Dictionary = {}
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		if b.alive and _small(b) and absf(SimWrap.sdx(cx, b.x)) < WATCH_R and WorldStructures.holeDrop(S, i, b) <= DROP:
++			watch.append(i)
++			before[i] = _ground5(S, b)
++			xs[i] = float(b.x)
++	var top: int = DirBeamMove.stageCount(A)
++	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[top - 1]) + 2
++	var holeAt: Dictionary = {}    # house -> the tick its ground was first more than DROP down (read on standing and fallen alike)
++	var upThen: Dictionary = {}    # house -> was it standing at the end of that tick
++	var fellAt: Dictionary = {}
++	var stage: int = 0
++	var dug: int = 0
++	var fired: int = -1
++	var quiet: int = 0
++	var t: int = 0
++	while t < hold + 500 and quiet < 30:
++		SimCore.step(S, [_stick(t, hold), SimIntent.new()])
++		for e in S.out.fx:
++			if e.type == "cue" and e.kind == "beam_stage":
++				stage = int(e.text)
++			if e.type == "cue" and e.kind == "beam_fire" and fired < 0:
++				fired = t
++			if e.type == "crater" and absf(SimWrap.sdx(cx, e.x)) < 3000.0:
++				dug += 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if fired >= 0:
++			for i in watch:
++				var b = S.buildings[i]
++				if not fellAt.has(i) and not b.alive:
++					fellAt[i] = t
++				if not holeAt.has(i) and WorldStructures.holeDrop(S, i, b) > DROP:
++					holeAt[i] = t
++					upThen[i] = b.alive
++			if S.beams.is_empty():
++				quiet += 1
++		t += 1
++	var left: int = 0         # standing with more than a body height of hole, by the rule's own drop
++	var leftGround: int = 0   # ... and by the ground at its middle and sides
++	var seenGround: int = 0   # watched houses whose ground dropped by that second reading, standing or not: 0 everywhere would read nothing
++	var moved: int = 0
++	var worst: float = 0.0
++	for i in watch:
++		var b = S.buildings[i]
++		if absf(SimWrap.sdx(float(xs[i]), b.x)) > 1.0:
++			moved += 1
++		var sunk: float = _sunk(before[i], _ground5(S, b))
++		if sunk > DROP:
++			seenGround += 1
++		if b.alive:
++			if WorldStructures.holeDrop(S, i, b) > DROP:
++				left += 1
++			if sunk > DROP:
++				leftGround += 1
++				worst = maxf(worst, sunk)
++	var lines: Array = []
++	for i in holeAt:
++		var b = S.buildings[i]
++		lines.append("      house %d: %.0f from the middle along the line, %.0f deep, hole at tick %d, %s" % [i, SimWrap.sdx(cx, b.x), float(b.z), int(holeAt[i]) - fired,
++				("down at tick %d" % (int(fellAt[i]) - fired)) if fellAt.has(i) else "STANDING"])
++	var out: Dictionary = {"bad": "", "top": top, "stage": stage, "fired": fired, "dug": dug, "holeAt": holeAt, "upThen": upThen, "fellAt": fellAt, "left": left,
++			"leftGround": leftGround, "seenGround": seenGround, "moved": moved, "worst": worst, "lines": lines, "watched": watch.size(), "tierAfter": int(A.tier)}
++	if fired < 0:
++		out["bad"] = "the stick fired no beam"
++	elif stage != top:
++		out["bad"] = "it fired at stage %d of %d, not fully charged" % [stage, top]
++	SimCore.dispose(S)
++	return out
++
++
++func _world(name: String) -> void:
++	var found: Array = _find()
++	if found.is_empty():
++		ok(false, "%s: no town on any planet's line has %d small houses within %.0f of each other: nothing tested" % [name, GROUP_MIN, GROUP_R])
++		return
++	print("  %s: planet %d touch %d, a group of %d small houses" % [name, int(found[0]), int(found[1]), (found[2] as Array).size()])
++	for tier in tiers:
++		var tag: String = "%s, tier %d" % [name, int(tier)]
++		var off: Dictionary = _shot(found, int(tier), false)
++		if str(off["bad"]) != "":
++			ok(false, "%s: %s" % [tag, str(off["bad"])])
++			continue
++		var reached: Dictionary = off["holeAt"]
++		var inGroup: int = 0
++		for i in found[2]:
++			if reached.has(i):
++				inGroup += 1
++		print("    %s: fired fully charged (stage %d), %d craters; of %d small houses watched the hole reaches %d (%d of the group's %d)" % [tag, int(off["stage"]), int(off["dug"]),
++				int(off["watched"]), reached.size(), inGroup, (found[2] as Array).size()])
++		if reached.is_empty():
++			if int(tier) >= MUST_TIER:
++				ok(false, "%s: the shot's hole reaches no small house: nothing tested" % tag)
++			else:
++				print("    note %s: the hole reaches no house, no rows at this tier" % tag)
++			continue
++		var run: Dictionary = _shot(found, int(tier), true)
++		if str(run["bad"]) != "":
++			ok(false, "%s: %s" % [tag, str(run["bad"])])
++			continue
++		for line in run["lines"]:
++			print(line)
++		ok(int(off["moved"]) == 0 and int(run["moved"]) == 0, "%s: the line did not turn under the measurement" % tag)
++		ok(int(off["seenGround"]) > 0, "%s: the ground itself reads lower under %d houses (0 would mean the second reading sees nothing)" % [tag, int(off["seenGround"])])
++		var late: int = 0
++		var fell: Dictionary = run["fellAt"]
++		for i in reached:
++			if not fell.has(i) or int(fell[i]) > int(reached[i]):
++				late += 1
++		var own: Dictionary = run["holeAt"]
++		for i in own:
++			if not fell.has(i) or int(fell[i]) > int(own[i]):
++				late += 1
++		ok(late == 0, "%s: every house the hole reaches is down by the tick its ground dropped (%d not)" % [tag, late])
++		ok(int(run["left"]) == 0, "%s: no small house is left standing over more than a body height of hole (%d)" % [tag, int(run["left"])])
++		ok(int(run["leftGround"]) == 0, "%s: none stands with its floor line over ground that has gone (%d, the worst %.0f)" % [tag, int(run["leftGround"]), float(run["worst"])])
++		# the control: the rows above, with the switch off, must not hold
++		var stood: int = 0
++		var up: Dictionary = off["upThen"]
++		for i in reached:
++			if up[i]:
++				stood += 1
++		var msg: String = "%s: switch off, the same shot leaves %d reached houses standing on the dig's tick and %d over the hole at the end" % [tag, stood, int(off["left"])]
++		if int(tier) >= MUST_TIER:
++			ok(stood > 0 and int(off["left"]) > 0, msg + " (none would mean the rows above do not test the switch)")
++		else:
++			print("    note ", msg)
++
++
++func _init() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planet="):
++			planets = [int(a.substr(9))]
++		elif a.begins_with("--touch="):
++			touches = [int(a.substr(8))]
++		elif a.begins_with("--tier="):
++			tiers = [int(a.substr(7))]
++	DirBeamPlay.setFrontForce(1)
++	DirBeamMove.setForce(1)
++	DirBeamAim.setForce(1)
++	DirBeamSpace.setForce(1)
++	WorldPin.oldPlanet()
++	SimCore.dispose(SimCore.createSim())
++	ok(DirBeamSpace.on(), "the beam plays as in Orb's build (the trial's stick beam)")
++	_world("today's planets")
++	WorldPin.newPlanet()
++	WorldCraters.setHeapRecords(true)
++	_world("the new planets")
++	print("beam_house_check: %s" % ("ok" if fails == 0 else "%d check(s) failed" % fails))
++	end_check(1 if fails > 0 else 0)
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 5a853d286..149d76691 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -262,6 +262,7 @@
+     "touch_prof": "profile (timing), no verdict",
+     "try_prof": "profile (timing), no verdict",
+     "turn_ticks": "profile: the cost of each tick of a calm turn's warm-up, no verdict",
+-    "warm_ring_prof": "profile (timing), no verdict"
++    "warm_ring_prof": "profile (timing), no verdict",
++    "beam_house_check": "the staged shot of the small-houses report: parked with undermined-houses, not yet run; it goes to \"run\" once it has passed"
+   }
+ }

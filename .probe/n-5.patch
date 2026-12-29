@@ -1,0 +1,56 @@
+World, 28 December (EP): no cut by depth in the undermining rule; the check prints the two readings of the first house left over gone ground. After undermined-between, on perf/joined-next. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 51bc943..9af2673 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -137,12 +137,6 @@ static func undermined(S: SimState, x: float, reach: float, cause) -> int:
+ 		return 0
+ 	# Only a house the dig itself reaches can have lost ground to it. A dig's records lie at WorldCrater's point for its strip x, so a house whose nearest side is further than `reach` from that point's
+ 	# depth is skipped unread. (The dig's own depth is no bound: small holes add up.)
+-	var zc: float = NAN
+-	if WorldCrater._globeLive(S):
+-		var q: Array = WorldCrater._pointOf(S, x)
+-		if not q.is_empty():
+-			SimField.strip(S, q[0], q[1], q[2])
+-			zc = SimField.sz
+ 	var fell: int = 0
+ 	for bi in near(S, x, reach + UM_HALF):
+ 		var b = S.buildings[bi]
+@@ -150,8 +144,7 @@ static func undermined(S: SimState, x: float, reach: float, cause) -> int:
+ 			continue
+ 		if absf(SimWrap.sdx(x, b.x)) - 0.5 * b.w > reach:
+ 			continue
+-		if not is_nan(zc) and absf(b.z - zc) - 0.5 * b.d > reach:
+-			continue
++		# (No cut by depth: it measured from the fight's line, not from the hole, so a row of houses behind the line was never asked. holeDrop reads the ground at the house's own depth.)
+ 		if holeDrop(S, bi, b) <= _umDrop:
+ 			continue
+ 		damageBuilding(S, b, b.hp, cause, "burst", x, 0.0)
+diff --git a/sim/world/tools/beam_house_check.gd b/sim/world/tools/beam_house_check.gd
+index df1b86f..3d75ad6 100644
+--- a/sim/world/tools/beam_house_check.gd
++++ b/sim/world/tools/beam_house_check.gd
+@@ -215,6 +215,22 @@ func _shot(found: Array, tier: int, on: bool) -> Dictionary:
+ 			var said: float = WorldStructures.holeDrop(S, i, h)
+ 			WorldStructures.undermined(S, h.x, 900.0, null)
+ 			print("    left standing: house %d at x %.0f z %.0f, %.0f units of hole, its ground fell on tick %s; asked again now it %s" % [i, h.x, h.z, said, holeAt.get(i, "never"), "stays" if h.alive else "falls"])
++	for i in watch:   # the first left standing with its floor line over gone ground: the two readings, point by point
++		var w = S.buildings[i]
++		if on and w.alive and _sunk(before[i], _ground5(S, w)) > DROP:
++			var now: Array = _ground5(S, w)
++			var store: bool = S.planetGen >= 3 and S.frame != null and S.bDir.size() == S.buildings.size() * 3 and int(S.storeN) > 0
++			var rows: bool = S.depthOn and not S.deformZ.is_empty()
++			print("    READS house %d x %.0f z %.0f w %.0f d %.0f; planetGen %d, store %s, depth rows %s; the rule says %.0f" % [i, w.x, w.z, w.w, w.d, S.planetGen, store, rows, WorldStructures.holeDrop(S, i, w)])
++			for k in range(PTS.size()):
++				var px: float = SimWrap.wrap(float(w.x) + float(PTS[k][0]) * 0.5 * float(w.w))
++				var pz: float = float(w.z) + float(PTS[k][1]) * 0.5 * float(w.d)
++				var st: float = 0.0
++				if store:
++					SimField.placeAt(S, px, pz)
++					st = WorldStore.heightDelta(S, SimField.ox, SimField.oy, SimField.oz)
++				print("      point %d: ground before %.0f, now %.0f; the rule's parts: store %.0f, columns or rows %.0f" % [k, float(before[i][k]), float(now[k]), st, WorldStructures._digAt(S, px, pz, rows)])
++			break
+ 	var lines: Array = []
+ 	for i in holeAt:
+ 		var b = S.buildings[i]

@@ -1,0 +1,69 @@
+World, 28 December (EP): what the undermining rule reads under house 582 and where it leaves, at every call near it and at the end. NOT TO LAND. After undermined-depth. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 9af2673..984c952 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -130,7 +130,41 @@ static func holeDrop(S: SimState, bi: int, b) -> float:
+ ## A dig has changed the ground within `reach` of strip x: every small house there whose ground is gone breaks now, with no wait and nothing left standing. Its people run first, as
+ ## in any fall. Landmarks, towers and buildings of five floors and more keep their own rules. Returns how many broke. All it changes is the usual state of a fall, so a rollback
+ ## stands the house up again.
++static var umProbe: int = -1   # tests only: print what the rule asks about this building, and where it leaves
++
++
++static func _umSay(S: SimState, x: float, reach: float, cause) -> void:
++	var b = S.buildings[umProbe]
++	if absf(SimWrap.sdx(x, b.x)) > reach + 3000.0:
++		return
++	var why: String = "asks it"
++	if not underminedOn() or holeKept:
++		why = "leaves: switch %s, holeKept %s" % [underminedOn(), holeKept]
++	elif cause != null and cause.hd != null and cause.hd.kind != 0 and WorldBrunt.sendTier(S, cause) <= 2:
++		why = "leaves: a pack body's own blast"
++	elif not near(S, x, reach + UM_HALF).has(umProbe):
++		why = "leaves: near() does not list it"
++	elif not b.alive or b.kind != "house" or b.landmark > 0 or not WorldBrunt.isHouse(b):
++		why = "leaves: alive %s, kind %s, landmark %d" % [b.alive, b.kind, b.landmark]
++	elif absf(SimWrap.sdx(x, b.x)) - 0.5 * b.w > reach:
++		why = "leaves: past the reach along the line"
++	elif holeDrop(S, umProbe, b) <= _umDrop:
++		why = "leaves: hole not over the bar"
++	var at: String = ""
++	for a in UM_AT:
++		var px: float = SimWrap.wrap(b.x + float(a[0]) * 0.5 * b.w)
++		var pz: float = b.z + float(a[1]) * 0.5 * b.d
++		var st: float = 0.0
++		if S.planetGen >= 3 and "store" in S and S.frame != null and int(S.storeN) > 0:
++			SimField.placeAt(S, px, pz)
++			st = WorldStore.heightDelta(S, SimField.ox, SimField.oy, SimField.oz)
++		at += " [ground %.0f, store %.0f, cols %.0f]" % [WorldTerrain.groundY(S, px, pz), st, _digAt(S, px, pz, S.depthOn and not S.deformZ.is_empty())]
++	print("    UM tick %d x %.0f reach %.0f: %s; drop %.0f bar %.0f, hp %.0f, floor %.0f;%s" % [S.tick, x, reach, why, holeDrop(S, umProbe, b), _umDrop, b.hp, baseY(S, b), at])
++
++
+ static func undermined(S: SimState, x: float, reach: float, cause) -> int:
++	if umProbe >= 0 and umProbe < S.buildings.size():
++		_umSay(S, x, reach, cause)
+ 	if not underminedOn() or holeKept or S.buildings.is_empty():
+ 		return 0
+ 	if cause != null and cause.hd != null and cause.hd.kind != 0 and WorldBrunt.sendTier(S, cause) <= 2:   # a pack body's own blast at tiers 1 and 2: the town keeps its houses
+diff --git a/sim/world/tools/beam_house_check.gd b/sim/world/tools/beam_house_check.gd
+index 3d75ad6..ac20929 100644
+--- a/sim/world/tools/beam_house_check.gd
++++ b/sim/world/tools/beam_house_check.gd
+@@ -130,6 +130,7 @@ func _stick(t: int, hold: int) -> SimIntent:
+ ## One shot at the group. Returns what was seen; "bad" names why nothing could be measured.
+ func _shot(found: Array, tier: int, on: bool) -> Dictionary:
+ 	WorldStructures.setUndermine(on)
++	WorldStructures.umProbe = 582 if on else -1
+ 	var S: SimState = _match(int(found[0]), int(found[1]))
+ 	var cx: float = float(found[3])
+ 	var A = S.fighters[0]
+@@ -209,6 +210,8 @@ func _shot(found: Array, tier: int, on: bool) -> Dictionary:
+ 			if sunk > DROP:
+ 				leftGround += 1
+ 				worst = maxf(worst, sunk)
++	WorldStructures.undermined(S, S.buildings[mini(582, S.buildings.size() - 1)].x, 900.0, null)   # the end's reading of 582
++	WorldStructures.umProbe = -1
+ 	for i in watch:   # each house still over a hole: is it a call that never came, or one that was refused? (read last: it changes the match)
+ 		var h = S.buildings[i]
+ 		if on and h.alive and WorldStructures.holeDrop(S, i, h) > DROP:
