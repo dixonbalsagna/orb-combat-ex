@@ -1,0 +1,16 @@
+World, 29 December (EP): TEST ONLY, after start-laps and start-count: start_laps --nobank switches the bank rule off. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/start_laps.gd b/sim/world/tools/start_laps.gd
+index 02810ec..a52a29f 100644
+--- a/sim/world/tools/start_laps.gd
++++ b/sim/world/tools/start_laps.gd
+@@ -33,6 +33,9 @@ func _run() -> void:
+ 		WorldPin.oldPlanet()
+ 	else:
+ 		WorldPin.newPlanet()
++	if "--nobank" in OS.get_cmdline_user_args():   # the lakes' bank rule off, to lap them with and without
++		WorldWaterRec.bankOverride = 0
++		print("LAPS| bank rule OFF for this run")
+ 	WorldStarts.data()["enabled"] = false
+ 	WorldFieldCache.enabledOverride = 0
+ 	var setup: Dictionary = {"planet": planet, "planetGen": 3, "planetSize": size, "horde": false, "intro": "skip", "swing": "off"}
