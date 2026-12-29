@@ -2,6 +2,7 @@ extends SceneTree
 ## finish-room (docs/camera/pending/finish-room): an enemy finished upward is seen rising. For a player on their own screen with whole-body on, the picture
 ## makes room above at the blow and gives it back.
 ##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/finish_room_check.gd -- [--old]
+## --reopen lets a new blow open the room while it is still open: the row "the room opens" must fail.
 ## --old asks the same with the switch off: the two rows "the room opens" and "longer than without the room" must fail. The aimed finisher is on here whatever the data say; it needs the juggle and the
 ## camera of Orb's state. Places are where the shaders draw a body (DrawnPlace).
 const PC = preload("res://render/camera/tests/pile_calm_check.gd")
@@ -13,6 +14,7 @@ const HALF := 30          # ticks: half a second
 const SHORT_MOST := 40.0  # the most launches seen rising for less than that, in a hundred (28 with the room, 66 without; the hard ones go fast)
 const LOW_MOST := 15.0    # near the ground, the most of the time in the bottom third (whole_body_check's line; 6.6 on 2026-12-25: watch it climb) ...
 const ROOM_LOW := 1.0     # ... and how much of it the room itself may add
+const LEFT := 0.001        # the room counts as open while this share of it is left: on the tick it may open again a twenty thousandth still is, and nobody sees that
 const OPENS := 100        # it opens at least this often over the six fights (176 on 2026-12-28; 0 with the switch off)
 const LONGER := 1.02      # the enemies sent up are seen rising this many times as long, all of them together, as in the same flights without the room
 const JOLT := 0.094       # the most the picture's pace may change in a tick, widths (the EP's line for a throw)
@@ -43,8 +45,12 @@ func _rig(S: SimState, on: bool) -> SplitRig:
 	return r
 
 
+var reopen := false
+
+
 func _init() -> void:
 	var on: bool = not OS.get_cmdline_user_args().has("--old")
+	reopen = OS.get_cmdline_user_args().has("--reopen")
 	DirInterrupt.data().target.enabled = true
 	DirFinish.force = 1
 	var n := {"rise": [], "near": 0, "low": 0, "low0": 0, "ticks": 0, "cut": 0, "jolt": 0.0, "opens": 0, "early": 0, "open": 0, "most": 0, "shut": 0, "moved": 0, "off": 0.0, "drawn": 0.0, "seen": 0, "seen0": 0}
@@ -63,7 +69,7 @@ func _init() -> void:
 	ok(n.ticks > 0 and n.cut == 0, "the player's head and feet are in the picture on every one of %d ticks (cut on %d)" % [n.ticks, n.cut])
 	ok(n.jolt <= JOLT, "the picture's pace changes by %.4f widths a tick at most (line %.3f)" % [n.jolt, JOLT])
 	var whole: int = int(ceil((CamParams.FR_HOLD + CamParams.FR_OUT) * 60.0)) + 2
-	ok(n.opens >= OPENS and n.most <= whole and n.early == 0, "the room opens %d times (at least %d), is shut again within %d ticks (at most %d), and never opens again before that (%d)" % [n.opens, OPENS, n.most, whole, n.early])
+	ok(n.opens >= OPENS and n.most <= whole and n.early == 0, "the room opens %d times (at least %d), is shut again within %d ticks (at most %d), and never opens again while a thousandth of it is left (%d)" % [n.opens, OPENS, n.most, whole, n.early])
 	ok(n.drawn <= TILT_PX, "... and drawn, with the tilt and the wider view on it, the player stands at most %.3f px from where they would (at most %.1f)" % [n.drawn, TILT_PX])
 	ok(n.shut > 0 and n.moved == 0, "while it is shut the picture is the one without it, to a hundredth of a pixel (%d ticks, %d not; at most %.5f px off)" % [n.shut, n.moved, n.off])
 	_two(on)
@@ -163,12 +169,22 @@ func _one(sd: int, on: bool, n: Dictionary) -> void:
 		S.out.feed.clear()
 		var opened: float = r._fr_t
 		var was: float = r._fr
+		var since: float = r.time - r._fr_t
+		var body: int = r._fr_k
+		if reopen:   # (the wait taken away on the tick of a new blow)
+			for k in range(SimHorde.seats, S.fighters.size()):
+				var g = S.fighters[k]
+				if g.hd != null and not g.out and DirFinish.sent(g) and DirHorde._tg(g, DirFinish.F_AT) > r._fr_at and (k != r._fr_k or DirHorde._tg(g, DirFinish.F_AT) - r._fr_at > CamParams.FR_SAME) and DirHorde._tg(g, DirFinish.F_BY) % 8 == 1 and (DirHorde._tg(g, DirFinish.F_BY) / 8) in [DirFinish.UP, DirFinish.UP_AWAY]:
+					r._fr_t = minf(r._fr_t, r.time - 60.0)
+					opened = r._fr_t
 		r.step(S, VW, VH, ev)
 		plain.step(S, VW, VH, ev)
 		var fr: SplitFrame = r.current()
 		if r._fr_t != opened:
 			n.opens += 1
-			n.early += int(was > 0.0)
+			n.early += int(was > LEFT)
+			if was > 0.0:
+				print("  opened again: seed %d, tick %d, %.0f ticks after the last time, for body %d (the last was for body %d); %.6f of the room was left" % [sd, t, since * 60.0 + 1.0, r._fr_k, body, was])
 		run = run + 1 if r._fr > 0.0 else 0
 		n.most = maxi(n.most, run)
 		if r._fr == 0.0 and r.time - r._fr_t > 0.1:
