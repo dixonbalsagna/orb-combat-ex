@@ -4971,6 +4971,7 @@ func _t28() -> void:
 		DirAI.level = lv
 		_t28seats(S, f)
 	SimCore.dispose(S)
+	_t28turns()
 	for two in [false, true]:
 		_t28run(true, two)
 	_t28run(false, false)
@@ -5600,6 +5601,101 @@ func _t28gap(S: SimState, f) -> void:
 	r = _t28wind(S, f, 3.0, 0.0, held)
 	ok(r[0] and r[2] == "behind" and not held[0] and P.hd.ready > S.tick, "T28 gap: once it's over, the rear third swings again, warned")
 	P.hd.ready = 0
+
+
+## Whose turn it is from behind (rulings-2026-12-13.md section 5, 28 December): three bodies held behind a player who doesn't turn. The one that
+## has waited longest swings, then the next; with the same wait the lower slot. The control is the order as it was: the first one asked, every time.
+func _t28turns() -> void:
+	var lv: String = DirAI.level
+	var rc: Dictionary = SimHorde.data().play.rear
+	var on: bool = bool(rc.enabled)
+	rc["enabled"] = true
+	DirAI.level = "hard"   # (the shortest gap: three turns in the fewest ticks)
+	var a: Array = _t28three([100, 200, 300], true)
+	var b: Array = _t28three([100, 100, 100], true)
+	var c: Array = _t28three([100, 200, 300], false)
+	rc["enabled"] = on
+	DirAI.level = lv
+	ok(a[0] == [2, 1, 0], "T28 turns: three held behind a player who doesn't turn, the last place waiting longest: over three turns the longest wait swings first and all three swing (places %s; %s)" % [str(a[0]), a[1]])
+	ok(b[0] == [0, 1, 2], "T28 turns: three who have waited equally long swing in the order of their places (places %s; %s)" % [str(b[0]), b[1]])
+	ok(c[0] == [0, 0, 0], "T28 turns, the control: asked in the old order it's the same one every time (places %s; %s)" % [str(c[0]), c[1]])
+
+
+## Three pack bodies kept in the rear third of a seat that never turns, ready since `waits` ticks before the first turn (by place), until three
+## have wound up there. [the places that wound up, in order; what the run was]
+func _t28three(waits: Array, turns: bool) -> Array:
+	var S: SimState = _t7match()
+	var P = S.fighters[0]
+	var pack: Array = []
+	var waited: int = 0
+	while waited < 3000:
+		pack = []
+		for k in range(SimHorde.seats, SimHorde.seats + 3):
+			var q = S.fighters[k]
+			if not q.out and q.hd.phase >= 2 and q.hd.phase <= 5 and q.rush == null:
+				pack.append(q)
+		if pack.size() == 3:
+			break
+		_t7step(S, 1)
+		waited += 1
+	if pack.size() < 3:
+		var where: Array = []
+		for k in range(SimHorde.seats, SimHorde.seats + 3):
+			where.append("away" if S.fighters[k].out else "phase %d" % S.fighters[k].hd.phase)
+		SimCore.dispose(S)
+		return [[], "three were never in the fight at once in %d ticks: %s" % [waited, str(where)]]
+	for f in pack:   # by hand: free, in the fight, whatever they were at
+		var kind: int = f.hd.kind
+		var worth: float = f.hd.worth
+		if f.hd.phase == 3:
+			DirHorde._spoil(S, f)
+		SimHorde.clearBody(f.hd)
+		f.hd.kind = kind
+		f.hd.worth = worth
+		f.hd.phase = 2
+		f.state = "free"
+	DirHorde.turnForTests = turns
+	var x0: float = P.x
+	var y0: float = WorldTerrain.groundY(S, P.x, P.z) + 20.0 * BHU   # (high over the houses)
+	for i in range(3):
+		pack[i].hd.ready = S.tick - int(waits[i])
+	P.hd.ready = 0
+	for i in range(S.horde.lane.size()):
+		S.horde.lane[i] = 0
+	var who: Array = []
+	var gaps: Array = []
+	var t0: int = S.tick
+	var rear: int = 0
+	while who.size() < 3 and S.tick - t0 < 4 * int(SimHorde.data().play.rear.gapTicks["hard"]):
+		P.x = x0
+		P.y = y0
+		P.vx = 0.0
+		P.vy = 0.0
+		P.face = 1.0
+		var was: Array = []
+		for i in range(3):
+			var f = pack[i]
+			S.horde.mark[SimHorde.seats + i] = 0   # (all three after the one player, however two players share them)
+			was.append(f.hd.phase)
+			if f.hd.phase == 2:   # held: 3 body heights behind, one straight, one above, one below
+				var a: float = float(i - 1) * 30.0 * SimMathx.PI / 180.0
+				f.x = SimWrap.wrap(x0 - 3.0 * BHU * SimDetMath.cos(a))
+				f.y = y0 + 3.0 * BHU * SimDetMath.sin(a)
+				f.z = P.z
+				f.zT = P.zT
+				f.vx = 0.0
+				f.vy = 0.0
+		var gate: int = P.hd.ready
+		_t7step(S, 1)
+		for i in range(3):
+			if was[i] == 2 and pack[i].hd.phase == 3:
+				who.append(i)
+				gaps.append(S.tick - t0)
+				rear += 1 if P.hd.ready > gate else 0
+	DirHorde.turnForTests = true
+	var said: String = "three in the fight after %d ticks; wound up %s ticks in, %d of them from the rear third" % [waited, str(gaps), rear]
+	SimCore.dispose(S)
+	return [who if rear == who.size() else [], said]
 
 
 ## Each player has their own gap: a blow from seat 0's rear third holds the next there, and a body behind seat 1 swings at once, warned.

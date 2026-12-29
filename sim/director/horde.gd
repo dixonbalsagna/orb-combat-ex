@@ -3180,6 +3180,28 @@ static func inRear(f, P) -> bool:
 	return beh * beh >= c * c * (beh * beh + dy * dy) and DirBands.dist(f, P) <= float(_rearCfg().bh) * DirBands.BH
 
 
+## Whose turn it is from behind (Game Design, rulings-2026-12-13.md section 5, 28 December): of the bodies that could swing at P from its rear
+## third on this tick, the one that has been ready longest, then the lower slot. So a body that has just swung or been hit goes to the back
+## (its `ready` is new), and one out of the rear third is passed over and keeps its place. True when f is that one. A body asked too early is
+## refused here, and the right one is asked in the same tick: the places are asked in slot order, all before anybody moves.
+static var turnForTests: bool = true   # tests only: false, the first one asked, as it was
+
+
+static func _turnBehind(S: SimState, f, P) -> bool:
+	if not turnForTests:
+		return true
+	var k: int = S.fighters.find(f)
+	for j in range(SimHorde.seats, S.fighters.size()):
+		var g = S.fighters[j]
+		if j == k or g.out or g.hd == null or g.hd.kind == 0 or g.hd.phase != 2 or S.horde.mark[j] != S.horde.mark[k]:
+			continue
+		if g.hd.ready > f.hd.ready or (g.hd.ready == f.hd.ready and j > k):
+			continue
+		if _mayWind(S, g, P, DirBands.dist(g, P)) and inRear(g, P):
+			return false
+	return true
+
+
 ## A read for checks and probes: would pack body f, free to wind up now, be held back by its mark's rear-third gap?
 static func rearHeld(S: SimState, f) -> bool:
 	if not rearOn() or not S.hordeOn or S.horde.over != 0 or f.out or f.hd == null or f.hd.kind == 0 or f.hd.phase != 2:
@@ -3421,8 +3443,8 @@ static func aiInput(S: SimState, f, i) -> bool:
 	DirWalls.steer(S, f, i, absf(cx))
 	var ln: int = _lane(S, P) if _mayWind(S, f, P, d) else -1
 	var rear: bool = ln >= 0 and rearOn() and inRear(f, P)   # from its mark's rear third (play.rear; off on main)
-	if rear and S.tick < P.hd.ready:
-		ln = -1   # the mark's rear-third gap isn't over: it circles on, and may swing once it's out of the rear third
+	if rear and (S.tick < P.hd.ready or not _turnBehind(S, f, P)):
+		ln = -1   # the mark's rear-third gap isn't over, or another there has waited longer: it circles on, and may swing once it's out of the rear third
 	if ln >= 0:
 		h.phase = 3
 		h.ln = ln
