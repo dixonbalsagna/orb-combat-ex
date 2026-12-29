@@ -1093,6 +1093,10 @@
           "type": "boolean",
           "description": "The input half of the trial row pad_answers (data/director/interrupts.json press.padAnswers is the other): with the push-twice strike style, a right-stick push back at rest within strike.dwell is the plain strike; only a push kept out past it stays charged until the next push."
         },
+        "lonePad": {
+          "type": "boolean",
+          "description": "One person against the computer: a pad pressed while nothing has pressed that person's fighter since the match started takes it over; otherwise it joins as player two, as before. Off: a late pad always joins as player two."
+        },
         "netSeat": {
           "type": "boolean",
           "description": "A network match's one seat (SimInputHub.set_net_seat; the values in the netSeat block): whatever was last used on the PC drives its one fighter, and the other PC's takes no device of this one. Off: the host's choice at match start."

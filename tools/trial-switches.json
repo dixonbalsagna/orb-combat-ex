@@ -1167,6 +1167,15 @@
       ]
     },
     {
+      "id": "lone_pad",
+      "what": "against the computer, a controller that wakes up late takes over your fighter if you haven't pressed anything yet; otherwise it joins as player two",
+      "owner": "Controls (docs/controls/pending/lone-pad-2)",
+      "file": "data/input/timing.json",
+      "path": ["switches", "lonePad"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "net_seat",
       "what": "in a network match, whatever you last used (pad or keyboard) drives your fighter, with no joining, and you play with the settings you set as player one, also when you are the second fighter",
       "owner": "Controls (docs/controls/pending/net-seat)",

@@ -39,6 +39,7 @@ var touch_preset: String = "touch-simple"
 var slot_device: Array = ["kb", "kb"]
 var slot_pad: Array = [-1, -1]
 var claimed: Array = [false, false]          # a device is driving this slot
+var _pressed: Array = [false, false]         # a press has reached this slot's fighter since the match started (switches.lonePad)
 var humans: Array = [false, false]
 var layouts: Dictionary = {}      # "solo", "p1", "p2" -> SimLayout (keyboard)
 var pads: Dictionary = {}         # device id -> SimLayout, built for the slot the pad drives
@@ -118,6 +119,7 @@ func set_humans(h0: bool, h1: bool) -> void:
 
 
 func _free(s: int) -> void:
+	_pressed[s] = false
 	_claim_release(s)
 	claimed[s] = false
 	slot_pad[s] = -1
@@ -175,6 +177,7 @@ func _claim_release(slot: int) -> void:
 
 ## A device took a slot.
 func _claim(slot: int, device: String) -> void:
+	_pressed[slot] = true   # only a press claims
 	if slot_device[slot] != device:
 		_claim_release(slot)
 		slot_device[slot] = device
@@ -188,6 +191,10 @@ func _assign(device: String) -> int:
 		if (humans[s] or _joins.has(s)) and not claimed[s]:
 			return s
 	if not _taken(0):
+		return 0
+	# One person against the computer (timing.json switches.lonePad, off): a pad takes their fighter over only while nothing has pressed it since
+	# the match started (a pad that woke late). Once it has, the pad joins as player two, as always.
+	if device == "pad" and not _taken(1) and not _pressed[0] and bool(SimInputData.t(["switches", "lonePad"], false)):
 		return 0
 	if not _taken(1):
 		_joins.append(1)
@@ -528,6 +535,7 @@ func pad_stick(dev: int, x: float, y: float) -> void:
 ## pad listed, else the keyboard: a guess the first thing used takes over. slot -1 ends it (every match start). With the switch off
 ## it only ends it, so the host's own choice stands.
 func set_net_seat(slot: int, listed: Array = []) -> void:
+	_pressed = [false, false]   # every match start comes through here
 	if _net:   # a pad built under the seat's settings doesn't outlive the seat
 		for l in pads.values():
 			l.release_all()

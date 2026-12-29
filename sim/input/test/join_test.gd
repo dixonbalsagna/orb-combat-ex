@@ -29,6 +29,7 @@ func _init() -> void:
 	_leave()
 	_presets()
 	_replays()
+	_lone_pad()
 	print("join_test: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -108,6 +109,42 @@ func _pad_pad() -> void:
 	hub3.leave(1)
 	_tick(S3, hub3, 2)
 	ok(hub3.start_joins(7), "start: after P2 leaves, their pad's Start joins again")
+
+
+func _lone_pad() -> void:
+	# switches.lonePad: the menu gave player one the keyboard, against the computer. Off is the control: a pad always joins.
+	for on in [false, true]:
+		SimInputData.timing["switches"]["lonePad"] = on
+		for touched in [false, true]:
+			var hub := SimInputHub.new()
+			var S: SimState = _new(hub)
+			hub.set_net_seat(-1)   # as the game does at every match start
+			hub.claimed[0] = true   # as the menu's Start deals it: held, not yet pressed
+			_tick(S, hub, 2)
+			if touched:
+				hub.key("Shift", true)
+				_tick(S, hub, 2)
+				hub.key("Shift", false)
+				_tick(S, hub, 2)
+			hub.pad_button(0, "lb", true)
+			_tick(S, hub, 3)
+			var over: bool = hub.device_of(0) == "pad" and S.fighters[1].ai != null
+			var joined: bool = hub.device_of(1) == "pad" and S.fighters[1].ai == null
+			if on and not touched:
+				ok(over and not joined and S.fighters[0].stance == 1.0, "lone: keyboard untouched, the late pad takes player one and its press is a move")
+			else:
+				ok(joined and not over, "lone (on %s, keyboard used %s): the pad joins as player two" % [on, touched])
+		var gone := SimInputHub.new()   # player one's pad goes, another is pressed
+		var S2: SimState = _new(gone)
+		gone.set_net_seat(-1)
+		gone.pad_button(0, "lb", true)
+		_tick(S2, gone, 2)
+		gone.pad_disconnected(0)
+		_tick(S2, gone, 2)
+		gone.pad_button(1, "lb", true)
+		_tick(S2, gone, 2)
+		ok(gone.device_of(0) == "pad" and gone.slot_pad[0] == 1 and S2.fighters[1].ai != null, "lone (on %s): the first pad gone, the next one takes player one" % on)
+	SimInputData.timing["switches"]["lonePad"] = false
 
 
 func _pad_keyboard() -> void:

@@ -70,7 +70,8 @@
     "dpadTaunts": false,
     "partnerView": false,
     "padAnswers": false,
-    "netSeat": false
+    "netSeat": false,
+    "lonePad": false
   },
   "netSeat": {
     "_note": "A network match's one seat (switches.netSeat). A stick takes the seat as it goes from rest (under stickRest) to stickTake or past it, so a stick that drifts takes it once and no more.",
