@@ -1,0 +1,330 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 30e7764d31310f94262bb8a5bdb22e9be93a0c20..b95431219fac3b4388460855ddf06ccad75697f4 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1776,6 +1776,17 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *FAIL 2\.' "$out"
++      - name: "A crater leaves the trenches in a copied tile of ground as they are, and a heap on one is no reason to copy it again (copies_set_check)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/copies_set_check.gd'
++      - name: "... negative control (as before: rows 1 and 3 must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/copies-set.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/copies_set_check.gd -- --asbefore > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 1\.' "$out" && grep -qE '^ *FAIL 3\.' "$out"
+       - name: "A heap leaves the trenches in a copied tile of ground as they are, and the ground is the same (heap_copies_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/heap_copies_check.gd'
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 12b374f5f133f54dc33cd5097162085eefe2a8b1..429cfc2ea44e36858d53e4f4d2ca6c397874a2d6 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -196,6 +196,8 @@ var _draft_of: Dictionary = {}       # ... key -> the level its ground was copie
+ var _draft_dug: Dictionary = {}      # ... key -> how deep new craters' level floors dug it at its own points since it was copied (copies_keep), or not there
+ static var copies_keep: bool = false # a new crater: a draft keeps its ground and takes the crater's floor at its own points (_draft_keep; data/render/still-ground.json copiesKeep)
+ static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
++static var keep_as_before: bool = false   # tests only: a crater's set cuts every groove of a copy again, and a heap the wider tile has no note of is a disagreement (copies_set_check's control)
++var crater_cuts: int = 0              # for tools: grooves cut again in the copies of a crater's set
+ static var grooves_keep: bool = false # a set with only heaps in it: a draft's grooves stay as they are (data/render/still-ground.json groovesKeep)
+ var heap_cuts: int = 0               # ... how many grooves were cut again in drafts for such sets
+ var copies_kept: int = 0             # ... how often one did,
+@@ -2790,6 +2792,7 @@ func _draft(k: int, later: bool = false) -> bool:
+ 	_hide_use(_hide_job if later else _hide_all, _back_job if later else _back_all)
+ 	if not _hide_heaps.is_empty():
+ 		laid = laid.filter(func(b) -> bool: return not _hide.has(b.k))
++	var wide_on: PackedFloat32Array = hs if later and not laid.is_empty() and not keep_as_before else PackedFloat32Array()   # ... and as it's drawn, its heaps on it
+ 	var heap := PackedFloat32Array()
+ 	if not laid.is_empty() and not _drafts.has(wk):
+ 		heap.resize(TEX * TEX)
+@@ -2856,10 +2859,12 @@ func _draft(k: int, later: bool = false) -> bool:
+ 		if not burn.is_empty():
+ 			cut.resize(TEX * TEX)
+ 		var still: bool = false
+-		if _only_heaps():
+-			still = grooves_keep and _set_gone.is_empty() and int(_draft_of.get(k, -1)) == L - up
+-			heap_cuts += 0 if still else near.size()
+-		if still:   # a heap changes no groove: they're taken as the draft has them, and none is cut again (a beam's line and three trenches took up to 17 frames)
++		var heaps_only: bool = _only_heaps()
++		if heaps_only or _set_takes():
++			still = grooves_keep and _set_gone.is_empty() and int(_draft_of.get(k, -1)) == L - up and (heaps_only or not keep_as_before)
++			heap_cuts += 0 if still or not heaps_only else near.size()
++			crater_cuts += 0 if still or heaps_only else near.size()
++		if still:   # a heap changes no groove, and what a crater takes of them is gone from the tile on show since the blow's own frame (_bowl_takes): they're taken as the draft has them, and none is cut again (a beam's line and three trenches took up to 17 frames)
+ 			var had: PackedFloat32Array = _gs[slot]
+ 			for q in range(TEX * TEX):
+ 				g[q] = had[q] if had.size() == TEX * TEX else 0.0
+@@ -2880,7 +2885,14 @@ func _draft(k: int, later: bool = false) -> bool:
+ 						room[b * TEX + a] = NOTE_ROOM + (RUB_STEP if not heap.is_empty() and heap[int(gb) * TEX + int(ga)] > 0.0 else 0.0)
+ 			var deep: PackedFloat32Array = (_draft_dug.get(k, PackedFloat32Array()) as PackedFloat32Array).duplicate()
+ 			deep.resize(TEX * TEX)
+-			keep = [0, ground.duplicate(), deep, room]
++			var outer := PackedFloat32Array()   # its outermost points where a heap lies: on the wider tile's lines as they're drawn, so less what the heap adds here
++			if not wide_on.is_empty():
++				outer = ground.duplicate()
++				for b in range(1, CELLS + 2):
++					for a in range(1, CELLS + 2):
++						if a == 1 or a == CELLS + 1 or b == 1 or b == CELLS + 1:
++							outer[b * TEX + a] = _on_lines(wide_on, a_at + float(a - 1) * part, b_at + float(b - 1) * part) - top[b * TEX + a]
++			keep = [0, ground.duplicate(), deep, room, outer]
+ 		_half = [k, [ground, L - up, bare, h, c, g, PackedFloat32Array()], top, near.duplicate(), 0, cut, keep, still]
+ 		return true
+ 	if _job_key == k:   # it was being made whole
+@@ -2924,6 +2936,28 @@ func _draft_cut(k: int, y: PackedFloat32Array, top: PackedFloat32Array, burn: Pa
+ 			y[q] = h[q] + g[q] + (top[q] if not top.is_empty() else 0.0)
+ 
+ 
++## Are the set's marks craters and heaps alone, and have the tiles on show given up already what the craters take of the grooves (_bowl_takes)? (A trench or a burn in it is a groove itself.)
++func _set_takes() -> bool:
++	if old_cut or not take_now or not WorldTrench.cutsFromFloor():
++		return false
++	for r in _set_recs:
++		if int(_S.store[int(r) * WorldStore.STRIDE]) not in [WorldStore.KIND_HEAP, WorldStore.KIND_CRATER]:
++			return false
++	return not _set_recs.is_empty()
++
++
++## A height on a tile's own triangles, at a place in its points.
++static func _on_lines(ys: PackedFloat32Array, ga: float, gb: float) -> float:
++	var a0: int = clampi(int(ga), 0, TEX - 2)
++	var b0: int = clampi(int(gb), 0, TEX - 2)
++	var fa: float = ga - float(a0)
++	var fb: float = gb - float(b0)
++	var q: int = b0 * TEX + a0
++	if fa + fb <= 1.0:
++		return ys[q] + fa * (ys[q + 1] - ys[q]) + fb * (ys[q + TEX] - ys[q])
++	return ys[q + TEX + 1] + (1.0 - fa) * (ys[q + TEX] - ys[q + TEX + 1]) + (1.0 - fb) * (ys[q + 1] - ys[q + TEX + 1])
++
++
+ ## Is there nothing but heaps in the set in hand?
+ func _only_heaps() -> bool:
+ 	for r in _set_recs:
+@@ -2980,6 +3014,8 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 	var h: PackedFloat32Array = at[1]
+ 	var deep: PackedFloat32Array = at[2]
+ 	var room: PackedFloat32Array = at[3]
++	var outer: PackedFloat32Array = at[4]
++	var on: PackedFloat32Array = _half[2] if not keep_as_before else PackedFloat32Array()   # its heaps, at its own points
+ 	var all: Array = floors
+ 	floors = floors.filter(func(f: Array) -> bool: return _set_recs.has(f[0]))
+ 	var agree: bool = true
+@@ -2990,11 +3026,12 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 			var y: float = was[p]
+ 			if not floors.is_empty():
+ 				y += floor_lift(_point_dir(k, a - 1, b - 1), y, deep[p], true)
+-			if room[p] > 0.0 and absf(y - copied[p]) > room[p]:
++			var up: float = copied[p] - y   # (higher by no more than the heap here: that's the heap. The wider tile's note of it is lost where a groove was cut or it's under 1.5 units, _mark_byte; and no other mark raises ground)
++			if room[p] > 0.0 and absf(up) > room[p] and (up < 0.0 or on.is_empty() or up > on[p] + room[p]):
+ 				agree = false
+ 				break
+ 			if (a == 1 or a == CELLS + 1 or b == 1 or b == CELLS + 1) and not copies_loose:
+-				y = copied[p]
++				y = copied[p] if outer.is_empty() else outer[p]
+ 			deep[p] = maxf(0.0, deep[p] + was[p] - y)
+ 			h[p] = y
+ 		b += 1
+@@ -3003,7 +3040,7 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 			break
+ 	floors = all
+ 	if agree and b < TEX:
+-		_half[6] = [b, h, deep, room]
++		_half[6] = [b, h, deep, room, outer]
+ 		return false
+ 	_half[6] = []
+ 	if not agree:
+diff --git a/render/tools/copies_set_check.gd b/render/tools/copies_set_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..3e080d6f40fa20b01d78b97746b9aca01e5b2e65
+--- /dev/null
++++ b/render/tools/copies_set_check.gd
+@@ -0,0 +1,186 @@
++extends SceneTree
++## A crater's set and the copies in it (RenderTileField._draft, _draft_keep; docs/rendering/pending/copies-keep/README.md). The grooves in a copy were all cut again for a crater, 12 of the 22 and 28 frames two craters of a match took to
++## be shown; and a heap the wider tile has no note of (over a groove, or under 1.5 units high) had the whole copy taken from the wider one again, up to 16.7 units off at the hand-over.
++##   0. the stage: copies in the picture with trenches and a burn in them, and bowls that take grooves in their own frame;
++##   1. a crater falls on them: no groove is cut again;
++##   2. the ground, how deep it says it was dug and its grooves are what cutting them all again gives;
++##   3. a heap over the trenches, then a crater beside it: no copy is copied again.
++##
++##   godot --headless --path . --script res://render/tools/copies_set_check.gd [-- --asbefore]   (rows 1 and 3 must fail)
++
++const WIDE: float = 240.0   # units: how far round the place copies are looked for, as in copies_keep_check
++const SAME: float = 0.05    # ... what two ways of adding up the same numbers may be apart
++
++var main: Node
++var tg: RenderTileGround
++var fd: RenderTileField
++var S: SimState
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	fails += 0 if cond else 1
++
++
++func _frame() -> void:
++	main.host._marks0 = int(S.storeN)
++	main.host.acc += SimConst.DT
++	tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
++
++
++func _settle() -> void:
++	var slice: int = RenderTileField.steady_slice
++	RenderTileField.steady_slice = 200000
++	var quiet: int = 0
++	for k in range(30000):
++		_frame()
++		quiet = quiet + 1 if fd.at_rest() and fd._off_late.is_empty() and not fd._off_open and int(S.storeN) == fd._marks_n and int(S.storeHash) == fd._marks_hash else 0
++		if quiet >= 12:
++			break
++	RenderTileField.steady_slice = slice
++	if quiet < 12:
++		_ok(false, "the ground's work runs out")
++
++
++func _near(d: Vector3, dx: float, dz: float) -> Vector3:
++	var t1: Vector3 = (tg._hd - d * tg._hd.dot(d)).normalized()
++	return (d + (t1 * dx + d.cross(t1) * dz) / fd.R).normalized()
++
++
++func _own(d: Vector3) -> float:
++	return WorldStore._fieldH(S, d.x, d.y, d.z)
++
++
++func _copies(d: Vector3) -> Array:
++	var out: Array = []
++	for k in fd._drafts:
++		var L: int = (int(k) >> 3) & 7
++		var n: int = RenderTileField.level_n(L)
++		var c: Vector3 = RenderTileGround._center(int(k) & 7, n, (int(k) >> 6) & 511, int(k) >> 15)
++		if (c - d).length() * fd.R < WIDE + 0.5 * RenderTileField.edge() / float(n) and fd._looked_at(int(k)):
++			out.append(int(k))
++	return out
++
++
++func _arr(d: Vector3) -> Array:
++	return [d.x, d.y, d.z]
++
++
++## The mark just dug at store place n0, until the tiles have it: frames.
++func _shown() -> int:
++	var at: int = int(S.storeN) - 1
++	var frames: int = 0
++	while frames < 400:
++		_frame()
++		frames += 1
++		if frames > 1 and not fd._hide_all.has(at) and not fd._pending.has(at):
++			break
++	_settle()
++	return frames
++
++
++## A crater falls. [grooves cut again for it, frames till the tiles have it, key -> [its heights, its bytes, its grooves]]
++func _blow(d: Vector3, keys: Array) -> Array:
++	var cuts: int = fd.crater_cuts
++	WorldStore.add(S, d.x, d.y, d.z, WIDE, 80.0, 0.0, 1.0, 0, 0, S.T, 0)
++	var frames: int = _shown()
++	var out: Dictionary = {}
++	for k in keys:
++		if fd._drafts.has(k):
++			var lay: int = fd._layer[k]
++			out[k] = [(fd._hs[lay] as PackedFloat32Array).duplicate(), (fd._cs[lay] as PackedByteArray).duplicate(), (fd._gs[lay] as PackedFloat32Array).duplicate()]
++	return [fd.crater_cuts - cuts, frames, out]
++
++
++func _run() -> void:
++	await process_frame
++	var again: bool = "--asbefore" in OS.get_cmdline_user_args()
++	RenderTileField.steady_fill = true
++	RenderTileField.take_now = true
++	WorldTrench.setOn(true)
++	WorldCraters.setCutOnly(true)
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	while main.host.loading():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	for t in range(40):
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++	tg = main.pane._tiles
++	fd = tg.field
++	_settle()
++	var best: Vector3 = Vector3.ZERO
++	for q in range(400):
++		var d: Vector3 = _near(tg._pv, 90.0 * float(q % 20) - 900.0, 90.0 * float(q / 20) - 900.0)
++		var k: int = RenderTileField.key_at(d, RenderTileField.LEVELS - 1)
++		if fd._layer.has(k) and fd._looked_at(k) and range(8).all(func(a: int) -> bool: return _own(_near(d, 400.0 * cos(float(a) * PI / 4.0), 400.0 * sin(float(a) * PI / 4.0))) > 100.0):
++			best = d
++			break
++	_ok(best != Vector3.ZERO, "0. the stage: dry ground in the picture, on the finest tiles")
++	if best != Vector3.ZERO:
++		for k in fd._layer.keys():
++			if (int(k) >> 3) & 7 == RenderTileField.LEVELS - 1 and int(fd._layer[k]) < RenderTileField.POOL and fd._looked_at(int(k)) and (RenderTileGround._center(int(k) & 7, RenderTileField.level_n(RenderTileField.LEVELS - 1), (int(k) >> 6) & 511, int(k) >> 15) - best).length() * fd.R < 1500.0:
++				fd._draft(int(k))
++		_settle()
++		for t in range(6):   # trenches side by side, a burn across them
++			WorldStore.addTrench(S, _arr(_near(best, -300.0, 70.0 * float(t) - 175.0)), _arr(_near(best, 300.0, 70.0 * float(t) - 150.0)), 24.0, 40.0, S.T, 0)
++		WorldStore.addScar(S, _arr(_near(best, -80.0, -300.0)), _arr(_near(best, 60.0, 300.0)), 14.0, 40.0, S.T, 0, 0.0)
++		_settle()
++		var keys: Array = _copies(best)
++		var cut: int = 0
++		for k in keys:
++			var g: PackedFloat32Array = fd._gs[fd._layer[k]]
++			for q in range(g.size()):
++				cut += 1 if g[q] < -1.0 else 0
++		_ok(keys.size() > 0 and cut > 50, "0. the stage: %d copies in the picture, %d of their points in a trench or the burn (over 50)" % [keys.size(), cut])
++		var n0: int = S.storeN
++		var h0: int = S.storeHash
++		var store0: PackedFloat64Array = S.store.duplicate()
++		_ok(WorldTrench.cutsFromFloor(), "0. the stage: a new bowl takes the grooves under it in its own frame")
++		var got: Array = []
++		RenderTileField.grooves_keep = true
++		RenderTileField.copies_keep = false
++		for old in [again, true]:
++			RenderTileField.keep_as_before = old
++			got.append(_blow(best, keys))
++			S.store = store0.duplicate()
++			S.storeN = n0
++			S.storeHash = h0
++			_settle()
++		_ok(int(got[0][0]) == 0 and int(got[1][0]) > 0, "1. a crater falls: %d grooves cut again in the copies (0), %d the old way (more than 0). Told, not judged: the tiles have it after %d frames, %d the old way" % [got[0][0], got[1][0], got[0][1], got[1][1]])
++		var off: Array = [0.0, 0.0, 0.0]
++		var both: int = 0
++		for k in keys:
++			if not (got[0][2] as Dictionary).has(k) or not (got[1][2] as Dictionary).has(k):
++				continue
++			both += 1
++			var a: Array = got[0][2][k]
++			var b: Array = got[1][2][k]
++			for q in range(RenderTileField.TEX * RenderTileField.TEX):
++				off[0] = maxf(off[0], absf(a[0][q] - b[0][q]))
++				off[1] = maxf(off[1], absf(RenderTileField.dug_of(a[1], q) - RenderTileField.dug_of(b[1], q)))
++				off[2] = maxf(off[2], absf((a[2][q] if a[2].size() > q else 0.0) - (b[2][q] if b[2].size() > q else 0.0)))
++		_ok(both == keys.size() and off[0] <= SAME and off[1] <= RenderTileField.NOTE_ROOM and off[2] <= SAME, "2. the same ground both ways, in %d of %d copies: %.4f units apart at most in height, %.4f in its grooves (%.2f may be), %.2f in the note of how deep it was dug (%.1f)" % [both, keys.size(), off[0], off[2], SAME, off[1], RenderTileField.NOTE_ROOM])
++		RenderTileField.copies_keep = true
++		RenderTileField.keep_as_before = again
++		var kept: int = fd.copies_kept
++		var anew: int = fd.copies_again
++		WorldStore.addHeap(S, _arr(best), 200.0, 60.0, S.T, 0)
++		_shown()
++		var by: Vector3 = _near(best, 0.7 * WIDE, 0.2 * WIDE)
++		WorldStore.add(S, by.x, by.y, by.z, WIDE, 80.0, 0.0, 1.0, 0, 0, S.T, 0)
++		_shown()
++		_ok(fd.copies_kept - kept > 1 and fd.copies_again == anew, "3. a heap over the trenches, then a crater beside it: %d times a copy kept its ground (over 1), %d times it was copied again (0)" % [fd.copies_kept - kept, fd.copies_again - anew])
++	print("COPIES SET: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)

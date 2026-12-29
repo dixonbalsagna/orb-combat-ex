@@ -1,0 +1,125 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index b95431219fac3b4388460855ddf06ccad75697f4..a23196e03e2885c2aa6317c7ba4c6bc3b95d7864 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1787,6 +1787,14 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *FAIL 1\.' "$out" && grep -qE '^ *FAIL 3\.' "$out"
++      - name: "... negative control (the crater's floor with one point it reaches left out: row 4 must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/copies-set-point.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/copies_set_check.gd -- --onemissing > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 4\.' "$out"
+       - name: "A heap leaves the trenches in a copied tile of ground as they are, and the ground is the same (heap_copies_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/heap_copies_check.gd'
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 429cfc2ea44e36858d53e4f4d2ca6c397874a2d6..cd5302fd26848ec5448869c833d33a41b97ac0bd 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -197,6 +197,8 @@ var _draft_dug: Dictionary = {}      # ... key -> how deep new craters' level fl
+ static var copies_keep: bool = false # a new crater: a draft keeps its ground and takes the crater's floor at its own points (_draft_keep; data/render/still-ground.json copiesKeep)
+ static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
+ static var keep_as_before: bool = false   # tests only: a crater's set cuts every groove of a copy again, and a heap the wider tile has no note of is a disagreement (copies_set_check's control)
++static var keep_floor: int = 0        # tests only: where a kept copy works out a new crater's floor. 0: where it reaches; 1: at every point, as before; 2: where it reaches, but for one point (copies_set_check's control)
++var floor_points: int = 0             # for tools: how many points that was
+ var crater_cuts: int = 0              # for tools: grooves cut again in the copies of a crater's set
+ static var grooves_keep: bool = false # a set with only heaps in it: a draft's grooves stay as they are (data/render/still-ground.json groovesKeep)
+ var heap_cuts: int = 0               # ... how many grooves were cut again in drafts for such sets
+@@ -2946,6 +2948,14 @@ func _set_takes() -> bool:
+ 	return not _set_recs.is_empty()
+ 
+ 
++## Is point a, b in one of these boxes?
++static func _in_boxes(boxes: Array, a: int, b: int) -> bool:
++	for box in boxes:
++		if a >= box[0] and a <= box[2] and b >= box[1] and b <= box[3]:
++			return true
++	return false
++
++
+ ## A height on a tile's own triangles, at a place in its points.
+ static func _on_lines(ys: PackedFloat32Array, ga: float, gb: float) -> float:
+ 	var a0: int = clampi(int(ga), 0, TEX - 2)
+@@ -3018,14 +3028,20 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 	var on: PackedFloat32Array = _half[2] if not keep_as_before else PackedFloat32Array()   # its heaps, at its own points
+ 	var all: Array = floors
+ 	floors = floors.filter(func(f: Array) -> bool: return _set_recs.has(f[0]))
++	var boxes: Array = []   # the points each new floor can reach: beyond its fade it moves nothing (floor_lift)
++	for e_ in floors:
++		boxes.append(_reach_rect(k, _reach_ring(e_[1], e_[1], R / float(e_[2]) * WorldCraters.globeFlattenFade())) if keep_floor != 1 else _whole())
+ 	var agree: bool = true
+ 	var b: int = at[0]
+ 	while agree and b < TEX:
++		var worked: int = 0
+ 		for a in range(TEX):
+ 			var p: int = b * TEX + a
+ 			var y: float = was[p]
+-			if not floors.is_empty():
+-				y += floor_lift(_point_dir(k, a - 1, b - 1), y, deep[p], true)
++			if _in_boxes(boxes, a, b):
++				worked += 1
++				if keep_floor != 2 or a != (boxes[0][0] + boxes[0][2]) / 2 or b != (boxes[0][1] + boxes[0][3]) / 2:
++					y += floor_lift(_point_dir(k, a - 1, b - 1), y, deep[p], true)
+ 			var up: float = copied[p] - y   # (higher by no more than the heap here: that's the heap. The wider tile's note of it is lost where a groove was cut or it's under 1.5 units, _mark_byte; and no other mark raises ground)
+ 			if room[p] > 0.0 and absf(up) > room[p] and (up < 0.0 or on.is_empty() or up > on[p] + room[p]):
+ 				agree = false
+@@ -3035,7 +3051,8 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 			deep[p] = maxf(0.0, deep[p] + was[p] - y)
+ 			h[p] = y
+ 		b += 1
+-		spend(TEX * (RenderLook.TILE_STEADY_QUICK_US if not floors.is_empty() else RenderLook.TILE_STEADY_DRAFT_US))
++		floor_points += worked
++		spend(TEX * RenderLook.TILE_STEADY_DRAFT_US + worked * RenderLook.TILE_STEADY_QUICK_US)
+ 		if clock_us() - t0 > budget_us:
+ 			break
+ 	floors = all
+diff --git a/render/tools/copies_set_check.gd b/render/tools/copies_set_check.gd
+index 3e080d6f40fa20b01d78b97746b9aca01e5b2e65..7b48c571a8fd097cad401113a009383a7d3e4cb6 100644
+--- a/render/tools/copies_set_check.gd
++++ b/render/tools/copies_set_check.gd
+@@ -4,9 +4,10 @@ extends SceneTree
+ ##   0. the stage: copies in the picture with trenches and a burn in them, and bowls that take grooves in their own frame;
+ ##   1. a crater falls on them: no groove is cut again;
+ ##   2. the ground, how deep it says it was dug and its grooves are what cutting them all again gives;
+-##   3. a heap over the trenches, then a crater beside it: no copy is copied again.
++##   3. a heap over the trenches, then a crater beside it: no copy is copied again;
++##   4. a kept copy works out the crater's floor only where it reaches, and its ground is to the last figure what working it out at every point gives.
+ ##
+-##   godot --headless --path . --script res://render/tools/copies_set_check.gd [-- --asbefore]   (rows 1 and 3 must fail)
++##   godot --headless --path . --script res://render/tools/copies_set_check.gd [-- --asbefore | --onemissing]   (rows 1 and 3 must fail; one of the points it reaches left out: row 4 must)
+ 
+ const WIDE: float = 240.0   # units: how far round the place copies are looked for, as in copies_keep_check
+ const SAME: float = 0.05    # ... what two ways of adding up the same numbers may be apart
+@@ -182,5 +183,27 @@ func _run() -> void:
+ 		WorldStore.add(S, by.x, by.y, by.z, WIDE, 80.0, 0.0, 1.0, 0, 0, S.T, 0)
+ 		_shown()
+ 		_ok(fd.copies_kept - kept > 1 and fd.copies_again == anew, "3. a heap over the trenches, then a crater beside it: %d times a copy kept its ground (over 1), %d times it was copied again (0)" % [fd.copies_kept - kept, fd.copies_again - anew])
++		RenderTileField.keep_as_before = false
++		var way: Array = []
++		for mode in [2 if "--onemissing" in OS.get_cmdline_user_args() else 0, 1]:
++			S.store = store0.duplicate()
++			S.storeN = n0
++			S.storeHash = h0
++			_settle()
++			RenderTileField.keep_floor = mode
++			var p0: int = fd.floor_points
++			var k0: int = fd.copies_kept
++			var b0: Array = _blow(best, keys)
++			way.append([b0[2], fd.floor_points - p0, fd.copies_kept - k0, b0[1]])
++		RenderTileField.keep_floor = 0
++		var apart: float = 0.0
++		var same_n: int = 0
++		for k in keys:
++			if (way[0][0] as Dictionary).has(k) and (way[1][0] as Dictionary).has(k):
++				same_n += 1
++				for q in range(RenderTileField.TEX * RenderTileField.TEX):
++					apart = maxf(apart, absf(way[0][0][k][0][q] - way[1][0][k][0][q]))
++					apart = maxf(apart, absf(RenderTileField.dug_of(way[0][0][k][1], q) - RenderTileField.dug_of(way[1][0][k][1], q)))
++		_ok(same_n == keys.size() and way[0][2] > 0 and way[0][2] == way[1][2] and way[0][1] > 0 and way[0][1] < way[1][1] and apart == 0.0, "4. the floor only where the crater reaches: %d points against %d, in %d copies kept against %d; their ground %.6f units apart at most (0), %d of %d copies looked at. Told, not judged: %d frames against %d" % [way[0][1], way[1][1], way[0][2], way[1][2], apart, same_n, keys.size(), way[0][3], way[1][3]])
+ 	print("COPIES SET: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
