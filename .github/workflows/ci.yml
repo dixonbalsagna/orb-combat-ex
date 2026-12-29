@@ -1746,6 +1746,17 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL 1\. the camera still' "$out"
+      - name: "A new crater over an old trench stands at its last depth from its first frame (floor_adds_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/floor_adds_check.gd'
+      - name: "... negative control (the deeper of the two, as today: must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/floor-adds.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/floor_adds_check.gd -- --floorsdeeper > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 1\. when the tiles' "$out"
       - name: "A beam's burn is in the ground the frame it comes, in one step, with trenches on (burn_ground_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/burn_ground_check.gd'

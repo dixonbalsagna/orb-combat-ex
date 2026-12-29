@@ -43,7 +43,9 @@ static func bowls(tg, d: Vector3) -> float:
 
 
 ## tile_read.gdshaderinc tile_floor, from the tile material's own uniforms: what the new craters' level floors move the ground by where the tile has the height h, dug `dug` deep by its marks.
-static func floors(tg, d: Vector3, h: float, dug: float) -> float:
+static func floors(tg, d: Vector3, h: float, dug: float, groove: float = 0.0) -> float:
+	var old: float = dug if groove <= 0.0 else (dug - groove if dug - groove >= RenderTileField.NOTE_ROOM else 0.0)
+	var deep: float = dug if groove <= 0.0 else old + groove
 	var m: ShaderMaterial = tg.mat
 	var got = m.get_shader_parameter("fl_n")
 	var n: int = int(got) if got != null else 0
@@ -67,13 +69,13 @@ static func floors(tg, d: Vector3, h: float, dug: float) -> float:
 			var may: float = _floor_most(m, k, v, u, 1.0 + 1.0 / ease, b.z) if b.w > 0.5 else 1.0e9
 			held = maxf(held, may)
 			w *= w * (3.0 - 2.0 * w)
-			cut = minf(cut, b.y * maxf(w * minf(0.0, b.x - h - dug), -may))
+			cut = minf(cut, b.y * maxf(w * minf(0.0, b.x - h - deep), -may))
 			w *= b.y
 			most = maxf(most, w)
 			all += w
 			lev += w * b.x
 	if float(m.get_shader_parameter("fl_cut")) > 0.5:
-		return minf(0.0, dug + cut)
+		return minf(0.0, old + cut)
 	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
 
 
@@ -169,7 +171,7 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool =
 		var e10: float = dug.call(i0 + 1, j0)
 		var e01: float = dug.call(i0, j0 + 1)
 		var e11: float = dug.call(i0 + 1, j0 + 1)
-		h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11))
+		h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11), tf._groove_at(lay, clampi(j0, 0, 26) * 28 + clampi(i0, 0, 26), fx, fy))
 	if own:
 		return [gm, h, h]
 	var y: float = h + laid(S, pw, tg, d)

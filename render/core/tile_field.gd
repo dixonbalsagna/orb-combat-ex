@@ -28,6 +28,9 @@ const FACES: Array = [
 
 var R: float = 1.0
 var hts: Texture2DArray
+static var floor_adds: bool = false  # a new crater's level floor adds to an old trench or burn under it in the picture, as it does in the match (data/render/still-ground.json floorAdds; --flooradds)
+var _two: bool = false               # ... so the heights' texture has the trench's depth beside each height (tile_groove in tile_read.gdshaderinc). Without it: the heights alone
+const NOTE_ROOM: float = 0.6         # units: a depth's note (dug_of) can be this far off, so less than this beside a trench is nothing
 var ids: Texture2DArray
 var kept: RenderTileStore = null   # the second and third size of tile, all of the planet's, in places of their own (data/render/still-ground.json kept; null while it's off)
 var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
@@ -386,6 +389,9 @@ func begin(S: SimState) -> void:
 	var ec := PackedByteArray()
 	ec.resize(TEX * TEX * 4)
 	var ih0 := Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, eh.to_byte_array())
+	_two = floor_adds
+	if _two:
+		ih0.convert(Image.FORMAT_RGF)
 	var ic0 := Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, ec)
 	for k in range(POOL):
 		ih.append(ih0)
@@ -1744,7 +1750,7 @@ func _put(slot: int) -> void:
 	_hs[slot] = _job_h.duplicate()
 	_wets[slot] = _job_t.duplicate() if _job_any_wet else PackedFloat32Array()
 	_wet_tile[slot] = 1 if _job_any_wet else 0
-	_send(slot, _pictures(_job_h, _job_c))
+	_send(slot, _pictures(_job_h, _job_c, _job_g))
 	_cs[slot] = _job_c.duplicate()
 	_gs[slot] = _job_g.duplicate() if _any(_job_g) else PackedFloat32Array()
 	_bs[slot] = PackedFloat32Array() if _drafts.has(_job_key) or not _job_marks or _job_b.size() != TEX * TEX else _job_b.duplicate()
@@ -2338,7 +2344,7 @@ func _to_card(slot: int, done: Array = []) -> void:
 		cards_wait[slot] = true
 		return
 	if done.is_empty():
-		done = _pictures(_hs[slot], _cs[slot])
+		done = _pictures(_hs[slot], _cs[slot], _gs[slot])
 	_send(slot, done)
 
 
@@ -2359,8 +2365,18 @@ func cards_go() -> void:
 	cards_wait.clear()
 
 
-func _pictures(h: PackedFloat32Array, c: PackedByteArray) -> Array:
-	return [Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, h.to_byte_array()), Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, c)]
+## g: how deep the grooves alone cut each point (_gs), for the second channel where there is one.
+func _pictures(h: PackedFloat32Array, c: PackedByteArray, g: PackedFloat32Array = PackedFloat32Array()) -> Array:
+	var ih := Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, h.to_byte_array())
+	if _two:
+		ih.convert(Image.FORMAT_RGF)
+		if g.size() == TEX * TEX and _adds():
+			var two: PackedFloat32Array = ih.get_data().to_float32_array()
+			for q in range(TEX * TEX):
+				if g[q] < 0.0:
+					two[q * 2 + 1] = -g[q]
+			ih = Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGF, two.to_byte_array())
+	return [ih, Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, c)]
 
 
 ## The ground open up to the bodies that plough (RenderPlough), over the tiles as they are: their points are put back before the next frame's fill (plough_off), so whatever makes or cuts a tile works on
@@ -2988,7 +3004,7 @@ func height_at(d: Vector3, finest: int = LEVELS - 1) -> float:
 			else:
 				y = hs[q + TEX + 1] + (1.0 - fa) * (hs[q + TEX] - hs[q + TEX + 1]) + (1.0 - fb) * (hs[q + 1] - hs[q + TEX + 1])
 			if L > 0 and not floors.is_empty():
-				y += floor_lift(d, y, _marks_at(lay, q, fa, fb), true)
+				y += floor_lift(d, y, _marks_at(lay, q, fa, fb), true, _groove_at(lay, q, fa, fb))
 			return y
 	return 0.0
 
@@ -3753,8 +3769,13 @@ static func floor_most(ring, v: Vector3, u: float, rad: float) -> float:
 
 
 ## tile_floor's twin (tile_read.gdshaderinc): what the new craters' level floors move the ground by at a planet direction, where the tile has the height h and its marks dug it dug deep.
-## whole: as if they were open already (height_at).
-func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
+## whole: as if they were open already (height_at). groove: how much of dug is a trench's or a burn's (_groove_at). The match lays those under the floor, so they add; what older floors dug doesn't, the lower one holds.
+func floor_lift(d: Vector3, h: float, dug: float, whole: bool, groove: float = 0.0) -> float:
+	var old: float = dug
+	var deep: float = dug
+	if groove > 0.0:
+		old = dug - groove if dug - groove >= NOTE_ROOM else 0.0
+		deep = old + groove
 	var ease: float = 1.0 / (WorldCraters.globeFlattenFade() - 1.0)
 	var cut: float = 0.0
 	var most: float = 0.0
@@ -3770,14 +3791,33 @@ func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
 		held = maxf(held, may)
 		w *= w * (3.0 - 2.0 * w)
 		var open: float = 1.0 if whole else float(e[4])
-		cut = minf(cut, open * maxf(w * minf(0.0, float(e[3]) - h - dug), -may))
+		cut = minf(cut, open * maxf(w * minf(0.0, float(e[3]) - h - deep), -may))
 		w *= open
 		most = maxf(most, w)
 		all += w
 		lev += w * float(e[3])
 	if WorldCraters.globeCutOnly():
-		return minf(0.0, dug + cut)
+		return minf(0.0, old + cut)
 	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
+
+
+## Do the floors add to the trenches in this picture? Only where they do in the match, and where a new bowl takes the trenches under it in its own frame.
+func _adds() -> bool:
+	return _two and take_now and WorldTrench.cutsFromFloor() and WorldCraters.globeCutOnly()
+
+
+## How deep a trench or a burn cut a layer at point q and the place past it, by the mesh's own triangles (tile_groove); 0 without floorAdds.
+func _groove_at(lay: int, q: int, fa: float, fb: float) -> float:
+	if not _adds() or (_gs[lay] as PackedFloat32Array).size() != TEX * TEX:
+		return 0.0
+	var g: PackedFloat32Array = _gs[lay]
+	var g10: float = maxf(-g[q + 1], 0.0)
+	var g01: float = maxf(-g[q + TEX], 0.0)
+	if fa + fb <= 1.0:
+		var g00: float = maxf(-g[q], 0.0)
+		return g00 + fa * (g10 - g00) + fb * (g01 - g00)
+	var g11: float = maxf(-g[q + TEX + 1], 0.0)
+	return g11 + (1.0 - fa) * (g01 - g11) + (1.0 - fb) * (g10 - g11)
 
 
 ## How deep a layer's marks dug it at point q and the place past it, by the mesh's own triangles (its ids' fourth channel, as the vertex stage reads it: tile_dug).
@@ -4098,7 +4138,7 @@ func _set_pack(k: int) -> void:
 		_packed.erase(k)
 		return
 	var seen: bool = (draft or bool(e[6])) and _looked_at(k)
-	_packed[k] = [_any(e[5] if draft else e[3]), _off_of(k, _whole() if draft else e[5]), _line_now(), _pictures(e[3], e[4]) if seen and draft else (_pictures(e[0], e[2]) if seen else [])]
+	_packed[k] = [_any(e[5] if draft else e[3]), _off_of(k, _whole() if draft else e[5]), _line_now(), _pictures(e[3], e[4], e[5]) if seen and draft else (_pictures(e[0], e[2], e[3]) if seen else [])]
 	spend(RenderLook.TILE_STEADY_PACK_US)
 
 
@@ -4973,7 +5013,9 @@ func layer_floor(lay: int, gx: float, gy: float, d: Vector3, h: float) -> float:
 		return 0.0
 	var i: int = clampi(int(floor(gx + 1.0e-4)), 0, TEX - 2)
 	var j: int = clampi(int(floor(gy + 1.0e-4)), 0, TEX - 2)
-	return floor_lift(d, h, _marks_at(lay, j * TEX + i, clampf(gx - float(i), 0.0, 1.0), clampf(gy - float(j), 0.0, 1.0)), false)
+	var fa: float = clampf(gx - float(i), 0.0, 1.0)
+	var fb: float = clampf(gy - float(j), 0.0, 1.0)
+	return floor_lift(d, h, _marks_at(lay, j * TEX + i, fa, fb), false, _groove_at(lay, j * TEX + i, fa, fb))
 
 
 ## The lift the shared placement gives what stands at strip x, height y, depth z (bend.gdshaderinc globe_lift's twin).

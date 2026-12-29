@@ -322315,6 +322315,54 @@
       }
     },
     {
+      "id": "render-still-ground-floor-adds-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/floorAdds"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-floor-adds-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/floorAdds": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/floorAdds"
+      }
+    },
+    {
+      "id": "render-still-ground-floor-adds-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/floorAdds": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/floorAdds"
+      }
+    },
+    {
       "id": "render-still-ground-burns-required",
       "schema": "render-still-ground.schema.json",
       "mutate": [

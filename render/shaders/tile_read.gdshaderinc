@@ -114,6 +114,12 @@ float tile_dug(ivec2 a, int layer) {
 	return v.a < 128.0 ? (128.0 - v.a) * 4.0 + (f > 3.0 ? f - 8.0 : f) * 0.5625 : f * 0.28125;
 }
 
+// How much of that is a trench's or a burn's: the second channel beside the height, 0 where the texture has none (RenderTileField._two).
+float tile_groove(ivec2 p, int layer) {
+	ivec2 a = clamp(p, ivec2(0), ivec2(27));
+	return layer < 32768 ? texelFetch(hts, ivec3(a, layer), 0).g : 0.0;
+}
+
 // The most new crater k's level floor may move the ground at v from its middle, u of its radii out (RenderTileField.floor_most is its twin).
 float tile_floor_most(int k, vec3 v, float u) {
 	float a = dot(v, fl_e1[k].xyz) * fl_a[k].w;
@@ -133,7 +139,10 @@ float tile_floor_most(int k, vec3 v, float u) {
 // What the new craters' level floors move the ground by at a planet direction: the store's own rule (WorldStore.combine), on the tile's height there (h) and how deep its older marks
 // dug it (dug). Where floors only cut, the ground is the lower of what the tile has and the new floor worked out from the ground with no mark on it: what the tile will have when it's read again.
 // RenderTileField.floor_lift is its twin.
-float tile_floor(vec3 d, float h, float dug) {
+// groove: how much of dug is a trench's; the floor adds to it, as in the match. Without one (0) the sums are the same, bit for bit.
+float tile_floor(vec3 d, float h, float dug, float groove) {
+	float old = groove > 0.0 ? (dug - groove >= 0.6 ? dug - groove : 0.0) : dug;   // (RenderTileField.NOTE_ROOM)
+	float deep = groove > 0.0 ? old + groove : dug;
 	float cut = 0.0;
 	float most = 0.0;
 	float all = 0.0;
@@ -146,7 +155,7 @@ float tile_floor(vec3 d, float h, float dug) {
 			float may = fl_b[k].w > 0.5 ? tile_floor_most(k, d - fl_a[k].xyz, u) : 1.0e9;
 			held = max(held, may);
 			w *= w * (3.0 - 2.0 * w);
-			cut = min(cut, fl_b[k].y * max(w * min(0.0, fl_b[k].x - h - dug), -may));
+			cut = min(cut, fl_b[k].y * max(w * min(0.0, fl_b[k].x - h - deep), -may));
 			w *= fl_b[k].y;
 			most = max(most, w);
 			all += w;
@@ -154,7 +163,7 @@ float tile_floor(vec3 d, float h, float dug) {
 		}
 	}
 	if (fl_cut > 0.5) {
-		return min(0.0, dug + cut);
+		return min(0.0, old + cut);
 	}
 	return all > 0.0 ? clamp(most * (lev / all - h), -held, held) : 0.0;
 }
@@ -204,7 +213,11 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 		float e01 = tile_dug(i0 + ivec2(0, 1), layer);
 		float e11 = tile_dug(i0 + ivec2(1, 1), layer);
 		fl_d = f.x + f.y <= 1.0 ? e00 + f.x * (e10 - e00) + f.y * (e01 - e00) : e11 + (1.0 - f.x) * (e01 - e11) + (1.0 - f.y) * (e10 - e11);
-		fl_l = tile_floor(dir, h, fl_d);
+		float t00 = tile_groove(i0, layer);
+		float t10 = tile_groove(i0 + ivec2(1, 0), layer);
+		float t01 = tile_groove(i0 + ivec2(0, 1), layer);
+		float t11 = tile_groove(i0 + ivec2(1, 1), layer);
+		fl_l = tile_floor(dir, h, fl_d, f.x + f.y <= 1.0 ? t00 + f.x * (t10 - t00) + f.y * (t01 - t00) : t11 + (1.0 - f.x) * (t01 - t11) + (1.0 - f.y) * (t10 - t11));
 		h += fl_l;
 		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : (wet < 0.0 ? wet - fl_l : 0.0);   // (a lake's level stays where it is; a pool under the ground keeps its sign)
 	}
@@ -296,7 +309,7 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
 	fl_d = 0.0;
 	if (fl_n > 0 && across > tile_l0 + 0.5) {                     // (level 0's tiles take no marks)
 		fl_d = tile_dug(ic, layer);
-		fl_l = tile_floor(dir, h, fl_d);
+		fl_l = tile_floor(dir, h, fl_d, tile_groove(ic, layer));
 		h += fl_l;
 		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : (wet < 0.0 ? wet - fl_l : 0.0);   // (as tile_node)
 	}

@@ -69,11 +69,14 @@ void vertex() {
 		float fl_sp = float(span);
 		float fl_ds = (tile_dug(ic + ivec2(sa.x, 0), layer) - tile_dug(ic - ivec2(sb.x, 0), layer)) / float(max(sa.x + sb.x, 1)) * fl_sp;
 		float fl_dt = (tile_dug(ic + ivec2(0, sa.y), layer) - tile_dug(ic - ivec2(0, sb.y), layer)) / float(max(sa.y + sb.y, 1)) * fl_sp;
+		float fl_g = tile_groove(ic, layer);
+		float fl_gs = (tile_groove(ic + ivec2(sa.x, 0), layer) - tile_groove(ic - ivec2(sb.x, 0), layer)) / float(max(sa.x + sb.x, 1)) * fl_sp;
+		float fl_gt = (tile_groove(ic + ivec2(0, sa.y), layer) - tile_groove(ic - ivec2(0, sb.y), layer)) / float(max(sa.y + sb.y, 1)) * fl_sp;
 		vec2 fl_os = vec2(cell * fl_sp, 0.0);
 		vec2 fl_ot = vec2(0.0, cell * fl_sp);
 		float fl_h = h - fl_l;
-		float fl_s = tile_floor(tile_dir(n, u, wv, st + fl_os), fl_h + hs * fl_sp, max(fl_d + fl_ds, 0.0)) - tile_floor(tile_dir(n, u, wv, st - fl_os), fl_h - hs * fl_sp, max(fl_d - fl_ds, 0.0));
-		float fl_t = tile_floor(tile_dir(n, u, wv, st + fl_ot), fl_h + ht * fl_sp, max(fl_d + fl_dt, 0.0)) - tile_floor(tile_dir(n, u, wv, st - fl_ot), fl_h - ht * fl_sp, max(fl_d - fl_dt, 0.0));
+		float fl_s = tile_floor(tile_dir(n, u, wv, st + fl_os), fl_h + hs * fl_sp, max(fl_d + fl_ds, 0.0), max(fl_g + fl_gs, 0.0)) - tile_floor(tile_dir(n, u, wv, st - fl_os), fl_h - hs * fl_sp, max(fl_d - fl_ds, 0.0), max(fl_g - fl_gs, 0.0));
+		float fl_t = tile_floor(tile_dir(n, u, wv, st + fl_ot), fl_h + ht * fl_sp, max(fl_d + fl_dt, 0.0), max(fl_g + fl_gt, 0.0)) - tile_floor(tile_dir(n, u, wv, st - fl_ot), fl_h - ht * fl_sp, max(fl_d - fl_dt, 0.0), max(fl_g - fl_gt, 0.0));
 		hs += fl_s / (2.0 * fl_sp);
 		ht += fl_t / (2.0 * fl_sp);
 	}
