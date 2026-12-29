@@ -1,0 +1,150 @@
+diff --git a/sim/core/tools/memo_check.gd b/sim/core/tools/memo_check.gd
+index 91c2eeb..aa9ce58 100644
+--- a/sim/core/tools/memo_check.gd
++++ b/sim/core/tools/memo_check.gd
+@@ -90,6 +90,137 @@ func _cold(S: SimState) -> int:
+ 
+ 
+ ## One record of each kind, size and place, against every memo. The serial must stand still, and few columns go cold.
++## Every kept column value against a fresh read after each dig. Columns are read BEFORE the dig, or nothing is kept.
++func _kept() -> void:
++	var was: bool = WorldFill.floodOn()
++	WorldFill.setFlood(true)
++	var S := _new(false)
++	print("      kept: planet 7, ring %d, generation 3, flood on" % int(SimConst.NC * SimConst.COL))
++	SimField._fresh(S)
++	var shore: float = -1.0
++	for i in range(SimField._nc):
++		SimField.pointAt(S, float(i) * SimConst.COL)
++		var g: float = SimField._ground(S, 1)
++		if g > WorldWater.SEA_LEVEL + 5.0 and g < WorldWater.SEA_LEVEL + 30.0:
++			shore = float(i) * SimConst.COL
++			break
++	ok(shore >= 0.0, "kept: a shore to dig on")
++	var n: Dictionary = {"ground": 0, "water": 0, "holes": 0, "buildings": 0, "older pools changed": 0}
++	var dry: float = S.fighters[0].x
++	for d in [["dry", dry, 0.0], ["flooded", shore, 0.0], ["trench", dry + 600.0, 900.0]]:
++		var x: float = d[1]
++		_fill(S, x)
++		for k in range(-40, 41):
++			SimField.holeAt(S, posmod(int(x / SimConst.COL) + k, SimField._nc))
++		var wet: Array = []
++		for r in range(S.storeN):
++			wet.append(S.store[r * WorldStore.STRIDE + WorldStore.O_WATER])
++		var q: Array = _at(S, x, 0.0)
++		if d[2] > 0.0:
++			WorldStore.addTrench(S, q, _at(S, x + d[2], 0.0), 20.0, 120.0, 0.0, 0)
++		else:
++			WorldStore.add(S, q[0], q[1], q[2], 300.0, 90.0, 30.0, 1.0, 0, 0, 0.0, 0)
++		for r in range(wet.size()):
++			n["older pools changed"] += int(S.store[r * WorldStore.STRIDE + WorldStore.O_WATER] != wet[r])
++		_after(S, d[0], n)
++	# An older DRY hole that a newer wet one fills (Rendering's rebake_reach_check, row 9). _spread writes ent.eff, never
++	# O_WATER, so the level is asked as the game asks it.
++	var S2: SimState = _new(false)
++	SimField._fresh(S2)
++	var at0: float = -1.0
++	for i in range(0, SimField._nc, 4):
++		var x: float = float(i) * SimConst.COL
++		var gx: float = _land(S2, x)
++		if gx > WorldWater.SEA_LEVEL + 60.0 and absf(_land(S2, x - 200.0) - gx) < 4.0 and absf(_land(S2, x + 420.0) - gx) < 4.0:
++			at0 = x
++			break
++	ok(at0 >= 0.0, "kept: even dry ground for the two holes")
++	var g0: float = _land(S2, at0)
++	var far: Array = _at(S2, at0 - 70.0, 0.0)
++	var qa: Array = _at(S2, at0, 0.0)
++	var qb: Array = _at(S2, at0 + 260.0, 0.0)
++	WorldStore.add(S2, qa[0], qa[1], qa[2], 200.0, 180.0, 0.0, 1.0, 0, 0, S2.T, 0)
++	_fill(S2, at0 - 130.0)
++	_fill(S2, at0)
++	var lv0: float = WorldStore.waterLevelAt(S2, far[0], far[1], far[2])
++	# Kept water in the band of the older hole that the second record's reach does not clear. A game read takes _w by _t alone.
++	var ser0: int = SimField._serial
++	var band: Array = []
++	for i in range(SimField._nc):
++		var d0: float = SimWrap.sdx(at0, float(i) * SimConst.COL)
++		if d0 > -200.0 and d0 < -92.0:
++			if SimField._t1[i] == ser0:
++				band.append([i, 1, SimField._w1[i]])
++			if SimField._t0[i] == ser0:
++				band.append([i, 0, SimField._w0[i]])
++	print("      kept: band before the join, serial %d, values %s" % [ser0, str(band.map(func(e): return e[2]))])
++	ok(band.size() > 0, "kept: %d water values kept in the band" % band.size())
++	WorldStore.add(S2, qb[0], qb[1], qb[2], 160.0, 150.0, 0.0, 1.0, 0, 0, S2.T, 0, -1, 0, g0 - 10.0)
++	S2.T += 1000.0
++	var lv1: float = WorldStore.waterLevelAt(S2, far[0], far[1], far[2])
++	var outside: int = 0
++	for i in range(SimField._nc):
++		var off: float = SimWrap.sdx(at0, float(i) * SimConst.COL)
++		outside += int(off > -200.0 and off < -60.0)
++	print("      kept: older hole at x %d, level %.1f before and %.1f after" % [int(at0), lv0, lv1])
++	ok(outside > 0, "kept: %d columns in the older hole, outside the newer one's reach" % outside)
++	n["older pools changed"] += int(lv1 != lv0)
++	SimField._fresh(S2)
++	var ser1: int = SimField._serial
++	var held: int = 0
++	var stale: int = 0
++	for e in band:
++		var i: int = e[0]
++		if (SimField._t1[i] if e[1] == 1 else SimField._t0[i]) != ser1:
++			continue
++		held += 1
++		var old: float = SimField._w1[i] if e[1] == 1 else SimField._w0[i]   # the kept value first, then the fresh one
++		SimField.pointAt(S2, float(i) * SimConst.COL)
++		var hh: float = SimField._ground(S2, 1 if e[1] == 1 else SimField._stride)
++		stale += int(WorldField.recordWater(S2, SimField.ox, SimField.oy, SimField.oz, hh) != old)
++	print("      kept: band after the join, serial %d, still kept %d of %d" % [ser1, held, band.size()])
++	ok(stale == 0, "kept: %d stale water values in the band" % stale)
++	for k in n:
++		ok(n[k] > 0, "kept: compared %d %s" % [n[k], k])
++	WorldFill.setFlood(was)
++
++
++func _after(S: SimState, name: String, n: Dictionary) -> void:
++	SimField._fresh(S)
++	var ser: int = SimField._serial
++	for i in range(SimField._nc):
++		var a: bool = SimField._s0[i] == ser
++		var b: bool = SimField._s1[i] == ser
++		n.ground += int(a) + int(b)
++		n.water += int(a and SimField._t0[i] == ser) + int(b and SimField._t1[i] == ser)
++	if SimField._bKey == S.storeHash ^ (S.get_instance_id() << 8) ^ S.bDir.size():
++		n.buildings += SimField._bHave.size()
++	var holes: int = 0
++	if SimField._holesAt == ser:
++		for i in SimField._holes:
++			SimField.pointAt(S, float(i) * SimConst.COL)
++			n.holes += 1
++			holes += int(WorldStore.heightDelta(S, SimField.ox, SimField.oy, SimField.oz) != SimField._holes[i])
++	var other: int = _stale(S)
++	ok(holes == 0 and other == 0, "kept, %s: %d stale holes, %d other stale values" % [name, holes, other])
++
++
++func _land(S: SimState, x: float) -> float:
++	SimField.pointAt(S, x)
++	return SimField._ground(S, 1)
++
++
++func _dig(S: SimState, x: float, r: float) -> void:
++	var q: Array = _at(S, x, 0.0)
++	WorldStore.add(S, q[0], q[1], q[2], r, maxf(_land(S, x) - WorldWater.SEA_LEVEL + 80.0, 60.0), 30.0, 1.0, 0, 0, 0.0, 0)
++
++
++func _read(S: SimState, x: float) -> void:
++	_fill(S, x)
++	for k in range(-40, 41):
++		SimField.holeAt(S, posmod(int(x / SimConst.COL) + k, SimField._nc))
++
++
+ func _records() -> void:
+ 	var S := _new(false)
+ 	var x0: float = S.fighters[0].x
+@@ -310,6 +441,7 @@ func _init() -> void:
+ 		return
+ 	_records()
+ 	_forks()
++	_kept()
+ 	var lb: Array = _biomePlaces()
+ 	print("the last biome point: 48 places, 6 steps each, %d wrong; the answer moved %d times" % [lb[0], lb[1]])
+ 	ok(lb[0] == 0, "the last biome point asked is what a sample gives, on a turned line, after a rollback, beside another planet's match and past a crater (%d wrong)" % lb[0])
