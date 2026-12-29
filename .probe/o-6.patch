@@ -1,0 +1,297 @@
+diff --git a/render/core/building_collapse.gd b/render/core/building_collapse.gd
+index 38d9634d1..070caf1ee 100644
+--- a/render/core/building_collapse.gd
++++ b/render/core/building_collapse.gd
+@@ -22,19 +22,28 @@ static func data() -> Dictionary:
+ 	return _data
+ 
+ 
+-## The plan a building_fall event gives: VFX's, from the same numbers VFX reads (its height, width, delay and the side away from the blast).
+-static func plan_of(e) -> Dictionary:
++## The pool's instances for tiers in the air: behind the fighter plane, and in the front row.
++static func pool(front: bool) -> int:
++	if VfxCollapse.into_hole_on():
++		return RenderLook.COLLAPSE_POOL0_HOLE if front else RenderLook.COLLAPSE_POOL_HOLE
++	return RenderLook.COLLAPSE_POOL0 if front else RenderLook.COLLAPSE_POOL
++
++
++## The plan a building_fall event gives: VFX's, from the same numbers VFX reads (its height, width, delay and the side away from the blast; and with house_into_hole on the hole under it: how deep, and
++## which side is deeper, VfxCollapse.hole_under).
++static func plan_of(e, hole: Vector2 = Vector2.ZERO) -> Dictionary:
+ 	var x: float = float(e.x)
+ 	var cx = e.get("cx")
+-	return VfxCollapse.plan(float(e.depth), float(e.w), float(e.delay), SimWrap.sdx(x if cx == null else float(cx), x))
++	return VfxCollapse.plan(float(e.depth), float(e.w), float(e.delay), SimWrap.sdx(x if cx == null else float(cx), x), hole.x, hole.y)
+ 
+ 
+ ## The building t seconds into its fall (t from the plan's start: the event's tick plus its delay), its heights scaled by k (the height it was drawn
+ ## at over the plan's): `stand`, the height the standing part is cut at (-1: none stands); `fall`, the tiers in the air, each [tier, bottom, top as they
+ ## stood, how far it has dropped, its tip in radians]; `done` once the last has landed and the plan's time is out. Drops go by VfxCollapse.G times k, so
+ ## a tier lands half into the heap whatever the drawn height. The tip grows as the square of its share of the drop (it starts slowly, as a tier
+-## that has just broken off).
+-static func pose(plan: Dictionary, t: float, k: float) -> Dictionary:
++## that has just broken off). hole: how far the ground lies under the floor it is drawn from: a tier then goes on past the floor line and is at the bottom at its own landing time, which is its pieces' and its
++## dust's (VFX's plan has the hole in its times).
++static func pose(plan: Dictionary, t: float, k: float, hole: float = 0.0) -> Dictionary:
+ 	var tiers: Array = plan.get("tiers", [])
+ 	var n: int = tiers.size()
+ 	var broke: int = 0
+@@ -49,6 +58,9 @@ static func pose(plan: Dictionary, t: float, k: float) -> Dictionary:
+ 			continue
+ 		var s: float = maxf(t - brk, 0.0)
+ 		var u: float = clampf(s / maxf(land - brk, 1.0e-3), 0.0, 1.0)
+-		fall.append([i, float(tr["y0"]) * k, float(tr["y1"]) * k, 0.5 * VfxCollapse.G * k * s * s, float(tr["lean"]) * u * u, float(tr.get("push", 0.0)) * k * s])   # the last: how far it has been shoved along the line (VfxCollapse.struck)
++		var down: float = 0.5 * VfxCollapse.G * k * s * s
++		if hole > 0.0:
++			down = u * u * (0.5 * (float(tr["y0"]) + float(tr["y1"])) * k + hole)
++		fall.append([i, float(tr["y0"]) * k, float(tr["y1"]) * k, down, float(tr["lean"]) * u * u, float(tr.get("push", 0.0)) * k * s])   # the last: how far it has been shoved along the line (VfxCollapse.struck)
+ 	var stand: float = float(tiers[broke]["y1"]) * k if broke < n else -1.0
+ 	return {"stand": stand, "fall": fall, "done": broke >= n and fall.is_empty() and t >= float(plan.get("dur", 0.0))}
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 654d6bba4..33a7897a4 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -111,6 +111,8 @@ const Z_BUILDING_FRONT: float = -140.0   # a building with no depth from the sim
+ const IMPLODE_S: float = 0.5
+ const COLLAPSE_POOL: int = 48   # the collapse (data/render/collapse.json): building instances kept for tiers in the air, behind the fighter plane (eight towers of six)
+ const COLLAPSE_POOL0: int = 12  # ... and in row 0, in front of it
++const COLLAPSE_POOL_HOLE: int = 96    # ... with VFX's house_into_hole on: a beam through a village brings its houses down together, two or three tiers each
++const COLLAPSE_POOL0_HOLE: int = 24
+ ## The roof break (Game Design's roof send, World's data/biomes/roof.json; docs/rendering/pending/roof-break/). A house a felled body is
+ ## sent down into breaks where he went in: a ragged hole of ROOF_HOLE_R units (at most ROOF_HOLE_W of the house's width) round his
+ ## entry, in its roof's top, reaching ROOF_HOLE_DEEP times that down through the lid and the floors under it, opening over ROOF_HOLE_TICKS
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 02a3ded43..938077a8c 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -1230,7 +1230,7 @@ func _on_drained(events: Array, lines: Array) -> void:
+ 	for e in events:
+ 		if String(e.type) == "arena_turn":
+ 			_arena_turn(e)
+-	planet.consume(events, host.S.T)
++	planet.consume(events, host.S.T, host.S)
+ 	if roll_on:
+ 		camera_roll.consume(host.S, events, split_rig if compositor != null else null)   # the rig's story, once it has read the tick
+ 	RenderAnim.consume(host.S, events)
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index ab1c15ea2..6a53e8fb4 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -796,8 +796,9 @@ func _send_spread(S: SimState, src: PlanetView) -> void:
+ 
+ ## One tick's fx events at sim time T, as the host drains them: the evacuate events start the flight, blows startle
+ ## the crowd, and implodes start their buildings' sink at the ripple's delay.
+-func consume(events: Array, T: float = 0.0) -> void:
++func consume(events: Array, T: float = 0.0, S: SimState = null) -> void:
+ 	flight.consume(events)
++	var into: bool = S != null and RenderCollapse.on and VfxCollapse.into_hole_on()   # (VFX's house_into_hole row: both halves of a fall read the hole under it)
+ 	var roof: bool = WorldBrunt.roofOn()
+ 	var met: Dictionary = {}   # the buildings a sent body met in this tick (its fall comes before the hit's event): their fall is tiered too, broken at the hit
+ 	if RenderCollapse.on and VfxCollapse.hit_first():
+@@ -821,6 +822,10 @@ func consume(events: Array, T: float = 0.0) -> void:
+ 			_blows.append(e.x)
+ 			if e.type == "crater":
+ 				_blasts.append([float(e.x), float(e.y)])
++		elif e.type == "building_fall" and into and int(e.b) >= 0:
++			var hole: Vector2 = _fall_hole(S, e, int(e.b))
++			if String(e.mode) == "implode" or met.has(int(e.b)) or hole.x >= VfxCollapse.p("into_hole", "hole_min"):   # (a house whose ground was dug away falls as "burst", World's undermine)
++				_fall_into(S, e, int(e.b), hole, T)
+ 		elif e.type == "building_fall" and (String(e.mode) == "implode" or met.has(int(e.b))):
+ 			if int(e.b) >= 0:
+ 				_falls[int(e.b)] = [T + float(e.delay), -1.0]
+@@ -833,6 +838,30 @@ func consume(events: Array, T: float = 0.0) -> void:
+ 			_note_hit(e)
+ 
+ 
++## The hole under a building that falls, in VFX's own numbers so the house, its pieces and its dust keep time: x how far the ground lies under the floor it stood on, y the deeper side. World's floorY, where the
++## event or the building has one, is the floor it is drawn falling from too; without it that is the one it was last drawn standing on.
++func _fall_hole(S: SimState, e, bi: int) -> Vector2:
++	var b = S.buildings[bi]
++	for src in [e, b]:
++		var y = src.get("floorY")
++		if y != null and not is_nan(float(y)):
++			if bi < _floor_at.size():
++				_floor_at[bi] = float(y)
++			break
++	return VfxCollapse.hole_under(S, float(e.x), b.z, float(e.w), VfxCollapse.floor_of(S, e, b))
++
++
++## It falls into it: no wait for the ripple when its ground is gone, and its tiers go on down to the bottom, from the floor it is drawn on.
++func _fall_into(S: SimState, e, bi: int, hole: Vector2, T: float) -> void:
++	var b = S.buildings[bi]
++	var deep: float = hole.x
++	if _plain_foot(bi) and not is_nan(_floor_at[bi]):
++		deep = VfxCollapse.hole_under(S, float(e.x), b.z, float(e.w), _floor_at[bi]).x
++	_falls[bi] = [T + VfxCollapse.wait_of(float(e.delay), hole.x), -1.0]
++	_coll_end(bi)
++	_coll[bi] = [RenderCollapse.plan_of(e, hole), {}, T, float(e.x), deep]
++
++
+ ## The buildings an event changed, for the sweep: the next refresh visits them wherever they stand. The sim's damage
+ ## throws debris from the building's own x (WorldStructures.damageBuilding); its floors, falls, stages and lodges name
+ ## the building; people who flee name theirs and the one they shelter in (WorldCollateral.kill).
+@@ -1318,6 +1347,10 @@ func _visit(S: SimState, bi: int, dirty: PackedByteArray, dchg: bool, force: boo
+ 		elif not _fold.is_empty() and absf(float(_fold[1]) - S.T) < 0.5:
+ 			var delay: float = clampf(absf(SimWrap.sdx(float(_fold[0]), b.x)) / WorldStructures.IMPLODE_SPEED, 0.0, WorldStructures.IMPLODE_MAX_DELAY)
+ 			_falls[bi] = [float(_fold[1]) + delay, seen[0]]
++			if RenderCollapse.on and VfxCollapse.into_hole_on():   # past the sim's cap of fall events a tick: it falls like the rest, planned from the building itself (as VFX's _folded does)
++				var fe: Dictionary = {"x": b.x, "w": b.w, "depth": b.h, "delay": delay, "cx": float(_fold[0])}
++				_fall_into(S, fe, bi, _fall_hole(S, fe, bi), float(_fold[1]))
++				_falls[bi][1] = seen[0]
+ 	var footed: bool = force or due
+ 	if moved or force:
+ 		var fo: Vector2 = _footing(S, b, bi, RenderLook.TILE_FOOT_KEEP and not force)
+@@ -2162,7 +2195,7 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
+ 			# The hit's height is on the drawn building, the plan's tiers are at its full height: k is one over the other (a house already damaged stands lower).
+ 			cp[0] = VfxCollapse.struck(cp[0], (float(_struck[bi][0].y) - base) / maxf(k, 0.05), VfxCollapse.way_of(_struck[bi][0], float(cp[3])))
+ 			_struck.erase(bi)
+-		var po: Dictionary = RenderCollapse.pose(cp[0], S.T - float(f[0]), k)
++		var po: Dictionary = RenderCollapse.pose(cp[0], S.T - float(f[0]), k, float(cp[4]) if cp.size() > 4 else 0.0)
+ 		if float(f[1]) < 0.0 or b.alive or bool(po["done"]):
+ 			_coll_end(bi)
+ 			_falls.erase(bi)
+@@ -4349,12 +4382,12 @@ func _make_props(S: SimState) -> void:
+ 	_struck.clear()
+ 	_air.clear()
+ 	if RenderCollapse.on:
+-		for q in range(RenderLook.COLLAPSE_POOL):
++		for q in range(RenderCollapse.pool(false)):
+ 			_pool_free.append(_n_inst + q)
+-		for q in range(RenderLook.COLLAPSE_POOL0):
++		for q in range(RenderCollapse.pool(true)):
+ 			_pool_free0.append(_n_inst0 + q)
+-		_n_inst += RenderLook.COLLAPSE_POOL
+-		_n_inst0 += RenderLook.COLLAPSE_POOL0
++		_n_inst += RenderCollapse.pool(false)
++		_n_inst0 += RenderCollapse.pool(true)
+ 	_bld = _multimesh(box, _n_inst, BUILDING_TOP, true, true, z0, z1)
+ 	_bld0 = _multimesh(box, _n_inst0, BUILDING_TOP, true, true, z0, z1)
+ 	for k in range(_n_inst):
+diff --git a/render/tools/shape_check.gd b/render/tools/shape_check.gd
+index 6a086360f..d2b1d7795 100644
+--- a/render/tools/shape_check.gd
++++ b/render/tools/shape_check.gd
+@@ -253,6 +253,7 @@ func _run() -> void:
+ 	_expect(float(sb_rows[0][1]) <= 37.5 and float(sb_rows[1][1]) <= 37.5, "the walls' margin: the ledger hall's top tier and the crown tower's chamfer reach within 37.5 units of their box, as World's shape-boxes.md asks (short by %s)" % str(sb_rows))
+ 	_collapse()
+ 	_collapse_rollback()
++	_collapse_hole()
+ 	print("shape check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
+ 	quit(0 if fails == 0 else 1)
+ 
+@@ -323,7 +324,7 @@ func _collapse() -> void:
+ 				lower = lower and float(tops[i]) <= float(tops[i - 1]) + 0.01
+ 			var what: String = "tower" if bi == tall else "house"
+ 			if on:
+-				_expect(float(tops[0]) < top0 - 1.0 and lower and drawn_half and tipped and dropped and drawn_end and not P._coll.has(bi) and not P._falls.has(bi) and P._pool_free.size() == RenderLook.COLLAPSE_POOL,
++				_expect(float(tops[0]) < top0 - 1.0 and lower and drawn_half and tipped and dropped and drawn_end and not P._coll.has(bi) and not P._falls.has(bi) and P._pool_free.size() == RenderCollapse.pool(false),
+ 					"collapse on, the %s (%.0f high, %d tiers over %.2f s): its top breaks at once (drawn top %.0f, was %.0f), the standing part only comes lower (%s), still drawn at 0.55 s (%s), a tier in the air tips away from the blast (%s) and drops (%s), nothing drawn after %.2f s and the pool whole again (%s, %d of %d free)" % [what, b.h, (plan["tiers"] as Array).size(), dur, float(tops[0]), top0, lower, drawn_half, tipped, dropped, dur + 0.2, drawn_end, P._pool_free.size(), RenderLook.COLLAPSE_POOL])
+ 			else:
+ 				_expect(not drawn_half and P._pool_free.is_empty(), "collapse off (the control), the %s: the half-second sink as before, nothing drawn at 0.55 s (%s), no pool (%d)" % [what, drawn_half, P._pool_free.size()])
+@@ -331,6 +332,23 @@ func _collapse() -> void:
+ 	RenderCollapse.on = false
+ 
+ 
++## A house that falls over a hole (VFX's house_into_hole; RenderCollapse.pose's hole): each tier's middle is at the bottom of the hole at its own landing time, which is its pieces' and its dust's, whatever the hole's
++## depth and however low the house had been beaten; and nothing of it is left once the plan is out.
++func _collapse_hole() -> void:
++	for drop in [0.0, 200.0, 900.0]:
++		for k in [1.0, 0.4]:
++			var plan: Dictionary = VfxCollapse.plan(340.0, 200.0, 0.0, 1.0, drop, 1.0)
++			var off: float = 0.0
++			var seen: int = 0
++			for i in range((plan["tiers"] as Array).size()):
++				for f in RenderCollapse.pose(plan, float(plan["tiers"][i]["land"]) - 1.0e-4, k, drop)["fall"]:
++					if int(f[0]) == i:
++						seen += 1
++						off = maxf(off, absf(0.5 * (float(f[1]) + float(f[2])) - float(f[3]) + drop))
++			_expect(seen == (plan["tiers"] as Array).size() and off < 2.0 and RenderCollapse.pose(plan, float(plan["dur"]) + 0.01, k, drop)["done"] == true,
++				"a house at %.1f of its height falls %.0f under its floor: %d tiers reach the bottom as their pieces do, %.2f off at most" % [k, drop, seen, off])
++
++
+ ## A rollback that undoes a fall (online: the restored state has the building standing; a re-run's events never reach the picture): the tallest
+ ## building falls, and 2 or 18 ticks on the sim stands it up again. The frame after, it is drawn whole at its old top with nothing of the fall left,
+ ## with the collapse on (no tier in the air, the pool whole) and off (today's sink ends, rather than going on sinking for the rest of its half second).
+@@ -363,7 +381,7 @@ func _collapse_rollback() -> void:
+ 			b.alive = true
+ 			S.T = t0 + float(back + 1) / 60.0
+ 			P.refresh(S, false)
+-			var clean: bool = not P._coll.has(tall) and not P._falls.has(tall) and (P._pool_free.size() == RenderLook.COLLAPSE_POOL if on else P._pool_free.is_empty())
++			var clean: bool = not P._coll.has(tall) and not P._falls.has(tall) and (P._pool_free.size() == RenderCollapse.pool(false) if on else P._pool_free.is_empty())
+ 			_expect(mid < top0 - 1.0 and absf(P._top[tall] - top0) < 0.5 and clean,
+ 				"collapse %s, a fall rolled back %d ticks in: drawn top %.0f mid-fall (was %.0f), then %.0f the frame the sim stands it again, nothing of the fall left (%s)" % ["on" if on else "off", back, mid, top0, P._top[tall], clean])
+ 	RenderCollapse.on = false
+diff --git a/render/tools/village_houses_check.gd b/render/tools/village_houses_check.gd
+index 5f1444277..7f1e40e99 100644
+--- a/render/tools/village_houses_check.gd
++++ b/render/tools/village_houses_check.gd
+@@ -7,6 +7,8 @@ extends SceneTree
+ ## 4. the numbers packed for the shader come out whole: rows of windows a floor, footing, palette column.
+ ## What the shader paints there is not seen headless: that is the picture test's (docs/rendering/pending/village-houses/README.md).
+ ##   godot --headless --path . --script res://render/tools/village_houses_check.gd [-- --planet=3 --touch=3 --seed=1]
++## --into-hole: with the collapse and VFX's house_into_hole on, and then
++## 5. a house whose floor is known (World's floorY) and whose ground is gone starts to fall on the tick it dies.
+ ## --as-before: with data/render/collapse.json footing off, as until 2026-12-27: rows 2 and 3 must fail.
+ 
+ const SLACK: float = 5.0        # the footing's depth is handed over in fours
+@@ -16,6 +18,7 @@ const SPAN: float = 1200.0      # the beam's run, either way
+ var main: Node
+ var opt := {"planet": "3", "touch": "3", "seed": "1"}
+ var before: bool = false
++var into: bool = false
+ var fails: int = 0
+ var _bz: float = 0.0
+ 
+@@ -27,6 +30,8 @@ func _initialize() -> void:
+ 			opt[kv[0]] = kv[1]
+ 		elif kv[0] == "as-before":
+ 			before = true
++		elif kv[0] == "into-hole":
++			into = true
+ 	var vpn := SubViewport.new()
+ 	vpn.size = Vector2i(1280, 720)
+ 	root.add_child(vpn)
+@@ -111,6 +116,13 @@ func _run() -> void:
+ 	main.started = true
+ 	RenderTileField.steady_fill = true
+ 	RenderCollapse.footing = not before
++	if into:
++		RenderCollapse.on = true
++		main.host.vfx.collapse_on = true
++		VfxCollapse.warm()
++		var ih: Dictionary = (VfxCollapse._data.get("into_hole", VfxCollapse.DEFAULTS["into_hole"]) as Dictionary).duplicate()
++		ih["on"] = 1
++		VfxCollapse._data["into_hole"] = ih
+ 	PlanetView.record_writes = true
+ 	var S: SimState = _match()
+ 	var P: PlanetView = main.planet
+@@ -158,6 +170,8 @@ func _run() -> void:
+ 	var n_fell := {}
+ 	var hit := {}
+ 	var ticks: int = 60 + AFTER
++	var holed: int = 0
++	var wait: float = 0.0
+ 	for i in range(ticks):
+ 		if i < 60:
+ 			var x: float = x0 - SPAN + 2.0 * SPAN * float(i) / 60.0
+@@ -182,6 +196,9 @@ func _run() -> void:
+ 			if b.alive:
+ 				floor_[bi] = WorldStructures.baseY(S, b)
+ 			else:
++				if into and not n_fell.has(bi) and P._falls.has(bi) and VfxCollapse.hole_under(S, b.x, b.z, b.w, VfxCollapse.floor_of(S, {}, b)).x >= VfxCollapse.p("into_hole", "hole_min"):
++					holed += 1
++					wait = maxf(wait, float(P._falls[bi][0]) - S.T)
+ 				n_fell[bi] = true
+ 			var d: Array = _drawn(P, bi)
+ 			if d.is_empty():
+@@ -201,6 +218,10 @@ func _run() -> void:
+ 	_ok(n_over.size() >= 3 and n_fell.size() >= 3, "the run dug under %d standing houses and brought %d down" % [n_over.size(), n_fell.size()])
+ 	_ok(worst <= SLACK, "2. no wall is drawn lower than its footing, on any frame: %.1f at most (%s)" % [worst, worst_at])
+ 	_ok(hang <= 1.0, "3. no standing house hangs over its hole, on any frame: its lowest drawn point is %.1f over the ground at most (%s)" % [hang, hang_at])
++	if into and holed == 0:
++		print("VOID 5. no house that fell had a floor of World's (floorY) over a hole")
++	elif into:
++		_ok(wait <= 0.0, "5. %d houses whose ground was gone started to fall on the tick they died (longest wait %.2f s)" % [holed, wait])
+ 	PlanetView.record_writes = false
+ 	print("village houses check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
+ 	quit(0 if fails == 0 else 1)

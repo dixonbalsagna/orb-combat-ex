@@ -1,0 +1,189 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index a27026336be779ab3cc8f039b5b64bba9eee03aa..16aeff6c53567855f3cd29ad29bded446d7dc3fa 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -876,6 +876,11 @@ const TILE_FOOT_CAP: float = 320.0
+ ## FOOT_SHORT: all of its footing a house that falls over a hole still shows.
+ const EARTH_SPARE: float = 120.0
+ const FOOT_SHORT: float = 40.0
++## FOOT_UNDER: a standing house nothing has dug under has this much earth under its footing: a finer tile can lie that much lower than the one its footing was read on (17 units measured), and no gap shows till it's read again.
++## TILE_FOOT_NOW: footings read in the frame a tile of level TILE_FOOT_NOW_L or finer comes under them, at most; the rest in the next frames.
++const FOOT_UNDER: float = 48.0
++const TILE_FOOT_NOW: int = 24
++const TILE_FOOT_NOW_L: int = 2
+ const DUG_BACK: int = 64
+ const TILE_FOOT_READS: int = 6
+ const TILE_FOOT_SCAN: int = 64
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index 6a53e8fb4a3f05a0843bc4563ee1eb86c250d104..547e78915869b7ae691c559b281718fc6abd2738 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -216,6 +216,9 @@ var _dug_hash: int = 0
+ var _dug_last: Array = []             # ... and the last of them
+ var _plan_x := PackedFloat64Array()   # the buildings' places along the match's first line, in order, ...
+ var _plan_i := PackedInt32Array()     # ... and whose each is
++var _feet_due: Dictionary = {}        # the houses under a tile that has just come: their footings are read first (_feet_now), ...
++var _feet_ver: int = -1               # ... and the tiles' version that was looked at last
++static var feet_walk: bool = false    # tests only: footings are read only as the walk round all houses gets to them (village_houses_check --walk-only must fail)
+ var _falls: Dictionary = {}          # building -> [sim time its sink starts, standing height]: implodes in progress
+ var _coll: Dictionary = {}           # the collapse (RenderCollapse, on): building -> [VFX's plan, {tier: its pool instance}]: one of _falls coming down in its tiers
+ var _struck: Dictionary = {}         # building -> [where a sent body met it, the tick's time]: its fall breaks there first (VfxCollapse.struck)
+@@ -2020,6 +2023,8 @@ func _tile_foot_slice(S: SimState, cam: Vector3) -> void:
+ 		return   # no tile has changed since the last pass
+ 	var left: int = RenderLook.TILE_FOOT_READS if tile_field.frame_room else 2
+ 	var seen: int = RenderLook.TILE_FOOT_SCAN
++	if RenderCollapse.footing and tile_field.field_world and not feet_walk:
++		left = maxi(left - _feet_now(S), 0)
+ 	while left > 0 and seen > 0:
+ 		seen -= 1
+ 		if _tf_i >= n:
+@@ -2042,6 +2047,54 @@ func _tile_foot_slice(S: SimState, cam: Vector3) -> void:
+ 			_foot[bi] = f
+ 
+ 
++## The plain footing: the houses on ground that has just come in another size of tile have theirs read in that very frame. (The walk below takes the best part of a second to get round to one: till then a wall ended as much
++## as 17 units over the finer ground, or went that much too deep.) Returns how many were read.
++func _feet_now(S: SimState) -> int:
++	var v: int = tile_field.version
++	if v != _feet_ver:
++		if v < _feet_ver:
++			_feet_ver = -1   # (another field)
++		for e in tile_field._stored:
++			if int(e[0]) <= _feet_ver or (e as Array).size() > 3:   # (more than three: a part of it a mark changed, and a house over a mark keeps its footing)
++				continue
++			for k in ([e[1]] if int(e[1]) == int(e[2]) else [e[1], e[2]]):   # (the tile its place held before is gone: a wider one is drawn there now)
++				if int(k) >= 0 and ((int(k) >> 3) & 7) >= RenderLook.TILE_FOOT_NOW_L:
++					_feet_under(S, int(k))
++		_feet_ver = v
++	var n: int = 0
++	for bi in _feet_due.keys():
++		if n >= RenderLook.TILE_FOOT_NOW:
++			break
++		_feet_due.erase(bi)
++		var b = S.buildings[bi]
++		if not b.alive or _over[bi] == 1 or _falls.has(bi) or _drops.has(bi) or _ft_ver[bi] == v:
++			continue
++		n += 1
++		var f: Vector2 = _footing(S, b, bi)
++		var moved: bool = absf(f.x - _foot[bi].x) > 1.0
++		_foot[bi] = f
++		if moved:
++			_bld_seen[bi][4] = _set_building(S, bi, b, WorldStructures.curH(b))
++	return n
++
++
++## The houses whose lots tile k reaches are due.
++func _feet_under(S: SimState, k: int) -> void:
++	var tn: int = RenderTileField.level_n((k >> 3) & 7)
++	var p: Vector2 = tile_field.line_place(RenderTileField.node_dir(k & 7, tn, (k >> 6) & 511, (k >> 15) & 511, RenderTileField.CELLS / 2, RenderTileField.CELLS / 2))
++	var reach: float = 0.75 * RenderTileField.edge() / float(tn)   # (its corners)
++	var half: float = reach + 0.5 * _wmax
++	var x0: float = SimWrap.wrap(p.x - half)
++	for run in ([[0.0, SimConst.W]] if 2.0 * half >= SimConst.W else [[x0, x0 + 2.0 * half], [0.0, x0 + 2.0 * half - SimConst.W]]):
++		var i: int = _plan_x.bsearch(float(run[0]))
++		while i < _plan_x.size() and _plan_x[i] <= float(run[1]):
++			var bi: int = _plan_i[i]
++			i += 1
++			var b = S.buildings[bi]
++			if b.alive and _over[bi] == 0 and absf(p.y - float(b.g.z)) <= reach + 0.5 * _depth(b).y:
++				_feet_due[bi] = true
++
++
+ ## The tile reads kept (footings, figures) are of one field: another one starts them again.
+ func _tiles_seen() -> void:
+ 	if _ft_field != tile_field:
+@@ -2255,6 +2308,8 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
+ 			line = maxf(line, base - RenderLook.FOOT_SHORT)
+ 			down_to = line
+ 		_low[bi] = down_to
++		if _over[bi] == 0 and b.alive:
++			down_to = line - RenderLook.FOOT_UNDER   # (in the ground, so nothing asks how low it is)
+ 	_top[bi] = base + h - sink if standing else -INF
+ 	_ridge[bi] = _top[bi]
+ 	var ps: Array = _parts[bi]
+@@ -2418,6 +2473,8 @@ func _footings_new(S: SimState) -> void:
+ 	_over.resize(nb)
+ 	_over.fill(0)
+ 	_over_due.clear()
++	_feet_due.clear()
++	_feet_ver = -1
+ 	_low.resize(nb)
+ 	_low.fill(NAN)
+ 	_dug_n = 0
+diff --git a/render/tools/village_houses_check.gd b/render/tools/village_houses_check.gd
+index 7f1e40e99698ee57f058f3157b6608e79da3fade..8d219097baabb0a592551cc8739089218316c2a5 100644
+--- a/render/tools/village_houses_check.gd
++++ b/render/tools/village_houses_check.gd
+@@ -4,6 +4,8 @@ extends SceneTree
+ ## 1. at rest, before any dig: a wall goes as far under its floor line as its lot slopes, as it always did.
+ ## 2. no wall is drawn lower under its floor line than that, on any frame: what is under it is earth (the shader's: under the depth in win_tex) or nothing. A house that sinks as it falls counts too.
+ ## 3. no standing house hangs: its lowest drawn point is at or under the ground there is at the nine places of its lot, bowls and all, from the frame of the dig.
++##    A house nothing has dug under goes by the ground as it's drawn now, and its painted wall ends at that ground on every frame, whatever size of tile has just come (row 5; --walk-only, its footing read only as the
++##    walk round all houses gets to it, must fail it).
+ ## 4. the numbers packed for the shader come out whole: rows of windows a floor, footing, palette column.
+ ## What the shader paints there is not seen headless: that is the picture test's (docs/rendering/pending/village-houses/README.md).
+ ##   godot --headless --path . --script res://render/tools/village_houses_check.gd [-- --planet=3 --touch=3 --seed=1]
+@@ -30,6 +32,8 @@ func _initialize() -> void:
+ 			opt[kv[0]] = kv[1]
+ 		elif kv[0] == "as-before":
+ 			before = true
++		elif kv[0] == "walk-only":
++			PlanetView.feet_walk = true
+ 		elif kv[0] == "into-hole":
+ 			into = true
+ 	var vpn := SubViewport.new()
+@@ -146,17 +150,22 @@ func _run() -> void:
+ 	var deep := {}       # how far each lot slopes under its floor
+ 	var floor_ := {}     # the floor it last stood on
+ 	var rest_off: float = 0.0
++	var rest_at: String = "none"
+ 	var rows_off: int = 0
+ 	for bi in on:
+ 		var b = S.buildings[bi]
+ 		floor_[bi] = WorldStructures.baseY(S, b)
+ 		deep[bi] = clampf(float(floor_[bi]) - _lowest(S, P, bi), 0.0, RenderLook.TILE_FOOT_CAP)
+ 		var d: Array = _drawn(P, bi)
+-		rest_off = maxf(rest_off, absf(float(floor_[bi]) - float(deep[bi]) - float(d[0])))
++		var off: float = absf(float(floor_[bi]) - float(deep[bi]) - float(d[1]))
++		if off > rest_off:
++			rest_off = off
++			var lay: int = P.tile_field._at_any
++			rest_at = "building %d, on a tile of level %d, its footing read %d tiles ago" % [bi, (P.tile_field._keys[lay] >> 3) & 7 if lay >= 0 else -1, P.tile_field.version - P._ft_ver[bi]]
+ 		var img: Image = (P._win0 if P._row0[bi] >= 0 else P._win)[0]
+ 		var a: int = int(PlanetView.inst_get(img, P._inst[bi][0], 1, 13).a)
+ 		rows_off += int((a & 15) != RenderShapes.rows(b.h / float(maxi(int(b.floors), 1))) or (not before and absf(float(((a >> 4) & 127) * 4) - float(deep[bi])) > SLACK) or ((a >> 11) & 31) >= RenderBiomeLook.COUNT)
+-	_ok(rest_off <= SLACK, "1. at rest each house's wall ends at the foot of its lot, %.1f off at most (%.0f at most)" % [rest_off, SLACK])
++	_ok(rest_off <= SLACK, "1. at rest each house's wall ends at the foot of its lot, %.1f off at most (%.0f at most; %s)" % [rest_off, SLACK, rest_at])
+ 	_ok(rows_off == 0, "4. what the shader is handed comes out whole for each (%d not)" % rows_off)
+ 	# the beam: a crater every second tick along the houses' own row, a trench under their fronts, and what it does to the houses it passes
+ 	var zs: Array = on.map(func(bi): return float(S.buildings[bi].z))
+@@ -166,6 +175,8 @@ func _run() -> void:
+ 	var worst_at: String = ""
+ 	var hang: float = -INF
+ 	var hang_at: String = ""
++	var bare: float = 0.0
++	var bare_at: String = "none"
+ 	var n_over := {}
+ 	var n_fell := {}
+ 	var hit := {}
+@@ -203,6 +214,12 @@ func _run() -> void:
+ 			var d: Array = _drawn(P, bi)
+ 			if d.is_empty():
+ 				continue
++			if b.alive and not before and P._over[bi] == 0:   # nothing has dug under it: its lot is the ground as it's drawn now
++				deep[bi] = clampf(float(floor_[bi]) - _lowest(S, P, bi), 0.0, RenderLook.TILE_FOOT_CAP)
++				var gap: float = float(d[1]) - (float(floor_[bi]) - float(deep[bi]))
++				if gap > bare:
++					bare = gap
++					bare_at = "tick %d, building %d" % [i, bi]
+ 			var under: float = (float(d[2]) if b.alive else float(floor_[bi])) - float(d[1]) - float(deep[bi])   # (standing: from the floor line it was drawn on)
+ 			if under > worst:
+ 				worst = under
+@@ -222,6 +239,7 @@ func _run() -> void:
+ 		print("VOID 5. no house that fell had a floor of World's (floorY) over a hole")
+ 	elif into:
+ 		_ok(wait <= 0.0, "5. %d houses whose ground was gone started to fall on the tick they died (longest wait %.2f s)" % [holed, wait])
++	_ok(before or bare <= SLACK, "5. no earth shows under a house nothing has dug under, on any frame: its wall ends %.1f over the ground at most (%.0f at most; %s)" % [bare, SLACK, bare_at])
+ 	PlanetView.record_writes = false
+ 	print("village houses check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
+ 	quit(0 if fails == 0 else 1)
