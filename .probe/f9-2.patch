@@ -1,0 +1,65 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 0facf81..b21669e 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -686,6 +686,7 @@ const SLD_BACK: int = 120
+ const SLD_LET: int = 36               # ... over this many when the player goes for somebody else: it begins on that tick
+ const SLD_FOE: float = 9.5             # ... the room an enemy about to hit a player needs is given at this rate a second (critically damped: nine tenths of it in 25 ticks) ...
+ const SLD_GIVES: float = 0.08           # ... when a player leaps, the picture gives the slide's room back this many widths a tick at most, as far as they stay whole
++const SLD_WHOLE: float = 24.0          # ... but somebody winding up is whole in it: feet, chest, head and this many units to either side (the checks' 20, and 4 because the lens asked is a tick old)
+ const SLD_SEEN: float = 20.0           # ... an enemy counts once this many units to either side of its middle are in the picture without the move, as whoever plays would see it
+ const SLD_SOON: int = 24               # ... from this many ticks before they may begin to wind up (the shortest wind-up is 12, 24 at the slower attack speed)
+ const SLD_ME: float = 0.12             # ... a player's chest is never nearer the side edge for it than this share of the width
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 33dc45b..5b1f248 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -6293,7 +6293,12 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 	var was: Vector2 = _sld_by
+ 	_sld_by = Vector2(_sld_least(pow(side.x, 0.25), most.x) - _sld_least(pow(side.y, 0.25), most.y), _sld_least(pow(up.x, 0.25), most.z) - _sld_least(pow(up.y, 0.25), most.w))
+ 	if sld_back and S.tick - _sld_at_t == 1:
+-		_sld_by = _sld_give(was, _sld_by, own, CamParams.SLD_GIVES * W)
++		var all: Vector2 = _sld_by
++		_sld_by = _sld_give(was, all, own, CamParams.SLD_GIVES * W)
++		if _sld_by != all:   # (Game Design, section 16: somebody winding up comes before the smooth picture, by as much as they need)
++			var winds: Array = foes.filter(func(q): return q.hd.phase == 3)
++			if not winds.is_empty() and _cur != null:
++				_sld_by = _sld_hold(winds, _sld_by, all, z)
+ 	_mx = SimWrap.wrap(_mx + _sld_by.x)
+ 	_my += _sld_by.y
+ 	_sld_at = Vector2(_mx, _my)
+@@ -6420,6 +6425,34 @@ func _sld_give(was: Vector2, by: Vector2, own: Vector4, least: float) -> Vector2
+ 	return by
+ 
+ 
++## foe-first: from the move `kept` as far towards `all` (what it gives back with no line on its pace) as it takes to have everybody in winds whole in the picture drawn, and no
++## further. Asked of the frame as it's drawn (DrawnPlace: the lens, the planet's curve, how near they stand), a tick old but for its place and size.
++func _sld_hold(winds: Array, kept: Vector2, all: Vector2, z: float) -> Vector2:
++	var fr: SplitFrame = _cur.duplicate()
++	fr.cam_z[0] = z
++	var holds := func(k: float) -> bool:
++		var by: Vector2 = kept.lerp(all, k)
++		fr.cam_x[0] = SimWrap.wrap(float(_cur.cam_x[0]) + SimWrap.sdx(_sld_at.x, _mx + by.x))
++		fr.cam_y[0] = float(_cur.cam_y[0]) + _my + by.y - _sld_at.y
++		for q in winds:
++			for at in [[0.0, 2.0], [0.0, CamParams.CHEST], [0.0, CamParams.BODY_H - 2.0], [-CamParams.SLD_WHOLE, CamParams.CHEST], [CamParams.SLD_WHOLE, CamParams.CHEST]]:
++				var o: Vector2 = DrawnPlace.at(fr, 0, float(q.x) + float(at[0]), float(q.y), float(q.z), float(at[1]))
++				if o.x < 0.0 or o.x > vw or o.y < 0.0 or o.y > vh:
++					return false
++		return true
++	if holds.call(0.0):
++		return kept
++	var lo := 0.0
++	var hi := 1.0
++	for n in range(10):
++		var mid: float = 0.5 * (lo + hi)
++		if holds.call(mid):
++			hi = mid
++		else:
++			lo = mid
++	return kept.lerp(all, hi)
++
++
+ ## How many times as wide the picture W by H would have to be to hold a stop `gap` to the side of the farthest player and `under` below them, whole, with `spare` left:
+ ## across, the player SLD_ME of the width in and the body lying SLD_LIES to either side; up and down, the player's head WB_EDGE of the height in and the body's feet at the edge.
+ static func _sld_takes(gap: float, under: float, W: float, H: float, spare: float) -> float:
