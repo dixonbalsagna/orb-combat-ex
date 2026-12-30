@@ -150,7 +150,7 @@ void vertex() {
 	}
 	// The water's top: a lake's or a river's level at its node, else the sea's. Over dry land it lies under the ground, so the shoreline is
 	// where the land rises through it.
-	float surf = abs(wet_n) > 0.5 ? h + wet_n : 0.0;
+	float surf = abs(wet_n) > min(0.5, 0.5 * wet_step) ? h + wet_n : 0.0;
 	float z0 = asin(clamp(dot(dir, sd0), -1.0, 1.0)) * globe_r;
 	float xw = strip_x + atan(dot(dir, hd0), dot(dir, pv0)) * globe_r;
 	xw -= world_w * floor(xw / world_w);

@@ -75,8 +75,49 @@ static func floors(tg, d: Vector3, h: float, dug: float, groove: float = 0.0) ->
 			all += w
 			lev += w * b.x
 	if float(m.get_shader_parameter("fl_cut")) > 0.5:
-		return minf(0.0, old + cut)
+		return minf(0.0, old + cut) - rim_over(m, d)
 	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
+
+
+## tile_read.gdshaderinc tile_rim_over, from the tile material's own uniforms.
+static func rim_over(m: ShaderMaterial, d: Vector3) -> float:
+	var A = m.get_shader_parameter("fl_a")
+	var B = m.get_shader_parameter("fl_b")
+	var C = m.get_shader_parameter("fl_rc")
+	var O = m.get_shader_parameter("fl_ro")
+	var w = m.get_shader_parameter("fl_rw")
+	if C == null or O == null or w == null:
+		return 0.0
+	var over: float = 0.0
+	for k in range(int(m.get_shader_parameter("fl_n"))):
+		var c: Vector4 = C[k]
+		var a: Vector4 = A[k]
+		var u: float = (d - Vector3(a.x, a.y, a.z)).length() * a.w
+		if c.w < 0.5 or u >= 1.0 + w.y:
+			continue
+		var p: float
+		if u < 1.0:
+			var t: float = 1.0 - u * u
+			var q: float = maxf(u - 1.0 + w.x, 0.0) / w.x
+			p = c.y * q * q * (3.0 - 2.0 * q) - c.x * t * t
+		else:
+			var q: float = (u - 1.0) / w.y
+			p = c.y * (1.0 - q * q * (3.0 - 2.0 * q))
+		if p <= 0.0:
+			continue
+		var deep_in: float = -1.0
+		var mid_in: float = 0.0
+		for j in range(int(c.z + 0.5), int(c.z + 0.5) + int(c.w + 0.5)):
+			var o: Vector4 = O[j]
+			var v: float = (d - Vector3(o.x, o.y, o.z)).length() * o.w
+			if v < 1.0:
+				deep_in = maxf(deep_in, (1.0 - v) * a.w * B[k].z / o.w)
+				mid_in = maxf(mid_in, minf(1.0, 2.0 * (1.0 - v)))
+		if deep_in >= 0.0:
+			var slope: Vector2 = m.get_shader_parameter("fl_slope")
+			var kept_p: float = maxf(0.0, minf(p - slope.x * deep_in, p * (1.0 - mid_in))) if w.z > 0.5 else 0.0
+			over += B[k].y * (p - kept_p)
+	return over
 
 
 ## tile_read.gdshaderinc tile_floor_most, from the tile material's own uniforms.
@@ -171,7 +212,19 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool =
 		var e10: float = dug.call(i0 + 1, j0)
 		var e01: float = dug.call(i0, j0 + 1)
 		var e11: float = dug.call(i0 + 1, j0 + 1)
-		h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11), tf._groove_at(lay, clampi(j0, 0, 26) * 28 + clampi(i0, 0, 26), fx, fy))
+		if RenderTileField.floor_at_points and (minf(fx, 1.0 - fx) > 0.001 or minf(fy, 1.0 - fy) > 0.001):   # between the ground's points: straight between what it is at them
+			var cell: float = dsize / 25.0
+			var x0: float = floor((px + 1.0) / dsize + 0.001) * dsize - 1.0 + float(i0 - 1) * cell
+			var y0: float = floor((py + 1.0) / dsize + 0.001) * dsize - 1.0 + float(j0 - 1) * cell
+			var add: float = 0.0
+			for e in ([[1, 1, fx + fy - 1.0], [1, 0, 1.0 - fy], [0, 1, 1.0 - fx]] if fx + fy > 1.0 else [[0, 0, 1.0 - fx - fy], [1, 0, fx], [0, 1, fy]]):
+				if float(e[2]) > 0.0:
+					var q: int = clampi(j0 + int(e[1]), 0, 27) * 28 + clampi(i0 + int(e[0]), 0, 27)
+					var gs: PackedFloat32Array = tf._gs[lay]
+					add += float(e[2]) * floors(tg, _dir(n, u, v, x0 + float(e[0]) * cell, y0 + float(e[1]) * cell), hs[q], RenderTileField.dug_of(cs, q), maxf(-gs[q], 0.0) if tf._adds() and gs.size() == 784 else 0.0)
+			h += add
+		else:
+			h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11), tf._groove_at(lay, clampi(j0, 0, 26) * 28 + clampi(i0, 0, 26), fx, fy))
 	if own:
 		return [gm, h, h]
 	var y: float = h + laid(S, pw, tg, d)

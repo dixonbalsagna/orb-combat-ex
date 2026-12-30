@@ -28,13 +28,19 @@ const FACES: Array = [
 
 var R: float = 1.0
 var hts: Texture2DArray
+static var full_rims: bool = false   # tests only: a new crater's rim is drawn whole inside an older bowl until the tiles have it, as before (floor_adds_check --fullrims)
+const RIM_OLD_MOST: int = 24         # the older bowls the new craters' rims lie in, all floors together (the size of fl_ro in tile_read.gdshaderinc),
+const RIM_OLD_EACH: int = 8          # ... and for one of them, those it reaches furthest into first
 static var floor_adds: bool = false  # a new crater's level floor adds to an old trench or burn under it in the picture, as it does in the match (data/render/still-ground.json floorAdds; --flooradds)
+static var floor_at_points: bool = false   # ... and is worked out at the ground's own points, straight between them, as the tiles will have it (_floor_at; data/render/still-ground.json floorPoints; --floorpoints)
 var _two: bool = false               # ... so the heights' texture has the trench's depth beside each height (tile_groove in tile_read.gdshaderinc). Without it: the heights alone
 const NOTE_ROOM: float = 0.6         # units: a depth's note (dug_of) can be this far off, so less than this beside a trench is nothing
 var ids: Texture2DArray
 var kept: RenderTileStore = null   # the second and third size of tile, all of the planet's, in places of their own (data/render/still-ground.json kept; null while it's off)
 var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
 const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' second channel, in these units
+const WET_STEP_FINE: float = 0.5     # ... with copies_wet, up to 16,383: a copy's water top is told from the wider tile's, and a whole step of 4 between them shows
+static var wet_step: float = WET_STEP   # the one in force: the shaders read it too (tile_read.gdshaderinc wet_step), so it's set before the first tile
 const RUB_STEP: float = 3.0          # rubble's height in the ids' fourth channel, in these units, down from 255 to 128 (255: none; docs/rendering/pending/rubble-colour)
 const STAND_LEFT: float = -6.0 * RenderLook.WS   # dug deeper than this, the ground takes what stood on it
 const DUG_STEP: float = 4.0          # ... or how far the marks dug it, in these units, down from 128 to 0 (docs/rendering/pending/crater-bands): one or the other
@@ -194,6 +200,9 @@ var _first_n: int = 0                # how many of _cuts, from the front, lie on
 var _drafts: Dictionary = {}         # tiles standing as a draft: a wider tile's ground copied to finer points, and the grooves cut into it (_draft). Key -> that copied ground, without them
 var _draft_of: Dictionary = {}       # ... key -> the level its ground was copied from
 var _draft_dug: Dictionary = {}      # ... key -> how deep new craters' level floors dug it at its own points since it was copied (copies_keep), or not there
+static var copies_wet: bool = false  # a tile with water in it can be a copy too (still-ground.json wetCopies): it had to be made whole, and a body slid on over unbroken ground till it was
+var _draft_tops: Dictionary = {}     # ... key -> the water's top at each of its points, on the wider tile's own triangles as they're drawn; NAN: no water there. Not there: a dry copy
+var _tops_next: Dictionary = {}      # ... and in the set in hand
 static var copies_keep: bool = false # a new crater: a draft keeps its ground and takes the crater's floor at its own points (_draft_keep; data/render/still-ground.json copiesKeep)
 static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
 static var keep_as_before: bool = false   # tests only: a crater's set cuts every groove of a copy again, and a heap the wider tile has no note of is a disagreement (copies_set_check's control)
@@ -1352,7 +1361,7 @@ func _heaps_now() -> bool:
 static func wet_code(wet: float) -> int:
 	if not wet_deep:
 		return clampi(int(wet / WET_STEP + 0.5), 0, 255)
-	return clampi(int(wet / WET_STEP + 0.5), 0, 32767) if wet >= 0.0 else 32768 + clampi(int(-wet / WET_STEP + 0.5), 0, 32767)
+	return clampi(int(wet / wet_step + 0.5), 0, 32767) if wet >= 0.0 else 32768 + clampi(int(-wet / wet_step + 0.5), 0, 32767)
 
 
 func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
@@ -1670,6 +1679,7 @@ func _store() -> void:
 		_drafts.erase(_job_key)
 		_draft_of.erase(_job_key)
 		_draft_dug.erase(_job_key)
+		_draft_tops.erase(_job_key)
 		_unburnt.erase(_job_key)
 		_ready.erase(_job_key)
 		_unready(_job_key)
@@ -1825,6 +1835,7 @@ func _put(slot: int) -> void:
 			_drafts.erase(_keys[slot])
 			_draft_of.erase(_keys[slot])
 			_draft_dug.erase(_keys[slot])
+			_draft_tops.erase(_keys[slot])
 			_unburnt.erase(_keys[slot])
 			_ready.erase(_keys[slot])
 			_unready(_keys[slot])
@@ -2778,6 +2789,11 @@ func _draft(k: int, later: bool = false) -> bool:
 		as_ = _ready[wk]
 	elif not wd.is_empty():
 		as_ = [wd[3], PackedFloat32Array(), wd[4], wd[5]]
+	if not wd.is_empty() and _tops_next.has(wk):   # a copy of a copy with water
+		_wet_codes(_tops_next[wk], wd[3], wd[4])
+		as_ = [wd[3], _wets_in(wd[4]), wd[4], wd[5]]
+	var shown: PackedFloat32Array = as_[0]   # (as it's drawn, its grooves in it: the water's top is told from that)
+	var damp: bool = false
 	var wide_bare: Dictionary = wd[2] if not wd.is_empty() else _unburnt.get(wk, {})
 	_near_hide = _hide_job if later else _hide_all
 	_near_back = _back_job if later else _back_all
@@ -2852,8 +2868,10 @@ func _draft(k: int, later: bool = false) -> bool:
 					g[p] = burn[q + TEX + 1] + (1.0 - fa) * (burn[q + TEX] - burn[q + TEX + 1]) + (1.0 - fb) * (burn[q + 1] - burn[q + TEX + 1])
 			var by: int = q + (1 if fa >= 0.5 else 0) + (TEX if fb >= 0.5 else 0)
 			if y < 0.0 or (not ws.is_empty() and (ws[by] > 0.0 or ws[q] > 0.0)):
-				_hide_use(hid[0], hid[1])
-				return false
+				if not (copies_wet and wet_deep):
+					_hide_use(hid[0], hid[1])
+					return false
+				damp = true
 			h[p] = y
 			c.encode_u32(p * 4, (cs.decode_u32(by * 4) & 0xFFFFFF1F) | (0xFF000000 if cs[by * 4 + 3] <= 128 else 0))   # its country and its rubble, not its grooves' depth
 			if g[p] < 0.0:
@@ -2868,8 +2886,12 @@ func _draft(k: int, later: bool = false) -> bool:
 					c[p * 4 + 3] = _mark_byte(minf(rub, 0.0), -g[p])
 					_fine_note(c, p, -g[p])
 			p += 1
-	spend(TEX * TEX * RenderLook.TILE_STEADY_DRAFT_US)
+	spend(TEX * TEX * RenderLook.TILE_STEADY_DRAFT_US * (2 if damp else 1))
 	_hide_use(hid[0], hid[1])
+	if damp:
+		(_tops_next if later else _draft_tops)[k] = _tops_on(shown, cs, a_at, b_at, part)
+	else:
+		(_tops_next if later else _draft_tops).erase(k)
 	if later:
 		var ground: PackedFloat32Array = h.duplicate()
 		if not top.is_empty():
@@ -2932,6 +2954,8 @@ func _draft(k: int, later: bool = false) -> bool:
 	drafts_made += 1
 	var y: PackedFloat32Array = h.duplicate()
 	_draft_cut(k, y, top, burn, near, g, c, bare)
+	if damp:
+		_wet_codes(_draft_tops[k], y, c)
 	_draft_in(k, slot, y, c, g)
 	_unready(k)
 	if together:
@@ -3109,10 +3133,10 @@ func _draft_in(k: int, slot: int, y: PackedFloat32Array, c: PackedByteArray, g: 
 	var was: Array = [_job_key, _job_h, _job_t, _job_c, _job_g, _job_any_wet]
 	_job_key = k
 	_job_h = y
-	_job_t = PackedFloat32Array()
+	_job_t = _wets_in(c) if _draft_tops.has(k) else PackedFloat32Array()
 	_job_c = c
 	_job_g = g
-	_job_any_wet = false
+	_job_any_wet = _draft_tops.has(k)
 	_put(slot)
 	_off_tile(k, _whole())
 	_job_key = was[0]
@@ -3121,6 +3145,56 @@ func _draft_in(k: int, slot: int, y: PackedFloat32Array, c: PackedByteArray, g: 
 	_job_c = was[3]
 	_job_g = was[4]
 	_job_any_wet = was[5]
+
+
+## The water's top at a copy's points: the wider tile's sheet as the card draws it (water.gdshaderinc: h + wet at a corner with water, sea level at one without), on the same triangles. NAN where no corner has any.
+func _tops_on(hs: PackedFloat32Array, cs: PackedByteArray, a_at: float, b_at: float, part: float) -> PackedFloat32Array:
+	var ts := PackedFloat32Array()
+	var any := PackedFloat32Array()
+	ts.resize(TEX * TEX)
+	any.resize(TEX * TEX)
+	for q in range(TEX * TEX):
+		var w: float = _wet_in(cs, q)
+		ts[q] = hs[q] + w if w != 0.0 else 0.0
+		any[q] = 1.0 if w != 0.0 else 0.0
+	var out := PackedFloat32Array()
+	out.resize(TEX * TEX)
+	for b in range(TEX):
+		for a in range(TEX):
+			var ga: float = a_at + float(a - 1) * part
+			var gb: float = b_at + float(b - 1) * part
+			out[b * TEX + a] = _on_lines(ts, ga, gb) if _on_lines(any, ga, gb) > 0.0 else NAN
+	return out
+
+
+## The water over (or, below 0, under) the ground y at a copy's point q. Never so little that it reads as none: the top would drop to the sea's.
+static func _wet_under(tops: PackedFloat32Array, q: int, y: float) -> float:
+	if is_nan(tops[q]):
+		return 0.0
+	var w: float = tops[q] - y
+	return w if absf(w) >= 0.5 * wet_step else (0.5 * wet_step if w >= 0.0 else -0.5 * wet_step)
+
+
+## ... into the points' two bytes, for the ground h as it is now.
+static func _wet_codes(tops: PackedFloat32Array, h: PackedFloat32Array, c: PackedByteArray) -> void:
+	for q in range(TEX * TEX):
+		var v: int = wet_code(_wet_under(tops, q, h[q]))
+		c[q * 4 + 1] = v & 255
+		c[q * 4 + 2] = v >> 8
+
+
+## ... and out of them (wet_code back).
+static func _wet_in(c: PackedByteArray, q: int) -> float:
+	var v: int = c[q * 4 + 1] | (c[q * 4 + 2] << 8)
+	return float(v if v < 32768 else 32768 - v) * wet_step
+
+
+static func _wets_in(c: PackedByteArray) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(TEX * TEX)
+	for q in range(TEX * TEX):
+		out[q] = _wet_in(c, q)
+	return out
 
 
 ## A draft's point read again (a crater or a burn came, or a rollback took a mark back): the ground copied, and what the grooves alone do to it now. The rest of the marks are the wider tile's.
@@ -3132,7 +3206,8 @@ func _draft_node(d: Vector3, q: int) -> Array:
 	var own: float = all - WorldStore.combine(pp[0], 0.0, 0.0, pp[4])
 	reads += 1
 	var rub: float = _heap_here(d.x, d.y, d.z, _job_earth) if _job_heaps else 0.0
-	return [float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub), _job_c[q * 4] & KIND_BITS, 0.0, rub, maxf(0.0, pp[3] - all), own]
+	var y: float = float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub)
+	return [y, _job_c[q * 4] & KIND_BITS, _wet_under(_draft_tops[_job_key], q, y) if _draft_tops.has(_job_key) else 0.0, rub, maxf(0.0, pp[3] - all), own]
 
 
 ## Tile k came, or its ground changed: the drafts copied from it, or from one wider, are copied again in the frames to come, as the ground there would have changed without them.
@@ -3248,7 +3323,7 @@ func height_at(d: Vector3, finest: int = LEVELS - 1) -> float:
 			else:
 				y = hs[q + TEX + 1] + (1.0 - fa) * (hs[q + TEX] - hs[q + TEX + 1]) + (1.0 - fb) * (hs[q + 1] - hs[q + TEX + 1])
 			if L > 0 and not floors.is_empty():
-				y += floor_lift(d, y, _marks_at(lay, q, fa, fb), true, _groove_at(lay, q, fa, fb))
+				y += _floor_at(d, y, lay, q, fa, fb, true)
 			return y
 	return 0.0
 
@@ -3932,9 +4007,80 @@ func _floors_make() -> void:
 			new = true
 			var s: Array = _off_span([d], WorldCraters.globeFlattenFade() * rad)
 			_off_again(s[0], s[1])   # what stands on the fighters' line there
+			e.append(_older_rims(k, ent))
+			if not (e[6][2] as PackedFloat64Array).is_empty():
+				s = _off_span([d], (1.0 + WorldCrater.RIM_OUT) * rad)
+				_off_again(s[0], s[1])
+		elif Array(e[6][3]).any(func(j: int) -> bool: return ent.sup.has(j)):   # (a larger blow stands for one of them now)
+			e[6] = _older_rims(k, ent)
 		floors.append(e)
+	var room: int = RIM_OLD_MOST   # (the widest first: the card has places for so many)
+	for e in floors:
+		var olds: int = (e[6][3] as PackedInt32Array).size()
+		if olds > room:
+			e[6][2] = (e[6][2] as PackedFloat64Array).slice(0, room * 4)
+			e[6][3] = (e[6][3] as PackedInt32Array).slice(0, room)
+		room -= mini(olds, room)
 	if new:
 		version += 1   # (the houses' footings and the people beside them are read again)
+
+
+## The older bowls new crater k's rim reaches into: [its depth, its rim, for each (its direction, R / its radius), their places in the store]. Where craters only cut, a rim isn't laid inside an older bowl
+## (WorldStore._sum, inBowl), but the vertex stage draws every bowl whole: what it draws too much is taken off with the floors (_rim_over) until the tiles have the crater and carry it themselves.
+func _older_rims(k: int, ent: Dictionary) -> Array:
+	var st: PackedFloat64Array = _S.store
+	var o: int = k * WorldStore.STRIDE
+	var bowls_old := PackedFloat64Array()   # (filled here and put in the answer at the end: a packed array taken out of an Array with "as" is a copy, and what was added to it was lost)
+	var recs_old := PackedInt32Array()
+	if float(st[o + 6]) == 0.0 or full_rims or not WorldCraters.globeCutOnly():
+		return [float(st[o + 5]), float(st[o + 6]), bowls_old, recs_old]
+	var at := Vector3(st[o + 1], st[o + 2], st[o + 3])
+	var by: Array = []
+	for j in _craters:
+		if j >= k or ent.sup.has(j):
+			continue
+		var p: int = j * WorldStore.STRIDE
+		var gap: float = at.distance_to(Vector3(st[p + 1], st[p + 2], st[p + 3])) * R - (1.0 + WorldCrater.RIM_OUT) * float(st[o + 4]) - float(st[p + 4])
+		if gap < 0.0:
+			by.append([gap, j])
+	by.sort()
+	for q in range(mini(by.size(), RIM_OLD_EACH)):
+		var p: int = int(by[q][1]) * WorldStore.STRIDE
+		bowls_old.append(st[p + 1])
+		bowls_old.append(st[p + 2])
+		bowls_old.append(st[p + 3])
+		bowls_old.append(R / float(st[p + 4]))
+		recs_old.append(int(by[q][1]))
+	return [float(st[o + 5]), float(st[o + 6]), bowls_old, recs_old]
+
+
+## How much too high the vertex stage draws the ground at a planet direction, for the new craters' rims inside older bowls (tile_rim_over's twin, tile_read.gdshaderinc). With craters.json globe.rimEase the rim
+## falls away inwards, by World's own rule. whole: floor_lift's.
+func _rim_over(d: Vector3, whole: bool) -> float:
+	var over: float = 0.0
+	for e in floors:
+		var r: Array = e[6]
+		var old: PackedFloat64Array = r[2]
+		if old.is_empty():
+			continue
+		var u: float = (d - (e[1] as Vector3)).length() * float(e[2])
+		if u >= 1.0 + WorldCrater.RIM_OUT:
+			continue
+		var p: float = WorldCrater.profile(u, r[0], r[1])
+		if p <= 0.0:
+			continue
+		var deep_in: float = -1.0
+		var mid_in: float = 0.0
+		for q in range(0, old.size(), 4):
+			var v: float = (d - Vector3(old[q], old[q + 1], old[q + 2])).length() * old[q + 3]
+			if v < 1.0:
+				deep_in = maxf(deep_in, (1.0 - v) * R / old[q + 3])
+				mid_in = maxf(mid_in, minf(1.0, 2.0 * (1.0 - v)))
+		if deep_in < 0.0:
+			continue
+		var kept_p: float = maxf(0.0, minf(p - WorldCraters.globeRepose() * deep_in, p * (1.0 - mid_in))) if WorldCraters.G_RIM_EASE else 0.0
+		over += (1.0 if whole else float(e[4])) * (p - kept_p)
+	return over
 
 
 ## The floors to every pane's ground and water: after the fill, so a set that's shown takes its craters out of them in the same frame.
@@ -3950,8 +4096,15 @@ func floors_send() -> void:
 		hill.append(by)
 	a.resize(RenderLook.TILE_FLOORS)
 	b.resize(RenderLook.TILE_FLOORS)
+	var rims_new := PackedVector4Array()   # each one's depth, rim, and which of the older bowls below are its own: the first, how many
+	rims_new.resize(RenderLook.TILE_FLOORS)
+	var rims_old := PackedVector4Array()
 	for q in range(floors.size()):
 		var e: Array = floors[q]
+		var old: PackedFloat64Array = e[6][2]
+		rims_new[q] = Vector4(e[6][0], e[6][1], rims_old.size(), old.size() / 4)
+		for w in range(0, old.size(), 4):
+			rims_old.append(Vector4(old[w], old[w + 1], old[w + 2], old[w + 3]))
 		var d: Vector3 = e[1]
 		a[q] = Vector4(d.x, d.y, d.z, float(e[2]))
 		b[q] = Vector4(float(e[3]), float(e[4]), R / float(e[2]), 1.0 if e[5] != null else 0.0)
@@ -3961,11 +4114,16 @@ func floors_send() -> void:
 			hill[1][q] = Vector4(g[3], g[4], g[5], 0.0)
 			hill[2][q] = Vector4(g[6], g[7], g[8], g[9])
 			hill[3][q] = Vector4(g[10], g[11], g[12], g[13])
+	rims_old.resize(RIM_OLD_MOST)
 	for m in floor_mats:
+		m.set_shader_parameter("fl_rc", rims_new)
+		m.set_shader_parameter("fl_ro", rims_old)
+		m.set_shader_parameter("fl_rw", Vector3(WorldCrater.RIM_IN, WorldCrater.RIM_OUT, 1.0 if WorldCraters.G_RIM_EASE else 0.0))
 		m.set_shader_parameter("fl_n", floors.size())
 		m.set_shader_parameter("fl_a", a)
 		m.set_shader_parameter("fl_b", b)
 		m.set_shader_parameter("fl_ease", 1.0 / (WorldCraters.globeFlattenFade() - 1.0))
+		m.set_shader_parameter("fl_pts", 1.0 if floor_at_points else 0.0)
 		m.set_shader_parameter("fl_cut", 1.0 if WorldCraters.globeCutOnly() else 0.0)
 		m.set_shader_parameter("fl_slope", Vector2(WorldCraters.globeRepose(), WorldCraters.globeFlattenSpare()))
 		for q in range(4):
@@ -4041,8 +4199,25 @@ func floor_lift(d: Vector3, h: float, dug: float, whole: bool, groove: float = 0
 		all += w
 		lev += w * float(e[3])
 	if WorldCraters.globeCutOnly():
-		return minf(0.0, old + cut)
+		return minf(0.0, old + cut) - _rim_over(d, whole)
 	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
+
+
+## What the new craters' level floors move a layer's ground by at point q and the place past it (d there, h its height). With floor_at_points between the points: straight between what they move those by, on the
+## mesh's own triangles. Worked out at the place itself, the ground bent there until the tiles had the crater and ran straight from then on: a step 15 frames after the blow (tile_node does the same).
+func _floor_at(d: Vector3, h: float, lay: int, q: int, fa: float, fb: float, whole: bool) -> float:
+	if not floor_at_points or (minf(fa, 1.0 - fa) < 0.001 and minf(fb, 1.0 - fb) < 0.001):
+		return floor_lift(d, h, _marks_at(lay, q, fa, fb), whole, _groove_at(lay, q, fa, fb))
+	var g: PackedFloat32Array = _gs[lay]
+	var adds: bool = _adds() and g.size() == TEX * TEX
+	var past: bool = fa + fb > 1.0
+	var sum: float = 0.0
+	for e in ([[TEX + 1, fa + fb - 1.0], [1, 1.0 - fb], [TEX, 1.0 - fa]] if past else [[0, 1.0 - fa - fb], [1, fa], [TEX, fb]]):
+		if float(e[1]) <= 0.0:
+			continue
+		var p: int = q + int(e[0])
+		sum += float(e[1]) * floor_lift(_point_dir(_keys[lay], p % TEX - 1, p / TEX - 1), _hs[lay][p], dug_of(_cs[lay], p), whole, maxf(-g[p], 0.0) if adds else 0.0)
+	return sum
 
 
 ## Do the floors add to the trenches in this picture? Only where they do in the match, and where a new bowl takes the trenches under it in its own frame.
@@ -4381,6 +4556,8 @@ func _set_pack(k: int) -> void:
 	if e.is_empty():
 		_packed.erase(k)
 		return
+	if draft and _tops_next.has(k):
+		_wet_codes(_tops_next[k], e[3], e[4])
 	var seen: bool = (draft or bool(e[6])) and _looked_at(k)
 	_packed[k] = [_any(e[5] if draft else e[3]), _off_of(k, _whole() if draft else e[5]), _line_now(), _pictures(e[3], e[4], e[5]) if seen and draft else (_pictures(e[0], e[2], e[3]) if seen else [])]
 	spend(RenderLook.TILE_STEADY_PACK_US)
@@ -4445,6 +4622,13 @@ func _set_show() -> void:
 		_hs[lay] = e[3]
 		_cs[lay] = e[4]
 		_gs[lay] = e[5] if p[0] else PackedFloat32Array()
+		if _tops_next.has(k):
+			_draft_tops[k] = _tops_next[k]
+			_wets[lay] = _wets_in(e[4])
+		elif _draft_tops.has(k):
+			_draft_tops.erase(k)
+			_wets[lay] = PackedFloat32Array()
+		_wet_tile[lay] = 1 if _draft_tops.has(k) else 0
 		_set_off(p, k, _whole(), line)
 		_changed(k, lay, p[3])
 	# a tile being made: its nodes the set's marks reach are read again before it's shown (_fill_job)
@@ -4481,6 +4665,7 @@ func _let_go(k: int) -> void:
 	_drafts.erase(k)
 	_draft_of.erase(k)
 	_draft_dug.erase(k)
+	_draft_tops.erase(k)
 	_unburnt.erase(k)
 	version += 1
 	_stored.append([version, k, k])
@@ -4664,6 +4849,8 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 	var en: int = kinds.size()
 	var flat: bool = WorldCraters.globeFlatten()
 	var cut_only: bool = flat and WorldCraters.globeCutOnly()
+	var rim_ease: bool = cut_only and WorldCraters.G_RIM_EASE
+	var repose: float = WorldCraters.globeRepose()
 	var floor_cut: bool = WorldTrench.cutsFromFloor()
 	var every: bool = _job_regroove or not floor_cut or old_cut   # (else every groove there is has been cut into this tile already: where it holds none, there is none)
 	var ease: float = 1.0 / (WorldCraters.globeFlattenFade() - 1.0)
@@ -4708,6 +4895,8 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 			var lift: float = 0.0
 			var g: float = 0.0
 			var in_bowl: bool = false
+			var deep_in: float = 0.0   # how far inside the rim of an older bowl the point lies (WorldStore._sum's deepIn, midIn)
+			var mid_in: float = 0.0
 			var cuts: bool = every or _job_g[q] != 0.0
 			var w_most: float = 0.0
 			var w_all: float = 0.0
@@ -4736,10 +4925,16 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 						var a: float = (u - 1.0) / WorldCrater.RIM_OUT
 						p = rim * (1.0 - a * a * (3.0 - 2.0 * a))
 					if in_bowl and p > 0.0:   # a newer rim isn't laid inside an older bowl; the bowls drawn have it
-						over -= p
+						var kept_p: float = maxf(0.0, minf(p - repose * deep_in, p * (1.0 - mid_in))) if rim_ease else 0.0   # (globe.rimEase: it falls away inwards)
+						sum += kept_p
+						over -= p - kept_p
 					else:
 						sum += p
-					in_bowl = in_bowl or (cut_only and u2 < 1.0)
+					if cut_only and u2 < 1.0:
+						in_bowl = true
+						if rim_ease:
+							deep_in = maxf(deep_in, (1.0 - u) * R / sqrt(pers[e]))
+							mid_in = maxf(mid_in, minf(1.0, 2.0 * (1.0 - u)))
 					var w: float = 1.0 - clampf((u - 1.0) * ease, 0.0, 1.0) if flat else 0.0
 					if w > 0.0:
 						w *= w * (3.0 - 2.0 * w)
@@ -5264,7 +5459,7 @@ func layer_floor(lay: int, gx: float, gy: float, d: Vector3, h: float) -> float:
 	var j: int = clampi(int(floor(gy + 1.0e-4)), 0, TEX - 2)
 	var fa: float = clampf(gx - float(i), 0.0, 1.0)
 	var fb: float = clampf(gy - float(j), 0.0, 1.0)
-	return floor_lift(d, h, _marks_at(lay, j * TEX + i, fa, fb), false, _groove_at(lay, j * TEX + i, fa, fb))
+	return _floor_at(d, h, lay, j * TEX + i, fa, fb, false)
 
 
 ## The lift the shared placement gives what stands at strip x, height y, depth z (bend.gdshaderinc globe_lift's twin).

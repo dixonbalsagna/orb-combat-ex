@@ -87,6 +87,7 @@
         "rimLift"
       ],
       "properties": {
+        "crestBack": { "type": "boolean" },
         "clear": {
           "type": "number",
           "minimum": 0
