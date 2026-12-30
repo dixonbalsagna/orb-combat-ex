@@ -1,0 +1,44 @@
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index c4bcdb4..22565bd 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -22680,6 +22680,39 @@ func _horde_real_start_rules() -> void:
+ 		await process_frame
+ 	var after_again: Array = [str(main.host.hub.slot_device[0]) == "pad", both_in.call()]
+ 	_ok(first == [lone, not lone] and after_again == [lone, not lone], "play again: a pad before anyone has pressed, lonePad %s: it drives player one's fighter when on and joins a second when off, and still does after Play again (%s %s)" % [lone, first, after_again])
++	# Signs in a split Pile-On (Orb's own match, 2026-12-30): an enemy has no half of its own, so it is read as drawn in each half, and the sign keeps off it there.
++	await menu_start.call("horde", 2)
++	for n in 2400:
++		if hud.hub.models.size() >= 5 and main.split_frame != null and main.split_frame.two_up():
++			break
++		await process_frame
++	var split_real: Callable = hud.anchor_fn; var split_was: Dictionary = UiData._feature_override.duplicate(); UiData.set_feature("full_sign", true); UiData.set_feature("forms_live", true)
++	var split_seats: int = hud.hub.models.size()
++	var split_halves: bool = split_seats >= 5 and main.split_frame != null
++	for k in range(2, split_seats):
++		split_halves = split_halves and (split_real.call(k) as Dictionary).get("halves", []).size() == 2
++	_ok(split_halves, "signs in a split Pile-On: with two people and three or more enemies, every enemy is read in both halves (seats %d, split %s)" % [split_seats, main.split_frame != null])
++	for half in 2:
++		var on_first: Rect2 = hud.layout.form[half]
++		hud.anchor_fn = func(k):
++			var rec: Dictionary = (split_real.call(k) as Dictionary).duplicate(true)
++			if k < 2:
++				rec["visible"] = false   # only the placed enemy is in the way
++				rec.erase("other")
++			elif rec.has("halves"):
++				for h in 2:
++					rec["halves"][h]["visible"] = false
++				if k == 2:
++					rec["halves"][half] = {"pos": Vector2(on_first.get_center().x, on_first.end.y + 20.0), "h": 110.0, "visible": true}
++			return rec
++		hud._form_at[half] = -1
++		hud._form_pushed[half] = false
++		hud._full_spent[half] = false
++		hud.hub.patch(half, {"ai": false, "ko": false, "cinematic": "", "rs_held": true, "form_free": false})
++		hud.consume({"type": "cue", "actor": half, "kind": "stick_stage", "k": 2, "n": 2, "source": ""})
++		hud._update_form(true)   # at once, so no tick of the match undoes the stage
++		_ok(not (hud._form_plan[half] as Dictionary).is_empty() and hud._form_at[half] == 1, "signs in a split Pile-On: half %d, an enemy on the first place, the sign is shown in the second (place %d)" % [half + 1, hud._form_at[half]])
++	hud.anchor_fn = split_real; UiData._feature_override = split_was
+ 	await menu_start.call("horde", 1)
+ 	main.host.hub.slot_device[0] = "pad"   # player one on a controller, as a plugged-in pad's start leaves them
+ 	main.host.hub.slot_pad[0] = 0
