@@ -1,0 +1,279 @@
+diff --git a/data/combat/depth.json b/data/combat/depth.json
+index a9ec0d1..fdc3e59 100644
+--- a/data/combat/depth.json
++++ b/data/combat/depth.json
+@@ -16,6 +16,7 @@
+   "_director": "the director's own (sim/director/brawl.gd; docs/director/depth-d1.md). lineSinMin and lineSinMax: the sines of the least and the most angle a brawl's line makes with the street, 10 and 30 degrees. arriveSin: an approach ends this share of its street offset to one side in depth, about 20 degrees. homeAfterTicks and homeBhPerSec: with no stick held for this many live ticks the pair eases to the middle of its street or crossing, at this speed",
+   "_capExempt": "the causes of depth the cap does not hold: SimFighter.addDepth puts them in the exempt velocity (Fighter.vzX). The causes are push, carry, home, magnet, shove, sidestep and giveGround. A knock-back is one motion along the line (Game Design's ruling). The sidestep is assumed exempt and a give-ground step capped until Game Design rules on them",
+   "dashThrough": {"enabled": false, "fromTier": 4, "minShare": 0.6, "damageShare": 1.0},
++  "fallWhenDown": {"enabled": false, "minDrop": 0.5},
+   "wayOver": {"enabled": false, "keep": 0.85, "leadTicks": 6, "ease": 0.5, "leastBhPerSec": 6, "startBhPerSec": 1, "touchBh": 0.25},
+   "_wayOver": "the turn up a wall, only with walls on (the EP's rule, 2026-12-25; sim/core/fighter.gd wallTurn). A flight or a dash that comes to a building's side is not stopped at it: it turns up, over the edge, and goes on level. The stick steeper than 45 degrees below level runs it down instead; the stick away, a charge, a hit, a grab, a beam's hold or the building falling ends the turn where the body is. A walk still stops. keep: the share of the speed kept through the turn. leadTicks: the turn starts this many ticks' travel before the face. ease: the share a tick the velocity comes round to where the turn wants it. leastBhPerSec: the slowest climb, and the slowest pace over the edge. startBhPerSec: slower than this toward the wall, with no stick toward it, nothing turns. touchBh: how near the face the wall_meet event is told. enabled off is today's walls; a setup's \"wayOver\" may set it for one match",
+   "wayOut": {"afterTicks": 60, "bhPerSec": 2, "turns": 1, "stickDead": 0.05, "dropBh": 1},
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index c151e50..a3dbe35 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -14,8 +14,8 @@ extends RefCounted
+ 
+ const LIST: String = "res://tools/trial-switches.json"
+ ## No "horde" here, on purpose: these switches are laid over a match's setup, Pile-On or not, and that setup names the mode.
+-const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "dashThrough": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
+-const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet", "dash_through": "dashThrough"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
++const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "dashThrough": true, "fallWhenDown": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
++const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet", "dash_through": "dashThrough", "fall_when_down": "fallWhenDown"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
+                          # data/combat/depth.json "walls"): SimCore.newMatch copies setup.get("walls", the data's) into S.wallsOn, and SimReplay.dataHash folds depth.json in
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+diff --git a/sim/core/depth.gd b/sim/core/depth.gd
+index 00d0fdb..fffa191 100644
+--- a/sim/core/depth.gd
++++ b/sim/core/depth.gd
+@@ -17,6 +17,8 @@ static var _hash: String = ""
+ static var _errors: Array = []
+ static var _on: bool = false
+ static var _dash: bool = false      # "dashThrough".enabled: a high form's dash goes through houses (SimFighter.dashThrough)
++static var _fall: bool = false      # "fallWhenDown".enabled: a body down or sliding falls into a new hole
++static var _fallDrop: float = 0.5   # ... when the floor goes more than this many body heights in a tick
+ static var dashFromTier: float = 4.0
+ static var dashMinShare: float = 0.6
+ static var dashDamageShare: float = 1.0
+@@ -72,6 +74,9 @@ static func _ensure() -> void:
+ 		_err("dashThrough: must be a block")
+ 		dt = {}
+ 	_dash = dt.get("enabled", false) == true
++	var fw: Dictionary = j.get("fallWhenDown", {})
++	_fall = fw.get("enabled", false) == true
++	_fallDrop = float(fw.get("minDrop", 0.5))
+ 	dashFromTier = float(dt.get("fromTier", 4))
+ 	dashMinShare = float(dt.get("minShare", 0.6))
+ 	dashDamageShare = float(dt.get("damageShare", 1.0))
+@@ -136,6 +141,16 @@ static func dashThrough() -> bool:
+ 	return _dash
+ 
+ 
++static func fallWhenDown() -> bool:
++	_ensure()
++	return _fall
++
++
++static func fallDrop() -> float:
++	_ensure()
++	return _fallDrop * BH
++
++
+ static func walls() -> bool:
+ 	_ensure()
+ 	return _walls
+diff --git a/sim/core/fighter.gd b/sim/core/fighter.gd
+index 477c69a..0fd240c 100644
+--- a/sim/core/fighter.gd
++++ b/sim/core/fighter.gd
+@@ -1209,6 +1209,18 @@ static func lockedKeep(dt: float) -> float:
+ 	return SimDetMath.pow(LOCKED_DAMP, dt)
+ 
+ 
++## A body on the floor. Where the floor has gone from under it (more than SimDepth.fallDrop in a tick) it falls, still down,
++## by the gravity a body in the air has (1000, DROP_GRAV). No new state: vy under zero is a fall.
++static func _lieOn(S: SimState, f, floorNow: float, dt: float) -> void:
++	if S.fallDownOn and (f.vy < 0.0 or f.y - floorNow > SimDepth.fallDrop()):
++		f.vy = minf(f.vy, 0.0) - DROP_GRAV * dt
++		f.y = maxf(floorNow, f.y + f.vy * dt)
++		if f.y <= floorNow:
++			f.vy = 0.0
++	else:
++		f.y = floorNow
++
++
+ static func stepFighter(S: SimState, f, dt: float) -> void:
+ 	if f.jug != null and f.state != "juggled":
+ 		SimJuggle.ended(f)   # another system took it out of the juggle: its phase isn't left stale (sim/core/juggle.gd)
+@@ -1369,11 +1381,11 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
+ 		else:
+ 			f.stateT += dt
+ 		if S.depthOn:   # the surface under him at his depth: the ground there, or the roof he lies on
+-			f.y = WorldStructures.standingAt(S, f.x, f.y, f.z).y
++			_lieOn(S, f, WorldStructures.standingAt(S, f.x, f.y, f.z).y, dt)
+ 		else:   # (the walls, ADR 0015: a body that lies on a roof stays on it; with no roof under him, the ground as ever)
+ 			var lie: Dictionary = WorldStructures.standingAt(S, f.x, f.y, f.z) if S.wallsOn else {}
+-			f.y = float(lie.y) if lie.get("kind", "") == "roof" else WorldTerrain.groundY(S, f.x)
+-		if f.stateT > 0.75:
++			_lieOn(S, f, float(lie.y) if lie.get("kind", "") == "roof" else WorldTerrain.groundY(S, f.x), dt)
++		if f.stateT > 0.75 and (not S.fallDownOn or f.vy >= 0.0 or f.stateT > 1.75):   # it waits for the landing, a second past at most
+ 			f.state = "free"
+ 			spin(S, f, dt, SPIN_STOP)
+ 	elif f.state == "juggled":
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index f6cf4ba..28fe9f6 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -194,6 +194,7 @@ static func _mHead(J: MatchJob) -> void:
+ 	S.wallsOn = setup.get("walls", SimDepth.walls()) == true   # ADR 0015, buildings collide: depth.json's "walls", or the setup's own for this match; before the world is made, since the buildings' index reads it (WorldStructures.inBand)
+ 	S.wayOverOn = S.wallsOn and setup.get("wayOver", SimDepth.wayOver()) == true   # the turn up a wall (SimFighter.wallTurn), only with the walls: depth.json's "wayOver", or the setup's
+ 	S.dashThroughOn = S.wallsOn and setup.get("dashThrough", SimDepth.dashThrough()) == true   # a high form's dash through houses (depth.json dashThrough)
++	S.fallDownOn = setup.get("fallWhenDown", SimDepth.fallWhenDown()) == true
+ 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
+ 	S.frame0 = null
+ 	S.swing = null
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index aa2b8b9..e20d6b4 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -90,6 +90,7 @@ var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/figh
+ var wallsOn: bool = false             # ADR 0015, buildings collide: depth.json's "walls", or the setup's; the contact runs for every body, depth on or off
+ var wayOverOn: bool = false           # ... and a flight or a dash turns up a wall (SimFighter.wallTurn): depth.json's "wayOver", or the setup's
+ var dashThroughOn: bool = false      # a high form's dash goes through houses (depth.json dashThrough, or the setup's "dashThrough")
++var fallDownOn: bool = false   # trial fall_when_down
+ var powerOn: bool = false             # one energy model (sim/core/power.gd): data/fight/power.json's switch or the setup's
+ var powerFlat: float = 5000.0         # ... flat-out flight's base for this match
+ var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)
+diff --git a/sim/core/tools/fall_down_check.gd b/sim/core/tools/fall_down_check.gd
+new file mode 100644
+index 0000000..e8117a8
+--- /dev/null
++++ b/sim/core/tools/fall_down_check.gd
+@@ -0,0 +1,89 @@
++extends SceneTree
++## A body down or sliding over ground dug away falls (trial row fall_when_down). The switch off is the control: the jump.
++var fails: int = 0
++
++
++func _ok(c: bool, what: String) -> void:
++	print(("ok    " if c else "FAIL  ") + what)
++	if not c:
++		fails += 1
++
++
++func _new(on: bool, slide: bool) -> SimState:
++	var S := SimState.new()
++	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3, "fallWhenDown": on})
++	var f = S.fighters[0]
++	f.y = WorldTerrain.groundY(S, f.x)
++	f.vx = 0.0
++	f.vy = 0.0
++	if slide:
++		WorldSlide.begin(S, f, S.fighters[1], 4500.0, 1.0)
++		f.launchBy = S.fighters[1]
++		f.launchT = 1.0
++		f.vx = 4500.0
++	else:
++		f.state = "down"
++		f.stateT = 0.0
++		f.embedT = 0
++	return S
++
++
++## Digs under P1; how far the floor there went.
++func _dig(S: SimState, r: float, depth: float) -> float:
++	var x: float = S.fighters[0].x
++	var g0: float = WorldTerrain.groundY(S, x)
++	SimField.pointAt(S, x)
++	WorldStore.add(S, SimField.ox, SimField.oy, SimField.oz, r, depth, 0.0, 1.0, 0, 0, S.T, 0)
++	return g0 - WorldTerrain.groundY(S, x)
++
++
++## Steps P1 n times; the most it went down in one tick.
++func _go(S: SimState, n: int) -> float:
++	var f = S.fighters[0]
++	var most: float = 0.0
++	for i in range(n):
++		var y0: float = f.y
++		SimFighter.stepFighter(S, f, SimConst.DT)
++		most = maxf(most, y0 - f.y)
++	return most
++
++
++func _init() -> void:
++	for on in [true, false]:
++		var L := _new(on, false)
++		var d: float = _dig(L, 300.0, 150.0)
++		var m: float = _go(L, 40)
++		var f = L.fighters[0]
++		_ok(d > 80.0, "the hole under the lying body is %.0f deep" % d)
++		if on:
++			_ok(m <= 20.0 and absf(f.y - WorldTerrain.groundY(L, f.x)) < 0.01, "lying: falls (most %.1f a tick) and lands" % m)
++		else:
++			_ok(m >= 80.0, "lying, control, switch off: jumps %.0f in one tick" % m)
++		var T := _new(on, true)
++		var x0: float = T.fighters[0].x
++		var dd: float = _dig(T, 500.0, 60.0)
++		var m2: float = _go(T, 10 if on else 1)
++		_ok(dd > 40.0, "the hole under the sliding body is %.0f deep" % dd)
++		if on:
++			_ok(m2 <= 20.0 and T.fighters[0].slide > 0.0 and absf(SimWrap.sdx(x0, T.fighters[0].x)) > 300.0, "sliding: falls (most %.1f a tick), still sliding, keeps its speed along" % m2)
++		else:
++			_ok(m2 > 37.5, "sliding, control, switch off: jumps %.0f in one tick" % m2)
++	var G := _new(true, false)
++	G.fighters[0].stateT = 0.74
++	_dig(G, 300.0, 150.0)
++	_go(G, 10)
++	_ok(G.fighters[0].state == "down", "getting up waits for the landing")
++	var A := _new(true, false)
++	_dig(A, 300.0, 150.0)
++	_go(A, 10)
++	var snap = NetSnapshot.take(A)
++	_go(A, 30)
++	var h1: String = str(SimHash.collect(A, "gameplay"))
++	NetSnapshot.restore(A, snap)
++	_go(A, 30)
++	var B := _new(true, false)
++	_dig(B, 300.0, 150.0)
++	_go(B, 40)
++	_ok(str(SimHash.collect(A, "gameplay")) == h1 and str(SimHash.collect(B, "gameplay")) == h1, "a rollback in mid-fall and a second machine end the same")
++	print("%d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/sim/world/slide.gd b/sim/world/slide.gd
+index 191e5dc..1d72c84 100644
+--- a/sim/world/slide.gd
++++ b/sim/world/slide.gd
+@@ -108,6 +108,18 @@ static func step(S: SimState, f, dt: float) -> void:
+ 	var tv: float = f.launchT
+ 	var dir: float = 1.0 if f.vx >= 0.0 else -1.0
+ 	var vN: float = absf(f.vx) / tv
++	# The support under the body itself gone (a new hole): it falls here, keeping its speed along, with no impact. A drop
++	# AHEAD of it stays the leave rule's (CLIFF, below).
++	if S.fallDownOn and (f.vy < 0.0 or f.y - WorldTerrain.groundY(S, f.x) > SimDepth.fallDrop()):
++		f.vy = minf(f.vy, 0.0) - SimFighter.DROP_GRAV * dt
++		var xf: float = SimWrap.wrap(f.x + dir * vN * tv * dt)
++		if WorldTerrain.groundY(S, xf) <= f.y + SimDepth.fallDrop():
++			f.x = xf
++		var gf: float = WorldTerrain.groundY(S, f.x)
++		f.y = maxf(gf, f.y + f.vy * dt)
++		if f.y <= gf:
++			f.vy = 0.0
++		return
+ 	# The slope ahead, from the fighter's own height (the undug surface) to the ground one column on.
+ 	var sl: float = (WorldTerrain.groundY(S, f.x + dir * SimConst.COL) - f.y) / SimConst.COL * dir * dir
+ 	var a: float = MU + KV * vN + GRAV * sl
+diff --git a/tools/schemas/combat-depth.schema.json b/tools/schemas/combat-depth.schema.json
+index f72a382..9f35135 100644
+--- a/tools/schemas/combat-depth.schema.json
++++ b/tools/schemas/combat-depth.schema.json
+@@ -22,6 +22,7 @@
+       "type": "boolean",
+       "description": "ADR 0015, buildings collide: the contact rule for every body, depth on or off; with depth off at the line's own depth (Simulation, sim/core/fighter.gd contactLine; sim/core/swing.gd's stop-short). A setup may set its own \"walls\". Optional: absent is off."
+     },
++    "fallWhenDown": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}, "minDrop": {"type": "number", "minimum": 0}}},
+     "dashThrough": {
+       "type": "object",
+       "additionalProperties": false,
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 7ab4348..9e848b7 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1425,6 +1425,15 @@
+       "from": false,
+       "to": true,
+       "needs": ["planet_change"]
++    },
++    {
++      "id": "fall_when_down",
++      "what": "A fighter lying or sliding when the ground under them is dug away falls to the new floor, instead of jumping there in one instant.",
++      "owner": "Simulation (sim/core/fighter.gd, sim/world/slide.gd, data/combat/depth.json fallWhenDown)",
++      "file": "data/combat/depth.json",
++      "path": ["fallWhenDown", "enabled"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }
