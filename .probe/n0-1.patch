@@ -1,0 +1,43 @@
+diff --git a/net/tools/throw_rollback_check.gd b/net/tools/throw_rollback_check.gd
+index c8a35e1a8..d7f67b507 100644
+--- a/net/tools/throw_rollback_check.gd
++++ b/net/tools/throw_rollback_check.gd
+@@ -289,7 +289,14 @@ func _entrySpot(spec: Dictionary) -> Array:
+ 	if lv.is_empty() and _worstStep(S, x0, way) > 0.1 * BH:
+ 		lv = [x0, 0, LONG, WorldTerrain.groundY(S, x0)]
+ 	if not lv.is_empty():
++		var was: PackedFloat32Array = S.deform.duplicate()
+ 		_level(S, lv[0], way, lv[3], lv[1], lv[2])
++		var add: Dictionary = {}
++		for i in range(was.size()):
++			if S.deform[i] != was[i]:
++				add[i] = S.deform[i] - was[i]
++		spec["add"] = add
++	spec["x0"] = x0
+ 	var rough: float = _worstStep(S, x0, way)
+ 	if rough > 0.1 * BH:
+ 		print("      saw nothing: after levelling, the line still steps %.0f units (%.2f bh); the entrance's hole gives no other place" % [rough, rough / BH])
+@@ -517,7 +524,11 @@ func _world(spec: Dictionary) -> SimState:
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, _setupOf(spec))
+ 	var lv: Array = spec.get("level", [])
+-	if not lv.is_empty():
++	# the entrance levelled after it had run: here, before it runs, the same difference is laid on
++	var lay: Dictionary = spec.get("add", {})
++	for i in lay:
++		S.deform[i] += lay[i]
++	if lay.is_empty() and not lv.is_empty():
+ 		_level(S, lv[0], int(spec.way), lv[3], lv[1], lv[2])
+ 	for bi in spec.get("cleared", []):
+ 		S.buildings[bi].alive = false
+@@ -540,6 +551,10 @@ func _world(spec: Dictionary) -> SimState:
+ ## Both held where they stand until the blow lands (Encounter's way, ground_throw_check.gd): a function of the state and the tick alone, so a
+ ## tick run again does it again.
+ func _pin(S: SimState, t: int, spec: Dictionary) -> void:
++	if t == int(spec.get("R", -1)) and spec.has("x0") and not spec.has("said"):
++		spec["said"] = true
++		var now: float = _worstStep(S, float(spec.x0), int(spec.way))
++		print("      at the throw, tick %d, the line's worst step: %.0f units (%.2f bh)" % [t, now, now / BH])
+ 	var A = S.fighters[int(spec.seat)]
+ 	var D = S.fighters[1 - int(spec.seat)]
+ 	if t < int(spec.from) or t > int(spec.last) or D.state == "launched":

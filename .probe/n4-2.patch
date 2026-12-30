@@ -1,0 +1,36 @@
+diff --git a/net/tools/skid_rollback_check.gd b/net/tools/skid_rollback_check.gd
+index 3d356365a..236292943 100644
+--- a/net/tools/skid_rollback_check.gd
++++ b/net/tools/skid_rollback_check.gd
+@@ -10,6 +10,7 @@ extends SceneTree
+ ## place and how far the ground is open there; with none it "saw nothing" and is red.
+ ##
+ ## Run: godot --headless --path . --script res://net/tools/skid_rollback_check.gd -- [--trial] [--negative-control] [--cost] [--ground=7:big,4:big,4:medium]
++## The stage also forces the slide's own two: the trench on, sliding on below 900.
+ ## Every new skid switch is on in every row, whatever the data says: the skid (the setup's "skid"), hands off, shots in a skid and the throw along
+ ## the ground (their owners' tool forces). No row fires a shot, so the shots' switch is on and not exercised. --trial: Orb's trial switches too
+ ## (net/tools/trial.gd), as a build that is played has them.
+@@ -78,6 +79,7 @@ func _init() -> void:
+ 	su["planet"] = int(grounds[0][0])   # planet-gen: SETUP names 3
+ 	su["planetSize"] = String(grounds[0][1])
+ 	_switches(true)
++	print("      on: the trench (%s), sliding on below %.0f" % [WorldTrench._on, WorldContact.K_ENDBELOW])
+ 	print("      on: the skid (setup), hands off, shots in a skid, the throw along the ground; the data's own: skid.json %s, hands off %s, the trench %s" % [
+ 		"on" if SimSkid.enabled() else "off", "on" if bool(DirHands.cfg().get("enabled", false)) else "off", "on" if WorldTrench.on() else "off"])
+ 	if "--cost" in args:
+@@ -108,7 +110,15 @@ func _init() -> void:
+ 
+ 
+ ## The owners' tool forces for the switches that have no setup key; off puts the data back in charge.
++var _trenchWas: bool = false
++
++
+ func _switches(on: bool) -> void:
++	WorldContact.setSlideOut(on)   # sliding on below 900
++	if on:
++		WorldTrench._load()
++		_trenchWas = WorldTrench._on
++	WorldTrench.setOn(on or _trenchWas)
+ 	DirStick.throwForce = 1 if on else -1
+ 	DirHands.setForce(1 if on else -1)
+ 	DirBlast.skidForce = 1 if on else -1
