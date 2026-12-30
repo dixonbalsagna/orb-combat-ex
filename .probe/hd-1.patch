@@ -1,0 +1,62 @@
+diff --git a/render/tools/horde_draw_check.gd b/render/tools/horde_draw_check.gd
+index 7d93f28f7250a49b69c18e9e69cf8c36779ddf04..1951dba4863c0bb41aa45981cf301a50aa58ea0f 100644
+--- a/render/tools/horde_draw_check.gd
++++ b/render/tools/horde_draw_check.gd
+@@ -16,7 +16,7 @@ extends SceneTree
+ ## 6. switch off: a match without the horde (named a Versus match: in Orb's full state one that names no mode is a Pile-On) builds no pictures
+ ##    and has no away body.
+ ## Runs: alone (seat 2 empty, away) for 2,400 ticks; two players for 1,800 ticks, seat 2 leaving at 600 and back at 1,000; two players with the
+-## horde poses off (RenderAnim.horde_poses, as --no-horde-poses) for 900 ticks; two players on match seed 7 for 900 ticks, both seats throughout (of the
++## horde poses off (RenderAnim.horde_poses, as --no-horde-poses) for 900 ticks; two players on match seed 7 for 900 ticks and on till three pictures have lain down (5,400 at the most), both seats throughout (of the
+ ## eleven seeds read over whole runs, the most fallen pictures in view at once: 46, at tick 634).
+ ## 7. item 15 (Orb's playtest; Game Design's rulings-2026-12-20 section 2): a body taken away in the air flies on from its last speed, not
+ ##    straight down, and lies where it meets the ground; through a 90-degree turn of the course its picture lies on the ground at the same
+@@ -116,7 +116,7 @@ func _picture_of(x: float, z: float) -> int:
+ 	return -1
+ 
+ 
+-func _play(name: String, ticks: int, two: bool, leave: int, back: int, seen: Dictionary, poses: bool = true, match_seed: int = 4, lay: bool = false) -> void:
++func _play(name: String, ticks: int, two: bool, leave: int, back: int, seen: Dictionary, poses: bool = true, match_seed: int = 4, lay: bool = false, want: int = 0, most: int = 0) -> void:   # want: it goes on past `ticks` till so many pictures have lain in their pose, to `most` ticks at the most
+ 	RenderAnim.horde_poses = poses
+ 	main.start_match(match_seed, {"p1": false, "p2": not two}, {"horde": true})
+ 	var lie: AnimPose = RenderAnim.lying_pose()
+@@ -145,7 +145,10 @@ func _play(name: String, ticks: int, two: bool, leave: int, back: int, seen: Dic
+ 	on_was.resize(S.fighters.size())
+ 	var fell: int = host.fallen_seq   # the last fall read
+ 	var fell_in_view: int = 0
+-	for t in range(ticks):
++	var lain: Dictionary = {}         # the falls whose picture was read in its lying pose
++	for t in range(maxi(ticks, most)):
++		if t >= ticks and lain.size() >= want:
++			break
+ 		if t == leave:
+ 			host.toggle_ai(1)
+ 		if t == back:
+@@ -223,6 +226,7 @@ func _play(name: String, ticks: int, two: bool, leave: int, back: int, seen: Dic
+ 					moved += 1   # a light's body still going limp
+ 				else:
+ 					lie_rows += 1
++					lain[float(at[4])] = true
+ 					if is_laid:
+ 						laid[2] += 1
+ 					_ok(_lies_as(fv, lie), "%s: a fallen picture not in its lying pose" % name)
+@@ -249,7 +253,9 @@ func _play(name: String, ticks: int, two: bool, leave: int, back: int, seen: Dic
+ 		_ok(pw.fallen_stolen == 0, "%s: no picture taken while in view (%d)" % [name, pw.fallen_stolen])
+ 	_ok(away_frames > 0 and live_frames > 0, "%s: both away and live bodies were read" % name)
+ 	if two:
+-		notes.append("%s: picture-frames read for the lying pose %d, going limp %d" % [name, lie_rows, moved])
++		notes.append("%s: picture-frames read for the lying pose %d (of %d pictures), going limp %d" % [name, lie_rows, lain.size(), moved])
++		if want > 0:
++			_ok(lain.size() >= want, "%s: too few cases, nothing said about the pose: %d pictures lay in it by tick %d (%d wanted, %d ticks at the most)" % [name, lain.size(), host.ticks, want, most])
+ 		_ok(lie_rows > 0, "%s: pictures read for the lying pose" % name)
+ 		notes.append("%s: %d of the match's own knock-outs on the screen%s" % [name, fell_in_view, ", and one body put down in view: drawn in %d frames, in %d of them settled" % [laid[1], laid[2]] if not laid.is_empty() else ""])
+ 	if lay:
+@@ -538,7 +544,7 @@ func _run() -> void:
+ 	_play("alone", 2400, false, -1, -1, seen)
+ 	_play("two", 1800, true, 600, 1000, seen)
+ 	_play("two, poses off", 900, true, -1, -1, seen, false, 4, true)   # --no-horde-poses: no lying pose from Animation, so the last pose laid on its side
+-	_play("two, seed 7", 900, true, -1, -1, seen, true, 7)   # the most in view of the seeds read: the pool's margin
++	_play("two, seed 7", 900, true, -1, -1, seen, true, 7, false, 3, 5400)   # the most in view of the seeds read: the pool's margin
+ 	_item15()
+ 	_off_the_top()
+ 	_finishes()
