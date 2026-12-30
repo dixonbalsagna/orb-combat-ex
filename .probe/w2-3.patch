@@ -1,0 +1,109 @@
+diff --git a/render/tools/floor_adds_check.gd b/render/tools/floor_adds_check.gd
+index caff19285d0a280c74e9b507e1df38dadec9366c..541822b341698294be99734736815a38f71f12e6 100644
+--- a/render/tools/floor_adds_check.gd
++++ b/render/tools/floor_adds_check.gd
+@@ -21,6 +21,7 @@ var tg: RenderTileGround
+ var fd: RenderTileField
+ var S: SimState
+ var fails: int = 0
++var beside: bool = "--beside" in OS.get_cmdline_user_args()   # the hill may lie on wider tiles too (the finest alone else, as where the fighters are)
+ 
+ 
+ func _initialize() -> void:
+@@ -82,6 +83,9 @@ func _place(steep: bool, not_at: Vector3) -> Array:
+ 			var e: Vector3 = _near(d, 1.15 * WIDE * cos(by), 1.15 * WIDE * sin(by))
+ 			var p: PackedFloat64Array = WorldStore.parts(S, e.x, e.y, e.z)
+ 			good = good and _own(e) > 100.0 and p[0] == 0.0 and p[1] == 0.0
++			if steep and good and not beside:
++				fd.height_at(e)
++				good = (int(fd._keys[fd._at_any]) >> 3) & 7 == RenderTileField.LEVELS - 1
+ 			if _own(e) - mid > float(top[1]):
+ 				top = [by, _own(e) - mid]
+ 		good = good and (steep or float(top[1]) >= SLOPES)
+@@ -172,6 +176,40 @@ func _terms(p: Vector3) -> String:
+ 	return out
+ 
+ 
++## Every corner of the drawn mesh the floors reach round d, with the floors as if they were open: "tile, a, b" -> [height, the mesh tile's level, the level its ground is read from, is it on one of that ground's points].
++func _drawn_now(d: Vector3) -> Dictionary:
++	var out: Dictionary = {}
++	var shut = tg.mat.get_shader_parameter("fl_b")
++	if shut != null:
++		var open := PackedVector4Array()
++		for e in shut:
++			open.append(Vector4(e.x, 1.0, e.z, e.w))
++		tg.mat.set_shader_parameter("fl_b", open)
++	var B: PackedFloat32Array = tg._buf
++	for t in range(tg._drawn):
++		var o: int = t * 16
++		var n := Vector3(B[o], B[o + 4], B[o + 8])
++		var u := Vector3(B[o + 1], B[o + 5], B[o + 9])
++		var v: Vector3 = Drawn.third(B, o)
++		var size: float = B[o + 11]
++		if n.dot(d) < 0.3 or (Drawn._dir(n, u, v, B[o + 3] + 0.5 * size, B[o + 7] + 0.5 * size) - d).length() * fd.R > 1.5 * WIDE + size * fd.R:
++			continue
++		var level: int = roundi(log(2.0 / size / float(RenderTileField.LEVEL0)) / log(2.0))
++		var from: int = int(B[o + 15] / 16.0)
++		var step: float = size * float(RenderTileField.level_n(from)) * 0.5   # the mesh's cells in cells of the ground it reads
++		for q in range(26 * 26):
++			var a: int = q % 26
++			var b: int = q / 26
++			if (Drawn._dir(n, u, v, B[o + 3] + float(a) / 25.0 * size, B[o + 7] + float(b) / 25.0 * size) - d).length() * fd.R > 1.45 * WIDE:
++				continue
++			var c: Array = Drawn._corner(S, main.pane, tg, fd, o, a, b, true)
++			var g: Vector2 = ((c[0] as Vector2) / 25.0 * size + Vector2(B[o + 3] + 1.0, B[o + 7] + 1.0)) / size * step * 25.0
++			out["%s %.6f %.6f %.6f, %d, %d" % [n.round(), B[o + 3], B[o + 7], size, a, b]] = [c[1], level, from, (g - g.round()).abs().length() < 0.02]
++	if shut != null:
++		tg.mat.set_shader_parameter("fl_b", shut)
++	return out
++
++
+ func _dig(d: Vector3) -> void:
+ 	WorldStore.add(S, d.x, d.y, d.z, WIDE, 80.0, 0.0, 1.0, 0, 0, S.T, 0)
+ 
+@@ -247,6 +285,18 @@ func _run() -> void:
+ 	var gone: float = 0.0   # the most between the points
+ 	var when: int = -1
+ 	var over: int = -1
++	var seen: Dictionary = _drawn_now(at)
++	var sums: Dictionary = {}   # "mesh level, ground level, on a point" -> [corners, the most one moved in a frame]
++	var finest: int = 0
++	for k in seen:
++		var e: Array = seen[k]
++		var by_kind: String = "mesh of level %d on the ground of level %d, %s" % [e[1], e[2], "on its points" if e[3] else "between them"]
++		sums[by_kind] = [int(sums.get(by_kind, [0, 0.0])[0]) + 1, 0.0]
++		finest += 1 if e[1] == RenderTileField.LEVELS - 1 else 0
++	var corners: int = seen.size()
++	var jump: float = 0.0
++	var jump_t: int = -1
++	var other: int = 0   # corners whose tile was changed for another on the way
+ 	for t in range(600):
+ 		_frame()
+ 		if over < 0 and fd.floors.is_empty():
+@@ -262,9 +312,25 @@ func _run() -> void:
+ 					when = t
+ 					at_worst = i
+ 			was[i] = h
++		var now: Dictionary = _drawn_now(at)
++		for k in seen:
++			if not now.has(k) or now[k][2] != seen[k][2]:
++				other += 1
++				continue
++			var gone_by: float = absf(float(now[k][0]) - float(seen[k][0]))
++			var kind_: String = "mesh of level %d on the ground of level %d, %s" % [seen[k][1], seen[k][2], "on its points" if seen[k][3] else "between them"]
++			if sums.has(kind_):
++				sums[kind_][1] = maxf(sums[kind_][1], gone_by)
++			if gone_by > jump:
++				jump = gone_by
++				jump_t = t
++		seen = now
+ 		if over >= 0 and t > over + 30:
+ 			break
+-	_ok(over >= 0 and pts.size() - between > 100 and worst <= BAR, "1. when the tiles take the crater over (%d frames after it came; -1: never) nothing moves at %d of the tiles' points (over 100): %.2f units at most in a frame, %d frames after it came" % [over, pts.size() - between, worst, when])
++	_ok(over >= 0 and corners > 100 and (beside or finest > 100) and jump <= BAR, "1. when the tiles take the crater over (%d frames after it came; -1: never) nothing moves at %d corners of the drawn ground (over 100), %d of them on the finest tiles (over 100, but for --beside): %.2f units at most in a frame, %d frames after it came; %d corners had their tile changed" % [over, corners, finest, jump, jump_t, other])
++	for k in sums:
++		print("     %s: %d corners, %.2f units at most" % [k, sums[k][0], sums[k][1]])
++	print("     told, not judged: height_at itself, at %d of the tiles' points, moved %.2f units at most, %d frames after it came (at a border it reads the wider tile, between that one's points)" % [pts.size() - between, worst, when])
+ 	var many: Array = [0, 0, 0]
+ 	for i in range(between, pts.size()):
+ 		many[kinds[i]] += 1

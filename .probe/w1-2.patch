@@ -1,0 +1,73 @@
+diff --git a/render/tools/floor_adds_check.gd b/render/tools/floor_adds_check.gd
+index 7e38fd9ac70aa4b2c98b76a6e45f1cef9f88804a..caff19285d0a280c74e9b507e1df38dadec9366c 100644
+--- a/render/tools/floor_adds_check.gd
++++ b/render/tools/floor_adds_check.gd
+@@ -141,6 +141,37 @@ func _kind() -> int:
+ 	return 0
+ 
+ 
++## The match's own ground at p, less the bowls the card draws by itself: what height_at should give.
++func _match_at(p: Vector3) -> float:
++	var m: PackedFloat64Array = WorldStore.parts(S, p.x, p.y, p.z)
++	return _own(p) + WorldStore.combine(m[0], m[1], m[2], m[4]) - m[3]
++
++
++## Every term of the ground at p: the match's, the tile's that shows it, and the new floors' over it.
++func _terms(p: Vector3) -> String:
++	var y: float = fd.height_at(p)
++	var lay: int = fd._at_any
++	var q: int = fd._at_q
++	var fa: float = fd._at_a
++	var fb: float = fd._at_b
++	var m: PackedFloat64Array = WorldStore.parts(S, p.x, p.y, p.z)
++	var out: String = "shown %.2f, match %.2f = bare %.2f, marks %.2f (its floor %.2f), groove %.2f, lip %.2f, less bowls %.2f" % [y, _match_at(p), _own(p), m[0], m[4], m[1], m[2], m[3]]
++	var key: int = -1
++	for k in fd._layer:
++		if int(fd._layer[k]) == lay:
++			key = int(k)
++	var near_q: int = q + (1 if fa > 0.5 else 0) + (RenderTileField.TEX if fb > 0.5 else 0)
++	var kept: PackedFloat32Array = fd._bs[lay]
++	var h: float = fd._hs[lay][near_q]
++	var dug: float = RenderTileField.dug_of(fd._cs[lay], near_q)
++	var g: float = fd._groove_at(lay, q, fa, fb)
++	out += "; tile level %d, key %d, point %d (%.3f, %.3f past %d): height %.2f, dug by its note %.2f, groove %.2f, bare it keeps %s" % [(key >> 3) & 7, key, near_q, fa, fb, q, h, dug, g, "%.2f" % kept[near_q] if kept.size() > near_q else "none"]
++	for e in fd.floors:
++		var u: float = (p - (e[1] as Vector3)).length() * float(e[2])
++		out += "; floor of mark %d at %.3f radii: level %.2f, open %.2f, limit %s, moves %.2f" % [e[0], u, e[3], e[4], "%.2f" % RenderTileField.floor_most(e[5], p - (e[1] as Vector3), u, fd.R / float(e[2])) if e[5] != null else "none", fd.floor_lift(p, h, dug, true, g)]
++	return out
++
++
+ func _dig(d: Vector3) -> void:
+ 	WorldStore.add(S, d.x, d.y, d.z, WIDE, 80.0, 0.0, 1.0, 0, 0, S.T, 0)
+ 
+@@ -206,6 +237,9 @@ func _run() -> void:
+ 	for p in pts:
+ 		was.append(fd.height_at(p))
+ 		kinds.append(_kind() if kinds.size() >= between else 0)
++	var terms: Array = []
++	for i in range(between, pts.size()):
++		terms.append(_terms(pts[i]))
+ 	var first: PackedFloat64Array = was.duplicate()
+ 	var most: Array = [0.0, 0.0, 0.0]   # by kind of tile: the most a point moved in a frame
+ 	var at_worst: int = -1
+@@ -237,6 +271,20 @@ func _run() -> void:
+ 	print("     which tiles (copies keep their ground: %s): %d points in tiles made whole moved %.2f units at most, %d inside copies of a wider tile %.2f, %d on such copies' edges %.2f" % [RenderTileField.copies_keep, many[0], most[0], many[1], most[1], many[2], most[2]])
+ 	if at_worst >= 0:
+ 		print("     the worst: %.2f of the crater's radius from its middle, kind %d, %.2f in the first picture, %.2f at the end" % [(pts[at_worst] - at).length() * fd.R / WIDE, kinds[at_worst], first[at_worst], was[at_worst]])
++	var off: Array = [0, 0.0, 0, 0.0]   # against the match: points of the first picture over the bar, the most; the same at the end
++	var said: int = 0
++	print("     the floors' slope is held in the match: %s, in the picture: %s" % [WorldCraters.globeFlattenHeld(), RenderTileField._floor_holds()])
++	for i in range(between, pts.size()):
++		var m: float = _match_at(pts[i])
++		off[0] += 1 if absf(first[i] - m) > BAR else 0
++		off[1] = maxf(off[1], absf(first[i] - m))
++		off[2] += 1 if absf(was[i] - m) > BAR else 0
++		off[3] = maxf(off[3], absf(was[i] - m))
++		if i == at_worst or (absf(first[i] - was[i]) > BAR and said < 8):
++			said += 1
++			print("     %s%.3f radii out, FIRST: %s" % ["THE WORST, " if i == at_worst else "", (pts[i] - at).length() * fd.R / WIDE, terms[i - between]])
++			print("       AT THE END: %s" % _terms(pts[i]))
++	print("     against the match: the first picture is off at %d points, %.2f at most; the tiles at the end at %d, %.2f at most" % off)
+ 	print("     told, not judged: at %d places between the points height_at itself moved by up to %.2f units" % [between, gone])
+ 	_settle()
+ 	# 2 and 3: plain ground
