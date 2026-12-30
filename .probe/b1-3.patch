@@ -1,0 +1,13 @@
+diff --git a/render/tools/crater_still_check.gd b/render/tools/crater_still_check.gd
+index 86dd30f23c88e9387462de36eeb3082c5ef1696e..b034b345ea2c23393a8eb26e20757294f6f17397 100644
+--- a/render/tools/crater_still_check.gd
++++ b/render/tools/crater_still_check.gd
+@@ -868,7 +868,7 @@ func _swing_run(seed: int) -> Dictionary:
+ 		print("why: on, seed %d" % seed)
+ 	for t in range(SWING_TICKS):
+ 		main.host.film_in = [_pad(t), _pad(t + 4)]
+-		if was_on and after > 0:   # row 9: in the tips' swings the two stand on the ground, or in a fight that stays in the air it has nobody to ask about
++		if was_on:   # in every swing the two stand on the ground: with them in the air the crater lay under the picture, and rows 6 and 7 had 17 and 22 frames a match to judge (2026-12-29); and row 9 had nobody to ask about
+ 			for f in S.fighters.slice(0, SimHorde.seats):
+ 				if not f.out:
+ 					f.y = WorldTerrain.groundY(S, f.x, f.z)
