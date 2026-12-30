@@ -1,0 +1,53 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 82326bc..018ce49 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -1790,6 +1790,8 @@ static func _pace(S: SimState, A) -> void:
+ 		r.off = _beside(S, A, r.tgt, SimMathx.jsign(r.off))   # it has come to a wall or a bank since
+ 		if _shutOff(S, A, r):
+ 			A.rush = null   # no way beside it: A stays at that house, and the blow comes on its tick from there (_land reads whether it reaches)
++			if DirPileChase.flying(A) and DirPileChase.closeForTests:
++				A.hd.at = S.tick   # (a chase: over now, and the stick steers again)
+ 			return
+ 	var path: float = SimDetMath.hypot(SimWrap.sdx(A.x, SimWrap.wrap(r.tgt.x + r.off)), _endY(S, A, r.tgt, r.off) - A.y)
+ 	var off: bool = path > lungeReach(S)
+diff --git a/sim/director/pile_chase.gd b/sim/director/pile_chase.gd
+index ebabb6f..46f2330 100644
+--- a/sim/director/pile_chase.gd
++++ b/sim/director/pile_chase.gd
+@@ -44,6 +44,8 @@ static var capForTests: bool = true   # tests only: false, the plan as it was: s
+ static var ownForTests: bool = true   # tests only: false, flight.mostSpeed alone, also for a player who flies faster than that
+ static var freeForTests: bool = false   # tests only: true, no such limit at all
+ static var lastForTests: bool = true   # tests only: false, the next step planned before the walls have had their say, and the last one not held to the limit
++static var roofForTests: bool = true   # tests only: false, held over a roof it goes no further along it than its step down to the enemy would have, as before
++static var closeForTests: bool = true   # tests only: false, with every place beside its body shut by a house it waits for its blow's tick, as before
+ static var easeForTests: bool = true  # tests only: false, the flight's steps as a lunge's
+ 
+ 
+@@ -396,10 +398,26 @@ static func stands(S: SimState, A) -> void:
+ 	if not lastForTests or not limitForTests or not on(S) or not flying(A):
+ 		return
+ 	if A.rush != null and A.rush.tgt != null and S.wallsOn and not S.depthOn:
++		var y: float = A.y
++		var went: float = SimDetMath.hypot(SimWrap.sdx(float(_g(A, P_PX)) / 1000.0, A.x), y - float(_g(A, P_PY)) / 1000.0)
+ 		DirWalls._over(S, A)
++		if roofForTests and A.y > y:
++			_along(S, A, went)
+ 	_kept(S, A)
+ 
+ 
++## A roof has held it up: the part of its step that was to take it down goes on along the roof, toward its place beside the enemy and never past it, so its step stays as long as it was planned. Without
++## it a place close by the far wall was never reached: each step took a share of the little way left across, the blow was put off tick by tick, and it stood over the roof until its time was up.
++static func _along(S: SimState, A, went: float) -> void:
++	var left_: float = SimWrap.sdx(A.x, SimWrap.wrap(A.rush.tgt.x + A.rush.off))
++	var up: float = A.y - float(_g(A, P_PY)) / 1000.0
++	var more: float = sqrt(maxf(0.0, went * went - up * up)) - absf(SimWrap.sdx(float(_g(A, P_PX)) / 1000.0, A.x))
++	if more <= 0.0:
++		return
++	A.x = SimWrap.wrap(A.x + clampf(left_, -more, more))
++	DirWalls._over(S, A)   # (the height the way asks for there)
++
++
+ ## Last in the tick, after the walls and the ground have had their say: a flight they lifted or put aside further than its limit goes only that far, on the tick it ends too. On along its way where
+ ## that's free; else across first, on its way down past a corner; else straight up, at the foot of a wall.
+ static func keep(S: SimState) -> void:

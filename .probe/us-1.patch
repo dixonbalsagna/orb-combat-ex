@@ -1,0 +1,152 @@
+diff --git a/render/camera/tests/slide_hold_check.gd b/render/camera/tests/slide_hold_check.gd
+index 4ff7e30..5ced135 100644
+--- a/render/camera/tests/slide_hold_check.gd
++++ b/render/camera/tests/slide_hold_check.gd
+@@ -139,7 +139,8 @@ func _init() -> void:
+ 		WorldTrench.setSized(true)
+ 	if foe_only:
+ 		_foe(size)
+-		_foe(size, true)
++		_foe_own(size, false)
++		_foe_own(size, true)
+ 		_foe_leap(size)
+ 		quit(1 if failed > 0 else 0)
+ 		return
+@@ -234,7 +235,8 @@ func _init() -> void:
+ 		print("FAR SIDE, %s: an enemy on the other side winds up at a player with the picture over by 2 bh or more on %d ticks of %d wind-ups (the picture without the move shows them on %d)" % ["two players" if i == 1 else "one player at the slower speed", far_side[i][0], far_side[i][2].size(), far_side[i][1]])
+ 	_two_told()
+ 	_foe(size)
+-	_foe(size, true)
++	_foe_own(size, false)
++	_foe_own(size, true)
+ 	_foe_leap(size)
+ 	_leaps_told()
+ 	var late: int = lets.filter(func(q): return q[0] < 0 or q[0] > LET_TURN or q[1] < 0 or q[1] > LET_BACK).size()
+@@ -1136,15 +1138,121 @@ func _foe(size: String, stands: bool = false) -> void:
+ 				done += 1
+ 				g.hd.phase = 2
+ 				at = -1
+-	var leapt: String = "the player goes %.2f bh in a tick in it, at least %.1f" % [leap, LEAP]
+-	if stands:
+-		ok(second_done and leap >= LEAP and second.size() <= SECOND_MOST and second == range(1, second.size() + 1), "allowed by Game Design, section 16: the second (7 bh off, a wind-up of 12 ticks, standing where it was put; %s) is out on the first %d of its 12 at most and whole from then to the blow (out on ticks %s)" % [leapt, SECOND_MOST, str(second)])
+-		ok(second_done and leap >= LEAP and drawn_most <= JOLT, "... the whole picture by %.4f in a tick at most (line %.3f; %s)" % [drawn_most, JOLT, leapt])
+-		return
+ 	ok(done >= 8 and seen[0] >= 80 and seen[1] == 0, "staged: an enemy winds up on the player's other side while the picture is over for a slide, %d times: whole in the picture for the last 24 ticks before the blow, or all of a shorter wind-up, in all but the second (out on %d of the %d ticks the picture without the move shows it)" % [done, seen[1], seen[0]])
+ 	print("  the second, carried along with the player, says nothing of an enemy when they leap (no row; the standing one is asked below): out on ticks %s" % str(second))
+ 	ok(done >= 8 and most <= FAST, "... and it comes back for them by %.4f of the width in a tick at most beyond the player's own movement (line %.3f; the move in all %.4f)" % [most, FAST, old_most])
+-	ok(done >= 8 and leap >= LEAP and drawn_most <= JOLT, "... the whole picture by %.4f in a tick at most (line %.3f; %s)" % [drawn_most, JOLT, leapt])
++	ok(done >= 8 and drawn_most <= JOLT, "... the whole picture by %.4f in a tick at most (line %.3f; %s here: the leap has its own stage below)" % [drawn_most, JOLT, "the player goes %.2f bh in a tick in the second" % leap])
++
++
++## The same with a leap of the player's own in it, looked for: at each moment the picture is over for a slide, in up to OWN_FIGHTS fights, somebody is put 7 bh off on the far side and begins a wind-up of
++## 12 ticks SLD_SOON later. The first of them in which the player goes LEAP bh or more towards them in a tick, with the picture over by as much, is the stage, and it's named. None found is a failure of
++## its own. (Until 29 December the second of _foe's eight had to hold such a leap: any change to the match took it away.) stands: they stay where they were put, as their speed says; without it they're
++## carried along with the player, and only the picture's pace is asked.
++const OWN_FIGHTS := 12
++const LEAP_MOST := 134.0   # units in a tick: the fastest dash. A blow's flight ends on its own tick wherever its body is by then, so putting the body it goes at 7 bh off sent the player there in one tick
++                           # (6.23 bh, 29 December): nothing a match does. A moment with a blow or a rush of the player's in hand isn't taken, and one with a faster tick in it is left out, and counted.
++func _foe_own(size: String, stands: bool) -> void:
++	var how: String = "standing where it was put" if stands else "carried along with the player"
++	var tried := 0
++	var fights := 0
++	var left_out := 0
++	var furthest := 0.0   # the most the player went towards one in a tick, in those passed over
++	for n in range(OWN_FIGHTS):
++		fights += 1
++		var world: int = 7 if n % 2 == 0 else 9
++		var S: SimState = _setup(world, size, 40 + n)
++		var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
++		var rs: Array = [_rig(S, not old), _rig(S, false)]
++		rs[0].sld_lets = false
++		var soon: int = rs[0].sld_soon
++		var at := -1
++		var who := -1
++		var way := 1.0
++		var put := 0.0
++		var leap := 0.0       # in this one: the first such leap, when, how far over the picture was, the picture's pace, the ticks out
++		var when := -1
++		var jumped := false
++		var over := 0.0
++		var pace_ := 0.0
++		var outs: Array = []
++		for t in range(3600):
++			if S.horde.over != 0:
++				break
++			var P = S.fighters[0]
++			P.hp = P.maxhp
++			P.ki = maxf(P.ki, 60.0)
++			var px: float = P.x
++			SimCore.step(S, [_pad(S, 0, pad, t), null, null, null, null])
++			var ev: Array = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			if at < 0 and P.hd.at == 0 and P.rush == null and _plain(S, rs) and absf(rs[0]._sld_by.x) > 2.0 * BH and rs[0]._sld.all(func(e): return e.go >= 1.0 and e.back <= 0.0):
++				who = -1
++				for k in range(SimHorde.seats, S.fighters.size()):
++					if not S.fighters[k].out and S.fighters[k].hd != null and S.fighters[k].state != "launched" and not rs[0]._sld.any(func(e): return e.k == k):
++						who = k
++				if who >= 0:
++					at = t
++					way = -signf(rs[0]._sld_by.x)
++					put = SimWrap.wrap(P.x + way * 7.0 * BH)
++					leap = 0.0
++					when = -1
++					jumped = false
++					pace_ = 0.0
++					outs = []
++					tried += 1
++			if at >= 0:
++				var g = S.fighters[who]
++				g.x = put if stands else SimWrap.wrap(P.x + way * 7.0 * BH)
++				g.y = P.y
++				g.z = P.z
++				g.vx = 0.0
++				g.vy = 0.0
++				S.horde.mark[who] = 0
++				P.hd.phase = 2
++				g.hd.phase = 3 if t - at >= soon else 2
++				g.hd.ready = S.tick + soon - (t - at)
++				if t - at < soon:
++					S.horde.lane[0] = 0
++			var by: float = rs[0]._sld_by.x
++			var drawn: float = rs[0].current().cam_x[0] if rs[0].current() != null else 0.0
++			for r in rs:
++				r.step(S, VW, VH, ev)
++			if at < 0:
++				continue
++			if not _plain(S, rs):   # (a split or a shot of its own took the picture)
++				S.fighters[who].hd.phase = 2
++				at = -1
++				continue
++			var went: float = SimWrap.sdx(px, P.x) * way / BH
++			if t > at:
++				jumped = jumped or absf(went) * BH > LEAP_MOST
++				if not jumped:
++					furthest = maxf(furthest, went)
++				if when < 0 and went >= LEAP and by * way < 0.0 and absf(by) >= LEAP * BH:
++					leap = went
++					when = t - at
++					over = absf(by) / BH
++			pace_ = maxf(pace_, absf(SimWrap.sdx(drawn, rs[0].current().cam_x[0])) * float(rs[0].current().cam_z[0]) / VW)
++			var g = S.fighters[who]
++			if t - at >= soon and _in(rs[1].current(), g.x, g.y, g.z, 20.0)[0] and not _in(rs[0].current(), g.x, g.y, g.z, 20.0)[0]:
++				outs.append(t - at - soon + 1)
++			if t - at < soon + 11:
++				continue
++			g.hd.phase = 2
++			at = -1
++			left_out += int(jumped)
++			if when < 0 or jumped:
++				continue
++			var stage: String = "fight %d on planet %d, tick %d, the %d. moment tried, %d left out for a tick over %.0f units; the player goes %.2f bh towards them %d ticks in, the picture over by %.1f bh" % [40 + n, world, t - soon - 11, tried, left_out, LEAP_MOST, leap, when, over]
++			print("LEAP STAGE, %s: %s" % [how, stage])
++			if stands:
++				ok(outs.size() <= SECOND_MOST and outs == range(1, outs.size() + 1), "allowed by Game Design, section 16: with a leap of the player's in it, somebody 7 bh off with a wind-up of 12 ticks, %s, is out on the first %d of its 12 at most and whole from then to the blow (out on ticks %s)" % [how, SECOND_MOST, str(outs)])
++			ok(pace_ <= JOLT, "... the whole picture by %.4f in a tick at most in it (line %.3f; %s)" % [pace_, JOLT, how])
++			SimCore.dispose(S)
++			return
++		SimCore.dispose(S)
++	ok(false, "NO STAGE, %s: at %d moments in %d fights the player never goes %.1f bh or more in a tick towards somebody on the far side with the picture over by as much (%.2f at most; %d moments left out for a tick over %.0f units). This says nothing about the camera" % [how, tried, fights, LEAP, furthest, left_out, LEAP_MOST])
+ 
+ 
+ ## The camera leaves the match as it is.
