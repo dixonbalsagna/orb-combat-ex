@@ -1,0 +1,70 @@
+diff --git a/render/tools/crater_still_check.gd b/render/tools/crater_still_check.gd
+index b034b345ea2c23393a8eb26e20757294f6f17397..13410a81647ad0d074242bf59fe82f7f54786bad 100644
+--- a/render/tools/crater_still_check.gd
++++ b/render/tools/crater_still_check.gd
+@@ -65,6 +65,7 @@ const JUMP_MAX: float = 12.0   # rows 6 and 7: the most a jump may be, px (see a
+ const PICTURE_ROUND: float = 0.1
+ const PICTURE_POINTS: int = 4   # ... and a match must give this many such points for each frame it has to judge, or the row says TOO FEW and is red
+ const SWING_SEEDS: Array = [4, 5]   # the matches rows 6 and 7 play, in order, none picked; a negative control plays the first alone. A second match costs about 30 s on a runner on main's data, 100 s in Orb's state
++const MORE_SEEDS: Array = [6, 7, 8, 9, 10, 11, 12]   # ... and these after them, one at a time, until as many matches as rows 6 and 7 need had enough in the picture (on main's data seed 4 had 11 frames round its starts and stops for the 24 asked, 2026-12-29). Every match played is judged
+ ## Readings for Rendering to look at, none of them failed on until they have (printed with the rows). Steps of one frame, not jumps by the rows' reading.
+ const FOR_RENDERING: Array = [
+ 	"Orb's state at a0bb27b66: a step of 23.9 px in one frame at seed 6, tick 3807; 16.4 px at seed 9, tick 3771; 15.5 px at seed 4, tick 3883",
+@@ -1033,27 +1034,34 @@ func _swing_run(seed: int) -> Dictionary:
+ 
+ 
+ ## Why row 6 or 7 is red, in its own words: "" when it isn't.
+-func _said_red(enough: bool, jump: float, frames: int) -> String:
+-	return ("JUMPS IN THE PICTURE: " if jump > JUMP_MAX else "") + ("" if enough else "TOO FEW IN THE PICTURE, or too few swings (each match needs %d frames with a point in it and %d points in all): " % [frames, frames * PICTURE_POINTS])
++func _said_red(enough: bool, jump: float, frames: int, had: int, need: int, played: int) -> String:
++	return ("JUMPS IN THE PICTURE: " if jump > JUMP_MAX else "") + ("" if enough else "TOO FEW IN THE PICTURE, or too few swings: %d of the %d matches it takes had enough, %d played (each needs %d frames with a point in it and %d points in all): " % [had, need, played, frames, frames * PICTURE_POINTS])
+ 
+ 
+ ## 6. swing and 7. edges, over every seed: the worst jump of them all, each seed's reading printed.
+ func _swing_rows() -> void:
+-	var run: Array = seeds if not seeds.is_empty() else (SWING_SEEDS.slice(0, 1) if negative or negative_swing or few else SWING_SEEDS)
+-	var swing_ok: bool = true
+-	var edges_ok: bool = true
++	var all: Array = seeds if not seeds.is_empty() else SWING_SEEDS + MORE_SEEDS
++	var need: int = seeds.size() if not seeds.is_empty() else (1 if negative or negative_swing or few else SWING_SEEDS.size())
++	var run: Array = []        # the matches played
++	var swing_in: Array = []   # ... those with enough in the picture for row 6, and for row 7
++	var edges_in: Array = []
+ 	var sw: Array = [0.0, -1, -1, 0]   # the worst jump, its seed, its tick, the frames judged
+ 	var ed: Array = [0.0, -1, -1, 0]
+ 	var ft: Array = [0, 0, 0, 0, 0, 0.0]
+ 	var ft_at: String = ""
+ 	var sw_points: int = 0   # points judged in the picture, a frame each
+ 	var ed_points: int = 0
+-	for sd in run:
++	for sd in all:
++		if mini(swing_in.size(), edges_in.size()) >= need:
++			break
++		run.append(sd)
+ 		var t0: int = Time.get_ticks_msec()
+ 		var r: Dictionary = _swing_run(int(sd))
+-		swing_ok = swing_ok and r.n >= 40 and r.tips == 3 and r.tip_frames >= 20 and r.swing_judged >= 40 and r.swing_points >= 40 * PICTURE_POINTS
++		if r.n >= 40 and r.tips == 3 and r.tip_frames >= 20 and r.swing_judged >= 40 and r.swing_points >= 40 * PICTURE_POINTS:
++			swing_in.append(sd)
+ 		sw_points += r.swing_points
+-		edges_ok = edges_ok and r.edges >= 8 and r.edge_judged >= 24 and r.edge_points >= 24 * PICTURE_POINTS
++		if r.edges >= 8 and r.edge_judged >= 24 and r.edge_points >= 24 * PICTURE_POINTS:
++			edges_in.append(sd)
+ 		ed_points += r.edge_points
+ 		sw[3] += r.swing_judged
+ 		for q in range(4):
+@@ -1078,9 +1086,12 @@ func _swing_rows() -> void:
+ 	if not negative_swing:
+ 		for note in FOR_RENDERING:
+ 			print("for Rendering, not judged: " + note)
++	var swing_ok: bool = swing_in.size() >= need
++	var edges_ok: bool = edges_in.size() >= need
++	print("read: seeds played %s; enough in the picture for the swing row %s, for the edges row %s, of %d needed" % [str(run), str(swing_in), str(edges_in), need])
+ 	var line: String = "off: the negative control" if negative_swing else "on"
+-	_ok(swing_ok and sw[0] <= JUMP_MAX, "swing: %sover %d frames of rest swings and tips in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f); %d point frames in the picture" % [_said_red(swing_ok, sw[0], 40), sw[3], run.size(), line, sw[0], sw[1], sw[2], JUMP_MAX, sw_points])
+-	_ok(edges_ok and ed[0] <= JUMP_MAX, "edges: %sover %d frames round the swings' starts and stops in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f); %d point frames in the picture" % [_said_red(edges_ok, ed[0], 24), ed[3], run.size(), line, ed[0], ed[1], ed[2], JUMP_MAX, ed_points])
++	_ok(swing_ok and sw[0] <= JUMP_MAX, "swing: %sover %d frames of rest swings and tips in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f); %d point frames in the picture" % [_said_red(swing_ok, sw[0], 40, swing_in.size(), need, run.size()), sw[3], run.size(), line, sw[0], sw[1], sw[2], JUMP_MAX, sw_points])
++	_ok(edges_ok and ed[0] <= JUMP_MAX, "edges: %sover %d frames round the swings' starts and stops in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f); %d point frames in the picture" % [_said_red(edges_ok, ed[0], 24, edges_in.size(), need, run.size()), ed[3], run.size(), line, ed[0], ed[1], ed[2], JUMP_MAX, ed_points])
+ 	if not negative_swing:   # (no turning line there, so nothing eases)
+ 		if main.pane._tiles.ramp != null:
+ 			_ok(ft[0] >= 40 and ft[3] == 0 and ft[4] >= 40, "feet: %d points of bodies in a turning picture, each as the ground lies and with a hill in front: the ramp covers %d%s (60 up and with the hill: %d)" % [ft[0], ft[3], ft_at, ft[4]])

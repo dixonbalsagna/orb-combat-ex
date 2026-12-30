@@ -1,0 +1,35 @@
+diff --git a/render/tools/crater_still_check.gd b/render/tools/crater_still_check.gd
+index 13410a81647ad0d074242bf59fe82f7f54786bad..11e77bcc2c9e6a10514a48a7bb4185bd9aa10c10 100644
+--- a/render/tools/crater_still_check.gd
++++ b/render/tools/crater_still_check.gd
+@@ -716,9 +716,14 @@ func _body_points(tg: RenderTileGround, S: SimState) -> Array:
+ 	return out
+ 
+ 
++var fallen_then: Array = []   # where the beaten bodies were as this picture's line was drawn: the pane moves them on after its ground (_at_once)
++
++
+ ## The turning line taken at once, as rows (RenderTileGround._profile's own), and everything put back.
+ func _at_once(tg: RenderTileGround, S: SimState) -> PackedFloat32Array:
+ 	var was: Array = [tg._soft.duplicate(), tg._soft_dug.duplicate(), tg._soft_o, tg._soft_d, tg._soft_t, tg._soft_n, RenderTileGround.turn_share]
++	var bodies: Array = main.pane._fallen_at
++	main.pane._fallen_at = fallen_then   # (a falling one has come nearer to the line since: laid again with him there it would be another line. The line at once, below, asks for nobody's feet)
+ 	RenderTileGround.turn_share = 1.0
+ 	tg._profile(S, tg._prof_x, tg._prof_w, tg._turn_u)
+ 	var rows: PackedFloat32Array = tg._prof_rows.duplicate()
+@@ -730,6 +735,7 @@ func _at_once(tg: RenderTileGround, S: SimState) -> PackedFloat32Array:
+ 	tg._soft_t = was[4]   # (the same clock: no way to go, so this reads what was drawn)
+ 	tg._soft_n = was[5]
+ 	tg._profile(S, tg._prof_x, tg._prof_w, tg._turn_u)
++	main.pane._fallen_at = bodies
+ 	return rows
+ 
+ 
+@@ -880,6 +886,7 @@ func _swing_run(seed: int) -> Dictionary:
+ 			pts = _grid(tg, _dig(S, tg))
+ 			prev = []
+ 			dug_at = t
++		fallen_then = main.pane._fallen_at.duplicate(true)
+ 		main.frame(1.0 / 60.0)
+ 		if S.horde.over != 0:
+ 			break
