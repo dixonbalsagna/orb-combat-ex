@@ -1,0 +1,259 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index c7c1aaf..e6f515a 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -148,7 +148,7 @@
+     "behindWindupMin": 30
+   }}},
+   "_pace": "Combat's game-speed pass for Orb, docs/combat/game-speed.md: the pack's attack speed, one choice a match. A setup's \"pace\" names a set here, and its numbers stand in for play.gapTicks, play.behindWindupMin and each kind's blow.windup and blow.damage in that match alone (SimHorde.data); a match with no \"pace\" plays the file's own. slower: about a third fewer wind-ups at a player, each shown for 0.4 s rather than 0.23, and each worth twice as much, so a player who answers none loses about as much of their body as before. offered: whether the host's set-up page shows the row (UI). Off on main",
+-  "chase": {"enabled": false, "catchTicks": 12, "windowTicks": 90, "nearBh": 2, "coneDeg": 45, "turnDeg": 30, "heldAlone": true, "heldInCrowd": false, "owed": true, "owedTicks": 150, "flight": {"speed": 3000, "mostSpeed": 7000, "_mostSpeed": "no chase is ever faster, units a second: twice the ordinary flat out of 3,500, in every form (Game Design, 29 December). One that needs more comes later, by heldTicks at the latest, else the press is an ordinary one", "minTicks": 12, "maxTicks": 36, "heldTicks": 60, "_heldTicks": "a flight a house or a bank held up arrives later than planned, never faster: at most this many ticks in all, then it's a miss and the player steers again", "ride": 0.5}},
++  "chase": {"enabled": false, "catchTicks": 12, "windowTicks": 90, "nearBh": 2, "coneDeg": 45, "turnDeg": 30, "heldAlone": true, "heldInCrowd": false, "owed": true, "owedTicks": 150, "flight": {"speed": 3000, "mostSpeed": 7000, "_mostSpeed": "no chase is ever faster, units a second: twice the ordinary flat out of 3,500, or the player's own flat out where that is more, in the highest form (Game Design, 29 December). One that needs more comes later, by heldTicks at the latest, else the press is an ordinary one", "minTicks": 12, "maxTicks": 36, "heldTicks": 60, "_heldTicks": "a flight a house or a bank held up arrives later than planned, never faster: at most this many ticks in all, then it's a miss and the player steers again", "ride": 0.5}},
+   "_chase": "Flying after the one you sent (docs/design/chase-in-pile-on.md; sim/director/pile_chase.gd). enabled: the one switch. catchTicks: no blow meets a body sent by B, a held stick or a last hit sooner than this after it left. windowTicks: how long after it left a press still goes after it. nearBh: an enemy this near on the stick's side comes first. coneDeg: how far off the line to it the stick may point. turnDeg: a stick turned this far from where it stood at the blow was turned on purpose. heldAlone, heldInCrowd (Game Design's two levers): whether a stick only still held from the blow counts with nobody else to hit, and with somebody. owed: one swing for each chase goes to the partner or flies after the chaser, asked for owedTicks at most. flight: speed, the most the flight should reach (units a second, 40 bh), within minTicks and maxTicks (past maxTicks' distance it's faster); ride: the share of the body's speed the chaser keeps after the blow",
+   "result": {"felled": false},
+   "_result": "felled (Orb's question 7): the knock-out count's line on the result screen. The run always keeps the count, for QA; the line ships false until Orb answers and Legal has read the words",
+diff --git a/sim/director/pile_chase.gd b/sim/director/pile_chase.gd
+index 43b1141..ebabb6f 100644
+--- a/sim/director/pile_chase.gd
++++ b/sim/director/pile_chase.gd
+@@ -41,6 +41,8 @@ static var limitForTests: bool = true   # tests only: false, a flight held up on
+ static var boundForTests: bool = true   # tests only: false, a flight held up may take any time
+ static var shutForTests: bool = true   # tests only: false, that bound is read only while the flight still has a run, as before
+ static var capForTests: bool = true   # tests only: false, the plan as it was: straight on at the body's speed now, as fast as maxTicks ask
++static var ownForTests: bool = true   # tests only: false, flight.mostSpeed alone, also for a player who flies faster than that
++static var freeForTests: bool = false   # tests only: true, no such limit at all
+ static var lastForTests: bool = true   # tests only: false, the next step planned before the walls have had their say, and the last one not held to the limit
+ static var easeForTests: bool = true  # tests only: false, the flight's steps as a lunge's
+ 
+@@ -192,7 +194,7 @@ static func takes(S: SimState, A, w: int, kept = null) -> bool:
+ # ----------------------------------------------------------------------------------------------------------------------- the flight
+ 
+ ## The ticks from now to the blow: the fewest, from minTicks to maxTicks, whose fastest step stays under flight.speed, or under twice the body's own speed when that is more; and never
+-## sooner than catchTicks after the body left (people need 18 to 24 ticks to see something and press). No step is ever over flight.mostSpeed: where maxTicks are too few for that, the fewest after
++## sooner than catchTicks after the body left (people need 18 to 24 ticks to see something and press). No step is ever over the most (most): where maxTicks are too few for that, the fewest after
+ ## them that do, while the body is still in the air. 0: it can't be met like that within heldTicks, or before the house it's sent into, so the press is an ordinary one from the start.
+ static func ticks(S: SimState, A, M) -> int:
+ 	var c: Dictionary = cfg().flight
+@@ -202,7 +204,7 @@ static func ticks(S: SimState, A, M) -> int:
+ 	var hi: int = maxi(lo, int(c.maxTicks))
+ 	var last: int = maxi(hi, int(c.heldTicks))
+ 	var w: Array = _ahead(S, A, M, last)
+-	var top: float = _top(M)
++	var top: float = _top(S, A, M)
+ 	for n in range(lo, hi):
+ 		if capForTests and n > int(w[2]):
+ 			return 0
+@@ -213,20 +215,25 @@ static func ticks(S: SimState, A, M) -> int:
+ 	for n in range(hi, last + 1):
+ 		if n > int(w[2]) or (n > hi and n > int(w[1])):
+ 			return 0
+-		if _peak(w[0], n) <= most():
++		if _peak(w[0], n) <= most(S, A):
+ 			return n
+ 	return 0
+ 
+ 
+ ## The longest step a flight after M is planned with, while its ticks are enough: never over the most.
+-static func _top(M) -> float:
++static func _top(S: SimState, A, M) -> float:
+ 	var v: float = maxf(float(cfg().flight.speed), 2.0 * SimDetMath.hypot(M.vx, M.vy)) * SimConst.DT
+-	return minf(v, most()) if capForTests else v
++	return minf(v, most(S, A)) if capForTests else v
+ 
+ 
+-## The most any step of any flight may be.
+-static func most() -> float:
+-	return float(cfg().flight.mostSpeed) * SimConst.DT
++## The most any step of a flight by A may be: flight.mostSpeed, or A's own flat out where that's more (the highest form). Nobody named: flight.mostSpeed.
++static func most(S: SimState = null, A = null) -> float:
++	if freeForTests:
++		return INF
++	var v: float = float(cfg().flight.mostSpeed)
++	if S != null and S.powerOn and ownForTests:
++		v = maxf(v, SimPower.flatFor(S, A))
++	return v * SimConst.DT
+ 
+ 
+ ## Where M will be on each of the next n ticks, as SimFighter flies a launched body, from A's place now: [x and y by turns, the tick it first touches the ground or the water, the tick it reaches
+@@ -298,8 +305,8 @@ static func begin(S: SimState, A, M, how: int) -> void:
+ 	_s(A, P_K, S.tick + 1)
+ 	_s(M, P_FOR, S.fighters.find(A) + 1)
+ 	var n: int = maxi(1, A.hd.at - S.tick)
+-	var long_: float = maxf(_top(M), _peak(_ahead(S, A, M, n)[0], n))
+-	_s(A, P_TOP, int(floor(1000.0 * (minf(long_, most()) if capForTests else long_))))
++	var long_: float = maxf(_top(S, A, M), _peak(_ahead(S, A, M, n)[0], n))
++	_s(A, P_TOP, int(floor(1000.0 * (minf(long_, most(S, A)) if capForTests else long_))))
+ 	_stood(A)
+ 	A.rush = r
+ 	A.vx = 0.0
+diff --git a/sim/director/tools/pile_chase_check.gd b/sim/director/tools/pile_chase_check.gd
+index cdfe684..aa82625 100644
+--- a/sim/director/tools/pile_chase_check.gd
++++ b/sim/director/tools/pile_chase_check.gd
+@@ -38,7 +38,7 @@ func _init() -> void:
+ 	_ok(flat.ok, String(flat.why))
+ 	if flat.ok:
+ 		_soil = float(flat.x)
+-		for r in [["stage", _stage], ["flies", _flies], ["wait", _wait], ["once", _once], ["crowd", _crowd], ["else", _elsewhere], ["slide", _slide], ["aim", _aim], ["break", _break], ["dodge", _dodge], ["owed", _owed], ["lent", _lent], ["late", _late], ["long", _long], ["fast", _fast], ["last", _last], ["off", _off]]:
++		for r in [["stage", _stage], ["flies", _flies], ["wait", _wait], ["once", _once], ["crowd", _crowd], ["else", _elsewhere], ["slide", _slide], ["aim", _aim], ["break", _break], ["dodge", _dodge], ["owed", _owed], ["lent", _lent], ["late", _late], ["long", _long], ["fast", _fast], ["own", _own], ["last", _last], ["off", _off]]:
+ 			if only.is_empty() or only.has(r[0]):
+ 				print("-- " + r[0])
+ 				(r[1] as Callable).call()
+@@ -731,6 +731,45 @@ func _fast() -> void:
+ 				_each(c, said)
+ 
+ 
++## ... or the player's own flat out where that's more: at power 100 only the highest form's is (section 5). A body sent at 4,700 is met sooner there, and one at 5,600 at all; the control, flight.mostSpeed
++## alone, is held to 117 units a tick in every form. The third form flies slower than that itself, so nothing changes for it.
++func _own() -> void:
++	for row in [[4700.0, 486.0, 8, 4.0], [5600.0, 486.0, 8, 4.0], [4700.0, 486.0, 8, 3.0]]:
++		var got: Array = []
++		var tops: Array = []
++		for own in [true, false]:
++			var h: Dictionary = {"done": false, "v": 0.0}
++			DirPileChase.ownForTests = own
++			var S: SimState = _scene(_soil, 8.0)
++			var M = S.fighters[SimHorde.seats]
++			for f in S.fighters:
++				if DirHorde.broken(f):
++					M = f
++			got.append(_run(S, "B", 0.94, 0.34, _once_at("X", row[2], 0.94, 0.34), 230, func(T): _formed(T, M, row, h)))
++			S.fighters[0].tier = row[3]   # (as it stood at the press)
++			S.fighters[0].power = 100.0
++			tops.append(DirPileChase.most(S, S.fighters[0]))
++			DirPileChase.ownForTests = true
++			_ok(h.done, "it left at %.0f a second in form %d" % [row[0], int(row[3])])
++		var a: Dictionary = got[0]
++		var b: Dictionary = got[1]
++		var plain: float = DirPileChase.most()
++		var said: String = "form %d, sent at %.0f a second: %d begun, %d met, the longest step %.1f (%.1f at most), %d ticks; with 117 alone %d begun, %d met, %.1f (%.1f at most), %d ticks" % [int(row[3]), row[0], a.starts.size(), a.catches.size(), a.step, tops[0], a.ticks, b.starts.size(), b.catches.size(), b.step, tops[1], b.ticks]
++		var c: Array = [["met", a.starts.size() == 1 and a.catches.size() == 1], ["never faster than its most", a.step <= float(tops[0]) + 0.5]]
++		if float(row[3]) < 4.0:
++			c += [["117 is its most", absf(float(tops[0]) - plain) < 0.001], ["the same without", b.ticks == a.ticks and absf(b.step - a.step) < 0.001]]
++		else:
++			c += [["its own flat out is more", float(tops[0]) > plain + 1.0], ["faster than 117", a.step > plain + 0.5], ["the control never", b.step <= plain + 0.5]]
++			c.append(["the control later", b.starts.size() == 1 and b.ticks > a.ticks] if float(row[0]) < 5000.0 else ["the control begins none", b.starts.is_empty()])
++		_each(c, said)
++
++
++func _formed(S: SimState, M, row: Array, h: Dictionary) -> void:
++	S.fighters[0].tier = row[3]
++	S.fighters[0].power = 100.0
++	_speed(S, M, row, h)
++
++
+ func _speed(S: SimState, M, row: Array, h: Dictionary) -> void:
+ 	if not h.done and M.state == "launched" and DirPileChase._g(M, DirPileChase.P_AT) != 0:
+ 		h.done = true
+diff --git a/sim/director/tools/pile_chase_count.gd b/sim/director/tools/pile_chase_count.gd
+index b407a28..e631ff5 100644
+--- a/sim/director/tools/pile_chase_count.gd
++++ b/sim/director/tools/pile_chase_count.gd
+@@ -4,12 +4,16 @@ extends SceneTree
+ ## after a quarter, and turns to the next one after the rest; player two never follows anybody, so what two loses more is what the chases cost the partner. Both play the same way with the
+ ## chase off. The body is filled again every tick, so nobody goes down. Needs Orb's state (tools/orb-state.mjs).
+ ##   godot --headless --path . --script res://sim/director/tools/pile_chase_count.gd [-- --alone --hard --planets=7,9 --size=big --old --seeds=1,2 --waves=3]
++## --forms=1,2,3,4: nothing but the speed limit (section 5): player one is held in each form at power 100 and plays until FORM_MIN chases have begun; it prints the fastest tick and how many
++## presses began no chase because of the limit alone (without it, the same press would have flown). Game Design's line is 1 in 8; it's printed and never red.
+ ## Rows are judged on two planets and eight seeds at least; a part prints "read".
+ 
+ const BH: float = 75.0
+ const JUMP: float = 60.0
+ const FAST: float = 100.0   # a flight whose longest step is over this many units is printed, for the film
+ const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700009, 8800011]
++const FORM_MIN: int = 40   # chases a form
++var _form: int = 0   # --forms: the form player one is held in, 0 as the match has it
+ var _alone: bool = false
+ var _old: bool = false
+ var _hard: bool = false   # --hard: the player's B is a tap or held to level 1, 2 or 3; else never past level 1
+@@ -24,6 +28,7 @@ var _past: int = 0   # rows past their limit in a part that gives no verdict
+ func _init() -> void:
+ 	var seeds: Array = SEEDS
+ 	var planets: Array = [7, 9]
++	var forms: Array = []
+ 	for a in OS.get_cmdline_user_args():
+ 		if a == "--hard":
+ 			_hard = true
+@@ -39,6 +44,8 @@ func _init() -> void:
+ 			planets = Array(a.substr(10).split(",")).map(func(q): return int(q))
+ 		elif a.begins_with("--size="):
+ 			_size = a.substr(7)
++		elif a.begins_with("--forms="):
++			forms = Array(a.substr(8).split(",")).map(func(q): return int(q))
+ 		elif a.begins_with("--waves="):
+ 			_waves = int(a.substr(8))
+ 	var hd: Dictionary = SimHorde.data()
+@@ -51,6 +58,14 @@ func _init() -> void:
+ 	DirHorde.setChargeForce(1)
+ 	DirBeamMove.setStrikeForce(1)
+ 	DirInterrupt.data().target.enabled = true
++	if not forms.is_empty():
++		DirPileChase.force = 1
++		for f in forms:
++			_forms(int(f), planets, seeds)
++		DirPileChase.force = -1
++		print("PILE CHASE COUNT: %d row(s) failed" % _bad)
++		quit(1 if _bad > 0 else 0)
++		return
+ 	if _jumps:
+ 		DirPileChase.force = 0
+ 		var J: Dictionary = _tally()
+@@ -87,6 +102,27 @@ func _init() -> void:
+ 	quit(1 if _bad > 0 else 0)
+ 
+ 
++func _forms(form: int, planets: Array, seeds: Array) -> void:
++	_form = form
++	var T: Dictionary = _tally()
++	for i in range(seeds.size()):
++		for p in planets:
++			if int(T.starts) < FORM_MIN:
++				_match(int(seeds[i]), int(p), 1 + i % 3, T)
++	_form = 0
++	var none: int = int(T.get("limited", 0))
++	var long_: int = int(T.ends.get("miss long", 0))
++	var lost: float = float(none + long_) / float(maxi(1, int(T.starts) + none))
++	var top: float = _at(T.step, 1.0) if not T.step.is_empty() else 0.0
++	_ok_form(int(T.starts) >= FORM_MIN and top <= float(T.get("most", 0.0)) + 0.5, "form %d, power 100, its own flat out %.1f units a tick: %d chases begun (%d at least), %d landed, the fastest tick %.1f (%.1f at most); presses that began none because of the limit alone: %d, chases over at %d ticks: %d; together %d of %d, %.1f in 100 (Game Design's line: 12.5%s)" % [form,
++		T.get("flat", 0.0), T.starts, FORM_MIN, T.catches, top, T.get("most", 0.0), none, int(DirPileChase.cfg().flight.heldTicks), long_, none + long_, int(T.starts) + none, 100.0 * lost, "; OVER IT, for Game Design" if lost > 0.125 else ""])
++
++
++func _ok_form(good: bool, what: String) -> void:
++	_bad += 0 if good else 1
++	print(("ok    " if good else "FAIL  ") + what)
++
++
+ func _tally() -> Dictionary:
+ 	return {"runs": 0, "over": 0, "mins": 0.0, "lost": [0.0, 0.0], "rate": [], "rate2": [], "waves": [], "sends": 0, "starts": 0, "catches": 0, "ends": {}, "gap": [], "fly": [], "jumps": [], "jlast": 0, "jroof": 0, "jdown": 0, "jrun": 0, "jfree": 0, "live": [], "froze": 0, "frozehit": 0, "step": [], "own": [],
+ 		"breaks": 0, "bodies": 0, "soon": 0, "first": 0, "habit": 0, "cut": 0, "after": 0, "whose": [], "bump": [], "broke": [], "plain": [], "chased": [], "would": [], "two": [], "bounced": [], "lent": 0, "stays": 0, "asked": 0, "asked2": 0, "follow": 0, "swings": 0, "twice": 0, "begun": 0, "flips": 0, "felled": 0, "fast": [], "cuts": [], "house": 0, "househit": 0, "turned": 0, "turnedhit": 0, "past": 0, "held": 0, "heldhit": 0, "tops": [], "by": {}, "refused": 0, "plan": []}
+@@ -130,6 +166,11 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+ 				lost[s] += (P.maxhp - P.hp) / P.maxhp
+ 			P.hp = P.maxhp
+ 			P.ki = maxf(P.ki, 60.0)
++			if _form > 0 and s == 0:
++				P.tier = float(_form)
++				P.power = 100.0
++				T.most = maxf(float(T.get("most", 0.0)), DirPileChase.most(S, P))
++				T.flat = maxf(float(T.get("flat", 0.0)), SimPower.flatFor(S, P) * SimConst.DT)
+ 			ins.append(_pad(S, s, pad[s], t))
+ 		var could: int = DirHorde.wouldPick(S, A)   # whom player one's press would hit, read before the step
+ 		if ins[0] != null and (ins[0].light or ins[0].heavy or ins[0].sig):
+@@ -149,6 +190,10 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+ 		var after = DirPileChase.mine(S, A)   # whom a chase could go after, read before the step (chase off: nobody)
+ 		var reach: bool = after != null and DirBands.dist(A, after) <= DirHorde.lungeReach(S)
+ 		var cant: bool = reach and int(pad[0].press) == now and DirPileChase.on(S) and DirPileChase.ticks(S, A, after) <= 0
++		if cant and _form > 0:
++			DirPileChase.freeForTests = true
++			T.limited = int(T.get("limited", 0)) + (1 if DirPileChase.ticks(S, A, after) > 0 else 0)
++			DirPileChase.freeForTests = false
+ 		var sentN: int = B.launchN if B != null else 0
+ 		var clock: float = S.T
+ 		var stood: Array = [_stand(S, 0), _stand(S, 1)] if _jumps else []
+@@ -285,7 +330,7 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+ 										T.get_or_add("late", []).append([int(fly.live), "planet %d, seed %d, tick %d: %d live ticks, ended: %s; its run %s" % [planet, sd, began, fly.live, how, "there to the end" if fly.shut < 0 else "gone from tick %d on, the blow then due on tick %d, its body %s" % [fly.shut, fly.due, "gone as well" if fly.gone else "still there"]]])
+ 									T.step.append(fly.step)
+ 									T.own.append(fly.own)
+-									var twice: float = DirPileChase.most() + 1.0
++									var twice: float = DirPileChase.most(S, A) + 1.0
+ 									var line: Array = T.by.get(by.get(fly.body, "unknown"), [0, 0, 0.0])
+ 									T.by[by.get(fly.body, "unknown")] = [int(line[0]) + 1, int(line[1]) + (1 if float(fly.step) > twice else 0), maxf(float(line[2]), float(fly.step))]
+ 									if float(fly.step) > FAST:
