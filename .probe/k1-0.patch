@@ -1,0 +1,49 @@
+World, 30 December (EP): the lake front row holds the one front exact and prints, unjudged, how the old flood differs. On 5ec17503. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/lake_front_check.gd b/sim/world/tools/lake_front_check.gd
+index f2b7699..00f86d9 100644
+--- a/sim/world/tools/lake_front_check.gd
++++ b/sim/world/tools/lake_front_check.gd
+@@ -25,21 +25,35 @@ func _init() -> void:
+ 	for s in planets:
+ 		var p: int = int(s)
+ 		var old: Dictionary = _lay(p, size, true, false)
+-		var one: Dictionary = _lay(p, size, false, false)
+-		var d: Array = _differ(old.recs, one.recs)
+-		print("  %s planet %d %s: %d records, %d lakes; differ %d, largest height difference %f; match laid in %d ms old, %d ms one front" % ["ok  " if d[0] == 0 else "FAIL", p, size, old.recs.size(), old.lakes, d[0], d[1], old.ms, one.ms])
+-		fails += 0 if d[0] == 0 and old.lakes > 0 else 1
+-		if not caught and _differ(old.recs, _lay(p, size, false, true).recs)[0] > 0:
++		var one: Dictionary = _audited(p, size, false)
++		var good: bool = one.exact and one.lakes > 0
++		var d: Array = _differ(old.recs, one.recs)   # printed, not judged: the old flood leaves some nodes too far or out
++		print("  %s planet %d %s: one front %.1f over the true distance, %d nodes never taken; %d records, %d lakes; from the old flood %d differ, by %f at most; match laid in %d ms old, %d ms one front" % ["ok  " if good else "FAIL", p, size, one.over, one.missed, one.recs.size(), one.lakes, d[0], d[1], old.ms, one.ms])
++		fails += 0 if good else 1
++		if not caught and not _audited(p, size, true).exact:
+ 			caught = true
+-			print("  ok   control: a front that stops one node early differs on planet %d" % p)
++			print("  ok   control: a front that stops one node early is not exact on planet %d" % p)
+ 	if not caught:
+-		print("  FAIL control: a front that stops one node early differs on no planet")
++		print("  FAIL control: a front that stops one node early is still exact on every planet")
+ 		fails += 1
+ 	print("LAKEFRONT: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+ 
+ 
+ ## Where the two differ, lake by lake, and each flood's distances against the true ones.
++## The one front, measured against the true distances: exact is 0.0 over (within 0.05) and no node within reach left out.
++func _audited(p: int, size: String, short: bool) -> Dictionary:
++	WorldWaterRec.bandOver = 0.0
++	WorldWaterRec.bandMissing = 0
++	WorldWaterRec.bandAudit = true
++	var got: Dictionary = _lay(p, size, false, short)
++	WorldWaterRec.bandAudit = false
++	got["over"] = WorldWaterRec.bandOver
++	got["missed"] = WorldWaterRec.bandMissing
++	got["exact"] = WorldWaterRec.bandOver <= 0.05 and WorldWaterRec.bandMissing == 0
++	return got
++
++
+ func _why(p: int, size: String) -> void:
+ 	var runs: Array = []
+ 	for way in [true, false]:
