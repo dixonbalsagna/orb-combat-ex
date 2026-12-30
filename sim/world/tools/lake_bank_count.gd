@@ -161,6 +161,43 @@ func _say(what: String, places: int, deep: Array, drops: PackedFloat64Array) -> 
 		_pct(d.slice(d.size() - any), 0.5), _pct(d, 1.0)])
 
 
+func _arg(name: String, fallback: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if str(a).begins_with("--%s=" % name):
+			return str(a).substr(name.length() + 3)
+	return fallback
+
+
+## --giant=on|off: the three lines go through the planet's giant (bearings 0, 60 and 120 degrees) instead of the touch-downs; off takes the same lines with the giants' rule switched off, to compare.
+func _giantArenas(planet: int, size: String) -> Array:
+	var cols: int = WorldPlanetSize.colsOf({"planetGen": 3, "planetSize": size})
+	SimConst.setPlanet(cols)
+	WorldRanges.setOn(true)
+	WorldRanges.setGiantRule(true)
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, Lake.SEED, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": 0, "planetGen": 3, "planetSize": size})
+	var P: WorldPlanet.Planet = WorldPlanet.make(int(S.planetRing.seed))
+	SimCore.dispose(S)
+	WorldField.height(P, 0.0, 0.0, 1.0)
+	if P.plates == null or P.plates.giants.is_empty():
+		return []
+	var g: PackedFloat64Array = P.plates.giants
+	var o: int = int(g[0]) * WorldRanges.PAIR
+	var T: PackedFloat64Array = P.plates.pairs
+	var a: float = g[1]
+	var e: float = sqrt(1.0 - a * a)
+	var p := Vector3(T[o + 10] * e + T[o + 4] / T[o + 7] * a, T[o + 11] * e + T[o + 5] / T[o + 7] * a, T[o + 12] * e + T[o + 6] / T[o + 7] * a).normalized()
+	var east := Vector3(p.z, 0.0, -p.x).normalized()
+	var north: Vector3 = p.cross(east)
+	var out: Array = []
+	for deg in [0.0, 60.0, 120.0]:
+		var u: Vector3 = east * cos(deg_to_rad(deg)) + north * sin(deg_to_rad(deg))
+		var c: Vector3 = p.cross(u).normalized()
+		out.append(WorldRingPick.arenaOf({"cols": cols, "c": [c.x, c.y, c.z], "t": [p.x, p.y, p.z]}))
+	print("GIANT planet %d, %s: at %.3f %.3f %.3f, three lines through it, the rule %s for the matches" % [planet, size, p.x, p.y, p.z, _arg("giant", "")])
+	return out
+
+
 func _init() -> void:
 	var planets: Array = [7, 4, 5, 9]
 	var sizes: Array = ["big"]
@@ -200,10 +237,23 @@ func _init() -> void:
 		var drops := PackedFloat64Array()
 		var why: Dictionary = {}
 		var outcome: Dictionary = {}
-		for touch in Lake.TOUCHES:
+		var giant: String = _arg("giant", "")
+		var arenas: Array = _giantArenas(planet, size) if giant != "" else []
+		if giant != "":
+			if arenas.size() != 3:
+				print("  FAIL planet %d, %s: no giant to take lines through" % [planet, size])
+				quit(1)
+				return
+			WorldRanges.setGiantRule(giant == "on")
+		for touch in (Lake.TOUCHES if giant == "" else arenas.size()):
 			WorldFill.setFlood(true)
 			var S: SimState = SimCore.createSim()
-			SimCore.newMatch(S, Lake.SEED, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
+			var su: Dictionary = {"intro": false, "horde": false, "planet": planet, "planetGen": 3, "planetSize": size}
+			if giant == "":
+				su["touch"] = touch
+			else:
+				su["arena"] = arenas[touch]
+			SimCore.newMatch(S, Lake.SEED, {"p1": false, "p2": false}, su)
 			for t in range(3):
 				SimCore.step(S)
 			S.out.fx.clear()

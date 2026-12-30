@@ -11,7 +11,35 @@ const REACH := 1.28   # how far from its edge a range is read, in shares of its 
 const FLANK := 1.0771   # where flank() reaches 0
 const EASE := 0.5   # how gently ranges that cross come to share the ground
 const PAIR := 13   # a pair's numbers in Plates.pairs: the centres' difference (3); the range's half-width there; the direction along the edge, not of length 1 (3); its length; 1 if the first plate has the foothills; how far from the edge the pair is read; the middle of the edge (3)
-const BIG := 3   # a giant's numbers in Plates.giants: its pair; where it stands along the edge; how far off it
+const BIG := 4   # a giant's numbers in Plates.giants: its pair; where it stands along the edge; how far off it; its height as a share of giantH (1 without the rule)
+const RULE_PATH := "res://data/biomes/giants.json"   # the giants' rule: each planet's giant stands `rise` units over the natural summit at its place
+const RULE_SCHEMA := "biomes.giants/1"
+const RULE_KEYS := ["count", "rise", "wide", "per"]
+const RULE_STEPS := 20   # the ground is read on a square grid this many steps each way
+# The crown of a giant on planets larger than medium (a medium planet's is as Orb saw it, to the bit): broken crest lines and one shoulder, sized from the mountain's radius.
+const CREST := 0.35          # how far the crest lines move the crown's height, as a share of it
+const CREST_WIDE := 0.3      # their spacing, in radii
+const CROWN := 1.0           # how far out they reach, in radii
+const SHOULDER_AT := 0.42    # the shoulder's middle, in radii from the summit
+const SHOULDER_WIDE := 0.45  # its own radius, in radii
+const SHOULDER_HIGH := 0.62  # its height, as a share of the mountain's
+# The second peak beside a big planet's summit, along the line of flight (east and west at the giant), where the mountain has none of its own.
+const SECOND_AT := [0.44, 0.55]     # radii from the summit, by the seed
+const SECOND_UNDER := [0.14, 0.26]  # its top lies this share of the rise under the summit, ground and mountain together, by the seed
+const SECOND_NARROW := 1.2          # the summit's own flank is this much narrower where a second peak is added
+const SECOND_WIDE := 0.38           # its own radius, in radii
+const SADDLE := 0.14                # the dip between them aims this share of the rise under the second top
+static var secondOff: bool = false   # tests only: no second peak (ranges_check's control)
+const RULE_NEAR := 0.05   # peaks this near the highest natural summit (a share of it) count as its equals: the strongest of them holds the giant
+const RULE_LEAD := 1500.0  # units a giant clears the planet's highest natural ground by, at least (that ground is read as land and ranges; the finished ground differs by some hundreds)
+static var raiseOff: bool = false   # tests only: no raise over the planet's high (ranges_check's control)
+const RULE_LOOK := 48      # that ground is read on this many points a cube face edge, then again round the best LOOK_BEST
+const LOOK_BEST := 12
+const LOOK_KEEP := 96   # of them kept for _clear, which reads the built ground at each
+const CLIMBS := 8
+const RULE_CLEAR := 400.0   # units the built summit clears the highest built ground elsewhere by (the surface detail is 150 either way, and the looks are on a grid)
+const RULE_FOOT := 3000.0   # units round a peak: the natural summit a giant rises over
+const DOME := 11  # a giant's mountain in Plates.domes: its centre (3), its height there, its radius in units, how much of the big planet's crown it takes, its second peak (centre 3, height and the dip's floor as shares; height 0: none)
 const WAVE := 2.9   # segments between the turns of the noise that spaces the peaks unevenly
 const SWELL := 5.5   # segments between the turns of a range's high and low parts
 const BREAK := 3.3   # and of its breaks
@@ -24,6 +52,9 @@ static var _errors: Array = []
 static var _hash: String = ""
 static var _n: Numbers = null    # the file's numbers
 static var _asked: int = 0       # the file's giants
+static var strongestFirst: bool = false   # tests only: the giant at the strongest peak, as until 29 December (ranges_check's control)
+static var rule: Dictionary = {}    # the giants' rule in force; empty: none (giants.json off, and nothing here differs)
+static var _rule: Dictionary = {}   # its file's numbers
 static var on: Numbers = null    # in force; null: land.gd's own ranges
 static var plain: bool = false   # tools only (ground_read_check.gd): the waves drawn afresh and no pair left early
 static var cut: float = 0.0      # tools only: that check's control, a pair left from here on, which is too near
@@ -84,7 +115,7 @@ static func tag() -> String:
 		_load()
 	if on == null:
 		return ""
-	return "/ranges" + _hash + ("" if on.giants == _asked else "/%d" % on.giants)
+	return "/ranges" + _hash + ("" if on.giants == _asked else "/%d" % on.giants) + ("" if rule.is_empty() else "/giants%s" % str(rule))
 
 
 ## For tools and checks: the switch for this process (the file is not touched), and how many giants (-1: the file's number). The made planets are forgotten, so the next one is made under it.
@@ -101,6 +132,8 @@ static func setOn(yes: bool, giants: int = -1) -> void:
 	on = _n if yes else null
 	if _n != null:
 		_n.giants = _asked if giants < 0 else giants
+	if giants >= 0:
+		rule = {}   # a count asked for by name is a tool's own: the giants' rule steps aside (setGiantRule puts it back)
 	WorldPlanet.forget()
 
 
@@ -146,6 +179,37 @@ static func _load() -> void:
 	_n = q
 	_asked = q.giants
 	on = q if j.enabled else null
+	_loadRule()
+
+
+static func _loadRule() -> void:
+	var j = JSON.parse_string(FileAccess.get_file_as_string(RULE_PATH)) if FileAccess.file_exists(RULE_PATH) else null
+	if j == null:
+		return
+	if not (j is Dictionary) or str(j.get("schema", "")) != RULE_SCHEMA or not (j.get("enabled") is bool):
+		_errors.append("giants.json: not a %s object with enabled true or false" % RULE_SCHEMA)
+		return
+	var r: Dictionary = {}
+	for k in RULE_KEYS:
+		if not (j.get(k) is float):
+			_errors.append("giants.json: %s is missing" % k)
+			return
+		r[k] = float(j[k])
+	if r.count < 1.0 or r.rise <= 0.0 or r.wide <= 0.0 or r.per < 0.0 or r.per < 0.0:
+		_errors.append("giants.json: count at least 1, rise and wide over 0, per not under 0")
+		return
+	_rule = r
+	rule = r.duplicate() if j.enabled else {}
+
+
+## For tools and checks: the giants' rule for this process (the file is not touched), `rise` other than the file's if given.
+static func setGiantRule(yes: bool, rise: float = -1.0) -> void:
+	if not _loaded:
+		_load()
+	rule = _rule.duplicate() if yes else {}
+	if yes and rise > 0.0 and not rule.is_empty():
+		rule.rise = rise
+	WorldPlanet.forget()
 
 
 ## 1 at 0, 0 from 1 on, eased at both ends.
@@ -246,7 +310,8 @@ static func _at(W: PackedFloat64Array, zero: int, t: float) -> float:
 ## The planet's giants: its `giants` strongest peaks, one to a pair of plates at most, on the stored continents' land and nearer the equator than giantY. Worked out once, from the ranges without them.
 static func _giants(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
-	if q.giants <= 0:
+	var want: int = q.giants if rule.is_empty() else int(rule.count)
+	if want <= 0:
 		return out
 	var n: int = pl.n
 	var T: PackedFloat64Array = pl.pairs
@@ -288,17 +353,363 @@ static func _giants(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates) -> 
 				var lift: float = belt(P, x, y, z)
 				var top: float = WorldPlanet._ss((c0 - mc) / q.full) * WorldLand._bump(lead, wg) * (h0 + lift * (WorldLand.K_R_SEA + (1.0 - WorldLand.K_R_SEA) * WorldPlanet._ss((h0 + 600.0) / 900.0)))
 				if top > best[0]:
-					best = [top, id, a, (_frac(r * 4096.0) - 0.5) * q.stray]
+					best = [top, id, a, (_frac(r * 4096.0) - 0.5) * q.stray, x, y, z]
 			if best[0] > 0.0:
 				found.append(best)
+	if not rule.is_empty():
+		return _ruled(q, P, pl, found, want)
 	for g in range(mini(q.giants, found.size())):
 		var at: int = -1
 		for m in range(found.size()):
 			if found[m][0] > 0.0 and (at < 0 or found[m][0] > found[at][0]):
 				at = m
-		out.append_array(PackedFloat64Array([float(found[at][1]), found[at][2], found[at][3]]))
+		out.append_array(PackedFloat64Array([float(found[at][1]), found[at][2], found[at][3], 1.0]))
 		found[at][0] = 0.0
 	return out
+
+
+## Under the rule, `count` giants among the pairs' strongest peaks: a mountain of its own at the chosen peak, round, `wide` + `per` * `rise` units in radius, its summit `rise` over the natural summit there.
+## Which peak: the strongest, from the ground alone (no list of planets or of starts: any seed). Its chain term is 0.
+static func _ruled(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, found: Array, want: int) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	var domes := PackedFloat64Array()
+	var order: Array = range(found.size())
+	order.sort_custom(func(a, b): return found[a][0] > found[b][0] or (found[a][0] == found[b][0] and a < b))
+	var natural := PackedFloat64Array()
+	natural.resize(found.size())
+	var highest: float = -1.0e9
+	for m in order:
+		var top: float = -1.0e9
+		var near: PackedFloat64Array = _around(P, found[m][4], found[m][5], found[m][6], RULE_FOOT, 12)
+		for i in range(0, near.size(), 3):
+			top = maxf(top, _standing(q, P, near[i], near[i + 1], near[i + 2]))
+		natural[m] = top
+		highest = maxf(highest, top)
+	var look: Array = []   # the highest places of the simpler ground, for _clear
+	var top_: float = _planetHigh(q, P, look)
+	for g in range(mini(want, found.size())):
+		var pick: int = -1
+		var tallest: float = -1.0e9
+		for m in order:
+			if found[m][0] > 0.0:
+				tallest = maxf(tallest, natural[m])
+		for m in order:   # the strongest of the places within RULE_NEAR of the highest natural summit
+			if found[m][0] > 0.0 and (strongestFirst or natural[m] >= tallest - RULE_NEAR * absf(tallest)):
+				pick = m
+				break
+		if pick < 0:
+			break
+		var f: Array = found[pick]
+		var target: float = maxf(natural[pick] + rule.rise, -1.0e9 if raiseOff else top_ + RULE_LEAD)   # a giant is the planet's highest: where a mountain the places did not hold is taller, it stands higher
+		var rho: float = rule.wide + rule.per * (target - natural[pick])   # and wider by the same rule, so no steeper
+		var add: float = INF
+		var crown: float = 0.0
+		if SimConst.PLANET_NC > SimConst.PLANET_NC_MEDIUM:
+			crown = 1.0   # every big planet's giant, judged by eye (EP, 29 December; a measure on the ground's points could not tell a dome from a crest)
+		var second := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0])
+		if crown > 0.0 and not secondOff:
+			var trial := PackedFloat64Array([f[4], f[5], f[6], target - natural[pick], rho, crown, 0.0, 0.0, 0.0, 0.0, 0.0])
+			if not secondTop(_outline(q, P, trial), target - natural[pick]):   # (the mountain as it would be has none: give it one)
+				second = _secondPeak(q, P, f[4], f[5], f[6], rho / P.R, target, target - natural[pick])
+		var one := PackedFloat64Array([f[4], f[5], f[6], 1.0, rho, crown])
+		one.append_array(second)
+		var under: PackedFloat64Array = _around(P, f[4], f[5], f[6], rho, RULE_STEPS * (2 if SimConst.PLANET_NC > SimConst.PLANET_NC_MEDIUM else 1))   # (crest lines need the finer grid)
+		for i in range(0, under.size(), 3):
+			var share: float = _dome(q, P, one, 0, under[i], under[i + 1], under[i + 2])
+			if share > 0.05:
+				add = minf(add, (target - _standing(q, P, under[i], under[i + 1], under[i + 2])) / share)
+		add = 0.0 if add == INF else maxf(add, 0.0)
+		domes.append_array(PackedFloat64Array([f[4], f[5], f[6], add, rho, crown]))
+		domes.append_array(second)
+		out.append_array(PackedFloat64Array([float(f[1]), f[2], f[3], 0.0]))
+		pl.told = {"natural": natural[pick], "highest": highest, "add": add, "top": top_, "places": order.size(), "crown": crown, "second": second[3]}
+		found[pick][0] = 0.0
+	pl.domes = domes   # (only now: the natural ground above is read without them)
+	if domes.size() >= DOME and not raiseOff:
+		_clear(P, pl, look)
+	return out
+
+
+## The planet's highest natural ground, wherever it is (every seed's; no places, no rules): a coarse grid on the six cube faces, then finer round its best points.
+static func _planetHigh(q: Numbers, P: WorldPlanet.Planet, keep: Array) -> float:
+	var best: Array = []   # [height, x, y, z], the highest first
+	for f in range(6):
+		var c: float = 1.0 if f % 2 == 0 else -1.0
+		for i in range(RULE_LOOK):
+			var a: float = -1.0 + 2.0 * (float(i) + 0.5) / float(RULE_LOOK)
+			for j in range(RULE_LOOK):
+				var b: float = -1.0 + 2.0 * (float(j) + 0.5) / float(RULE_LOOK)
+				var x: float = c if f < 2 else a
+				var y: float = a if f < 2 else (c if f < 4 else b)
+				var z: float = b if f < 4 else c
+				var l: float = sqrt(x * x + y * y + z * z)
+				var h: float = _standing(q, P, x / l, y / l, z / l)
+				if best.size() < LOOK_KEEP or h > float(best[-1][0]):
+					var at: int = best.size()
+					while at > 0 and h > float(best[at - 1][0]):
+						at -= 1
+					best.insert(at, [h, x / l, y / l, z / l])
+					if best.size() > LOOK_KEEP:
+						best.pop_back()
+	var high: float = -1.0e9
+	keep.append_array(best)
+	for e in best.slice(0, LOOK_BEST):
+		var near: PackedFloat64Array = _around(P, e[1], e[2], e[3], 2.0 * P.R / float(RULE_LOOK), 8)
+		high = maxf(high, float(e[0]))
+		for i in range(0, near.size(), 3):
+			high = maxf(high, _standing(q, P, near[i], near[i + 1], near[i + 2]))
+	return high
+
+
+## The first giant stands over the planet's built ground everywhere else. The solve above reads a simpler ground than the one that is built (_standing: no relief noise,
+## no shoreline or plateaus), so the built one is measured here and the mountain raised until it clears it. A planet that already clears it keeps its numbers to the bit.
+static func _clear(P: WorldPlanet.Planet, pl: WorldLand.Plates, look: Array) -> void:
+	var m: PackedFloat64Array = pl.domes
+	var r: float = m[4] / P.R
+	var far: Array = []   # [built height, x, y, z] outside the mountain
+	for g in range(DOME, m.size(), DOME):
+		look.append([0.0, m[g], m[g + 1], m[g + 2]])
+	for e in look:
+		var dx: float = float(e[1]) - m[0]
+		var dy: float = float(e[2]) - m[1]
+		var dz: float = float(e[3]) - m[2]
+		if dx * dx + dy * dy + dz * dz > r * r:
+			far.append([WorldPlanet.ground(P, e[1], e[2], e[3]), e[1], e[2], e[3]])
+	far.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+	var other: float = -1.0e9
+	for e in far.slice(0, CLIMBS):
+		other = maxf(other, _climbBuilt(P, e[1], e[2], e[3], 2.0 * P.R / float(RULE_LOOK), m, false))
+	for pass_ in range(3):
+		var summit: float = _climbBuilt(P, m[0], m[1], m[2], 0.2 * m[4], m, true)
+		if m[9] > 0.0:
+			summit = maxf(summit, _climbBuilt(P, m[6], m[7], m[8], 0.1 * m[4], m, true))
+		var short: float = other + RULE_CLEAR - summit
+		if short <= 0.0:
+			return
+		m[3] += 1.1 * short
+		pl.domes = m
+		pl.told["add"] = m[3]
+
+
+## The highest built ground found from a place, by halved steps, kept inside the first giant's mountain or outside it.
+static func _climbBuilt(P: WorldPlanet.Planet, x: float, y: float, z: float, step: float, m: PackedFloat64Array, inside: bool) -> float:
+	var r: float = m[4] / P.R
+	var bx: float = x
+	var by: float = y
+	var bz: float = z
+	var high: float = WorldPlanet.ground(P, x, y, z)
+	while step > 60.0:
+		var near: PackedFloat64Array = _around(P, bx, by, bz, step, 3)
+		for i in range(0, near.size(), 3):
+			var dx: float = near[i] - m[0]
+			var dy: float = near[i + 1] - m[1]
+			var dz: float = near[i + 2] - m[2]
+			if (dx * dx + dy * dy + dz * dz <= r * r) != inside:
+				continue
+			var h: float = WorldPlanet.ground(P, near[i], near[i + 1], near[i + 2])
+			if h > high:
+				high = h
+				bx = near[i]
+				by = near[i + 1]
+				bz = near[i + 2]
+		step *= 0.5
+	return high
+
+
+## The outline in numbers (secondTop's): where its highest column stands, and on each side the local top between 0.25 and 0.75 of the radius with the deepest dip before it.
+static func secondRead(o: PackedFloat64Array, rise: float) -> String:
+	var at: int = 0
+	for i in range(o.size()):
+		if o[i] > o[at]:
+			at = i
+	var said: String = "highest column %.2f radius off centre, rise %.0f" % [0.02 * float(at - 40), rise]
+	for way in [-1, 1]:
+		var low: float = o[at]
+		var i: int = at + way
+		var deepest: float = -1.0
+		var found: String = "no top"
+		while i > 0 and i < o.size() - 1:
+			var d: float = 0.02 * absf(float(i - at))
+			low = minf(low, o[i])
+			if d >= 0.25 and d <= 0.75 and o[i] >= o[i - 1] and o[i] >= o[i + 1] and o[i] - low > deepest:
+				deepest = o[i] - low
+				found = "at %.2f, %.3f under, dip %.3f" % [d, (o[at] - o[i]) / maxf(rise, 1.0), deepest / maxf(rise, 1.0)]
+			i += way
+		said += "; %s: %s" % ["left" if way < 0 else "right", found]
+	return said
+
+
+## Points on a square grid round a place, `radius` units out, `steps` each way. Three numbers a point.
+static func _around(P: WorldPlanet.Planet, x: float, y: float, z: float, radius: float, steps: int) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	var ux: float = z
+	var uz: float = -x
+	var ul: float = sqrt(ux * ux + uz * uz)
+	if ul < 1.0e-6:
+		ux = 1.0
+		uz = 0.0
+		ul = 1.0
+	ux /= ul
+	uz /= ul
+	var vx: float = y * uz
+	var vy: float = z * ux - x * uz
+	var vz: float = -y * ux
+	var step: float = radius / P.R / float(steps)
+	for i in range(-steps, steps + 1):
+		for j in range(-steps, steps + 1):
+			if i * i + j * j > steps * steps:
+				continue
+			var px: float = x + (ux * i + vx * j) * step
+			var py: float = y + vy * j * step
+			var pz: float = z + (uz * i + vz * j) * step
+			var l: float = sqrt(px * px + py * py + pz * pz)
+			out.append(px / l)
+			out.append(py / l)
+			out.append(pz / l)
+	return out
+
+
+## What a giant's mountain adds at a place: a flank from its centre to its radius, its face broken a little by noise.
+static func _dome(q: Numbers, P: WorldPlanet.Planet, m: PackedFloat64Array, g: int, px: float, py: float, pz: float) -> float:
+	var dx: float = px - m[g]
+	var dy: float = py - m[g + 1]
+	var dz: float = pz - m[g + 2]
+	var d2: float = dx * dx + dy * dy + dz * dz
+	var r: float = m[g + 4] / P.R
+	if d2 >= r * r:
+		return 0.0
+	var t: float = sqrt(d2) / r
+	var share: float = _flank(FLANK * t)
+	if m[g + 5] > 0.0:   # (nought on medium and smaller)
+		share = _crowned(q, P, m, g, px, py, pz, r, t, share)
+	return m[g + 3] * share * (1.0 + 0.2 * (WorldPlanet._fbm(P.nm, P.R, px, py, pz, 1400.0, 2, P.seed + q.sRough + 31) - 0.5))
+
+
+## The share of a big planet's giant at a place: the flank, or the shoulder where that stands higher, broken into crest lines toward the summit. The mountain's height is
+## solved from this shape (_ruled), so the summit stays `rise` over the natural one.
+static func _crowned(q: Numbers, P: WorldPlanet.Planet, m: PackedFloat64Array, g: int, px: float, py: float, pz: float, r: float, t: float, share: float) -> float:
+	var x: float = m[g]
+	var y: float = m[g + 1]
+	var z: float = m[g + 2]
+	if m[g + 9] > 0.0:   # a second peak of its own: a narrower summit, a dip toward the peak (the crest lines fade in the dip and on the peak's tip), and no shoulder
+		share = _flank(FLANK * SECOND_NARROW * t)
+		var mx: float = x + m[g + 6]
+		var my: float = y + m[g + 7]
+		var mz: float = z + m[g + 8]
+		var ml: float = sqrt(mx * mx + my * my + mz * mz)
+		var ex: float = px - mx / ml
+		var ey: float = py - my / ml
+		var ez: float = pz - mz / ml
+		var k: float = 1.0 - WorldPlanet._ss(sqrt(ex * ex + ey * ey + ez * ez) / (0.2 * r))
+		share -= k * maxf(0.0, share - m[g + 10])
+		ex = px - m[g + 6]
+		ey = py - m[g + 7]
+		ez = pz - m[g + 8]
+		share = maxf(share, m[g + 9] * _flank(FLANK * sqrt(ex * ex + ey * ey + ez * ez) / (SECOND_WIDE * r)))
+		var tip: float = 1.0 - WorldPlanet._ss(sqrt(ex * ex + ey * ey + ez * ez) / (0.15 * r))
+		return share * (1.0 + m[g + 5] * (1.0 - k) * (1.0 - tip) * _crest(q, P, m[g + 4], px, py, pz, t))
+	var v: Array = WorldPlateB._randUnit(P.seed, q.sRough + 58, 0)   # the shoulder's side of the mountain, seeded (no sine or cosine: the sim's rule)
+	var along: float = v[0] * x + v[1] * y + v[2] * z
+	var tx: float = v[0] - along * x
+	var ty: float = v[1] - along * y
+	var tz: float = v[2] - along * z
+	var step: float = SHOULDER_AT * r / maxf(sqrt(tx * tx + ty * ty + tz * tz), 1.0e-9)
+	var dx: float = px - (x + tx * step)
+	var dy: float = py - (y + ty * step)
+	var dz: float = pz - (z + tz * step)
+	var w: float = m[g + 5]
+	share += w * maxf(0.0, SHOULDER_HIGH * _flank(FLANK * sqrt(dx * dx + dy * dy + dz * dz) / (SHOULDER_WIDE * r)) - share)
+	return share * (1.0 + w * _crest(q, P, m[g + 4], px, py, pz, t))
+
+
+## What the crest lines add to a share of 1 at a place t radii from the summit: up along a line, down between, from the planet's seed alone.
+static func _crest(q: Numbers, P: WorldPlanet.Planet, rho: float, px: float, py: float, pz: float, t: float) -> float:
+	var n: float = WorldPlanet._fbm(P.nm, P.R, px, py, pz, CREST_WIDE * rho, 2, P.seed + q.sRough + 57)
+	return CREST * 2.0 * (1.0 - absf(2.0 * n - 1.0) - 0.7) * (1.0 - WorldPlanet._ss(t / CROWN))
+
+
+## The second peak: east or west of the summit (the seed), its distance the seed's, a little off the line. Its height and the dip's floor are sized from the ground under
+## each, so that the two together stand where a second top and a dip should: the ground falls away from the summit by far more than any share of the mountain.
+static func _secondPeak(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z: float, r: float, target: float, rise: float) -> PackedFloat64Array:
+	var ul: float = maxf(sqrt(x * x + z * z), 1.0e-9)
+	var ax: float = z / ul
+	var az: float = -x / ul
+	var side: float = 1.0 if WorldPlateB.draw(P.seed, q.sRough + 59, 0) < 0.5 else -1.0
+	var u: float = side * lerpf(SECOND_AT[0], SECOND_AT[1], WorldPlateB.draw(P.seed, q.sRough + 59, 1)) * r
+	var v: float = (WorldPlateB.draw(P.seed, q.sRough + 59, 2) - 0.5) * 0.12 * r
+	var px: float = x + ax * u + (y * az) * v
+	var py: float = y + (z * ax - x * az) * v
+	var pz: float = z + az * u + (-y * ax) * v
+	var l: float = sqrt(px * px + py * py + pz * pz)
+	px /= l
+	py /= l
+	pz /= l
+	var mx: float = x + px
+	var my: float = y + py
+	var mz: float = z + pz
+	var ml: float = sqrt(mx * mx + my * my + mz * mz)
+	var top: float = target - lerpf(SECOND_UNDER[0], SECOND_UNDER[1], WorldPlateB.draw(P.seed, q.sRough + 59, 3)) * rise
+	var high: float = clampf((top - _standing(q, P, px, py, pz)) / maxf(rise, 1.0), 0.4, 1.4)
+	var floor_: float = maxf(0.0, (top - SADDLE * rise - _standing(q, P, mx / ml, my / ml, mz / ml)) / maxf(rise, 1.0))
+	return PackedFloat64Array([px, py, pz, high, floor_])
+
+
+## The outline of a mountain seen from the side of the line of flight: 81 columns out to 0.8 of its radius each way, each the highest point over its depth.
+static func _outline(q: Numbers, P: WorldPlanet.Planet, m: PackedFloat64Array) -> PackedFloat64Array:
+	var x: float = m[0]
+	var y: float = m[1]
+	var z: float = m[2]
+	var r: float = m[4] / P.R
+	var ul: float = maxf(sqrt(x * x + z * z), 1.0e-9)
+	var ax: float = z / ul
+	var az: float = -x / ul
+	var out := PackedFloat64Array()
+	for i in range(81):
+		var u: float = (-0.8 + 0.02 * float(i)) * r
+		var top: float = -1.0e9
+		for j in range(-12, 13):
+			var v: float = 0.05 * float(j) * r
+			var px: float = x + ax * u + (y * az) * v
+			var py: float = y + (z * ax - x * az) * v
+			var pz: float = z + az * u + (-y * ax) * v
+			var l: float = sqrt(px * px + py * py + pz * pz)
+			top = maxf(top, _standing(q, P, px / l, py / l, pz / l) + _dome(q, P, m, 0, px / l, py / l, pz / l))
+		out.append(top)
+	return out
+
+
+## Whether an outline (_outline's columns) has a second top a player would read: 0.25 to 0.75 of the radius from the summit, 0.1 to 0.35 of the rise under it,
+## and a dip between them at least 0.06 of the rise under the second.
+static func secondTop(o: PackedFloat64Array, rise: float) -> bool:
+	var at: int = 0
+	for i in range(o.size()):
+		if o[i] > o[at]:
+			at = i
+	for way in [-1, 1]:
+		var low: float = o[at]
+		var i: int = at + way
+		while i > 0 and i < o.size() - 1:
+			var d: float = 0.02 * absf(float(i - at))
+			low = minf(low, o[i])
+			if d >= 0.25 and d <= 0.75 and o[i] >= o[i - 1] and o[i] >= o[i + 1] and o[i] >= o[at] - 0.35 * rise and o[i] <= o[at] - 0.1 * rise and o[i] - low >= 0.06 * rise:
+				return true
+			i += way
+	return false
+
+
+## The ground at a place as the giants are judged by it: the continent's height and the ranges on it.
+static func _standing(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z: float) -> float:
+	var c: Dictionary = P.c
+	var h0: float = ((WorldPlanet._fbm(P.nm, P.R, x, y, z, c.contScale, int(c.contOct), P.seed) - 0.5) * 2.0 + c.seaShift) * c.hMul
+	return h0 + belt(P, x, y, z) * (WorldLand.K_R_SEA + (1.0 - WorldLand.K_R_SEA) * WorldPlanet._ss((h0 + 600.0) / 900.0))
+
+
+## The planet's giants' mountains (centre, height, radius), made if no read has made them yet. Empty without the rule.
+static func domesOf(P: WorldPlanet.Planet) -> PackedFloat64Array:
+	if on == null or rule.is_empty():
+		return PackedFloat64Array()
+	belt(P, 0.0, 0.0, 1.0)
+	return P.plates.domes
 
 
 ## The plates that can matter within BALL of a place: both of every pair that could pass belt()'s tests there. Every dot product moves by at most the distance the point moves, so a difference of two by at most twice that.
@@ -341,6 +752,15 @@ static func _gather(pl: WorldLand.Plates, px: float, py: float, pz: float, reach
 
 ## In place of WorldLand._terms while the switch is on: how far the ranges raise the ground here, units. Leaves the ranges' strength and the rifts' in WorldLand._rA and _rB.
 static func belt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> float:
+	var lift: float = _chains(P, px, py, pz)
+	var pl: WorldLand.Plates = P.plates if P.plates != null else WorldLand.platesOf(P)
+	for g in range(0, pl.domes.size(), DOME):
+		lift += _dome(on, P, pl.domes, g, px, py, pz)
+	return lift
+
+
+## The ranges' chains (and, without the rule, their giants).
+static func _chains(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> float:
 	var q: Numbers = on
 	var pl: WorldLand.Plates = P.plates if P.plates != null else WorldLand.platesOf(P)
 	var n: int = pl.n
@@ -473,7 +893,7 @@ static func belt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> floa
 				if int(high[g]) == id:
 					var da: float = (along - high[g + 1]) / q.giantW
 					var dx: float = xs - high[g + 2]
-					big += q.giantH * kk * _flank(sqrt(da * da + dx * dx))
+					big += q.giantH * kk * _flank(sqrt(da * da + dx * dx)) * high[g + 3]
 	WorldLand._rB = rift
 	if apr + crest + big <= 0.0:
 		return 0.0
