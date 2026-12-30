@@ -1,0 +1,48 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  tm:
+    name: "Timers parse"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/tm-0.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { bad=0; for f in audio/audio_cues.gd audio/audio_voices.gd pt.gd ptc.gd render/anim/anim_fighter.gd render/anim/anim_many.gd render/anim/render_anim.gd render/camera/cam_places.gd render/camera/split_rig.gd render/camera/tests/building_meet_read.gd render/camera/tests/calm_brawl_check.gd render/camera/tests/clip_digest.gd render/camera/tests/clip_probe.gd render/camera/tests/collapse_probe.gd render/camera/tests/finish_room_check.gd render/camera/tests/flight_shots_check.gd render/camera/tests/intro_probe.gd render/camera/tests/intro_shots.gd render/camera/tests/intro_skip_check.gd render/camera/tests/launch_room_check.gd render/camera/tests/launch_room_top_check.gd render/camera/tests/launch_shots_check.gd render/camera/tests/more_horizon_check.gd render/camera/tests/net_launch_read.gd render/camera/tests/panel_shot.gd render/camera/tests/peak_shot_check.gd render/camera/tests/pile_calm_check.gd render/camera/tests/pile_wider_check.gd render/camera/tests/slide_hold_check.gd render/camera/tests/split_share_check.gd render/camera/tests/split_sweep.gd render/camera/tests/split_vision_check.gd render/camera/tests/strip_waits_check.gd render/camera/tests/struggle_far_check.gd render/camera/tests/struggle_view_check.gd render/camera/tests/swing_fight_check.gd render/camera/tests/target_frame_check.gd render/camera/tests/throw_open_check.gd render/camera/tests/throw_real_check.gd render/camera/tests/throw_wide_check.gd render/camera/tests/whole_body_check.gd render/core/beam_view.gd render/core/crowd_flight.gd render/core/far_land.gd render/core/fighter_view.gd render/core/ground_cracks.gd render/core/ground_field.gd render/core/ground_marks.gd render/core/ground_scars.gd render/core/impact_fx.gd render/core/line_marks.gd render/core/main.gd render/core/pane_world.gd render/core/particle_view.gd render/core/planet_view.gd render/core/plough.gd render/core/sim_host.gd render/core/sky_drive.gd render/core/tile_field.gd render/core/tile_ground.gd render/vfx/after.gd render/vfx/beamplay.gd render/vfx/biome.gd render/vfx/blast.gd render/vfx/blast_cloud.gd render/vfx/burst.gd render/vfx/clash_wave.gd render/vfx/collapse.gd render/vfx/crack_mesh.gd render/vfx/dash.gd render/vfx/debris.gd render/vfx/dust_view.gd render/vfx/earth.gd render/vfx/explode.gd render/vfx/forest_fire.gd render/vfx/horde.gd render/vfx/lips.gd render/vfx/lips_view.gd render/vfx/meet_hit.gd render/vfx/meteor.gd render/vfx/plough.gd render/vfx/plough_view.gd render/vfx/reach.gd render/vfx/react.gd render/vfx/rocks.gd render/vfx/shard_view.gd render/vfx/shots.gd render/vfx/shots_view.gd render/vfx/skid.gd render/vfx/skid_view.gd render/vfx/stages.gd render/vfx/trail_state.gd render/vfx/tremor.gd render/vfx/vapour.gd render/vfx/vfx_hub.gd render/vfx/vfx_layer.gd render/vfx/water.gd sim/core/field.gd sim/core/fighter.gd sim/core/mood.gd sim/core/shots.gd sim/core/sim.gd sim/core/view/camera.gd sim/core/view/fx.gd sim/director/beam.gd sim/director/exchange.gd sim/director/stick.gd sim/world/after.gd sim/world/collateral.gd sim/world/crater.gd sim/world/fire.gd sim/world/globe.gd sim/world/store.gd sim/world/structures.gd sim/world/terrain.gd sim/world/water.gd ui/hud/ui_hud.gd; do o=$("$GODOT" --headless --path . --check-only --script "res://$f" 2>&1 || true); if echo "$o" | grep -qE "Parse Error|SCRIPT ERROR|Compile Error"; then bad=$((bad+1)); echo "BAD $f"; echo "$o" | grep -E "Error" | head -3; fi; done; echo "PARSED 117 scripts, $bad bad"; [ $bad = 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
