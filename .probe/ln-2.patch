@@ -1,0 +1,72 @@
+World, 29 December (EP): the full-hit stage also lies 600 over the sea. After 7. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index 346ac7c..bf3ea88 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -352,33 +352,42 @@ func _plow() -> void:
+ 	var on: int = 7   # the planet the stretch is on: the first of these that has one
+ 	var tried: int = 0
+ 	var spread: float = 0.0
+-	for planet in [7, 4, 5, 9]:
+-		var Q := _entry(planet, false)
+-		for i in range(0, SimConst.NC, 25):
+-			var x: float = float(i) * SimConst.COL
+-			if not WorldStructures.along(Q, SimWrap.wrap(x - 900.0), SimWrap.wrap(x + 6000.0), 10.0).is_empty():
+-				continue
+-			tried += 1
+-			var lo: float = 1.0e12
+-			var hi: float = -1.0e12
+-			var wet: bool = false
+-			for k in range(0, 61):
+-				var xk: float = SimWrap.wrap(x + 25.0 * float(k))
+-				wet = wet or WorldTerrain.seaAt(Q, xk) or WorldWater.depthAt(Q, xk) > 0.0
+-				var g: float = WorldTerrain.groundY(Q, xk)
+-				lo = minf(lo, g)
+-				hi = maxf(hi, g)
+-			if not wet and hi - lo <= 40.0:
+-				level = x
+-				on = planet
+-				spread = hi - lo
+-				break
+-		SimCore.dispose(Q)
++	var height: float = 0.0
++	var used: Array = []
++	# (EP) high over the sea as well, or a full hit's hole goes under sea level and fills: the unevenness gives before the height does
++	for want in [[40.0, 600.0], [80.0, 600.0], [80.0, 300.0]]:
+ 		if level >= 0.0:
+ 			break
++		for planet in [7, 4, 5, 9]:
++			var Q := _entry(planet, false)
++			for i in range(0, SimConst.NC, 25):
++				var x: float = float(i) * SimConst.COL
++				if not WorldStructures.along(Q, SimWrap.wrap(x - 900.0), SimWrap.wrap(x + 6000.0), 10.0).is_empty():
++					continue
++				tried += 1
++				var lo: float = 1.0e12
++				var hi: float = -1.0e12
++				var wet: bool = false
++				for k in range(0, 61):
++					var xk: float = SimWrap.wrap(x + 25.0 * float(k))
++					wet = wet or WorldTerrain.seaAt(Q, xk) or WorldWater.depthAt(Q, xk) > 0.0
++					var g: float = WorldTerrain.groundY(Q, xk)
++					lo = minf(lo, g)
++					hi = maxf(hi, g)
++				if not wet and hi - lo <= float(want[0]) and lo - WorldWater.SEA_LEVEL >= float(want[1]):
++					level = x
++					on = planet
++					spread = hi - lo
++					height = lo - WorldWater.SEA_LEVEL
++					used = want
++					break
++			SimCore.dispose(Q)
++			if level >= 0.0:
++				break
+ 	print("  full-hit stage: planet %d x %.0f, ground differs by %.0f over 1,500 units, %d places tried" % [on, level, spread, tried])
++	print("  full-hit stage: lowest ground %.0f over the sea; asked (unevenness, height) %s" % [height, str(used)])
+ 	if level < 0.0:
+-		print("  full-hit stage: NO place is level to 40 over 1,500 units on planets 7, 4, 5, 9")
++		print("  full-hit stage: NO place is level to 80 and 300 over the sea for 1,500 units on planets 7, 4, 5, 9")
+ 	ok(level >= 0.0, "the staging: a level stretch for the full-hit rows (planet %d, x %.0f)" % [on, level])
+ 	for t in [1.0, 2.0, 3.0, 4.0]:
+ 		if level < 0.0:

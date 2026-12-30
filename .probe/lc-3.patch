@@ -1,0 +1,25 @@
+World, 29 December (EP): prints only, the ramp as laid and as crossed. After 5, 7, 8. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index bf3ea88..3af2c71 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -831,6 +831,8 @@ func _stay(kind: String, on_: bool) -> Dictionary:
+ 		var i: int = int(floor(xk / SimConst.COL))
+ 		var d: float = SimWrap.sdx(x, float(i) * SimConst.COL)
+ 		S.deform[i] += h0 + float(shape.call(d)) - WorldTerrain.groundY(S, float(i) * SimConst.COL)
++		if kind == "ramp" and i % 4 == 0:
++			print("SKR laid col %d d %.0f asked %.0f ground %.0f base %.0f deform %.0f lowD %.0f" % [i, d, h0 + float(shape.call(d)), WorldTerrain.groundY(S, float(i) * SimConst.COL), WorldTerrain.baseAt(S, i), S.deform[i], WorldTerrain.lowD(S)[i]])
+ 	var mid: float = SimWrap.wrap(x + (600.0 if kind == "ramp" else 300.0))
+ 	var top: float = WorldTerrain.groundY(S, mid)
+ 	f.launchBy = by
+@@ -863,6 +865,9 @@ func _stay(kind: String, on_: bool) -> Dictionary:
+ 	for _t in range(120):
+ 		S.out.fx.clear()
+ 		WorldContact.stepFighter(S, f, SimConst.DT)
++		if kind == "ramp":
++			var ci: int = int(floor(SimWrap.wrap(f.x) / SimConst.COL))
++			print("SKR run %d rule %s x %.0f y %.0f ground %.0f base %.0f deform %.0f lowD %.0f" % [_t, str(on_), f.x, f.y, WorldTerrain.groundY(S, f.x), WorldTerrain.baseAt(S, ci), S.deform[ci], WorldTerrain.lowD(S)[ci]])
+ 		S.tick += 1
+ 		var air: bool = f.state == "launched" and f.slide <= 0.0
+ 		if air and down:
