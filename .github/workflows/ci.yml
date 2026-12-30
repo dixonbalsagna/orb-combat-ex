@@ -1256,9 +1256,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state: every row of tools/trial-switches.json, then the three rows --lan adds, read from the build tool's own lists (tools/orb-state.mjs), so a new trial row is in it with nobody remembering. It edits this checkout's data, so it is the first step after the checkout and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
@@ -1297,9 +1297,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state: every row of tools/trial-switches.json, then the three rows --lan adds, read from the build tool's own lists (tools/orb-state.mjs), so a new trial row is in it with nobody remembering. It edits this checkout's data, so it is the first step after the checkout and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
@@ -1320,9 +1320,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state: every row of tools/trial-switches.json, then the three rows --lan adds, read from the build tool's own lists (tools/orb-state.mjs), so a new trial row is in it with nobody remembering. It edits this checkout's data, so it is the first step after the checkout and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
@@ -1351,9 +1351,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state: every row of tools/trial-switches.json, then the three rows --lan adds, read from the build tool's own lists (tools/orb-state.mjs), so a new trial row is in it with nobody remembering. It edits this checkout's data, so it is the first step after the checkout and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: 'Fall flight, in Orb''s state (GB-019''s flight slots with every switch on; about 7 min)'
@@ -1409,9 +1409,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as in the two jobs above: the first step after the checkout, and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Audio coop, in Orb's state (both players' cues in one match)"
@@ -1448,9 +1448,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Animation check, the parts are the whole (every section once, no match played)"
@@ -1480,9 +1480,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Grab and charges, in Orb's state (--trial: the switch is on in the data; CI size; Encounter; about 6 min)"
@@ -1501,9 +1501,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       # Netcode's cards check, the same two lines as in the network job, here with every trial row and the three --lan rows on (66 s in Orb's state on Netcode's PC): UI's network cards on NetLan's own states, in memory, no socket.
@@ -1532,9 +1532,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Camera pile-on calm, in Orb's state (12 to 17 min)"
@@ -1559,9 +1559,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: Camera calm brawl check, in Orb's state (with Reduce flashing on, the picture moves less in a Pile-On brawl, the player is never cut and launched enemies are seen about as long)
@@ -1590,9 +1590,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Camera launch room check, in Orb's state (an enemy sent up stays in view for half a second, the player no lower and the fighters not small for long; it fails without the room)"
@@ -1631,9 +1631,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Camera slide hold check, in Orb's state (a finished enemy's slide is seen to its stop on 9 in 10 finishes and the player stays whole in the picture; the check turns the move on itself; 5 min)"
@@ -1651,9 +1651,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       # The same list and command as the Controls input tests in godot-director (all of sim/input/test), each through tools/gate.mjs so a SCRIPT ERROR under exit 0 fails it. The tests name the match or switch they mean, so Orb's state does not move them.
@@ -1670,7 +1670,7 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/roof_send_check.gd'
       - name: "Every button does the same in every mode, or the difference is declared (Tools; about 2 min; it swallows one press itself and must notice)"
         if: ${{ !cancelled() }}
-        run: node tools/pad-modes-check.mjs
+        run: node tools/pad-modes-check.mjs --as-copy=tools/copy-list.txt
 
   # Rendering's checks that had no row here (2026-12-22): all headless, none needs a graphics card. Eight on main's data, all twenty in Orb's state in two jobs (three since 2026-12-23: the sliding body is render-checks-orb-c).
   render-checks:
@@ -1713,9 +1713,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-godot
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Buildings that open round a fighter, and the towers' lobbies (open_check)"
@@ -1782,9 +1782,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-godot
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "A heap's points made again from the bare ground their tile keeps are the whole read's (rebake_reach_check --heapsonly)"
@@ -1901,9 +1901,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-godot
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "A beam's burn is in the ground the frame it comes, in one step, with trenches on (burn_ground_check)"
@@ -2020,9 +2020,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-godot
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Evacuation as drawn (about 9 min on the development machine) (flight_check)"
@@ -2138,9 +2138,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-godot
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Whoever stands on a fallen building's rubble is drawn on it, not over it by its height again (feet_check --heap)"
@@ -2204,9 +2204,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-godot
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Every building between the lens and the fight stands on the ground that's drawn, or has gone with its hill: a tier 4 throw in split screen, then 20 s of fighting at three places; none blinks, none a fighter is near goes (house_foot_check)"
@@ -2279,9 +2279,9 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-godot
       - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "No solid wall hides any part of a player, and no house that hides nobody stands open: behind houses, in them, beside them, as they fall, after a turn, down a street (house_seen_check)"
@@ -2767,7 +2767,7 @@ jobs:
           node-version: '24.19.0'
       - uses: ./.github/actions/setup-godot
       - name: Put the checkout in Orb's full state (the new planets on)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "The same lakes whatever was played before"
