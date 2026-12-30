@@ -1,0 +1,173 @@
+diff --git a/render/tools/body_fall_check.gd b/render/tools/body_fall_check.gd
+index 2509342bb6c58540111018b011cbfb5a102d4424..1a65c9a14ca4723e5a82c95b9b0ade4828dba43b 100644
+--- a/render/tools/body_fall_check.gd
++++ b/render/tools/body_fall_check.gd
+@@ -1,7 +1,7 @@
+ extends SceneTree
+ ## A body that comes down beside the fight's line lands on the ground that's drawn there, and never rises as he falls (RenderTileGround.stands; docs/rendering/pending/off-the-line). The match reads his ground on the
+-## line; the picture draws him where he is, on a hillside maybe 80 units higher. One real fall through the game's own main, on a new planet, and the game's own sums for all the others:
+-##   0. the stage: a place beside the line where the drawn ground lies 25 to 65 units higher than the match's, and he falls there to the end;
++## line; the picture draws him where he is, on a hillside maybe 80 units higher. Real falls through the game's own main, on a new planet, and the game's own sums for all the others:
++##   0. the stage: places beside the line where the drawn ground lies 25 to 80 units higher than the match's, three at least where he falls to the end. The check looks for them itself and prints each, and why others were refused;
+ ##   1. on the frame he meets the ground, and the next few, his feet are at most BAR units off the ground drawn under him;
+ ##   2. the sums (RenderTileGround.lifted, PaneWorld.roof_share), for five lifts at four depths, through no roof and through houses 100 to 450 high: in the last tick before he hits his lift is whole;
+ ##   3. ... and in no unit of the fall does he rise.
+@@ -13,8 +13,10 @@ const DrawnGround = preload("res://render/tools/drawn_ground.gd")
+ const BAR: float = 5.0        # units (the EP, 29 December)
+ const RISE: float = 0.05      # ... and what counts as rising: over the last figure of the sums
+ const LAST: int = 19          # units over the ground: the most he falls in a tick (1,141 a second, the quickest seen)
+-const DEPTHS: Array = [-418.0]   # units beside the line: a fall seen on planet 4
+-const LIFTS: Array = [45.0]      # ... and how much higher the ground there is than on the line, as near as there's a place
++const DEPTHS: Array = [-418.0, 418.0, -300.0]   # units beside the line: the first a fall seen on planet 4
++const LIFTS: Array = [45.0, 60.0]      # ... and how much higher the ground there is than on the line, as near as there's a place
++const FALLS: int = 3          # ... falls judged at least
++const APART: float = 2500.0   # ... and how far one place lies from the next: no fall lands in another's crater
+ const SUM_LIFTS: Array = [-60.0, 20.0, 45.0, 85.0, 130.0]   # the sums' own
+ const SUM_DEPTHS: Array = [0.0, -185.0, -418.0, 560.0]
+ const SUM_HOUSES: Array = [0.0, 100.0, 150.0, 200.0, 300.0, 450.0]   # how high the house he came through stands on its own ground; 0: none
+@@ -46,11 +48,12 @@ func _run() -> void:
+ 	main.started = true
+ 	RenderTileField.steady_fill = true
+ 	RenderTileGround.stands = not has.has("asbefore")
+-	main.start_match(7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": int(opt.planet), "touch": 3, "planetGen": 3, "planetSize": str(opt.size)})
++	main.start_match(7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": int(opt.planet), "touch": 3, "planetGen": 3, "planetSize": str(opt.size), "meet": true})
++	# "meet": a body that has met a building keeps its depth (WorldBrunt.stepZ). Without it he is back near the line before he lands, and there's no fall beside it to judge: main's data has it off.
+ 	while main.host.loading():
+ 		main.frame(1.0 / 60.0)
+ 	var S: SimState = main.host.S
+-	print("planet %s %s: %d columns, bodies stand on the drawn ground: %s, bodies met in flight: %s" % [opt.planet, opt.size, SimConst.NC, RenderTileGround.stands, S.meetOn])
++	print("planet %s %s: %d columns, bodies stand on the drawn ground: %s, bodies met in flight: %s, the match reads the ground in depth: %s" % [opt.planet, opt.size, SimConst.NC, RenderTileGround.stands, S.meetOn, S.depthOn])
+ 	var falls: Array = _places(S)
+ 	var bad_hit: int = 0
+ 	var bad_rise: int = 0
+@@ -71,7 +74,7 @@ func _run() -> void:
+ 		up_most = maxf(up_most, got.rise)
+ 		print("     told: x %.0f, %.0f beside the line, the ground drawn there %+.0f from the match's: at the hit his feet are %.1f off it; most he rose in a frame %.1f; slowest frame of the fall %.1f units down, the match's %.1f" % [e[0], e[1], got.lift, got.off, got.rise, got.slow, got.own])
+ 	var bad: int = 0
+-	bad += _row(judged >= 1 and asks >= 1, "0. the stage: %d falls judged of %d places (1 at least), %d of them where the ground differs by 25 units or more (1 at least)" % [judged, falls.size(), asks])
++	bad += _row(judged >= FALLS and asks >= 1, "0. the stage: %d falls judged of %d places (%d at least), %d of them where the ground differs by 25 units or more (1 at least)" % [judged, falls.size(), FALLS, asks])
+ 	bad += _row(judged > 0 and bad_hit == 0, "1. his feet on the drawn ground as he hits: %d of %d falls over %.0f units off, the worst %.1f" % [bad_hit, judged, BAR, worst])
+ 	print("     told: he rose in %d of %d falls, by %.1f units in a frame at most" % [bad_rise, judged, up_most])
+ 	var sum: Array = _sums()
+@@ -119,43 +122,59 @@ func _places(S: SimState) -> Array:
+ 	var tf = main.pane.planet.tile_field
+ 	var out: Array = []
+ 	for z in DEPTHS:
+-		var near: int = 0   # places with a fitting height, and of them those that aren't free: said where there's none
+-		var best: Array = []
++		var fit: Array = []
+ 		for _l in LIFTS:
+-			best.append([1.0e9, 0.0])
++			fit.append([])
++		var no := {}   # why a place was refused: how many
++		var seen: int = 0
+ 		var x: float = 2000.0
+ 		while x < SimConst.W - 2000.0:
+ 			x += 90.0
++			seen += 1
+ 			var g: float = WorldTerrain.groundY(S, x)
+-			if g < 80.0:
+-				continue
+-			var d: Vector3 = tf.dir_at(x, z, S.frame)
+-			var h: float = tf._sim_ground(d)
+-			if h < 80.0 or absf(h - g) > 260.0:
++			var h: float = tf._sim_ground(tf.dir_at(x, z, S.frame))
++			var why: String = ""
++			if g < 80.0 or h < 80.0:
++				why = "low or wet"
++			elif absf(h - g - float(LIFTS[0])) >= 20.0 and absf(h - g - float(LIFTS[1])) >= 20.0:
++				why = "another difference of ground"
++			else:
++				why = _unfit(S, tf, x, z, h)
++			if why != "":
++				no[why] = int(no.get(why, 0)) + 1
+ 				continue
+ 			for l in range(LIFTS.size()):
+ 				var miss: float = absf(h - g - float(LIFTS[l]))
+-				if miss < 20.0 and miss < float(best[l][0]):
+-					near += 1
+-					if _free(S, tf, x, z, h):
+-						best[l] = [miss, x]
+-		var found: int = out.size()
+-		for b in best:
+-			if float(b[0]) < 1.0e8:
+-				out.append([float(b[1]), z])
+-		print("     told: %.0f beside the line: %d of %d differences of ground have a place; %d places looked at had the height" % [z, out.size() - found, LIFTS.size(), near])
++				if miss < 20.0:
++					fit[l].append([miss, x, h - g])
++		for l in range(LIFTS.size()):
++			fit[l].sort()
++			var got: Array = []
++			for c in fit[l]:
++				if out.all(func(e: Array) -> bool: return absf(SimWrap.sdx(float(e[0]), float(c[1]))) >= APART):
++					got = c
++					break
++			if got.is_empty():
++				print("     told: %.0f beside the line, %.0f higher: no place (%d fit, none %.0f from the others)" % [z, LIFTS[l], fit[l].size(), APART])
++				continue
++			out.append([float(got[1]), z])
++			print("     told: a place at x %.0f, %.0f beside the line: the ground there %+.1f units from the line's (%.0f asked, %d fit)" % [got[1], z, got[2], LIFTS[l], fit[l].size()])
++		print("     told: %.0f beside the line: %d places looked at, refused: %s" % [z, seen, no])
+ 	return out
+ 
+ 
+-func _free(S: SimState, tf, x: float, z: float, h: float) -> bool:
++## Why a place won't do, "" if it does.
++func _unfit(S: SimState, tf, x: float, z: float, h: float) -> String:
+ 	for b in S.buildings:
+ 		if absf(SimWrap.sdx(x, b.x)) < 450.0:
+-			return false
++			return "a building near"
+ 	for q in [[-60.0, 0.0], [60.0, 0.0], [0.0, -60.0], [0.0, 60.0]]:
+ 		var d: Vector3 = tf.dir_at(SimWrap.wrap(x + float(q[0])), z + float(q[1]), S.frame)
+-		if absf(tf._sim_ground(d) - h) > 40.0 or WorldField.recordWater(S, d.x, d.y, d.z, h, null, false) > 0.0:
+-			return false
+-	return absf(WorldTerrain.groundY(S, SimWrap.wrap(x - 90.0)) - WorldTerrain.groundY(S, x)) < 40.0
++		if absf(tf._sim_ground(d) - h) > 40.0:
++			return "uneven beside the line"
++		if WorldField.recordWater(S, d.x, d.y, d.z, h, null, false) > 0.0:
++			return "water"
++	return "" if absf(WorldTerrain.groundY(S, SimWrap.wrap(x - 90.0)) - WorldTerrain.groundY(S, x)) < 40.0 else "uneven on the line"
+ 
+ 
+ ## One fall: they stand there till the tiles have come, then he comes down from FROM at what the falls on planet 4 had, 126 across and 940 down a second.
+@@ -199,8 +218,19 @@ func _fall(x: float, z: float) -> Dictionary:
+ 	var was: float = NAN
+ 	var was_own: float = NAN
+ 	var on: int = 0
++	var landed: bool = false        # the match has had him on the ground, this tick or before,
++	var landed_was: bool = false    # ... and by the tick before: the picture is a tick behind it
+ 	for k in range(60):
++		var before: float = WorldTerrain.groundY(S, D.x, D.z)
+ 		_frame()
++		landed_was = landed
++		if not landed and k >= 1 and (D.jContacts > 0 or D.state != "launched"):
++			landed = true
++			# Over the ground as it was before this tick: a hard landing digs its crater in the same tick, and against the ground after it he seemed to have been stopped in the air (49 units over it, 29 December).
++			print("     told: x %.0f, %.0f beside the line: he meets the ground at frame %d, %.1f units over it as it was, %.1f over it as it is now; %s, %d contacts" % [x, z, k, D.y - before, D.y - WorldTerrain.groundY(S, D.x, D.z), D.state, D.jContacts])
++			if D.y - before > float(LAST):
++				got.void = "his fall was ended at frame %d, %.0f over the ground in the match: he is %s" % [k, D.y - before, D.state]
++				return got
+ 		var a: float = main.host.alpha()
+ 		var wx: float = main.host.fighter_x(1, a)
+ 		var at: float = main.host.fighter_z(1, a)
+@@ -212,17 +242,13 @@ func _fall(x: float, z: float) -> Dictionary:
+ 		if mesh.is_empty():
+ 			got.void = "no tile is drawn under him"
+ 			return got
+-		if k >= 3 and absf(at - z) > 2.0 and on == 0:   # (the first frames are still drawn from where he stood, and there the plane's ease had him on his way home: DirPlane)
++		if k >= 3 and absf(at - z) > 2.0 and on == 0 and not landed:   # (the first frames are still drawn from where he stood, and there the plane's ease had him on his way home: DirPlane)
+ 			got.void = "he drifted from there to %.0f at frame %d, %.0f over the ground, %s" % [at, k, pose.y - g, D.state]
+ 			return got
+-		var high: float = float(D.y) - WorldTerrain.groundY(S, D.x, D.z)   # (the match's own, this tick: as he lands the picture still has him on the way down, between the last tick and this one)
+-		if k >= 3 and on == 0 and D.state != "launched" and high > 1.0:
+-			got.void = "his fall was ended at frame %d, %.0f over the ground in the match: he is %s" % [k, high, D.state]
+-			return got
+ 		var feet: float = DrawnGround.feet(pw, 1, wx, at)
+ 		if has.has("all"):
+ 			print("     tick %d: %.1f over the match's ground, his feet %.1f over the drawn ground, %s" % [S.tick, pose.y - g, feet - float(mesh[0]), D.state])
+-		if on == 0 and pose.y - g > 1.0:
++		if on == 0 and pose.y - g > 1.0 and not landed_was:
+ 			if k >= 2 and not is_nan(was) and pose.y < was_own:   # (from the second frame on: the first is drawn between where he stood and where he starts)
+ 				got.rise = maxf(got.rise, feet - was)
+ 				if was - feet < got.slow:
