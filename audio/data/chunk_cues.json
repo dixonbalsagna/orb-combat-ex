@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "note": "The brawl pass: chunkier hits with more variety (docs/audio/brawl-pass.md; Orb, 2026-10-16 'chunkier, not tinny', and alpha 2026-11). While `enabled`, a sound here replaces the one of the same id in impacts.json, and `launch` replaces the moments' launch layers; off, nothing here is used. A sound with `takes` has several different recipes: variant v is made from take v modulo the number of takes, with the usual jitter on top. All our own synthesis.",
-  "enabled": false,
+  "enabled": true,
   "launch": {
     "layers": [
       {
