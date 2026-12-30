@@ -1,0 +1,26 @@
+diff --git a/net/tools/skid_rollback_check.gd b/net/tools/skid_rollback_check.gd
+index 3d356365a..a8bb623e6 100644
+--- a/net/tools/skid_rollback_check.gd
++++ b/net/tools/skid_rollback_check.gd
+@@ -387,7 +387,7 @@ func _state() -> Dictionary:
+ func _lt(kind: String, t: int, S: SimState, k: int, st: Dictionary, spec: Dictionary) -> Array:
+ 	var f = S.fighters[k]
+ 	var i := SimIntent.new()
+-	var held: bool = t >= int(spec.from)
++	var held: bool = t >= int(spec.from) or st.touch >= 0   # LT is down as soon as the body is on the ground: a short slide is over before a fixed tick
+ 	var digging: bool = f.skd != null and f.skd.dig
+ 	var try_now: bool = false
+ 	var free: bool = st.tried < 0
+@@ -395,10 +395,10 @@ func _lt(kind: String, t: int, S: SimState, k: int, st: Dictionary, spec: Dictio
+ 		"soon":
+ 			try_now = free and digging and st.dig >= 0 and t >= st.dig + SOON
+ 		"time":
+-			try_now = free and digging and f.slide > 0.0 and f.slide < UP_TRY and not (f.tumbleT >= 0 and f.slide >= 600.0)
++			try_now = free and digging and f.slide < UP_TRY and not (f.tumbleT >= 0 and f.slide >= 600.0)
+ 		"late":
+ 			held = st.touch >= 0 and t >= st.touch + PRESS_LATE
+-			try_now = free and digging and f.slide > 0.0 and f.slide < UP_TRY and not (f.tumbleT >= 0 and f.slide >= 600.0)
++			try_now = free and digging and f.slide < UP_TRY and not (f.tumbleT >= 0 and f.slide >= 600.0)
+ 		"after":
+ 			if st.touch >= 0 and f.state != "launched" and st.over < 0:
+ 				st.over = t
