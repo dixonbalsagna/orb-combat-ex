@@ -84,12 +84,17 @@ func _init() -> void:
 		var NC: int = SimConst.NC
 		var coasts: Array = []   # [the land column next to the sea, +1 or -1 toward land]
 		for i in range(NC):
-			var here: bool = WorldTerrain.baseAt(S, i) < WorldWater.RESERVOIR_BASE
-			var there: bool = WorldTerrain.baseAt(S, posmod(i + 1, NC)) < WorldWater.RESERVOIR_BASE
+			# the coast is where the ground crosses SHORE_WET, with the deep sea on its water side
+			var here: bool = WorldTerrain.baseAt(S, i) < WorldWater.SHORE_WET
+			var there: bool = WorldTerrain.baseAt(S, posmod(i + 1, NC)) < WorldWater.SHORE_WET
 			if here != there:
 				var land: int = posmod(i + 1 if here else i, NC)
-				if coasts.is_empty() or absi(land - int(coasts[-1][0])) > 60:
-					coasts.append([land, 1 if here else -1])
+				var inl: int = 1 if here else -1
+				var k5: int = 1
+				while k5 < NC and WorldTerrain.baseAt(S, posmod(land - inl * k5, NC)) < WorldWater.SHORE_WET and WorldTerrain.baseAt(S, posmod(land - inl * k5, NC)) >= WorldWater.RESERVOIR_BASE:
+					k5 += 1
+				if WorldTerrain.baseAt(S, posmod(land - inl * k5, NC)) < WorldWater.RESERVOIR_BASE and (coasts.is_empty() or absi(land - int(coasts[-1][0])) > 60):
+					coasts.append([land, inl])
 		var before: Array = _sea(S)
 		if coasts.is_empty() or before[3] == 0:
 			print("  planet %d: no sea on the line, skipped" % planet)
@@ -106,6 +111,7 @@ func _init() -> void:
 				coasts.push_front(fit)
 				break
 		var low: float = _near(S, coasts[0])
+		print("      planet %d: %d coasts looked at, took column %d, the ground beside it at most %.0f over the sea (the trench wants over 0 and under 100)" % [planet, coasts.size(), int(coasts[0][0]), low])
 		print("      planet %d: the trench's coast at column %d, the ground next to the sea stands %.0f over it at the most (%d coasts)" % [planet, int(coasts[0][0]), low, coasts.size()])
 		var blows: int = 0
 		var landWet: int = -1
@@ -120,11 +126,16 @@ func _init() -> void:
 				var dry: Array = []
 				for j in range(1, 40):
 					var col: int = posmod(int(c[0]) + int(c[1]) * j, NC)
-					if S.water[col] < WorldWater.MIN_DEPTH:
+					if WorldWater.depthOf(S, col) < WorldWater.MIN_DEPTH:
 						dry.append(col)
 				WorldCrater.carveSegment(S, SimWrap.wrap(xc - 20.0 * inland), SimWrap.wrap(xc + 30.0 * inland), 120.0, false, 0.0)
 				_settle(S)
-				landWet = dry.filter(func(col): return S.water[col] >= WorldWater.MIN_DEPTH).size()
+				var wet: Array = dry.filter(func(col): return WorldWater.depthOf(S, col) >= WorldWater.MIN_DEPTH)
+				landWet = wet.size()
+				var top: float = -1.0e18
+				for col in wet:
+					top = maxf(top, WorldWater.surfaceAt(S, (float(col) + 0.5) * SimConst.COL))
+				print("      planet %d: %d dry columns before the trench, %d hold water after, the highest surface %.1f (expected: the sea's level %.1f, no higher)" % [planet, dry.size(), landWet, top if landWet > 0 else 0.0, WorldWater.SEA_LEVEL])
 				for j in range(20):
 					WorldCrater.scorch(S, SimWrap.wrap(xc + float(j - 10) * 60.0), 3.0, "GLASS TRENCH", null, NAN, [0.8, 1.3])
 				blows += 2

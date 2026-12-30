@@ -267,6 +267,7 @@ export function readmeText(platform, notice, info, opts = {}) {
     ...(notice.friend ? notice.friend.privacy : [opts.online ? PW7 : PRIVACY, LOG_FILES, ...(opts.net ? [NETWORK] : [])]),   // PW-7 in place of PW-1, which would be untrue (RL-509 (4))
     '',
     ...(notice.tester ? notice.tester.slice(2).flatMap((x) => [x.h.toUpperCase(), x.p, '']) : []),
+    ...(notice.friend ? [NOTE_LINE, ''] : []),
     ...runLines(platform, notice.friend || null),
     ...(opts.online ? onlineRunLines() : []),
     '',
@@ -726,6 +727,16 @@ const tail = (file, n) => { const b = readFileSync(file); return b.subarray(Math
 // The manifest of a package folder (Legal RL-320 (1), 2026-12-01: "the package check refuses" an added override.cfg, script or pack; until now verifyDir let an extra file pass). A Windows or Linux package is
 // the program and the text files and nothing else; a Mac package is the app folder and the text files. The permission page (RL-265) belongs to the testers' package only.
 export const TEXT_FILES = ['README.txt', 'NOTICES.txt', 'build_info.json'];
+// The friend's note, packed beside the README: everything from its own first heading, so the part written for Orb stays out.
+export const NOTE_FILE = 'NOTE.txt';
+export const NOTE_LINE = 'Before you start, read NOTE.txt, which is beside this file.';
+const NOTE_START = '# Orb Combat EX: read this first';
+export const noteSource = (platform) => `docs/legal/friend-note${platform === 'windows' ? '' : platform === 'macos' ? '-mac' : '-linux'}.md`;
+export function noteText(md) {
+  const i = md.indexOf(NOTE_START);
+  if (i < 0) throw new Error("the friend's note has lost its first heading: nothing is packed");
+  return md.slice(i).replace(/\r/g, '');
+}
 /** The files a package folder of this platform may hold at its top (the Mac's app folder is checked below). `testers` false or undefined: no permission page; true: the page. Pure. */
 export function manifestOf(platform, testers, online = false) {
   return [...TEXT_FILES, ...(testers ? [PERMISSION_FILE] : []), ...(platform === 'macos' ? [] : [NAMES[platform]]), ...(online && platform !== 'macos' ? [ADDON_LIBS[platform]] : [])];
@@ -742,6 +753,7 @@ function extraWhy(rel, expectedPck) {
  *  (Info.plist, the executable, its pack, the signature, the icons) are the app's manifest; inside the app only a script, an override.cfg, a program or another pack is refused. Pure. */
 export function extraFileProblems(platform, files, o = {}) {
   const ok = new Set(manifestOf(platform, o.testers === true || o.testers === undefined, o.online === true));
+  if (o.friend) ok.add(NOTE_FILE);
   if (o.testers === false) ok.delete(PERMISSION_FILE);
   const app = `${NAMES.macos}/Contents/`, appOk = ['Info.plist', 'PkgInfo', 'MacOS/Orb Combat EX', 'Resources/Orb Combat EX.pck'];
   const out = [];
@@ -768,7 +780,7 @@ export function verifyDir(platform, dir, o = {}) {
   if (!existsSync(dir)) return [`${dir} does not exist`];
   const files = walk(dir);
   const has = (f) => files.includes(f);
-  out.push(...extraFileProblems(platform, files, { testers: o.testers, online: o.online }));   // an added override.cfg, script or pack is refused (RL-320 (1))
+  out.push(...extraFileProblems(platform, files, { testers: o.testers, online: o.online, friend: Boolean(o.notice?.friend) }));   // an added override.cfg, script or pack is refused (RL-320 (1))
   // two kinds of package may be online: Orb's own Windows build (RL-509) and the friend's copy, which is a testers' package with the friend's words (RL-424, RL-425). Every other one is refused as before
   const friendNet = o.online === true && o.friend === true && o.testers === true && !o.private;
   if (o.online) {
@@ -776,6 +788,11 @@ export function verifyDir(platform, dir, o = {}) {
     if (!has(ADDON_LIBS[platform])) out.push(`${ADDON_LIBS[platform]} is not ${platform === 'macos' ? 'inside the app' : 'beside the program'}: the online add-on did not go in`);
   }
   for (const f of ['README.txt', 'NOTICES.txt', 'build_info.json']) if (!has(f)) out.push(`${f} is missing from the package`);
+  if (o.notice?.friend) {
+    if (has('README.txt') && !readFileSync(join(dir, 'README.txt'), 'utf8').includes(NOTE_LINE)) out.push('README.txt does not point to NOTE.txt');
+    if (!has(NOTE_FILE)) out.push(`${NOTE_FILE} is missing from the package`);
+    else if (readFileSync(join(dir, NOTE_FILE), 'utf8') !== noteText(readFileSync(join(REPO, noteSource(platform)), 'utf8'))) out.push(`${NOTE_FILE} is not this system's note word for word`);
+  }
   let info = null;
   if (has('build_info.json')) {
     try { info = JSON.parse(readFileSync(join(dir, 'build_info.json'), 'utf8')); } catch { out.push('build_info.json is not valid JSON'); }
@@ -985,6 +1002,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       if (online && addOn.length !== 2) throw new Error(`the tree has no ${WEBRTC_TEXTS}: the online add-on does not travel without its license texts (RL-509 (2))`);
       writeFileSync(join(out, 'NOTICES.txt'), noticesText(lic, words.notices_header || null, [noticeSection(held), ...addOn].filter(Boolean).join('\n\n')));
       if (testers) writeFileSync(join(out, PERMISSION_FILE), permissionText(said));
+      if (said.friend) writeFileSync(join(out, NOTE_FILE), noteText(readFileSync(join(REPO, noteSource(platform)), 'utf8')));
       writeFileSync(join(out, 'build_info.json'), JSON.stringify(info) + '\n');
       console.log(`desktop package: README.txt, NOTICES.txt and build_info.json (${info.commit}, ${info.date}) written to ${out} for ${platform}`);
     } else if (cmd === 'routes') {

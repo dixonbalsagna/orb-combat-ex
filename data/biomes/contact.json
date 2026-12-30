@@ -12,6 +12,7 @@
     "slamSin2": 0.883
   },
   "leave": {
+    "crestBack": false,
     "clear": 1.5,
     "lipLift": 1.0,
     "rimLift": 3.0,

@@ -998,6 +998,13 @@
     "placeSteps": 18,
     "restEveryTicks": 15,
     "sendLine": 1500.0,
-    "riseBh": 1.0
+    "riseBh": 1.0,
+    "overPace": {
+      "enabled": false,
+      "stepBh": 1.56,
+      "mostTicks": 20,
+      "pack": false,
+      "_note": "A lunge over a building between two fighters (sim/director/walls.gd, overTicks): each step along its way over the roof is stepBh body heights at most (117 units), or its own flat out where that is more, and the ticks that takes are counted as it starts, so the arrival told to the camera and the sound is the true one. It follows a rival who moves until mostTicks after it set off, at its full step from the moment they move away; past that the blow is thrown toward them and the attacker carries on, easing off (docs/design/lunge-over-a-house.md). A building that needs more than mostTicks isn't crossed: the lunge ends at its face. Off: its last tick takes the whole way that's left. pack, a switch of its own: a pack body streaking in ends outside a building, on its own side of it, and crosses one no faster than stepBh or its own flat out, whichever is more, in the ticks that takes (DirWalls.packPaced)."
+    }
   }
 }

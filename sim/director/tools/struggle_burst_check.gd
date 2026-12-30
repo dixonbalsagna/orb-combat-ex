@@ -20,6 +20,7 @@ extends SceneTree
 
 const BH: float = 75.0
 var _bad: int = 0
+var _long: int = 45   # how many ticks after the ending _end goes on
 
 
 func _ok(c: bool, what: String) -> void:
@@ -78,7 +79,7 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
 	var p0: Array = []
 	var owed: bool = press   # the winner's X, held over the freeze as the game's own input does (it goes on a tick the match runs)
 	var ran: int = 0
-	for t in range(900 if brink else 80):
+	for t in range(900 if brink else 35 + _long):
 		var i := SimIntent.new()
 		if owed and int(r.tick) >= 0:
 			i.light = true
@@ -126,6 +127,7 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
 			for o in S.beams:
 				if o.A == W and o.life < 50.0:   # the one that goes on (_through's stand-in for the struggle's lives longer)
 					r["last"] = 1 + int(r.get("own", 0)) + ran   # the picture, 1 the first after the struggle
+					(r.get_or_add("drawn", []) as Array).append(_drawn(o, int(r.last)))
 					if o.t > 0.4 and not r.has("tail"):   # BeamView.tail_at: from here its tail leaves the hand
 						r["tail"] = int(r.last)
 			if int(r.free) < 0 and W.state == "free":
@@ -142,7 +144,7 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
 				r["pause"] = S.dirS.cool
 				r["held"] = S.game.ko == null
 				break
-			if not brink and S.tick >= int(r.tick) + 45:
+			if not brink and S.tick >= int(r.tick) + _long:
 				break
 		S.out.fx.clear()
 		S.out.feed.clear()
@@ -157,6 +159,7 @@ func _init() -> void:
 	if OS.get_cmdline_user_args().has("--through"):
 		DirBeam.burstForce = 1
 		_through()
+		_drawn_out()
 		print("STRUGGLE BURST, through: %d check(s) failed" % _bad)
 		quit(1 if _bad > 0 else 0)
 		return
@@ -180,6 +183,7 @@ func _init() -> void:
 	_finisher()
 	_crater()
 	_through()
+	_drawn_out()
 	_same()
 	_again()
 	_run()
@@ -387,6 +391,94 @@ func _through() -> void:
 	var stop: int = int(DirBeam._bs().burst.run.freezeTicks)
 	_ok(still.all(func(n): return absi(int(n) - stop) <= 1), "through, the stop: the match stands still about as long as at a win with a break-through, and the loser leaves (%d ticks; %s; other stops in the 45 ticks after, by the ticks the match had run, and what he met: %s)" % [stop, str(still), str(after)])
 	print("  through, holes dug on that tick (a figure, no row): without World's crater %s, with it %s" % [str(holes[0]), str(holes[1])])
+
+
+## A beam of the winner's as it is painted (render/core/beam_view.gd): [the picture, its strength with Rendering's throughRunsOut on, and off, how far its tail is from the hand and
+## how far out its front is (body heights), whether BeamView takes it for the one that goes on].
+func _drawn(o, pic: int) -> Array:
+	var was: bool = BeamView.runs_out
+	BeamView.runs_out = true
+	var on: float = BeamView.strength(o.t, o.life, 0.0, BeamView.whole_s(o))
+	BeamView.runs_out = false
+	var off: float = BeamView.strength(o.t, o.life, 0.0, BeamView.whole_s(o))
+	BeamView.runs_out = was
+	return [pic, on, off, BeamView.tail_at(o) / BH, float(o.p) * float(o.len) / BH, BeamView.goes_through(o)]
+
+
+## The beam that goes on, from a struggle played to its end, against docs/design/struggle-endings.md, bar 2: in every picture from 2 to 20 it runs from the hand to past the far edge of the
+## cloud, and it ends within 4 pictures of the cloud. Rendering's throughRunsOut only changes how strongly it is painted, so that is what tells it on from off.
+## (render/tools/after_check.gd has the same switch on beams it makes itself.)
+func _drawn_out() -> void:
+	var cloud_r: float = 2.8   # the cloud's radius at its widest, body heights (counted on the film of 29 December)
+	DirBeamSpace.setForce(1)
+	var meet = WorldStruggleMeet.block().get("enabled", false)
+	WorldStruggleMeet.block()["enabled"] = true
+	var force: int = DirBeam.burstForce
+	DirBeam.burstForce = 1
+	_wide = DirBeamSpace.half(3)
+	print("  drawn, the switches as this check sets them: burstForce 1, DirBeamSpace 1, struggleMeet true, throughRunsOut on and off for every picture (the data says %s)" % str(BeamView.runs_out_data()))
+	var cases: Array = [["the first seat wins", 1.0, 11.0, 0.0, 3.0], ["the second seat wins", 0.0, 11.0, 0.0, 3.0], ["far apart", 1.0, 18.0, 2.0, 6.0]]
+	var look: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/vfx/burst.json"))
+	var cloud: int = int(look.get("gone_tick", 26))
+	var weakest: Callable = func(run: Array, col: int) -> float:
+		var least: float = 1.0
+		for d in run:
+			if int(d[0]) >= 2 and int(d[0]) <= 20:
+				least = minf(least, float(d[col]))
+		return least
+	var good_on: Array = []
+	var good_off: Array = []
+	var ends: Array = []
+	var said: Array = []
+	for c in cases:
+		var run: Array = _end(float(c[1]), float(c[2]), float(c[3]), float(c[4])).get("drawn", [])
+		var pics: Dictionary = {}
+		var out: bool = true   # from the hand to past the far edge of the cloud, in every picture from 2 to 20
+		var far: float = SimDetMath.hypot(float(c[2]), float(c[3])) + cloud_r
+		var tail: int = -1
+		var last: int = -1
+		var front: float = 0.0
+		for d in run:
+			if int(d[0]) >= 2 and int(d[0]) <= 20:
+				pics[int(d[0])] = true
+				out = out and float(d[3]) <= 0.0 and float(d[4]) >= far and d[5] == true
+			if tail < 0 and float(d[3]) > 0.0:
+				tail = int(d[0])
+			if float(d[1]) > 0.0:
+				last = int(d[0])
+			front = maxf(front, float(d[4]))
+		var on: float = weakest.call(run, 1)
+		var off: float = weakest.call(run, 2)
+		good_on.append(out and pics.size() == 19 and on >= 0.999)
+		good_off.append(out and pics.size() == 19 and off >= 0.999)
+		ends.append(last)
+		said.append("%s: %d of 19 pictures there, from the hand to past the cloud in all of them %s; at its weakest %.2f of its strength with the switch on, %.2f with it off; its tail leaves the hand at %d, it is last seen at %d, its front gets %.0f body heights out, %.0f past where the loser was hit" % [
+			str(c[0]), pics.size(), "yes" if out else "NO", on, off, tail, last, front, front - far + cloud_r])
+	for line in said:
+		print("  drawn, " + line)
+	_ok(good_on.all(func(g): return g), "drawn, the switch on: in every picture from 2 to 20 the winner's beam runs from the hand to past the cloud at full strength, from either seat and far apart %s" % str(good_on))
+	_ok(good_off.all(func(g): return not g), "drawn, the control: with throughRunsOut off the same beams fail that row, every one %s" % str(good_off))
+	_ok(ends.all(func(n): return int(n) > 0 and absi(int(n) - cloud) <= 4), "drawn, the end: it is last seen within 4 pictures of the last of the cloud (%d; %s)" % [cloud, str(ends)])
+	var by_time: Array = []
+	var same: bool = true
+	for mid in [0.7, 0.3]:
+		var r: Dictionary = _end(float(mid), 11.0, 0.0, 3.0)
+		var run: Array = r.get("drawn", [])
+		same = same and String(r.how) == "time" and run.all(func(d): return d[5] == false and d[1] == d[2])
+		by_time.append("%s, seat %d wins: %d pictures with a beam of his, %d of them taken for one that goes on" % [str(r.how), int(r.win) + 1, run.size(), run.filter(func(d): return d[5] == true).size()])
+	_ok(same, "drawn, a struggle that ends by time: no beam goes on, and the switch changes nothing (%s)" % str(by_time))
+	_long = 240
+	var free: Array = [[], []]   # the ticks until the winner may act again: today's ending, and this one
+	for k in 2:
+		DirBeam.burstForce = k
+		for mid in [1.0, 0.0]:
+			var r: Dictionary = _end(float(mid), 11.0, 0.0, 3.0)
+			(free[k] as Array).append(int(r.free) - int(r.tick) if int(r.free) >= 0 else -1)
+	_long = 45
+	_ok(range(2).all(func(i): return int(free[0][i]) > 0 and int(free[1][i]) > 0 and int(free[1][i]) <= int(free[0][i])), "drawn, the winner's hands: free again no later than after today's ending (ticks from the ending, each seat: today %s, now %s; -1: not within 240)" % [str(free[0]), str(free[1])])
+	DirBeam.burstForce = force
+	WorldStruggleMeet.block()["enabled"] = meet
+	_wide = 0.0
 
 
 ## With World's meeting crater on (data/biomes/craters.json struggleMeet), it is the blast's damage and this is its look: still one blast, and the same throw.

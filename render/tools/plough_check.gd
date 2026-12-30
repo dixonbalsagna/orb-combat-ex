@@ -35,6 +35,7 @@ const BUSY_AFTER: int = 20
 const STAGE_LONG: float = 6000.0   # how far a throw and its slide go at most, units; the ground looked over for them, a step at a time
 const STAGE_STEP: float = 64.0
 const STAGE_CLIMB: float = 0.25    # he doesn't slide up more than this, over four steps
+const STAGE_SIDE: float = 400.0    # ... and no house stands nearer his line than this, to either side, when the whole ring has no place without any house at all
 const STAGE_NEXT: float = 800.0    # how far on the next place is tried
 const GUESS: float = 3.0   # ... and the guessed stop, over the last three body heights, and the guessed place he leaves the ground at for a real hop
 const SPOTS: Array = [[23200.0, 1.0], [26400.0, -1.0], [87120.0, 1.0], [90320.0, -1.0], [98560.0, 1.0], [101600.0, -1.0]]   # slide_feet_check.gd's
@@ -58,13 +59,80 @@ func _initialize() -> void:
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
+	UiHud.notice_auto = false   # on a screen the notice would hold the match
 	main = load("res://render/main.tscn").instantiate()
 	main.manual = true
 	vpn.add_child(main)
 	_run.call_deferred()
 
 
+var hand: Array = [0, 0, 0.0, 0.0, 0]   # 10: wet copies seen, whole tiles that took one's place, the greatest jump of the ground and of the water's top, points where there's water on one side only
+var ppu: float = 0.0                    # ... and pixels to a unit at the fighters' plane, the picture 1200 high, with the camera at its nearest in the slide
+
+
+## The copies with water in them, as they stand: key -> [the ground less its grooves, the water's top (NAN: none)].
+func _wet_now() -> Dictionary:
+	var out: Dictionary = {}
+	if main.pane == null or main.pane._tiles == null:
+		return out
+	var tf: RenderTileField = main.pane._tiles.field
+	for k in tf._draft_tops:
+		if tf._layer.has(k) and tf._drafts.has(k):
+			out[k] = _stands(tf, int(tf._layer[k]))
+	return out
+
+
+func _stands(tf: RenderTileField, slot: int) -> Array:
+	var hs: PackedFloat32Array = tf._hs[slot]
+	var gs: PackedFloat32Array = tf._gs[slot]
+	var y := PackedFloat32Array()
+	var top := PackedFloat32Array()
+	for q in range(hs.size()):
+		var w: float = RenderTileField._wet_in(tf._cs[slot], q)
+		y.append(hs[q] - (gs[q] if not gs.is_empty() else 0.0))
+		top.append(hs[q] + w if w != 0.0 else (0.0 if hs[q] < 0.0 else NAN))
+	return [y, top]
+
+
+func _wet_after(was: Dictionary) -> void:
+	hand[0] = maxi(hand[0], was.size())
+	for k in was:
+		var tf: RenderTileField = main.pane._tiles.field
+		if tf._drafts.has(k) or not tf._layer.has(k) or not tf._looked_at(k):   # (one no view looks at is made whole: nobody sees it)
+			continue
+		hand[1] += 1
+		var now: Array = _stands(tf, int(tf._layer[k]))
+		for b in range(1, RenderTileField.CELLS + 2):
+			for a in range(1, RenderTileField.CELLS + 2):
+				var q: int = b * RenderTileField.TEX + a
+				hand[2] = maxf(hand[2], absf(now[0][q] - was[k][0][q]))
+				if is_nan(now[1][q]) != is_nan(was[k][1][q]):
+					hand[4] += 1
+				elif not is_nan(now[1][q]):
+					hand[3] = maxf(hand[3], absf(now[1][q] - was[k][1][q]))
+
+
+## 11: a copy stands as long as a view looks at it (RenderTileField.fill), so nothing moves there. Watched for 120 frames more; if one is replaced in view all the same, by how much it jumps.
+func _hand_over(what: String) -> void:
+	for _k in range(120):
+		if _wet_now().is_empty():
+			break
+		_frame(SimIntent.new())
+	if hand[0] == 0:
+		print("     %s: 11. no copy with water in it, so none to replace" % what)
+	else:
+		_row(hand[1] == 0 or (ppu > 0.0 and maxf(hand[2], hand[3]) * ppu <= 1.0), "%s: 11. of %d wet copies %d were replaced by whole tiles in view%s" % [what, hand[0], hand[1], ": they stand while they're looked at" if hand[1] == 0 else ", the ground jumps %.2f px, the water's top %.2f px (1 each), water on one side only at %d points" % [hand[2] * ppu, hand[3] * ppu, hand[4]]])
+	hand = [0, 0, 0.0, 0.0, 0]
+	ppu = 0.0
+
+
 func _frame(w: SimIntent) -> void:
+	var was: Dictionary = _wet_now()
+	_frame_of(w)
+	_wet_after(was)
+
+
+func _frame_of(w: SimIntent) -> void:
 	main.host.film_in = [w, SimIntent.new()]
 	var t0: int = Time.get_ticks_usec()
 	main.frame(1.0 / float(opt.hz))
@@ -91,9 +159,15 @@ func _others(S: SimState, x: float, d: float, first: bool) -> void:
 
 
 ## Why a body thrown from x couldn't plough there, "" if it could: by the match's own ground along his way.
-func _unfit(S: SimState, x: float, d: float, tier: int) -> String:
-	if not WorldStructures.near(S, SimWrap.wrap(x + d * 0.5 * STAGE_LONG), 0.5 * STAGE_LONG).is_empty():
-		return "buildings on the way"
+## side: how near his line a house may not stand; INF: none at any depth (WorldStructures.near asks along the line alone, so a town far in front or behind counts as well).
+func _unfit(S: SimState, x: float, d: float, tier: int, side: float) -> String:
+	for bi in WorldStructures.near(S, SimWrap.wrap(x + d * 0.5 * STAGE_LONG), 0.5 * STAGE_LONG):
+		if side == INF:
+			return "buildings on the way"
+		var b = S.buildings[bi]
+		var on: float = d * SimWrap.sdx(x, float(b.x))
+		if absf(float(b.z)) - SimBox.halfZ(b) < side and on > -side - SimBox.halfX(b) and on < STAGE_LONG + side + SimBox.halfX(b):
+			return "buildings beside the way, %.0f on, %.0f off the line" % [on, float(b.z)]
 	var was: Array = []
 	for k in range(int(STAGE_LONG / STAGE_STEP) + 1):
 		var at: float = SimWrap.wrap(x + d * STAGE_STEP * float(k))
@@ -110,20 +184,21 @@ func _unfit(S: SimState, x: float, d: float, tier: int) -> String:
 
 ## The first place where he can plough: x itself wherever that will do, else the next one round the whole ring the way he's thrown, else the same thrown the other way. [the place, the way]; empty: none.
 func _stage(S: SimState, x: float, d: float, tier: int) -> Array:
-	var whys: Dictionary = {}
 	var first: String = ""
-	for way in [d, -d]:
-		for k in range(int(SimConst.W / STAGE_NEXT)):
-			var at: float = SimWrap.wrap(x + way * STAGE_NEXT * float(k))
-			var why: String = _unfit(S, at, way, tier)
-			if why == "":
-				if k > 0 or way != d:
-					print("stage: tier %d from x %.0f thrown %s, not x %.0f %s: %s" % [tier, at, "right" if way > 0.0 else "left", x, "right" if d > 0.0 else "left", first])
-				return [at, way]
-			first = why if first == "" else first
-			var sort: String = " ".join(why.split(" ").slice(0, 2))
-			whys[sort] = int(whys.get(sort, 0)) + 1
-	print("stage: tier %d, none on the whole ring either way: %s" % [tier, whys])
+	for side in [INF, STAGE_SIDE]:
+		var whys: Dictionary = {}
+		for way in [d, -d]:
+			for k in range(int(SimConst.W / STAGE_NEXT)):
+				var at: float = SimWrap.wrap(x + way * STAGE_NEXT * float(k))
+				var why: String = _unfit(S, at, way, tier, side)
+				if why == "":
+					print("stage: tier %d from x %.0f thrown %s, %s%s" % [tier, at, "right" if way > 0.0 else "left", "no house at any depth" if side == INF else "no house within %.0f of his line" % side,
+						"" if first == "" else "; x %.0f %s wouldn't do: %s" % [x, "right" if d > 0.0 else "left", first]])
+					return [at, way]
+				first = why if first == "" else first
+				var sort: String = " ".join(why.split(" ").slice(0, 2))
+				whys[sort] = int(whys.get(sort, 0)) + 1
+		print("stage: tier %d, none on the whole ring either way with %s: %s" % [tier, "no house at any depth" if side == INF else "no house within %.0f of his line" % side, whys])
 	return []
 
 
@@ -141,6 +216,73 @@ func _open(S: SimState, d: Vector3) -> float:
 ## ... and in the match: its trenches there, less what a newer bowl took of them.
 func _match_open(S: SimState, d: Vector3) -> float:
 	return -float(WorldStore.parts(S, d.x, d.y, d.z)[1])
+
+
+## --why, for a place d along the slide: the hole there and whether the match goes through it (WorldContact._holeKind: 1 through, 2 too deep), the depth the plough asks and the match has, and how the tile stands that should be open there.
+func _why(S: SimState, c, d: float, at: Vector3) -> String:
+	if not has.has("why"):
+		return ""
+	var x: float = SimWrap.wrap(c.x0 + c.dir * d)
+	var b: WorldContact.Body = WorldContact.toBody(S, S.fighters[1])
+	return "hole %.0f, kind %d; asked %.1f of a floor of %.1f, the match has %.1f; came down at %.0f, scoop %s; %s" % [WorldContact._holeAt(S, x), WorldContact._holeKind(S, b, b.vN, x, x), c.depth_at(d, 0.0), main.host.plough._floor_at(S, c, d)[1],
+			_match_open(S, at), c.start, str(Array(c.scoop).map(func(v): return roundi(v))), _tile_why(at)]
+
+
+## ... whether that tile is there, whole or a copy of a wider one, whether a view wants it, whether it waits to be made whole, and how many points of the wider tile under it are water (one of its own there and no copy can be made).
+func _tile_why(at: Vector3) -> String:
+	var tf: RenderTileField = main.pane._tiles.field
+	var L: int = RenderPlough.shape().level
+	var k: int = tf.key_at(at, L)
+	var wk: int = -1
+	for up in range(1, L + 1):
+		wk = tf.key_of(k & 7, L - up, ((k >> 6) & 511) >> up, ((k >> 15) & 511) >> up)
+		if tf._layer.has(wk):
+			break
+	var wet: int = Array(tf._wets[int(tf._layer[wk])]).filter(func(v): return v > 0.0).size() if tf._layer.has(wk) else -1
+	return "tile %d: %s, %s, %s%s; the wider one, level %d, has %d points of water" % [k, ("a copy" if tf._drafts.has(k) else "whole") if tf._layer.has(k) else "NOT THERE", "wanted by a view" if tf._looked_at(k) else "wanted by no view",
+			"waits to be made whole" if tf._whole_next.has(k) else "not in line", ", in the making" if tf._job_key == k else "", (wk >> 3) & 7, wet]
+
+
+## The copies with water in them against the wider tile each was made from: the ground without its marks, and the water's top as the card draws it. Told where there are none.
+func _wet_copies(what: String) -> void:
+	var tf: RenderTileField = main.pane._tiles.field
+	var many: int = 0
+	var pts: int = 0
+	var off: Array = [0.0, 0.0]
+	for k in tf._drafts:
+		var slot: int = int(tf._layer.get(k, -1))
+		if slot < 0 or tf._wet_tile[slot] == 0:
+			continue
+		var L: int = (int(k) >> 3) & 7
+		var up: int = L - int(tf._draft_of[k])
+		var i: int = (int(k) >> 6) & 511
+		var j: int = (int(k) >> 15) & 511
+		var wide: int = int(tf._layer.get(tf.key_of(int(k) & 7, L - up, i >> up, j >> up), -1))
+		if wide < 0 or tf._drafts.has(tf._keys[wide]):
+			continue
+		many += 1
+		var T: int = RenderTileField.TEX
+		var hs: PackedFloat32Array = tf._hs[wide]
+		var tops := PackedFloat32Array()
+		var wets := PackedFloat32Array()
+		for q in range(T * T):
+			var w: float = RenderTileField._wet_in(tf._cs[wide], q)
+			wets.append(absf(w))
+			tops.append(hs[q] + w if w != 0.0 else 0.0)
+		var part: float = 1.0 / float(1 << up)
+		for b in range(T):
+			for a in range(T):
+				var ga: float = float(i * RenderTileField.CELLS) * part - float((i >> up) * RenderTileField.CELLS) + 1.0 + float(a - 1) * part
+				var gb: float = float(j * RenderTileField.CELLS) * part - float((j >> up) * RenderTileField.CELLS) + 1.0 + float(b - 1) * part
+				if (tf._gs[wide] as PackedFloat32Array).is_empty() and tf._heaps_on(k).is_empty():
+					off[0] = maxf(off[0], absf(float(tf._drafts[k][b * T + a]) - RenderTileField._on_lines(hs, ga, gb)))
+				if RenderTileField._on_lines(wets, ga, gb) > 0.0:
+					pts += 1
+					off[1] = maxf(off[1], absf(float(tf._hs[slot][b * T + a]) + RenderTileField._wet_in(tf._cs[slot], b * T + a) - RenderTileField._on_lines(tops, ga, gb)))
+	if many == 0:
+		print("     %s: 10. no copy with water in it here" % what)
+	else:
+		_row(off[0] <= 0.01 and ppu > 0.0 and off[1] * ppu <= 1.0, "%s: 10. %d copies with water in them came, %d points of it: the ground %.3f units off the wider tile's (0.01), the water's top %.2f units, %.2f px (1; %.3f px to a unit, a step is %.1f)" % [what, many, pts, off[0], off[1], off[1] * ppu, ppu, RenderTileField.wet_step])
 
 
 func _word(dir: int, start: bool, release: bool, held: bool, lvl: int) -> SimIntent:
@@ -240,6 +382,7 @@ func _throw(x: float, d: float, tier: int) -> void:
 	var deepest: float = 0.0
 	var off_x: float = 0.0
 	var line_dirs: Array = []    # --line=<tick>-<tick>: the depths along his line in those ticks, drawn, in the match and asked for, from 480 units behind him, every 32
+	var bare_of: Array = [0, 0]  # frames of his slide, and those where the fine tile under him wasn't there though a view wanted it
 	var coarse: int = 0          # frames on which the ground ahead of him had points 64 units apart
 	var seen_hops: Array = []    # each tick of a slide: [the match's number of it and where he came down, how far along he is, where the plough thinks he'll leave the ground]
 	var hops: Array = []         # each time he left it: [where, how far off the last three body heights' worth of those were, where he came down]
@@ -268,6 +411,8 @@ func _throw(x: float, d: float, tier: int) -> void:
 		if main.host.ticks != was_tick:
 			was_tick = main.host.ticks
 			slide_ticks += 1 if D.slide > 0.0 else 0
+		if D.slide > 0.0:
+			ppu = maxf(ppu, float(main.host.camera(1.0).z) * 1200.0 / 720.0)
 			if has.has("busy") and D.slide > 0.0:
 				_others(S, D.x, d, slide_ticks == 1)
 		if has.has("busy") and slide_ticks > 0:
@@ -332,7 +477,10 @@ func _throw(x: float, d: float, tier: int) -> void:
 			var bk: float = -sh.back - WorldTrench.BH
 			if s + bk > c.start and D.slide > 0.0:   # (the tick he takes off or stops, World's own even slope is there)
 				var bd: Vector3 = line.call(bk)
-				places.append([bd, _open(S, bd), S.tick])
+				var own_key: int = tf.key_at(line.call(0.0), sh.level)
+				bare_of[0] += 1
+				bare_of[1] += int(not tf._layer.has(own_key) and tf._looked_at(own_key))
+				places.append([bd, _open(S, bd), S.tick, _why(S, c, s + bk, bd)])
 				if s + bk - POINT > c.start:
 					track.append([line.call(bk - POINT), NAN, 0.0, 0.0])
 			var ax: float = main.host.fighter_x(0, a)   # the one who threw him
@@ -348,7 +496,9 @@ func _throw(x: float, d: float, tier: int) -> void:
 				if not sink0.is_empty() and int(sink0[0]) == main.host.ticks - 1:
 					var by: float = here - float(sink0[1])
 					by = signf(by) * maxf(0.0, absf(by) - absf(_match_open(S, line.call(0.0)) - float(sink0[2])))   # (beyond the match's own: he may go through an older trench)
-					fault.call(5, by, absf(by) > SINK, "tick %d: he sank %.1f in a tick" % [S.tick, by])
+					fault.call(5, by, absf(by) > SINK, "tick %d: he %s %.1f in a tick" % [S.tick, "rose" if by < 0.0 else "sank", absf(by)])
+				if has.has("why") and not sink0.is_empty() and here - float(sink0[1]) < -SINK:
+					print("      tick %d: he rose %.1f; under him: %s" % [S.tick, float(sink0[1]) - here, _why(S, c, s, line.call(0.0))])
 				if sink0.is_empty() or int(sink0[0]) != main.host.ticks:
 					sink0 = [main.host.ticks, here, _match_open(S, line.call(0.0))]
 				level = here - _match_open(S, line.call(0.0))
@@ -391,6 +541,8 @@ func _throw(x: float, d: float, tier: int) -> void:
 		print("      line at the end %s" % str(line_dirs.map(func(q): return roundi(_match_open(S, q)))))
 	for p in places:
 		var fin: float = _match_open(S, p[0])
+		if has.has("why") and not is_nan(p[1]) and absf(float(p[1]) - fin) > DEEP + loose:
+			print("      tick %d: %.1f open, %.1f in the end; %s" % [p[2], p[1], fin, p[3]])
 		if not is_nan(p[1]) and not gone:
 			fault.call(3, float(p[1]) - fin, absf(float(p[1]) - fin) > DEEP + loose, "tick %d: %.1f open a body height behind him, %.1f in the end" % [p[2], p[1], fin])
 	for h in hops:
@@ -401,6 +553,8 @@ func _throw(x: float, d: float, tier: int) -> void:
 		var long: bool = float(h[1]) - float(h[0]) > float(WorldTrench.data().thrown.hopBH) * WorldTrench.BH + SimConst.COL
 		_row(not long or out_by <= GUESS, "%s: left the ground %.0f along, down again at %.0f: %s" % [what, h[0], h[1], ("foreseen on %d ticks before it, %.1f units out at worst" % [last3.size(), out_by]) if long else "short, World's trench goes on"])
 	var wrong_hops: Array = seen_hops.filter(func(e) -> bool: return float(e[3]) < 1.0e8 and not hops.any(func(h) -> bool: return absf(float(h[0]) - float(e[3])) < 60.0))
+	if gone and not seen_hops.is_empty():   # --catch takes him out of the slide: a hop still ahead of him then, or due from where he stood, can't come any more (at x 32000 the 12th tick is the one before the take-off)
+		wrong_hops = wrong_hops.filter(func(e) -> bool: return float(e[3]) < float(seen_hops[-1][2]) - 1.0)
 	_row(wrong_hops.is_empty(), "%s: foresaw a hop that never came on %d ticks %s" % [what, wrong_hops.size(), str(wrong_hops.slice(0, 6))])
 	if not guess.is_empty() and not gone:
 		var near: Array = guess.filter(func(e) -> bool: return float(e[0]) <= 3.0 * WorldTrench.BH)
@@ -420,6 +574,12 @@ func _throw(x: float, d: float, tier: int) -> void:
 			_row(wait[0] + wait[1] > 0, "%s: 8. a crowd's work about him: at most %d pieces of trenches wait after a frame of his slide, %d in the %d frames from his stop on (none at all, and this proves nothing)" % [what, wait[0], wait[1], BUSY_AFTER])
 			_row((his[0] > 0) == RenderPlough.cut_first, "%s: 8. ... his own pieces first: %s; at most %d of them cut in a frame, %d of those past the frame's time" % [what, "on" if RenderPlough.cut_first else "off, so none is told apart", his[0], his[1]])
 			_row(float(up_by[0]) <= STEP, "%s: 8. ... and no place behind him comes up by more than %.0f in a frame: %.1f at most (%s)" % [what, STEP, up_by[0], up_by[1]])
+		var there: String = "%s: 9. the fine tile under him is there: missing on %d of %d frames (1)" % [what, bare_of[1], bare_of[0]]
+		if RenderTileField.copies_wet or OS.get_cmdline_user_args().has("--nowetcopies"):
+			_row(bare_of[1] <= 1, there)
+		else:
+			print("     told, wetCopies is off: %s" % there)
+		_wet_copies(what)
 		_row(n[5] > 0 and over[5] == 0 and (level < NEAR + 0.6 * short and short < 40.0 or has.has("split")), "%s: his feet on it and no jolt on %d, %d wrong, the worst %+.1f (%s); %.1f under level %.0f from the stop" % [what, n[5], over[5], most[5], said[5], level, short])
 	_row(n[6] > 0 and over[6] == 0 and tf._pl.is_empty() and tf._pl_up.is_empty() and tf._pl_out.is_empty(), "%s: with no body ploughing, nothing open but World's own trench on %d looks, %d wrong (%s)" % [what, n[6], over[6], said[6]])
 	if us[0] > 0:
@@ -428,6 +588,7 @@ func _throw(x: float, d: float, tier: int) -> void:
 		return
 	if not has.has("busy"):   # (the others' marks are this check's own: the match run again hasn't got them)
 		_same(S, snap, word, n0 + 1, what)
+	_hand_over(what)
 
 
 ## 7: the throw's ticks again from the release, without it: the match ends in the same state (and had at least this many marks on the ground).
