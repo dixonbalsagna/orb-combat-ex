@@ -1,0 +1,109 @@
+diff --git a/qa/pending/alpha-balance/figures.mjs b/qa/pending/alpha-balance/figures.mjs
+new file mode 100644
+index 000000000..798b614c4
+--- /dev/null
++++ b/qa/pending/alpha-balance/figures.mjs
+@@ -0,0 +1,103 @@
++#!/usr/bin/env node
++// The alpha's balance figures on medium and big planets (README.md in this folder). Probe only, not for main.
++//   node figures.mjs --lines <records.json> ...   one "DUEL ..." line a match, for the job's log
++//   node figures.mjs <log files or folders> ...   the figures, and medium against big with the thresholds below
++import { readFileSync, readdirSync, statSync } from 'node:fs';
++import { join } from 'node:path';
++
++const SIZE_OF = { 4800: 'medium', 9600: 'big' };
++const PILE_POINTS = 5, SECONDS = 30, LINE = 300, SHARE_POINTS = 7;   // stated before any run
++
++const args = process.argv.slice(2);
++if (!args.length) { console.error('usage: node figures.mjs [--lines] <file or folder> ...'); process.exit(2); }
++
++if (args[0] === '--lines') {
++  for (const f of args.slice(1)) {
++    for (const r of JSON.parse(readFileSync(f, 'utf8'))) {
++      const g = r.ring || {};
++      console.log(`DUEL planet=${g.planet} size=${SIZE_OF[g.cols] || g.cols} gen=${g.gen} arm=${r.arm} seed=${r.seed} seconds=${Number(r.koAt).toFixed(1)} winner=${r.winner} wallCapped=${r.wallCapped ? 1 : 0}`);
++    }
++  }
++  process.exit(0);
++}
++
++const files = [];
++const walk = p => { if (statSync(p).isDirectory()) for (const n of readdirSync(p)) walk(join(p, n)); else files.push(p); };
++args.forEach(walk);
++
++const duels = new Map(), runs = new Map();   // keyed, so a log read twice counts once
++let unfinished = 0;
++for (const f of files) {
++  let players = 0, setting = '', world = null;
++  for (const raw of readFileSync(f, 'utf8').split(/\r?\n/)) {
++    let m;
++    if ((m = raw.match(/DUEL planet=(\d+) size=(\w+) gen=(\d+) arm=(\S+) seed=(\d+) seconds=([\d.]+) winner=(-?\d+) wallCapped=(\d)/))) {
++      duels.set(`${m[1]} ${m[2]} ${m[4]} ${m[5]}`, { planet: +m[1], size: m[2], gen: +m[3], arm: m[4], seconds: +m[6], winner: +m[7], capped: m[8] === '1' });
++    } else if ((m = raw.match(/run by run, (one pad, alone|two pads), Medium: x([\d.]+) to break.*guard from wave (\d+)/))) {
++      players = m[1] === 'two pads' ? 2 : 1;
++      setting = m[2] === '1.50' && m[3] === '2' ? 'harder' : (m[2] === '1.25' && m[3] === '3' ? 'today' : `x${m[2]}g${m[3]}`);
++    } else if ((m = raw.match(/world: generation (\d+), planet (\d+), size (\w+), ring (\d+) of (\d+) columns/))) {
++      world = { gen: +m[1], planet: +m[2], size: m[3], whole: m[4] === m[5] };
++    } else if ((m = raw.match(/\s(\d+) waves, seed (\d+): body lost ([\d.]+)(?: and ([\d.]+))? in 100; waves cleared (\d+)(.*)/))) {
++      if (!world || !players) continue;
++      const lost = [m[3], m[4]].filter(v => v !== undefined).map(Number);
++      const done = !m[6].includes('NOT TO ITS END');
++      if (!done) unfinished++;
++      runs.set(`${players} ${setting} ${m[1]} ${world.size} ${world.planet} ${m[2]}`, { players, setting, waves: +m[1], ...world, lost: lost.reduce((a, b) => a + b, 0) / lost.length });
++    }
++  }
++}
++
++const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
++const variance = a => { const m = mean(a); return a.length > 1 ? a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1) : 0; };
++const quant = (a, q) => { const s = [...a].sort((x, y) => x - y); const i = (s.length - 1) * q; const l = Math.floor(i); return s[l] + (s[Math.ceil(i)] - s[l]) * (i - l); };
++const badGen = [...duels.values(), ...runs.values()].filter(r => r.gen !== 3).length;
++console.log(`${duels.size} one-on-one matches, ${runs.size} Pile-On runs, from ${files.length} files. Not generation 3: ${badGen}. Pile-On runs that did not reach their end: ${unfinished}.`);
++
++const pileCells = new Map();
++for (const r of runs.values()) {
++  const k = `${r.players}|${r.setting}|${r.waves}`;
++  if (!pileCells.has(k)) pileCells.set(k, []);
++  pileCells.get(k).push(r);
++}
++for (const [k, list] of [...pileCells].sort()) {
++  const [players, setting, waves] = k.split('|');
++  console.log(`\nPILE-ON ${players === '2' ? 'for two' : 'alone'}, ${setting === 'harder' ? 'harder-for-two' : setting === 'today' ? "today's setting" : setting}, ${waves} waves: body each player loses, in 100`);
++  const by = {};
++  for (const size of ['medium', 'big']) {
++    const a = list.filter(r => r.size === size);
++    if (!a.length) { console.log(`  ${size}: no runs`); continue; }
++    const v = a.map(r => r.lost);
++    by[size] = v;
++    const planets = [...new Set(a.map(r => r.planet))].sort((x, y) => x - y).map(p => { const q = a.filter(r => r.planet === p).map(r => r.lost); return `p${p} ${mean(q).toFixed(1)} (${q.length})`; });
++    console.log(`  ${size}: ${mean(v).toFixed(1)} over ${v.length} runs (least ${Math.min(...v).toFixed(1)}, most ${Math.max(...v).toFixed(1)}); ${planets.join(', ')}`);
++  }
++  if (by.medium && by.big) {
++    const d = mean(by.big) - mean(by.medium), se = Math.sqrt(variance(by.big) / by.big.length + variance(by.medium) / by.medium.length);
++    console.log(`  big minus medium ${d.toFixed(1)} (standard error ${se.toFixed(1)}): ${Math.abs(d) > PILE_POINTS && Math.abs(d) > 2 * se ? 'DIFFERENT' : 'not different'} (bar: over ${PILE_POINTS} and over two standard errors)`);
++    if (players === '2' && setting === 'harder') console.log(`  Game Design's band for two, 25 to 40: medium ${mean(by.medium) >= 25 && mean(by.medium) <= 40 ? 'inside' : 'OUTSIDE'}, big ${mean(by.big) >= 25 && mean(by.big) <= 40 ? 'inside' : 'OUTSIDE'}`);
++  }
++}
++
++if (duels.size) {
++  console.log('\nONE ON ONE, the computer at medium on both sides');
++  const by = {};
++  for (const size of ['medium', 'big']) {
++    const a = [...duels.values()].filter(r => r.size === size);
++    if (!a.length) { console.log(`  ${size}: no matches`); continue; }
++    const secs = a.map(r => r.seconds), won = a.filter(r => r.winner >= 0);
++    const share = won.filter(r => r.winner === 0).length / Math.max(1, won.length);
++    by[size] = { med: quant(secs, 0.5), share, n: won.length };
++    console.log(`  ${size}: ${a.length} matches; length median ${quant(secs, 0.5).toFixed(0)} s, p10 ${quant(secs, 0.1).toFixed(0)}, p90 ${quant(secs, 0.9).toFixed(0)}, under five minutes ${(100 * secs.filter(s => s < LINE).length / secs.length).toFixed(0)} in 100; no winner ${a.length - won.length}, cut off by the clock of this PC ${a.filter(r => r.capped).length}`);
++    console.log(`    first slot wins ${(100 * share).toFixed(1)} in 100 of ${won.length}` + [...new Set(a.map(r => r.arm))].sort().map(arm => { const w = won.filter(r => r.arm === arm); return `; ${arm} ${(100 * w.filter(r => r.winner === 0).length / Math.max(1, w.length)).toFixed(1)} of ${w.length}`; }).join(''));
++    console.log('    by planet: ' + [...new Set(a.map(r => r.planet))].sort((x, y) => x - y).map(p => { const q = a.filter(r => r.planet === p); const w = q.filter(r => r.winner >= 0); return `p${p} ${quant(q.map(r => r.seconds), 0.5).toFixed(0)} s, first slot ${(100 * w.filter(r => r.winner === 0).length / Math.max(1, w.length)).toFixed(0)} (${q.length})`; }).join('; '));
++  }
++  if (by.medium && by.big) {
++    const dm = by.big.med - by.medium.med;
++    const crosses = (by.big.med >= LINE) !== (by.medium.med >= LINE);
++    console.log(`  length: big minus medium ${dm.toFixed(0)} s: ${Math.abs(dm) > SECONDS || crosses ? 'DIFFERENT' : 'not different'} (bar: over ${SECONDS} s, or only one of them reaching the five-minute line)`);
++    const ds = 100 * (by.big.share - by.medium.share);
++    const se = 100 * Math.sqrt(by.big.share * (1 - by.big.share) / by.big.n + by.medium.share * (1 - by.medium.share) / by.medium.n);
++    console.log(`  first slot: big minus medium ${ds.toFixed(1)} points (standard error ${se.toFixed(1)}): ${Math.abs(ds) > SHARE_POINTS && Math.abs(ds) > 2 * se ? 'DIFFERENT' : 'not different'} (bar: over ${SHARE_POINTS} points and over two standard errors)`);
++  }
++}
