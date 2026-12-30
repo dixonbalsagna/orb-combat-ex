@@ -40,6 +40,7 @@ uniform float star_period = 6.0;     // RenderLook.STAR_TURN: the field repeats 
 uniform vec2 star_floor = vec2(0.4, 0.8);   // RenderLook.STAR_FLOOR
 uniform vec2 star_dark = vec2(0.02, 0.08);  // RenderLook.STAR_DARK
 uniform float star_low = 0.25;       // the stars' strength seen from the ground: 0.25 at the sunset key, as it always was (pane_world.gd gives the place's)
+uniform vec2 star_px = vec2(0.0);   // stars high up (SkyDrive.high_on): a star is whole to the first and gone at the second, in pixels of a picture 1200 high; 0: as they were
 uniform vec4 sky_glow[2];            // a wrecked town in view: xyz the direction from the camera to it (world axes), w its glow, 0 to 1
 uniform vec4 glow_col : source_color = vec4(0.851, 0.376, 0.235, 1.0);   // Art's ember
 uniform float glow_mix = 0.35;       // RenderLook.SKY_GLOW_MIX
@@ -80,6 +81,13 @@ void sky() {
 	vec2 g = vec2(mod((p.x + star_turn + sky_turn) * 260.0, star_period * 260.0), p.y * 260.0);   // repeats every lap, so the wrap is seamless
 	float hs = hash21(floor(g));
 	float star = step(0.994, hs) * (1.0 - smoothstep(0.08, 0.2, length(fract(g) - 0.5)));
+	if (star_px.y > 0.0 && space > 0.0 && hs >= 0.994) {   // as wide wherever the lens looks: on the plane above they're half as tall in a view that is tipped far down
+		vec2 off = (fract(g) - 0.5) / 260.0;
+		float along = dot(p, off);
+		float pp = 1.0 + dot(p, p);
+		float wide = sqrt(max(pp * dot(off, off) - along * along, 0.0)) / pp / sky_tan * 600.0;
+		star = mix(star, 1.0 - smoothstep(star_px.x, star_px.y, wide), min(space * 20.0, 1.0));
+	}
 	float fade = smoothstep(star_floor.x, star_floor.y, h) * (1.0 - smoothstep(star_dark.x, star_dark.y, dot(c, vec3(0.2126, 0.7152, 0.0722))));
 	c += vec3(star * fade * star_low * (0.6 + 0.4 * fract(hs * 97.0)));
 	if (cloud_on > 0.5 && h > 0.0 && space < 0.98) {

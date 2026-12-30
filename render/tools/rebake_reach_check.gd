@@ -390,7 +390,7 @@ func _first_heap(here: Vector3) -> void:
 	S.storeHash = 0
 	_settle()
 	var slice: int = RenderTileField.steady_slice
-	RenderTileField.steady_slice = 400
+	RenderTileField.steady_slice = 150   # so slow that the tile's still being made as the heap's set comes due, up to TILE_REBAKE_WAIT (60) frames on: at 400 it was done in 40, read again as a stored tile, and --marksonce passed
 	RenderTileField.steady_room = false
 	var at: Vector3 = _near(here, 0.0, 9000.0)
 	var k: int = RenderTileField.key_at(at, 4)

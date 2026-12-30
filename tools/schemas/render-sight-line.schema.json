@@ -6,7 +6,7 @@
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
-  "required": ["schema", "swingLine", "endsOnWater", "air", "ramp"],
+  "required": ["schema", "swingLine", "endsOnWater", "air", "stars", "ramp"],
   "properties": {
     "schema": { "const": "render.sight-line/1" },
     "swingLine": { "type": "boolean" },
@@ -20,6 +20,16 @@
         "on": { "type": "boolean" },
         "from": { "type": "number", "minimum": 60, "maximum": 300 },
         "to": { "type": "number", "minimum": 61, "maximum": 320 }
+      }
+    },
+    "stars": {
+      "type": "object",
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "required": ["on", "share"],
+      "properties": {
+        "on": { "type": "boolean" },
+        "share": { "type": "number", "minimum": 0, "maximum": 1 }
       }
     },
     "ramp": {

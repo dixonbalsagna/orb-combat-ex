@@ -300,6 +300,7 @@ static func _push(S, rec: Array) -> int:
 		if full[O_WATER] > DRY * 0.5:
 			var changed: Array = []   # [record, the surface it held before] of each older hole this one's water changes
 			_spread(S, ent, n, changed)
+			SimField.waterChanged()
 			if S is SimState and WorldFill.planetWater(S):
 				_douse(S, n)
 				for c in changed:
