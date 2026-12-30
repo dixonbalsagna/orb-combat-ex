@@ -1,0 +1,161 @@
+diff --git a/data/biomes/craters.json b/data/biomes/craters.json
+index 883cc3bf7..7c13ad131 100644
+--- a/data/biomes/craters.json
++++ b/data/biomes/craters.json
+@@ -27,6 +27,7 @@
+     "flatten": true,
+     "flattenFade": 1.45,
+     "flattenHeld": false,
++    "rimEase": false,
+     "flattenSpare": 0.35,
+     "cutOnly": false,
+     "heapRecords": false,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 2a3b80397..8a896d197 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -136,6 +136,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
+ 			"heap_records":
+ 				heapRecords(_held(id, on, WorldCraters.globeHeapRecords()))   # a fallen house's rubble as a record at its planet point (the same file's globe.heapRecords): every match on the globe
++			"crater_rim_ease":
++				rimEase(_held(id, on, WorldCraters.G_RIM_EASE))
+ 			"trench":
+ 				trench(_held(id, on, WorldTrench.on()))   # a sliding body digs a trench (World's data/biomes/trench.json enabled; stayDown and the rest follow it): every match
+ 			"trench_sized":
+@@ -586,3 +588,10 @@ static func summary(c: Dictionary, pileOn: bool = false) -> String:
+ ## The kinds of NEEDS (in a Pile-On, NEEDS_PILE_ON) the runs never had.
+ static func missing(c: Dictionary, pileOn: bool = false) -> Array:
+ 	return (NEEDS_PILE_ON if pileOn else NEEDS).filter(func(k): return int(c.get(k, 0)) == 0)
++
++
++static func rimEase(on: bool) -> void:
++	var g = WorldCraters.parsed().get("globe")
++	if g is Dictionary:
++		g["rimEase"] = on
++	WorldCraters.G_RIM_EASE = on
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 93e829166..48783cdb8 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -198,6 +198,9 @@ static func dataHash() -> String:
+ 		if cr.has("globe"):   # the held floor's two numbers are added below, on: off they move no replay's header
+ 			cr = cr.duplicate(true)
+ 			(cr.globe as Dictionary).erase("flattenHeld")
++		if not bool((cr.get("globe", {}) as Dictionary).get("rimEase", false)):   # off: left out
++			cr = cr.duplicate(true)
++			(cr.globe as Dictionary).erase("rimEase")
+ 			(cr.globe as Dictionary).erase("flattenSpare")
+ 		FighterData._canon(h, cr)   # a slam's crater by material, on: a replay must know
+ 	if WorldCraters.globeHeapRecords():
+diff --git a/sim/world/craters.gd b/sim/world/craters.gd
+index 97ae22a16..147d0dccd 100644
+--- a/sim/world/craters.gd
++++ b/sim/world/craters.gd
+@@ -47,6 +47,7 @@ static var G_FURROW: bool = false
+ static var G_FLATTEN: bool = false      # a crater's bowl is cut on a level floor: the hills under it do not stay inside it (docs/world/crater-flatten.md)
+ static var G_FLATTEN_FADE: float = 1.45 # ... fully flat inside the lip, easing back to the ground by this many radii
+ static var G_FLATTEN_HELD: bool = false # ... and never steepens a wall past the repose slope (flattenHeld; store.gd _floorLimit)
++static var G_RIM_EASE: bool = false   # craters.json globe.rimEase (store.gd)
+ static var G_FLATTEN_SPARE: float = 0.35 # ... or by this slope more than the hill, where the hill is already steeper
+ static var T_ON: bool = false           # an impact's energy takes its tier from a table (T_E) instead of 25 percent a tier, with the energy model off (A-WORLD-06; docs/world/crater-tiers.md)
+ static var T_E: PackedFloat64Array = PackedFloat64Array([1.0, 1.25, 1.5, 1.75])   # ... the energy multipliers of tiers 1 to 4 (radius goes with the square root)
+@@ -350,6 +351,7 @@ static func _load() -> void:
+ 		G_FLATTEN = bool(j.globe.get("flatten", false))
+ 		G_FLATTEN_FADE = float(j.globe.get("flattenFade", 1.45))
+ 		G_FLATTEN_HELD = bool(j.globe.get("flattenHeld", false))
++		G_RIM_EASE = bool(j.globe.get("rimEase", false))
+ 		G_FLATTEN_SPARE = float(j.globe.get("flattenSpare", 0.35))
+ 		G_SETTLE_G = bool(j.globe.get("settleGrooves", false))
+ 		G_DEEP = j.globe.get("deep", {})
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index 40c94f4e4..d07542222 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -702,6 +702,8 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 	var lift: float = 0.0
+ 	var cutOnly: bool = flat and WorldCraters.globeCutOnly()   # craters only ever cut (craters.json globe.cutOnly; docs/world/crater-new-base.md): records are read oldest first, so inBowl is an older crater's bowl
+ 	var inBowl: bool = false
++	var deepIn: float = 0.0   # how far inside the rim of an older bowl this column is
++	var midIn: float = 0.0
+ 	var recs: bool = WorldCraters.globeHeapRecords()   # heaps as records (craters.json globe.heapRecords): the tallest stands for those that overlap, and a later bowl removes one
+ 	var heaps: Array = []    # [index, height here] of each heap at this point
+ 	var bowlsHere: Array = []   # [index, u] of each crater whose bowl or lip is here
+@@ -735,7 +737,13 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 				groove *= WorldTrench.grooveKept(u)
+ 			if u < 2.0:
+ 				var pu: float = WorldCrater.profile(u, st[o + 5], st[o + 6])
+-				sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
++				if cutOnly and inBowl and WorldCraters.G_RIM_EASE:   # craters.json globe.rimEase: a rim raised inside an older bowl falls away inwards, not in a step
++					sum += minf(pu, 0.0) + maxf(0.0, minf(pu - WorldCraters.globeRepose() * deepIn, pu * (1.0 - midIn)))
++				else:
++					sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
++				if cutOnly and u < 1.0:
++					deepIn = maxf(deepIn, (1.0 - u) * st[o + 4])
++					midIn = maxf(midIn, minf(1.0, 2.0 * (1.0 - u)))   # 1 at half the older bowl's radius: the run-out ends there
+ 				inBowl = inBowl or (cutOnly and u < 1.0)
+ 				if kd == KIND_CRATER:
+ 					bowls += pu
+diff --git a/sim/world/tools/crater_flatten_check.gd b/sim/world/tools/crater_flatten_check.gd
+index b08971074..f3fee80a9 100644
+--- a/sim/world/tools/crater_flatten_check.gd
++++ b/sim/world/tools/crater_flatten_check.gd
+@@ -134,6 +134,9 @@ func _two(x: float, flat: bool, trench: bool) -> Dictionary:
+ 
+ ## --wall-why [--planets=7,4,5,9] [--size=medium] [--places=8]: a print, no row. The row's two bowls with the wall rule on (flattenHeld), at each hilly place: what the steepest 8-unit piece is made of (the bare
+ ## ground, the bowls and rims, the level floor's cut), how far it is from each centre, and whether the floor there is held by the rule or runs free; and at how many places it is past the row's limit.
++var _overs: Array = [0, 0]
++
++
+ func _wallWhy() -> void:
+ 	var planets: Array = [7, 4, 5, 9]
+ 	var size: String = "medium"
+@@ -158,6 +161,8 @@ func _wallWhy() -> void:
+ 				over += 1 if w.held > w.bound else 0
+ 				most = maxf(most, w.held - w.bound)
+ 				print("  %s x %.0f, craters only cut %s: %.1f in 8 units, at most %.1f (not held %.1f, no floor %.1f); %s" % ["OVER" if w.held > w.bound else "ok  ", x, str(cut), w.held, w.bound, w.loose, w.off, w.why])
++				if w.held > w.bound:
++					_overs[int(cut)] += 1
+ 			print("WALL planet %d %s, craters only cut %s: %d of %d places past the limit, by %.1f at most" % [p, size, str(cut), over, found.size(), most])
+ 
+ 
+@@ -503,6 +508,7 @@ func _init() -> void:
+ 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
+ 	if OS.get_cmdline_user_args().has("--wall-why"):
+ 		_wallWhy()
++		print("WALLROW: %d past the limit with craters only cutting, %d without%s" % [_overs[1], _overs[0], "" if _overs[1] <= _overs[0] else " FAIL"])
+ 		end_check(0)
+ 		return
+ 	WorldCraters.setCutOnly(false)
+diff --git a/tools/schemas/biomes-craters.schema.json b/tools/schemas/biomes-craters.schema.json
+index 030cbe6fa..6ba245e02 100644
+--- a/tools/schemas/biomes-craters.schema.json
++++ b/tools/schemas/biomes-craters.schema.json
+@@ -72,6 +72,7 @@
+         "furrow": { "type": "boolean" },
+         "flatten": { "type": "boolean" },
+         "flattenFade": { "type": "number", "exclusiveMinimum": 1, "maximum": 2 },
++        "rimEase": { "type": "boolean" },
+         "flattenHeld": { "type": "boolean", "description": "The level floor never steepens a wall past the repose slope, or by more than flattenSpare where the hill is already steeper (docs/world/crater-new-base.md). Off." },
+         "flattenSpare": { "type": "number", "minimum": 0, "maximum": 1.25 },
+         "deep": { "type": "object", "description": "Holes stop at floorBh under untouched ground and grow wider (ground-that-breaks.md 3.4). Optional, off.", "required": ["on", "floorBh", "widestBh", "ordinaryBh", "reachRadii", "rimMax"], "additionalProperties": false, "properties": { "on": { "type": "boolean" }, "floorBh": { "type": "number", "minimum": 2, "maximum": 27 }, "widestBh": { "type": "number", "minimum": 8, "maximum": 111 }, "ordinaryBh": { "type": "number", "minimum": 8, "maximum": 111 }, "reachRadii": { "type": "number", "minimum": 0, "maximum": 10 }, "rimMax": { "type": "number", "minimum": 0, "maximum": 0.4 } } },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index a20c9f342..0d1881df1 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -712,6 +712,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "crater_rim_ease",
++      "what": "A crater beside another no longer ends in a step at its rim",
++      "owner": "World (docs/world/pending/rim-ease/)",
++      "file": "data/biomes/craters.json",
++      "path": ["globe", "rimEase"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "crater_cut_only",
+       "what": "A crater on a slope no longer fills in its low side into a raised drum, and a blow inside an older crater digs down from it: craters only ever cut into the ground.",
