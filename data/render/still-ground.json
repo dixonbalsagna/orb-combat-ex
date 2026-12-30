@@ -11,5 +11,6 @@
   "heapsQuick": false,
   "copiesKeep": false,
   "groovesKeep": false,
-  "bodiesStand": false
+  "bodiesStand": false,
+  "wetCopies": false
 }

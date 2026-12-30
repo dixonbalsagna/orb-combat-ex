@@ -20,6 +20,8 @@ extends "res://render/tools/house_foot_check.gd"
 
 const HouseSeen = preload("res://render/tools/house_seen.gd")
 const LATE: int = 90
+## Where the scenes may play, [planet, landing]: the first with houses enough in front of the line (--planet's own landings come before these). Towns move with the planets' data, so one fixed start may have none.
+const STARTS: Array = [[7, 3], [7, 0], [7, 1], [7, 2], [4, 3], [4, 0], [5, 3], [5, 0], [9, 3], [9, 0]]
 const LIST: int = 20
 const SPLIT_AT: float = 1600.0   # two players this far apart along the line have a picture each (from 1,200 on)
 const OFF_LINE: float = 1000.0   # a house this far off the line at the start is on it only because it turned
@@ -28,6 +30,8 @@ const JUMP: float = 60.0   # a player drawn this much further from where they we
 const ARMS: float = 0.45 * FighterView.HEIGHT   # a wall between the lens and this far from a player's middle to either side is in their way: the arms they fight with. So is one it passes within OWN_NEAR of, the rule's own margin
 
 var s_tick: int = -1
+var s_about: int = -1        # the house a scene is about, till it's struck
+var s_scene := {}            # scene -> looks with that house in this check's list, gone from the picture with its hill, too near the lens to be drawn, and missing for no reason the picture has
 var s_from: int = 0          # when this scene began: what stood open in the last one is closing
 var s_looks: int = 0
 var s_way: int = 0
@@ -66,6 +70,15 @@ func _count(what: String) -> void:
 	for pw in _panes():
 		var q: int = main.panes.find(pw)
 		var frames: Dictionary = HouseSeen.near(S, pw)
+		if s_about >= 0:
+			if OS.get_cmdline_user_args().has("--lose-house"):
+				frames.erase(s_about)   # (the control)
+			var why: int = 0 if frames.has(s_about) else 3
+			if why == 3 and float((pw.planet.fore_down.get(s_about, Vector2.ZERO) as Vector2).x) < 0.0:
+				why = clampi(int(pw.planet._fore_was.get(s_about, 1)), 1, 2)
+			var n4: Array = s_scene.get(what, [0, 0, 0, 0])
+			n4[why] += 1
+			s_scene[what] = n4
 		for bi in pw.planet._fore_was:
 			s_bases += 1
 			s_stale += int(pw.planet._base_y(S, S.buildings[bi], bi) != WorldStructures.baseY(S, S.buildings[bi]))
@@ -223,6 +236,7 @@ func _behind(what: String, b, from: float) -> void:
 	var steps: int = int(2.0 * gap / 7.0)
 	var back: int = int(gap / 7.0)
 	s_from = main.host.ticks
+	s_about = b.idx
 	for k in range(60 + steps + back):
 		_hold(x, by, 0.0 if k < 60 else 420.0 * from * (1.0 if k < 60 + steps else -1.0))
 		if k >= 60:
@@ -230,6 +244,7 @@ func _behind(what: String, b, from: float) -> void:
 		_frame(SimIntent.new())
 		if k >= 45:
 			_count(what)
+	s_about = -1
 	WorldStructures.damageBuilding(S, b, 1.0e9, S.fighters[1], "implode", float(b.x) - 500.0)
 	if b.alive:
 		s_stood += 1
@@ -283,6 +298,36 @@ func _foot_dug(what: String, b) -> void:
 			_count(what)
 
 
+## A match at the start the scenes play at (house_foot_check's, whose landing is always 3).
+var at_start: Array = [7, 3]
+func _begin(seed: int) -> void:
+	main.start_match(seed, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": int(at_start[0]), "touch": int(at_start[1]), "planetGen": 3, "planetSize": "medium"})
+	while main.host.loading():
+		main.frame(1.0 / 60.0)
+	c_was.clear()
+	c_turn.clear()
+	c_hp.clear()
+	c_gone_last.clear()
+	c_last = -1
+
+
+## The houses in front of the line, the tallest first.
+func _in_front(S: SimState) -> Array:
+	var on: Array = []
+	for b in S.buildings:
+		if b.alive and float(b.g.z) - 0.5 * PlanetView._depth(b).y > 40.0 and float(b.g.z) < 700.0:
+			on.append(b)
+	on.sort_custom(func(p, q) -> bool: return p.h > q.h)
+	return on
+
+
+## Enough of them for the scenes: as many as are asked for, and for a split one far enough along the line from the tallest or the lowest.
+func _enough(on: Array) -> bool:
+	if on.is_empty() or on.size() < int(opt.places):
+		return false
+	return has.has("one") or on.any(func(b) -> bool: return maxf(absf(SimWrap.sdx(float(on[0].x), float(b.x))), absf(SimWrap.sdx(float(on[-1].x), float(b.x)))) > SPLIT_AT)
+
+
 func _run() -> void:
 	await process_frame
 	main.started = true
@@ -297,15 +342,25 @@ func _run() -> void:
 	PlanetView.base_stuck = has.has("bases-stuck")
 	RenderCollapse.on = true
 	PlanetView.record_writes = true
-	_begin(int(opt.seed))
-	var S: SimState = main.host.S
-	S.wallsOn = true
+	var starts: Array = STARTS.filter(func(p) -> bool: return p[0] == int(opt.planet)) + STARTS.filter(func(p) -> bool: return p[0] != int(opt.planet))
+	var S: SimState = null
 	var on: Array = []
-	for b in S.buildings:
-		if b.alive and float(b.g.z) - 0.5 * PlanetView._depth(b).y > 40.0 and float(b.g.z) < 700.0:
-			on.append(b)
-	on.sort_custom(func(p, q) -> bool: return p.h > q.h)
-	print("%d houses in front of the line, of %d" % [on.size(), S.buildings.size()])
+	for p in starts:
+		at_start = p
+		_begin(int(opt.seed))
+		S = main.host.S
+		on = _in_front(S)
+		var all: Array = S.buildings.filter(func(b) -> bool: return b.alive)
+		print("     planet %d, landing %d: %d houses in front of the line, of %d (%d of them within 700 behind it, %d further in front)" % [p[0], p[1], on.size(), S.buildings.size(), all.filter(func(b) -> bool: return float(b.g.z) <= 0.0 and float(b.g.z) > -700.0).size(), all.filter(func(b) -> bool: return float(b.g.z) >= 700.0).size()])
+		if _enough(on):
+			break
+	if not _enough(on):
+		_say(false, "0. no start of the %d has %s houses in front of the line: nothing was looked at" % [starts.size(), opt.places])
+		print("house seen check FAILED")
+		quit(1)
+		return
+	print("the scenes play on planet %d, landing %d, with %d houses in front of the line" % [at_start[0], at_start[1], on.size()])
+	S.wallsOn = true
 	var n: int = mini(int(opt.places), on.size())
 	for k in range(n):   # the tallest, the lowest and some between
 		var b = on[int(round(float(k) * float(on.size() - 1) / maxf(float(n - 1), 1.0)))]
@@ -387,6 +442,13 @@ func _run() -> void:
 	for w in s_open_at:
 		print("     open %d times: %s, first at %s" % [s_open_at[w][0], w, s_open_at[w][1]])
 	var ok: bool = _say(n > 0 and s_way > 200 and (s_way2 > 100 or has.has("one")) and s_tiers > 20 and s_stood == 0 and s_hid == 0, "%d looks at a player, %d with a wall in the way (%d in the split's second half, %d a falling tier's): cut away %d, see-through %d, hidden in some part %d (and %d while a house opened for one this check had just put behind it)" % [s_looks, s_way, s_way2, s_tiers, s_how[1], s_how[2], s_hid, s_put])
+	var all4: Array = [0, 0, 0, 0]
+	for w in s_scene:
+		for e in range(4):
+			all4[e] += int(s_scene[w][e])
+		if int(s_scene[w][0]) < int(s_scene[w][1]) + int(s_scene[w][2]) + int(s_scene[w][3]):
+			print("     told, not judged: %s: the house is in the picture on only %d looks, gone with its hill on %d, too near the lens on %d, missing on %d" % ([w] + s_scene[w]))
+	ok = _say(int(all4[0]) > 200 and int(all4[3]) == 0, "%d looks with a scene's own house standing: %d in the list, %d gone from the picture with its hill, %d too near the lens, %d missing without a reason" % [all4[0] + all4[1] + all4[2] + all4[3], all4[0], all4[1], all4[2], all4[3]]) and ok
 	ok = _say(s_free > 200 and s_behind + s_beside == 0, "%d looks at a house in nobody's way: %d behind both players open, %d others open" % [s_free, s_behind, s_beside]) and ok
 	ok = _say(s_turns == 2 and s_far >= 2, "the line turned %d times of 2, and %d houses it brought to the fight were tried" % [s_turns, s_far]) and ok
 	ok = _say(s_bases > 1000 and s_dug > 0 and s_stale == 0, "%d looks at a house's kept ground, %d craters moved one, %d not World's own" % [s_bases, s_dug, s_stale]) and ok

@@ -168,6 +168,8 @@ float tile_floor(vec3 d, float h, float dug, float groove) {
 	return all > 0.0 ? clamp(most * (lev / all - h), -held, held) : 0.0;
 }
 
+uniform float wet_step = 4.0;   // the water depth's step (RenderTileField.wet_step)
+
 // A tile vertex: its direction on the planet, whether it's the skirt, the ground's height, a lake's or a river's depth at its node, and where
 // it reads from. m: the instance's matrix (the face's axes, its place on the face); c: its custom data (layer and data level, morph, width).
 // fl_l: what of the height is new craters' level floors (tile_floor), fl_d: how deep the tile's own marks are there (read only while there is such a floor).
@@ -203,8 +205,8 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 	h = f.x + f.y <= 1.0 ? h00 + f.x * (h10 - h00) + f.y * (h01 - h00) : h11 + (1.0 - f.x) * (h01 - h11) + (1.0 - f.y) * (h10 - h11);
 	ic = ivec2(floor(dg + 0.5));
 	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
-	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
-	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+	wet = wq.x + 256.0 * wq.y;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
+	wet = (wet < 32768.0 ? wet : 32768.0 - wet) * wet_step;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
 	fl_l = 0.0;
 	fl_d = 0.0;
 	if (fl_n > 0 && dl > 0.5) {   // (level 0's tiles take no marks)
@@ -303,8 +305,8 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
 	ic = ivec2(g + vec2(1.5));                                    // on the layer: the ring outside the tile is its first row
 	h = tile_h(ic, layer);
 	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
-	wet = (wq.x + 256.0 * wq.y) * 4.0;
-	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+	wet = wq.x + 256.0 * wq.y;
+	wet = (wet < 32768.0 ? wet : 32768.0 - wet) * wet_step;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
 	fl_l = 0.0;
 	fl_d = 0.0;
 	if (fl_n > 0 && across > tile_l0 + 0.5) {                     // (level 0's tiles take no marks)

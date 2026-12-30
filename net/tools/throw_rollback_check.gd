@@ -115,7 +115,11 @@ func _init() -> void:
 			var d: Dictionary = c.duplicate()
 			d["what"] = "%d %s, %s" % [g[0], g[1], c.what]
 			rows += 1
+			var before: int = _skipped.size()
 			differed += 1 if _case(d, negative) else 0
+			rows -= _skipped.size() - before
+	if _skipped.size() > 1:
+		ok(false, "more than one case was not judged")
 	DirStick.throwForce = -1
 	if negative:
 		var good: bool = rows > 0 and differed == rows and fails == 0
@@ -123,16 +127,58 @@ func _init() -> void:
 		quit(0 if good else 1)
 		return
 	print("THROW ROLLBACK: %d check(s) failed" % fails)
+	print("cases: %d judged, %d not judged %s" % [rows, _skipped.size(), ", ".join(PackedStringArray(_skipped))])
 	quit(0 if fails == 0 else 1)
 
 
 ## One case. True when the hash row failed (and with --stack the ground differs), which is what the control must see.
+const STEP_AT_THROW: float = 30.0
+
+
+var _skipped: Array = []   # cases with no level line in their six: not judged, at most one
+
+
 func _case(c: Dictionary, negative: bool) -> bool:
 	var spec: Dictionary = c.duplicate()
 	spec["M"] = -1
 	var one: Dictionary = _alone(spec)   # one PC that knows at once: it finds where to stand and the tick the charge is full
+	# The row proves its stage: the line must still be level when the throw comes. At most STEP_AT_THROW units' step at the throw
+	# tick in the straight run (the EP's figure from one run: the green cases read 0 to 25, the red one 51), else the
+	# next line, begun two body heights further out, six at most.
+	var line: int = 0
+	var worst: float = 0.0
+	while spec.get("entry", false) and not one.is_empty():
+		var at: float = float(spec.get("step", INF))
+		worst = maxf(worst, at)
+		print("      %s: line %d, worst step at the throw %.0f units (at most %.0f)" % [c.what, line + 1, at, STEP_AT_THROW])
+		if at <= STEP_AT_THROW:
+			break
+		line += 1
+		var spot: Array = []
+		if line < 6:
+			for k in ["said", "step", "add"]:
+				spec.erase(k)
+			spec["shift"] = line
+			spec["level"] = []
+			spec["cleared"] = []
+			spot = _entrySpot(spec)
+		if spot.is_empty():
+			print("NOT JUDGED: %s: the natural ground steps here, worst %.0f units" % [c.what, worst])
+			_skipped.append(c.what)
+			return false
+		spec.x = spot[0]
+		spec.way = spot[1]
+		spec.y = spot[2]
+		spec.level = spot[3]
+		one = _alone(spec)
 	if stack and not one.is_empty() and one.launched >= 0 and one.end >= 0:
-		spec.M = one.launched + maxi(8, (one.end - one.launched) / 4)   # early in the slide, while the ground is being dug
+		var t0: int = one.launched + maxi(8, (one.end - one.launched) / 4)   # early in the slide, while the ground is being dug
+		while spec.M < 0 and t0 + LATE <= one.end:   # the ticks taken back are M to M + LATE - 1
+			if int(one.trench.get(t0 + LATE - 1, 0)) > int(one.trench.get(t0 - 1, 0)):
+				spec.M = t0
+			t0 += 1
+		if spec.M < 0 and not c.get("house", false):
+			ok(false, "%s: no %d ticks running in which the straight run wrote a trench piece, from a quarter into the slide" % [c.what, LATE])
 		if c.get("house", false) and one.hit >= 0:
 			spec.M = one.hit - 2   # ... or the ticks the house is first hit in
 		one = _alone(spec)
@@ -275,10 +321,28 @@ func _entrySpot(spec: Dictionary) -> Array:
 	var clear: Array = WorldStructures.along(S, SimWrap.wrap(minf(D.x - way * 300.0, D.x + way * REACH)), SimWrap.wrap(maxf(D.x - way * 300.0, D.x + way * REACH)), 10.0)
 	for bi in clear:
 		S.buildings[bi].alive = false
-	var x0: float = SimWrap.wrap(D.x + way * HOLE)
+	var x0: float = SimWrap.wrap(D.x + way * (HOLE + float(spec.get("shift", 0)) * 2.0 * BH))
 	var lv: Array = []
 	if _openRun(S, x0, way, false, 8) < REACH - HOLE:
 		lv = [x0, 0, LONG, WorldTerrain.groundY(S, x0)]
+	# measured, not assumed: no step between neighbouring columns over a tenth of a body height
+	if lv.is_empty() and _worstStep(S, x0, way) > 0.1 * BH:
+		lv = [x0, 0, LONG, WorldTerrain.groundY(S, x0)]
+	if not lv.is_empty():
+		var was: PackedFloat32Array = S.deform.duplicate()
+		_level(S, lv[0], way, lv[3], lv[1], lv[2])
+		var add: Dictionary = {}
+		for i in range(was.size()):
+			if S.deform[i] != was[i]:
+				add[i] = S.deform[i] - was[i]
+		spec["add"] = add
+	spec["x0"] = x0
+	var rough: float = _worstStep(S, x0, way)
+	if rough > 0.1 * BH:
+		print("      saw nothing: after levelling, the line still steps %.0f units (%.2f bh); the entrance's hole gives no other place" % [rough, rough / BH])
+		SimCore.dispose(S)
+		return []
+	print("      worst step accepted on the line: %.1f units (%.2f bh)" % [rough, rough / BH])
 	spec["cleared"] = clear
 	var out: Array = [D.x, way, floorY, lv]
 	SimCore.dispose(S)
@@ -381,6 +445,13 @@ func _pick(list: Array, skip: int, apart: float) -> Array:
 
 
 ## The columns k0 to k1 going `way` from x, made level at height h (the deform layer, as a crater would dig it).
+func _worstStep(S: SimState, x: float, way: int) -> float:
+	var worst: float = 0.0
+	for k in range(1, LONG + 1):
+		worst = maxf(worst, absf(WorldTerrain.groundY(S, SimWrap.wrap(x + float(way * k) * SimConst.COL)) - WorldTerrain.groundY(S, SimWrap.wrap(x + float(way * (k - 1)) * SimConst.COL))))
+	return worst
+
+
 func _level(S: SimState, x: float, way: int, h: float, k0: int, k1: int) -> void:
 	var c: int = int(floor(SimWrap.wrap(x) / SimConst.COL))
 	for k in range(k0, k1 + 1):
@@ -475,7 +546,7 @@ func _alone(spec: Dictionary) -> Dictionary:
 		if spec.R < MOST and launched < 0 and t > spec.R + 200:
 			break
 	var out: Dictionary = {"dig": rec.dig, "end": end, "state": String(S.fighters[1 - seat].state), "far": absf(SimWrap.sdx(from, S.fighters[1 - seat].x)),
-		"launched": launched, "stores": rec.store, "fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec), "hit": hit, "struck": struck, "houses": _houses(S, struck), "where": rec.where}
+		"launched": launched, "stores": rec.store, "trench": rec.get("trench", {}), "fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec), "hit": hit, "struck": struck, "houses": _houses(S, struck), "where": rec.where}
 	SimCore.dispose(S)
 	return out
 
@@ -493,7 +564,11 @@ func _world(spec: Dictionary) -> SimState:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, _setupOf(spec))
 	var lv: Array = spec.get("level", [])
-	if not lv.is_empty():
+	# the entrance levelled after it had run: here, before it runs, the same difference is laid on
+	var lay: Dictionary = spec.get("add", {})
+	for i in lay:
+		S.deform[i] += lay[i]
+	if lay.is_empty() and not lv.is_empty():
 		_level(S, lv[0], int(spec.way), lv[3], lv[1], lv[2])
 	for bi in spec.get("cleared", []):
 		S.buildings[bi].alive = false
@@ -516,6 +591,11 @@ func _world(spec: Dictionary) -> SimState:
 ## Both held where they stand until the blow lands (Encounter's way, ground_throw_check.gd): a function of the state and the tick alone, so a
 ## tick run again does it again.
 func _pin(S: SimState, t: int, spec: Dictionary) -> void:
+	if t == int(spec.get("R", -1)) and spec.has("x0") and not spec.has("said"):
+		spec["said"] = true
+		var now: float = _worstStep(S, float(spec.x0), int(spec.way))
+		spec["step"] = now
+		print("      at the throw, tick %d, the line's worst step: %.0f units (%.2f bh)" % [t, now, now / BH])
 	var A = S.fighters[int(spec.seat)]
 	var D = S.fighters[1 - int(spec.seat)]
 	if t < int(spec.from) or t > int(spec.last) or D.state == "launched":
@@ -583,6 +663,10 @@ func _note(S: SimState, t: int, spec: Dictionary, rec: Dictionary) -> void:
 	rec.dig[t] = NetDesync.digest(S)
 	if stack:
 		rec.store[t] = int(S.storeN)
+		var got: int = int(rec.get_or_add("trench", {}).get(t - 1, 0))   # trench records so far
+		for k in range(int(rec.store.get(t - 1, 0)), int(S.storeN)):
+			got += 1 if int(S.store[k * WorldStore.STRIDE]) == WorldStore.KIND_TRENCH else 0
+		rec.trench[t] = got
 		rec.path.erase(t)
 		var D = S.fighters[1 - int(spec.seat)]
 		if rec.has("where"):

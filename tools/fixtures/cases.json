@@ -319721,6 +319721,70 @@
       }
     },
     {
+      "id": "render-sight-line-stars-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/stars"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-sight-line-stars-share-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/stars/share"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/stars"
+      }
+    },
+    {
+      "id": "render-sight-line-stars-on-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/stars/on": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/stars/on"
+      }
+    },
+    {
+      "id": "render-sight-line-stars-share-high",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/stars/share": 1.5
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/stars/share"
+      }
+    },
+    {
       "id": "render-sight-line-air-required",
       "schema": "render-sight-line.schema.json",
       "mutate": [
@@ -320527,6 +320591,54 @@
         {
           "del": [
             "/downAgain"
+          ],
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-plough-ground-ahead-not-bool",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/groundAhead": 1
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/groundAhead"
+      }
+    },
+    {
+      "id": "render-plough-ground-ahead-a-word",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/groundAhead": "on"
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/groundAhead"
+      }
+    },
+    {
+      "id": "render-plough-ground-ahead-required",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/groundAhead"
           ],
           "file": "data/render/plough.json"
         }
@@ -322750,6 +322862,54 @@
       "expect": {
         "rule": "type",
         "pointer": "/copiesKeep"
+      }
+    },
+    {
+      "id": "render-still-ground-wet-copies-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/wetCopies"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-wet-copies-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/wetCopies": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/wetCopies"
+      }
+    },
+    {
+      "id": "render-still-ground-wet-copies-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/wetCopies": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/wetCopies"
       }
     },
     {
