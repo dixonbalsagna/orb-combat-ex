@@ -1,0 +1,523 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index fe602d92984a7ae3ee58f515f08515f9d94fc6ea..f560ce7bfb16beb461e7198491bab2922b8a6a96 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -2075,6 +2075,17 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *FAIL 2\.' "$out"
++      - name: "High up the stars come out at any hour, 2 to 3 pixels wide, and low down nothing changes (stars_high_check)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/stars_high_check.gd'
++      - name: "... negative control (the switch does nothing: rows 1, 5 and 8 must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/stars-high.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/stars_high_check.gd -- --asbefore > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          for n in 1 5 8; do grep -qE "^ *FAIL $n\\." "$out" || { echo "row $n did not fail"; exit 1; }; done
+       - name: "Lane colours, colour-blind presets and safe-area insets (lane_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lane_check.gd'
+diff --git a/data/render/sight-line.json b/data/render/sight-line.json
+index 1124298414cde111b300bda46d361fea3cfff45d..791e273a85a020285d6e82dd881b7e8335ef186d 100644
+--- a/data/render/sight-line.json
++++ b/data/render/sight-line.json
+@@ -9,6 +9,11 @@
+     "from": 60,
+     "to": 120
+   },
++  "stars": {
++    "_about": "Off. On: where the sky has turned to space the stars come out at any hour, to `share` of the night's strength, never under the hour's own, and each is 2 to 3 pixels wide on a picture 1200 high (render/core/sky_drive.gd stars_up; docs/art/dynamic-sky.md, Stars high up). By the lens's height alone; under 64 body heights nothing changes. Goes on with air: without it the planet's edge covers the stars' lower limit. Page words: starshigh, nostarshigh.",
++    "on": false,
++    "share": 0.5
++  },
+   "ramp": {
+     "_about": "Off. On: near ground is held down by where it lies, not by where the camera stands this frame (render/core/near_ramp.gd; docs/rendering/near-ramp.md), so it keeps its shape while the camera moves. Only with Camera's lensFloor (data/camera/swing.json) on. slope: how steeply the ramp climbs from the fight's line toward the camera, a share of the way; the lens has to look down on the line more steeply than this wherever land stands to it. top: how high over the line's lowest ground land may stand at most, units (67.5 is 0.9 of a body; 0: no such limit), out to reach; reach: how far in front of the line it runs like that, units; beyond: how much more steeply it climbs past that. side: how far to either side the line's lowest ground counts, a share of the way in front. liftOut, liftMost: ground a hit raised on the line lets the ground in front stand up as well, out to liftOut times that height, liftMost units at most. opens: how much of a dig on the line opens the ground in front of it, 0 to 1. 0: nothing, a hit moves only the ground it dug or lifted itself (docs/design/ground-that-breaks.md 3.4); 1: all of it, down to the floor; from 0 up dig and digBack count. dig: from the bottom of a dug place the opened ground climbs at this slope, so the view reaches its floor; it may be steeper than slope, and the steeper it is the less untouched land goes down; digBack: how fast it closes again further out. letGo: after a turn of the planet, land the line left held stays held but where it's nearer the new line than this slope. Page words: nearramp, nonearramp.",
+     "on": false,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 4f674eea0fcab7e39507b12f2ad0d63e126c2c1e..eadd9129d39ea8150df8331849d8bf3f9cecabc5 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["wet_copies", "beam_runs_out", "slide_house", "near_ramp", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["stars_high", "wet_copies", "beam_runs_out", "slide_house", "near_ramp", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 9b702fe9740e65d78e6259464ab7e0620a5e7f41..ada9d23c4935d9d050293c97dcefc51593265700 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -347,6 +347,9 @@ func _ready() -> void:
+ 	var air: Dictionary = RenderTileGround.sight_data().get("air", {})
+ 	RenderTileGround.air_above = (air.get("on", false) == true or args.has("airabove")) and not args.has("noairabove")   # the band of air from high up (data/render/sight-line.json air)
+ 	RenderTileGround.air_span = Vector2(float(air.get("from", 60.0)), float(air.get("to", 120.0))) * 75.0
++	var stars: Dictionary = RenderTileGround.sight_data().get("stars", {})
++	SkyDrive.high_on = (stars.get("on", false) == true or args.has("starshigh")) and not args.has("nostarshigh")   # stars high up at any hour (data/render/sight-line.json stars)
++	SkyDrive.high_share = float(stars.get("share", 0.5))
+ 	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
+ 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
+ 	if host != null:
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index c2c467bd069c009fd6293fb0941eb825f02415b4..58909a82f26872cdefdf8683d81a40ebe01fc05d 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -137,6 +137,10 @@ var _sky_mat: ShaderMaterial
+ var _sky_st: Dictionary = {}               # this pane's place in the dynamic sky (SkyDrive.pane)
+ var sky_lead: PaneWorld = null             # in a split, the first pane (main.gd): this pane's sky leaves the lead's as the panes open and comes back to it as they join
+ var sky_own: float = 1.0                   # how much of this pane's sky is its own: SplitFrame.sep's smootherstep (main.gd); 0 is the lead's sky to the bit
++var _stars_hour: float = SkyDrive.STAR_LOW   # stars high up: the hour's own strength, what ruin leaves of them, and how far the sky here has turned to space
++var _stars_thin: float = 1.0
++var _stars_space: float = 0.0
++var _stars_up: bool = false               # ... and whether the sky has them so
+ var _sky_mixed: bool = false               # the sky was a blend with the lead's last frame (so the next frame sets its own colours again)
+ var _wl_body: Array = []                   # the world's light on the fighters' bodies, [mul, add] (SkyDrive.world_at)
+ var _wl_seen: Array = []                   # the world's light this pane last handed on (SkyDrive.world, shared by every pane)
+@@ -441,6 +445,15 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
+ 	RenderFrameParts.lap("effects, beams, particles", lap)
+ 
+ 
++## Stars high up (SkyDrive.stars_up): asked again when the hour or the height has moved. Off, nothing here touches the sky.
++func _stars(space: float) -> void:
++	_stars_space = space
++	if SkyDrive.high_on or _stars_up:
++		_stars_up = SkyDrive.high_on
++		_sky_mat.set_shader_parameter("star_low", SkyDrive.stars_up(_stars_hour, _stars_thin, space))
++		_sky_mat.set_shader_parameter("star_px", SkyDrive.HIGH_PX if _stars_up else Vector2.ZERO)
++
++
+ ## The dynamic sky for this pane's camera (render/core/sky_drive.gd; docs/rendering/dynamic-sky.md): the four bands'
+ ## colours for its place round the planet, the drift and the mood, rate limited, to the sky and to every material that
+ ## fogs toward it; the stars' strength; and the glow of up to two wrecked towns on its screen.
+@@ -454,6 +467,7 @@ func _sky_drive(host: SimHost, a: float, cam_x: float) -> void:
+ 	var cols: Array = out.cols
+ 	var star_low: float = out.star_low
+ 	var sp: float = float(_sky_st.p)
++	_stars_thin = float(_sky_st.get("star_thin", 1.0))
+ 	var mixing: bool = not lead_st.is_empty() and sky_own < 1.0 and lead_st.has("cols")
+ 	if mixing:   # the lead's colours, blended toward this pane's own as the panes open; at sky_own 0 the lead's to the bit
+ 		cols = []
+@@ -467,6 +481,8 @@ func _sky_drive(host: SimHost, a: float, cam_x: float) -> void:
+ 			mats.set_sky(SkyDrive.UNIFORMS[bi], cols[bi])
+ 		_sky_mat.set_shader_parameter("star_low", star_low)
+ 		_sky_mat.set_shader_parameter("star_turn", RenderLook.STAR_TURN * sp)
++		_stars_hour = star_low
++		_stars(_stars_space)
+ 	_sky_mixed = mixing
+ 	if host.sky.world != _wl_seen:   # the world's light, one for every pane (SkyDrive._light)
+ 		_wl_seen = host.sky.world
+@@ -2018,6 +2034,7 @@ func _view_cues(c: Vector3, vp: Vector2) -> void:
+ 	for k in [["space", high], ["horizon", hz]]:
+ 		_sky_mat.set_shader_parameter(k[0], k[1])
+ 		mats.set_sky(k[0], k[1])
++	_stars(high)
+ 	var boost: float = clampf(RenderLook.CROWD_MIN_PX / (CrowdMesh.HEIGHT * RenderLook.CROWD_SCALE * c.z), 1.0, RenderLook.CROWD_BOOST_MAX)
+ 	# The shell's push directions are unit corner diagonals, so each axis moves 1/sqrt(3) of the width.
+ 	planet.set_crowd_view(boost, 1.732 * RenderLook.CROWD_OUTLINE_PX / (c.z * RenderLook.CROWD_SCALE))
+diff --git a/render/core/sky_drive.gd b/render/core/sky_drive.gd
+index 962c8d43ac8cfca34b0c6be6d547fe084aa3719c..faf234f4a4786d2a95dcbe70240975b1ef47a254 100644
+--- a/render/core/sky_drive.gd
++++ b/render/core/sky_drive.gd
+@@ -23,6 +23,9 @@ const BANDS: Array = ["horizon", "lower", "upper", "top"]             # Art's or
+ const UNIFORMS: Array = ["sky_horizon", "sky_lower", "sky_upper", "sky_top"]   # the shader's names, in that order
+ const SUNSET_STARS: float = 0.15     # the stars' level at the sunset key, where the shader's ground-level strength is 0.25 as it always was
+ const STAR_LOW: float = 0.25
++static var high_on: bool = false       # stars high up (data/render/sight-line.json stars; --starshigh): where the sky has turned to space they come out at any hour
++static var high_share: float = 0.5     # ... to this share of the night's
++const HIGH_PX := Vector2(0.7, 1.5)     # ... and a star is whole to the first and gone at the second (pixels from its middle, a picture 1200 high): 2.2 across at half its strength
+ 
+ static var _ready: bool = false
+ static var ok: bool = false          # the data file was read (without it the sky is the sunset, still)
+@@ -522,6 +525,11 @@ func _light(S: SimState, t: float) -> void:
+ 	win = lerpf(RenderLook.WINDOW_LIT_SHARE, win_at(wl_p), RenderLook.WORLD_LIGHT)
+ 
+ 
++## The stars' strength where `space` of the sky has turned to space: the hour's own (low), and up to high_share of the night's however light the hour. By height alone, never by time, and never under the hour's. thin: what ruin leaves of them.
++static func stars_up(low: float, thin: float, space: float) -> float:
++	return lerpf(low, maxf(low, high_share * thin), space) if high_on and space > 0.0 else low
++
++
+ ## The place of the lap a camera at world x wants: the start's at the spawn, a lap round the planet a day on, plus
+ ## the drift.
+ func target(cam_x: float) -> float:
+@@ -567,5 +575,6 @@ func pane(st: Dictionary, cam_x: float, t: float) -> Dictionary:
+ 	st.k = k
+ 	st.lin = lin
+ 	st.cols = cols
++	st.star_thin = 1.0 - RenderLook.SKY_RUIN_STARS * ruin
+ 	st.star_low = minf(1.0, STAR_LOW * stars_at(p) * (1.0 - RenderLook.SKY_RUIN_STARS * ruin) / SUNSET_STARS)
+ 	return {"changed": true, "cols": cols, "star_low": st.star_low}
+diff --git a/render/shaders/sky.gdshader b/render/shaders/sky.gdshader
+index b2e630e17507632db4720de12ce7382bee3466f1..88819a6d3ca6a9726f50bec0c2384fbb1b2ae9a8 100644
+--- a/render/shaders/sky.gdshader
++++ b/render/shaders/sky.gdshader
+@@ -40,6 +40,7 @@ uniform float star_period = 6.0;     // RenderLook.STAR_TURN: the field repeats
+ uniform vec2 star_floor = vec2(0.4, 0.8);   // RenderLook.STAR_FLOOR
+ uniform vec2 star_dark = vec2(0.02, 0.08);  // RenderLook.STAR_DARK
+ uniform float star_low = 0.25;       // the stars' strength seen from the ground: 0.25 at the sunset key, as it always was (pane_world.gd gives the place's)
++uniform vec2 star_px = vec2(0.0);   // stars high up (SkyDrive.high_on): a star is whole to the first and gone at the second, in pixels of a picture 1200 high; 0: as they were
+ uniform vec4 sky_glow[2];            // a wrecked town in view: xyz the direction from the camera to it (world axes), w its glow, 0 to 1
+ uniform vec4 glow_col : source_color = vec4(0.851, 0.376, 0.235, 1.0);   // Art's ember
+ uniform float glow_mix = 0.35;       // RenderLook.SKY_GLOW_MIX
+@@ -80,6 +81,13 @@ void sky() {
+ 	vec2 g = vec2(mod((p.x + star_turn + sky_turn) * 260.0, star_period * 260.0), p.y * 260.0);   // repeats every lap, so the wrap is seamless
+ 	float hs = hash21(floor(g));
+ 	float star = step(0.994, hs) * (1.0 - smoothstep(0.08, 0.2, length(fract(g) - 0.5)));
++	if (star_px.y > 0.0 && space > 0.0 && hs >= 0.994) {   // as wide wherever the lens looks: on the plane above they're half as tall in a view that is tipped far down
++		vec2 off = (fract(g) - 0.5) / 260.0;
++		float along = dot(p, off);
++		float pp = 1.0 + dot(p, p);
++		float wide = sqrt(max(pp * dot(off, off) - along * along, 0.0)) / pp / sky_tan * 600.0;
++		star = mix(star, 1.0 - smoothstep(star_px.x, star_px.y, wide), min(space * 20.0, 1.0));
++	}
+ 	float fade = smoothstep(star_floor.x, star_floor.y, h) * (1.0 - smoothstep(star_dark.x, star_dark.y, dot(c, vec3(0.2126, 0.7152, 0.0722))));
+ 	c += vec3(star * fade * star_low * (0.6 + 0.4 * fract(hs * 97.0)));
+ 	if (cloud_on > 0.5 && h > 0.0 && space < 0.98) {
+diff --git a/render/tools/stars_high_check.gd b/render/tools/stars_high_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..2b101bd90cca953e2dc969421c6bc584f2218325
+--- /dev/null
++++ b/render/tools/stars_high_check.gd
+@@ -0,0 +1,212 @@
++extends SceneTree
++## Stars high up (SkyDrive.stars_up, sky.gdshader star_px; docs/art/dynamic-sky.md, "Stars high up"; docs/rendering/high-sky.md). Headless:
++##   1. where the sky has turned to space the stars come out at noon, in the golden hour and at sunset alike: to half the night's at 260 body heights, never less than the hour gives, never fewer the higher;
++##   2. at night they are as they were, at every height, to the bit;
++##   3. up to 64 body heights they are as they were at any hour, to the bit;
++##   4. ruin still thins them;
++##   5. a star is 2 to 3 pixels across at half its strength on a picture 1200 high, wherever the lens looks and wherever in the picture it stands, and as many times more or fewer on another;
++##   6. none stands lower than the floor over the line where the sky begins;
++##   7. the shader has the sums used here;
++##   8. and the game's own sky is handed them: a match at noon and at night, on big planet 7, near the ground and high up.
++##   godot --headless --path . --script res://render/tools/stars_high_check.gd [-- --asbefore]
++## --asbefore: the switch does nothing: rows 1, 5 and 8 must fail. The last line is "STARS HIGH: N check(s) failed".
++
++const BH: float = 75.0
++const HOURS: Array = [["noon", 0.0], ["golden hour", 0.18], ["sunset", 0.32], ["night", 0.58]]
++const TOLD: Array = [0.0, 64.0, 160.0, 260.0]
++
++var fails: int = 0
++var main: Node
++
++
++func _initialize() -> void:
++	UiHud.notice_auto = false
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	root.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _switch(on: bool) -> void:
++	SkyDrive.high_on = on and not "--asbefore" in OS.get_cmdline_user_args()
++
++
++func _space(bh: float) -> float:
++	return smoothstep(RenderLook.HIGH_FROM, RenderLook.HIGH_TO, bh * BH)
++
++
++func _hour(phase: float, thin: float = 1.0) -> float:
++	return minf(1.0, SkyDrive.STAR_LOW * SkyDrive.stars_at(phase) * thin / SkyDrive.SUNSET_STARS)
++
++
++func _strength() -> void:
++	var under: int = 0
++	var down: int = 0
++	var night: int = 0
++	var low: int = 0
++	var full: int = 0
++	var ruined: bool = true
++	for h in HOURS:
++		var hour: float = _hour(h[1])
++		var told: Array = []
++		var last: float = 0.0
++		for n in range(0, 3051):
++			var bh: float = 0.1 * float(n)
++			_switch(false)
++			var was: float = SkyDrive.stars_up(hour, 1.0, _space(bh))
++			_switch(true)
++			var now: float = SkyDrive.stars_up(hour, 1.0, _space(bh))
++			under += int(now < hour)
++			down += int(now < last - 1.0e-9)
++			last = now
++			night += int(h[0] == "night" and now != was)
++			low += int(bh <= 64.0 and (now != was or now != hour))
++			if n % 10 == 0 and TOLD.has(bh):
++				told.append("%.0f: %.2f (was %.2f)" % [bh, now, was])
++			if n == 2600 and h[0] != "night":
++				full += int(absf(now - 0.5) <= 0.02)
++		print("     told, %s, body heights and strength (1 is the night's): %s" % [h[0], ", ".join(told)])
++		var thin: float = 1.0 - RenderLook.SKY_RUIN_STARS
++		if h[0] != "night":
++			ruined = ruined and SkyDrive.stars_up(_hour(h[1], thin), thin, _space(260.0)) <= 0.5 * thin + 1.0e-6
++	_ok(full == 3 and under == 0 and down == 0, "1. at 260 body heights %d of 3 lighter hours have half the night's stars; %d heights with fewer than the hour gives (0), %d where they go down on the way up (0)" % [full, under, down])
++	_ok(night == 0, "2. at night %d of 3051 heights are other than before (0)" % night)
++	_ok(low == 0 and _space(64.0) == 0.0, "3. up to 64 body heights %d strengths are other than before (0), and the sky there has turned to space by %.4f (0)" % [low, _space(64.0)])
++	_ok(ruined, "4. with all in ruins they are thinned as the hour's are, to %.2f of it" % (1.0 - RenderLook.SKY_RUIN_STARS))
++
++
++## How much of a star's light is left `off` (on the sky's plane) from its middle at p: sky.gdshader's own sums.
++func _cover(p: Vector2, off: Vector2, space: float) -> float:
++	var tan_half: float = tan(deg_to_rad(RenderLook.FOV_DEG) * 0.5)
++	var star: float = 1.0 - smoothstep(0.08, 0.2, off.length() * 260.0)
++	if SkyDrive.high_on and space > 0.0:
++		var along: float = p.dot(off)
++		var pp: float = 1.0 + p.dot(p)
++		var wide: float = sqrt(maxf(pp * off.dot(off) - along * along, 0.0)) / pp / tan_half * 600.0
++		star = lerpf(star, 1.0 - smoothstep(SkyDrive.HIGH_PX.x, SkyDrive.HIGH_PX.y, wide), minf(space * 20.0, 1.0))
++	return star
++
++
++## A star's width in pixels at half its strength, the least and the most of eight ways across, at `at` (-1 to 1 of the half picture, up is more) of a picture `lines` high whose lens is tipped down by `tip`.
++func _across(at: Vector2, tip: float, lines: float, space: float) -> Vector2:
++	var tan_half: float = tan(deg_to_rad(RenderLook.FOV_DEG) * 0.5)
++	var lens := Basis(Vector3.RIGHT, -tip)
++	var v: Vector3 = lens * Vector3(at.x * 1.6 * tan_half, at.y * tan_half, -1.0)
++	var p := Vector2(v.x, v.y) / -v.z
++	var out := Vector2(INF, 0.0)
++	for k in range(8):
++		var way := Vector2.from_angle(PI * float(k) / 8.0)
++		var a: float = 0.0
++		var b: float = 0.5 / 260.0
++		for _n in range(40):
++			var m: float = 0.5 * (a + b)
++			if _cover(p, way * m, space) > 0.5:
++				a = m
++			else:
++				b = m
++		var ends: Array = []
++		for s in [-1.0, 1.0]:
++			var q: Vector2 = p + way * a * s
++			var w: Vector3 = lens.inverse() * Vector3(q.x, q.y, -1.0)
++			ends.append(Vector2(w.x, w.y) / -w.z / tan_half * 0.5 * lines)
++		var px: float = (ends[1] as Vector2).distance_to(ends[0])
++		out = Vector2(minf(out.x, px), maxf(out.y, px))
++	return out
++
++
++func _size() -> void:
++	_switch(true)
++	var said: Array = []
++	var good: bool = true
++	for lines in [1200.0, 720.0, 1440.0]:
++		var all := Vector2(INF, 0.0)
++		for bh in [160.0, 260.0]:
++			for tip in [0.0, 15.0, 30.0, 42.0]:
++				for x in [-1.0, -0.5, 0.0, 0.5, 1.0]:
++					for y in [-0.5, 0.0, 0.5, 1.0]:
++						var got: Vector2 = _across(Vector2(x, y), deg_to_rad(tip), lines, _space(bh))
++						all = Vector2(minf(all.x, got.x), maxf(all.y, got.y))
++		good = good and all.x >= 2.0 * lines / 1200.0 and all.y <= 3.0 * lines / 1200.0
++		said.append("%.2f to %.2f at %.0f lines" % [all.x, all.y, lines])
++	_ok(good, "5. a star is so many pixels across: %s (2 to 3 at 1200, and as many times more or fewer)" % ", ".join(said))
++
++
++func _floor() -> void:
++	var said: Array = []
++	var wrong: int = 0
++	for bh in [100.0, 160.0, 260.0]:
++		var thin: float = 1.0 + RenderLook.SKY_THIN * _space(bh)
++		var first: int = -1
++		for px in range(0, 600):
++			if smoothstep(RenderLook.STAR_FLOOR.x, RenderLook.STAR_FLOOR.y, float(px) / 600.0 * thin) > 0.0:
++				first = px
++				break
++		wrong += int(first < 0 or float(first) / 600.0 * thin < 0.4)
++		said.append("%d px at %.0f body heights" % [first, bh])
++	_ok(wrong == 0 and RenderLook.STAR_FLOOR == Vector2(0.4, 0.8), "6. the lowest star stands over the line where the sky begins by %s of 1200 (the floor as it was: 0.4 of a half picture, thinned with the air)" % ", ".join(said))
++
++
++func _text() -> void:
++	var sky: String = FileAccess.get_file_as_string("res://render/shaders/sky.gdshader")
++	var gone: Array = []
++	for e in ["float star = step(0.994, hs) * (1.0 - smoothstep(0.08, 0.2, length(fract(g) - 0.5)));", "if (star_px.y > 0.0 && space > 0.0 && hs >= 0.994) {", "vec2 off = (fract(g) - 0.5) / 260.0;", "float wide = sqrt(max(pp * dot(off, off) - along * along, 0.0)) / pp / sky_tan * 600.0;", "star = mix(star, 1.0 - smoothstep(star_px.x, star_px.y, wide), min(space * 20.0, 1.0));", "float fade = smoothstep(star_floor.x, star_floor.y, h)", "c += vec3(star * fade * star_low"]:
++		if not sky.contains(e):
++			gone.append(e)
++	_ok(gone.is_empty(), "7. the shader has the sums used here%s" % ("" if gone.is_empty() else "; not found: %s" % str(gone)))
++
++
++func _game() -> void:
++	RenderTileField.steady_fill = true
++	main.started = true
++	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": 7, "planetGen": 3, "planetSize": "big", "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	var S: SimState = main.host.S
++	var x0: float = float(S.fighters[0].x)
++	var said: Array = []
++	var good: bool = true
++	for h in [HOURS[0], HOURS[3]]:
++		main.host.sky.hold_phase = float(h[1])
++		for bh in [20.0, 260.0]:
++			var got: Array = []
++			for on in [false, true]:
++				_switch(on)
++				for t in range(240):
++					for i in range(2):
++						var f = S.fighters[i]
++						f.x = SimWrap.wrap(x0 - 90.0 + 180.0 * i)
++						f.y = bh * BH
++						f.vx = 0.0
++						f.vy = 0.0
++					main.host.film_in = [SimIntent.new(), SimIntent.new()]
++					main.frame(1.0 / 60.0)
++				var m: ShaderMaterial = main.pane._sky_mat
++				var px = m.get_shader_parameter("star_px")
++				got.append([float(m.get_shader_parameter("star_low")), float(m.get_shader_parameter("space")), px if px != null else Vector2.ZERO])
++			said.append("%s at %.0f body heights %.2f, was %.2f (turned to space by %.2f)" % [h[0], bh, got[1][0], got[0][0], got[1][1]])
++			good = good and got[0][2] == Vector2.ZERO and got[1][2] == SkyDrive.HIGH_PX
++			if bh < 64.0:
++				good = good and got[1][1] == 0.0 and got[1][0] == got[0][0]
++			elif h[0] == "noon":
++				good = good and got[0][0] == 0.0 and got[1][1] > 0.8 and absf(got[1][0] - 0.5 * got[1][1]) < 0.001
++			else:
++				good = good and got[1][1] > 0.8 and got[1][0] == got[0][0]
++	_ok(good, "8. what the game's sky is handed: %s" % "; ".join(said))
++
++
++func _run() -> void:
++	await process_frame
++	SkyDrive.ensure()
++	_strength()
++	_size()
++	_floor()
++	_text()
++	_game()
++	print("STARS HIGH: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index f49a99f531548a28816ee4ae87a53ea498a20b00..ddede6756f661c193e36992b69241f33bb698366 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319720,6 +319720,70 @@
+         "pointer": "/swingLine"
+       }
+     },
++    {
++      "id": "render-sight-line-stars-required",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/stars"
++          ],
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-sight-line-stars-share-required",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/stars/share"
++          ],
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": "/stars"
++      }
++    },
++    {
++      "id": "render-sight-line-stars-on-type",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/stars/on": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/stars/on"
++      }
++    },
++    {
++      "id": "render-sight-line-stars-share-high",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/stars/share": 1.5
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/stars/share"
++      }
++    },
+     {
+       "id": "render-sight-line-air-required",
+       "schema": "render-sight-line.schema.json",
+diff --git a/tools/schemas/render-sight-line.schema.json b/tools/schemas/render-sight-line.schema.json
+index bb355bea42a3e5c725afe5bbc94f68427819ba05..ad91d2be3e4f29d95c6ec39e50975b2d13e7376c 100644
+--- a/tools/schemas/render-sight-line.schema.json
++++ b/tools/schemas/render-sight-line.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "swingLine", "endsOnWater", "air", "ramp"],
++  "required": ["schema", "swingLine", "endsOnWater", "air", "stars", "ramp"],
+   "properties": {
+     "schema": { "const": "render.sight-line/1" },
+     "swingLine": { "type": "boolean" },
+@@ -22,6 +22,16 @@
+         "to": { "type": "number", "minimum": 61, "maximum": 320 }
+       }
+     },
++    "stars": {
++      "type": "object",
++      "patternProperties": { "^_": {} },
++      "additionalProperties": false,
++      "required": ["on", "share"],
++      "properties": {
++        "on": { "type": "boolean" },
++        "share": { "type": "number", "minimum": 0, "maximum": 1 }
++      }
++    },
+     "ramp": {
+       "type": "object",
+       "patternProperties": { "^_": {} },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 338e5e026f54e546dae58e053b76f7f24a5f720d..81d643c53e4d08d1be8c10c7afb7ca70fb243fc4 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -280,6 +280,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "stars_high",
++      "what": "High above the planet, where the sky goes black, the stars come out at any time of day. Before, a daytime sky up there was empty.",
++      "owner": "Rendering (docs/rendering/pending/stars-high)",
++      "file": "data/render/sight-line.json",
++      "path": ["stars", "on"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "near_ramp",
+       "what": "The ground between you and the camera keeps its shape while the camera moves. Before, any land high enough to stand in the way was pressed down and shifted under you with every zoom and every step.",
