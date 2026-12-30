@@ -116,6 +116,8 @@ var _earth_own: bool = false                # a throw began it, and he hasn't sl
 var _earth_thrown: float = 0.0              # how much of a throw there was at the last frame
 var _earth_mid: float = 0.2                 # that throw's tone
 var own: int = -1                          # in a split, the fighter this pane goes with (main.gd); -1: one view
+var slide_at := Vector3.ZERO              # how far the slide camera has moved this pane's camera from where it would stand without it, in the picture being drawn: x along the planet, y up, z out toward the viewer, in units (Camera sets it before render; zero: off or at rest). The fast-view calm leaves it out
+var _town_at := Vector3.ZERO              # ... in the last picture _town_run read
 var town_run := Vector2.ZERO               # 0 to 1, this frame: this pane's view moves fast past a town, behind the line and in front of it (_town_run)
 var _town_t: float = NAN                    # the match's time at the last frame seen, the places it noted and where they were in the picture
 var _town_pts: Array = []
@@ -135,6 +137,10 @@ var _sky_mat: ShaderMaterial
 var _sky_st: Dictionary = {}               # this pane's place in the dynamic sky (SkyDrive.pane)
 var sky_lead: PaneWorld = null             # in a split, the first pane (main.gd): this pane's sky leaves the lead's as the panes open and comes back to it as they join
 var sky_own: float = 1.0                   # how much of this pane's sky is its own: SplitFrame.sep's smootherstep (main.gd); 0 is the lead's sky to the bit
+var _stars_hour: float = SkyDrive.STAR_LOW   # stars high up: the hour's own strength, what ruin leaves of them, and how far the sky here has turned to space
+var _stars_thin: float = 1.0
+var _stars_space: float = 0.0
+var _stars_up: bool = false               # ... and whether the sky has them so
 var _sky_mixed: bool = false               # the sky was a blend with the lead's last frame (so the next frame sets its own colours again)
 var _wl_body: Array = []                   # the world's light on the fighters' bodies, [mul, add] (SkyDrive.world_at)
 var _wl_seen: Array = []                   # the world's light this pane last handed on (SkyDrive.world, shared by every pane)
@@ -439,6 +445,15 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	RenderFrameParts.lap("effects, beams, particles", lap)
 
 
+## Stars high up (SkyDrive.stars_up): asked again when the hour or the height has moved. Off, nothing here touches the sky.
+func _stars(space: float) -> void:
+	_stars_space = space
+	if SkyDrive.high_on or _stars_up:
+		_stars_up = SkyDrive.high_on
+		_sky_mat.set_shader_parameter("star_low", SkyDrive.stars_up(_stars_hour, _stars_thin, space))
+		_sky_mat.set_shader_parameter("star_px", SkyDrive.HIGH_PX if _stars_up else Vector2.ZERO)
+
+
 ## The dynamic sky for this pane's camera (render/core/sky_drive.gd; docs/rendering/dynamic-sky.md): the four bands'
 ## colours for its place round the planet, the drift and the mood, rate limited, to the sky and to every material that
 ## fogs toward it; the stars' strength; and the glow of up to two wrecked towns on its screen.
@@ -452,6 +467,7 @@ func _sky_drive(host: SimHost, a: float, cam_x: float) -> void:
 	var cols: Array = out.cols
 	var star_low: float = out.star_low
 	var sp: float = float(_sky_st.p)
+	_stars_thin = float(_sky_st.get("star_thin", 1.0))
 	var mixing: bool = not lead_st.is_empty() and sky_own < 1.0 and lead_st.has("cols")
 	if mixing:   # the lead's colours, blended toward this pane's own as the panes open; at sky_own 0 the lead's to the bit
 		cols = []
@@ -465,6 +481,8 @@ func _sky_drive(host: SimHost, a: float, cam_x: float) -> void:
 			mats.set_sky(SkyDrive.UNIFORMS[bi], cols[bi])
 		_sky_mat.set_shader_parameter("star_low", star_low)
 		_sky_mat.set_shader_parameter("star_turn", RenderLook.STAR_TURN * sp)
+		_stars_hour = star_low
+		_stars(_stars_space)
 	_sky_mixed = mixing
 	if host.sky.world != _wl_seen:   # the world's light, one for every pane (SkyDrive._light)
 		_wl_seen = host.sky.world
@@ -545,12 +563,15 @@ func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
 	var t: float = (float(host.ticks) + a) * SimConst.DT
 	var dt: float = t - _town_t
 	var lead: PaneWorld = sky_lead if sky_lead != self else null
+	var by: Vector3 = slide_at - _town_at if not is_nan(_town_t) else Vector3.ZERO   # the slide camera's own move since the last picture: a place moved by as much stands where the view without it would have it
+	var x_own: float = cam_x if slide_at.x == 0.0 else SimWrap.wrap(cam_x - slide_at.x)
+	_town_at = slide_at
 	var gone: int = host.ticks - int(_town_x[0])
 	if gone < 0 or gone > 6:
-		_town_x = [host.ticks, cam_x, 0.0, 0.0]
+		_town_x = [host.ticks, x_own, 0.0, 0.0]
 	elif gone > 0:
-		var far: float = absf(SimWrap.sdx(_town_x[1], cam_x)) / float(gone)
-		_town_x = [host.ticks, cam_x, far, maxf(far - float(_town_x[2]), 0.0)]
+		var far: float = absf(SimWrap.sdx(_town_x[1], x_own)) / float(gone)
+		_town_x = [host.ticks, x_own, far, maxf(far - float(_town_x[2]), 0.0)]
 	if is_nan(_town_t) or dt < 0.0 or dt > 0.1:
 		town_run = Vector2.ZERO   # a new match, a seek, or a pane that comes on
 		_town_rest = Vector2.ZERO
@@ -568,9 +589,9 @@ func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
 		var px := Vector2.ZERO
 		for i in range(_town_pts.size()):
 			var p: Vector3 = _town_pts[i]
-			px[i >> 1] = maxf(px[i >> 1], _pic(Vector3(SimWrap.sdx(cam_x, p.x), p.y, p.z)).distance_to(_town_pic[i]) / maxf(dt / SimConst.DT, 0.25))
+			px[i >> 1] = maxf(px[i >> 1], _pic(Vector3(SimWrap.sdx(cam_x, p.x) + by.x, p.y + by.y, p.z + by.z)).distance_to(_town_pic[i]) / maxf(dt / SimConst.DT, 0.25))
 		if px.x < RenderLook.CALM_FAST_CUT:
-			var way: float = SimWrap.sdx(_town_pts[0].x, cam_x)
+			var way: float = SimWrap.sdx(_town_pts[0].x, cam_x) - by.x
 			var f = host.S.fighters[own] if calm_ahead and own >= 0 else null
 			if f != null and f.state != "launched" and apart < 1.0:
 				f = host.S.fighters[1 - own]   # as the split opens the other half's view leaves too
@@ -2013,6 +2034,7 @@ func _view_cues(c: Vector3, vp: Vector2) -> void:
 	for k in [["space", high], ["horizon", hz]]:
 		_sky_mat.set_shader_parameter(k[0], k[1])
 		mats.set_sky(k[0], k[1])
+	_stars(high)
 	var boost: float = clampf(RenderLook.CROWD_MIN_PX / (CrowdMesh.HEIGHT * RenderLook.CROWD_SCALE * c.z), 1.0, RenderLook.CROWD_BOOST_MAX)
 	# The shell's push directions are unit corner diagonals, so each axis moves 1/sqrt(3) of the width.
 	planet.set_crowd_view(boost, 1.732 * RenderLook.CROWD_OUTLINE_PX / (c.z * RenderLook.CROWD_SCALE))

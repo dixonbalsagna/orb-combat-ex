@@ -41,14 +41,14 @@ try {
   // the tool
   { const d = mk('a'); const r = read([d]); check('no --proof: void, exit 2, the frames left alone', r.status === 2 && /VOID: there is no proof file/.test(r.stderr) && pngCount(d) === 130, r.stderr); }
   { const { d, f } = withProof('b', (p) => { p.result.reason = 'gpu-busy'; }); const r = read([d, '--proof', f]); check('a busy-ended proof: void, exit 2, the frames left alone', r.status === 2 && /VOID/.test(r.stderr) && pngCount(d) === 130); }
-  { const { d, f } = withProof('c', () => {}); const out = join(tmp, 'c', 'reading.json'); const r = read([d, '--proof', f, '--out', out, '--clip', 'clash-normal']);
+  { const { d, f } = withProof('c', () => {}); const out = join(tmp, 'c', 'reading.json'); const r = read([d, '--proof', f, '--out', out, '--clip', 'clash-normal', '--delete-frames']);
     const rec = existsSync(out) ? JSON.parse(readFileSync(out, 'utf8')) : null;
     check('a good proof: read, exit 0', r.status === 0 && /native reading of/.test(r.stdout), r.stdout + r.stderr);
     check('the record names tier, renderer and adapter and carries the proof (RL-469 (a), (d))', rec && rec.tier === 'low' && rec.renderer.driver === 'opengl3' && rec.adapter === 'NVIDIA - Test Card' && rec.proof && rec.proof.printed.length === 1 && rec.countsForG4 === true);
-    check('the frames are deleted after the analyser and the record says so (RL-469 (c)); only numbers and the proof are in the record', pngCount(d) === 0 && rec && rec.framesDeleted === true && !JSON.stringify(rec).includes('frame-0'), String(pngCount(d)));
+    check('with --delete-frames the frames are deleted after the analyser and the record says so (RL-469 (c)); only numbers and the proof are in the record', pngCount(d) === 0 && rec && rec.framesDeleted === true && !JSON.stringify(rec).includes('frame-0'), String(pngCount(d)));
     check('the reading has its four numbers', rec && rec.worst && typeof rec.worst.primary === 'number' && rec.readings.length >= 1); }
-  { const { d, f } = withProof('d', () => {}); const out = join(tmp, 'd', 'reading.json'); const r = read([d, '--proof', f, '--out', out, '--keep-frames']); const rec = JSON.parse(readFileSync(out, 'utf8'));
-    check('--keep-frames keeps them and the reading counts for nothing', r.status === 0 && pngCount(d) === 130 && rec.countsForG4 === false && rec.framesDeleted === false); }
+  { const { d, f } = withProof('d', () => {}); const out = join(tmp, 'd', 'reading.json'); const r = read([d, '--proof', f, '--out', out]); const rec = JSON.parse(readFileSync(out, 'utf8'));
+    check('without --delete-frames they are kept and the reading counts for nothing', r.status === 0 && pngCount(d) === 130 && rec.countsForG4 === false && rec.framesDeleted === false); }
   { const d = mk('e'); const out = join(tmp, 'e', 'reading.json'); const r = read([d, '--unproven', '--out', out]); const rec = JSON.parse(readFileSync(out, 'utf8'));
     check('--unproven (a runner\'s virtual display) needs no proof and counts for nothing', r.status === 0 && rec.countsForG4 === false && rec.proof === null && /UNPROVEN/.test(r.stdout)); }
   check('recordOf with no proof counts for nothing', recordOf({ clip: 'x', readings: [], worst: {}, recorded: null, proof: null, keptFrames: false }).countsForG4 === false);

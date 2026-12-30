@@ -125,7 +125,7 @@ static func nativeLevel(S: SimState, i: int) -> float:
 	var d: float = S.water[i]
 	if d < MIN_DEPTH:
 		return NO_LEVEL
-	if WorldTerrain.baseAt(S, i) >= SHORE_WET:
+	if bedAt(S, i) >= SHORE_WET:
 		var lakes: Array = S.planetRing.get("lakes", [])
 		if lakes.is_empty() or not WorldLakes.inLake(lakes, i, SimConst.NC):
 			return NO_LEVEL
@@ -172,7 +172,27 @@ static func undugAt(S: SimState, x: float) -> float:
 	var fi: float = floor(c)
 	var i: int = int(fi) % SimConst.NC
 	var j: int = (i + 1) % SimConst.NC
-	return WorldTerrain.baseAt(S, i) + (WorldTerrain.baseAt(S, j) - WorldTerrain.baseAt(S, i)) * (c - fi)
+	# floor.builtBed, a crater over either column: the bed is the ground without it, the coarse ground AND its low part (lowD), or the floor lands short
+	if WorldFill.K_BUILT_BED and S.frame != null and not WorldFill.planetWater(S) and int(S.storeN) > 0 and (SimField.holeAt(S, i) != 0.0 or SimField.holeAt(S, j) != 0.0):
+		var lakes: Array = S.planetRing.get("lakes", [])
+		if lakes.is_empty() or not (WorldLakes.inLake(lakes, i, SimConst.NC) or WorldLakes.inLake(lakes, j, SimConst.NC)):
+			var low: PackedFloat32Array = WorldTerrain.lowD(S)
+			var a: float = WorldTerrain.baseAt(S, i) + low[i] - SimField.holeAt(S, i)
+			var b: float = WorldTerrain.baseAt(S, j) + low[j] - SimField.holeAt(S, j)
+			return a + (b - a) * (c - fi)
+	return bedAt(S, i) + (bedAt(S, j) - bedAt(S, i)) * (c - fi)
+
+## water.json floor.builtBed: under a crater the undug bed is the ground as built, so a hole dug on dry land is a fill and its floor is its ground.
+## Old strip water only; lake columns stay as they were.
+static func bedAt(S: SimState, i: int) -> float:
+	var b: float = WorldTerrain.baseAt(S, i)
+	if not WorldFill.K_BUILT_BED or S.frame == null or WorldFill.planetWater(S) or int(S.storeN) == 0 or SimField.holeAt(S, i) == 0.0:
+		return b
+	var lakes: Array = S.planetRing.get("lakes", [])
+	if not lakes.is_empty() and WorldLakes.inLake(lakes, i, SimConst.NC):
+		return b
+	return builtCol(S, i)
+
 
 
 ## The depth of the ring's own water at x, from the undug bed: its level there less the original ground. 0 where there is none. (z: kept for the callers that name a depth; the original ground is the same on every row.)

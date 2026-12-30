@@ -141,6 +141,59 @@ func dig_floor(S: SimState, c: int) -> Array:
 	return [f0, f1, g1]
 
 
+## floor.builtBed: one dig on a place it finds, read with the key off and on. On planet water the figures are only printed.
+func _builtBed(kind: String, only: bool) -> void:
+	WorldFill.setFlood(only)
+	WorldFill.setFloor(true)
+	var total: int = 0   # dry digs over all the planets
+	var deepest: float = 1.0e9
+	for planet in [7, 4, 5, 9]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 5, {}, {"intro": false, "horde": false, "planet": planet, "touch": 3, "planetGen": 3})
+		var lakes: Array = S.planetRing.get("lakes", [])
+		var tries: int = 0
+		for i in range(0, SimConst.NC, 7):
+			var x: float = (float(i) + 0.5) * SimConst.COL
+			var g0: float = WorldTerrain.groundY(S, x)
+			var lake: bool = not lakes.is_empty() and WorldLakes.inLake(lakes, i, SimConst.NC)
+			if kind == "lake" and not (lake and WorldWater.depthAt(S, x) > 0.0):
+				continue
+			if kind == "dry" and (lake or WorldWater.depthAt(S, x) > 0.0 or g0 < 10.0 or g0 > 80.0 or total >= 150):
+				continue
+			tries += 1
+			if kind == "dry":
+				total += 1
+			WorldCrater.dig(S, x, WorldCrater.powerupEnergy(4.0), S.fighters[0], "powerup")   # the dig that made -290 out of +32
+			var n: int = 0
+			while not S.waterWin.is_empty() and n < 6000:
+				WorldWater.step(S)
+				n += 1
+			var g: float = WorldTerrain.groundY(S, x)
+			var w: float = WorldWater.depthAt(S, x)
+			if kind == "dry":
+				deepest = minf(deepest, g)
+			if kind == "dry" and g > -150.0:
+				continue
+			WorldFill.K_BUILT_BED = false
+			var off: float = WorldWater.floorAt(S, x)
+			WorldFill.K_BUILT_BED = true
+			var on: float = WorldWater.floorAt(S, x)
+			WorldFill.K_BUILT_BED = false
+			print("      %s crater, planet %d column %d: before %.0f; ground %.0f, depthAt %.0f, floor %.0f off and %.0f on (%d digs tried)" % [kind, planet, i, g0, g, w, off, on, tries])
+			if not only and kind == "dry":
+				ok(absf(on - g) < 1.0, "a hole dug on dry ground is stood in: floor %.0f, ground %.0f" % [on, g])
+				ok(off > g + 50.0, "control: with the key off he stands over it (floor %.0f, ground %.0f)" % [off, g])
+			elif not only:
+				ok(on == off, "a crater in a lake's bed is as before: floor %.0f off, %.0f on" % [off, on])
+			SimCore.dispose(S)
+			return
+		SimCore.dispose(S)
+	if only:
+		print("      %s crater on planet water: no place found, nothing printed" % kind)
+	else:
+		ok(false, "NO place found for the %s crater row on planets 7, 4, 5, 9 (%d dry digs, the deepest hole reached %.0f)" % [kind, total, deepest if total > 0 else 0.0])
+
+
 func _init() -> void:
 	WorldPin.shipped(true)   # GW1a: the energy model and the dash stay on, as in Orb's build (this check passes with them on); the rest of the pin keeps the path main shipped before the data went on; docs/world/pins-and-the-model.md
 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now: no planet in a set-up plays planet 7); WorldPin sets it in memory
@@ -395,5 +448,9 @@ func _init() -> void:
 	WorldFill.setFloor(false)
 	ok(dryOnly, "dry ground: the floor is the ground with the switch on")
 
+	_builtBed("dry", false)
+	_builtBed("lake", false)
+	WorldPin.newPlanet()
+	_builtBed("dry", true)
 	print("FLOOR: %d check(s) failed" % fails)
 	end_check(1 if fails > 0 else 0)

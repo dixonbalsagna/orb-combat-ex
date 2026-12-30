@@ -953,64 +953,144 @@ func _ways() -> void:
 	DirOpenHand.cfg().holdTicks = was
 
 
+## How far off the nearest level ground is, 13 body heights or more from every place tried: dry, no roof, from 1 body height behind the player to 12 before them no step over 1.5 units
+## a column (32) and all of it within 6 of its start. Nowhere: the same with a tenth of a body height a column. NAN: none within 24,000 units.
+func _toEven(S: SimState, tried: Array) -> float:
+	for tol in [1.5, 0.1 * BH]:
+		for k in range(6001):
+			var sh: float = 8.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
+			var from: float = SimWrap.wrap(S.fighters[0].x + sh - BH)
+			if tried.any(func(q): return absf(float(q) - sh) < 13.0 * BH):
+				continue
+			var g0: float = WorldTerrain.groundY(S, from, 0.0)
+			var was: float = g0
+			var even: bool = true
+			var w: float = 0.0
+			while even and w <= 13.0 * BH:
+				var x: float = SimWrap.wrap(from + w)
+				var g: float = WorldTerrain.groundY(S, x, 0.0)
+				even = absf(g - was) <= float(tol) and absf(g - g0) <= 4.0 * float(tol) and not WorldTerrain.seaAt(S, x) and SimJuggle._surface(S, x, g + 40.0 * BH, 0.0) <= g + 1.0
+				was = g
+				w += SimConst.COL
+			if even:
+				return sh
+	return NAN
+
+
+## Moves both players sh units along the line, h body heights up.
+func _shift(S: SimState, sh: float, h: float) -> void:
+	for q in range(2):
+		var P = S.fighters[q]
+		P.x = SimWrap.wrap(P.x + sh)
+		P.y = SimFighter.floorFor(S, P, P.x, 0.0) + h * BH
+
+
+## Where the ground rows play: the stage's own place, then level ones, 6 at most. A place counts only if the fault shows there: without the mend the player stops.
+func _groundSite(worth: float) -> Dictionary:
+	var tried: Array = []
+	var said: Array = []
+	while tried.size() < 6:
+		var sh: float = 0.0
+		if not tried.is_empty():
+			var L := _scene(3.0)
+			sh = _toEven(L, tried)
+			if is_nan(sh):
+				break
+		tried.append(sh)
+		var r: Dictionary = _ramOne("ground", worth, "past", sh)
+		var stops: bool = r.got.size() == 3 and r.got[1] == "ground" and float(r.after) >= 0.0 and float(r.after) < float(r.before) * 0.5
+		said.append("%.0f units off: the pair at %d, the player at %d%s" % [sh, round(float(r.before)), round(float(r.after)), "" if bool(r.front) else ", the one let go not in front"])
+		if stops:
+			print("      the ground rows' stage, worth %.0f: place %d shows the fault: %s" % [worth, tried.size(), "; ".join(said)])
+			return {"at": sh, "none": ""}
+	print("      the ground rows' stage, worth %.0f: none of %d places shows the fault: %s" % [worth, tried.size(), "; ".join(said)])
+	return {"at": 0.0, "none": "no stage: the fault showed at none of %d places: %s" % [tried.size(), "; ".join(said)]}
+
+
+## One ram: what is met, by an enemy worth so much, with the mend or without it (blind), at units off the stage (the ground rows only). Empty: no house to meet.
+func _ramOne(what: String, worth: float, blind: String, at: float) -> Dictionary:
+	DirOpenHand.blind = blind
+	var S: SimState
+	var k: int
+	var mx: float = 1.0
+	var my: float = 0.0
+	if what in ["time", "guard"]:
+		S = _scene(10.0)
+		k = _put(S, 0, 1.0, 0.0, worth)
+		S.fighters[0].vx = 3500.0
+	elif what == "ground":
+		S = _scene(3.0)
+		_shift(S, at, 3.0)
+		k = _put(S, 0, 1.0, 0.0, worth)
+		mx = 0.7
+		my = -0.7
+		S.fighters[0].vx = 1800.0   # (half of it is the pair's: down at 900 already, and across as fast)
+		S.fighters[0].vy = -1800.0
+	else:
+		var c := _atHouse(9.0, 3.4, what == "wall", worth)
+		if c.is_empty():
+			return {}
+		S = c.S
+		k = c.k
+		S.fighters[0].vx = 3500.0
+	var A = S.fighters[0]
+	var M = S.fighters[k]
+	_step(S, _in("A", mx, my, ["dash"]))
+	var before: float = 0.0   # the pair's speed the tick before the end
+	var after: float = -1.0   # the player's, two ticks after it
+	var n: int = 0
+	var trace: String = ""
+	var front: bool = true   # the one let go is the player's target and lies the way they push: else the easing has nobody to stop at
+	for t in range(60):
+		if DirOpenHand.holding(A):
+			before = SimDetMath.hypot(A.vx, A.vy)
+		_step(S, _in("LB" if what == "guard" and t == 14 else "", mx, my, ["dash"]))
+		if not _endOf(S).is_empty():
+			n += 1
+			var O = SimRoster.opp(S, A)
+			trace += " [tick +%d: %d, %d a second, %s, rush %s, stun %d, target %s %.1f bh off]" % [n - 1, round(A.vx), round(A.vy), A.state, A.rush != null, A.stunTicks, "the one let go" if O == M else "another", DirBands.dist(A, O) / BH]
+			front = front and O == M and SimWrap.sdx(A.x, M.x) * mx + (M.y - A.y) * my > 0.0
+			trace += " [it lies %.2f bh along and %.2f up]" % [SimWrap.sdx(A.x, M.x) / BH, (M.y - A.y) / BH]
+			if n == 2:
+				after = SimDetMath.hypot(A.vx, A.vy)
+				break
+	var got: Array = _endOf(S)
+	var under: String = _under(S)
+	var settled: bool = _settles(S, M) and not _inside(S, A)
+	var said: String = "%s, %s, the pair at %d, the player at %d two ticks later, settled %s %s" % [got, "beaten" if worth <= 6.0 else "with toughness left", round(before), round(after), settled, under]
+	print("      after it:" + trace)
+	return {"got": got, "before": before, "after": after, "settled": settled, "said": said, "front": front, "trace": trace}
+
+
 ## Met at the pair's struck speed or more: the enemy goes on into it, the player flies on. Read with the mend and without.
 func _ram() -> void:
 	var was: float = float(WorldBrunt.cfg().reachBH)
 	WorldBrunt.cfg()["reachBH"] = 3.0
+	var sites: Dictionary = {}   # the ground rows' place by worth (_groundSite)
 	for what in ["house", "wall", "ground", "time", "guard"]:   # (time: an ordinary throw in the air with LT held, nothing met; guard: LB drops them)
 		for worth in [6.0, 50.0]:
 			for blind in ["", "met", "past"]:   # (past: the dash's easing into its target, DirBands.arrive, takes the one just let go for one to stop at)
 				if (blind == "met" and what in ["time", "guard"]) or (blind == "past" and what == "wall"):
 					continue
-				DirOpenHand.blind = blind
-				var S: SimState
-				var k: int
-				var mx: float = 1.0
-				var my: float = 0.0
-				if what in ["time", "guard"]:
-					S = _scene(10.0)
-					k = _put(S, 0, 1.0, 0.0, worth)
-					S.fighters[0].vx = 3500.0
-				elif what == "ground":
-					S = _scene(3.0)
-					k = _put(S, 0, 1.0, 0.0, worth)
-					mx = 0.7
-					my = -0.7
-					S.fighters[0].vx = 1800.0   # (half of it is the pair's: down at 900 already, and across as fast)
-					S.fighters[0].vy = -1800.0
-				else:
-					var c := _atHouse(9.0, 3.4, what == "wall", worth)
-					if c.is_empty():
-						_ok(false, "a house on level ground for the %s row" % what)
+				if what == "ground":
+					if not sites.has(worth):
+						sites[worth] = _groundSite(worth)
+					if String(sites[worth].none) != "":
+						_ok(false, "the ground row, %s, %s: %s" % ["beaten" if worth <= 6.0 else "with toughness left", "with the mend" if blind == "" else "without it (%s)" % blind, String(sites[worth].none)])
 						continue
-					S = c.S
-					k = c.k
-					S.fighters[0].vx = 3500.0
-				var A = S.fighters[0]
-				var M = S.fighters[k]
-				_step(S, _in("A", mx, my, ["dash"]))
-				var before: float = 0.0   # the pair's speed the tick before the end
-				var after: float = -1.0   # the player's, two ticks after it
-				var n: int = 0
-				var trace: String = ""
-				for t in range(60):
-					if DirOpenHand.holding(A):
-						before = SimDetMath.hypot(A.vx, A.vy)
-					_step(S, _in("LB" if what == "guard" and t == 14 else "", mx, my, ["dash"]))
-					if not _endOf(S).is_empty():
-						n += 1
-						var O = SimRoster.opp(S, A)
-						trace += " [tick +%d: %d, %d a second, %s, rush %s, stun %d, target %s %.1f bh off]" % [n - 1, round(A.vx), round(A.vy), A.state, A.rush != null, A.stunTicks, "the one let go" if O == M else "another", DirBands.dist(A, O) / BH]
-						if n == 2:
-							after = SimDetMath.hypot(A.vx, A.vy)
-							break
-				var got: Array = _endOf(S)
-				var under: String = _under(S)
-				var settled: bool = _settles(S, M) and not _inside(S, A)
-				var said: String = "%s, %s, the pair at %d, the player at %d two ticks later, settled %s %s" % [got, "beaten" if worth <= 6.0 else "with toughness left", round(before), round(after), settled, under]
-				print("      after it:" + trace)
+				var r: Dictionary = _ramOne(what, worth, blind, float(sites[worth].at) if what == "ground" else 0.0)
+				if r.is_empty():
+					_ok(false, "a house on level ground for the %s row" % what)
+					continue
+				var got: Array = r.got
+				var before: float = r.before
+				var after: float = r.after
+				var settled: bool = r.settled
+				var said: String = r.said
+				var front: bool = r.front
+				var trace: String = r.trace
 				if blind == "past":
-					_ok(got.size() == 3 and got[1] == what and after < before * 0.5, "   ... and without the mend the dash's easing stops them: %s" % said)
+					_ok(got.size() == 3 and got[1] == what and after < before * 0.5, "   ... and without the mend the dash's easing stops them: %s%s" % ["" if front else "(NO STAGE for it: the one let go isn't in front of the player:%s) " % trace, said])
 				elif blind == "":
 					_ok(got.size() == 3 and got[1] == what and settled and (what == "wall" or after >= before * 0.5), "%s: the enemy goes on%s: %s" % ["thrown in the air" if what == "time" else ("dropped with LB" if what == "guard" else "met a " + what), "" if what == "wall" else " and the player flies on", said])
 				else:
