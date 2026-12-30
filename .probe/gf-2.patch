@@ -1,0 +1,248 @@
+diff --git a/data/render/plough.json b/data/render/plough.json
+index f5b75acd761b409e1be8a4a0543eabce38b8f4db..a51ccef0cca10ee55b37a00a71ec722d195baebc 100644
+--- a/data/render/plough.json
++++ b/data/render/plough.json
+@@ -18,6 +18,7 @@
+   "redraw": 0,
+   "cutFirst": false,
+   "downAgain": false,
++  "groundAhead": false,
+   "level": 3,
+   "_shape": "front, back: how far ahead of the body's middle and behind it the body itself reaches. lead: how far past its front the ground breaks open, the trench's whole width at once; it closes evenly to nothing over the last leadOver before he stops, or before a hop longer than World's hopBH (data/biomes/trench.json), so nothing is open past a stopped body. lip: over how much it drops there to lie, the depth the body lies in (never deeper than the trench is there), which is held back to the body's back edge. uneven: by how much the break lags from place to place, so its edge is ragged. corner: how much later it breaks out at the trench's sides, so the near one doesn't run out in a spike towards the camera. fall: the length after the back edge in which it falls to the depth the trench will have; fallFast the same for a fast body: the second speed of fast and over, and between the two in between (units a second). behind: how far behind the place he came down on it opens; the rest of the scoop there is the match's own, which grows as he leaves it (the thrower may be standing on that ground). ease: ticks in which the ground goes from this shape to the match's own where he leaves the ground unforeseen or is taken out of the slide (at a stop they are the same). redraw and level save time, at a price: redraw is how many units a body may slide before its opening is worked out again (0: every frame; 12 is every other frame for a slow one, and its edge then moves in steps); level is the coarsest of the ground's tiles it is drawn in (3 or 4; at 4 a view from far off shows the ground whole till the match's trench is there)."
+ }
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 4f674eea0fcab7e39507b12f2ad0d63e126c2c1e..c0309e23be21ba5d2e718ab546051d77b2c8c930 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["wet_copies", "beam_runs_out", "slide_house", "near_ramp", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "wet_copies", "beam_runs_out", "slide_house", "near_ramp", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 9b702fe9740e65d78e6259464ab7e0620a5e7f41..e9291df284a27c307f4a43bc7f82ead018628bda 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -362,6 +362,7 @@ func _ready() -> void:
+ 	RenderPlough.on = (RenderPlough.data().get("enabled", false) == true or args.has("plough")) and not args.has("noplough")   # the body ploughs (data/render/plough.json enabled: the plough trial row)
+ 	RenderPlough.cut_first = (RenderPlough.data().get("cutFirst", false) == true or args.has("slidefirst")) and not args.has("slidewaits")   # the trench along a slide goes into the ground before any other groove that waits (data/render/plough.json cutFirst)
+ 	RenderPlough.down_again = (RenderPlough.data().get("downAgain", false) == true or args.has("downagain")) and not args.has("nodownagain")   # after a hop a body opens the ground from where he came down (data/render/plough.json downAgain)
++	RenderPlough.ground_ahead = (RenderPlough.data().get("groundAhead", false) == true or args.has("groundahead")) and not args.has("nogroundahead")   # the trench ahead by the ground he'll be on (data/render/plough.json groundAhead)
+ 	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
+ 	RenderCollapse.footing = (RenderCollapse.data().get("footing", false) == true or args.has("footing")) and not args.has("nofooting")   # the plain footing (data/render/collapse.json footing: the house_footing trial row)
+ 	if host != null:
+diff --git a/render/core/plough.gd b/render/core/plough.gd
+index 263df11ac463f79c77eb2e9d693ae2759788a7d8..a2d2f7fae4c1f084416b48206fdd60bf16b560bc 100644
+--- a/render/core/plough.gd
++++ b/render/core/plough.gd
+@@ -52,6 +52,7 @@ class Slide:
+ 	var level: Dictionary = {}   # the ground on his way, by World's columns: its height, and that of the ground around where it's a hole (_high)
+ 	var grip: Dictionary = {}    # ... and how it brakes (_grip), and how deep a hole there is (_hole)
+ 	var holes: Dictionary = {}
++	var looks: Dictionary = {}   # ... and what kind of ground it is, by World's columns (_cut_at)
+ 	var things: Array = []       # what stands there: [how far along he takes it, the thing] (RenderTileField._plough_things)
+ 
+ 	## How deep the trench is to be x along the slide and w to the side of it, as far as this draws it.
+@@ -129,6 +130,7 @@ var closing: Array = []  # slides that ended off the ground's own end (a hop, a
+ var cuts: Array = []     # by body (SimHost: the fighters, then the other fights' bodies): the Slide the frames up to the next tick draw, or null
+ const LATELY: int = 20   # ticks a slide's line is still a body's own after its last one: the end's pieces, and a frame that ran several ticks
+ static var down_again: bool = false  # a body that comes down again after a hop opens the ground from there on (data downAgain; main.gd)
++static var ground_ahead: bool = false  # the skid's own trench goes by the ground he'll be on as World cuts each piece, not by the ground under him now (data groundAhead; main.gd)
+ static var cut_first: bool = false   # the match's own trench along a slide goes into the ground before every other groove that waits (data cutFirst; main.gd)
+ var _lately: Dictionary = {}   # by body: [the tick, evt, x0, dir, z, from, to], units along the slide
+ var _now: Array = []     # by body: where each is at this tick, null when it isn't sliding
+@@ -246,7 +248,7 @@ func _ended(S: SimState, new_from: int) -> bool:
+ 
+ func _copy(a: Slide) -> Slide:
+ 	var c := Slide.new()
+-	for k in ["evt", "x0", "dir", "z", "start", "s", "tier", "force", "v", "tumble", "thrown", "scoop", "skid0", "floors", "level", "holes", "y", "notch", "step", "tick"]:
++	for k in ["evt", "x0", "dir", "z", "start", "s", "tier", "force", "v", "tumble", "thrown", "scoop", "skid0", "floors", "level", "holes", "looks", "y", "notch", "step", "tick"]:
+ 		c.set(k, a.get(k))
+ 	return c
+ 
+@@ -283,6 +285,7 @@ func _read(S: SimState, f, was: Slide) -> Slide:
+ 		b.level = was.level
+ 		b.grip = was.grip
+ 		b.holes = was.holes
++		b.looks = was.looks
+ 		b.scoop = was.scoop
+ 		b.skid0 = was.skid0
+ 		b.step = b.s - was.s
+@@ -520,6 +523,8 @@ func _skid(S: SimState, c: Slide, was: Slide, tum: float) -> void:
+ 		# the trench fits behind him. The trench goes on from the tick before that one. As World will have it then: it isn't there yet at the touch.
+ 		for k in range(0, _path.size(), 2):
+ 			var far_r: float = _path[k + 1] / maxf(1.0, sqrt(c.force) * WorldTrench.SPEED_REF)
++			if ground_ahead:
++				look = _look_at(S, c, _path[k])
+ 			var wide: float = WorldTrench.halfWidth(c.force, far_r, look)
+ 			var first: bool = c.start == 0.0 and _path[k] < float(body.scoopLengths) * 2.0 * wide
+ 			var far: Array = WorldGlobe.settleGroove(WorldTrench.depth(c.force, far_r, look), wide * (float(body.scoopWide) if first else 1.0))
+@@ -540,7 +545,24 @@ func _skid(S: SimState, c: Slide, was: Slide, tum: float) -> void:
+ 	var run: float = maxf(SimConst.COL, c.step)
+ 	var y: float = c.y
+ 	var notch: float = c.notch
+-	while skid_on < upto:
++	# World cuts a piece as wide and deep as the ground HE is on just then takes it, and lays it that far behind him (WorldContact._skidEffects). So with ground_ahead each piece ahead is asked of the place he'll
++	# be at: where mud followed crust the trench was 88.7 deep a body height behind him, and 109.6 a tick later (planet 7, x 32000, 29 December 2026).
++	var by: float = c.s   # where he is as World cuts the piece in hand
++	var here: float = td
++	var back: float = FAR   # where the first piece deeper than today's begins to open
++	while skid_on < upto if not ground_ahead else (by - run < stop and at - run < c.s + 2.0 * WorldTrench.BH):
++		if ground_ahead:
++			if by > c.s:
++				var on_: String = _look_at(S, c, minf(by, stop))
++				tw = WorldTrench.halfWidth(c.force, ratio, on_)
++				td = WorldTrench.depth(c.force, ratio, on_)
++				tail = float(WorldGlobe.settleGroove(td, tw)[1]) + SimConst.COL
++				skid_on = minf(skid_on, maxf(c.start, by - run - tail))
++				if td > here + 0.5:
++					back = minf(back, skid_on - tail)
++			at = minf(by, stop) - tail
++			upto = c.s + 2.0 * WorldTrench.BH
++			by += run
+ 		var to: float = minf(upto, at)
+ 		if to > skid_on:
+ 			var h: Vector2 = _high(S, c, to) if c.thrown and _hole(S, c, to, c.v, 0.0) == 1 else Vector2.ZERO   # through a hole it keeps its depth under the ground around
+@@ -556,9 +578,19 @@ func _skid(S: SimState, c: Slide, was: Slide, tum: float) -> void:
+ 				y = a1.x
+ 			notch = a1.x - y + WorldContact._grooveAt(S, SimWrap.wrap(c.x0 + c.dir * (at + tail + run))) if a1.x - y > WorldContact.UNDER else 0.0
+ 		at += run
++	last = minf(last, back)   # (its round end lies over ground World has been at already)
+ 	c.lo = maxf(c.start - c.half, last) if c.lo == -FAR else minf(c.lo, maxf(c.start - c.half, last))
+ 
+ 
++## What kind of ground he'll be on s along: read once for each of World's columns on his way.
++func _look_at(S: SimState, c: Slide, s: float) -> String:
++	var x: float = SimWrap.wrap(c.x0 + c.dir * s)
++	var col: int = int(floor(x / SimConst.COL))
++	if not c.looks.has(col):
++		c.looks[col] = WorldContact.lookAt(S, x)
++	return c.looks[col]
++
++
+ func _add(c: Slide, s0: float, s1: float, hw: float, td: float) -> void:
+ 	if td <= 0.0 or hw <= 0.0:
+ 		return
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index b22a4a8cf37791d1733995026584cfa0d26edb98..ec07eaf74c498d6c44b749c066d9651b264f6103 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -488,9 +488,9 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 				if not sink0.is_empty() and int(sink0[0]) == main.host.ticks - 1:
+ 					var by: float = here - float(sink0[1])
+ 					by = signf(by) * maxf(0.0, absf(by) - absf(_match_open(S, line.call(0.0)) - float(sink0[2])))   # (beyond the match's own: he may go through an older trench)
+-					fault.call(5, by, absf(by) > SINK, "tick %d: he sank %.1f in a tick" % [S.tick, by])
++					fault.call(5, by, absf(by) > SINK, "tick %d: he %s %.1f in a tick" % [S.tick, "rose" if by < 0.0 else "sank", absf(by)])
+ 				if has.has("why") and not sink0.is_empty() and here - float(sink0[1]) < -SINK:
+-					print("      tick %d: he sank %.1f; under him: %s" % [S.tick, here - float(sink0[1]), _why(S, c, s, line.call(0.0))])
++					print("      tick %d: he rose %.1f; under him: %s" % [S.tick, float(sink0[1]) - here, _why(S, c, s, line.call(0.0))])
+ 				if sink0.is_empty() or int(sink0[0]) != main.host.ticks:
+ 					sink0 = [main.host.ticks, here, _match_open(S, line.call(0.0))]
+ 				level = here - _match_open(S, line.call(0.0))
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index f49a99f531548a28816ee4ae87a53ea498a20b00..3327e3cb07853d06e42b28d72fc7b607aa6b64ed 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -320536,6 +320536,54 @@
+         "pointer": ""
+       }
+     },
++    {
++      "id": "render-plough-ground-ahead-not-bool",
++      "schema": "render-plough.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/groundAhead": 1
++          },
++          "file": "data/render/plough.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/groundAhead"
++      }
++    },
++    {
++      "id": "render-plough-ground-ahead-a-word",
++      "schema": "render-plough.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/groundAhead": "on"
++          },
++          "file": "data/render/plough.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/groundAhead"
++      }
++    },
++    {
++      "id": "render-plough-ground-ahead-required",
++      "schema": "render-plough.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/groundAhead"
++          ],
++          "file": "data/render/plough.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
+     {
+       "id": "render-plough-corner-below-zero",
+       "schema": "render-plough.schema.json",
+diff --git a/tools/schemas/render-plough.schema.json b/tools/schemas/render-plough.schema.json
+index c95208ca78b751553532520a958004d33a2e3865..15cb6e5633efdf082bc0233e65aeb1e9c28f71a5 100644
+--- a/tools/schemas/render-plough.schema.json
++++ b/tools/schemas/render-plough.schema.json
+@@ -27,6 +27,7 @@
+     "redraw",
+     "cutFirst",
+     "downAgain",
++    "groundAhead",
+     "level"
+   ],
+   "properties": {
+@@ -121,6 +122,10 @@
+     "downAgain": {
+       "type": "boolean"
+     },
++    "groundAhead": {
++      "type": "boolean",
++      "description": "the skid's own trench is guessed by the ground he will be on as the match cuts each piece, not by the ground under him now"
++    },
+     "cutFirst": {
+       "type": "boolean",
+       "description": "the match's own trench along a slide goes into the ground before every other groove that waits, in the frame it comes: the furrow drawn over that ground is gone in the next"
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 338e5e026f54e546dae58e053b76f7f24a5f720d..f8dd4950b11059135c4663280ad6706b31f4cc02 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -964,6 +964,16 @@
+         "trench"
+       ]
+     },
++    {
++      "id": "plough_ground",
++      "what": "Where a sliding body goes from one kind of ground to another, the trench opens as deep behind them as it is going to be. Before, it could drop a second time a moment later.",
++      "owner": "Rendering (docs/rendering/pending/plough-ground)",
++      "file": "data/render/plough.json",
++      "path": ["groundAhead"],
++      "from": false,
++      "to": true,
++      "needs": ["plough"]
++    },
+     {
+       "id": "slide_heap",
+       "what": "The heap a thrown fighter ends up against is loose earth, piled right across the end of the trench and as wide as it. Before, it was a grey, checkered mound, like a fallen building's rubble.",
