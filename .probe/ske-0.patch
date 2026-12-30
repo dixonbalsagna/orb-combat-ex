@@ -1,0 +1,13 @@
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index ba05201..291350b 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -1480,6 +1480,8 @@ static func _stepFighter(S: SimState, f, dt: float) -> void:
+ 			_skidEffects(S, f, by, b, xa)
+ 		if skateOn() or String(_hk.get("kind", "")) == "ICE SKID":   # ICE SKID: control at the rock stop, then the skate (biomes W6)
+ 			_skateCheck(S, f, b)
++	if int(by.tier) == 4:
++		print("SKF T %.4f x %.0f y %.0f ground %.0f mode %d thrown %s feet %s vx %.0f vy %.0f vN %.0f dx %.1f water %.0f slideD %.0f ev %s" % [S.T, f.x, f.y, WorldTerrain.groundY(S, f.x, f.z), int(b.mode), b.thrown, b.feet, f.vx, f.vy, b.vN, b.dxStep, WorldWater.depthAt(S, f.x), f.slideD, str(ev).left(160)])
+ 	for e in ev:
+ 		_apply(S, f, by, b, e)
+ 	# What came down under the body in this tick (a house's rubble) carries it up with it, and it goes on along the top. Left under it, the leave
