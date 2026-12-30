@@ -1,0 +1,13 @@
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index c0da0f71faa542d753700ea147f17cfe96a8bc4a..d09d126282046b4774753e4ef02306a0a44f00d7 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -553,6 +553,8 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 		var long: bool = float(h[1]) - float(h[0]) > float(WorldTrench.data().thrown.hopBH) * WorldTrench.BH + SimConst.COL
+ 		_row(not long or out_by <= GUESS, "%s: left the ground %.0f along, down again at %.0f: %s" % [what, h[0], h[1], ("foreseen on %d ticks before it, %.1f units out at worst" % [last3.size(), out_by]) if long else "short, World's trench goes on"])
+ 	var wrong_hops: Array = seen_hops.filter(func(e) -> bool: return float(e[3]) < 1.0e8 and not hops.any(func(h) -> bool: return absf(float(h[0]) - float(e[3])) < 60.0))
++	if gone and not seen_hops.is_empty():   # --catch takes him out of the slide: a hop still ahead of him then, or due from where he stood, can't come any more (at x 32000 the 12th tick is the one before the take-off)
++		wrong_hops = wrong_hops.filter(func(e) -> bool: return float(e[3]) < float(seen_hops[-1][2]) - 1.0)
+ 	_row(wrong_hops.is_empty(), "%s: foresaw a hop that never came on %d ticks %s" % [what, wrong_hops.size(), str(wrong_hops.slice(0, 6))])
+ 	if not guess.is_empty() and not gone:
+ 		var near: Array = guess.filter(func(e) -> bool: return float(e[0]) <= 3.0 * WorldTrench.BH)

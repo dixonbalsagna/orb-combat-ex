@@ -1,0 +1,77 @@
+diff --git a/render/tools/crater_still_check.gd b/render/tools/crater_still_check.gd
+index 13410a81647ad0d074242bf59fe82f7f54786bad..3e53346dfd1bebd8523f14c7fe8d852b7cb8f819 100644
+--- a/render/tools/crater_still_check.gd
++++ b/render/tools/crater_still_check.gd
+@@ -78,6 +78,7 @@ var ticks: int = 1500
+ var negative: bool = false
+ var negative_swing: bool = false
+ var few: bool = false
++var why_feet: bool = false   # --why-feet: row 9, a line for each point the easing alone covers (_feet_why)
+ var fails: int = 0
+ var seeds: Array = []      # --seeds=4,5: rows 6 and 7 play these instead
+ var picks_only: bool = false   # --picks-only, --by-nearness: no swing matches after rows 8 and 10
+@@ -98,6 +99,8 @@ func _initialize() -> void:
+ 			negative = true
+ 		elif a == "--negative-swing":
+ 			negative_swing = true
++		elif a == "--why-feet":
++			why_feet = true
+ 		elif a == "--few":
+ 			few = true
+ 		elif a == "--picks-only":
+@@ -690,11 +693,11 @@ func _body_points(tg: RenderTileGround, S: SimState) -> Array:
+ 		if y - main.host.ground_under(k, a) > 100.0:
+ 			continue
+ 		var v: FighterView = pw.fighter_views[k]
+-		who.append([Vector2(SimWrap.sdx(pw.view_cam_x, main.host.fighter_x(k, a)), v.depth), y - v.sag, FighterView.HEIGHT])
++		who.append([Vector2(SimWrap.sdx(pw.view_cam_x, main.host.fighter_x(k, a)), v.depth), y - v.sag, FighterView.HEIGHT, "fighter %d, %.0f over the ground" % [k, y - main.host.ground_under(k, a)]])
+ 	for j in range(pw.fallen_views.size()):
+ 		if pw.fallen_views[j].visible and pw._fallen_at[j][10] is Vector3:
+ 			var d: Vector3 = pw._fallen_at[j][10]
+-			who.append([tg.chart(d), maxf(tg.field.height_at(d) + minf(_bowls(tg, d), 0.0), 0.0), 0.15 * FighterView.HEIGHT])
++			who.append([tg.chart(d), maxf(tg.field.height_at(d) + minf(_bowls(tg, d), 0.0), 0.0), 0.15 * FighterView.HEIGHT, "fallen %d" % j])
+ 	for w in who:
+ 		var c: Vector2 = w[0]
+ 		if absf(c.x) * pw.cam_rig.zoom * fc.z / maxf(fc.z - c.y, 1.0) > 640.0:
+@@ -712,10 +715,31 @@ func _body_points(tg: RenderTileGround, S: SimState) -> Array:
+ 				var q: float = p.length() / tg._reff
+ 				var dir: Vector3 = (tg._pv * cos(q) + (tg._hd * p.x + tg._sd * p.y) / maxf(p.length(), 1.0e-6) * sin(q)).normalized()
+ 				way.append([p, tg.field.height_at(dir) + _bowls(tg, dir), lerpf(h, fc.y, t)])
+-			out.append([c, h, way])
++			out.append([c, h, way, "%s, %.2f up him" % [w[3], up]])
+ 	return out
+ 
+ 
++## --why-feet: whom the eased line covers and the line at once doesn't, by how much each stands over the sight line where it is worst, and whether _soften took the ground by his feet at once.
++func _feet_why(tg: RenderTileGround, S: SimState, w: Array, hill: bool, t: int, age: int, once: PackedFloat32Array, eased: PackedFloat32Array) -> void:
++	var by: Array = [-1.0e9, 0.0, 0.0, Vector2.ZERO]   # the eased line over the sight line, the one at once there, the open ground there, the place
++	for g in w[2]:
++		tg._prof_rows = eased
++		var e: float = _fore(tg, 1.0e6 if hill else float(g[1]), g[0]) - float(g[2])
++		if e > by[0]:
++			tg._prof_rows = once
++			by = [e, _fore(tg, 1.0e6 if hill else float(g[1]), g[0]) - float(g[2]), float(g[1]) - float(g[2]), g[0]]
++	tg._prof_rows = eased
++	var c: Vector2 = w[0]
++	var x: float = c.x / maxf(1.0 - c.y / maxf(main.pane.cam_rig.dist, 1.0), 0.1)
++	var feet_at: Array = [1.0e9, 0.0, 0.0]   # the nearest of _soften's own feet: how far off, which point of the line, how far over the line
++	for p in tg._feet(S):
++		var at: float = (p.x + tg._turn_u - tg._prof_o) / tg._prof_d
++		if absf(p.x - x) < feet_at[0] and at >= -1.0 and at <= float(tg._prof.size()):
++			feet_at = [absf(p.x - x), at, p.y - tg._prof[clampi(roundi(at), 0, tg._prof.size() - 1)]]
++	print("feet why: tick %d, %d frames since the start or stop, %s%s: the eased line %.1f over the sight line, at once %.1f, the open ground %.1f, at %s of him at %s; his point on the line %.1f by its spacing %.0f; _soften's nearest feet %.0f off at point %.1f, %.0f over the line (it leaves out over %.0f)" % [
++		t, age, w[3], ", with the hill" if hill else "", by[0], by[1], by[2], str((by[3] as Vector2).round()), str(c.round()), (x + tg._turn_u - tg._prof_o) / tg._prof_d, tg._prof_d, feet_at[0], feet_at[1], feet_at[2], RenderLook.TILE_LIFT_TO])
++
++
+ ## The turning line taken at once, as rows (RenderTileGround._profile's own), and everything put back.
+ func _at_once(tg: RenderTileGround, S: SimState) -> PackedFloat32Array:
+ 	var was: Array = [tg._soft.duplicate(), tg._soft_dug.duplicate(), tg._soft_o, tg._soft_d, tg._soft_t, tg._soft_n, RenderTileGround.turn_share]
+@@ -952,6 +976,8 @@ func _swing_run(seed: int) -> Dictionary:
+ 						feet[1] += 1 if c0 else 0
+ 						feet[2] += 1 if c1 else 0
+ 						if c1 and not c0:
++							if why_feet:
++								_feet_why(tg, S, w, hill, t, edge_age, once, eased)
+ 							feet[3] += 1
+ 							if feet[6] < 0:
+ 								feet[6] = t
