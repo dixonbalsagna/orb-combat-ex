@@ -1,0 +1,228 @@
+diff --git a/render/camera/tests/three_things_read.gd b/render/camera/tests/three_things_read.gd
+new file mode 100644
+index 0000000..b1754fe
+--- /dev/null
++++ b/render/camera/tests/three_things_read.gd
+@@ -0,0 +1,222 @@
++extends SceneTree
++## Looks for one Pile-On fight to film that has three things in 20 seconds: a dig on the fight's line with trees or lived-in houses beside it, a heap laid where a slide ends, and a turn of the
++## planet within 5 seconds after a dig (EP, 30 December 2026, for the near ramp's opening). The match alone, no picture, with the film's own scripted player. A count, no check: it changes nothing.
++##   godot --headless --path . --script res://render/camera/tests/three_things_read.gd -- [--planets=7,4,5,9] [--size=big] [--seeds=94,95] [--ticks=3600] [--starts=all|first] [--same=<hash>]
++## --same: planet 4's first fight, seed 94, must have this hash after 1,200 ticks, as the film had it: then the fights found here are the film's own.
++## Trees are the match's; the people are drawn only, so a house that still has some stands for them; the film decides.
++
++const Fight = preload("res://render/camera/tests/slide_hold_check.gd")
++const BH: float = 75.0
++const DEEP: float = 0.3        # body heights: a dig that opens the land in front
++const LINE: float = 3.0        # ... and lies this near the line
++const IN_SIGHT: float = 10.0   # ... and this near the player
++const BESIDE: float = 3.0      # along the line, from the dig's ends
++const FRONT: Vector2 = Vector2(-1.0, 8.0)   # a house's depth, toward the lens
++const AFTER: int = 300         # ticks from a dig to the turn
++const LEAST: float = 5.0       # degrees: less is hardly a turn
++const LONG: int = 1200         # the film
++
++var size: String = "big"
++var ticks: int = 3600
++var fails: int = 0
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var seeds: Array = [94, 95]
++	var first: bool = false
++	var same: String = ""
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",")).map(func(v): return int(v))
++		elif a.begins_with("--seeds="):
++			seeds = Array(a.substr(8).split(",")).map(func(v): return int(v))
++		elif a.begins_with("--size="):
++			size = a.substr(7)
++		elif a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a.begins_with("--starts="):
++			first = a.substr(9) == "first"
++		elif a.begins_with("--same="):
++			same = a.substr(7)
++		else:
++			printerr("three_things_read: %s?" % a)
++			quit(2)
++			return
++	WorldStarts.data()["enabled"] = true
++	if same != "":
++		var su: Dictionary = _setup(4)
++		su["arena"] = WorldStarts.baked(su).arena
++		var h: String = _fight(su, 94, LONG).hash
++		print("%s planet 4's first fight, seed 94, after %d ticks: %s, the film had %s" % ["ok  " if h == same else "FAIL", LONG, h, same])
++		fails += int(h != same)
++	var all: Array = []
++	var played: int = 0
++	var has: Array = [0, 0, 0]
++	for p in planets:
++		var starts: Array = _starts(int(p))
++		if starts.is_empty():
++			print("FAIL planet %d has no starts in the game's list" % int(p))
++			fails += 1
++		for st in (starts.slice(0, 1) if first else starts):
++			for sd in seeds:
++				var su: Dictionary = _setup(int(p))
++				su["arena"] = st.arena
++				var r: Dictionary = _fight(su, int(sd), ticks)
++				played += 1
++				for q in range(3):
++					has[q] += int(r.any[q])
++				r["name"] = "planet %d %s, %s, seed %d" % [int(p), size, st.name, int(sd)]
++				all.append(r)
++				print("     %s: %d of 3, %d digs, %d heaps, %d turns, played %d ticks" % [r.name, r.score, r.digs, r.heaps, r.turns, r.played])
++	all.sort_custom(func(x, y): return x.score > y.score if x.score != y.score else x.rich > y.rich)
++	print("fights with it anywhere, of %d: a dig beside trees or people %d, a heap at a slide's end %d, a turn after a dig %d" % [played, has[0], has[1], has[2]])
++	for r in all.slice(0, 6):
++		print("BEST %s: %d of 3, film ticks %d to %d%s" % [r.name, r.score, r.from, r.from + LONG - 1, r.say])
++	if all.is_empty() or int(all[0].score) < 3:
++		print("     no fight has all three in %d ticks" % LONG)
++	print("three_things_read: %s" % ("%d FAILED" % fails if fails > 0 else "done"))
++	quit(1 if fails > 0 else 0)
++
++
++func _setup(planet: int) -> Dictionary:   # (the film's own)
++	return {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size}
++
++
++func _starts(planet: int) -> Array:
++	var su: Dictionary = _setup(planet)
++	var out: Array = []
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		out.append({"name": "first", "arena": st.arena})
++	var J = WorldStarts.job(su)
++	if J == null or not J.done:
++		return out
++	for k in J.kinds():
++		for n in range(J.found[k].size()):
++			out.append({"name": "%s:%d" % [k, n], "arena": J.found[k][n].arena})
++	return out
++
++
++func _fight(su: Dictionary, seed: int, long: int) -> Dictionary:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
++	S.out.fx.clear()
++	var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0, "rest": 0}
++	var digs: Array = []    # [tick, trees, houses with people]
++	var heaps: Array = []   # tick
++	var turns: Array = []   # [tick it begins, degrees]
++	var n: int = int(S.storeN)
++	var was: PackedFloat64Array = CamPlaces.frame_of(S)
++	var on: bool = false
++	var t: int = 0
++	while t < long and S.horde.over == 0:
++		SimCore.step(S, [Fight._pad(S, 0, pad, t), null, null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		var f: PackedFloat64Array = CamPlaces.frame_of(S)
++		var moves: bool = S.swing != null and S.swing.active
++		if moves and not on:
++			turns.append([t, 0.0])
++		if moves:
++			turns[-1][1] += absf(rad_to_deg(CamPlaces.turn_between(was, f)))
++		on = moves
++		was = f
++		if int(S.storeN) < n:
++			n = int(S.storeN)
++		var dug: Array = []
++		while n < int(S.storeN):
++			var o: int = n * WorldStore.STRIDE
++			n += 1
++			if int(S.store[o]) == WorldStore.KIND_HEAP:
++				if not RenderSlideHeap._building(S, S.store, o) and absf(_at(S, f, o + 1).x) < IN_SIGHT * BH:
++					heaps.append(t)
++				continue
++			var d: Array = _dig(S, f, o)
++			if not d.is_empty():
++				dug.append(d)
++		if not dug.is_empty():
++			digs.append([t] + _beside(S, f, dug))
++		t += 1
++	var out: Dictionary = {"hash": str(SimHash.stateHash(S).gameplay), "played": t, "digs": digs.size(), "heaps": heaps.size(), "turns": turns.size(), "score": 0, "rich": 0, "from": 0, "say": "",
++		"any": [digs.any(func(d): return d[1] + d[2] > 0), not heaps.is_empty(), false]}
++	SimCore.dispose(S)
++	var after: Array = []   # [the dig's tick, the turn's, degrees]
++	for u in turns:
++		if u[1] < LEAST:
++			continue
++		for i in range(digs.size() - 1, -1, -1):
++			if digs[i][0] < u[0]:
++				if u[0] - digs[i][0] <= AFTER:
++					after.append([digs[i][0], u[0], u[1]])
++				break
++	out.any[2] = not after.is_empty()
++	for from in range(0, maxi(t - LONG, 0) + 1, 30):
++		var end: int = from + LONG
++		var a: Array = digs.filter(func(d): return d[0] >= from + 30 and d[0] < end - 60 and d[1] + d[2] > 0)
++		var b: Array = heaps.filter(func(h): return h >= from + 30 and h < end - 60)
++		var c: Array = after.filter(func(q): return q[0] >= from + 30 and q[1] < end - 90)
++		var score: int = int(not a.is_empty()) + int(not b.is_empty()) + int(not c.is_empty())
++		var rich: int = mini(a.size(), 5) + mini(b.size(), 5) + 2 * mini(c.size(), 3)
++		if score > out.score or (score == out.score and rich > out.rich):
++			out.score = score
++			out.rich = rich
++			out.from = from
++			out.say = "\n       digs beside trees or people [tick, trees, houses with people]: %s\n       heaps at ticks %s\n       turns [dig, turn begins, degrees]: %s" % [str(a.slice(0, 8)), str(b.slice(0, 8)),
++				str(c.map(func(q): return [q[0], q[1], int(round(q[2]))]).slice(0, 6))]
++	return out
++
++
++## Where the planet point at o of the store lies seen from the player: [along the line, depth toward the lens].
++func _at(S: SimState, f: PackedFloat64Array, o: int) -> Vector2:
++	return _lies(S, f, Vector3(S.store[o], S.store[o + 1], S.store[o + 2]))
++
++
++func _lies(S: SimState, f: PackedFloat64Array, q: Vector3) -> Vector2:
++	var l: PackedFloat64Array = CamPlaces.on_line(f, S.fighters[0].x)
++	var R: float = CamPlaces.radius()
++	return Vector2(R * atan2(q.dot(Vector3(l[3], l[4], l[5])), q.dot(Vector3(l[0], l[1], l[2]))), R * asin(clampf(q.dot(CamPlaces.side(f)), -1.0, 1.0)))
++
++
++## A dig deep enough, on the line and in sight: where it begins and ends along the line, from the player. Else [].
++func _dig(S: SimState, f: PackedFloat64Array, o: int) -> Array:
++	var kd: int = int(S.store[o])
++	var a: Vector2 = Vector2.ZERO
++	var b: Vector2 = Vector2.ZERO
++	if kd == WorldStore.KIND_CRATER:
++		if S.store[o + 5] < DEEP * BH:
++			return []
++		a = _at(S, f, o + 1)
++		b = a + Vector2(S.store[o + 4], 0.0)
++		a -= Vector2(S.store[o + 4], 0.0)
++	elif kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR:
++		if S.store[o + 7] < DEEP * BH:
++			return []
++		a = _at(S, f, o + 1)
++		b = _at(S, f, o + 4)
++	else:
++		return []
++	if minf(absf(a.y), absf(b.y)) > LINE * BH or minf(absf(a.x), absf(b.x)) > IN_SIGHT * BH:
++		return []
++	return [minf(a.x, b.x), maxf(a.x, b.x)]
++
++
++## [trees, houses with people] beside this tick's digs.
++func _beside(S: SimState, f: PackedFloat64Array, dug: Array) -> Array:
++	var lo: float = INF
++	var hi: float = -INF
++	for d in dug:
++		lo = minf(lo, d[0] - BESIDE * BH)
++		hi = maxf(hi, d[1] + BESIDE * BH)
++	var trees: int = 0
++	for tr in S.trees:
++		var x: float = SimWrap.sdx(S.fighters[0].x, tr.x)
++		trees += int(tr.alive and x > lo and x < hi)
++	var houses: int = 0
++	for i in range(mini(S.buildings.size(), S.bDir.size() / 3)):
++		var h = S.buildings[i]
++		if not h.alive or h.popAlive <= 0.0:
++			continue
++		var q: Vector2 = _lies(S, f, Vector3(S.bDir[3 * i], S.bDir[3 * i + 1], S.bDir[3 * i + 2]))
++		houses += int(q.x > lo and q.x < hi and q.y > FRONT.x * BH and q.y < FRONT.y * BH)
++	return [trees, houses]
