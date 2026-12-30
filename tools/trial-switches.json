@@ -281,6 +281,25 @@
       "to": true
     },
     {
+      "id": "air_above",
+      "what": "From high above, a thin lit band of air lies along the planet's edge. Before, the land covered it, and far rows of houses went half black against the sky.",
+      "owner": "Rendering (docs/rendering/pending/air-above)",
+      "file": "data/render/sight-line.json",
+      "path": ["air", "on"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "stars_high",
+      "what": "High above the planet, where the sky goes black, the stars come out at any time of day. Before, a daytime sky up there was empty.",
+      "owner": "Rendering (docs/rendering/pending/stars-high)",
+      "file": "data/render/sight-line.json",
+      "path": ["stars", "on"],
+      "from": false,
+      "to": true,
+      "needs": ["air_above"]
+    },
+    {
       "id": "near_ramp",
       "what": "The ground between you and the camera keeps its shape while the camera moves. Before, any land high enough to stand in the way was pressed down and shifted under you with every zoom and every step.",
       "owner": "Rendering (docs/rendering/near-ramp.md)",
@@ -694,6 +713,15 @@
       "to": true
     },
     {
+      "id": "crater_rim_ease",
+      "what": "A crater beside another no longer ends in a step at its rim",
+      "owner": "World (docs/world/pending/rim-ease/)",
+      "file": "data/biomes/craters.json",
+      "path": ["globe", "rimEase"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "crater_cut_only",
       "what": "A crater on a slope no longer fills in its low side into a raised drum, and a blow inside an older crater digs down from it: craters only ever cut into the ground.",
       "owner": "World (docs/world/crater-new-base.md); Orb's rule of 2026-12-18",
@@ -965,6 +993,16 @@
       ]
     },
     {
+      "id": "plough_ground",
+      "what": "Where a sliding body goes from one kind of ground to another, the trench opens as deep behind them as it is going to be. Before, it could drop a second time a moment later.",
+      "owner": "Rendering (docs/rendering/pending/plough-ground)",
+      "file": "data/render/plough.json",
+      "path": ["groundAhead"],
+      "from": false,
+      "to": true,
+      "needs": ["plough"]
+    },
+    {
       "id": "slide_heap",
       "what": "The heap a thrown fighter ends up against is loose earth, piled right across the end of the trench and as wide as it. Before, it was a grey, checkered mound, like a fallen building's rubble.",
       "owner": "Rendering (docs/rendering/slide-heap.md; Game Design's ground-that-breaks.md section 1.9)",
@@ -1110,6 +1148,15 @@
       "path": ["bystanders", "warnBh"],
       "from": 0,
       "to": 8
+    },
+    {
+      "id": "water_built_bed",
+      "what": "A crater dug on dry ground that fills with water is stood in, not on top of",
+      "owner": "World (docs/world/pending/lake-floor-2/)",
+      "file": "data/biomes/water.json",
+      "path": ["floor", "builtBed"],
+      "from": false,
+      "to": true
     },
     {
       "id": "planet_change",
@@ -1271,6 +1318,15 @@
       "needs": ["struggle_burst"]
     },
     {
+      "id": "wet_copies",
+      "what": "A body that slides near water opens its trench right under it. Before, close to water it could slide on over unbroken ground, and the trench came only after it had stopped.",
+      "owner": "Rendering (docs/rendering/pending/orb-state-reds)",
+      "file": "data/render/still-ground.json",
+      "path": ["wetCopies"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "struggle_crater",
       "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",
       "owner": "World (docs/world/struggle-meet.md); Encounter's call in sim/director/beam.gd; Combat (docs/combat/pending/struggle-crater-row)",
@@ -1300,6 +1356,26 @@
       "path": ["chips", "enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "pack_over_pace",
+      "what": "an enemy streaking in beside a house stops outside it, and flies over a house in its way where you can see it; before, it landed inside and was out at the side in the same moment",
+      "owner": "Encounter (docs/director/pending/orb-state-rows/)",
+      "file": "data/director/interrupts.json",
+      "path": ["walls", "overPace", "pack"],
+      "from": false,
+      "to": true,
+      "needs": ["walls"]
+    },
+    {
+      "id": "over_pace",
+      "what": "a lunge at someone behind a house flies over its roof where you can see it, and lands a few ticks later; before, it crossed the whole house in one tick",
+      "owner": "Encounter (docs/director/pending/orb-state-rows/)",
+      "file": "data/director/interrupts.json",
+      "path": ["walls", "overPace", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["walls"]
     },
     {
       "id": "dash_through",

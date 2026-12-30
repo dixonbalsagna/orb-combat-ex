@@ -47,6 +47,12 @@ static func frame_of(S, pw, bi: int) -> Array:
 	return [o, ax, up, ax.cross(up), boxes]
 
 
+## Is instance kk of building bi out of the picture with the hill it stands on (PlanetView.fore_houses)? As building.gdshader reads it: a place past the list's end puts it far under the ground.
+static func gone(pl, bi: int, kk: int) -> bool:
+	var r: float = ((pl._stub_tex0 if pl._row0[bi] >= 0 else pl._stub_tex)[0] as Image).get_pixelv(PlanetView.inst_xy(kk, 0, 1)).r
+	return r >= 1.0e7 and r < 2.0e7 and int((r - 1.0e7 + 500.0) / 2000.0) > PlanetView.FORE_PLACES
+
+
 ## A falling building's tiers in the air (RenderCollapse), each a frame of its own as frame_of has them, with its instance last: Vector2i(building, instance) -> frame. From the transforms the view wrote (PlanetView.record_writes).
 static func tiers_of(S, pw, bi: int) -> Dictionary:
 	var out: Dictionary = {}
@@ -57,7 +63,7 @@ static func tiers_of(S, pw, bi: int) -> Dictionary:
 	var down: float = maxf((pl.fore_down.get(bi, Vector2.ZERO) as Vector2).x, 0.0)
 	for kk in (pl._coll[bi][1] as Dictionary).values():
 		var t = src.writes.get(Vector2i(1 if pl._row0[bi] >= 0 else 0, kk), [null, null])[0]
-		if t == null:
+		if t == null or gone(pl, bi, kk):
 			continue
 		var at := func(v: Vector3) -> Vector3:
 			var p: Vector3 = (t as Transform3D) * v

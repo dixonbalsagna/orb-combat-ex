@@ -640,6 +640,8 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walls_check.gd'
       - name: Walls check, negative control (a blind line contact must be seen)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/walls_check.gd -- --negative-control'
+      - name: Dash through (the highest form's dash goes through a house and breaks it, a barred landmark stops it; it sets the walls and its own switch, and each row has its control with the switch off; Simulation; about 30 s)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/dash_through_check.gd'
       - name: Meet check (a sent body meets a building, the projectile rule; glance, through, embed, bounce, stop, what a building keeps, the juggle; Simulation projectiles; about 20 s)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/meet_check.gd'
       - name: Meet check, negative control (unbreakable buildings must be seen)
@@ -770,6 +772,7 @@ jobs:
         run: |
           out="${RUNNER_TEMP}/crater-swing-neg.txt"
           if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --negative-swing > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the swing negative control passed: the swing row cannot fail"; exit 1; fi
+          if ! grep -q '^FAIL swing: JUMPS IN THE PICTURE' "$out" || ! grep -q '^FAIL edges: JUMPS IN THE PICTURE' "$out"; then sed 's/^/control: /' "$out"; echo "the swing negative control must be red in both rows for a jump in the picture"; exit 1; fi
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *CRATER STILL: 2 check\(s\) failed' "$out"
@@ -980,6 +983,10 @@ jobs:
       - name: Controls input tests (all of sim/input/test, 3 at a time)
         run: |
           ls sim/input/test/*_test.gd | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
+
+      # Controls' first match from fresh settings, on pads; its controls are rows of its own.
+      - name: First match on a pad (Controls)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/input/test/first_match_check.gd'
 
   godot-roll-render:
     name: Godot headless checks 3 of 3 (rollback, field rollback)
@@ -1247,7 +1254,7 @@ jobs:
   orb-state:
     name: Orb's full state 1a (the Pile-On horde check, part a, t1 to t13)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; part a of the horde check (t1 to t13), about 9 minutes with the six Pile-On rows on (the EP, 2026-12-20, a busy PC); split in three on 2026-12-20, it was half a, about 20
+    timeout-minutes: 60   # budget 40 min (until 29 December 30 of 45: a slow machine ran out of time before the last step); part a of the horde check (t1 to t13), about 9 minutes with the six Pile-On rows on (the EP, 2026-12-20, a busy PC); split in three on 2026-12-20, it was half a, about 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1941,11 +1948,11 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
-      - name: "... negative control (every skirt as short as it was: must fail)"
+      - name: "... negative control (no skirt hangs from any tile: must fail)"
         if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/gap-shallow.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --shallow --only=10 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --no-skirts --only=10 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
@@ -2075,6 +2082,17 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL 2\.' "$out"
+      - name: "High up the stars come out at any hour, 2 to 3 pixels wide, and low down nothing changes (stars_high_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/stars_high_check.gd'
+      - name: "... negative control (the switch does nothing: rows 1, 5 and 8 must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/stars-high.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/stars_high_check.gd -- --asbefore > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          for n in 1 5 8; do grep -qE "^ *FAIL $n\\." "$out" || { echo "row $n did not fail"; exit 1; }; done
       - name: "Lane colours, colour-blind presets and safe-area insets (lane_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lane_check.gd'
@@ -2547,12 +2565,48 @@ jobs:
       - name: Throw rollback on the trench, negative control (a release heard and not run again must be seen, in the ground too)
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --stack --negative-control'
+
+  net-9:
+    name: Network checks 9 (throw rollback from the entrance's holes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; about 26 by run of e46f82f4d
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       - name: Throw rollback from the entrance's holes (as the game begins a match, both ways at tiers 2 to 4, late release and mid-slide; Netcode)
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --entry'
+
+  net-11:
+    name: Network checks 11 (the negative control of the throw rollback from the entrance's holes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; about 24 (cut off after 21 in job net-9)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       - name: Throw rollback from the entrance's holes, negative control
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --entry --negative-control'
+
+  net-10:
+    name: Network checks 10 (throw rollback with a house in the way, and its control)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; guess 17
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       - name: Throw rollback with a house in the way (tiers 2 to 4, the ticks it is hit in are run again; Netcode)
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --house'
@@ -2789,7 +2843,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, new-planets, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-sim-walk, godot-sim-ground, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, orb-state-h, orb-state-i, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site, render-checks-orb-part2, render-checks-orb-part3, render-checks-orb-d-seen, orb-state-i-slide]
+    needs: [qa, sim, data, new-planets, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-sim-walk, godot-sim-ground, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, orb-state-h, orb-state-i, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-9, net-10, net-11, net-8, webrtc, world, site, render-checks-orb-part2, render-checks-orb-part3, render-checks-orb-d-seen, orb-state-i-slide]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

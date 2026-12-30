@@ -77,6 +77,22 @@ func _copies(d: Vector3) -> Array:
 	return out
 
 
+## The finest tiles in the picture round d, each made a copy where it can be one.
+func _make_copies(d: Vector3) -> void:
+	for k in fd._layer.keys():
+		if (int(k) >> 3) & 7 == RenderTileField.LEVELS - 1 and int(fd._layer[k]) < RenderTileField.POOL and fd._looked_at(int(k)) and (RenderTileGround._center(int(k) & 7, RenderTileField.level_n(RenderTileField.LEVELS - 1), (int(k) >> 6) & 511, int(k) >> 15) - d).length() * fd.R < 1500.0:
+			fd._draft(int(k))
+
+
+## Do two of these copies share an edge?
+func _meet(keys: Array) -> bool:
+	for a in keys:
+		for b in keys:
+			if int(a) & 63 == int(b) & 63 and absi(((int(a) >> 6) & 511) - ((int(b) >> 6) & 511)) + absi((int(a) >> 15) - (int(b) >> 15)) == 1:
+				return true
+	return false
+
+
 ## Each of a copy's points as it's drawn, the new craters open: what the tile has, and what the card's floors make of it.
 func _drawn(k: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
@@ -194,6 +210,7 @@ func _run() -> void:
 	# the steepest dry place in the picture where the finest tiles stand
 	var best: Vector3 = Vector3.ZERO
 	var steep: float = -1.0
+	var hills: Array = []   # [units up and down, its number, the place]
 	for q in range(400):
 		var d: Vector3 = _near(tg._pv, 90.0 * float(q % 20) - 900.0, 90.0 * float(q / 20) - 900.0)
 		var k: int = RenderTileField.key_at(d, RenderTileField.LEVELS - 1)
@@ -205,14 +222,19 @@ func _run() -> void:
 			var e: Vector3 = _near(d, 1.2 * WIDE * cos(float(a) * PI / 4.0), 1.2 * WIDE * sin(float(a) * PI / 4.0))
 			lo = minf(lo, _own(e))
 			hi = maxf(hi, _own(e))
-		if lo > 100.0 and hi - lo > steep:
-			steep = hi - lo
-			best = d
-	_ok(best != Vector3.ZERO, "0. the stage: a hill in the picture, on the finest tiles")
+		if lo > 100.0:
+			hills.append([hi - lo, q, d])
+	# ... and where two copies meet: a tile with water in it can't be one while wet_copies is off (RenderTileField._draft), and the steepest place may have a single one then
+	hills.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0] if a[0] != b[0] else a[1] < b[1])
+	for e in hills:
+		_make_copies(e[2])
+		if _meet(_copies(e[2])):
+			steep = e[0]
+			best = e[2]
+			print("COPIES KEEP: the stage is hill %d of %d by steepness, copies with water %s" % [hills.find(e) + 1, hills.size(), "allowed" if RenderTileField.copies_wet else "not allowed"])
+			break
+	_ok(best != Vector3.ZERO, "0. the stage: a hill in the picture, on the finest tiles, where two copies meet")
 	if best != Vector3.ZERO:
-		for k in fd._layer.keys():
-			if (int(k) >> 3) & 7 == RenderTileField.LEVELS - 1 and int(fd._layer[k]) < RenderTileField.POOL and fd._looked_at(int(k)) and (RenderTileGround._center(int(k) & 7, RenderTileField.level_n(RenderTileField.LEVELS - 1), (int(k) >> 6) & 511, int(k) >> 15) - best).length() * fd.R < 1500.0:
-				fd._draft(int(k))
 		_settle()
 		var keys: Array = _copies(best)
 		var first: Dictionary = {}
