@@ -1,0 +1,186 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  z1:
+    name: "Trench row by size, main's data"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/z1-0.patch
+          true
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set +e
+          "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd -- --more-trench > ctl.log 2>&1; code=$?
+          set -e
+          cat ctl.log
+          if grep -qE "Can't load script|Parse Error|File not found|Failed to load script" ctl.log; then echo "THE CONTROL NEVER RAN"; exit 1; fi
+          if ! grep -qE "FAILED: .*trench" ctl.log; then echo "THE CONTROL SAID NO FAIL LINE: it must fail"; exit 1; fi
+          echo "the control fails for its own reason, as it must"
+  z2:
+    name: "Trench row by size, the copy's state"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/z2-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z2-1.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set +e
+          "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd -- --more-trench > ctl.log 2>&1; code=$?
+          set -e
+          cat ctl.log
+          if grep -qE "Can't load script|Parse Error|File not found|Failed to load script" ctl.log; then echo "THE CONTROL NEVER RAN"; exit 1; fi
+          if ! grep -qE "FAILED: .*trench" ctl.log; then echo "THE CONTROL SAID NO FAIL LINE: it must fail"; exit 1; fi
+          echo "the control fails for its own reason, as it must"
+  z3:
+    name: "Trench row by size, batch 1's camera rows"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/z3-0.patch
+          true
+          printf 'height_tilt\nmany_above\nwhole_body\nfinish_room\ncalm_brawl\npile_wider\nswing_still\nthrow_wide\nswing_line\nfast_settle\npile_on_calm\ncalm_town\nrun_calm\ncalm_sweep\nlayout_calm_normal\nreduced_pan_cap\nreduced_layout_calm\n' > tools/try-list.txt && node tools/orb-state.mjs . --as-copy=tools/try-list.txt
+          true
+          printf 'height_tilt\nmany_above\nwhole_body\nfinish_room\ncalm_brawl\npile_wider\nswing_still\nthrow_wide\nswing_line\nfast_settle\npile_on_calm\ncalm_town\nrun_calm\ncalm_sweep\nlayout_calm_normal\nreduced_pan_cap\nreduced_layout_calm\n' > tools/try-list.txt && node tools/orb-state.mjs . --as-copy=tools/try-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set +e
+          "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd -- --more-trench > ctl.log 2>&1; code=$?
+          set -e
+          cat ctl.log
+          if grep -qE "Can't load script|Parse Error|File not found|Failed to load script" ctl.log; then echo "THE CONTROL NEVER RAN"; exit 1; fi
+          if ! grep -qE "FAILED: .*trench" ctl.log; then echo "THE CONTROL SAID NO FAIL LINE: it must fail"; exit 1; fi
+          echo "the control fails for its own reason, as it must"
+  z4:
+    name: "One throw traced"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/z4-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z4-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z4-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z4-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z4-4.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/camera/tests/throw_real_check.gd -- --join=on --want=solo4-lost-slope --trace --focus=430
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code

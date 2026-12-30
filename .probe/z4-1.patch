@@ -1,0 +1,178 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index f1dd861..f5229bc 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -28,6 +28,8 @@
+     "_swingStill": "off; swing-still (docs/camera/pending/swing-still), with Reduce flashing on, outside a Pile-On: the picture stays level and centred while the planet turns under a fight. Off, it tilts 4 degrees low and leans a little for the turn, and comes back up during the next blows. The turn itself, and every throw, stay as they are.",
+     "throwWhole": false,
+     "_throwWhole": "off; throw-whole (docs/camera/pending/throw-whole), with throw_wide only: a struggle's loser stays whole in their half while the split opens",
++    "joinOwn": false,
++    "_joinOwn": "off; join-own (docs/camera/pending/join-own): as the two halves of a split join or part, each starts from the picture it shows, not from where its fighter would stand in it, so it never moves by the difference in one tick",
+     "throwWide": false,
+     "_throwWide": "off; throw-wide (docs/camera/pending/throw-wide), both flash settings: when a beam struggle ends in a one on one and its loser is thrown, one eased move takes the one view out with both of them in it, no push in first; a long throw opens the split while both are still whole, before they get too small, and a short one never splits; off, the loser leaves the picture and a split opens to catch them up",
+     "pileOnCalm": false,
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index bb79fdf..7121435 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -7134,6 +7134,15 @@ func _anchor(S: SimState, i: int) -> Vector2:
+ 	return rest.lerp(target, smoothstep(0.0, 1.0, q))
+ 
+ 
++## join-own: where half i's own picture has its fighter now, which is where its blend with the one view begins (and ends, as a split opens). Its anchor is where they'd be if the picture
++## followed them; it may not: it waits at the end of a rush for them, or still catches up. From the anchor, the first tick of the door moved the whole half by the difference. Somebody outside
++## the half's own picture counts from its edge, whole.
++func _join_rest(i: int, f, z: float) -> Vector2:
++	var at: Vector2 = _proj(_owns[i].x, _owns[i].y, _owns[i].z, _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - float(_fz[i]))
++	var m: float = minf(0.6 * CamParams.BODY_H * z, 0.25 * vh)
++	return Vector2(clampf(at.x, m, vw - m), clampf(at.y, m, vh - m))
++
++
+ func _cam_from_focus(i: int, z: float, p: Vector2, fz: float = 0.0) -> Vector3:
+ 	return _cam_at(_fx[i], _fy[i], fz, z, p, _ng_tip[i])
+ 
+@@ -7354,6 +7363,7 @@ var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has ha
+ var whole_body: bool = CamPlaces.piece("wholeBody")   # whole-body (CamParams.WB_*; data/camera/swing.json pieces, off on main; docs/camera/pending/whole-body)
+ var many_above: bool = CamPlaces.piece("manyAbove")   # many-above (data/camera/swing.json pieces, off on main; docs/camera/pending/many-above): _above_marks
+ var finish_room: bool = CamPlaces.piece("finishRoom")   # finish-room (CamParams.FR_*; data/camera/swing.json pieces, off on main; docs/camera/pending/finish-room): _fr_tick
++var join_own: bool = CamPlaces.piece("joinOwn")   # join-own (swing.json pieces, off; docs/camera/pending/join-own): _join_rest
+ var throw_whole: float = CamParams.TW_KEEP_OPEN if CamPlaces.piece("throwWhole") else 0.0   # throw-whole (swing.json pieces, off; docs/camera/pending/throw-whole): as the split opens on a long throw, the thrown one's half keeps up with them and the other half doesn't brake hard; 0: off
+ var _tw_last: Array = [null, null]             # ... where each half's camera was last tick, and how it was going, widths a tick
+ var _tw_v: Array = [Vector2.ZERO, Vector2.ZERO]
+@@ -7871,7 +7881,7 @@ func _update_cameras(S: SimState) -> void:
+ 			freeze = true   # a rush's pane waits RUSH_COMMIT_TICKS before its cut ahead: still, not following him (the whip of a pane chasing 18,000 units a second was 63 more rush jolts in the sweep)
+ 		if _rush_pin[i]:
+ 			var rp = f.rush
+-			if rp == null or (_rt(rp) == null and not bool(_pin_point[i])) or solo_kind != "" or sep < 0.999:
++			if rp == null or (_rt(rp) == null and not bool(_pin_point[i])) or solo_kind != "" or (sep < 0.999 and not (join_own and _slam_slot >= 0)):   # (join-own: while the door shuts the half stays where it was)
+ 				_rush_pin[i] = false
+ 				_pin_point[i] = false
+ 				# The rush ended before he got there (a parry, a knock-back): a pane aimed far from him cuts back to him once,
+@@ -8246,9 +8256,11 @@ func _outputs(S: SimState) -> void:
+ 			if bool(_cp_ok[i]):
+ 				# (calm-panes: to where his half keeps him, not its ordinary resting place: when this blend let go, the picture jumped from one to the other)
+ 				rest_i = _proj(_owns[i].x, _owns[i].y, _owns[i].z, _pp(i), vw, vh, f_i.x, f_i.y + CamParams.CHEST, float(f_i.z) - float(_fz[i]))
++			elif join_own:
++				rest_i = _join_rest(i, f_i, o.z)
+ 			o = _cam_at(f_i.x, f_i.y + CamParams.CHEST, fz_i, o.z, Vector2(lerpf(ps.x, rest_i.x, 1.0 - w), lerpf(ps.y, rest_i.y, 1.0 - w_y)), _ng_tip[i])
+ 			if _sv_hold:
+-				sv_pt = ps.lerp(_anchors[i], 1.0 - w)
++				sv_pt = ps.lerp(rest_i if join_own else Vector2(_anchors[i]), 1.0 - w)
+ 		# Whatever the blends do, the drawn zoom never changes faster than the comfort limit; the slam's door gets the
+ 		# higher SLAM_ZOOM_RATE (it was exempt: 0.2 of a log unit in one tick, the largest jolt in the sweep's scan).
+ 		if _oz_valid:
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 8eb91fd..4956780 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -52,7 +52,7 @@ const SETTINGS: Array = [
+ 	"launch_room_sides", "launch_room_wide", "calm_sweep", "pile_top_speed", "lunge_gentle", "pile_calm", "roof_look", "juggle_look", "jug_lead", "jug_lean_v", "wind_move",
+ 	"reveal_high", "pitch_ease", "focus_ease", "two_lead", "calm_panes", "pane_open_hold", "pane_up", "curve", "curve_one", "calm_two", "target_frame", "reduced_pan_cap",
+ 	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager",
+-	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole"
++	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole", "join_own"
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
+diff --git a/render/camera/tests/throw_real_check.gd b/render/camera/tests/throw_real_check.gd
+index 3ce5814..427deac 100644
+--- a/render/camera/tests/throw_real_check.gd
++++ b/render/camera/tests/throw_real_check.gd
+@@ -31,6 +31,11 @@ var focus := -99
+ var whole := -1.0   # --whole=<widths>: SplitRig.throw_whole, instead of the data's (0: off)
+ var freeze := -1   # --freeze=<ticks>: how long the blow that ends a struggle holds the thrown one (beamStruggle.burst.run.freezeTicks), instead of the data's
+ var want: PackedStringArray = []
++## A half's own fighter goes up or down in it by at most this share of its height in a tick, from the parting to the joining: 0.045 of the width, what the camera's own rule allows a picture (CamParams.TRAVEL_MAX),
++## set on 30 December before the count. Asked where join-own is on; told elsewhere. --join=on|off: it, whatever the data says, and the row is asked either way (off must fail it).
++const HALF_STEP := 0.08
++var join := ""
++var steps: Array = []   # a throw's largest: [share of the height, throw, player, tick, how far the split was open]
+ var rows := 0
+ var meet_most := 0.0   # how far apart the halves' pictures are while the split is nearly shut, the worst of all throws, of the width
+ var meet_at := ""
+@@ -60,6 +65,8 @@ func _rig(S: SimState, red: bool, human: int, seat: int) -> SplitRig:
+ 	r.throw_wide = on
+ 	if whole >= 0.0:
+ 		r.throw_whole = whole
++	if join != "":
++		r.join_own = join == "on"
+ 	r.door_ease = door
+ 	r.reset(S, VW, VH)
+ 	return r
+@@ -77,6 +84,12 @@ func _init() -> void:
+ 		if a.begins_with("--freeze="):
+ 			freeze = int(a.substr(9))
+ 			DirInterrupt.data().beamStruggle.burst.run.freezeTicks = freeze
++		if a.begins_with("--join="):
++			join = a.substr(7)
++			if not join in ["on", "off"]:
++				print("throw_real_check: FAILED to start: --join=on or --join=off")
++				quit(2)
++				return
+ 		if a.begins_with("--want="):
+ 			want = a.substr(7).split(",")
+ 	if not CamPlaces.piece("throwWide"):
+@@ -105,6 +118,16 @@ func _init() -> void:
+ 			_one("solo", sd, sd % 2, form)
+ 	if want.is_empty():   # (each mode is asked with the loser level, over and under)
+ 		ok(thrown.has(0) and thrown.has(1), "either one was thrown, by real struggles won by either")
++	steps.sort_custom(func(p, q): return p[0] > q[0])
++	var over: Array = steps.filter(func(q): return q[0] > HALF_STEP)
++	for q in over:
++		print("  HALF STEP %.3f of the height, %.0f px: %s, player %d, tick %d, the split %.2f open" % [q[0], q[0] * VH, q[1], q[2], q[3], q[4]])
++	var asked: bool = join != "" or SplitRig.new().join_own
++	var said: String = "in %d of %d throws with two halves, a half's own fighter goes up or down in it by more than %.2f of the height in a tick (none may; the most %.3f, %s); join-own %s" % [over.size(), steps.size(), HALF_STEP, steps[0][0] if not steps.is_empty() else 0.0, steps[0][1] if not steps.is_empty() else "none", join if join != "" else ("on" if asked else "off")]
++	if asked:
++		ok(steps.size() >= (1 if not want.is_empty() else 30) and over.is_empty(), said)
++	else:
++		print("HALF STEPS (told, join-own is off): %s" % said)
+ 	print("throw_real_check: the halves' pictures at most %.4f of the width apart while nearly shut (%s)" % [meet_most, meet_at])
+ 	print("throw_real_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
+ 	quit(1 if failed > 0 else 0)
+@@ -164,6 +187,8 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 	var y := [0.0, 0.0]
+ 	var dropped := -99
+ 	var sep0 := 0.0
++	var half_y: Array = [NAN, NAN]   # where each half had its own fighter up and down last tick, a share of its height
++	var half_most: Array = []
+ 	var gap0 := 0.0
+ 	var rushed := false
+ 	var late := 0.0
+@@ -295,6 +320,16 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 				n.excused += 1
+ 			else:
+ 				n.off.append(u)
++		# how far a half's own fighter goes up or down in it in this tick
++		for i in range(2):
++			var tall_: float = NAN
++			if fr.sep > 0.001 and fr.shows(i):
++				tall_ = DrawnPlace.at(fr, i, S.fighters[i].x, S.fighters[i].y, float(S.fighters[i].z), CamParams.CHEST).y / VH
++				if not is_nan(half_y[i]) and not fr.cut and not free:
++					var st_: float = absf(tall_ - half_y[i])
++					if half_most.is_empty() or st_ > half_most[0]:
++						half_most = [st_, tag, i + 1, u, fr.sep]
++			half_y[i] = tall_
+ 		# the picture's pace, a pane at a time; at the join the one view may be either half's (the door that shuts hands it over)
+ 		var now: Array = []
+ 		for i in range(2):
+@@ -363,6 +398,8 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 			break
+ 		if u > 760:
+ 			break
++	if not half_most.is_empty():
++		steps.append(half_most)
+ 	SimCore.dispose(S)
+ 	var how: String = "%s, Reduce flashing %s: %s" % [tag, "on" if red else "off", "nobody thrown" if loser < 0 else "player %d thrown, %.0f across and %.0f up and down at the most" % [loser + 1, n.far.x, n.far.y]]
+ 	ok(loser == 1 - win and n.off.is_empty() and n.part.is_empty() and n.push == 0, "%s; somebody not whole on %d ticks%s%s" % [how, n.off.size(), ("" if n.off.is_empty() else " (%s)" % str(n.off).left(60)) + ("" if n.part.is_empty() else ", between two ticks at %s" % str(n.part).left(60)), "" if n.excused == 0 else "; %d more as the simulation dropped a body" % n.excused] + ("" if n.next < 0 else "; the next blow parts them at %d" % n.next) + ("" if n.side == 0 else "; the winner past the side in the close-up on %d" % n.side) + ("" if n.push == 0 else "; NOT WHOLE during the push on %d (from its second second on)" % n.push) + ("" if n.door == 0 else "; in the closing doorway on %d" % n.door))
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index dc9ed78..b276920 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -24,6 +24,7 @@
+         "swingStill": { "type": "boolean" },
+         "throwWide": { "type": "boolean" },
+         "throwWhole": { "type": "boolean" },
++        "joinOwn": { "type": "boolean" },
+         "calmBrawl": { "type": "boolean" },
+         "launchRoom": { "type": "boolean" },
+         "launchRoomTop": { "type": "boolean" },
