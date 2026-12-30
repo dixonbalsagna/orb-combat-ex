@@ -1,0 +1,13 @@
+diff --git a/sim/director/pile_chase.gd b/sim/director/pile_chase.gd
+index 46f2330..9bfce3d 100644
+--- a/sim/director/pile_chase.gd
++++ b/sim/director/pile_chase.gd
+@@ -429,6 +429,8 @@ static func keep(S: SimState) -> void:
+ 			continue
+ 		if limitForTests:
+ 			_kept(S, A)
++			if lastForTests and flying(A) and A.rush != null and A.rush.tgt != null and A.hd.at > S.tick:
++				A.rush.end = eased(S, A)   # its next step planned again from here: the walls and the limit had their last say after the plan, so it was off by a hair (0.6 units over the limit)
+ 		_stood(A)
+ 		if not flying(A):
+ 			_s(A, P_TOP, -_g(A, P_TOP))   # (over, and kept this once: the limit can still be read)
