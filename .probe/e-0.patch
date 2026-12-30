@@ -1,0 +1,36 @@
+diff --git a/net/tools/throw_rollback_check.gd b/net/tools/throw_rollback_check.gd
+index 92b4a3446..c8a35e1a8 100644
+--- a/net/tools/throw_rollback_check.gd
++++ b/net/tools/throw_rollback_check.gd
+@@ -285,6 +285,17 @@ func _entrySpot(spec: Dictionary) -> Array:
+ 	var lv: Array = []
+ 	if _openRun(S, x0, way, false, 8) < REACH - HOLE:
+ 		lv = [x0, 0, LONG, WorldTerrain.groundY(S, x0)]
++	# measured, not assumed: no step between neighbouring columns over a tenth of a body height
++	if lv.is_empty() and _worstStep(S, x0, way) > 0.1 * BH:
++		lv = [x0, 0, LONG, WorldTerrain.groundY(S, x0)]
++	if not lv.is_empty():
++		_level(S, lv[0], way, lv[3], lv[1], lv[2])
++	var rough: float = _worstStep(S, x0, way)
++	if rough > 0.1 * BH:
++		print("      saw nothing: after levelling, the line still steps %.0f units (%.2f bh); the entrance's hole gives no other place" % [rough, rough / BH])
++		SimCore.dispose(S)
++		return []
++	print("      worst step accepted on the line: %.1f units (%.2f bh)" % [rough, rough / BH])
+ 	spec["cleared"] = clear
+ 	var out: Array = [D.x, way, floorY, lv]
+ 	SimCore.dispose(S)
+@@ -387,6 +398,13 @@ func _pick(list: Array, skip: int, apart: float) -> Array:
+ 
+ 
+ ## The columns k0 to k1 going `way` from x, made level at height h (the deform layer, as a crater would dig it).
++func _worstStep(S: SimState, x: float, way: int) -> float:
++	var worst: float = 0.0
++	for k in range(1, LONG + 1):
++		worst = maxf(worst, absf(WorldTerrain.groundY(S, SimWrap.wrap(x + float(way * k) * SimConst.COL)) - WorldTerrain.groundY(S, SimWrap.wrap(x + float(way * (k - 1)) * SimConst.COL))))
++	return worst
++
++
+ func _level(S: SimState, x: float, way: int, h: float, k0: int, k1: int) -> void:
+ 	var c: int = int(floor(SimWrap.wrap(x) / SimConst.COL))
+ 	for k in range(k0, k1 + 1):
