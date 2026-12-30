@@ -1,0 +1,270 @@
+diff --git a/render/camera/tests/hill_places_read.gd b/render/camera/tests/hill_places_read.gd
+new file mode 100644
+index 0000000..a3eb1a4
+--- /dev/null
++++ b/render/camera/tests/hill_places_read.gd
+@@ -0,0 +1,264 @@
++extends SceneTree
++## hill-places (docs/camera/pending/hill-places): where does land close in front of the fight stand over the fighters' feet? A count, not a check of the camera: a minute's Pile-On for one player from
++## every start the game's list has for a planet, on the game's own camera with the near ramp and the lens rule off. The scripted player is launch_room_check's.
++##   godot --headless --path . --script res://render/camera/tests/hill_places_read.gd -- --planets=7   [--size=big] [--ticks=3600] [--only=<kind>:<n>]
++## A picture counts if land as it lies, between a tenth and nineteen twentieths of the way from the fight's line to the lens, stands over the sight line to the player's feet (or to the ground of the line
++## there, where that's higher) by MARGIN, in at least COLUMNS of the ACROSS sight lines across the picture. As it lies: today's picture presses such land down, and "pressed" says in how much of the picture.
++
++const Room = preload("res://render/camera/tests/launch_room_check.gd")
++const Read = preload("res://render/camera/tests/near_ground_read.gd")
++const VW: float = 1280.0
++const VH: float = 720.0
++const EVERY: int = 10        # ticks between two pictures read
++const ACROSS: int = 9
++const COLUMNS: int = 2
++const DEPTHS: int = 20
++const MARGIN: float = 0.1    # body heights
++const PLACE: float = 0.30    # the EP, 30 December: a place counts from this share of its pictures on
++const FLAT: float = 0.05     # ... and open, flat ground stays under this
++const LONG: int = 120        # pictures in the stretch a film would take: 20 s
++
++var size: String = "big"
++var ticks: int = 3600
++var fails: int = 0
++var real: Callable
++
++
++func _ok(cond: bool, what: String) -> void:
++	fails += int(not cond)
++	print("%s %s" % ["ok  " if cond else "FAIL", what])
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var only: String = ""
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",", false)).map(func(q): return int(q))
++		elif a.begins_with("--size="):
++			size = a.substr(7)
++		elif a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a.begins_with("--only="):
++			only = a.substr(7)
++	WorldStarts.data()["enabled"] = true
++	_staged(int(planets[0]))
++	var all: Array = []
++	for p in planets:
++		all.append_array(_planet(int(p), only))
++	_sum("ALL", all)
++	print("hill_places_read: %s" % ("the counter can be believed" if fails == 0 else "%d FAILED: the counts say nothing" % fails))
++	quit(1 if fails > 0 else 0)
++
++
++func _setup(planet: int) -> Dictionary:
++	return {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size}
++
++
++## The planet's starts: the first fight's, and every spot of every kind the menu can deal; "town" marks the one a Pile-On gets of its kind (the nearest town still clear of it).
++func _starts(planet: int) -> Array:
++	var su: Dictionary = _setup(planet)
++	var out: Array = []
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		out.append({"name": "FIRST FIGHT", "kind": st.kind, "arena": st.arena})
++	var J = WorldStarts.job(su)
++	if J == null or not J.done:
++		return out
++	for k in J.kinds():
++		var town: Dictionary = J._spot(k, 0, [], {"mode": "pile-on"})
++		for n in range(J.found[k].size()):
++			var s: Dictionary = J.found[k][n]
++			out.append({"name": "%s:%d%s" % [k, n, " TOWN" if not town.is_empty() and is_same(s, town) else ""], "kind": k, "arena": s.arena})
++	return out
++
++
++func _planet(planet: int, only: String) -> Array:
++	var list: Array = _starts(planet)
++	_ok(list.size() > 1, "planet %d %s has %d starts in the game's list" % [planet, size, list.size()])
++	var got: Array = []
++	for s in list:
++		if only != "" and not String(s.name).begins_with(only):
++			continue
++		var was: int = Time.get_ticks_msec()
++		var su: Dictionary = _setup(planet)
++		su["arena"] = s.arena
++		var r: Dictionary = _fight(su, ticks)
++		r["name"] = s.name
++		r["planet"] = planet
++		got.append(r)
++		print("%s planet %d %s, generation %d, %s (%s): %s; %.0f s" % ["PLACE" if r.n >= 100 and _share(r) >= PLACE else "start", planet, size, r.gen, s.name, s.kind, _line(r), 0.001 * float(Time.get_ticks_msec() - was)])
++	if only == "" and not got.is_empty():
++		var flat: Dictionary = got[0]
++		for r in got:
++			if r.rise < flat.rise:
++				flat = r
++		_ok(flat.n >= 100 and _share(flat) < FLAT, "the flattest start of planet %d (%s, land in front at most %.1f bh over the line's) has near land over the feet in %.1f of 100 pictures (under %.0f)" % [planet, flat.name, flat.rise, 100.0 * _share(flat), 100.0 * FLAT])
++	_sum("PLANET %d" % planet, got)
++	return got
++
++
++func _share(r: Dictionary) -> float:
++	return float(r.over) / maxf(float(r.n), 1.0)
++
++
++func _line(r: Dictionary) -> String:
++	return "near land over the feet in %.1f of 100 pictures (%d of %d), in front of the player themself %.1f, by %.1f bh at the most; today's picture presses %.1f of 100 places of the nearer half; the best 20 s from tick %d: %.0f of 100; at the start land in front is at most %.1f bh over the line's" % [
++		100.0 * _share(r), r.over, r.n, 100.0 * float(r.hid) / maxf(float(r.n), 1.0), r.most, 100.0 * r.slab / maxf(float(r.reads), 1.0), r.from, 100.0 * r.best, r.rise]
++
++
++func _sum(what: String, rows: Array) -> void:
++	for w in ["every start", "FIRST FIGHT", "TOWN"]:
++		var of: Array = rows.filter(func(r): return w == "every start" or w in String(r.name))
++		var n := 0
++		var over := 0
++		var hid := 0
++		var places := 0
++		for r in of:
++			n += r.n
++			over += r.over
++			hid += r.hid
++			places += int(r.n >= 100 and _share(r) >= PLACE)
++		print("%s, %s: %d starts, %d of them places; near land over the feet in %.2f of 100 pictures (%d of %d), in front of the player themself %.2f" % [what, w, of.size(), places, 100.0 * over / maxf(float(n), 1.0), over, n, 100.0 * hid / maxf(float(n), 1.0)])
++
++
++func _rig(S: SimState) -> SplitRig:
++	var r := SplitRig.new()   # (as main.gd sets it)
++	r.swing_view = CamPlaces.piece("swingView")
++	r.peak_launch = CamPlaces.piece("peakLaunch")
++	r.launch_director = CamPlaces.piece("launchDirector")
++	r.close_brawl = CamPlaces.piece("closeBrawl")
++	r.readable = CamPlaces.piece("readable")
++	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
++	r.follow_through = CamPlaces.piece("followThrough")
++	r.flight_reveal = CamPlaces.piece("flightReveal")
++	r.flat_mode = CamPlaces.flat_mode()
++	r.flash_reduced = true
++	r.lens_floor = false
++	r.near_ground = false
++	r.test_human_slot = -2
++	r.reset(S, VW, VH)
++	return r
++
++
++func _fight(su: Dictionary, long: int) -> Dictionary:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 90 + int(su.planet), {"p1": false, "p2": true}, su)
++	S.out.fx.clear()
++	var r: SplitRig = _rig(S)
++	var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0}
++	var out: Dictionary = {"n": 0, "over": 0, "hid": 0, "most": 0.0, "slab": 0.0, "reads": 0, "from": 0, "best": 0.0, "rise": 0.0, "gen": int(S.frame.gen) if S.frame != null else -1}
++	var seen: Array = []   # [tick, whether it counts]
++	for t in range(long):
++		if S.horde.over != 0:
++			break
++		var P = S.fighters[0]
++		if t == 1:
++			out.rise = _rise(S, P.x)
++		var inp: SimIntent = Room._pad(S, 0, pad, t)
++		P.hp = P.maxhp
++		P.ki = maxf(P.ki, 60.0)
++		SimCore.step(S, [inp, null, null, null, null])
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		r.step(S, VW, VH, ev)
++		if t % EVERY != 0 or t < 60 or P.out or r.intro_active or r.fold_active or r._ov_kind != "":
++			continue
++		var fr: SplitFrame = r.current()
++		if not fr.shows(0):
++			continue
++		var o: Vector3 = _over(S, fr, P)
++		out.n += 1
++		out.over += int(o.x >= COLUMNS)
++		out.hid += int(o.z > 0.0)
++		out.most = maxf(out.most, o.y)
++		seen.append([t, int(o.x >= COLUMNS)])
++		if out.n % 3 == 1:
++			out.slab += float(Read.read(S, fr, 0).slab)
++			out.reads += 1
++	SimCore.dispose(S)
++	var sum := 0
++	for i in range(seen.size()):
++		sum += int(seen[i][1])
++		if i >= LONG:
++			sum -= int(seen[i - LONG][1])
++		if i >= LONG - 1 and float(sum) / LONG > out.best:
++			out.best = float(sum) / LONG
++			out.from = seen[i - LONG + 1][0]
++	return out
++
++
++## In the player's picture: over how many of the sight lines across it near land stands, by how much at the most (body heights), and whether it does on the one to the player themself.
++func _over(S: SimState, fr: SplitFrame, P) -> Vector3:
++	var f: PackedFloat64Array = CamPlaces.frame_of(S)
++	var bh: float = CamParams.BODY_H
++	var z: float = maxf(fr.cam_z[0], 0.001)
++	var dist: float = fr.vh / (2.0 * z * CamParams.TAN_HALF_FOV)
++	var p: float = deg_to_rad(fr.pitch_of(0))
++	var lens: float = fr.cam_y[0] + (CamParams.PLANE_Y - 0.5) * fr.vh / z + dist * sin(p)
++	var back: float = dist * cos(p)
++	var two: bool = fr.shows(0) and fr.shows(1)
++	var mid: float = 0.0
++	var half_w: float = 0.5
++	if two and absf(fr.n.x) > 0.5:
++		mid = -0.25 * signf(fr.n.x)
++		half_w = 0.25
++	var out := Vector3.ZERO
++	for a in range(ACROSS + 1):   # (the last: the one to the player)
++		var off: float = (mid + half_w * (2.0 * (float(a) + 0.5) / float(ACROSS) - 1.0)) * fr.vw / z if a < ACROSS else SimWrap.sdx(fr.cam_x[0], P.x)
++		var foot: float = maxf(P.y, CamPlaces.land_top(S, f, SimWrap.wrap(fr.cam_x[0] + off), 0.0))
++		var most: float = -1.0e9
++		for d in range(2, DEPTHS):
++			var t: float = float(d) / float(DEPTHS)
++			var g: float = CamPlaces.land_top(S, f, SimWrap.wrap(fr.cam_x[0] + off * (1.0 - t)), t * back) - t * t * back * back * PI / SimConst.W
++			most = maxf(most, (g - lerpf(foot, lens, t)) / bh)
++		if most > MARGIN:
++			if a < ACROSS:
++				out.x += 1.0
++				out.y = maxf(out.y, most)
++			else:
++				out.z = 1.0
++	return out
++
++
++## How far land in front rises over the line's own at the start, body heights: 40 to either side, 2 to 24 toward the camera.
++func _rise(S: SimState, x: float) -> float:
++	var f: PackedFloat64Array = CamPlaces.frame_of(S)
++	var bh: float = CamParams.BODY_H
++	var most: float = 0.0
++	for a in range(-10, 11):
++		var at: float = SimWrap.wrap(x + float(a) * 4.0 * bh)
++		var line: float = CamPlaces.land_top(S, f, at, 0.0)
++		for d in range(1, 13):
++			most = maxf(most, (CamPlaces.land_top(S, f, at, float(d) * 2.0 * bh) - line) / bh)
++	return most
++
++
++## The counter itself: the same fight over land that's level toward the camera at sea height must print nothing, and with a bank of 6 body heights put in front of the line the bar and more.
++func _staged(planet: int) -> void:
++	real = CamPlaces.land_top_source
++	var list: Array = _starts(planet)
++	if list.is_empty():
++		_ok(false, "no start on planet %d to stage the counter on" % planet)
++		return
++	for bank in [false, true]:
++		CamPlaces.land_top_source = _bank if bank else _level
++		var su: Dictionary = _setup(planet)
++		su["arena"] = list[0].arena
++		var r: Dictionary = _fight(su, 900)
++		var s: float = _share(r)
++		_ok(r.n >= 40 and (s >= PLACE if bank else s < FLAT), "staged, %s: near land over the feet in %.1f of 100 pictures (%d; %s)" % ["a bank in front" if bank else "level ground", 100.0 * s, r.n, "at least 30" if bank else "under 5"])
++	CamPlaces.land_top_source = real
++
++
++func _level(_S, _f: PackedFloat64Array, _x: float, _z: float) -> float:
++	return 0.0
++
++
++func _bank(S, f: PackedFloat64Array, x: float, z: float) -> float:
++	var mine: Callable = CamPlaces.land_top_source
++	CamPlaces.land_top_source = real
++	var y: float = CamPlaces.land_top(S, f, x, 0.0)
++	CamPlaces.land_top_source = mine
++	return y + (6.0 * CamParams.BODY_H if z > 4.0 * CamParams.BODY_H and z < 14.0 * CamParams.BODY_H else 0.0)
