@@ -135,6 +135,8 @@ static func bakeEntry(J: Job) -> Dictionary:
 	var pick: Dictionary = picks("throwPick") if WorldPlanetSize.colsOf(J.setup) == SimConst.PLANET_NC_MEDIUM else {}   # (the hand picks were thrown on medium)
 	if setName() != "" and WorldPlanetSize.nameOf(J.setup) == "big":   # the changed planets were thrown at big size too
 		pick = picks("throwPickBig")
+	if setName() != "" and WorldPlanetSize.nameOf(J.setup) == "small":   # and at small size
+		pick = picks("throwPickSmall")
 	var key: String = str(int(J.setup.planet))
 	var hand = pick.get(key, 0)   # a planet whose own first choice throws badly takes a later one (starts.json throwPick: found by throwing from each)
 	var other: bool = hand is Dictionary   # and one whose folded range throws badly everywhere takes another kind of ground, named with it
@@ -874,8 +876,8 @@ class Job extends RefCounted:
 		var used: Array = []   # the starts of the matches before this one: a new start keeps away from the last few
 		var out: Dictionary = {}
 		var deals: Dictionary = {}   # the deal's own scenes on this planet, where the baked file serves this setup (a searched job answers the same)
-		if kind == "surprise" and WorldPlanetSize.colsOf(setup) == SimConst.PLANET_NC_MEDIUM and not WorldStarts._bakedKinds(setup).is_empty():   # (the deal's scenes are medium's ground)
-			deals = WorldStarts.picks("dealSpot").get(str(int(setup.planet)), {})
+		if kind == "surprise" and WorldPlanetSize.colsOf(setup) >= SimConst.PLANET_NC_MEDIUM and not WorldStarts._bakedKinds(setup).is_empty():   # (the deal's scenes are medium's ground)
+			deals = WorldStarts.picks("dealSpot" if WorldPlanetSize.colsOf(setup) == SimConst.PLANET_NC_MEDIUM else "dealSpotBig").get(str(int(setup.planet)), {})
 		for m in range(n + 1):
 			var k: String = kind
 			if kind == "surprise":
@@ -906,6 +908,8 @@ class Job extends RefCounted:
 
 	## Which kind the deal gives match `m`: five cards a deal, shuffled by the planet's seed; a card with nothing on this planet passes its turn to the next.
 	func _card(m: int) -> String:
+		var cols_: int = WorldPlanetSize.colsOf(setup)
+		var skip: Array = [] if cols_ < SimConst.PLANET_NC_MEDIUM else WorldStarts.picks("dealSkip" if cols_ == SimConst.PLANET_NC_MEDIUM else "dealSkipBig").get(str(int(setup.planet)), [])   # kinds with no passing start on this planet (starts.json)
 		var hand: Array = []
 		var last: String = ""
 		var d: int = 0
@@ -922,7 +926,7 @@ class Job extends RefCounted:
 				var names: Array = WorldStarts.CARDS[c]
 				for at in range(names.size()):
 					var name_: String = names[(d + at) % names.size()]
-					if found.has(name_):
+					if found.has(name_) and not skip.has(name_):
 						cards.append(name_)
 						break
 			if cards.size() > 1 and cards[0] == last:
