@@ -1,0 +1,59 @@
+diff --git a/render/tools/floor_adds_check.gd b/render/tools/floor_adds_check.gd
+index 541822b341698294be99734736815a38f71f12e6..a087e9614879e8465bbcc19c96660b19a3f1c8bb 100644
+--- a/render/tools/floor_adds_check.gd
++++ b/render/tools/floor_adds_check.gd
+@@ -68,6 +68,22 @@ func _own(d: Vector3) -> float:
+ 	return WorldStore._fieldH(S, d.x, d.y, d.z)
+ 
+ 
++## The level of the tile this pane draws at a planet direction, or -1: none lies there (out of the picture).
++func _mesh_level(d: Vector3) -> int:
++	var B: PackedFloat32Array = tg._buf
++	for t in range(tg._drawn):
++		var o: int = t * 16
++		var w: float = d.dot(Vector3(B[o], B[o + 4], B[o + 8]))
++		if w < 0.5:
++			continue
++		var size: float = B[o + 11]
++		var a: float = (atan(d.dot(Vector3(B[o + 1], B[o + 5], B[o + 9])) / w) / (PI / 4.0) - B[o + 3]) / size
++		var b: float = (atan(d.dot(Drawn.third(B, o)) / w) / (PI / 4.0) - B[o + 7]) / size
++		if a >= 0.0 and a <= 1.0 and b >= 0.0 and b <= 1.0:
++			return roundi(log(2.0 / size / float(RenderTileField.LEVEL0)) / log(2.0))
++	return -1
++
++
+ ## Dry ground with no mark on it: [its middle, the bearing where the hill beside a crater there stands highest over it, by how much]. steep: one with a hill, else one with none.
+ func _place(steep: bool, not_at: Vector3) -> Array:
+ 	var best: Array = []
+@@ -83,9 +99,9 @@ func _place(steep: bool, not_at: Vector3) -> Array:
+ 			var e: Vector3 = _near(d, 1.15 * WIDE * cos(by), 1.15 * WIDE * sin(by))
+ 			var p: PackedFloat64Array = WorldStore.parts(S, e.x, e.y, e.z)
+ 			good = good and _own(e) > 100.0 and p[0] == 0.0 and p[1] == 0.0
+-			if steep and good and not beside:
+-				fd.height_at(e)
+-				good = (int(fd._keys[fd._at_any]) >> 3) & 7 == RenderTileField.LEVELS - 1
++			if steep and good:   # in the picture: the pane draws no tile out of it, and the row asks the drawn ground
++				var mesh: int = _mesh_level(e)
++				good = mesh >= (1 if beside else RenderTileField.LEVELS - 1)
+ 			if _own(e) - mid > float(top[1]):
+ 				top = [by, _own(e) - mid]
+ 		good = good and (steep or float(top[1]) >= SLOPES)
+@@ -232,7 +248,8 @@ func _run() -> void:
+ 	_settle()
+ 	print("FLOOR ADDS: %s, the texture has a second number: %s, trenches laid from the floor: %s, craters only cut: %s, floors in their first frame: %s" % ["on" if RenderTileField.floor_adds else "OFF", fd._two, WorldTrench.cutsFromFloor(), WorldCraters.globeCutOnly(), RenderTileField.floor_now and fd.together])
+ 	var hill: Array = _place(true, Vector3.ZERO)
+-	_ok(not hill.is_empty() and float(hill[2]) > 25.0, "there is dry ground with a hill beside it (%.0f units over the middle)" % (float(hill[2]) if not hill.is_empty() else 0.0))
++	print("     the pane draws %d tiles; the hill's middle is on one of level %d (-1: none, out of the picture)" % [tg._drawn, _mesh_level(hill[0]) if not hill.is_empty() else -1])
++	_ok(not hill.is_empty() and float(hill[2]) > 25.0, "there is dry ground in the picture with a hill beside it (%.0f units over the middle)" % (float(hill[2]) if not hill.is_empty() else 0.0))
+ 	if hill.is_empty():
+ 		_end()
+ 		return
+@@ -292,7 +309,7 @@ func _run() -> void:
+ 		var e: Array = seen[k]
+ 		var by_kind: String = "mesh of level %d on the ground of level %d, %s" % [e[1], e[2], "on its points" if e[3] else "between them"]
+ 		sums[by_kind] = [int(sums.get(by_kind, [0, 0.0])[0]) + 1, 0.0]
+-		finest += 1 if e[1] == RenderTileField.LEVELS - 1 else 0
++		finest += 1 if e[1] >= RenderTileField.LEVELS - 1 and e[2] == RenderTileField.LEVELS - 1 else 0
+ 	var corners: int = seen.size()
+ 	var jump: float = 0.0
+ 	var jump_t: int = -1

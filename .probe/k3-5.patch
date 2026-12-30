@@ -1,0 +1,306 @@
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index 5f7d4f7a4f8da40ae1279a97bb51f2a741f23dac..07e741e3d85ee534263546c164c3a4e54f4b6c19 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -8,6 +8,7 @@
+   "startSecond": false,
+   "door": false,
+   "floorAdds": false,
++  "floorPoints": false,
+   "heapsQuick": false,
+   "copiesKeep": false,
+   "groovesKeep": false,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 2b667f29089012e05e58da4fa0d39dadf00f6c6a..51ae7d1587181ecec67666558843c363877c00de 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["plough_ground", "air_above", "stars_high", "wet_copies", "beam_runs_out", "slide_house", "near_ramp", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 09a0f97b2710a6adffa8baa3472dc7746340c0b8..64bb3b442a8d7814b682c314cae70605b1e941ac 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -335,6 +335,7 @@ func _ready() -> void:
+ 	RenderTileField.queue_on = (RenderTileGround.still_data().get("queue", false) == true or args.has("groundqueue")) and not args.has("nogroundqueue") and not RenderTileGround.rims   # what's missing of the ground is made by how much it shows, and before it's in the picture (data/render/still-ground.json queue)
+ 	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
+ 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
++	RenderTileField.floor_at_points = (RenderTileGround.still_data().get("floorPoints", false) == true or args.has("floorpoints")) and not args.has("nofloorpoints")   # a new crater's level floor as the tiles will have it, from its first picture on
+ 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+ 	RenderTileField.copies_wet = (RenderTileGround.still_data().get("wetCopies", false) == true or args.has("wetcopies")) and not args.has("nowetcopies")   # a ground tile with water in it is copied for a trench as a dry one is (data/render/still-ground.json wetCopies)
+ 	RenderTileField.wet_step = RenderTileField.WET_STEP_FINE if RenderTileField.copies_wet and RenderTileField.wet_deep else RenderTileField.WET_STEP
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 414027fb71571d5f357554981b4642823768bf8c..8b12edded931f8e416e3b4909369d8eba076ce55 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -29,6 +29,7 @@ const FACES: Array = [
+ var R: float = 1.0
+ var hts: Texture2DArray
+ static var floor_adds: bool = false  # a new crater's level floor adds to an old trench or burn under it in the picture, as it does in the match (data/render/still-ground.json floorAdds; --flooradds)
++static var floor_at_points: bool = false   # ... and is worked out at the ground's own points, straight between them, as the tiles will have it (_floor_at; data/render/still-ground.json floorPoints; --floorpoints)
+ var _two: bool = false               # ... so the heights' texture has the trench's depth beside each height (tile_groove in tile_read.gdshaderinc). Without it: the heights alone
+ const NOTE_ROOM: float = 0.6         # units: a depth's note (dug_of) can be this far off, so less than this beside a trench is nothing
+ var ids: Texture2DArray
+@@ -3319,7 +3320,7 @@ func height_at(d: Vector3, finest: int = LEVELS - 1) -> float:
+ 			else:
+ 				y = hs[q + TEX + 1] + (1.0 - fa) * (hs[q + TEX] - hs[q + TEX + 1]) + (1.0 - fb) * (hs[q + 1] - hs[q + TEX + 1])
+ 			if L > 0 and not floors.is_empty():
+-				y += floor_lift(d, y, _marks_at(lay, q, fa, fb), true, _groove_at(lay, q, fa, fb))
++				y += _floor_at(d, y, lay, q, fa, fb, true)
+ 			return y
+ 	return 0.0
+ 
+@@ -4037,6 +4038,7 @@ func floors_send() -> void:
+ 		m.set_shader_parameter("fl_a", a)
+ 		m.set_shader_parameter("fl_b", b)
+ 		m.set_shader_parameter("fl_ease", 1.0 / (WorldCraters.globeFlattenFade() - 1.0))
++		m.set_shader_parameter("fl_pts", 1.0 if floor_at_points else 0.0)
+ 		m.set_shader_parameter("fl_cut", 1.0 if WorldCraters.globeCutOnly() else 0.0)
+ 		m.set_shader_parameter("fl_slope", Vector2(WorldCraters.globeRepose(), WorldCraters.globeFlattenSpare()))
+ 		for q in range(4):
+@@ -4116,6 +4118,23 @@ func floor_lift(d: Vector3, h: float, dug: float, whole: bool, groove: float = 0
+ 	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
+ 
+ 
++## What the new craters' level floors move a layer's ground by at point q and the place past it (d there, h its height). With floor_at_points between the points: straight between what they move those by, on the
++## mesh's own triangles. Worked out at the place itself, the ground bent there until the tiles had the crater and ran straight from then on: a step 15 frames after the blow (tile_node does the same).
++func _floor_at(d: Vector3, h: float, lay: int, q: int, fa: float, fb: float, whole: bool) -> float:
++	if not floor_at_points or (minf(fa, 1.0 - fa) < 0.001 and minf(fb, 1.0 - fb) < 0.001):
++		return floor_lift(d, h, _marks_at(lay, q, fa, fb), whole, _groove_at(lay, q, fa, fb))
++	var g: PackedFloat32Array = _gs[lay]
++	var adds: bool = _adds() and g.size() == TEX * TEX
++	var past: bool = fa + fb > 1.0
++	var sum: float = 0.0
++	for e in ([[TEX + 1, fa + fb - 1.0], [1, 1.0 - fb], [TEX, 1.0 - fa]] if past else [[0, 1.0 - fa - fb], [1, fa], [TEX, fb]]):
++		if float(e[1]) <= 0.0:
++			continue
++		var p: int = q + int(e[0])
++		sum += float(e[1]) * floor_lift(_point_dir(_keys[lay], p % TEX - 1, p / TEX - 1), _hs[lay][p], dug_of(_cs[lay], p), whole, maxf(-g[p], 0.0) if adds else 0.0)
++	return sum
++
++
+ ## Do the floors add to the trenches in this picture? Only where they do in the match, and where a new bowl takes the trenches under it in its own frame.
+ func _adds() -> bool:
+ 	return _two and take_now and WorldTrench.cutsFromFloor() and WorldCraters.globeCutOnly()
+@@ -5345,7 +5364,7 @@ func layer_floor(lay: int, gx: float, gy: float, d: Vector3, h: float) -> float:
+ 	var j: int = clampi(int(floor(gy + 1.0e-4)), 0, TEX - 2)
+ 	var fa: float = clampf(gx - float(i), 0.0, 1.0)
+ 	var fb: float = clampf(gy - float(j), 0.0, 1.0)
+-	return floor_lift(d, h, _marks_at(lay, j * TEX + i, fa, fb), false, _groove_at(lay, j * TEX + i, fa, fb))
++	return _floor_at(d, h, lay, j * TEX + i, fa, fb, false)
+ 
+ 
+ ## The lift the shared placement gives what stands at strip x, height y, depth z (bend.gdshaderinc globe_lift's twin).
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index bc9cc0e361b9cd87577cd8f645b68cebe69453b5..f15572f97b5e6951be1d01425d359c801568357d 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -41,6 +41,7 @@ uniform vec4 fl_h0[12];            // ... and the hill's slope round it on eight
+ uniform vec4 fl_h1[12];
+ uniform vec2 fl_slope = vec2(1.25, 0.35);   // WorldCraters.globeRepose, globeFlattenSpare
+ uniform float fl_ease = 1.0;       // 1 / (WorldCraters.globeFlattenFade() - 1)
++uniform float fl_pts = 0.0;        // 1: worked out at the ground's own points and straight between them, as the tiles will have it (RenderTileField.floor_at_points)
+ uniform float fl_cut = 0.0;        // 1: a floor only cuts (WorldCraters.globeCutOnly)
+ uniform float crater_look = 0.0;   // Art's crater (RenderTileGround.crater_look): the rest of its numbers are RenderLook.CRATER_*
+ uniform vec4 crater_rings = vec4(6.0, 40.0, 120.0, 0.12);   // depth of the lip, the outer wall's end, the inner wall's end; below .w of slope it's floor
+@@ -219,7 +220,17 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
+ 		float t10 = tile_groove(i0 + ivec2(1, 0), layer);
+ 		float t01 = tile_groove(i0 + ivec2(0, 1), layer);
+ 		float t11 = tile_groove(i0 + ivec2(1, 1), layer);
+-		fl_l = tile_floor(dir, h, fl_d, f.x + f.y <= 1.0 ? t00 + f.x * (t10 - t00) + f.y * (t01 - t00) : t11 + (1.0 - f.x) * (t01 - t11) + (1.0 - f.y) * (t10 - t11));
++		if (fl_pts > 0.5 && (abs(f.x - floor(f.x + 0.5)) > 0.001 || abs(f.y - floor(f.y + 0.5)) > 0.001)) {   // between the ground's points: RenderTileField._floor_at
++			bool fl_far = f.x + f.y > 1.0;
++			float fl_c = dsize / 25.0;
++			vec2 fl_p = d0xy + (vec2(i0) - vec2(1.0)) * fl_c;
++			fl_l = fl_far ? (f.x + f.y - 1.0) * tile_floor(tile_dir(n, u, wv, fl_p + vec2(fl_c)), h11, e11, t11) + (1.0 - f.y) * tile_floor(tile_dir(n, u, wv, fl_p + vec2(fl_c, 0.0)), h10, e10, t10)
++					+ (1.0 - f.x) * tile_floor(tile_dir(n, u, wv, fl_p + vec2(0.0, fl_c)), h01, e01, t01)
++				: (1.0 - f.x - f.y) * tile_floor(tile_dir(n, u, wv, fl_p), h00, e00, t00) + f.x * tile_floor(tile_dir(n, u, wv, fl_p + vec2(fl_c, 0.0)), h10, e10, t10)
++					+ f.y * tile_floor(tile_dir(n, u, wv, fl_p + vec2(0.0, fl_c)), h01, e01, t01);
++		} else {
++			fl_l = tile_floor(dir, h, fl_d, f.x + f.y <= 1.0 ? t00 + f.x * (t10 - t00) + f.y * (t01 - t00) : t11 + (1.0 - f.x) * (t01 - t11) + (1.0 - f.y) * (t10 - t11));
++		}
+ 		h += fl_l;
+ 		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : (wet < 0.0 ? wet - fl_l : 0.0);   // (a lake's level stays where it is; a pool under the ground keeps its sign)
+ 	}
+diff --git a/render/tools/drawn_ground.gd b/render/tools/drawn_ground.gd
+index 86b841b090b9b8dcaaa57bf118f4b28cfab3494d..cc55c682554658171e229a488c55c4c923e080db 100644
+--- a/render/tools/drawn_ground.gd
++++ b/render/tools/drawn_ground.gd
+@@ -171,7 +171,19 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool =
+ 		var e10: float = dug.call(i0 + 1, j0)
+ 		var e01: float = dug.call(i0, j0 + 1)
+ 		var e11: float = dug.call(i0 + 1, j0 + 1)
+-		h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11), tf._groove_at(lay, clampi(j0, 0, 26) * 28 + clampi(i0, 0, 26), fx, fy))
++		if RenderTileField.floor_at_points and (minf(fx, 1.0 - fx) > 0.001 or minf(fy, 1.0 - fy) > 0.001):   # between the ground's points: straight between what it is at them
++			var cell: float = dsize / 25.0
++			var x0: float = floor((px + 1.0) / dsize + 0.001) * dsize - 1.0 + float(i0 - 1) * cell
++			var y0: float = floor((py + 1.0) / dsize + 0.001) * dsize - 1.0 + float(j0 - 1) * cell
++			var add: float = 0.0
++			for e in ([[1, 1, fx + fy - 1.0], [1, 0, 1.0 - fy], [0, 1, 1.0 - fx]] if fx + fy > 1.0 else [[0, 0, 1.0 - fx - fy], [1, 0, fx], [0, 1, fy]]):
++				if float(e[2]) > 0.0:
++					var q: int = clampi(j0 + int(e[1]), 0, 27) * 28 + clampi(i0 + int(e[0]), 0, 27)
++					var gs: PackedFloat32Array = tf._gs[lay]
++					add += float(e[2]) * floors(tg, _dir(n, u, v, x0 + float(e[0]) * cell, y0 + float(e[1]) * cell), hs[q], RenderTileField.dug_of(cs, q), maxf(-gs[q], 0.0) if tf._adds() and gs.size() == 784 else 0.0)
++			h += add
++		else:
++			h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11), tf._groove_at(lay, clampi(j0, 0, 26) * 28 + clampi(i0, 0, 26), fx, fy))
+ 	if own:
+ 		return [gm, h, h]
+ 	var y: float = h + laid(S, pw, tg, d)
+diff --git a/render/tools/floor_adds_check.gd b/render/tools/floor_adds_check.gd
+index a087e9614879e8465bbcc19c96660b19a3f1c8bb..40d6321e1cb8f16c1b21c2cd1ca1a70b34213fca 100644
+--- a/render/tools/floor_adds_check.gd
++++ b/render/tools/floor_adds_check.gd
+@@ -8,7 +8,9 @@ extends SceneTree
+ ##   3. with the switch off everything is as it was: the same numbers to the card, the same floor over a trench;
+ ##   4. the picture's own sum (read back from its material) is the field's.
+ ##
+-##   godot --headless --path . --script res://render/tools/floor_adds_check.gd [-- --floorsdeeper]   (the deeper of the two, as before: row 1 must fail)
++##   5. what stands on the ground (height_at) is moved nowhere either, between the points too.
++##
++##   godot --headless --path . --script res://render/tools/floor_adds_check.gd [-- --floorsdeeper]   (the deeper of the two, as before: row 1 must fail) [-- --betweenpoints] (the floor worked out at the place itself, as before: rows 1 and 5 must fail)
+ 
+ const Drawn := preload("res://render/tools/drawn_ground.gd")
+ const WIDE: float = 240.0   # units: the crater's radius
+@@ -94,6 +96,7 @@ func _place(steep: bool, not_at: Vector3) -> Array:
+ 		var mid: float = _own(d)
+ 		var good: bool = mid > 150.0
+ 		var top: Array = [0.0, -1.0e9]
++		var wide: bool = false   # --beside: a tile one size up under it somewhere
+ 		for a in range(16):
+ 			var by: float = float(a) * PI / 8.0
+ 			var e: Vector3 = _near(d, 1.15 * WIDE * cos(by), 1.15 * WIDE * sin(by))
+@@ -102,9 +105,10 @@ func _place(steep: bool, not_at: Vector3) -> Array:
+ 			if steep and good:   # in the picture: the pane draws no tile out of it, and the row asks the drawn ground
+ 				var mesh: int = _mesh_level(e)
+ 				good = mesh >= (1 if beside else RenderTileField.LEVELS - 1)
++				wide = wide or mesh == RenderTileField.LEVELS - 2
+ 			if _own(e) - mid > float(top[1]):
+ 				top = [by, _own(e) - mid]
+-		good = good and (steep or float(top[1]) >= SLOPES)
++		good = good and (steep or float(top[1]) >= SLOPES) and (wide or not beside or not steep)
+ 		if good and (best.is_empty() or (float(top[1]) > float(best[2])) == steep):
+ 			best = [d, top[0], top[1]]
+ 	return best
+@@ -234,6 +238,7 @@ func _run() -> void:
+ 	await process_frame
+ 	RenderTileField.steady_fill = true
+ 	RenderTileField.floor_adds = "--floorsdeeper" not in OS.get_cmdline_user_args()   # (whatever the data says: render/core/main.gd has read that by now)
++	RenderTileField.floor_at_points = "--betweenpoints" not in OS.get_cmdline_user_args()
+ 	WorldTrench.setOn(true)
+ 	WorldCraters.setCutOnly(true)
+ 	main.start_match(4, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+@@ -369,6 +374,7 @@ func _run() -> void:
+ 			print("       AT THE END: %s" % _terms(pts[i]))
+ 	print("     against the match: the first picture is off at %d points, %.2f at most; the tiles at the end at %d, %.2f at most" % off)
+ 	print("     told, not judged: at %d places between the points height_at itself moved by up to %.2f units" % [between, gone])
++	_ok(over >= 0 and worst <= BAR and gone <= BAR, "5. what stands on the ground isn't moved: height_at by %.2f units at most in a frame at %d of the tiles' points, by %.2f at %d places between them" % [worst, pts.size() - between, gone, between])
+ 	_settle()
+ 	# 2 and 3: plain ground
+ 	var plain: Array = _place(false, at)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index affc6c4b801f245aa64544e38455e7cdf823a599..a295590ff4f28c4d9abc8a812629f41c7ef76d7e 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322912,6 +322912,54 @@
+         "pointer": "/copiesKeep"
+       }
+     },
++    {
++      "id": "render-still-ground-floor-points-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/floorPoints"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-floor-points-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/floorPoints": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/floorPoints"
++      }
++    },
++    {
++      "id": "render-still-ground-floor-points-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/floorPoints": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/floorPoints"
++      }
++    },
+     {
+       "id": "render-still-ground-wet-copies-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index a8460e92d42c5b00f843f3448c3ba6d534b77c40..d8f35c7dad0f032b31c251e9ddd6080f2567717c 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "floorPoints", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+@@ -16,6 +16,7 @@
+     "startSecond": { "type": "boolean", "description": "Up to a second more of the load for the ground of the opening's picture (render/core/ground_second.gd; docs/rendering/ground-at-the-start.md). Page words: startsecond, nostartsecond." },
+     "door": { "type": "boolean" },
+     "floorAdds": { "type": "boolean" },
++    "floorPoints": { "type": "boolean" },
+     "heapsQuick": { "type": "boolean" },
+     "copiesKeep": { "type": "boolean" },
+     "wetCopies": { "type": "boolean" },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index fde695df1238f854a96653361fef94050c488764..af56a1b34278596b7a1553374619b187ab67c809 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1310,6 +1310,15 @@
+       "to": true,
+       "needs": ["struggle_burst"]
+     },
++    {
++      "id": "floor_points",
++      "what": "The ground just outside a new crater holds its shape from the blow on. Before, a small part of it could shift a quarter of a second later.",
++      "owner": "Rendering (docs/rendering/pending/floor-adds)",
++      "file": "data/render/still-ground.json",
++      "path": ["floorPoints"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "wet_copies",
+       "what": "A body that slides near water opens its trench right under it. Before, close to water it could slide on over unbroken ground, and the trench came only after it had stopped.",
