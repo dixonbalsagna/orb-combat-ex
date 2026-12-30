@@ -1,0 +1,13 @@
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index ba05201..43a7681 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -1519,6 +1519,8 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
+ 	var depth: float = minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * b.vN) * tierF) * _gv(S, 4, f.x)
+ 	var deepThrow: bool = b.thrown and not b.feet and WorldTrench.thrownOn()   # trench.json thrown: all the way to the body
+ 	var sized: Array = sizedTrench(S, f, by, lookAt(S, f.x)) if b.sized else []
++	if int(by.tier) == 4:
++		print("SKE T %d x %.0f y %.0f ground %.0f mode %d thrown %s feet %s sized %s deep %s size %s look %s E %.2f vN %.0f dx %.1f water %.0f D %.0f" % [int(S.T), f.x, f.y, WorldTerrain.groundY(S, f.x, f.z), int(b.mode), b.thrown, b.feet, b.sized, deepThrow, str(sized), lookAt(S, f.x), f.slideE, b.vN, b.dxStep, WorldWater.depthAt(S, f.x), f.slideD])
+ 	if not sized.is_empty():   # trench.json sized: the blow's size, not the speed's, from the first touch to the stop
+ 		WorldCrater.carveSegment(S, xa, f.x, sized[1], pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(sized[2]), f.z, sized[0], f.slideX0)
+ 	elif b.mode == SKID and WorldTrench.on():   # trench.json: the mark by the force it landed with, by the ground, and only a scuff under feet
