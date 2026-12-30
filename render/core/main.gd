@@ -335,7 +335,10 @@ func _ready() -> void:
 	RenderTileField.queue_on = (RenderTileGround.still_data().get("queue", false) == true or args.has("groundqueue")) and not args.has("nogroundqueue") and not RenderTileGround.rims   # what's missing of the ground is made by how much it shows, and before it's in the picture (data/render/still-ground.json queue)
 	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
+	RenderTileField.floor_at_points = (RenderTileGround.still_data().get("floorPoints", false) == true or args.has("floorpoints")) and not args.has("nofloorpoints")   # a new crater's level floor as the tiles will have it, from its first picture on
 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+	RenderTileField.copies_wet = (RenderTileGround.still_data().get("wetCopies", false) == true or args.has("wetcopies")) and not args.has("nowetcopies")   # a ground tile with water in it is copied for a trench as a dry one is (data/render/still-ground.json wetCopies)
+	RenderTileField.wet_step = RenderTileField.WET_STEP_FINE if RenderTileField.copies_wet and RenderTileField.wet_deep else RenderTileField.WET_STEP
 	RenderTileField.copies_keep = (RenderTileGround.still_data().get("copiesKeep", false) == true or args.has("copieskeep")) and not args.has("nocopieskeep")   # a copied tile takes a new crater's floor at its own points (data/render/still-ground.json copiesKeep)
 	RenderTileField.grooves_keep = (RenderTileGround.still_data().get("groovesKeep", false) == true or args.has("grooveskeep")) and not args.has("nogrooveskeep")   # a heap leaves a copied tile's grooves as they are (data/render/still-ground.json groovesKeep)
 	RenderTileGround.stands = (RenderTileGround.still_data().get("bodiesStand", false) == true or args.has("bodiesstand")) and not args.has("nobodiesstand")   # a body lands on the ground that is drawn, on the line or beside it (data/render/still-ground.json bodiesStand)
@@ -345,6 +348,9 @@ func _ready() -> void:
 	var air: Dictionary = RenderTileGround.sight_data().get("air", {})
 	RenderTileGround.air_above = (air.get("on", false) == true or args.has("airabove")) and not args.has("noairabove")   # the band of air from high up (data/render/sight-line.json air)
 	RenderTileGround.air_span = Vector2(float(air.get("from", 60.0)), float(air.get("to", 120.0))) * 75.0
+	var stars: Dictionary = RenderTileGround.sight_data().get("stars", {})
+	SkyDrive.high_on = (stars.get("on", false) == true or args.has("starshigh")) and not args.has("nostarshigh")   # stars high up at any hour (data/render/sight-line.json stars)
+	SkyDrive.high_share = float(stars.get("share", 0.5))
 	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
 	if host != null:
@@ -360,6 +366,7 @@ func _ready() -> void:
 	RenderPlough.on = (RenderPlough.data().get("enabled", false) == true or args.has("plough")) and not args.has("noplough")   # the body ploughs (data/render/plough.json enabled: the plough trial row)
 	RenderPlough.cut_first = (RenderPlough.data().get("cutFirst", false) == true or args.has("slidefirst")) and not args.has("slidewaits")   # the trench along a slide goes into the ground before any other groove that waits (data/render/plough.json cutFirst)
 	RenderPlough.down_again = (RenderPlough.data().get("downAgain", false) == true or args.has("downagain")) and not args.has("nodownagain")   # after a hop a body opens the ground from where he came down (data/render/plough.json downAgain)
+	RenderPlough.ground_ahead = (RenderPlough.data().get("groundAhead", false) == true or args.has("groundahead")) and not args.has("nogroundahead")   # the trench ahead by the ground he'll be on (data/render/plough.json groundAhead)
 	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
 	RenderCollapse.footing = (RenderCollapse.data().get("footing", false) == true or args.has("footing")) and not args.has("nofooting")   # the plain footing (data/render/collapse.json footing: the house_footing trial row)
 	if host != null:
@@ -1245,6 +1252,8 @@ func render_view(a: float) -> void:
 					var sq: float = clampf(float(split_frame.sep), 0.0, 1.0)
 					panes[i].sky_lead = panes[0]
 					panes[i].sky_own = sq * sq * sq * (sq * (sq * 6.0 - 15.0) + 10.0)   # smootherstep, the panes' own blend (SplitFrame.sep)
+				if "slide_at" in panes[i]:   # Camera's: how far the slide camera has this pane's camera over, for the calm of a fast view to leave out
+					panes[i].slide_at = split_frame.slide_at(i) if split_frame.has_method("slide_at") else Vector3.ZERO
 				panes[i].render(host, a, split_frame.cam_x[i], Vector3(0.0, split_frame.cam_y[i], split_frame.cam_z[i]), j, split_frame.pitch_of(i) if fp != null else pitch, _roll(a))
 				if float(split_frame.cam_z[i]) > zmax:
 					zmax = float(split_frame.cam_z[i])

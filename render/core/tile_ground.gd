@@ -996,6 +996,8 @@ func _make_tiles() -> void:
 	for k in eu:
 		mat.set_shader_parameter(k, eu[k])
 	water_mat = ShaderMaterial.new()
+	mat.set_shader_parameter("wet_step", RenderTileField.wet_step)   # (set in main.gd, before any pane)
+	water_mat.set_shader_parameter("wet_step", RenderTileField.wet_step)
 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
 	water_mat.render_priority = RenderMats.WATER_PRIORITY
 	_copy_to(water_mat, pane.planet._water_mat)
@@ -1787,6 +1789,7 @@ func _soften(S: SimState, n: int) -> void:
 
 
 ## Where the sight line from the lens to each body's feet meets the fighters' line, from the camera (x), and how high he is (y): the fighters, and the beaten ones lying there.
+## A beaten one is where he was drawn last (PaneWorld._fallen_at, its last place): its first two numbers are where he was knocked out, and one beaten in the air counted as up there for good.
 func _feet(S: SimState) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var far: float = maxf(pane.cam_rig.dist, 1.0)
@@ -1795,11 +1798,12 @@ func _feet(S: SimState) -> PackedVector2Array:
 	for e in pane._fallen_at:
 		if (e as Array).is_empty():
 			continue
+		var last: Vector3 = e[11]
 		if e[10] is Vector3 and S.frame != null:   # (he lies at a place on the planet, and the line turns over him)
 			var d: Vector3 = e[10]
-			out.append(Vector2(atan2(d.dot(_hd), d.dot(_pv)) * field.R / maxf(1.0 - d.dot(_sd) * field.R / far, 0.1), float(e[1])))
+			out.append(Vector2(atan2(d.dot(_hd), d.dot(_pv)) * field.R / maxf(1.0 - d.dot(_sd) * field.R / far, 0.1), last.y))
 		else:
-			out.append(Vector2(SimWrap.sdx(_prof_x, float(e[0])), float(e[1])))
+			out.append(Vector2(SimWrap.sdx(_prof_x, last.x), last.y))
 	return out
 
 

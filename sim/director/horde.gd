@@ -188,7 +188,9 @@ static func tick(S: SimState, dt: float) -> void:
 			f.power = 0.0   # a pack body's power stays at nothing: no tier, no form, no stronger blow
 			if knockOn() and _tg(f, T_GROUND) != 0:
 				_alongGround(S, f)   # a standing body knocked along the ground: its next step
-			if h.phase == 1 and f.rush != null and entryEase() > 0:
+			if h.phase == 1 and f.rush != null and DirWalls.packPaced(S, f):
+				h.t = 0   # (a building on its way: the ease is planned once it's past)
+			elif h.phase == 1 and f.rush != null and entryEase() > 0:
 				_easeIn(S, f)   # the entrance's eased end
 			if h.phase == 1 and f.rush == null:
 				if entryEase() > 0:
@@ -1788,6 +1790,8 @@ static func _pace(S: SimState, A) -> void:
 		r.off = _beside(S, A, r.tgt, SimMathx.jsign(r.off))   # it has come to a wall or a bank since
 		if _shutOff(S, A, r):
 			A.rush = null   # no way beside it: A stays at that house, and the blow comes on its tick from there (_land reads whether it reaches)
+			if DirPileChase.flying(A) and DirPileChase.closeForTests:
+				A.hd.at = S.tick   # (a chase: over now, and the stick steers again)
 			return
 	var path: float = SimDetMath.hypot(SimWrap.sdx(A.x, SimWrap.wrap(r.tgt.x + r.off)), _endY(S, A, r.tgt, r.off) - A.y)
 	var off: bool = path > lungeReach(S)
@@ -3296,6 +3300,15 @@ static func rearHeld(S: SimState, f) -> bool:
 
 static func _mayWind(S: SimState, f, P, d: float) -> bool:
 	return not P.out and P.hd.phase == 2 and S.tick >= f.hd.ready and d <= float(_c().play.seenBh) * DirBands.BH
+
+
+## The streak in: its speed, units a second, and how far from its mark it ends.
+static func entrySpeed(S: SimState, f) -> float:
+	return float(_c().respawn.speedMul) * SimFighter.flightSpeed(S, f, true)
+
+
+static func entryOut() -> float:
+	return float(_c().play.crowdBh[1]) * DirBands.BH
 
 
 ## The entrance: a rush straight at its mark at respawn.speedMul of flat-out flight, ending 4 bh out on its own side (16 ticks from 40 bh at 3,500).
