@@ -90,6 +90,7 @@ var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/figh
 var wallsOn: bool = false             # ADR 0015, buildings collide: depth.json's "walls", or the setup's; the contact runs for every body, depth on or off
 var wayOverOn: bool = false           # ... and a flight or a dash turns up a wall (SimFighter.wallTurn): depth.json's "wayOver", or the setup's
 var dashThroughOn: bool = false      # a high form's dash goes through houses (depth.json dashThrough, or the setup's "dashThrough")
+var fallDownOn: bool = false   # trial fall_when_down
 var powerOn: bool = false             # one energy model (sim/core/power.gd): data/fight/power.json's switch or the setup's
 var powerFlat: float = 5000.0         # ... flat-out flight's base for this match
 var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)

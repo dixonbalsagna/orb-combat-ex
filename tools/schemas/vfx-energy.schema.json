@@ -250,6 +250,7 @@
     "blow_marks": {
       "type": "object",
       "properties": {
+        "body": {"type": "object", "additionalProperties": false, "required": ["on", "speed", "again_ticks"], "properties": {"on": {"type": "boolean"}, "speed": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0}}, "again_ticks": {"type": "integer", "minimum": 0}}},
         "step": {"type": "integer", "minimum": 1, "maximum": 3},
         "dim": {"type": "number", "minimum": 0, "maximum": 0.07},
         "puffs_max": {"type": "number", "minimum": 0},
@@ -293,7 +294,7 @@
         "points": {"type": "object", "required": ["other"], "additionalProperties": {"type": "integer", "minimum": 4, "maximum": 9}},
         "tones": {"type": "object", "required": ["other"], "additionalProperties": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}}
       },
-      "required": ["step", "dim", "puffs_max", "puff_r", "side_u", "mid_u", "back_z", "grow_s", "hold_s", "shrink_s", "share_s", "share_u", "chips", "chip_u", "chip_s", "near_u", "lie_u", "flying", "speed", "fan_deg", "gravity", "stop_k", "jolt_k", "jolt_lean", "jolt_ticks", "star_ticks", "star_k", "star_gap", "star_max", "star_px", "star_u", "star_lum", "star_bright", "star_side", "star_mid", "star_front", "star_reach", "star_edge", "star_top", "deep_lum", "points", "tones"],
+      "required": ["body", "step", "dim", "puffs_max", "puff_r", "side_u", "mid_u", "back_z", "grow_s", "hold_s", "shrink_s", "share_s", "share_u", "chips", "chip_u", "chip_s", "near_u", "lie_u", "flying", "speed", "fan_deg", "gravity", "stop_k", "jolt_k", "jolt_lean", "jolt_ticks", "star_ticks", "star_k", "star_gap", "star_max", "star_px", "star_u", "star_lum", "star_bright", "star_side", "star_mid", "star_front", "star_reach", "star_edge", "star_top", "deep_lum", "points", "tones"],
       "additionalProperties": false
     },
     "soft_blows": {

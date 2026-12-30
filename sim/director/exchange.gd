@@ -558,6 +558,8 @@ static func runBeat(S: SimState, ex, b) -> void:
 			DirBeam.opBeamImpact(S, ex, a)
 		"beamDodge":
 			DirBeam.opBeamDodge(S, ex, a)
+		"beamDodgeStep":
+			DirBeam.opBeamDodgeStep(ex, a)
 		"beamEscape":
 			DirBeam.opBeamEscape(S, ex, a)
 		"clashResolve":

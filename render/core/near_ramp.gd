@@ -35,6 +35,7 @@ const AT: float = 0.25        # units: a point read this near to where it now is
 const NEAR := Vector2(16.0, 80.0)   # ... up to x it puts the tiles right in full, and nothing from y on
 
 static var on: bool = false
+static var settles: bool = false       # a dig on the line takes the land in front of it down as far as somebody lying on its floor needs (data settles; share), set where a match starts
 static var third_reach: bool = false   # tests only: the stretch the third cut read in a turn, whatever the picture needs of it (near_ramp_check --third-reach must fail its row "reach")
 static var read_once: bool = false     # tests only: in a turn a point keeps what the tiles had where it was first read (near_ramp_check --read-once must fail its row "same")
 static var no_ahead: bool = false   # tests only: a turn reads its points from the tiles alone, as at first (near_ramp_check --no-ahead must fail its turn)
@@ -139,14 +140,19 @@ var _field: RenderTileField
 static func numbers() -> Dictionary:
 	if _data.is_empty():
 		var d = RenderTileGround.sight_data().get("ramp")
-		_data = d if d is Dictionary else {"on": false, "slope": 0.10, "top": 67.5, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.14, "digBack": 0.5, "letGo": 1.0, "opens": 0.0, "liftOut": 8.0, "liftMost": 200.0}
+		_data = d if d is Dictionary else {"on": false, "slope": 0.10, "top": 67.5, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.14, "digBack": 0.5, "letGo": 1.0, "opens": 0.0, "settles": false, "liftOut": 8.0, "liftMost": 200.0}
 	return _data
 
 
 ## How much of a dig on the line opens the ground in front of it: 1 all of it, down to the floor; 0 nothing, so only what the hit itself moved changes and the lens rule has to show who's in the hole. In between the ramp
 ## starts that share of the way down, and is closed again the sooner. 0 for now (docs/design/ground-that-breaks.md 3.4, 28 December). The share is taken where a point is read, so the table and the shader know nothing of it.
 static func opens() -> float:
-	return 1.0 if open_anyway else clampf(float(numbers().get("opens", 0.0)), 0.0, 1.0)
+	return 1.0 if open_anyway or settles else clampf(float(numbers().get("opens", 0.0)), 0.0, 1.0)
+
+
+## Does a dig take the land in front of it down with it (settles; page word nearrampopens)? Only with the ramp on.
+static func settling(args: Dictionary) -> bool:
+	return on and not args.has("nonearrampopens") and (numbers().get("settles", false) == true or args.has("nearrampopens"))
 
 
 ## Is the ramp on, by the data and the page's words? Only together with the camera's lens rule (data/camera/swing.json pieces.lensFloor): the ramp takes no notice of where the lens stands, so alone it can leave the
@@ -894,7 +900,7 @@ static func _span(st: PackedFloat64Array, k: int) -> Array:
 ## What the shader reads (tile_read.gdshaderinc tile_ramp): the camera's frame is the line's own; a held line brings its own.
 func uniforms(mats: Array, pv: Vector3, r: float) -> void:
 	var nd: Dictionary = numbers()
-	var u: Dictionary = {"ramp_n": 1 + held.size(), "ramp_r": r, "ramp_u": _fold(line.place(pv, r)), "plane_tex": tex,
+	var u: Dictionary = {"ramp_settle": 1.0 if settles else 0.0, "ramp_n": 1 + held.size(), "ramp_r": r, "ramp_u": _fold(line.place(pv, r)), "plane_tex": tex,
 		"ramp_k": Vector4(float(nd.slope), float(nd.reach), float(nd.beyond), float(nd.side)), "ramp_dig": Vector4(_dig(), float(nd.digBack), float(nd.letGo), float(nd.top) if float(nd.top) > 0.0 else NONE),
 		"ramp_lift": Vector2(1.0, 0.0) if lift_old else Vector2(float(nd.liftOut), float(nd.liftMost))}
 	for i in range(held.size()):
@@ -1020,8 +1026,12 @@ static func _dig() -> float:
 
 
 ## How far a dig D deep on the line opens the ramp z in front of it.
+## settles: the opened ground is one slope (dig) from the floor of the dug place until it meets the ramp, wherever that is. Closed again at digBack from dg / dig out, a hillside stood in the way there: a body lying in a
+## trench half a body deep was three quarters hidden. It's never more than dg, and it depends on the digs and the line alone: while a trench grows, land goes down only by what the new piece asks over what's down already.
 static func share(dg: float, z: float) -> float:
 	var nd: Dictionary = numbers()
+	if settles:
+		return maxf(dg + _climb(z) - _dig() * z, 0.0) if dg > 0.0 else 0.0
 	var rise: float = float(nd.slope) - _dig()
 	var far: float = dg / _dig()
 	return maxf(dg + rise * minf(z, far) - float(nd.digBack) * maxf(z - far, 0.0), 0.0) if dg > 0.0 else 0.0

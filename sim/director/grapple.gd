@@ -39,6 +39,7 @@ class_name DirGrapple
 ## (G7, with the hold answer's own grab, DirBrawl._aiHoldGC).
 
 const BASE: int = DirZip.END
+const THROWN: int = 3   # MODE of a fighter thrown up or down, on the way there (throw.fly)
 const MODE: int = BASE          # 0 none, 1 his catch's tell, 2 in a clinch (on both)
 const T0: int = BASE + 1        # S.tick of his catch's press (the tell), then of the tie-up (on both)
 const ROLE: int = BASE + 2      # 1 the catcher, 2 the one caught, while a tell or a clinch is on
@@ -65,6 +66,7 @@ static func cfg() -> Dictionary:
 	return _cfg
 
 
+static var flyForTests: int = -1   # tests and trials only: 1 a throw up or down flies there, 0 it is there at once; -1, the data's
 static var _cfg: Dictionary = {}
 static var _cfgOf = null
 
@@ -194,8 +196,14 @@ static func press(S: SimState, f) -> bool:
 
 ## An attack press of f's in a brawl (DirBrawl.takes): in a tell or a clinch it is spent. Vicious blows are G2's.
 static func takes(S: SimState, f, kind: String) -> bool:
-	if not on() or _g(f, MODE) == 0:
+	if not on():
 		return false
+	if _g(f, MODE) == 0:
+		var o = DirBrawl.rivalOf(S, f)
+		if o == null or not flies(o):
+			return false
+		_keep(S, f, o, 1 + DirExchange.KIND.find(kind))
+		return true
 	var a = DirBrawl._ev(S, f, "press_ack", "grapple", DirBrawl._cell(kind))
 	a.n = S.tick
 	return true
@@ -205,6 +213,9 @@ static func takes(S: SimState, f, kind: String) -> bool:
 static func over(S: SimState, ex, why: String) -> void:
 	if not on() or (_g(ex.A, MODE) == 0 and _g(ex.D, MODE) == 0):
 		return
+	for o in [ex.A, ex.D]:
+		if flies(o):
+			_flyOut(S, ex, ex.D if o == ex.A else ex.A, o)
 	if _g(ex.A, MODE) == 2:
 		_cue(S, ex.A, ex.D, "grapple_end", why)
 		_lockBoth(S, ex.A, ex.D)
@@ -228,7 +239,9 @@ static func tick(S: SimState, ex) -> void:
 	for f in [ex.A, ex.D]:
 		var o = ex.D if f == ex.A else ex.A
 		if _g(f, MODE) == 0 and _g(o, MODE) != 2 and f.stunTicks <= 0 and f.input.context and (not f.input.guard or DirInterrupt.bareNow(S, f)) and f.act.mode != 1:
-			if _g(o, MODE) == 1:
+			if flies(o):
+				_keep(S, f, o, 4)
+			elif _g(o, MODE) == 1:
 				_s(f, VOID, 1)   # an A in the rival's tell is early: it voids his tech
 				_cue(S, f, o, "grapple_stray", "early")
 			elif _reachMisses(f, o) and S.tick >= _g(f, LOCK):
@@ -239,6 +252,10 @@ static func tick(S: SimState, ex) -> void:
 		if _g(f, MODE) == 1 and S.tick >= _g(f, T0) + int(c.catch.tell):
 			_land(S, ex, f, ex.D if f == ex.A else ex.A)
 			if S.dirS.ex != ex or ex.branch != "":
+				return
+	for o in [ex.A, ex.D]:
+		if flies(o):
+			if not _fly(S, ex, ex.D if o == ex.A else ex.A, o):
 				return
 	if _g(ex.A, MODE) == 2:
 		_clinch(S, ex)
@@ -526,6 +543,9 @@ static func _throw(S: SimState, ex, f, o, q: int, how: String) -> void:
 	var hb: bool = _g(o, NOGRAB) == -1   # the clinch broke his hold (_tieUp)
 	_end(S, f, o)
 	_s(o, NOGRAB, 0 if hb else S.tick + int(c.noRegrab))   # a hold-break leaves no noRegrab
+	if (q == 3 or q == 1) and flyOn():
+		_letFly(S, ex, f, o, q, how, hb)
+		return
 	if not _throwHit(S, ex, f, o, float(tc.get("holdBreak", {}).get("worthMul", 1.0)) if hb else 1.0):
 		return   # the throw's blow ended the exchange (a KO, a broken region's set piece)
 	var bh: float = DirInterrupt.BH
@@ -551,6 +571,157 @@ static func _throw(S: SimState, ex, f, o, q: int, how: String) -> void:
 	_cue(S, f, o, "grapple_end", "reversal" if how == "reversal" else "throw_across")
 	SimEvents.feed(S, f.name + (" REVERSES AND THROWS " if how == "reversal" else " THROWS ") + o.name, "across")
 	DirBrawl._knock(S, ex, f, o, float(tc.acrossBh), q)   # a plain send along the line (away: past him); the brawl ends
+
+
+# ---------------------------------------------------------------- a throw up or down as a flight (throw.fly)
+
+static func flyOn() -> bool:
+	return flyForTests == 1 if flyForTests >= 0 else bool(cfg().throw.get("fly", {}).get("enabled", false))
+
+
+## True while f, thrown up or down, is on the way there: still in the exchange, locked and stunned.
+static func flies(f) -> bool:
+	return _g(f, MODE) == THROWN
+
+
+static func flyStep() -> float:
+	return float(cfg().throw.fly.bhPerTick) * DirInterrupt.BH
+
+
+## o leaves f's hands, up or down: throw.upBh to go, or to the ground if that is nearer. What it needs on its way is kept in the clinch's own integers: CLAIM_Q the way, PULSE what is left (sixteenths of a
+## unit), CLAIM_OFF 1 a reversal, 2 a hold-break, 4 a bury, CLAIM_K the press f made meanwhile. The blow and the cue
+## come now, as without the flight; a bury's as it strikes.
+static func _letFly(S: SimState, ex, f, o, q: int, how: String, hb: bool) -> void:
+	var way: float = float(cfg().throw.upBh) * DirInterrupt.BH
+	var bury: bool = q == 3 and o.y - WorldWater.floorAt(S, o.x, DirBrawl._gz()) <= way
+	if not bury and not _throwHit(S, ex, f, o, _worthMul(hb)):
+		return   # the throw's blow ended the exchange (a KO, a broken region's set piece)
+	DirBrawl._drop(S, ex, o)
+	_s(o, MODE, THROWN)
+	_s(o, CLAIM_K, 0)
+	_s(o, T0, S.tick)
+	_s(o, CLAIM_Q, q)
+	_s(o, PULSE, int(round(way * 16.0)))
+	_s(o, CLAIM_OFF, (1 if how == "reversal" else 0) + (2 if hb else 0) + (4 if bury else 0))
+	if not bury:
+		_flyCue(S, f, o)
+	_fly(S, ex, f, o)
+
+
+static func _worthMul(hb: bool) -> float:
+	return float(cfg().throw.get("holdBreak", {}).get("worthMul", 1.0)) if hb else 1.0
+
+
+## A press f makes while o is on the way (1 X, 2 Y, 3 B, 4 A): kept, the newest in the place of an older one, and answered on the tick o arrives (Orb, October: attacks match the button presses).
+static func _keep(S: SimState, f, o, k: int) -> void:
+	_s(o, CLAIM_K, k | (f.act.mode << 3))
+	var a = DirBrawl._ev(S, f, "press_ack", "held", ["x", "y", "b", "a"][k - 1])
+	a.n = S.tick
+
+
+## o has arrived: the kept press is made now, with the energy family held or not as it was.
+static func _answer(S: SimState, ex, f, o, kept: int) -> void:
+	if kept == 0:
+		return
+	var was: int = f.act.mode
+	f.act.mode = kept >> 3
+	if (kept & 7) != 4:
+		DirBrawl.holding = true   # (the press log has it since it was pressed)
+		DirExchange.requestAttack(S, f, DirExchange.KIND[(kept & 7) - 1])
+		DirBrawl.holding = false
+	elif _reachMisses(f, o) and S.tick >= _g(f, LOCK):
+		_pressMiss(S, f, o)
+	else:
+		_catch(S, ex, f, o)
+	f.act.mode = was
+
+
+## The exchange is over first: the kept press waits in the director's queue, as any press made then. An A has no queue, and is refused.
+static func _queue(S: SimState, f, o, kept: int) -> void:
+	if kept == 0 or S.game.ko != null:
+		return
+	if (kept & 7) == 4:
+		_refused(S, f, o, "busy", S.tick)
+		return
+	if not f.act.v2:
+		return
+	var w: int = (kept & 7) - 1
+	if (kept >> 3) != 1 and DirBrawl.isB(f, DirExchange.KIND[w]):
+		DirBrawl.noteBig(f, S.tick)
+		w = SimAct.HEAVY
+	if not SimAct.push(f, w, kept >> 3, 0, S.tick):
+		DirRefuse.burst(S, f, "queue_full")
+
+
+static func _flyCue(S: SimState, f, o) -> void:
+	_cue(S, f, o, "grapple_end", "reversal" if (_g(o, CLAIM_OFF) & 1) != 0 else ("thrown_down" if _g(o, CLAIM_Q) == 3 else "thrown_up"))
+
+
+## One tick of it: throw.fly.bhPerTick up or down. Going down, the ground, a water's floor and a roof under it end it where they are. False when the throw's blow ended the
+## exchange.
+static func _fly(S: SimState, ex, f, o) -> bool:
+	var left_: float = float(_g(o, PULSE)) / 16.0
+	var step: float = minf(flyStep(), left_)
+	var there: bool = left_ - step < 0.5
+	var struck: bool = false
+	if _g(o, CLAIM_Q) == 1:
+		o.y += step
+	else:
+		var y: float = o.y - step
+		var low: float = DirWater.held(S, o, SimFighter.floorFor(S, o, o.x, DirBrawl._gz()), DirBrawl._gz())
+		if S.wallsOn and not S.depthOn:
+			var b = DirWalls.inside(S, o.x, y, o.z)
+			var roof: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) if b != null else -INF
+			if o.y >= roof:   # (beside a wall, inside its margin: that house has no roof under it)
+				low = maxf(low, roof)
+		struck = y <= low or (there and (_g(o, CLAIM_OFF) & 4) != 0)
+		o.y = low if struck else y
+	o.stunTicks = maxi(o.stunTicks, 2)
+	_s(o, PULSE, int(round((left_ - step) * 16.0)))
+	return _flyEnd(S, ex, f, o, struck) if there or struck else true
+
+
+## It is there: the opening counted from now, a bury's blow before it, and the press f made meanwhile after it.
+static func _flyEnd(S: SimState, ex, f, o, struck: bool) -> bool:
+	var tc: Dictionary = cfg().throw
+	var bits: int = _g(o, CLAIM_OFF)
+	var down: bool = _g(o, CLAIM_Q) == 3
+	var kept: int = _g(o, CLAIM_K)
+	_end(S, f, o)
+	if struck and WorldFill.floorOn() and WorldWater.floorDepth(S, o.x) > 0.0 and o.y <= WorldWater.floorAt(S, o.x, DirBrawl._gz()) + 1.0:
+		SimFx.splash(S, o.x, o.y, 14, o.z)   # a splash, no crater (the throw digs none)
+	if (bits & 4) != 0 and not _throwHit(S, ex, f, o, _worthMul((bits & 2) != 0), true):
+		if not DirBrawl.inBrawl(S, f):
+			_queue(S, f, o, kept)
+		return false   # the throw's blow ended the exchange (a KO, a broken region's set piece)
+	if (bits & 4) != 0:
+		_flyCue(S, f, o)
+	var ticks: int = int(tc.bury) if struck else int(tc.upOpen)
+	SimEvents.feed(S, f.name + (" REVERSES AND THROWS " if (bits & 1) != 0 else " THROWS ") + o.name, ("down: buried" if struck else ("down" if down else "up")) + ", open for " + str(ticks) + " ticks")
+	DirBrawl._stagger(S, ex, f, o, ticks, "thrown_down" if down else "thrown_up", true)   # an opening: B is the launcher
+	_answer(S, ex, f, o, kept)
+	return DirBrawl.inBrawl(S, f) and ex.branch == ""
+
+
+## The exchange ends before it is there: it flies on at that speed (up, at throw.fly.cutUp at most), a sent body like any other. In a set piece, or sent by something else on this tick, it's theirs.
+static func _flyOut(S: SimState, ex, f, o) -> void:
+	var up: float = 1.0 if _g(o, CLAIM_Q) == 1 else -1.0
+	var late: bool = (_g(o, CLAIM_OFF) & 4) != 0
+	var kept: int = _g(o, CLAIM_K)
+	_s(o, MODE, 0)
+	if late:
+		_flyCue(S, f, o)
+	if DirBrawl._setPiece(ex):
+		return
+	_queue(S, f, o, kept)
+	if o.state != "locked":
+		return
+	var v: float = flyStep() / SimConst.DT
+	if up > 0.0:
+		v = minf(v, float(cfg().throw.fly.cutUp))
+	DirLaunch.doLaunch(S, f, o, {"name": "KNOCK BACK", "ux": 0.0, "uy": up, "dist": float(cfg().throw.upBh)}, v, false, (S.tick * 4 + S.fighters.find(o)) & 0x3fffffff)
+	o.vx = 0.0
+	o.vy = up * v
 
 
 ## G2: the time with a leader: both part clinch.partBh, the leader takes the first move (clinch.timeFirstMove ticks
@@ -593,13 +764,15 @@ static func _aiThrowQ(S: SimState, f, o, k: int) -> int:
 
 ## The throw's blow (Game Design, 2026-10-18 1c): worth throw.worth brawl lights (times mul: a hold-break's throw.holdBreak.worthMul), as a heavy, before what the throw
 ## hands the brawl (the bury, the opening in the air, the send across with its landing). False when it ended the exchange.
-static func _throwHit(S: SimState, ex, f, o, mul: float = 1.0) -> bool:
+static func _throwHit(S: SimState, ex, f, o, mul: float = 1.0, far: bool = false) -> bool:
 	var w: float = float(cfg().throw.get("worth", 0.0)) * mul
 	if w <= 0.0:
 		return true
 	var c: Dictionary = DirBrawl.cfg()
 	var o2 := {"class": "heavy", "stop": float(int(c.hitstop.heavy)) / DirData.TICKS_PER_SEC, "big": true, "kb": float(c.recoil),
 		"ignoreStance": true, "noParry": true, "weighed": true, "throw": true}
+	if far:
+		o2["placed"] = true   # at the end of a throw's way: the thrower stays where they are, and isn't set beside the body
 	DirMelee.weigh(S, o2, "heavy")   # hit-stop by weight: a throw is a heavy's
 	DirMelee.strike(S, ex, f, o, w * DirBrawl._unit(), o2)
 	if S.dirS.ex != ex or ex.cancel or ex.branch != "" or S.game.ko != null:

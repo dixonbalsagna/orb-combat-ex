@@ -24,6 +24,7 @@
         "swingStill": { "type": "boolean" },
         "throwWide": { "type": "boolean" },
         "throwWhole": { "type": "boolean" },
+        "joinOwn": { "type": "boolean" },
         "calmBrawl": { "type": "boolean" },
         "launchRoom": { "type": "boolean" },
         "launchRoomTop": { "type": "boolean" },

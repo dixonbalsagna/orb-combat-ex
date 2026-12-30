@@ -258,6 +258,8 @@ func _one(planet: int) -> bool:
 		low = maxf(low, _low_of(p[0], 2.0 * float(nd.side) * p[1] + 32.0) + _up(p[1]) - h)
 	_ok(off_by <= LINE_TOL and low <= LINE_TOL, "ramp: at %d places it's the lowest of the line's points to either side and the slope, within %.2f units (%.2f allowed); under the lowest ground twice as far out by %.2f at most" % [pts.size(), off_by, LINE_TOL, low])
 	# 5
+	if RenderNearRamp.settles:   # (known only once a match has been started: read before that, the row wanted no opening and took every floor for none)
+		share = 1.0
 	var before: Array = pts.map(func(p: Array) -> float: return _held(p[2]))
 	var on: Vector3 = _at(x, 0.0)
 	var deep: float = 50.0
@@ -272,6 +274,8 @@ func _one(planet: int) -> bool:
 	var raised: float = 0.0
 	var most: Array = [0.0, 0.0, 0.0]     # how far the hit let the ground down at most, and where
 	var stray: float = 0.0
+	var past_dig: float = -1.0e9          # how much more than the match itself has cut the line within a place's stretch the land there went down, at most
+	var cut_there: float = 0.0            # ... and how deep that is where it went down most
 	for i in range(pts.size()):
 		var h: float = _held(pts[i][2])
 		wrong = maxf(wrong, absf(h - _want(pts[i], true, false)))
@@ -282,6 +286,9 @@ func _one(planet: int) -> bool:
 		var by: float = minf(before[i], _land_at[i]) - minf(h, _land_at[i])
 		if by > most[0]:
 			most = [by, pts[i][0] - x, pts[i][1]]
+			cut_there = _cut_deep(pts[i])
+		if by > STILL_TOL:
+			past_dig = maxf(past_dig, by - _cut_deep(pts[i]))
 		if by > STILL_TOL and _depth(pts[i]) <= 0.0:
 			stray = maxf(stray, by)
 	var over: float = -1.0e9
@@ -292,9 +299,11 @@ func _one(planet: int) -> bool:
 	var lims: Dictionary = {"the crater's own depth": d0 >= 0.6 * deep, "held to the lowest ground and floor": wrong <= LINE_TOL, "let up beyond the crater": raised <= STILL_TOL,
 			"moved with no floor in its stretch": stray <= STILL_TOL, "over the look down to the floor": over <= FLOOR_TOL}
 	_ok(not lims.values().has(false), "dug: a crater %.0f deep on the line: each place is held to the lowest ground and the lowest floor the match has within its stretch, within %.2f units (%.2f allowed); let down by %.0f at most, %.0f along and %.0f in front; with no floor in its stretch, by %.2f; let up beyond the crater by %.2f (over it by %.0f); just in front of the crater at most %.1f over the look down to its floor as the points have it (%.0f allowed; the floor between them lies %.1f lower)" % [d0, wrong, LINE_TOL, most[0], most[1], most[2], stray, raised, lifted, over, FLOOR_TOL, floor0 - true0] + _broke(lims))
+	if RenderNearRamp.settles:
+		_ok(past_dig <= LINE_TOL, "dug, no deeper than the dig: where the land in front went down most, by %.1f, the match has cut the line %.1f deep (the crater is %.1f deep in its middle); nowhere did it go down more than the line is cut there by over %.2f units (%.2f allowed)" % [most[0], cut_there, d0, past_dig, LINE_TOL])
 	print("     digs on the line open the ground in front of it: %.2f of their depth by the data, %.2f in this run" % [share, RenderNearRamp.opens()])
-	var past: Array = _rule_before(x, deep) if share >= 1.0 else [OLD_SEEN]
-	if share >= 1.0:
+	var past: Array = _rule_before(x, deep) if share >= 1.0 and not RenderNearRamp.settles else [OLD_SEEN]
+	if share >= 1.0 and not RenderNearRamp.settles:
 		_ok(past[0] >= OLD_SEEN, "dug, the rule before (the deepest dig taken off the lowest ground): with the same crater where the line is steepest, %.0f along from here, %.0f up or down in 260, it would hold places %.0f lower than now (%.0f wanted), so the row above would see it" % [past[1], past[2], past[0], OLD_SEEN])
 	# 6
 	before = pts.map(func(p: Array) -> float: return _held(p[2]))
@@ -562,6 +571,8 @@ func _want(p: Array, is_dug: bool, old: bool) -> float:
 		return lim if old else lim + maxf(-dg - p[1], 0.0)
 	var dig: float = float(nd.dig)
 	var far: float = dg / dig
+	if RenderNearRamp.settles and not old:
+		return lim - maxf(dg + _up(p[1]) - dig * p[1], 0.0)
 	return lim - maxf(dg + (float(nd.slope) - dig) * minf(p[1], far) - float(nd.digBack) * maxf(p[1] - far, 0.0), 0.0)
 
 
@@ -601,6 +612,17 @@ func _rule_before(x: float, deep: float) -> Array:
 ## How deep the deepest point in place p's widest stretch is dug.
 func _depth(p: Array) -> float:
 	return _low(_along(p[2]), int(_stretch(p[1])[1]), true, true)
+
+
+## How deep the match's own marks cut the line at the deepest within place p's stretch, whatever share of it opens anything.
+func _cut_deep(p: Array) -> float:
+	var a: int = floori(_along(p[2]) / 32.0)
+	var reach: int = int(_stretch(p[1])[1])
+	var deep: float = 0.0
+	for k in range(a - reach, a + reach + 2):
+		var d: Vector3 = tg.ramp.line.at(float(k) * 32.0, tg.field.R)
+		deep = maxf(deep, -WorldStore.heightDelta(S, d.x, d.y, d.z))
+	return deep
 
 
 ## The line's lowest ground within w either side of x, place by place.

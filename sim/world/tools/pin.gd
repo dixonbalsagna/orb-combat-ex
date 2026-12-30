@@ -76,11 +76,12 @@ static func oldPlanet() -> void:
 ## Tests only: the change ON again, for that one row.
 static func newPlanet() -> void:
 	_planetChange(true)
-	print("PIN WorldPin.newPlanet: the planet change ON for the rows that follow.")
+	print("PIN WorldPin.newPlanet: the planet change ON for the rows that follow, the giants' rule with it when the tree has one.")
 
 
 static var _heldHad = null
 static var _cutHad = null   # craters that only cut, as the checkout had it (the trial row crater_cut_only may be on by itself)
+static var _giantHad = null   # the giants' rule as the run had it
 
 
 static func _planetChange(on: bool) -> void:
@@ -92,6 +93,12 @@ static func _planetChange(on: bool) -> void:
 	WorldCraters.setCutOnly(on or bool(_cutHad))   # the change goes on with craters that only cut: the two are one commit when the data says on
 	WorldDeep.setOn(on)
 	WorldRanges.setOn(on)
+	if FileAccess.file_exists("res://data/biomes/giants.json"):   # the new planets are played with their giants
+		if _giantHad == null:
+			if not WorldRanges._loaded:
+				WorldRanges._load()
+			_giantHad = not WorldRanges.rule.is_empty()
+		WorldRanges.setGiantRule(on or bool(_giantHad))
 	WorldFill.setFlood(on)
 	var bank = WorldLakes.data().get("bank")   # the lakes' bank rule is the new planets' (lakes.json bank.on is false until the re-recording)
 	if bank is Dictionary:

@@ -605,8 +605,8 @@ func _consume(S: SimState, events: Array) -> void:
 	if not is_other:
 		dash.step(S, events, frozen)     # on its own switches, not the press styles'
 		_dash_dust()
-	if reduced_flashing:
-		blows.on_events(S, events, debris.ground_of if debris.ground_of.is_valid() else func(x: float, z: float) -> float: return WorldTerrain.groundY(S, x, z))
+	if reduced_flashing or VfxBlowMarks.body_on():      # a body striking a body is marked with Reduce flashing off too
+		blows.on_events(S, events if reduced_flashing else events.filter(func(ev): return ev.type == "body_hit"), debris.ground_of if debris.ground_of.is_valid() else func(x: float, z: float) -> float: return WorldTerrain.groundY(S, x, z))
 		blows.step(S, SimConst.DT, frozen)
 	elif not blows.chips.is_empty() or not blows.puffs.is_empty() or not blows.jolts.is_empty() or not blows.bursts.is_empty():
 		blows.reset()

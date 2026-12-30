@@ -6,7 +6,7 @@
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
-  "required": ["schema", "swingLine", "endsOnWater", "air", "ramp"],
+  "required": ["schema", "swingLine", "endsOnWater", "air", "stars", "ramp"],
   "properties": {
     "schema": { "const": "render.sight-line/1" },
     "swingLine": { "type": "boolean" },
@@ -22,11 +22,21 @@
         "to": { "type": "number", "minimum": 61, "maximum": 320 }
       }
     },
+    "stars": {
+      "type": "object",
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "required": ["on", "share"],
+      "properties": {
+        "on": { "type": "boolean" },
+        "share": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
     "ramp": {
       "type": "object",
       "patternProperties": { "^_": {} },
       "additionalProperties": false,
-      "required": ["on", "slope", "top", "reach", "beyond", "side", "dig", "digBack", "letGo", "opens", "liftOut", "liftMost"],
+      "required": ["on", "slope", "top", "reach", "beyond", "side", "dig", "digBack", "letGo", "opens", "settles", "liftOut", "liftMost"],
       "properties": {
         "on": { "type": "boolean" },
         "slope": { "type": "number", "minimum": 0.05, "maximum": 0.6 },
@@ -38,6 +48,7 @@
         "digBack": { "type": "number", "minimum": 0.05, "maximum": 10 },
         "letGo": { "type": "number", "minimum": 0.1, "maximum": 10 },
         "opens": { "type": "number", "minimum": 0, "maximum": 1 },
+        "settles": { "type": "boolean" },
         "liftOut": { "type": "number", "minimum": 1, "maximum": 20 },
         "liftMost": { "type": "number", "minimum": 0, "maximum": 1000 }
       }
