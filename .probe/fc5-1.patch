@@ -1,0 +1,82 @@
+World, 29 December (EP): floor.builtBed, off: a crater on dry coast is a fill, floor = ground. No floor_check row or trial row yet. NOT PARSED, NOT RUN. Base 01c716f8c.
+
+diff --git a/data/biomes/water.json b/data/biomes/water.json
+index 8ddb225..be35bfe 100644
+--- a/data/biomes/water.json
++++ b/data/biomes/water.json
+@@ -62,7 +62,8 @@
+     "ticks": 30
+   },
+   "floor": {
+-    "enabled": true
++    "enabled": true,
++    "builtBed": false
+   },
+   "flood": {
+     "_about": "B1 on the planet store (docs/world/globe-step2.md; terrain-globe-plan.md 4.3). enabled: a crater, trench or groove dug minDug or more deep looks once for a source of water (the sea, a lake, the biome's table) at radii radii and bearings bearings out to reach units beyond its own radius, and holds water at that level (WorldFill.floodLevelFor; the level goes in the record). wayStep, wayTol: water never passes an unbroken bank: the ground between a source and the hole is read every wayStep units and may nowhere stand more than wayTol over the water. A dry hole that a later wet one touches takes its water. groundWater: the biomes where a hole with no way in still fills, from below (their table above); elsewhere a hole with no way in stays dry. seep: in the biomes it names (sand by the sea), a hole that goes under the sea's level and whose middle is within `within` units of the waterline fills through the sand to the sea's level, with or without a way in. Joined water stands at one level: water that a new cut touches and that stands higher drains to it (with the dry pieces that had borrowed it), and the cut settles at the lowest water it breaks into; only a lake's bed or a river's channel keeps its own. A pool rises to its level over the run-in's time. Off: no record holds water and the module is as it was.",
+diff --git a/sim/world/fill.gd b/sim/world/fill.gd
+index b8a23c8..b6d4c36 100644
+--- a/sim/world/fill.gd
++++ b/sim/world/fill.gd
+@@ -40,6 +40,7 @@ static var K_DOUSE: float = 0.3
+ static var K_SURF_ON: bool = false
+ static var K_SURF_TICKS: int = 30
+ static var K_FLOOR_ON: bool = false
++static var K_BUILT_BED: bool = false   # water.json floor.builtBed (water.gd bedAt)
+ static var K_FLOOD_ON: bool = false        # B1 on the planet store (water.json flood.enabled): a hole dug with a source of water near it holds water at the source's level
+ static var K_FLOOD_MINDUG: float = 6.0     # a hole dug less than this deep looks for no source
+ static var K_FLOOD_REACH: float = 1150.0   # the source is looked for this far (plus the hole's own radius) from its centre
+@@ -209,6 +210,7 @@ static func _load() -> void:
+ 	K_SURF_ON = bool(j.surface.enabled) if j.has("surface") else false
+ 	K_SURF_TICKS = int(j.surface.ticks) if j.has("surface") else 30
+ 	K_FLOOR_ON = bool(j.floor.enabled) if j.has("floor") else false
++	K_BUILT_BED = bool(j.floor.get("builtBed", false)) if j.has("floor") else false
+ 	K_FLOOD_ON = bool(j.flood.enabled) if j.has("flood") else false
+ 	K_FLOOD_MINDUG = float(j.flood.minDug) if j.has("flood") else 6.0
+ 	K_FLOOD_REACH = float(j.flood.reach) if j.has("flood") else 1150.0
+diff --git a/sim/world/water.gd b/sim/world/water.gd
+index c557283..6c1062c 100644
+--- a/sim/world/water.gd
++++ b/sim/world/water.gd
+@@ -125,7 +125,7 @@ static func nativeLevel(S: SimState, i: int) -> float:
+ 	var d: float = S.water[i]
+ 	if d < MIN_DEPTH:
+ 		return NO_LEVEL
+-	if WorldTerrain.baseAt(S, i) >= SHORE_WET:
++	if bedAt(S, i) >= SHORE_WET:
+ 		var lakes: Array = S.planetRing.get("lakes", [])
+ 		if lakes.is_empty() or not WorldLakes.inLake(lakes, i, SimConst.NC):
+ 			return NO_LEVEL
+@@ -172,7 +172,19 @@ static func undugAt(S: SimState, x: float) -> float:
+ 	var fi: float = floor(c)
+ 	var i: int = int(fi) % SimConst.NC
+ 	var j: int = (i + 1) % SimConst.NC
+-	return WorldTerrain.baseAt(S, i) + (WorldTerrain.baseAt(S, j) - WorldTerrain.baseAt(S, i)) * (c - fi)
++	return bedAt(S, i) + (bedAt(S, j) - bedAt(S, i)) * (c - fi)
++
++## water.json floor.builtBed: under a crater the undug bed is the ground as built, so a hole dug on dry land is a fill and its floor is its ground.
++## Old strip water only; lake columns stay as they were.
++static func bedAt(S: SimState, i: int) -> float:
++	var b: float = WorldTerrain.baseAt(S, i)
++	if not WorldFill.K_BUILT_BED or S.frame == null or WorldFill.planetWater(S) or int(S.storeN) == 0 or SimField.holeAt(S, i) == 0.0:
++		return b
++	var lakes: Array = S.planetRing.get("lakes", [])
++	if not lakes.is_empty() and WorldLakes.inLake(lakes, i, SimConst.NC):
++		return b
++	return builtCol(S, i)
++
+ 
+ 
+ ## The depth of the ring's own water at x, from the undug bed: its level there less the original ground. 0 where there is none. (z: kept for the callers that name a depth; the original ground is the same on every row.)
+diff --git a/tools/schemas/biomes-water.schema.json b/tools/schemas/biomes-water.schema.json
+index 480c9c4..713dc63 100644
+--- a/tools/schemas/biomes-water.schema.json
++++ b/tools/schemas/biomes-water.schema.json
+@@ -285,6 +285,7 @@
+       "additionalProperties": false,
+       "description": "The floor of a lake or the sea (Game Design rulings 2026-10-30).",
+       "properties": {
++        "builtBed": { "type": "boolean" },
+         "enabled": {
+           "type": "boolean",
+           "description": "A free fighter's floor in the ring's own water is its surface less his feet (by depth, on wade.below); a lake as deep as wade.below is sea. Off: the ground, and a lake is sea from 100 deep (hiding's leftover). Needs surface.enabled."

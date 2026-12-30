@@ -1,0 +1,27 @@
+diff --git a/tools/pad-modes-check.mjs b/tools/pad-modes-check.mjs
+index 9eb653126..f53653546 100644
+--- a/tools/pad-modes-check.mjs
++++ b/tools/pad-modes-check.mjs
+@@ -18,7 +18,7 @@ import { dirname, join, resolve } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ import { userdataEnv } from './lib/userdata.mjs';
+ import { holdPlace } from './machine/turnstile.mjs';
+-import { stateRows, wrongKeys } from './orb-state.mjs';
++import { copyRows, stateRows, strayKeys, wrongKeys } from './orb-state.mjs';
+ 
+ const HERE = dirname(fileURLToPath(import.meta.url));
+ const ROOT = resolve(HERE, '..');
+@@ -210,8 +210,11 @@ async function main(argv) {
+   const spec = JSON.parse(readFileSync(join(HERE, 'pad-modes.json'), 'utf8'));
+   const godot = findEngine(argv);
+   if (!godot) { console.error('pad-modes: no engine (--godot <exe> or the GODOT variable)'); return 2; }
+-  const state = stateRows(ROOT);
+-  const off = state.problems.length ? state.problems : wrongKeys(ROOT, state.rows);
++  const list = argv.find((a) => a.startsWith('--as-copy='));   // the next copy's own rows (orb-state.mjs --as-copy)
++  if (list && !existsSync(list.slice(10))) { console.error(`pad-modes: the copy's list is not there: ${list.slice(10)}`); return 2; }
++  const state = list ? copyRows(ROOT, readFileSync(list.slice(10), 'utf8')) : stateRows(ROOT);
++  const off = state.problems.length ? state.problems : [...wrongKeys(ROOT, state.rows), ...strayKeys(ROOT, state.off || [], state.rows)];
++  if (list && !off.length) console.log(`pad-modes: as the copy: ${state.rows.filter((r) => !r.id.startsWith('lan_')).length} rows on, ${state.off.length} of the list's rows left out`);
+   if (off.length) {
+     console.error(`pad-modes: this tree is not in Orb's state (${off.length} keys off, first: ${off[0]}). Make a copy, run "node tools/orb-state.mjs <copy>", import it, and run the copy's own tools/pad-modes-check.mjs.`);
+     return 2;

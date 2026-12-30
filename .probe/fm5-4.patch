@@ -1,0 +1,47 @@
+World, 29 December (EP): the dry row digs as a tier 4 power-up does, ground 10 to 80, 150 digs over the planets, deepest printed. After 1 to 4. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/floor_check.gd b/sim/world/tools/floor_check.gd
+index 74947a4..784296d 100644
+--- a/sim/world/tools/floor_check.gd
++++ b/sim/world/tools/floor_check.gd
+@@ -145,6 +145,8 @@ func dig_floor(S: SimState, c: int) -> Array:
+ func _builtBed(kind: String, only: bool) -> void:
+ 	WorldFill.setFlood(only)
+ 	WorldFill.setFloor(true)
++	var total: int = 0   # dry digs over all the planets
++	var deepest: float = 1.0e9
+ 	for planet in [7, 4, 5, 9]:
+ 		var S := SimCore.createSim()
+ 		SimCore.newMatch(S, 5, {}, {"intro": false, "horde": false, "planet": planet, "touch": 3, "planetGen": 3})
+@@ -156,16 +158,20 @@ func _builtBed(kind: String, only: bool) -> void:
+ 			var lake: bool = not lakes.is_empty() and WorldLakes.inLake(lakes, i, SimConst.NC)
+ 			if kind == "lake" and not (lake and WorldWater.depthAt(S, x) > 0.0):
+ 				continue
+-			if kind == "dry" and (lake or WorldWater.depthAt(S, x) > 0.0 or g0 < 20.0 or g0 > 60.0 or tries >= 150):
++			if kind == "dry" and (lake or WorldWater.depthAt(S, x) > 0.0 or g0 < 10.0 or g0 > 80.0 or total >= 150):
+ 				continue
+ 			tries += 1
+-			WorldCrater.dig(S, x, WorldCrater.impactEnergy(SimPower.speed(S.fighters[0], 1.0), 4.0, S), S.fighters[0], "impact")
++			if kind == "dry":
++				total += 1
++			WorldCrater.dig(S, x, WorldCrater.powerupEnergy(4.0), S.fighters[0], "powerup")   # the dig that made -290 out of +32
+ 			var n: int = 0
+ 			while not S.waterWin.is_empty() and n < 6000:
+ 				WorldWater.step(S)
+ 				n += 1
+ 			var g: float = WorldTerrain.groundY(S, x)
+ 			var w: float = WorldWater.depthAt(S, x)
++			if kind == "dry":
++				deepest = minf(deepest, g)
+ 			if kind == "dry" and g > -150.0:
+ 				continue
+ 			WorldFill.K_BUILT_BED = false
+@@ -185,7 +191,7 @@ func _builtBed(kind: String, only: bool) -> void:
+ 	if only:
+ 		print("      %s crater on planet water: no place found, nothing printed" % kind)
+ 	else:
+-		ok(false, "NO place found for the %s crater row on planets 7, 4, 5, 9" % kind)
++		ok(false, "NO place found for the %s crater row on planets 7, 4, 5, 9 (%d dry digs, the deepest hole reached %.0f)" % [kind, total, deepest if total > 0 else 0.0])
+ 
+ 
+ func _init() -> void:
