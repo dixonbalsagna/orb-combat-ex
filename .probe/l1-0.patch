@@ -1,0 +1,91 @@
+World, 29 December (EP): houses planned, laid and refused per place (a count; a new file). NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/lots_refused.gd b/sim/world/tools/lots_refused.gd
+new file mode 100644
+index 0000000..0ae75ac
+--- /dev/null
++++ b/sim/world/tools/lots_refused.gd
+@@ -0,0 +1,83 @@
++extends SceneTree
++## A count, not a check: per place, houses planned, laid, and which test refused the rest. Changes nothing in the game.
++## --planets=1,2,..  --sizes=big,medium
++
++
++class Count extends WorldPlan.LayFreeJob:
++	var why: Array = [0, 0, 0, 0]   # sea or ice, lake water, dug lake corner, foot slope
++
++	func _building(e: Dictionary) -> void:
++		var before: int = kept.size()
++		super(e)
++		if kept.size() > before:
++			return
++		var u: float = float(e.x) - float(geo.xc)
++		var v: float = float(e.z)
++		var hw: float = 0.5 * float(e.w)
++		var hd: float = 0.5 * float(e.d)
++		var q: Array = WorldPlan.pointOf(P, id, yaw, u, v)
++		var g0: float = WorldField.applyRecords(S, q[0], q[1], q[2], WorldField.heightBake(P, q[0], q[1], q[2]), P)
++		if g0 < WorldPlan.seaLine() or WorldPlan.barredGround(P, q) or (g0 < WorldPlan.COAST_NEAR and WorldPlan._placeCornerWet(S, P, id, yaw, u, v, hw, hd)):
++			why[0] += 1
++		elif lake_max >= 0.0 and WorldField.recordWater(S, q[0], q[1], q[2], g0, P) > lake_max:
++			why[1] += 1
++		elif dig_corners and WorldPlan._cornersDrowned(S, P, id, yaw, u, v, hw, hd, lake_max):
++			why[2] += 1
++		elif gmax > 0.0 and WorldPlan._overhangs(S, P, id, yaw, u, v, hw, hd, g0, gmax):
++			why[3] += 1
++
++
++const NAMES: Array = ["sea or ice", "lake water", "dug lake corner", "foot slope", "overlap"]
++
++
++func _init() -> void:
++	var planets: Array = range(1, 13)
++	var sizes: Array = ["big", "medium"]
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(x) -> int: return int(x))
++		elif a.begins_with("--sizes="):
++			sizes = Array(a.trim_prefix("--sizes=").split(","))
++	WorldPin.newPlanet()
++	WorldRanges.setGiantRule(true)
++	for size in sizes:
++		for p in planets:
++			_one(int(p), String(size))
++	quit(0)
++
++
++func _one(p: int, size: String) -> void:
++	var S := SimState.new()
++	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": p, "planetSize": size, "touch": 1, "planetGen": 3})
++	var P: WorldPlanet.Planet = SimField._planet(S.frame.seed, S.frame.gen)
++	var R: Dictionary = S.planetRing
++	var circ: Dictionary = WorldRingPick.ringFrom(R.c, int(R.cols), R.t)
++	var inMatch: Dictionary = {}
++	for i in range(S.buildings.size()):
++		var pid: int = S.buildings[i].place
++		inMatch[pid] = int(inMatch.get(pid, 0)) + 1
++	var half: int = 0
++	var quarter: int = 0
++	var none: int = 0
++	var sum: Array = [0, 0, 0, 0, 0]
++	for id in range(P.n):
++		var planned: int = WorldPlan.geometry(P, id, 0.0).b.size()
++		if planned == 0:
++			continue
++		var job := Count.new(S, P, id, circ)
++		var res: Dictionary = job.finish()
++		var laid: int = res.buildings.size()
++		var why: Array = job.why + [int(res.overlapped)]
++		for k in range(5):
++			sum[k] += why[k]
++		none += 1 if int(inMatch.get(id, 0)) == 0 else 0
++		quarter += 1 if laid * 4 < planned else 0
++		if laid * 2 < planned:
++			half += 1
++			print("LOTS planet %d %s place %d kind %d: planned %d, laid %d (%d in the match); refused: sea or ice %d, lake %d, dug corner %d, slope %d, overlap %d" % [p, size, id, int(P.kind[id]), planned, laid, int(inMatch.get(id, 0)), why[0], why[1], why[2], why[3], why[4]])
++	var top: int = 0
++	for k in range(5):
++		if sum[k] > sum[top]:
++			top = k
++	print("LOTSTOTAL planet %d %s generation %d: %d places, %d lay under half, %d under a quarter, %d have no house in the match; refuses most: %s (%d)" % [p, size, WorldClimate.genNow(), P.n, half, quarter, none, NAMES[top], sum[top]])
++	SimCore.dispose(S)
