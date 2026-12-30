@@ -1,0 +1,65 @@
+World, 29 December (EP): the entrance row asks _staysDown for its own two figures (print-only statics). On 073849cd. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index ed5ee6a..90c9453 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -979,8 +979,14 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
+ const STAY_TICKS: int = 90
+ 
+ 
++static var stayGap: float = 0.0    # for checks only, not state: what the last _staysDown saw when it let a body go
++static var stayDeep: float = 0.0
++static var stayWhy: String = ""
++
++
+ static func _staysDown(S: SimState, b: Body, dt: float, vN2: float, vyT: float) -> bool:
+ 	if b.mode != SKID or b.E <= 0.0 or not WorldTrench.on() or not bool(WorldTrench.data().get("stayDown", false)):
++		stayWhy = "not held: mode %d, force %.0f" % [b.mode, b.E]
+ 		return false
+ 	var deep: float = WorldTrench.depth(b.E, b.vN / maxf(1.0, sqrt(b.E) * WorldTrench.SPEED_REF), lookAt(S, b.x))
+ 	var x: float = b.x
+@@ -1003,7 +1009,11 @@ static func _staysDown(S: SimState, b: Body, dt: float, vN2: float, vyT: float)
+ 		if gap <= 0.0:
+ 			return true
+ 		if gap > deep:
++			stayGap = gap
++			stayDeep = deep
++			stayWhy = "over"
+ 			return false
++	stayWhy = "ticks out"
+ 	return false
+ 
+ 
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index 0de7de4..b30d880 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -195,6 +195,9 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 				r["offD"] = WorldTrench.depth(f.slideE, Vector2(f.vx, f.vy).length() / maxf(1.0, sqrt(f.slideE) * WorldTrench.SPEED_REF), WorldContact.lookAt(S, f.x)) / 75.0
+ 				r["offX"] = f.x
+ 				r["offC"] = String(e9.cause)   # "bounce" and "glance" never ask the stay-down rule
++				var asked: bool = r["offC"] != "bounce" and r["offC"] != "glance"
++				r["offOver"] = asked and WorldContact.stayWhy == "over"   # the rule's own sum, as it judged this leave
++				r["offRule"] = ("%s, hop %.2f over trench %.2f bh" % [WorldContact.stayWhy, WorldContact.stayGap / 75.0, WorldContact.stayDeep / 75.0]) if asked else "rule not asked"
+ 		S.tick += 1
+ 		for e in S.out.fx:
+ 			if String(e.type) == "bounce" and String(e.get("surface")) == "water" and is_nan(touch):
+@@ -352,12 +355,12 @@ func _plow() -> void:
+ 				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
+ 				var off: bool = r.has("offD")
+ 				if off:
+-					print("  note: entrance throw way %+.0f tier %.0f leaves at x %.0f: hop %.1f bh, trench there %.1f bh: %s" % [way, t, r.offX, r.up, r.offD, "not judged" if r.up > r.offD else "UNDER the depth" + " (" + r.offC + ")"])
+-				free += 1 if off and r.up > r.offD else 0
+-				if on_ and off and r.up > r.offD:
++					print("  note: entrance throw way %+.0f tier %.0f leaves at x %.0f: hop %.1f bh, trench there %.1f bh: %s" % [way, t, r.offX, r.up, r.offD, ("not judged" if r.offOver else "UNDER the depth") + " (" + r.offC + "; the rule: " + r.offRule + ")"])
++				free += 1 if off and r.offOver else 0
++				if on_ and off and r.offOver:
+ 					_unjudged["%+.0f %.0f" % [way, t]] = true
+-				low += 1 if off and r.up <= r.offD else 0
+-				good += 1 if _good(r) and not (off and r.up > r.offD) else 0
++				low += 1 if off and not r.offOver else 0
++				good += 1 if _good(r) and not (off and r.offOver) else 0
+ 				high += 1 if r.up > 5.0 else 0
+ 				all += " %.0f/%.0f/%.1f/%.2f:%d" % [r.len, r.trench, r.up, r.under, r.underT]
+ 				SimCore.dispose(S)
