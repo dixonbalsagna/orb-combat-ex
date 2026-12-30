@@ -1,0 +1,161 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  t0:
+    name: "Knock on, the copy's own state"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t0-0.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial --only=t37
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t1:
+    name: "... with the new planets' rows"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t1-0.patch
+          cp tools/copy-list.txt "$RUNNER_TEMP/l.txt"; printf "%s\n" planet_change bed_slide walk_climb >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          cp tools/copy-list.txt "$RUNNER_TEMP/l.txt"; printf "%s\n" planet_change bed_slide walk_climb >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial --only=t37
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t2:
+    name: "... with the first half of the rows left out"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t2-0.patch
+          cp tools/copy-list.txt "$RUNNER_TEMP/l.txt"; printf "%s\n" launch_room line_water near_ramp lens_floor wall_pieces slide_house house_into_hole full_sign slide_feet_sound slide_feet_earth >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          cp tools/copy-list.txt "$RUNNER_TEMP/l.txt"; printf "%s\n" launch_room line_water near_ramp lens_floor wall_pieces slide_house house_into_hole full_sign slide_feet_sound slide_feet_earth >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial --only=t37
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t3:
+    name: "... with the second half"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t3-0.patch
+          cp tools/copy-list.txt "$RUNNER_TEMP/l.txt"; printf "%s\n" pad_answers turn_under hold_sooner struggle_burst beam_runs_out wet_copies struggle_crater chip_patter over_pace >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          cp tools/copy-list.txt "$RUNNER_TEMP/l.txt"; printf "%s\n" pad_answers turn_under hold_sooner struggle_burst beam_runs_out wet_copies struggle_crater chip_patter over_pace >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial --only=t37
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
