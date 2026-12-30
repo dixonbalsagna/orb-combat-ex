@@ -1,0 +1,25 @@
+diff --git a/render/tools/rebake_reach_check.gd b/render/tools/rebake_reach_check.gd
+index 3500afef28eeb6c7b2a03a05c36976eadf8156ee..a6a6fd68b2a236622b683b965d3a1fbd469f7cb4 100644
+--- a/render/tools/rebake_reach_check.gd
++++ b/render/tools/rebake_reach_check.gd
+@@ -406,6 +406,20 @@ func _first_heap(here: Vector3) -> void:
+ 			at = RenderTileField.node_dir(k & 7, RenderTileField.level_n(4), (k >> 6) & 511, (k >> 15) & 511, 12, 5)   # among the points it has read
+ 			_mark("heap", at)
+ 			break
++	if "--whyfirst" in OS.get_cmdline_user_args():   # told, not judged: what becomes of that tile's job from the mark on, at the same small slice (else _settle does it all in a frame or two)
++		var said: Array = []
++		for u in range(6000):
++			var held: bool = not fd._held.is_empty() and int(fd._held["k"]) == k
++			var e: Array = ["at work" if fd._job_key == k else ("set aside" if held else ("made" if fd.has(k) else "not at work")), fd._job_marks if fd._job_key == k else (bool(fd._held["marks"]) if held else false),
++				not fd._job_dirty.is_empty() if fd._job_key == k else false, fd._job_part if fd._job_key == k else false]
++			if said.is_empty() or said[-1].slice(1, 5) != e or (fd._job_key == k and int(said[-1][5]) > fd._job_at):
++				said.append([u] + e + [fd._job_at if fd._job_key == k else 0])
++			elif fd._job_key == k:
++				said[-1][5] = fd._job_at
++			if fd.has(k) and fd._job_key != k:
++				break
++			_frame()
++		print("     14, told: the tile's job from the mark on [frame, where, takes marks, marks to read again, only a part, points read; a new line where it began again]: %s" % str(said.slice(0, 16)))
+ 	_settle()
+ 	RenderTileField.steady_slice = slice
+ 	var s14: Dictionary = _sum()
