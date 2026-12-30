@@ -1,0 +1,106 @@
+diff --git a/sim/world/tools/crater_flatten_check.gd b/sim/world/tools/crater_flatten_check.gd
+index 321277979c6b94b0f90499fcff468fccc3030b5e..b0897107492a03a5d2e41a98f37f15a034349855 100644
+--- a/sim/world/tools/crater_flatten_check.gd
++++ b/sim/world/tools/crater_flatten_check.gd
+@@ -132,6 +132,90 @@ func _two(x: float, flat: bool, trench: bool) -> Dictionary:
+ 	return out
+ 
+ 
++## --wall-why [--planets=7,4,5,9] [--size=medium] [--places=8]: a print, no row. The row's two bowls with the wall rule on (flattenHeld), at each hilly place: what the steepest 8-unit piece is made of (the bare
++## ground, the bowls and rims, the level floor's cut), how far it is from each centre, and whether the floor there is held by the rule or runs free; and at how many places it is past the row's limit.
++func _wallWhy() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var size: String = "medium"
++	var places: int = 8
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(p) -> int: return int(p))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++		elif a.begins_with("--places="):
++			places = int(a.trim_prefix("--places="))
++	for p in planets:
++		var S0: SimState = _wallMatch(p, size)
++		var found: Array = _hilly(S0, places)
++		print("WALL planet %d %s: %d columns, generation %d, %d hilly places" % [p, size, SimConst.NC, WorldClimate.genNow(), found.size()])
++		SimCore.dispose(S0)
++		for cut in [true, false]:
++			var over: int = 0
++			var most: float = 0.0
++			for x in found:
++				var w: Dictionary = _wallAt(p, size, x, cut)
++				over += 1 if w.held > w.bound else 0
++				most = maxf(most, w.held - w.bound)
++				print("  %s x %.0f, craters only cut %s: %.1f in 8 units, at most %.1f (not held %.1f, no floor %.1f); %s" % ["OVER" if w.held > w.bound else "ok  ", x, str(cut), w.held, w.bound, w.loose, w.off, w.why])
++			print("WALL planet %d %s, craters only cut %s: %d of %d places past the limit, by %.1f at most" % [p, size, str(cut), over, found.size(), most])
++
++
++func _wallMatch(p: int, size: String) -> SimState:
++	WorldClimate.useGen(3)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": p, "planetSize": size, "touch": 1, "planetGen": 3})
++	for t in range(5):
++		SimCore.step(S)
++	return S
++
++
++func _wallAt(p: int, size: String, x: float, cut: bool) -> Dictionary:
++	var S: SimState = _wallMatch(p, size)
++	WorldCraters.setCutOnly(cut)
++	WorldCraters.setFlatten(true)
++	WorldCraters.setFlattenHeld(true)
++	var a = WorldCrater.dig(S, x, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
++	var x2: float = SimWrap.wrap(x + 0.8 * a.r)
++	var b = WorldCrater.dig(S, x2, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
++	var RR: float = WorldStore._R()
++	var end: float = x + 0.8 * a.r + 1.45 * b.r
++	var worst: Array = [0.0, 0.0, 0.0]   # held, not held, no floor
++	var prev: Array = []
++	var why: String = ""
++	var xs: float = x - 1.45 * a.r
++	while xs <= end:
++		SimField.pointAt(S, SimWrap.wrap(xs))
++		var q: Array = [SimField.ox, SimField.oy, SimField.oz]
++		var bare: float = WorldStore._fieldH(S, q[0], q[1], q[2])
++		var held: float = WorldStore.heightDelta(S, q[0], q[1], q[2])
++		WorldCraters.setFlattenHeld(false)
++		var loose: float = WorldStore.heightDelta(S, q[0], q[1], q[2])
++		WorldCraters.setFlatten(false)
++		var off: float = WorldStore.heightDelta(S, q[0], q[1], q[2])
++		WorldCraters.setFlatten(true)
++		WorldCraters.setFlattenHeld(true)
++		var now: Array = [bare + held, bare + loose, bare + off, bare, off, held - off]
++		if not prev.is_empty():
++			for i in range(3):
++				var by: float = absf(now[i] - prev[i])
++				if by > worst[i]:
++					worst[i] = by
++					if i == 0:
++						why = "at x %.0f: ground %+.1f, bowls %+.1f, floor %+.1f (floor %.0f deep, %.0f if not held)" % [xs, now[3] - prev[3], now[4] - prev[4], now[5] - prev[5], now[5], loose - off]
++						for k in range(2):
++							var c: Array = WorldStore.centreOf(S, k)
++							var far: float = Vector3(q[0] - c[0], q[1] - c[1], q[2] - c[2]).length() * RR
++							var r: float = S.store[k * WorldStore.STRIDE + 4]
++							var left: float = WorldCraters.globeFlattenFade() * r - far
++							var lim: float = WorldStore._floorLimit(S, WorldStore._index(S), k, q[0], q[1], q[2], RR)
++							why += "; bowl %d %.3f of its radius %.0f, limit %.0f, let go by %.2f a unit" % [k + 1, far / r, r, lim, lim / left if left > 0.0 else 0.0]
++		prev = now
++		xs += 8.0
++	SimCore.dispose(S)
++	return {"held": worst[0], "loose": worst[1], "off": worst[2], "why": why, "bound": maxf(worst[2], 8.0 * WorldCraters.globeRepose()) + 8.0 * WorldCraters.globeFlattenSpare() + 1.0}
++
++
+ ## Rows for two bowls and a trench: on the first hilly place where the two centres' ground differs by 60 or more.
+ func _overlap(cands: Array) -> void:
+ 	var pick: float = -1.0
+@@ -417,6 +501,10 @@ func _init() -> void:
+ 	WorldStore.flatArgmax = oldRule
+ 	WorldGlobe.readFlat = oldRule
+ 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
++	if OS.get_cmdline_user_args().has("--wall-why"):
++		_wallWhy()
++		end_check(0)
++		return
+ 	WorldCraters.setCutOnly(false)
+ 	heldData = WorldCraters.globeFlattenHeld()   # the data's: the "no step" rows play it, as the game does
+ 	WorldCraters.setFlattenHeld(false)   # the level-floor rows test the floor not held; the held floor has its own rows (_overlap)
