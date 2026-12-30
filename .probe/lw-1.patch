@@ -1,0 +1,32 @@
+diff --git a/audio/tools/leave_check.gd b/audio/tools/leave_check.gd
+index 95c4f60..e36f3af 100644
+--- a/audio/tools/leave_check.gd
++++ b/audio/tools/leave_check.gd
+@@ -110,8 +110,19 @@ func up(p: PC, label: String) -> void:
+ 	ok(rms > LOUD_RMS, "%s: the Ambience bus reads %.4f" % [label, rms])
+ 
+ 
++## The player drops an unfed loop on its own clock (frame deltas), which runs behind the wall clock on a slow machine:
++## after the usual wait, go on frame by frame until it is quiet, to a limit.
++func quiet(p: PC) -> void:
++	var t0: int = Time.get_ticks_msec()
++	while not heard(p).is_empty() and Time.get_ticks_msec() - t0 < 6000:
++		await settle(0.05)
++	if Time.get_ticks_msec() - t0 > 100:
++		print("  (quiet %.1f s after the usual wait)" % (float(Time.get_ticks_msec() - t0) / 1000.0))
++
++
+ func gone(p: PC, label: String) -> void:
+ 	await settle(GONE_S)
++	await quiet(p)
+ 	ok(heard(p).is_empty(), "%s: no loop is heard (%s)" % [label, str(heard(p))])
+ 	var rms: float = await ambience_rms()
+ 	ok(rms >= 0.0 and rms < QUIET_RMS, "%s: the Ambience bus reads %.4f" % [label, rms])
+@@ -329,6 +340,7 @@ func _lan() -> void:
+ 			return
+ 		card(goer, "menu")
+ 		await settle(GONE_S)
++		await quiet(goer)
+ 		ok(heard(goer).is_empty(), "%s: on their PC no loop is heard (%s)" % [label, str(heard(goer))])
+ 		card(stays, "menu")
+ 		await gone(stays, "%s, then the other leaves too" % label)
