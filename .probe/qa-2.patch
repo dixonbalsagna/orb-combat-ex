@@ -1,0 +1,69 @@
+diff --git a/tools/input/pad_modes.gd b/tools/input/pad_modes.gd
+index 9907334..e3dadef 100644
+--- a/tools/input/pad_modes.gd
++++ b/tools/input/pad_modes.gd
+@@ -13,6 +13,7 @@ const DATA: String = "res://tools/pad-modes.json"
+ const HOST: String = "res://render/core/main.gd"
+ 
+ var _hits: int = 0
++const QUIET_ROWS: Array = ["B held", "Right stick held", "LT + right stick flick"]
+ var _spec: Dictionary = {}
+ var _swallow: String = ""
+ var _answers: Array = []   # the cues the host tells the hub a press was answered by, read from the host
+@@ -140,11 +141,23 @@ func _group(mode: String, sit: String) -> Dictionary:
+ 	var words: Dictionary = {}
+ 	for row in _spec.rows:
+ 		_hits = 0
+-		var got: Dictionary = _run(S, snap, two, seat, row["keys"], int(row.get("after", _spec.after)))
++		var base: Dictionary = idle
++		var got: Dictionary = {}
++		var n: int = int(row.get("after", _spec.after))
++		if sit == "near" and mode.begins_with("pile_on") and String(row["press"]) in QUIET_ROWS:
++			var q: Array = _quiet(S, snap, two, seat, row["keys"], n, "%s, %s" % [mode, row["press"]])
++			if q.is_empty():
++				row["_got"] = ["no quiet moment in 8 tries"]
++				words[row["press"]] = {}
++				continue
++			got = q[0]
++			base = q[1]
++		else:
++			got = _run(S, snap, two, seat, row["keys"], n)
+ 		var w: Array = []
+ 		var under: Dictionary = words.get(String(row.get("over", "")), {})
+ 		for k in got.keys():
+-			if not idle.has(k) and not under.has(k) and (k != "moved" or row.get("moves", false)):
++			if not base.has(k) and not under.has(k) and (k != "moved" or row.get("moves", false)):
+ 				w.append(k)
+ 		w.sort()
+ 		words[row["press"]] = got
+@@ -171,6 +184,30 @@ func _group(mode: String, sit: String) -> Dictionary:
+ 
+ 
+ ## One press from the saved moment: the set of words for everything the presser then did.
++## 8 moments, 37 ticks apart, from the same stage. The row's answer is the first in which this seat takes no counted hit and
++## loses no hp; [its words, an idle run from that moment]. Every try is printed. Empty: the pack reached this seat in all 8.
++func _quiet(S: SimState, snap, two: bool, seat: int, keys: Array, after: int, label: String) -> Array:
++	var pick: Array = []
++	var seen: Array = []
++	for i in range(8):
++		NetSnapshot.restore(S, snap)
++		var hub := _hub(two)
++		for j in range(i * 37):
++			_step(hub, S)
++		var at = NetSnapshot.take(S)
++		var hp: float = S.fighters[seat].hp
++		_hits = 0
++		var got: Dictionary = _run(S, at, two, seat, keys, after)
++		var lost: float = maxf(0.0, hp - S.fighters[seat].hp)
++		var hits: int = _hits
++		seen.append("try %d: %d hits, %.1f hp, does %s" % [i + 1, hits, lost, str(got.keys())])
++		if pick.is_empty() and hits == 0 and lost <= 0.0:
++			pick = [got, _run(S, at, two, seat, [], after)]
++	print("pad_modes: quiet ", label, " | ", " | ".join(PackedStringArray(seen)))
++	_hits = 0
++	return pick
++
++
+ func _run(S: SimState, snap, two: bool, seat: int, keys: Array, after: int) -> Dictionary:
+ 	NetSnapshot.restore(S, snap)
+ 	var hub := _hub(two)

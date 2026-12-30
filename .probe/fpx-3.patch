@@ -1,0 +1,43 @@
+World, 29 December (EP): under a crater the undug bed takes lowD too; the dry row digs past -150. After 1 to 3. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/floor_check.gd b/sim/world/tools/floor_check.gd
+index 9f884dc..74947a4 100644
+--- a/sim/world/tools/floor_check.gd
++++ b/sim/world/tools/floor_check.gd
+@@ -156,7 +156,7 @@ func _builtBed(kind: String, only: bool) -> void:
+ 			var lake: bool = not lakes.is_empty() and WorldLakes.inLake(lakes, i, SimConst.NC)
+ 			if kind == "lake" and not (lake and WorldWater.depthAt(S, x) > 0.0):
+ 				continue
+-			if kind == "dry" and (lake or WorldWater.depthAt(S, x) > 0.0 or g0 < 20.0 or g0 > 60.0 or tries >= 40):
++			if kind == "dry" and (lake or WorldWater.depthAt(S, x) > 0.0 or g0 < 20.0 or g0 > 60.0 or tries >= 150):
+ 				continue
+ 			tries += 1
+ 			WorldCrater.dig(S, x, WorldCrater.impactEnergy(SimPower.speed(S.fighters[0], 1.0), 4.0, S), S.fighters[0], "impact")
+@@ -166,7 +166,7 @@ func _builtBed(kind: String, only: bool) -> void:
+ 				n += 1
+ 			var g: float = WorldTerrain.groundY(S, x)
+ 			var w: float = WorldWater.depthAt(S, x)
+-			if kind == "dry" and g > -50.0:
++			if kind == "dry" and g > -150.0:
+ 				continue
+ 			WorldFill.K_BUILT_BED = false
+ 			var off: float = WorldWater.floorAt(S, x)
+diff --git a/sim/world/water.gd b/sim/world/water.gd
+index 6c1062c..0fe3e5c 100644
+--- a/sim/world/water.gd
++++ b/sim/world/water.gd
+@@ -172,6 +172,14 @@ static func undugAt(S: SimState, x: float) -> float:
+ 	var fi: float = floor(c)
+ 	var i: int = int(fi) % SimConst.NC
+ 	var j: int = (i + 1) % SimConst.NC
++	# floor.builtBed, a crater over either column: the bed is the ground without it, the coarse ground AND its low part (lowD), or the floor lands short
++	if WorldFill.K_BUILT_BED and S.frame != null and not WorldFill.planetWater(S) and int(S.storeN) > 0 and (SimField.holeAt(S, i) != 0.0 or SimField.holeAt(S, j) != 0.0):
++		var lakes: Array = S.planetRing.get("lakes", [])
++		if lakes.is_empty() or not (WorldLakes.inLake(lakes, i, SimConst.NC) or WorldLakes.inLake(lakes, j, SimConst.NC)):
++			var low: PackedFloat32Array = WorldTerrain.lowD(S)
++			var a: float = WorldTerrain.baseAt(S, i) + low[i] - SimField.holeAt(S, i)
++			var b: float = WorldTerrain.baseAt(S, j) + low[j] - SimField.holeAt(S, j)
++			return a + (b - a) * (c - fi)
+ 	return bedAt(S, i) + (bedAt(S, j) - bedAt(S, i)) * (c - fi)
+ 
+ ## water.json floor.builtBed: under a crater the undug bed is the ground as built, so a hole dug on dry land is a fill and its floor is its ground.
