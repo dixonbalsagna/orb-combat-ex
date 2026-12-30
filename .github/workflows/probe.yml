@@ -1,0 +1,181 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  v1:
+    name: "Throw open, nothing switched on"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          true
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  v2:
+    name: "Throw open, batch 1's 34"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          true
+          printf 'reduced_pan_cap\nbrawl_hits\nreduced_layout_calm\naura_pick\nlook_profiles\nfast_settle\npile_on_calm\nheight_tilt\nmany_above\nwhole_body\nfinish_room\ncalm_brawl\npile_wider\nswing_still\nthrow_wide\nswing_line\nground_depth\nground_cracks\nstreets_laid\nground_scars\nplace_mask\nsee_through\nnear_houses\nsoft_blows\ncalm_town\nrun_calm\nown_opening\ntrees_whole\nbuilding_collapse\ncrater_bands\npile_on_teaching\ncalm_sweep\nlayout_calm_normal\nstarts\n' > tools/try-list.txt && node tools/orb-state.mjs . --as-copy=tools/try-list.txt
+          true
+          printf 'reduced_pan_cap\nbrawl_hits\nreduced_layout_calm\naura_pick\nlook_profiles\nfast_settle\npile_on_calm\nheight_tilt\nmany_above\nwhole_body\nfinish_room\ncalm_brawl\npile_wider\nswing_still\nthrow_wide\nswing_line\nground_depth\nground_cracks\nstreets_laid\nground_scars\nplace_mask\nsee_through\nnear_houses\nsoft_blows\ncalm_town\nrun_calm\nown_opening\ntrees_whole\nbuilding_collapse\ncrater_bands\npile_on_teaching\ncalm_sweep\nlayout_calm_normal\nstarts\n' > tools/try-list.txt && node tools/orb-state.mjs . --as-copy=tools/try-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  v3:
+    name: "Throw open, batch 1's camera rows only"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          true
+          printf 'reduced_pan_cap\nreduced_layout_calm\nfast_settle\npile_on_calm\nheight_tilt\nmany_above\nwhole_body\nfinish_room\ncalm_brawl\npile_wider\nswing_still\nthrow_wide\nswing_line\ncalm_town\nrun_calm\ncalm_sweep\nlayout_calm_normal\n' > tools/try-list.txt && node tools/orb-state.mjs . --as-copy=tools/try-list.txt
+          true
+          printf 'reduced_pan_cap\nreduced_layout_calm\nfast_settle\npile_on_calm\nheight_tilt\nmany_above\nwhole_body\nfinish_room\ncalm_brawl\npile_wider\nswing_still\nthrow_wide\nswing_line\ncalm_town\nrun_calm\ncalm_sweep\nlayout_calm_normal\n' > tools/try-list.txt && node tools/orb-state.mjs . --as-copy=tools/try-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  v4:
+    name: "Throw open, batch 1 without the camera rows"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          true
+          printf 'brawl_hits\naura_pick\nlook_profiles\nground_depth\nground_cracks\nstreets_laid\nground_scars\nplace_mask\nsee_through\nnear_houses\nsoft_blows\nown_opening\ntrees_whole\nbuilding_collapse\ncrater_bands\npile_on_teaching\nstarts\n' > tools/try-list.txt && node tools/orb-state.mjs . --as-copy=tools/try-list.txt
+          true
+          printf 'brawl_hits\naura_pick\nlook_profiles\nground_depth\nground_cracks\nstreets_laid\nground_scars\nplace_mask\nsee_through\nnear_houses\nsoft_blows\nown_opening\ntrees_whole\nbuilding_collapse\ncrater_bands\npile_on_teaching\nstarts\n' > tools/try-list.txt && node tools/orb-state.mjs . --as-copy=tools/try-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  v5:
+    name: "Throw open, batch 1 without crater_bands"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          true
+          printf 'reduced_pan_cap\nbrawl_hits\nreduced_layout_calm\naura_pick\nlook_profiles\nfast_settle\npile_on_calm\nheight_tilt\nmany_above\nwhole_body\nfinish_room\ncalm_brawl\npile_wider\nswing_still\nthrow_wide\nswing_line\nground_depth\nground_cracks\nstreets_laid\nground_scars\nplace_mask\nsee_through\nnear_houses\nsoft_blows\ncalm_town\nrun_calm\nown_opening\ntrees_whole\nbuilding_collapse\npile_on_teaching\ncalm_sweep\nlayout_calm_normal\nstarts\n' > tools/try-list.txt && node tools/orb-state.mjs . --as-copy=tools/try-list.txt
+          true
+          printf 'reduced_pan_cap\nbrawl_hits\nreduced_layout_calm\naura_pick\nlook_profiles\nfast_settle\npile_on_calm\nheight_tilt\nmany_above\nwhole_body\nfinish_room\ncalm_brawl\npile_wider\nswing_still\nthrow_wide\nswing_line\nground_depth\nground_cracks\nstreets_laid\nground_scars\nplace_mask\nsee_through\nnear_houses\nsoft_blows\ncalm_town\nrun_calm\nown_opening\ntrees_whole\nbuilding_collapse\npile_on_teaching\ncalm_sweep\nlayout_calm_normal\nstarts\n' > tools/try-list.txt && node tools/orb-state.mjs . --as-copy=tools/try-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
