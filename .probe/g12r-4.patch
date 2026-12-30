@@ -1,0 +1,13 @@
+diff --git a/render/core/plough.gd b/render/core/plough.gd
+index eda40e4f49de5d042439d1d2ade5e39ab9bb5754..ed71abd2a2f6beed172c994c31db954854e2ab93 100644
+--- a/render/core/plough.gd
++++ b/render/core/plough.gd
+@@ -207,7 +207,7 @@ func tick(S: SimState, bodies: Array, new_from: int) -> void:
+ 				b.guessed = S.tick
+ 			b.hop = _hop(S, f, b)
+ 			b.end = minf(b.stop, b.hop - (SimConst.COL if b.thrown else 0.0))   # (World ends a thrown body's trench a column short of the take-off)
+-			b.up = b.hop if not b.thrown and b.hop < b.stop else FAR
++			b.up = b.hop if (not b.thrown or ground_ahead) and b.hop < b.stop else FAR   # (a thrown body too: with only the trench's end to follow he came up 16 units in the last tick before he left the ground)
+ 			if ground_ahead and (not same or a.s < a.first):
+ 				_run_out(S, f, b, true, 12)   # (the ticks ahead by the hills he's on: how wide the round opening gets hangs on half a unit)
+ 			_shape(S, b, a if same else null, b.tum)
