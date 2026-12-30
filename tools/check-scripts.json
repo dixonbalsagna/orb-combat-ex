@@ -3,6 +3,7 @@
   "unreviewedMax": 0,
   "reasons": {
     "sim/world/tools/ground_read_check.gd": "Performance's before-and-after read of the ground short cut (WorldRanges.belt), with its control; run by hand",
+    "render/tools/slide_calm_check.gd": "Rendering's, for the slide camera (data/camera/swing.json slideHold), which is off: the fast-view calm leaves that camera's own move out. It goes into CI, with its control --counted, when the switch goes on.",
     "render/tools/near_ramp_check.gd": "Rendering's, for a switch that is off (data/render/sight-line.json ramp). Its row same is still red in a turn of the planet; it goes into CI once that is settled. Until then it is run alone (docs/rendering/pending/near-ramp/README.md).",
     "sim/director/tools/city_push_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
     "sim/director/tools/knock_wall_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",

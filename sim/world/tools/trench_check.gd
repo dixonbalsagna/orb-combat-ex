@@ -271,32 +271,37 @@ func _skip() -> void:
 	var skipped: int = 0
 	var marked: int = 0
 	var rows: String = ""
-	var S0: SimState = SimCore.createSim()
-	SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
-	var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
-	for i in range(int(SimConst.W / 160.0)):
-		var sx: float = float(i) * 160.0
-		for way in [1.0, -1.0]:
-			if WorldTerrain.seaAt(S0, sx) and not WorldTerrain.seaAt(S0, SimWrap.wrap(sx + way * 640.0)) and (shores.is_empty() or absf(SimWrap.sdx(shores[-1][0], sx)) > 1200.0):
-				shores.append([sx, way])
-	SimCore.dispose(S0)
-	for s in shores:
-		for t in [2.0, 3.0, 4.0]:
-			if skipped >= 12:
-				break
-			var S: SimState = SimCore.createSim()
-			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
-			var r: Dictionary = _send(S, s[0], s[1], t, not control)   # (the control: not marked as thrown, so it is as every other knockback)
-			if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
-				var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
-				for i in r.path.size():
-					if r.down[i]:
-						var full: float = float(WorldTrench.thrownFloor(t, str(WorldContact.lookAt(S, r.path[i].x)))[1])
-						share = maxf(share, WorldContact._grooveAt(S, r.path[i].x) / maxf(1.0, full))
-				skipped += 1
-				marked += 1 if share >= 0.45 else 0
-				rows += " x%.0f%+.0ft%.0f:%.0f/%.0f%%" % [s[0], s[1], t, r.len, 100.0 * share]
-			SimCore.dispose(S)
+	# the stage: today's planets in turn (planet 4's line has no sea on some builds) until enough sends have skipped off water; none leaves the row red
+	for pl in [4, 7, 5, 9, 3, 11]:
+		if skipped >= 3:
+			break
+		var S0: SimState = SimCore.createSim()
+		SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+		var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
+		for i in range(int(SimConst.W / 160.0)):
+			var sx: float = float(i) * 160.0
+			for way in [1.0, -1.0]:
+				if WorldTerrain.seaAt(S0, sx) and not WorldTerrain.seaAt(S0, SimWrap.wrap(sx + way * 640.0)) and (shores.is_empty() or absf(SimWrap.sdx(shores[-1][0], sx)) > 1200.0):
+					shores.append([sx, way])
+		SimCore.dispose(S0)
+		for s in shores:
+			for t in [2.0, 3.0, 4.0]:
+				if skipped >= 12:
+					break
+				var S: SimState = SimCore.createSim()
+				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+				var r: Dictionary = _send(S, s[0], s[1], t, not control, [], maxf(0.0, WorldWater.SEA_LEVEL - WorldContact.aroundY(S, s[0])) + 150.0)   # let go over the water: from the bed it never touched the surface   # (the control: not marked as thrown, so it is as every other knockback)
+				if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
+					var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
+					for i in r.path.size():
+						if r.down[i]:
+							var full: float = float(WorldTrench.thrownFloor(t, str(WorldContact.lookAt(S, r.path[i].x)))[1])
+							share = maxf(share, WorldContact._grooveAt(S, r.path[i].x) / maxf(1.0, full))
+					skipped += 1
+					marked += 1 if share >= 0.45 else 0
+					rows += " x%.0f%+.0ft%.0f:%.0f/%.0f%%" % [s[0], s[1], t, r.len, 100.0 * share]
+				SimCore.dispose(S)
+		print("      stage: planet %d (medium): %d shore(s), %d send(s) skipped off water so far" % [pl, shores.size(), skipped])
 	T["enabled"] = was[0]
 	P["enabled"] = was[1]
 	print("  note: skipped off water, then slid (spot, way, tier: bh slid / deepest groove under its way, of that ground's full trench):%s" % rows)

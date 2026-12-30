@@ -132,7 +132,13 @@ func _case(c: Dictionary, negative: bool) -> bool:
 	spec["M"] = -1
 	var one: Dictionary = _alone(spec)   # one PC that knows at once: it finds where to stand and the tick the charge is full
 	if stack and not one.is_empty() and one.launched >= 0 and one.end >= 0:
-		spec.M = one.launched + maxi(8, (one.end - one.launched) / 4)   # early in the slide, while the ground is being dug
+		var t0: int = one.launched + maxi(8, (one.end - one.launched) / 4)   # early in the slide, while the ground is being dug
+		while spec.M < 0 and t0 + LATE <= one.end:   # the ticks taken back are M to M + LATE - 1
+			if int(one.trench.get(t0 + LATE - 1, 0)) > int(one.trench.get(t0 - 1, 0)):
+				spec.M = t0
+			t0 += 1
+		if spec.M < 0 and not c.get("house", false):
+			ok(false, "%s: no %d ticks running in which the straight run wrote a trench piece, from a quarter into the slide" % [c.what, LATE])
 		if c.get("house", false) and one.hit >= 0:
 			spec.M = one.hit - 2   # ... or the ticks the house is first hit in
 		one = _alone(spec)
@@ -475,7 +481,7 @@ func _alone(spec: Dictionary) -> Dictionary:
 		if spec.R < MOST and launched < 0 and t > spec.R + 200:
 			break
 	var out: Dictionary = {"dig": rec.dig, "end": end, "state": String(S.fighters[1 - seat].state), "far": absf(SimWrap.sdx(from, S.fighters[1 - seat].x)),
-		"launched": launched, "stores": rec.store, "fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec), "hit": hit, "struck": struck, "houses": _houses(S, struck), "where": rec.where}
+		"launched": launched, "stores": rec.store, "trench": rec.get("trench", {}), "fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec), "hit": hit, "struck": struck, "houses": _houses(S, struck), "where": rec.where}
 	SimCore.dispose(S)
 	return out
 
@@ -583,6 +589,10 @@ func _note(S: SimState, t: int, spec: Dictionary, rec: Dictionary) -> void:
 	rec.dig[t] = NetDesync.digest(S)
 	if stack:
 		rec.store[t] = int(S.storeN)
+		var got: int = int(rec.get_or_add("trench", {}).get(t - 1, 0))   # trench records so far
+		for k in range(int(rec.store.get(t - 1, 0)), int(S.storeN)):
+			got += 1 if int(S.store[k * WorldStore.STRIDE]) == WorldStore.KIND_TRENCH else 0
+		rec.trench[t] = got
 		rec.path.erase(t)
 		var D = S.fighters[1 - int(spec.seat)]
 		if rec.has("where"):
