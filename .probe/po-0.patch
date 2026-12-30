@@ -1,0 +1,66 @@
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index b22a4a8cf37791d1733995026584cfa0d26edb98..9b0c34f0f01d8595f4eb76ee03d7caa482dfff33 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -35,6 +35,7 @@ const BUSY_AFTER: int = 20
+ const STAGE_LONG: float = 6000.0   # how far a throw and its slide go at most, units; the ground looked over for them, a step at a time
+ const STAGE_STEP: float = 64.0
+ const STAGE_CLIMB: float = 0.25    # he doesn't slide up more than this, over four steps
++const STAGE_SIDE: float = 400.0    # ... and no house stands nearer his line than this, to either side, when the whole ring has no place without any house at all
+ const STAGE_NEXT: float = 800.0    # how far on the next place is tried
+ const GUESS: float = 3.0   # ... and the guessed stop, over the last three body heights, and the guessed place he leaves the ground at for a real hop
+ const SPOTS: Array = [[23200.0, 1.0], [26400.0, -1.0], [87120.0, 1.0], [90320.0, -1.0], [98560.0, 1.0], [101600.0, -1.0]]   # slide_feet_check.gd's
+@@ -158,9 +159,15 @@ func _others(S: SimState, x: float, d: float, first: bool) -> void:
+ 
+ 
+ ## Why a body thrown from x couldn't plough there, "" if it could: by the match's own ground along his way.
+-func _unfit(S: SimState, x: float, d: float, tier: int) -> String:
+-	if not WorldStructures.near(S, SimWrap.wrap(x + d * 0.5 * STAGE_LONG), 0.5 * STAGE_LONG).is_empty():
+-		return "buildings on the way"
++## side: how near his line a house may not stand; INF: none at any depth (WorldStructures.near asks along the line alone, so a town far in front or behind counts as well).
++func _unfit(S: SimState, x: float, d: float, tier: int, side: float) -> String:
++	for bi in WorldStructures.near(S, SimWrap.wrap(x + d * 0.5 * STAGE_LONG), 0.5 * STAGE_LONG):
++		if side == INF:
++			return "buildings on the way"
++		var b = S.buildings[bi]
++		var on: float = d * SimWrap.sdx(x, float(b.x))
++		if absf(float(b.z)) - SimBox.halfZ(b) < side and on > -side - SimBox.halfX(b) and on < STAGE_LONG + side + SimBox.halfX(b):
++			return "buildings beside the way, %.0f on, %.0f off the line" % [on, float(b.z)]
+ 	var was: Array = []
+ 	for k in range(int(STAGE_LONG / STAGE_STEP) + 1):
+ 		var at: float = SimWrap.wrap(x + d * STAGE_STEP * float(k))
+@@ -177,20 +184,21 @@ func _unfit(S: SimState, x: float, d: float, tier: int) -> String:
+ 
+ ## The first place where he can plough: x itself wherever that will do, else the next one round the whole ring the way he's thrown, else the same thrown the other way. [the place, the way]; empty: none.
+ func _stage(S: SimState, x: float, d: float, tier: int) -> Array:
+-	var whys: Dictionary = {}
+ 	var first: String = ""
+-	for way in [d, -d]:
+-		for k in range(int(SimConst.W / STAGE_NEXT)):
+-			var at: float = SimWrap.wrap(x + way * STAGE_NEXT * float(k))
+-			var why: String = _unfit(S, at, way, tier)
+-			if why == "":
+-				if k > 0 or way != d:
+-					print("stage: tier %d from x %.0f thrown %s, not x %.0f %s: %s" % [tier, at, "right" if way > 0.0 else "left", x, "right" if d > 0.0 else "left", first])
+-				return [at, way]
+-			first = why if first == "" else first
+-			var sort: String = " ".join(why.split(" ").slice(0, 2))
+-			whys[sort] = int(whys.get(sort, 0)) + 1
+-	print("stage: tier %d, none on the whole ring either way: %s" % [tier, whys])
++	for side in [INF, STAGE_SIDE]:
++		var whys: Dictionary = {}
++		for way in [d, -d]:
++			for k in range(int(SimConst.W / STAGE_NEXT)):
++				var at: float = SimWrap.wrap(x + way * STAGE_NEXT * float(k))
++				var why: String = _unfit(S, at, way, tier, side)
++				if why == "":
++					print("stage: tier %d from x %.0f thrown %s, %s%s" % [tier, at, "right" if way > 0.0 else "left", "no house at any depth" if side == INF else "no house within %.0f of his line" % side,
++						"" if first == "" else "; x %.0f %s wouldn't do: %s" % [x, "right" if d > 0.0 else "left", first]])
++					return [at, way]
++				first = why if first == "" else first
++				var sort: String = " ".join(why.split(" ").slice(0, 2))
++				whys[sort] = int(whys.get(sort, 0)) + 1
++		print("stage: tier %d, none on the whole ring either way with %s: %s" % [tier, "no house at any depth" if side == INF else "no house within %.0f of his line" % side, whys])
+ 	return []
+ 
+ 
