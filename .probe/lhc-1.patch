@@ -1,0 +1,21 @@
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -343,6 +343,18 @@
+ 				good += 1 if _good(r) else 0
+ 				high += 1 if r.up > 5.0 else 0
+ 				all += " %.0f/%.0f/%.1f/%.2f:%d" % [r.len, r.trench, r.up, r.under, r.underT]
++				var S0 := _entry(7)
++				var x0: float = S0.fighters[1].x
++				var lift: String = "never"
++				for p in r.path:
++					var g: float = WorldTerrain.groundY(S0, p.x)
++					if (p.y - g) / 75.0 > 1.0:
++						var gb: float = WorldTerrain.groundY(S0, SimWrap.wrap(p.x - 16.0 * way))
++						var ga: float = WorldTerrain.groundY(S0, SimWrap.wrap(p.x + 16.0 * way))
++						lift = "%.1f bh out, ground %.0f, ahead %+.1f in 16, behind %+.1f in 16" % [absf(SimWrap.sdx(x0, p.x)) / 75.0, g, ga - g, g - gb]
++						break
++				print("  LEAVES way %+d t%d plow %s: start x %.0f ground %.0f; leaves the ground %s" % [int(way), int(t), "on" if on_ else "off", x0, WorldTerrain.groundY(S0, x0), lift])
++				SimCore.dispose(S0)
+ 				SimCore.dispose(S)
+ 		row.append([good, high])
+ 		print("  note: from the entrance's hole on planet 7, plow %s (slid/trench/up bh, under the drawn ground bh:ticks):%s" % ["on" if on_ else "off", all])
