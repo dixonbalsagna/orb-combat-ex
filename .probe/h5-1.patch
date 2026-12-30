@@ -1,0 +1,13 @@
+diff --git a/render/vfx/debris.gd b/render/vfx/debris.gd
+index 77d8528..64c0b6c 100644
+--- a/render/vfx/debris.gd
++++ b/render/vfx/debris.gd
+@@ -154,7 +154,7 @@ func reset(seed: int) -> void:
+ ## dt: seconds of sim time this tick (a tenth in hit-stop). S: for the ground under a bouncing bit and the clock T.
+ ## A flying bit keeps its ground and slope and reads again every `every` frames, or at once when it could get there
+ ## first. 1 is every frame, as before (the switch, off). `fall_rule` off is for the check's control only.
+-static var every: int = 1
++static var every: int = 5
+ static var fall_rule: bool = true
+ var reads: int = 0
+ var _gf: int = 0
