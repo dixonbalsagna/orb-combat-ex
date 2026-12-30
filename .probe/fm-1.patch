@@ -1,0 +1,90 @@
+World, 29 December (EP): trial row water_built_bed and floor_check rows. After 1-built-bed. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/floor_check.gd b/sim/world/tools/floor_check.gd
+index 5c3e5c8..0050793 100644
+--- a/sim/world/tools/floor_check.gd
++++ b/sim/world/tools/floor_check.gd
+@@ -141,6 +141,53 @@ func dig_floor(S: SimState, c: int) -> Array:
+ 	return [f0, f1, g1]
+ 
+ 
++## floor.builtBed: one dig on a place it finds, read with the key off and on. On planet water the figures are only printed.
++func _builtBed(kind: String, only: bool) -> void:
++	WorldFill.setFlood(only)
++	WorldFill.setFloor(true)
++	for planet in [7, 4, 5, 9]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 5, {}, {"intro": false, "horde": false, "planet": planet, "touch": 3, "planetGen": 3})
++		var lakes: Array = S.planetRing.get("lakes", [])
++		var tries: int = 0
++		for i in range(0, SimConst.NC, 7):
++			var x: float = (float(i) + 0.5) * SimConst.COL
++			var g0: float = WorldTerrain.groundY(S, x)
++			var lake: bool = not lakes.is_empty() and WorldLakes.inLake(lakes, i, SimConst.NC)
++			if kind == "lake" and not (lake and WorldWater.depthAt(S, x) > 0.0):
++				continue
++			if kind == "dry" and (lake or WorldWater.depthAt(S, x) > 0.0 or g0 < 20.0 or g0 > 60.0 or tries >= 40):
++				continue
++			tries += 1
++			WorldCrater.dig(S, x, WorldCrater.impactEnergy(SimPower.speed(S.fighters[0], 1.0), 4.0, S), S.fighters[0], "impact")
++			var n: int = 0
++			while not S.waterWin.is_empty() and n < 6000:
++				WorldWater.step(S)
++				n += 1
++			var g: float = WorldTerrain.groundY(S, x)
++			var w: float = WorldWater.depthAt(S, x)
++			if kind == "dry" and w < 100.0:
++				continue
++			WorldFill.K_BUILT_BED = false
++			var off: float = WorldWater.floorAt(S, x)
++			WorldFill.K_BUILT_BED = true
++			var on: float = WorldWater.floorAt(S, x)
++			WorldFill.K_BUILT_BED = false
++			print("      %s crater, planet %d column %d: before %.0f; ground %.0f, water %.0f, floor %.0f off and %.0f on (%d digs tried)" % [kind, planet, i, g0, g, w, off, on, tries])
++			if not only and kind == "dry":
++				ok(absf(on - g) < 1.0, "a hole dug on dry ground is stood in: floor %.0f, ground %.0f" % [on, g])
++				ok(off > g + 50.0, "control: with the key off he stands over it (floor %.0f, ground %.0f)" % [off, g])
++			elif not only:
++				ok(on == off, "a crater in a lake's bed is as before: floor %.0f off, %.0f on" % [off, on])
++			SimCore.dispose(S)
++			return
++		SimCore.dispose(S)
++	if only:
++		print("      %s crater on planet water: no place found, nothing printed" % kind)
++	else:
++		ok(false, "NO place found for the %s crater row on planets 7, 4, 5, 9" % kind)
++
++
+ func _init() -> void:
+ 	WorldPin.shipped(true)   # GW1a: the energy model and the dash stay on, as in Orb's build (this check passes with them on); the rest of the pin keeps the path main shipped before the data went on; docs/world/pins-and-the-model.md
+ 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now: no planet in a set-up plays planet 7); WorldPin sets it in memory
+@@ -395,5 +442,9 @@ func _init() -> void:
+ 	WorldFill.setFloor(false)
+ 	ok(dryOnly, "dry ground: the floor is the ground with the switch on")
+ 
++	_builtBed("dry", false)
++	_builtBed("lake", false)
++	WorldPin.newPlanet()
++	_builtBed("dry", true)
+ 	print("FLOOR: %d check(s) failed" % fails)
+ 	end_check(1 if fails > 0 else 0)
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index a90d63d..780b8dd 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1111,6 +1111,15 @@
+       "from": 0,
+       "to": 8
+     },
++    {
++      "id": "water_built_bed",
++      "what": "A crater dug on dry ground that fills with water is stood in, not on top of",
++      "owner": "World (docs/world/pending/lake-floor-2/)",
++      "file": "data/biomes/water.json",
++      "path": ["floor", "builtBed"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "planet_change",
+       "what": "Planets have deep open ocean, holes near water that fill, and rounded mountains; the towns stand on the new ground. The big rivers wait. It needs craters that only cut (crater_cut_only): when the files themselves say on, both go on in the same commit.",
