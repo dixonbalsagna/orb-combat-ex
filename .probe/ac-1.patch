@@ -1,0 +1,15 @@
+World, 29 December (EP): prints only, the body let go in the air (lift > 0), tick by tick. NOT PARSED, NOT RUN. Base 01c716f8c.
+
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index 2ad9185..4f76f18 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -187,6 +187,8 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 		var was: float = f.slide
+ 		S.out.fx.clear()
+ 		WorldContact.stepFighter(S, f, SimConst.DT)
++		if lift > 0.0 and _t < 150:
++			print("SKAIR %d x %.0f y %.0f ground %.0f %s vx %.0f vy %.0f slide %.0f holeAt %.0f %s" % [_t, f.x, f.y, WorldTerrain.groundY(S, f.x), f.state, f.vx, f.vy, f.slide, WorldContact._holeAt(S, f.x), str(S.out.fx.map(func(e): return String(e.type) + " " + str(e.get("surface")) + str(e.get("cause"))))])
+ 		S.tick += 1
+ 		for e in S.out.fx:
+ 			if String(e.type) == "bounce" and String(e.get("surface")) == "water" and is_nan(touch):

@@ -1,0 +1,31 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index a247723..19e9c9c 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -7162,7 +7162,9 @@ func _t37site(c: Array) -> Dictionary:
+ 		M.x = SimWrap.wrap(M.x + to)
+ 		x = M.x
+ 		tried.append(x)
++		var was: Array = _t37read(S, M)
+ 		var dug: bool = WorldCrater.dig(S, SimWrap.wrap(x + 1.5 * BHU), WorldCrater.powerupEnergy(4.0), M, "powerup") != null
++		print("  T37 dig at x %.0f: [ground, floor to stand on, water over the undug bed] from -4 to 6 body heights, before %s after %s" % [x, str(was), str(_t37read(S, M))])
+ 		var falls: float = float(_t37fall(S, M, go)[1])
+ 		said.append("x %.0f %s, %.1f down" % [x, "dug" if dug else "NOT dug (the dig was refused)", falls])
+ 		SimCore.dispose(S)
+@@ -7173,6 +7175,16 @@ func _t37site(c: Array) -> Dictionary:
+ 	return {"x": x, "nodip": "no dip here: none of %d places tried goes down as far as the row needs (%.1f): %s" % [tried.size(), asks, "; ".join(said)]}
+ 
+ 
++## The bare ground, the floor a body stands on and the water's depth over the undug bed (-1: none), every 2 body heights from 4 behind M to 6 before it.
++func _t37read(S: SimState, M) -> Array:
++	var out: Array = []
++	for j in range(-2, 4):
++		var x: float = SimWrap.wrap(M.x + 2.0 * float(j) * BHU)
++		var lv: float = WorldWater.floorLevel(S, x)
++		out.append([snappedf(WorldTerrain.groundY(S, x, M.z), 0.1), snappedf(SimFighter.floorFor(S, M, x, M.z), 0.1), -1.0 if lv == WorldWater.NO_LEVEL else snappedf(lv - WorldWater.undugAt(S, x), 0.1)])
++	return out
++
++
+ ## What a dug row needs its floor to fall over the slide: a tenth more than it asks of the slide itself.
+ func _t37asks(c: Array, go: float) -> float:
+ 	return 1.1 * (4.0 if String(c[7]) == "dip" else 0.05 * go)
