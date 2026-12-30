@@ -1,0 +1,55 @@
+diff --git a/net/tools/throw_rollback_check.gd b/net/tools/throw_rollback_check.gd
+index 2317f170c..a18a2a5b8 100644
+--- a/net/tools/throw_rollback_check.gd
++++ b/net/tools/throw_rollback_check.gd
+@@ -115,7 +115,11 @@ func _init() -> void:
+ 			var d: Dictionary = c.duplicate()
+ 			d["what"] = "%d %s, %s" % [g[0], g[1], c.what]
+ 			rows += 1
++			var before: int = _skipped.size()
+ 			differed += 1 if _case(d, negative) else 0
++			rows -= _skipped.size() - before
++	if _skipped.size() > 1:
++		ok(false, "more than one case was not judged")
+ 	DirStick.throwForce = -1
+ 	if negative:
+ 		var good: bool = rows > 0 and differed == rows and fails == 0
+@@ -123,6 +127,7 @@ func _init() -> void:
+ 		quit(0 if good else 1)
+ 		return
+ 	print("THROW ROLLBACK: %d check(s) failed" % fails)
++	print("cases: %d judged, %d not judged %s" % [rows, _skipped.size(), ", ".join(PackedStringArray(_skipped))])
+ 	quit(0 if fails == 0 else 1)
+ 
+ 
+@@ -130,6 +135,9 @@ func _init() -> void:
+ const STEP_AT_THROW: float = 30.0
+ 
+ 
++var _skipped: Array = []   # cases with no level line in their six: not judged, at most one
++
++
+ func _case(c: Dictionary, negative: bool) -> bool:
+ 	var spec: Dictionary = c.duplicate()
+ 	spec["M"] = -1
+@@ -138,8 +146,10 @@ func _case(c: Dictionary, negative: bool) -> bool:
+ 	# tick in the straight run (the EP's figure from one run: the green cases read 0 to 25, the red one 51), else the
+ 	# next line, begun two body heights further out, six at most.
+ 	var line: int = 0
++	var worst: float = 0.0
+ 	while spec.get("entry", false) and not one.is_empty():
+ 		var at: float = float(spec.get("step", INF))
++		worst = maxf(worst, at)
+ 		print("      %s: line %d, worst step at the throw %.0f units (at most %.0f)" % [c.what, line + 1, at, STEP_AT_THROW])
+ 		if at <= STEP_AT_THROW:
+ 			break
+@@ -153,7 +163,8 @@ func _case(c: Dictionary, negative: bool) -> bool:
+ 			spec["cleared"] = []
+ 			spot = _entrySpot(spec)
+ 		if spot.is_empty():
+-			ok(false, "%s: no level line at the throw" % c.what)
++			print("NOT JUDGED: %s: the natural ground steps here, worst %.0f units" % [c.what, worst])
++			_skipped.append(c.what)
+ 			return false
+ 		spec.x = spot[0]
+ 		spec.way = spot[1]

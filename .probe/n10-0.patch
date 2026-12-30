@@ -1,0 +1,61 @@
+diff --git a/net/tools/throw_rollback_check.gd b/net/tools/throw_rollback_check.gd
+index d7f67b507..2317f170c 100644
+--- a/net/tools/throw_rollback_check.gd
++++ b/net/tools/throw_rollback_check.gd
+@@ -127,10 +127,39 @@ func _init() -> void:
+ 
+ 
+ ## One case. True when the hash row failed (and with --stack the ground differs), which is what the control must see.
++const STEP_AT_THROW: float = 30.0
++
++
+ func _case(c: Dictionary, negative: bool) -> bool:
+ 	var spec: Dictionary = c.duplicate()
+ 	spec["M"] = -1
+ 	var one: Dictionary = _alone(spec)   # one PC that knows at once: it finds where to stand and the tick the charge is full
++	# The row proves its stage: the line must still be level when the throw comes. At most STEP_AT_THROW units' step at the throw
++	# tick in the straight run (the EP's figure from one run: the green cases read 0 to 25, the red one 51), else the
++	# next line, begun two body heights further out, six at most.
++	var line: int = 0
++	while spec.get("entry", false) and not one.is_empty():
++		var at: float = float(spec.get("step", INF))
++		print("      %s: line %d, worst step at the throw %.0f units (at most %.0f)" % [c.what, line + 1, at, STEP_AT_THROW])
++		if at <= STEP_AT_THROW:
++			break
++		line += 1
++		var spot: Array = []
++		if line < 6:
++			for k in ["said", "step", "add"]:
++				spec.erase(k)
++			spec["shift"] = line
++			spec["level"] = []
++			spec["cleared"] = []
++			spot = _entrySpot(spec)
++		if spot.is_empty():
++			ok(false, "%s: no level line at the throw" % c.what)
++			return false
++		spec.x = spot[0]
++		spec.way = spot[1]
++		spec.y = spot[2]
++		spec.level = spot[3]
++		one = _alone(spec)
+ 	if stack and not one.is_empty() and one.launched >= 0 and one.end >= 0:
+ 		var t0: int = one.launched + maxi(8, (one.end - one.launched) / 4)   # early in the slide, while the ground is being dug
+ 		while spec.M < 0 and t0 + LATE <= one.end:   # the ticks taken back are M to M + LATE - 1
+@@ -281,7 +310,7 @@ func _entrySpot(spec: Dictionary) -> Array:
+ 	var clear: Array = WorldStructures.along(S, SimWrap.wrap(minf(D.x - way * 300.0, D.x + way * REACH)), SimWrap.wrap(maxf(D.x - way * 300.0, D.x + way * REACH)), 10.0)
+ 	for bi in clear:
+ 		S.buildings[bi].alive = false
+-	var x0: float = SimWrap.wrap(D.x + way * HOLE)
++	var x0: float = SimWrap.wrap(D.x + way * (HOLE + float(spec.get("shift", 0)) * 2.0 * BH))
+ 	var lv: Array = []
+ 	if _openRun(S, x0, way, false, 8) < REACH - HOLE:
+ 		lv = [x0, 0, LONG, WorldTerrain.groundY(S, x0)]
+@@ -554,6 +583,7 @@ func _pin(S: SimState, t: int, spec: Dictionary) -> void:
+ 	if t == int(spec.get("R", -1)) and spec.has("x0") and not spec.has("said"):
+ 		spec["said"] = true
+ 		var now: float = _worstStep(S, float(spec.x0), int(spec.way))
++		spec["step"] = now
+ 		print("      at the throw, tick %d, the line's worst step: %.0f units (%.2f bh)" % [t, now, now / BH])
+ 	var A = S.fighters[int(spec.seat)]
+ 	var D = S.fighters[1 - int(spec.seat)]
