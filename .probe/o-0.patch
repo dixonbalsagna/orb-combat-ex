@@ -1,0 +1,65 @@
+World, 29 December (EP): starts_baked_check compares a hand pick with the same pick without dealSpot; control forces the deal's scene on hand picks. Goes AFTER deal-spots-4. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/starts.gd b/sim/world/starts.gd
+index efe81ef..ada4227 100644
+--- a/sim/world/starts.gd
++++ b/sim/world/starts.gd
+@@ -22,6 +22,7 @@ const LOT_REACH := 400.0   # units past a building's own half diagonal that its
+ const BUILT_NEAR := 6000.0 # a place whose centre is this far past its radius from every 2000 units of a line cannot put a building on it
+ const CARDS: Array = [[FOLDED], [LAVA, RIFT], [WORN, OLD_HIGH], [SEA_BED], [BEDS]]   # Game Design's five, one for each family of ground
+ 
++static var _dealHand: bool = false   # starts_baked_check's control: forces the deal's scene on a kind picked by hand
+ static var _baked: Dictionary = {}
+ static var _bakedLoaded: bool = false
+ static var _saidStale: String = ""
+@@ -876,7 +877,7 @@ class Job extends RefCounted:
+ 		var used: Array = []   # the starts of the matches before this one: a new start keeps away from the last few
+ 		var out: Dictionary = {}
+ 		var deals: Dictionary = {}   # the deal's own scenes on this planet, where the baked file serves this setup (a searched job answers the same)
+-		if kind == "surprise" and WorldPlanetSize.colsOf(setup) >= SimConst.PLANET_NC_MEDIUM and not WorldStarts._bakedKinds(setup).is_empty():   # (the deal's scenes are medium's ground)
++		if (kind == "surprise" or WorldStarts._dealHand) and WorldPlanetSize.colsOf(setup) >= SimConst.PLANET_NC_MEDIUM and not WorldStarts._bakedKinds(setup).is_empty():   # (the deal's scenes are medium's ground)
+ 			deals = WorldStarts.picks("dealSpot" if WorldPlanetSize.colsOf(setup) == SimConst.PLANET_NC_MEDIUM else "dealSpotBig").get(str(int(setup.planet)), {})
+ 		for m in range(n + 1):
+ 			var k: String = kind
+diff --git a/sim/world/tools/starts_baked_check.gd b/sim/world/tools/starts_baked_check.gd
+index 167f5d1..769275d 100644
+--- a/sim/world/tools/starts_baked_check.gd
++++ b/sim/world/tools/starts_baked_check.gd
+@@ -83,7 +83,9 @@ func _init() -> void:
+ 	var missed: Array = []
+ 	var leaked: Array = []
+ 	var dealt: int = 0
+-	for key in spots:
++	WorldStarts._dealHand = control   # the second control: the deal's scene forced on hand picks
++	var hands: int = 0
++	for key in spots.duplicate(true):
+ 		var Q := WorldStarts.job(_setup(int(key)))
+ 		for kind in spots[key]:
+ 			var want: Dictionary = spots[key][kind].arena
+@@ -94,14 +96,24 @@ func _init() -> void:
+ 					got += 1
+ 					if str(d.arena.c) != str(want.c) or str(d.arena.t) != str(want.t):
+ 						missed.append("%s %s match %d" % [key, kind, m])
++				if control:
++					WorldStarts.data()["dealSpot"] = spots
+ 				var h: Dictionary = Q.start(kind, m, {"mode": "duel"})
+-				if str(h.get("arena", {}).get("c", "")) == str(want.c) and str(h.arena.t) == str(want.t):
++				var held: Dictionary = spots.duplicate()
++				spots.clear()   # the same pick with no dealSpot at all: a hand pick must not differ (it may well meet the dealt spot, one of its own)
++				var plain: Dictionary = Q.start(kind, m, {"mode": "duel"})
++				spots.merge(held)
++				if control:
++					WorldStarts.data()["dealSpot"] = {}
++				hands += 1
++				if str(h) != str(plain):
+ 					leaked.append("%s %s hand pick %d" % [key, kind, m])
+ 			dealt += got
++	WorldStarts._dealHand = false
+ 	if control:
+ 		WorldStarts.data()["dealSpot"] = spots
+ 	ok((dealt > 0 or (spots.is_empty() and WorldStarts.setName() != "")) and missed.is_empty(), "where the data gives the deal a scene, Surprise me deals that one for the card (%d dealt, other spots: %s)" % [dealt, str(missed.slice(0, 3))])
+-	ok(leaked.is_empty(), "a kind picked by hand keeps its own spots (%s)" % str(leaked.slice(0, 3)))
++	ok(leaked.is_empty(), "a kind picked by hand is not touched by dealSpot: %d picks, the same without it (%s)" % [hands, str(leaked.slice(0, 3))])
+ 	# the planet the rows below read a start from: 7, or in another set the first planet that has one (there a planet may have none until its throws are run)
+ 	var w: int = 7
+ 	if WorldStarts.setName() != "" and not entries[7].has("arena"):
