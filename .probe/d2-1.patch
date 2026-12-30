@@ -1,0 +1,22 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index fbdf40c..b3ba693 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -7143,7 +7143,17 @@ func _t37case(c: Array, on: bool) -> Dictionary:
+ 	M.hd.worth = 100.0
+ 	if c.size() > 6 and bool(c[6]):
+ 		if c.size() > 7 and String(c[7]) != "level":
++			var pbefore: String = ""
++			for q in range(-6, 13):
++				var qx: float = SimWrap.wrap(M.x + float(q) * 0.5 * BHU)
++				pbefore += " %.0f/%.0f" % [WorldTerrain.groundY(S, qx, M.z), SimFighter.floorFor(S, M, qx, M.z)]
++			print("DIP before x %.0f y %.0f z %.0f ground/floor by half body heights from -3:%s" % [M.x, M.y, M.z, pbefore])
+ 			WorldCrater.dig(S, SimWrap.wrap(M.x + 1.5 * BHU), WorldCrater.powerupEnergy(4.0), M, "powerup")   # a dip where it's going
++			var pafter: String = ""
++			for q in range(-6, 13):
++				var qx: float = SimWrap.wrap(M.x + float(q) * 0.5 * BHU)
++				pafter += " %.0f/%.0f" % [WorldTerrain.groundY(S, qx, M.z), SimFighter.floorFor(S, M, qx, M.z)]
++			print("DIP after x %.0f y %.0f z %.0f ground/floor by half body heights from -3:%s" % [M.x, M.y, M.z, pafter])
+ 		if c.size() > 7 and String(c[7]) in ["level", "slope", "dip"]:
+ 			var go9: float = float(SimHorde.data().knock.bh[String(c[5])]) * BHU
+ 			var best9: float = -INF
