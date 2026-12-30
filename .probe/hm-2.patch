@@ -1,0 +1,102 @@
+diff --git a/render/tools/horde_draw_check.gd b/render/tools/horde_draw_check.gd
+index 1951dba4863c0bb41aa45981cf301a50aa58ea0f..18b0c03a7364a1d85a6063fd749803ea39ef2b65 100644
+--- a/render/tools/horde_draw_check.gd
++++ b/render/tools/horde_draw_check.gd
+@@ -26,6 +26,7 @@ extends SceneTree
+ ##    air. From the blow until it lies, it's drawn in every frame its place is in the picture, by its own view or its fallen picture, and it never jumps from one to the other.
+ ##   godot --headless --path . --script res://render/tools/horde_draw_check.gd
+ ## --in-the-air: rows 8 and 9 alone.
++## --pool=N: row 10 alone, with N bodies laid; with 70 it must fail, for more lie in view than the pool holds.
+ ## --none-drawn: every fallen picture is taken away again before it's read: the fallen rows of the runs with two players must fail.
+ ## Exits 0 when every check passes; the last line is "HORDE DRAW: N check(s) failed".
+ 
+@@ -519,6 +520,69 @@ func _finishes() -> void:
+ 	_ok(off >= 20 and back >= 10, "9. ... they left the picture and came back into it (%d frames off, %d back)" % [off, back])
+ 
+ 
++## 10. the pool's margin: `n` bodies laid by hand in view of a real Pile-On, ten a frame, near the first seat on the ground (the falls are the host's, the frames the game's). None may be taken while in view.
++## Then ten more at a time, till the pool is over full: the pane must say so, or the row above could not fail. (No seed's own fight fills the pool any more: 7 at once at most, 29 December 2026.)
++func _pool(n: int) -> void:
++	RenderAnim.horde_poses = true
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
++	var host: SimHost = main.host
++	var pw: PaneWorld = main.pane
++	var S: SimState = host.S
++	var spots: Array = []            # [dx, dz] from the first seat, where the ground is in the picture
++	for t in range(1500):
++		host.film_in = [_pad(t), _pad(t + 4)] if t < DOWN_FROM else [_to_ground(), _to_ground()]
++		main.frame(1.0 / 60.0)
++		S = host.S
++		if S.horde.over != 0:
++			break
++		if t < LAY_FROM or not pw.shadows[0].visible:
++			continue
++		spots = []
++		for a in range(-20, 21):
++			for dz in [-40.0, -20.0, 0.0, 20.0, 40.0]:
++				if _in_view(pw.shadows[0].global_position + Vector3(20.0 * float(a), 0.0, dz), LAY_EDGE):
++					spots.append([20.0 * float(a), dz])
++		if spots.size() >= 80:
++			break
++	_ok(spots.size() >= 80, "the pool's margin: no stage, nothing said about it: %d places on the ground in the picture (80), at tick %d" % [spots.size(), host.ticks])
++	if spots.size() < 80:
++		return
++	var x0: float = float(S.fighters[0].x)
++	var z0: float = float(S.fighters[0].z)
++	var stolen0: int = pw.fallen_stolen
++	var most: int = 0
++	var used: int = 0                # the match's own that lie there already
++	for e in pw._fallen_at:
++		used += int(not (e as Array).is_empty())
++	var seq0: int = host.fallen_seq
++	var laid: int = used             # all that have fallen, the match's own among them
++	var by_hand: int = 0
++	var full: int = -1               # pictures taken once more were laid than the pool holds
++	while laid < maxi(n, RenderLook.HORDE_FALLEN_MAX) + 10:
++		if laid >= n and full < 0:
++			_ok(most >= mini(n, RenderLook.HORDE_FALLEN_MAX) - 5, "the pool's margin: too few cases, nothing said about it: %d pictures in view at once with %d laid" % [most, laid])
++			_ok(pw.fallen_stolen == stolen0, "the pool's margin: none taken while in view with %d laid, %d in view at once (%d taken)" % [laid, most, pw.fallen_stolen - stolen0])
++			notes.append("the pool's margin: %d bodies there, %d of them laid by hand, %d in view at once at the most (a pool of %d), %d taken" % [laid, by_hand, most, RenderLook.HORDE_FALLEN_MAX, pw.fallen_stolen - stolen0])
++			full = 0
++		for q in range(mini(10, n - laid) if laid < n else 10):
++			var at: Array = spots[(by_hand * spots.size() / 80) % spots.size()]
++			var x: float = SimWrap.wrap(x0 + float(at[0]) + 0.1 * float(by_hand))   # (no two at one place)
++			var z: float = z0 + float(at[1])
++			host.fallen_seq += 1
++			host.fallen.append([host.fallen_seq, mini(2, pw.fighter_views.size() - 1), x, maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x)), z, 0.0, 1.0, "dropped", 0.0, 0.0, 0.0])
++			by_hand += 1
++		host.film_in = [_to_ground(), _to_ground()]
++		main.frame(1.0 / 60.0)
++		laid = used + host.fallen_seq - seq0
++		var now: int = 0
++		for fv in pw.fallen_views:
++			now += int(fv.visible and _in_view(fv.pivot.global_position, 0.0))
++		most = maxi(most, now)
++	full = pw.fallen_stolen - stolen0
++	notes.append("the pool's margin: with %d laid %d were taken while in view" % [laid, full])
++	_ok(full > 0, "the pool's margin: %d laid, over a pool of %d, and none said to be taken: the row above cannot fail" % [laid, RenderLook.HORDE_FALLEN_MAX])
++
++
+ func _run() -> void:
+ 	await process_frame
+ 	if OS.get_cmdline_user_args().has("--in-the-air"):
+@@ -526,6 +590,11 @@ func _run() -> void:
+ 		_finishes()
+ 		_say_all()
+ 		return
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--pool="):
++			_pool(int(a.substr(7)))
++			_say_all()
++			return
+ 	# 6, and the plain match's shaders: a match without the horde, named so (in Orb's full state a match that names no mode is a Pile-On)
+ 	var plain_su: Dictionary = main._match_setup(4)
+ 	plain_su["horde"] = false
+@@ -546,6 +615,7 @@ func _run() -> void:
+ 	_play("two, poses off", 900, true, -1, -1, seen, false, 4, true)   # --no-horde-poses: no lying pose from Animation, so the last pose laid on its side
+ 	_play("two, seed 7", 900, true, -1, -1, seen, true, 7, false, 3, 5400)   # the most in view of the seeds read: the pool's margin
+ 	_item15()
++	_pool(60)
+ 	_off_the_top()
+ 	_finishes()
+ 	# 5: every shader drawn in the horde is a plain match's or the warm-up's
