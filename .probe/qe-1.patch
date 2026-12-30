@@ -1,0 +1,142 @@
+diff --git a/tools/input/pad_modes.gd b/tools/input/pad_modes.gd
+index 9907334..97bfc69 100644
+--- a/tools/input/pad_modes.gd
++++ b/tools/input/pad_modes.gd
+@@ -13,6 +13,12 @@ const DATA: String = "res://tools/pad-modes.json"
+ const HOST: String = "res://render/core/main.gd"
+ 
+ var _hits: int = 0
++var _was_hit: bool = false
++var _hit_at: int = -1   # the run's first tick with a counted hit or lost hp
++var _seen: String = ""   # the last quiet row's tries
++var _to_judged: bool = false   # this row was read to the first hit
++var _to_first_hit: bool = false   # read only what the press starts before the first hit
++const QUIET_ROWS: Array = ["B held", "Right stick held", "LT + right stick flick"]
+ var _spec: Dictionary = {}
+ var _swallow: String = ""
+ var _answers: Array = []   # the cues the host tells the hub a press was answered by, read from the host
+@@ -140,13 +146,33 @@ func _group(mode: String, sit: String) -> Dictionary:
+ 	var words: Dictionary = {}
+ 	for row in _spec.rows:
+ 		_hits = 0
+-		var got: Dictionary = _run(S, snap, two, seat, row["keys"], int(row.get("after", _spec.after)))
++		var base: Dictionary = idle
++		var got: Dictionary = {}
++		var n: int = int(row.get("after", _spec.after))
++		if sit == "near" and mode.begins_with("pile_on") and String(row["press"]) in QUIET_ROWS:
++			var q: Array = _quiet(S, snap, two, seat, row["keys"], n, "%s, %s" % [mode, row["press"]])
++			if q.is_empty():
++				row["_got"] = ["hit before the press started a move, in all 8 tries [" + _seen + "]"]
++				words[row["press"]] = {}
++				continue
++			got = q[0]
++			base = q[1]
++		else:
++			got = _run(S, snap, two, seat, row["keys"], n)
+ 		var w: Array = []
+ 		var under: Dictionary = words.get(String(row.get("over", "")), {})
+ 		for k in got.keys():
+-			if not idle.has(k) and not under.has(k) and (k != "moved" or row.get("moves", false)):
++			if not base.has(k) and not under.has(k) and (k != "moved" or row.get("moves", false)):
+ 				w.append(k)
+ 		w.sort()
++		if sit == "near" and mode.begins_with("pile_on") and String(row["press"]) in QUIET_ROWS:
++			if _to_judged and String(row["press"]) != "LT + right stick flick" and w.has("charge"):
++				if not w.has("big"):   # "big charge" is two words to the check
++					w.append("big")
++					w.sort()
++				print("pad_modes: ", mode, ", ", row["press"], ": judged to the first hit, 'charge' counted as the start of big charge")
++			if w.is_empty():
++				w = ["nothing [" + _seen + "]"]
+ 		words[row["press"]] = got
+ 		row["_got"] = w
+ 	var res: Dictionary = {}
+@@ -171,6 +197,62 @@ func _group(mode: String, sit: String) -> Dictionary:
+ 
+ 
+ ## One press from the saved moment: the set of words for everything the presser then did.
++## 8 moments, 37 ticks apart, from the same stage. The row's answer is the first in which this seat takes no counted hit and
++## loses no hp; [its words, an idle run from that moment]. Every try is printed. If none: the words up to the first hit. Empty: no move had started by then.
++func _quiet(S: SimState, snap, two: bool, seat: int, keys: Array, after: int, label: String) -> Array:
++	var pick: Array = []
++	_to_judged = false
++	var seen: Array = []
++	for i in range(8):
++		NetSnapshot.restore(S, snap)
++		var hub := _hub(two)
++		for j in range(i * 37):
++			_step(hub, S)
++		var at = NetSnapshot.take(S)
++		var hp: float = S.fighters[seat].hp
++		_hits = 0
++		var flick: bool = label.ends_with("LT + right stick flick")
++		_to_first_hit = flick   # the flick: the first try in which a move started
++		var got: Dictionary = _run(S, at, two, seat, keys, after)
++		_to_first_hit = false
++		var lost: float = maxf(0.0, hp - S.fighters[seat].hp)
++		var hits: int = _hits
++		var ends: int = 0
++		for k in keys:
++			ends = maxi(ends, int(k[1]) + int(k[2]))
++		seen.append("try %d: %d hits, %.1f hp, first hit tick %d, press ends tick %d, started %s" % [i + 1, hits, lost, _hit_at, ends, str(got.keys())])
++		if pick.is_empty() and (flick or (hits == 0 and lost <= 0.0)):
++			var still: Dictionary = _run(S, at, two, seat, [], after)
++			var started: bool = not flick
++			for k in got.keys():
++				if String(k).begins_with("spoiled") or String(k).begins_with("shrug"):
++					got.erase(k)
++				elif k != "moved" and k != "dodge" and not still.has(k):   # the dodge is LT's own
++					started = true
++			if started:
++				pick = [got, still]
++	_seen = " | ".join(PackedStringArray(seen))
++	print("pad_modes: quiet ", label, " | ", " | ".join(PackedStringArray(seen)))
++	if pick.is_empty():   # the pack always lands one: judge by the move the press starts before it
++		NetSnapshot.restore(S, snap)
++		_hits = 0
++		_to_first_hit = true
++		_to_judged = true
++		var got: Dictionary = _run(S, snap, two, seat, keys, after)
++		_to_first_hit = false
++		for k in got.keys():
++			if String(k).begins_with("spoiled") or String(k).begins_with("shrug"):
++				got.erase(k)
++		var idle: Dictionary = _run(S, snap, two, seat, [], after)
++		for k in got.keys():
++			if k != "moved" and not idle.has(k):
++				print("pad_modes: quiet ", label, " judged to the first hit: ", got.keys())
++				pick = [got, idle]
++				break
++	_hits = 0
++	return pick
++
++
+ func _run(S: SimState, snap, two: bool, seat: int, keys: Array, after: int) -> Dictionary:
+ 	NetSnapshot.restore(S, snap)
+ 	var hub := _hub(two)
+@@ -179,6 +261,8 @@ func _run(S: SimState, snap, two: bool, seat: int, keys: Array, after: int) -> D
+ 	for k in keys:
+ 		last = maxi(last, int(k[1]) + int(k[2]))
+ 	var words: Dictionary = {}
++	_was_hit = false
++	_hit_at = -1
+ 	var me = S.fighters[seat]
+ 	var dodged: int = me.act.dodgeTick
+ 	var x0: float = me.x
+@@ -189,9 +273,16 @@ func _run(S: SimState, snap, two: bool, seat: int, keys: Array, after: int) -> D
+ 				_key(hub, dev, String(k[0]), true)
+ 			if t == int(k[1]) + int(k[2]):
+ 				_key(hub, dev, String(k[0]), false)
++		var hp_was: float = S.fighters[seat].hp
++		if _to_first_hit and (_hits > 0 or _was_hit):
++			break
+ 		for w in _step(hub, S, seat):
+ 			words[w] = true
+ 		me = S.fighters[seat]
++		if me.hp < hp_was:
++			_was_hit = true
++		if _hit_at < 0 and (_hits > 0 or _was_hit):
++			_hit_at = t
+ 		if me.act.guardSince >= 0:
+ 			words["guard"] = true
+ 		if me.act.dodgeTick != dodged:
