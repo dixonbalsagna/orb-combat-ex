@@ -59,6 +59,138 @@ func _steps(at: Callable) -> Array:
 	return [steps, worst]
 
 
+## Under the giants' rule a planet's giant is its highest ground: planets 1 to 12 and twenty other seeds, medium size. The control is the giant at the strongest peak, which
+## on planet 7 leaves another peak standing over it.
+const MORE_SEEDS: Array = [13, 14, 15, 16, 17, 18, 19, 20, 101, 207, 333, 424, 512, 640, 777, 888, 999, 1234, 2026, 4096]
+
+
+func _height(P: WorldPlanet.Planet, v: Vector3) -> float:
+	return WorldField.height(P, v.x, v.y, v.z)
+
+
+## The highest ground found from `at`, climbing by steps halved from `step` (units on the ground), never crossing the dome's edge.
+func _climb(P: WorldPlanet.Planet, at: Vector3, mid: Vector3, rho: float, inside: bool, step: float) -> float:
+	var best: float = _height(P, at)
+	var s: float = step
+	while s > 10.0:
+		var u: Vector3 = at.cross(Vector3.UP if absf(at.y) < 0.9 else Vector3.RIGHT).normalized()
+		var w: Vector3 = at.cross(u)
+		var moved: bool = false
+		for k in range(8):
+			var t: float = TAU * float(k) / 8.0
+			var q: Vector3 = (at + (u * cos(t) + w * sin(t)) * (s / P.R)).normalized()
+			if (q.angle_to(mid) * P.R < rho) != inside:
+				continue
+			var h: float = _height(P, q)
+			if h > best:
+				best = h
+				at = q
+				moved = true
+		if not moved:
+			s *= 0.5
+	return best
+
+
+## [the giant's summit, the highest ground off its dome]; [] when the planet has no giant.
+func _giant_and_rest(seed_: int) -> Array:
+	WorldPlanet.forget()
+	var P: WorldPlanet.Planet = WorldPlanet.make(seed_)
+	_height(P, Vector3.RIGHT)
+	if P.plates.domes.size() < 5:
+		return []
+	var mid: Vector3 = Vector3(P.plates.domes[0], P.plates.domes[1], P.plates.domes[2]).normalized()
+	var rho: float = P.plates.domes[4]
+	var top: Array = [[], []]   # inside, outside: [height, point], the six highest of each
+	var n: int = 96
+	for f in range(6):
+		for i in range(n):
+			for j in range(n):
+				var a: float = tan((-1.0 + 2.0 * (float(i) + 0.5) / float(n)) * PI / 4.0)
+				var b: float = tan((-1.0 + 2.0 * (float(j) + 0.5) / float(n)) * PI / 4.0)
+				var c: float = 1.0 if f % 2 == 0 else -1.0
+				var v: Vector3 = (Vector3(c, a, b) if f < 2 else (Vector3(a, c, b) if f < 4 else Vector3(a, b, c))).normalized()
+				var k: int = 0 if v.angle_to(mid) * P.R < rho else 1
+				var h: float = _height(P, v)
+				var l: Array = top[k]
+				if l.size() < 6 or h > float(l[l.size() - 1][0]):
+					l.append([h, v])
+					l.sort_custom(func(x, y): return float(x[0]) > float(y[0]))
+					if l.size() > 6:
+						l.pop_back()
+	var out: Array = [-1.0e9, -1.0e9]
+	var step: float = P.R * PI / 2.0 / float(n)
+	for k in range(2):
+		for e in top[k]:
+			out[k] = maxf(out[k], _climb(P, e[1], mid, rho, k == 0, step))
+	out[0] = maxf(out[0], _climb(P, mid, mid, rho, true, step))
+	var told: Dictionary = P.plates.told
+	out.append("%d cols, generation %d, the picked place's natural summit %.0f of the places' highest %.0f, the planet's %.0f, radius %.0f, crown %.2f" % [SimConst.PLANET_NC, WorldClimate.genNow(), told.get("natural", -1.0), told.get("highest", -1.0), told.get("top", -1.0), rho, told.get("crown", 0.0)])
+	return out
+
+
+## The giant's outline along the line, read from the finished ground: has it a second top?
+var _said: String = ""
+
+
+func _second(seed_: int) -> bool:
+	WorldPlanet.forget()
+	var P: WorldPlanet.Planet = WorldPlanet.make(seed_)
+	_height(P, Vector3.RIGHT)
+	if P.plates.domes.size() < 11:
+		return false
+	var c: Vector3 = Vector3(P.plates.domes[0], P.plates.domes[1], P.plates.domes[2]).normalized()
+	var r: float = P.plates.domes[4] / P.R
+	var east: Vector3 = Vector3(c.z, 0.0, -c.x).normalized()
+	var north: Vector3 = c.cross(east)
+	var o := PackedFloat64Array()
+	for i in range(81):
+		var top: float = -1.0e9
+		for j in range(-12, 13):
+			top = maxf(top, _height(P, (c + east * ((-0.8 + 0.02 * float(i)) * r) + north * (0.05 * float(j) * r)).normalized()))
+		o.append(top)
+	var rise: float = float(P.plates.told.get("add", 0.0))
+	_said = "finished ground: %s. As the generator reads it: %s" % [WorldRanges.secondRead(o, rise), WorldRanges.secondRead(WorldRanges._outline(WorldRanges.on, P, P.plates.domes.slice(0, 11)), rise)]
+	return WorldRanges.secondTop(o, rise)
+
+
+func _highest() -> void:
+	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)
+	WorldClimate.useGen(3)
+	WorldDeep.setOn(true)
+	WorldRanges.setOn(true, 0)
+	WorldRanges.setGiantRule(true)
+	for seed_ in range(1, 13) + MORE_SEEDS:
+		var g: Array = _giant_and_rest(seed_)
+		ok(not g.is_empty() and float(g[0]) >= float(g[1]), "planet %d: the giant is the highest ground: its summit %.0f, the highest elsewhere %.0f (%s)" % [seed_, -1.0 if g.is_empty() else float(g[0]), -1.0 if g.is_empty() else float(g[1]), "no giant" if g.is_empty() else str(g[2])])
+	SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": 1, "planetGen": 3, "planetSize": "big"}))
+	ok(SimConst.PLANET_NC > SimConst.PLANET_NC_MEDIUM, "the big rows below are on a big planet: %d cols" % SimConst.PLANET_NC)
+	for seed_ in range(1, 13):
+		var b: Array = _giant_and_rest(seed_)
+		ok(not b.is_empty() and float(b[0]) >= float(b[1]), "big planet %d: the giant is the highest ground: its summit %.0f, the highest elsewhere %.0f (%s)" % [seed_, -1.0 if b.is_empty() else float(b[0]), -1.0 if b.is_empty() else float(b[1]), "no giant" if b.is_empty() else str(b[2])])
+	# The second top is counted, not a row (EP, 29 December, after seeing 11 of 17): the bar is as it was (WorldRanges.secondTop) and each miss is printed with its figures.
+	var seeds: Array = range(1, 13) + MORE_SEEDS.slice(0, 5)
+	var have: int = 0
+	for seed_ in seeds:
+		if _second(seed_):
+			have += 1
+		else:
+			print("  note  big planet %d misses the second top's bar (dip 0.06 of the rise or more, 0.1 to 0.35 under the summit; one was added: %s) [%s]" % [seed_, str(float(WorldPlanet.make(seed_).plates.told.get("second", 0.0)) > 0.0), _said])
+	print("  SECOND TOP (counted, not a row): %d of %d big planets have it by the bar" % [have, seeds.size()])
+	WorldRanges.secondOff = true
+	ok(not _second(7) or not _second(12), "control: without the second peak, planet 7 or 12 has no second top")
+	WorldRanges.secondOff = false
+	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)
+	SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": 1, "planetGen": 3, "planetSize": "big"}))
+	WorldRanges.raiseOff = true
+	var was: Array = _giant_and_rest(9)
+	ok(not was.is_empty() and float(was[0]) < float(was[1]), "control: big planet 9 without the raise, the giant is not its highest ground: %s" % str(was))
+	WorldRanges.raiseOff = false
+	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)
+	WorldRanges.setGiantRule(false)
+	WorldClimate.useGen(0)
+	WorldPlanet.forget()
+
+
 func _init() -> void:
 	var control: bool = OS.get_cmdline_user_args().has("--negative-control")
 	ok(WorldRanges.dataErrors().is_empty(), "ranges.json is clean (%s)" % str(WorldRanges.dataErrors()))
@@ -110,6 +242,8 @@ func _init() -> void:
 	WorldLand.setB(wasB)
 	WorldClimate.useGen(0)
 	WorldPlanet.forget()
+	if not control:
+		_highest()   # last, with the rows' own generation and switches put back: the new planets are generation 3
 	print("RANGES: %d check(s) failed" % fails)
 	end_check(1 if fails > 0 else 0)
 
