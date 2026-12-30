@@ -1,0 +1,58 @@
+World, 29 December (EP): wall-why is a real row (7 and 4 big by default, the mend on, a control without it, exit 1 on FAIL). After rendering 1-wall-why and rim-ease/3-both-on-8i. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/crater_flatten_check.gd b/sim/world/tools/crater_flatten_check.gd
+index 868d545..b4c2514 100644
+--- a/sim/world/tools/crater_flatten_check.gd
++++ b/sim/world/tools/crater_flatten_check.gd
+@@ -135,11 +135,13 @@ func _two(x: float, flat: bool, trench: bool) -> Dictionary:
+ ## --wall-why [--planets=7,4,5,9] [--size=medium] [--places=8]: a print, no row. The row's two bowls with the wall rule on (flattenHeld), at each hilly place: what the steepest 8-unit piece is made of (the bare
+ ## ground, the bowls and rims, the level floor's cut), how far it is from each centre, and whether the floor there is held by the rule or runs free; and at how many places it is past the row's limit.
+ var _overs: Array = [0, 0]
++var _noEase: int = 0
++var _ease: bool = true   # craters.json globe.rimEase, as the wall-why row plays it
+ 
+ 
+ func _wallWhy() -> void:
+-	var planets: Array = [7, 4, 5, 9]
+-	var size: String = "medium"
++	var planets: Array = [7, 4]
++	var size: String = "big"
+ 	var places: int = 8
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--planets="):
+@@ -164,6 +166,11 @@ func _wallWhy() -> void:
+ 				if w.held > w.bound:
+ 					_overs[int(cut)] += 1
+ 			print("WALL planet %d %s, craters only cut %s: %d of %d places past the limit, by %.1f at most" % [p, size, str(cut), over, found.size(), most])
++		_ease = false   # the control: the same places without the mend
++		for x in found:
++			var b: Dictionary = _wallAt(p, size, x, true)
++			_noEase += 1 if b.held > b.bound else 0
++		_ease = true
+ 
+ 
+ func _wallMatch(p: int, size: String) -> SimState:
+@@ -178,6 +185,7 @@ func _wallMatch(p: int, size: String) -> SimState:
+ func _wallAt(p: int, size: String, x: float, cut: bool) -> Dictionary:
+ 	var S: SimState = _wallMatch(p, size)
+ 	WorldCraters.setCutOnly(cut)
++	WorldCraters.G_RIM_EASE = _ease
+ 	WorldCraters.setFlatten(true)
+ 	WorldCraters.setFlattenHeld(true)
+ 	var a = WorldCrater.dig(S, x, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
+@@ -494,9 +502,13 @@ func _init() -> void:
+ 	WorldGlobe.readFlat = oldRule
+ 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
+ 	if OS.get_cmdline_user_args().has("--wall-why"):
++		var eased: bool = WorldCraters.G_RIM_EASE
+ 		_wallWhy()
+-		print("WALLROW: %d past the limit with craters only cutting, %d without%s" % [_overs[1], _overs[0], "" if _overs[1] <= _overs[0] else " FAIL"])
+-		end_check(0)
++		WorldCraters.G_RIM_EASE = eased
++		ok(_overs[1] <= _overs[0], "WALLROW: a crater beside another ends in no step: %d places past the limit with craters only cutting, %d without" % [_overs[1], _overs[0]])
++		ok(_noEase > _overs[0], "control: without the mend %d places are past it" % _noEase)
++		print("CRATERFLATTEN: %d check(s) failed" % fails)
++		end_check(1 if fails > 0 else 0)
+ 		return
+ 	WorldCraters.setCutOnly(false)
+ 	heldData = WorldCraters.globeFlattenHeld()   # the data's: the "no step" rows play it, as the game does

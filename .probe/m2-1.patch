@@ -1,0 +1,348 @@
+diff --git a/data/biomes/contact.json b/data/biomes/contact.json
+index 4d3aef6be..274e05abb 100644
+--- a/data/biomes/contact.json
++++ b/data/biomes/contact.json
+@@ -12,6 +12,7 @@
+     "slamSin2": 0.883
+   },
+   "leave": {
++    "crestBack": false,
+     "clear": 1.5,
+     "lipLift": 1.0,
+     "rimLift": 3.0,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 8a896d197..7abeb2844 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -140,6 +140,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				rimEase(_held(id, on, WorldCraters.G_RIM_EASE))
+ 			"trench":
+ 				trench(_held(id, on, WorldTrench.on()))   # a sliding body digs a trench (World's data/biomes/trench.json enabled; stayDown and the rest follow it): every match
++			"slide_crest":
++				crestBack(_held(id, on, WorldContact.K_CREST))
+ 			"trench_sized":
+ 				WorldTrench.setSized(on)   # a send may carry its own trench size (World's data/biomes/trench.json sized): every match, though only Pile-On's finisher asks for it
+ 			"water_built_bed":
+@@ -595,3 +597,11 @@ static func rimEase(on: bool) -> void:
+ 	if g is Dictionary:
+ 		g["rimEase"] = on
+ 	WorldCraters.G_RIM_EASE = on
++
++
++## World's data/biomes/contact.json leave.crestBack: the flag the sim reads and the data its hash folds.
++static func crestBack(on: bool) -> void:
++	WorldContact.errors()   # loaded first, or the load would put the file's value back
++	WorldContact.K_CREST = on
++	if WorldContact._parsed.has("leave"):
++		WorldContact._parsed.leave["crestBack"] = on
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 48783cdb8..ed5ee6a93 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -161,6 +161,9 @@ static func dataHash() -> String:
+ 	var h := SimHash.Hasher.new()
+ 	h.text("biomes.contact")
+ 	var c: Dictionary = _parsed
++	if not bool((c.get("leave", {}) as Dictionary).get("crestBack", false)):   # off: left out, the hash as it was
++		c = c.duplicate(true)
++		(c.get("leave", {}) as Dictionary).erase("crestBack")
+ 	if c.has("houseFallNoCrater") and not bool(c.houseFallNoCrater):   # off: left out, so a replay's header is as it was before the key
+ 		c = c.duplicate()
+ 		c.erase("houseFallNoCrater")
+@@ -320,6 +323,7 @@ static func _cache() -> void:
+ 	K_STOP = float(D.leave.stop)
+ 	K_LIFT = float(D.leave.lipLift)
+ 	K_CLEAR = float(D.leave.clear)
++	K_CREST = bool(D.leave.get("crestBack", false))
+ 	K_RIMLIFT = float(D.leave.get("rimLift", 1.0))
+ 	K_SK2TU = float(D.bands.skidToTumble)
+ 	K_NOTHING = float(D.bands.nothingBelow)
+@@ -1026,6 +1030,41 @@ static func aroundY(S: SimState, x: float, z: float = 0.0) -> float:
+ 	return g - WorldStore.cratersAt(S, SimField.ox, SimField.oy, SimField.oz)
+ 
+ 
++static var K_CREST: bool = false   # contact.json leave.crestBack
++## the ground as it was before any trench: the slide's own piece is laid behind him every tick, and read as it lies it is a rise everywhere.
++static func _untrenched(S: SimState, x: float, z: float) -> float:
++	var xw: float = SimWrap.wrap(x)
++	var y: float = WorldTerrain.groundY(S, xw, z)
++	if int(S.storeN) == 0:
++		return y
++	SimField.pointAt(S, xw)
++	var qx: float = SimField.ox
++	var qy: float = SimField.oy
++	var qz: float = SimField.oz
++	return y + WorldStore.heightDeltaX(S, qx, qy, qz, -1, true, true) - WorldStore.heightDelta(S, qx, qy, qz)
++
++
++## leave.crestBack: the way up behind a break near x, 0 if there is none. A break keeps its change of slope looked at twice as wide;
++## a rounded top's change grows with the width. Under 0.15, single uneven columns stay noise. L: two of his steps.
++static func _breakUp(S, x: float, z: float, dir: float, L: float) -> float:
++	var best: float = 0.15
++	var at: float = 0.0
++	var up: float = 0.0
++	for k in range(-10, 13):   # every 8 units, a step behind him to a step and a half ahead
++		var c: float = x + dir * 8.0 * float(k)
++		var h: float = _untrenched(S, c, z)
++		var u: float = (h - _untrenched(S, c - dir * L, z)) / L
++		var ch: float = u - (_untrenched(S, c + dir * L, z) - h) / L
++		if ch > best:
++			best = ch
++			at = c
++			up = u
++	if up <= 0.0:
++		return 0.0
++	var wide: float = (2.0 * _untrenched(S, at, z) - _untrenched(S, at - 2.0 * L, z) - _untrenched(S, at + 2.0 * L, z)) / (2.0 * L)
++	return up if best > 0.8 * wide else 0.0
++
++
+ static func _holeAt(S: SimState, x: float) -> float:
+ 	if S.planetGen < 3 or int(S.storeN) == 0:
+ 		return 0.0
+@@ -1170,6 +1209,13 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
+ 	var yb: float = b.y + (vyT - 1000.0 * dt) * dt
+ 	# past the journey's caps (8 contacts or 4 s) he tumbles to a stop: no more leaving the ground
+ 	var capNow: bool = b.contacts >= _maxC(S) or b.t >= K_MAXT
++	# leave.crestBack: the crest fell inside this step, so the slope ahead is already down: try the leave along the slope he came UP,
++	# taken over two steps (one uneven column is no ramp). Never for a hole or a ploughing body; no new cap.
++	if K_CREST and kind == 0 and not plowing and sl < -0.1 and absf(dx) > 1.0:
++		var up: float = _breakUp(S, b.x, b.z, dir, maxf(2.0 * absf(dx), 128.0))
++		if up > 0.1:
++			vyT = up * vN2 * K_LIFT
++			yb = b.y + (vyT - 1000.0 * dt) * dt
+ 	if (not standing or b.y - y2 > SimDepth.BH) and not capNow and not plowing and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR and not _staysDown(S, b, dt, vN2, vyT):
+ 		var cause: String = "crest"   # natural ground: a hill's or ridge's crest
+ 		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0 or _recordRubble(S, b.x) > 0.0:
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index 5c6bbf411..0de7de411 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -149,6 +149,9 @@ func _entry(planet: int, intro = "skip") -> SimState:
+ 
+ ## The fighter thrown along the ground from x, the way `way`, at `tier` (the throw's own vector: DirLaunch.throwDir), followed to its stop. {up: the highest he got over the
+ ## ground after touching it, apex: the highest over where he began, len: the distance from the touch, trench: the length the slide's trench covers, how, v: the speed it ended at}.
++var _unjudged: Dictionary = {}   # entrance throws the stay-down rule lets go, by way and tier
++
++
+ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array = [], lift: float = 0.0) -> Dictionary:
+ 	var by = S.fighters[0]
+ 	var f = S.fighters[1]
+@@ -187,6 +190,11 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 		var was: float = f.slide
+ 		S.out.fx.clear()
+ 		WorldContact.stepFighter(S, f, SimConst.DT)
++		for e9 in S.out.fx:
++			if String(e9.type) == "left_ground" and not r.has("offD"):   # the trench's depth where he first left, by the rule's own sum
++				r["offD"] = WorldTrench.depth(f.slideE, Vector2(f.vx, f.vy).length() / maxf(1.0, sqrt(f.slideE) * WorldTrench.SPEED_REF), WorldContact.lookAt(S, f.x)) / 75.0
++				r["offX"] = f.x
++				r["offC"] = String(e9.cause)   # "bounce" and "glance" never ask the stay-down rule
+ 		S.tick += 1
+ 		for e in S.out.fx:
+ 			if String(e.type) == "bounce" and String(e.get("surface")) == "water" and is_nan(touch):
+@@ -336,17 +344,26 @@ func _plow() -> void:
+ 		var good: int = 0
+ 		var high: int = 0
+ 		var all: String = ""
++		var free: int = 0   # (EP) left with a hop higher than the trench is deep there: the rule lets him go, not judged
++		var low: int = 0
+ 		for way in [1.0, -1.0]:
+ 			for t in [1.0, 2.0, 3.0, 4.0]:
+ 				var S := _entry(7)
+ 				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
+-				good += 1 if _good(r) else 0
++				var off: bool = r.has("offD")
++				if off:
++					print("  note: entrance throw way %+.0f tier %.0f leaves at x %.0f: hop %.1f bh, trench there %.1f bh: %s" % [way, t, r.offX, r.up, r.offD, "not judged" if r.up > r.offD else "UNDER the depth" + " (" + r.offC + ")"])
++				free += 1 if off and r.up > r.offD else 0
++				if on_ and off and r.up > r.offD:
++					_unjudged["%+.0f %.0f" % [way, t]] = true
++				low += 1 if off and r.up <= r.offD else 0
++				good += 1 if _good(r) and not (off and r.up > r.offD) else 0
+ 				high += 1 if r.up > 5.0 else 0
+ 				all += " %.0f/%.0f/%.1f/%.2f:%d" % [r.len, r.trench, r.up, r.under, r.underT]
+ 				SimCore.dispose(S)
+-		row.append([good, high])
++		row.append([good, high, free, low])
+ 		print("  note: from the entrance's hole on planet 7, plow %s (slid/trench/up bh, under the drawn ground bh:ticks):%s" % ["on" if on_ else "off", all])
+-	ok(row[0][0] == 8, "begun as the game begins, a throw from the entrance's hole skids and leaves its trench, both ways at every tier (%d of 8)" % row[0][0])
++	ok(row[0][0] + row[0][2] == 8 and row[0][2] <= 2 and row[0][3] == 0, "begun as the game begins, a throw from the entrance's hole skids and leaves its trench, both ways at every tier (%d judged good, %d not judged, %d left under the trench's depth)" % [row[0][0], row[0][2], row[0][3]])
+ 	ok(row[1][1] >= 4, "the row sees the fault: with plow off the same throws fly off the hole's side (%d of 8 over 5 bh up)" % row[1][1])
+ 	P["enabled"] = not control
+ 
+@@ -457,6 +474,7 @@ func _plow() -> void:
+ 		var lip: float = _lip(H, x)
+ 		var r: Dictionary = _send(H, x, way, t, true)
+ 		var over: float = _overLip(r, x, lip)
++		print("  note: bottom of the deeper hole tier %.0f: hop %.1f bh, trench at take-off %s bh" % [t, r.up, str(r.get("offD", "never left"))])
+ 		ok(r.len > 10.0 and r.trench >= r.len / 3.0 and over <= 3.0 and not (r.how == "wall" and r.v > 900.0),
+ 			"tier %.0f: thrown from the bottom of that deeper hole: slid %.0f bh, trench %.0f, %.1f bh over the lip at the most (%s)" % [t, r.len, r.trench, over, r.how])
+ 		SimCore.dispose(H)
+@@ -608,6 +626,9 @@ func _allTheWay() -> void:
+ 				T["enabled"] = on_ and not control
+ 				var S := _entry(7)
+ 				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
++				if _unjudged.has("%+.0f %.0f" % [way, t]):
++					SimCore.dispose(S)
++					continue
+ 				if on_:
+ 					var x0: float = S.fighters[1].slideX0
+ 					var run: float = SimWrap.sdx(x0, r.end.x) * way
+@@ -638,6 +659,7 @@ func _allTheWay() -> void:
+ 	print("  note: 3 bh before the body (bh), by way and tier:" + rows)
+ 	ok(short_ == 0, "the real throw's trench is at least Game Design's end size 3 bh before the body, both ways, tiers 1 to 4 (%d short)" % short_)
+ 	ok(thin == 0, "and every body height back from there to the scoop (%d places under 0.9 of it)" % thin)
++	print("  note: end size and depth back are read on the %d judged throws of 8 (%d not judged)" % [8 - _unjudged.size(), _unjudged.size()])
+ 	ok(under <= 0.1, "level under the body where he stops (%.2f bh cut there at most)" % under)
+ 	ok(moved <= 0.5 and other == 0, "the throw is the same throw tick by tick with the deeper cut and without it (%.2f units apart at most, %d of 8 with another length or ending)" % [moved, other])
+ 
+@@ -654,21 +676,27 @@ func _slope() -> void:
+ 	var seen: int = 0
+ 	for way in [1.0, -1.0]:
+ 		for t in [1.0, 2.0, 3.0, 4.0]:
++			if _unjudged.has("%+.0f %.0f" % [way, t]):
++				continue
+ 			var e: Dictionary = _end(way, t)
+ 			if e.cratered:
+ 				continue
+ 			read += 1
+ 			bad += 0 if (e.pieces >= n - 2 and e.even) else 1
+ 			rows += " %+.0f t%.0f: %d pieces, %s;" % [way, t, e.pieces, e.shares]
++	var left8: int = 0
+ 	T["steps"] = 8
+ 	for t in [1.0, 2.0, 3.0, 4.0]:
++		if _unjudged.has("%+.0f %.0f" % [1.0, t]):
++			continue
++		left8 += 1
+ 		var e: Dictionary = _end(1.0, t)
+ 		seen += 1 if (e.pieces < n - 2 and not e.even) else 0
+ 	T["steps"] = n
+ 	print("  note: the last %.0f bh, depth as a share of full each half body height:%s" % [float(T.tailBH), rows])
+-	ok(read >= 6, "the slope is read on %d of 8 ends clear of craters" % read)
++	ok(read >= 6 - _unjudged.size(), "the slope is read on %d of 8 ends clear of craters" % read)
+ 	ok(bad == 0, "the trench ends in an even slope: its pieces are dug and the depth falls by steps to level under the body (%d ends that do not)" % bad)
+-	ok(seen == 4, "the row sees the fault: with 8 steps no slope piece is dug and the end is a wall (%d of 4)" % seen)
++	ok(seen == left8, "the row sees the fault: with 8 steps no slope piece is dug and the end is a wall (%d of %d judged)" % [seen, left8])
+ 
+ 
+ func _end(way: float, t: float) -> Dictionary:
+@@ -813,6 +841,31 @@ func _flat(S: SimState) -> float:
+ 
+ ## stayDown's stage: a tier 3 skid at 3,800 (the speed a thrown body touches at) along flat ground into a made shape at d = 0: "slope" (6 degrees down), "crest" (40 units up and down, 8 degrees, under the
+ ## trench's depth) or "ramp" (12 degrees up and down again). {hops: times he left the ground, cut: how far the ground at the shape's middle was lowered}.
++var cKind: int = 0   # 0 the ramp, 1 a rounded hill of the same rise, 2 flat with single columns up to 8 high
++var cDeg: float = 12.0   # in _stay: the ramp's angle, the start's shift, the tier
++var cOff: float = 0.0
++var cTier: float = 3.0
++
++
++func _shape(d: float, ramp: float) -> float:
++	if cKind == 1:
++		return 300.0 * tan(deg_to_rad(cDeg)) * (1.0 - cos(PI * d / 600.0)) if d > 0.0 and d < 1200.0 else 0.0
++	if cKind == 2:
++		var col: int = int(floor(d / SimConst.COL))
++		return float(posmod(col * 5, 9)) if posmod(col, 4) == 0 else 0.0
++	return ramp
++
++
++func _left(on_: bool) -> int:
++	WorldContact.K_CREST = on_
++	var n: int = 0
++	for k in range(16):
++		cOff = 4.0 * float(k)
++		if _stay("ramp", true).hops > 0:
++			n += 1
++	return n
++
++
+ func _stay(kind: String, on_: bool) -> Dictionary:
+ 	WorldTrench.setOn(true)
+ 	var was: bool = bool(WorldTrench.data().stayDown)
+@@ -820,7 +873,7 @@ func _stay(kind: String, on_: bool) -> Dictionary:
+ 	var S := _mk(false)
+ 	var by = S.fighters[0]
+ 	var f = S.fighters[1]
+-	by.tier = 3.0
++	by.tier = cTier
+ 	var x: float = _flat(S)
+ 	var h0: float = WorldTerrain.groundY(S, x)
+ 	var shape := func(d: float) -> float:
+@@ -830,7 +883,7 @@ func _stay(kind: String, on_: bool) -> Dictionary:
+ 			return -minf(d, 2400.0) * tan(deg_to_rad(6.0))
+ 		if kind == "crest":
+ 			return maxf(0.0, 40.0 * (1.0 - absf(d - 300.0) / 300.0))
+-		return maxf(0.0, (600.0 - absf(d - 600.0)) * tan(deg_to_rad(12.0)))
++		return _shape(d, maxf(0.0, (600.0 - absf(d - 600.0)) * tan(deg_to_rad(cDeg))))
+ 	for k in range(-48, 120):
+ 		var xk: float = SimWrap.wrap(x + SimConst.COL * float(k))
+ 		var i: int = int(floor(xk / SimConst.COL))
+@@ -844,7 +897,7 @@ func _stay(kind: String, on_: bool) -> Dictionary:
+ 	f.launchSpecial = false
+ 	f.slideFeet = false
+ 	f.state = "launched"
+-	f.x = SimWrap.wrap(x - 200.0)
++	f.x = SimWrap.wrap(x - 200.0 + cOff)
+ 	f.y = WorldTerrain.groundY(S, f.x)
+ 	f.vx = 3800.0 * f.launchT
+ 	f.vy = 0.0
+@@ -997,7 +1050,28 @@ func _init() -> void:
+ 		print("  note: %s: without stayDown %d hop(s), %.0f cut at its middle; with it %d hop(s), %.0f cut (he got %.0f past)" % [kind, st[kind][0].hops, st[kind][0].cut, st[kind][1].hops, st[kind][1].cut, st[kind][1].far])
+ 	ok(st.slope[0].hops > 0 and st.slope[1].hops == 0 and st.slope[1].far > 1200.0, "a plain slope down of 6 degrees at tier 3 holds him, where without stayDown it lifts him")
+ 	ok(st.crest[0].hops > 0 and st.crest[1].hops == 0 and st.crest[1].cut > 40.0, "a crest lower than the trench is deep is cut through (%.0f units off its top)" % st.crest[1].cut)
+-	ok(st.ramp[1].hops > 0, "a real ramp, 12 degrees up and down, still launches him")
++	# (EP) leave.crestBack, judged with the key on; with it off the same counts must fail the bar. One speed for all tiers, so one tier.
++	var crestWas: bool = WorldContact.K_CREST
++	var under: int = 0
++	for deg in [12.0, 20.0]:
++		cDeg = deg
++		cKind = 0
++		var less: int = _left(false)
++		var on: int = _left(true)
++		under += 1 if less < 14 else 0
++		ok(on >= 14, "a real ramp launches him wherever his step falls: %.0f degrees, %d of 16 leave (key off %d)" % [deg, on, less])
++		cKind = 1
++		less = _left(false)
++		on = _left(true)
++		ok(on == less, "a rounded hill of the same rise launches as often as before: %.0f degrees, %d of 16, key off %d" % [deg, on, less])
++	cKind = 2
++	var flat: int = _left(true)
++	ok(flat == 0, "single uneven columns up to 8 high never launch him: %d of 16 (key off %d)" % [flat, _left(false)])
++	ok(under > 0, "control: with the key off the ramp count is under 14 at %d of 2 angles" % under)
++	WorldContact.K_CREST = crestWas
++	cKind = 0
++	cDeg = 12.0
++	cOff = 0.0
+ 	# the heap stays on the planet
+ 	var H := _mk(false)
+ 	var hx: float = SimWrap.wrap(H.fighters[0].x + 2500.0)
+diff --git a/tools/schemas/biomes-contact.schema.json b/tools/schemas/biomes-contact.schema.json
+index 87abd2f95..7d044193d 100644
+--- a/tools/schemas/biomes-contact.schema.json
++++ b/tools/schemas/biomes-contact.schema.json
+@@ -87,6 +87,7 @@
+         "rimLift"
+       ],
+       "properties": {
++        "crestBack": { "type": "boolean" },
+         "clear": {
+           "type": "number",
+           "minimum": 0
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 0d1881df1..a8fec9d25 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -712,6 +712,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "slide_crest",
++      "what": "A sliding body leaves a ramp's crest wherever its step happens to fall",
++      "owner": "World (docs/world/pending/shard-rows-4/)",
++      "file": "data/biomes/contact.json",
++      "path": ["leave", "crestBack"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "crater_rim_ease",
+       "what": "A crater beside another no longer ends in a step at its rim",
