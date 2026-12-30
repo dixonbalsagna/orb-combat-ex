@@ -1,0 +1,38 @@
+diff --git a/render/camera/tests/lens_floor_check.gd b/render/camera/tests/lens_floor_check.gd
+index 5b42e6a..7b1e2f5 100644
+--- a/render/camera/tests/lens_floor_check.gd
++++ b/render/camera/tests/lens_floor_check.gd
+@@ -265,7 +265,7 @@ func _lifts(planet: int, size: String) -> void:
+ 
+ ## Where a staged hole comes out as deep as it was asked for (DEEP). What the dug ground allows hangs on the land around it, so the place is looked for and not taken for
+ ## granted: a match of its own digs one every 35 bh along the line, both ways from the start, 6, 8, 10 and 12 bh to the side in turn, and reads what came of them. The
+-## smallest that is within a twentieth of DEEP, nearest to the start; if none is, the deepest, and the rows say what they then show.
++## smallest that is within a twentieth of DEEP by both readings (the land there before and after, and the ground before any hit as the rows and the camera take it, from the line's columns: _before), nearest to the start; if none is, the deepest, and the rows say what they then show.
+ var spots: Dictionary = {}
+ func _spot(planet: int, size: String) -> Dictionary:
+ 	if spots.has(planet):
+@@ -290,13 +290,23 @@ func _spot(planet: int, size: String) -> Dictionary:
+ 	for _t in range(30):
+ 		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+ 	var best: Dictionary = {"x": x0, "r": 6.0, "deep": 0.0, "far": 0}
++	var apart := 0
++	var worst: Array = [0.0, 0.0, 0]
+ 	for q in tried:
+-		q.deep = (q.was - CamPlaces.land_top(S, pl, q.x, 0.0)) / CamParams.BODY_H
++		var now_: float = CamPlaces.land_top(S, pl, q.x, 0.0)
++		var cut_: float = (q.was - now_) / CamParams.BODY_H
++		var held_: float = (_before(S, pl, q.x) - now_) / CamParams.BODY_H
++		q.deep = minf(cut_, held_)
++		if absf(cut_ - held_) > 0.5:
++			apart += 1
++		if absf(cut_ - held_) > absf(worst[0] - worst[1]):
++			worst = [cut_, held_, q.far]
+ 		var good: bool = q.deep >= 0.95 * DEEP
+ 		var had: bool = best.deep >= 0.95 * DEEP
+ 		if good and (not had or q.r < best.r) or not had and q.deep > best.deep:
+ 			best = q
+ 	print("SPOT planet %d %s: a hole %.0f bh to the side comes out %.2f bh deep (%.1f asked), %d x 35 bh from the start; %d of %d places are as deep as that asks" % [planet, size, best.r, best.deep, DEEP, best.far, tried.filter(func(q): return q.deep >= 0.95 * DEEP).size(), tried.size()])
++	print("SPOT the two readings are over 0.5 bh apart at %d of %d places; furthest %.2f bh dug, %.2f bh by the columns, %d x 35 bh from the start" % [apart, tried.size(), worst[0], worst[1], worst[2]])
+ 	SimCore.dispose(S)
+ 	spots[planet] = best
+ 	return best

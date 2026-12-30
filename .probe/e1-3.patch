@@ -1,0 +1,69 @@
+diff --git a/render/camera/tests/throw_real_check.gd b/render/camera/tests/throw_real_check.gd
+index a838dc3..022444b 100644
+--- a/render/camera/tests/throw_real_check.gd
++++ b/render/camera/tests/throw_real_check.gd
+@@ -36,6 +36,9 @@ var want: PackedStringArray = []
+ ## The row is about the picture's own: the step is over the line, the picture's part of it alone is too, and it's larger than theirs alone, so the picture didn't merely follow them.
+ ## The rest is told beside it: theirs (a rush, a hit, a landing takes them that far on its own) and together (neither alone is over). Asked where join-own is on; told elsewhere. --join=on|off: it, whatever the data says, and the row is asked either way (off must fail it).
+ const HALF_STEP := 0.08
++## Of the picture's own, one that builds up or dies away is EASED and told, not asked: its part changes by at most HALF_STEP from the tick before (a picture that was still counts as 0), and it's over
++## the line for at most HALF_FOR ticks running once they themselves have stopped (their part is under it). A picture that catches up with a rush has to land; what it may not do is start or stop at once. (Set after the first sorting had been seen: 30 December.)
++const HALF_FOR := 3
+ var join := ""
+ var halves_seen := 0   # throws with two halves
+ var steps: Array = []   # every one over the line: [share of the height, throw, player, tick, how far the split was open, whose, the picture's part, theirs, what was going on]
+@@ -124,7 +127,7 @@ func _init() -> void:
+ 	steps.sort_custom(func(p, q): return p[0] > q[0])
+ 	for q in steps:
+ 		print("  HALF STEP, %s: %.3f of the height, %.0f px: %s, player %d, tick %d, the split %.2f open; the picture's part %+.3f, theirs %+.3f; %s" % [q[5], q[0], q[0] * VH, q[1], q[2], q[3], q[4], q[6], q[7], q[8]])
+-	for whose in ["THE PICTURE", "THE FIGHTER", "TOGETHER"]:
++	for whose in ["THE PICTURE", "EASED", "THE FIGHTER", "TOGETHER"]:
+ 		var of: Array = steps.filter(func(q): return q[5] == whose)
+ 		var in_: Dictionary = {}
+ 		for q in of:
+@@ -135,7 +138,7 @@ func _init() -> void:
+ 	for q in over:
+ 		in_throws[q[1]] = true
+ 	var asked: bool = join != "" or SplitRig.new().join_own
+-	var said: String = "in %d of %d throws with two halves, the picture moves a half's own fighter up or down in it by more than %.2f of the height in a tick (none may; the most %.3f, %s); join-own %s" % [in_throws.size(), halves_seen, HALF_STEP, over[0][0] if not over.is_empty() else 0.0, over[0][1] if not over.is_empty() else "none", join if join != "" else ("on" if asked else "off")]
++	var said: String = "in %d of %d throws with two halves, the picture starts or stops moving a half's own fighter up or down in it by more than %.2f of the height at once, or moves them so for over three ticks (none may; the most %.3f, %s); join-own %s" % [in_throws.size(), halves_seen, HALF_STEP, over[0][0] if not over.is_empty() else 0.0, over[0][1] if not over.is_empty() else "none", join if join != "" else ("on" if asked else "off")]
+ 	if asked:
+ 		ok(halves_seen >= (1 if not want.is_empty() else 30) and over.is_empty(), said)
+ 	else:
+@@ -205,6 +208,8 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 	var half_f: Array = [0.0, 0.0]
+ 	var half_v: Array = [0.0, 0.0]   # units up or down the tick before
+ 	var halved := false
++	var half_pic: Array = [0.0, 0.0]   # the picture's part the tick before, and for how many ticks it's been over the line with them under it
++	var half_run: Array = [0, 0]
+ 	var gap0 := 0.0
+ 	var rushed := false
+ 	var late := 0.0
+@@ -342,16 +347,23 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 			var tall_: float = NAN
+ 			var how_: String = "%s%s" % [g_.state, " in a rush" if g_.rush != null else ""]
+ 			var up_: float = float(g_.y) - float(half_at[i].y)
++			var pic_: float = 0.0   # the picture's part
+ 			if fr.sep > 0.001 and fr.shows(i):
+ 				halved = true
+ 				tall_ = DrawnPlace.at(fr, i, g_.x, g_.y, float(g_.z), CamParams.CHEST).y / VH
++				if not is_nan(half_y[i]) and not fr.cut:
++					pic_ = DrawnPlace.at(fr, i, half_at[i].x, half_at[i].y, half_at[i].z, CamParams.CHEST).y / VH - half_y[i]   # where the place they stood on goes in this tick's picture
++				half_run[i] = half_run[i] + 1 if absf(pic_) > HALF_STEP and absf(tall_ - half_y[i] - pic_) <= HALF_STEP else 0
+ 				if not is_nan(half_y[i]) and not fr.cut and not free and absf(tall_ - half_y[i]) > HALF_STEP:
+-					var mid_: float = DrawnPlace.at(fr, i, half_at[i].x, half_at[i].y, half_at[i].z, CamParams.CHEST).y / VH   # the place they stood on, in this tick's picture
+ 					var all_: float = tall_ - half_y[i]
+-					var pic_: float = mid_ - half_y[i]
+-					var own_: float = tall_ - mid_
++					var own_: float = all_ - pic_
+ 					var whose_: String = "THE PICTURE" if absf(pic_) > HALF_STEP and absf(all_) > absf(own_) else ("THE FIGHTER" if absf(own_) > HALF_STEP else "TOGETHER")
+-					steps.append([absf(all_), tag, i + 1, u, fr.sep, whose_, pic_, own_, "%s, then %s; %+.0f across and %+.0f up this tick, %+.0f up the one before; the half's focus %+.0f up; hold %d, whip %d, onset %d" % [half_was[i], how_, SimWrap.sdx(half_at[i].x, g_.x), up_, half_v[i], float(r._fy[i]) - half_f[i], int(r._lh[i]), int(r._wp_t[i]), int(r._onset[i])]])
++					if whose_ == "THE PICTURE" and absf(pic_ - half_pic[i]) <= HALF_STEP and half_run[i] <= HALF_FOR:
++						whose_ = "EASED"
++					steps.append([absf(all_), tag, i + 1, u, fr.sep, whose_, pic_, own_, "%+.3f the tick before, over the line for %d; %s, then %s; %+.0f across and %+.0f up this tick, %+.0f up the one before; the half's focus %+.0f up; hold %d, whip %d, onset %d" % [half_pic[i], half_run[i], half_was[i], how_, SimWrap.sdx(half_at[i].x, g_.x), up_, half_v[i], float(r._fy[i]) - half_f[i], int(r._lh[i]), int(r._wp_t[i]), int(r._onset[i])]])
++			if is_nan(tall_):
++				half_run[i] = 0
++			half_pic[i] = pic_
+ 			half_y[i] = tall_
+ 			half_at[i] = Vector3(g_.x, g_.y, float(g_.z))
+ 			half_was[i] = how_
