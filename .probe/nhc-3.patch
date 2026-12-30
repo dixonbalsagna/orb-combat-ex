@@ -1,0 +1,53 @@
+World, 29 December (EP): an entrance throw whose hop rose over its trench's depth is not judged (2 of 8 at most). After 13-crest-back-2. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index ec10479..5da68ca 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -187,6 +187,10 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 		var was: float = f.slide
+ 		S.out.fx.clear()
+ 		WorldContact.stepFighter(S, f, SimConst.DT)
++		for e9 in S.out.fx:
++			if String(e9.type) == "left_ground" and not r.has("offD"):   # the trench's depth where he first left, by the rule's own sum
++				r["offD"] = WorldTrench.depth(f.slideE, Vector2(f.vx, f.vy).length() / maxf(1.0, sqrt(f.slideE) * WorldTrench.SPEED_REF), WorldContact.lookAt(S, f.x)) / 75.0
++				r["offX"] = f.x
+ 		S.tick += 1
+ 		for e in S.out.fx:
+ 			if String(e.type) == "bounce" and String(e.get("surface")) == "water" and is_nan(touch):
+@@ -331,17 +335,24 @@ func _plow() -> void:
+ 		var good: int = 0
+ 		var high: int = 0
+ 		var all: String = ""
++		var free: int = 0   # (EP) left with a hop higher than the trench is deep there: the rule lets him go, not judged
++		var low: int = 0
+ 		for way in [1.0, -1.0]:
+ 			for t in [1.0, 2.0, 3.0, 4.0]:
+ 				var S := _entry(7)
+ 				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
+-				good += 1 if _good(r) else 0
++				var off: bool = r.has("offD")
++				if off:
++					print("  note: entrance throw way %+.0f tier %.0f leaves at x %.0f: hop %.1f bh, trench there %.1f bh: %s" % [way, t, r.offX, r.up, r.offD, "not judged" if r.up > r.offD else "UNDER the depth"])
++				free += 1 if off and r.up > r.offD else 0
++				low += 1 if off and r.up <= r.offD else 0
++				good += 1 if _good(r) and not (off and r.up > r.offD) else 0
+ 				high += 1 if r.up > 5.0 else 0
+ 				all += " %.0f/%.0f/%.1f/%.2f:%d" % [r.len, r.trench, r.up, r.under, r.underT]
+ 				SimCore.dispose(S)
+-		row.append([good, high])
++		row.append([good, high, free, low])
+ 		print("  note: from the entrance's hole on planet 7, plow %s (slid/trench/up bh, under the drawn ground bh:ticks):%s" % ["on" if on_ else "off", all])
+-	ok(row[0][0] == 8, "begun as the game begins, a throw from the entrance's hole skids and leaves its trench, both ways at every tier (%d of 8)" % row[0][0])
++	ok(row[0][0] + row[0][2] == 8 and row[0][2] <= 2 and row[0][3] == 0, "begun as the game begins, a throw from the entrance's hole skids and leaves its trench, both ways at every tier (%d judged good, %d not judged, %d left under the trench's depth)" % [row[0][0], row[0][2], row[0][3]])
+ 	ok(row[1][1] >= 4, "the row sees the fault: with plow off the same throws fly off the hole's side (%d of 8 over 5 bh up)" % row[1][1])
+ 	P["enabled"] = not control
+ 
+@@ -452,6 +463,7 @@ func _plow() -> void:
+ 		var lip: float = _lip(H, x)
+ 		var r: Dictionary = _send(H, x, way, t, true)
+ 		var over: float = _overLip(r, x, lip)
++		print("  note: bottom of the deeper hole tier %.0f: hop %.1f bh, trench at take-off %s bh" % [t, r.up, str(r.get("offD", "never left"))])
+ 		ok(r.len > 10.0 and r.trench >= r.len / 3.0 and over <= 3.0 and not (r.how == "wall" and r.v > 900.0),
+ 			"tier %.0f: thrown from the bottom of that deeper hole: slid %.0f bh, trench %.0f, %.1f bh over the lip at the most (%s)" % [t, r.len, r.trench, over, r.how])
+ 		SimCore.dispose(H)
