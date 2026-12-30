@@ -1,0 +1,707 @@
+diff --git a/data/director/interrupts.json b/data/director/interrupts.json
+index 0736140..c5502ae 100644
+--- a/data/director/interrupts.json
++++ b/data/director/interrupts.json
+@@ -756,7 +756,7 @@
+     "enabled": true,
+     "catch": {"tell": 10, "tech": 8, "whiffOpen": 20},
+     "clinch": {"max": 60, "timeThrows": true, "pulse": 20, "window": 4, "sharp": 2, "grip": 2, "leadGuard": 1, "partBh": 1.5, "pushBh": 3, "pushFirstMove": 20, "timeFirstMove": 20, "aiOffsets": [-4, -3, 3, 4]},
+-    "throw": {"acrossBh": 8, "upBh": 4, "upOpen": 16, "bury": 20, "worth": 6, "holdBreak": {"worthMul": 1.5}, "ai": {"down": 1.0, "up": 0.7, "across": 0.7, "careW": 1.5, "popR": 3}},
++    "throw": {"acrossBh": 8, "upBh": 4, "upOpen": 16, "bury": 20, "worth": 6, "holdBreak": {"worthMul": 1.5}, "fly": {"enabled": false, "bhPerTick": 1.0, "cutUp": 1500}, "ai": {"down": 1.0, "up": 0.7, "across": 0.7, "careW": 1.5, "popR": 3}},
+     "lockout": 90,
+     "noRegrab": 120
+   },
+diff --git a/docs/director/tools/director-checks.json b/docs/director/tools/director-checks.json
+index c9e46d8..214b202 100644
+--- a/docs/director/tools/director-checks.json
++++ b/docs/director/tools/director-checks.json
+@@ -2,6 +2,7 @@
+   "_note": "Encounter's checks that no CI job ran on 2026-12-12, less follow_check, retired that day (docs/director/tools/README.md). plan: keep (tests what the game plays now), beam (tests the beam without the beam trial, which is what main plays; they switch the trial off themselves), 2v2 (two against two, which no build offers yet), off (its feature's switch is off on main and in Orb's full state), retire (nobody needs it), gate (too long for CI; run it when its code changes). nov: seconds on 2026-11-14, on a busy PC, with Godot's start. limit: this check's time limit in seconds, for the ones too long for CI. verdict false: it ends on its exit code, with no 'NAME: n check(s) failed' line.",
+   "checks": [
+     { "check": "pile_chase_check", "plan": "off", "why": "Pile-On: flying after the one you sent (data/fight/horde.json chase); run it on --planet=7 and 9, and with --old" },
++    { "check": "throw_fly_check", "plan": "keep", "nov": 0, "limit": 600, "why": "a clinch's throw up or down flies there and never jumps, its opening counts from there, and a rollback on the way ends the same (interrupts.json grapple.throw.fly, off)" },
+     { "check": "a_press_check", "plan": "keep", "nov": 7, "why": "A grabs up close and taunts elsewhere" },
+     { "check": "witness_rows_check", "plan": "keep", "nov": 22, "why": "with plain_fight on, Witness fills from the blows the Protagonist guards (a heavy more than a light, a guard break nothing) and no building feeds it; off, as today (Combat's rows, rulings-2026-12-18 section 6)" },
+     { "check": "brink_fair_check", "plan": "keep", "nov": 115, "limit": 600, "why": "a person on the brink holds on at 0.35 whatever they press (the computer's average), with the tilts, and over a network; the computer's side is as it was" },
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index c151e50..8c817db 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -126,6 +126,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				_interruptKey(id, ["walls", "overPace"], "enabled", on)   # a lunge over a building keeps to a step a tick (data/director/interrupts.json walls.overPace; Encounter's DirWalls)
+ 			"charge_last_step":
+ 				_interruptKey(id, ["brawl", "chargeClose"], "lastStep", on)   # a charge let go whose last step falls short takes one more tick (data/director/interrupts.json brawl.chargeClose.lastStep; Encounter's DirBrawl): duels and Pile-On alike
++			"throw_flight":
++				DirGrapple.flyForTests = v   # a throw up or down as a flight, and the beam dodge's way up (data/director/interrupts.json grapple.throw.fly; Encounter's DirGrapple): duels and co-op's fights; the pack doesn't grab
+ 			"walk_climb":
+ 				SimWalk.setForce(v)   # the walk's climb limit (data/fight/walk.json; sim/core/walk.gd): every match, duels and Pile-On alike
+ 			"plain_fight":
+diff --git a/sim/director/beam.gd b/sim/director/beam.gd
+index 85400f6..9e8e1d6 100644
+--- a/sim/director/beam.gd
++++ b/sim/director/beam.gd
+@@ -178,13 +178,21 @@ static func opBeamImpact(S: SimState, ex, args) -> void:
+ 
+ const DODGE_DRIFT_X: float = 420.0   # the dodger's drift after the beam dodge, units per second
+ const DODGE_DRIFT_Y: float = 180.0
++const DODGE_UP: float = 300.0        # how far up the dodge goes, units
+ 
+ 
+ ## Beat "beamDodge".
+ static func opBeamDodge(S: SimState, ex, _args) -> void:
+ 	var D = ex.D
+ 	SimFx.afterimage(S, D)
+-	D.y += 300.0
++	if DirGrapple.flyOn():   # the same way up in ticks, at a throw's speed (grapple.throw.fly)
++		var step: float = DirGrapple.flyStep()
++		var n: int = maxi(1, int(ceil(DODGE_UP / step - 1.0e-6)))
++		D.y += DODGE_UP / float(n)
++		for k in range(1, n):
++			DirExchange.schedule(ex, ex.t + (float(k) - 0.5) * SimConst.DT, "beamDodgeStep", {"up": DODGE_UP / float(n)})   # (half a tick early: one a tick, whatever the clock rounds to)
++	else:
++		D.y += DODGE_UP
+ 	# CC-005: freed at the dodge, drifting up and away from the beam (it hung locked for 0.9 s). No draw.
+ 	D.state = "free"
+ 	D.vx = SimMathx.jsign(SimWrap.sdx(ex.A.x, D.x)) * DODGE_DRIFT_X
+@@ -192,6 +200,12 @@ static func opBeamDodge(S: SimState, ex, _args) -> void:
+ 	SimFx.banner(S, "DODGED", "#9fe0ff", 0.7)
+ 
+ 
++## Beat "beamDodgeStep": the dodge's way up, one tick of it. Hit or held in the meantime, the rest of it is dropped.
++static func opBeamDodgeStep(ex, args) -> void:
++	if ex.D.state == "free":
++		ex.D.y += float(args.up)
++
++
+ ## Beat "beamEscape".
+ static func opBeamEscape(S: SimState, ex, _args) -> void:
+ 	var A = ex.A
+diff --git a/sim/director/brawl.gd b/sim/director/brawl.gd
+index a49b806..e166a2c 100644
+--- a/sim/director/brawl.gd
++++ b/sim/director/brawl.gd
+@@ -5229,7 +5229,9 @@ static func tick(S: SimState, ex) -> void:
+ 			return
+ 	else:
+ 		_s(ex.A, PART_N, 0)
+-	_move(S, ex)
++	var thrown: bool = DirGrapple.flies(ex.A) or DirGrapple.flies(ex.D)   # (a throw up or down on its way: nothing else moves the pair)
++	if not thrown:
++		_move(S, ex)
+ 	# A press from a gap closes it over ticks, as part of the blow (_throw).
+ 	var stepping: bool = false
+ 	for f in [ex.A, ex.D]:
+@@ -5269,7 +5271,7 @@ static func tick(S: SimState, ex) -> void:
+ 		return
+ 	var ct: Dictionary = DirData.contact()
+ 	var pull: float = float(c.pullBhPerSec) * DirInterrupt.BH * SimConst.DT * 0.5
+-	if ex.A.rush == null and ex.D.rush == null and gv == null and not stepping:
++	if ex.A.rush == null and ex.D.rush == null and gv == null and not stepping and not thrown:
+ 		var was := [ex.A.x, ex.A.y, ex.D.x, ex.D.y]
+ 		if absf(d) > float(ct.offset):
+ 			var px: float = minf((absf(d) - float(ct.offset)) * 0.5, pull)
+diff --git a/sim/director/exchange.gd b/sim/director/exchange.gd
+index 7284b69..1219713 100644
+--- a/sim/director/exchange.gd
++++ b/sim/director/exchange.gd
+@@ -558,6 +558,8 @@ static func runBeat(S: SimState, ex, b) -> void:
+ 			DirBeam.opBeamImpact(S, ex, a)
+ 		"beamDodge":
+ 			DirBeam.opBeamDodge(S, ex, a)
++		"beamDodgeStep":
++			DirBeam.opBeamDodgeStep(ex, a)
+ 		"beamEscape":
+ 			DirBeam.opBeamEscape(S, ex, a)
+ 		"clashResolve":
+diff --git a/sim/director/grapple.gd b/sim/director/grapple.gd
+index 2d369c0..c7b08d7 100644
+--- a/sim/director/grapple.gd
++++ b/sim/director/grapple.gd
+@@ -39,6 +39,7 @@ class_name DirGrapple
+ ## (G7, with the hold answer's own grab, DirBrawl._aiHoldGC).
+ 
+ const BASE: int = DirZip.END
++const THROWN: int = 3   # MODE of a fighter thrown up or down, on the way there (throw.fly)
+ const MODE: int = BASE          # 0 none, 1 his catch's tell, 2 in a clinch (on both)
+ const T0: int = BASE + 1        # S.tick of his catch's press (the tell), then of the tie-up (on both)
+ const ROLE: int = BASE + 2      # 1 the catcher, 2 the one caught, while a tell or a clinch is on
+@@ -65,6 +66,7 @@ static func cfg() -> Dictionary:
+ 	return _cfg
+ 
+ 
++static var flyForTests: int = -1   # tests and trials only: 1 a throw up or down flies there, 0 it is there at once; -1, the data's
+ static var _cfg: Dictionary = {}
+ static var _cfgOf = null
+ 
+@@ -194,8 +196,14 @@ static func press(S: SimState, f) -> bool:
+ 
+ ## An attack press of f's in a brawl (DirBrawl.takes): in a tell or a clinch it is spent. Vicious blows are G2's.
+ static func takes(S: SimState, f, kind: String) -> bool:
+-	if not on() or _g(f, MODE) == 0:
++	if not on():
+ 		return false
++	if _g(f, MODE) == 0:
++		var o = DirBrawl.rivalOf(S, f)
++		if o == null or not flies(o):
++			return false
++		_keep(S, f, o, 1 + DirExchange.KIND.find(kind))
++		return true
+ 	var a = DirBrawl._ev(S, f, "press_ack", "grapple", DirBrawl._cell(kind))
+ 	a.n = S.tick
+ 	return true
+@@ -205,6 +213,9 @@ static func takes(S: SimState, f, kind: String) -> bool:
+ static func over(S: SimState, ex, why: String) -> void:
+ 	if not on() or (_g(ex.A, MODE) == 0 and _g(ex.D, MODE) == 0):
+ 		return
++	for o in [ex.A, ex.D]:
++		if flies(o):
++			_flyOut(S, ex, ex.D if o == ex.A else ex.A, o)
+ 	if _g(ex.A, MODE) == 2:
+ 		_cue(S, ex.A, ex.D, "grapple_end", why)
+ 		_lockBoth(S, ex.A, ex.D)
+@@ -228,7 +239,9 @@ static func tick(S: SimState, ex) -> void:
+ 	for f in [ex.A, ex.D]:
+ 		var o = ex.D if f == ex.A else ex.A
+ 		if _g(f, MODE) == 0 and _g(o, MODE) != 2 and f.stunTicks <= 0 and f.input.context and (not f.input.guard or DirInterrupt.bareNow(S, f)) and f.act.mode != 1:
+-			if _g(o, MODE) == 1:
++			if flies(o):
++				_keep(S, f, o, 4)
++			elif _g(o, MODE) == 1:
+ 				_s(f, VOID, 1)   # an A in the rival's tell is early: it voids his tech
+ 				_cue(S, f, o, "grapple_stray", "early")
+ 			elif _reachMisses(f, o) and S.tick >= _g(f, LOCK):
+@@ -240,6 +253,10 @@ static func tick(S: SimState, ex) -> void:
+ 			_land(S, ex, f, ex.D if f == ex.A else ex.A)
+ 			if S.dirS.ex != ex or ex.branch != "":
+ 				return
++	for o in [ex.A, ex.D]:
++		if flies(o):
++			if not _fly(S, ex, ex.D if o == ex.A else ex.A, o):
++				return
+ 	if _g(ex.A, MODE) == 2:
+ 		_clinch(S, ex)
+ 		if S.dirS.ex != ex or ex.branch != "":
+@@ -526,6 +543,9 @@ static func _throw(S: SimState, ex, f, o, q: int, how: String) -> void:
+ 	var hb: bool = _g(o, NOGRAB) == -1   # the clinch broke his hold (_tieUp)
+ 	_end(S, f, o)
+ 	_s(o, NOGRAB, 0 if hb else S.tick + int(c.noRegrab))   # a hold-break leaves no noRegrab
++	if (q == 3 or q == 1) and flyOn():
++		_letFly(S, ex, f, o, q, how, hb)
++		return
+ 	if not _throwHit(S, ex, f, o, float(tc.get("holdBreak", {}).get("worthMul", 1.0)) if hb else 1.0):
+ 		return   # the throw's blow ended the exchange (a KO, a broken region's set piece)
+ 	var bh: float = DirInterrupt.BH
+@@ -553,6 +573,157 @@ static func _throw(S: SimState, ex, f, o, q: int, how: String) -> void:
+ 	DirBrawl._knock(S, ex, f, o, float(tc.acrossBh), q)   # a plain send along the line (away: past him); the brawl ends
+ 
+ 
++# ---------------------------------------------------------------- a throw up or down as a flight (throw.fly)
++
++static func flyOn() -> bool:
++	return flyForTests == 1 if flyForTests >= 0 else bool(cfg().throw.get("fly", {}).get("enabled", false))
++
++
++## True while f, thrown up or down, is on the way there: still in the exchange, locked and stunned.
++static func flies(f) -> bool:
++	return _g(f, MODE) == THROWN
++
++
++static func flyStep() -> float:
++	return float(cfg().throw.fly.bhPerTick) * DirInterrupt.BH
++
++
++## o leaves f's hands, up or down: throw.upBh to go, or to the ground if that is nearer. What it needs on its way is kept in the clinch's own integers: CLAIM_Q the way, PULSE what is left (sixteenths of a
++## unit), CLAIM_OFF 1 a reversal, 2 a hold-break, 4 a bury, CLAIM_K the press f made meanwhile. The blow and the cue
++## come now, as without the flight; a bury's as it strikes.
++static func _letFly(S: SimState, ex, f, o, q: int, how: String, hb: bool) -> void:
++	var way: float = float(cfg().throw.upBh) * DirInterrupt.BH
++	var bury: bool = q == 3 and o.y - WorldWater.floorAt(S, o.x, DirBrawl._gz()) <= way
++	if not bury and not _throwHit(S, ex, f, o, _worthMul(hb)):
++		return   # the throw's blow ended the exchange (a KO, a broken region's set piece)
++	DirBrawl._drop(S, ex, o)
++	_s(o, MODE, THROWN)
++	_s(o, CLAIM_K, 0)
++	_s(o, T0, S.tick)
++	_s(o, CLAIM_Q, q)
++	_s(o, PULSE, int(round(way * 16.0)))
++	_s(o, CLAIM_OFF, (1 if how == "reversal" else 0) + (2 if hb else 0) + (4 if bury else 0))
++	if not bury:
++		_flyCue(S, f, o)
++	_fly(S, ex, f, o)
++
++
++static func _worthMul(hb: bool) -> float:
++	return float(cfg().throw.get("holdBreak", {}).get("worthMul", 1.0)) if hb else 1.0
++
++
++## A press f makes while o is on the way (1 X, 2 Y, 3 B, 4 A): kept, the newest in the place of an older one, and answered on the tick o arrives (Orb, October: attacks match the button presses).
++static func _keep(S: SimState, f, o, k: int) -> void:
++	_s(o, CLAIM_K, k | (f.act.mode << 3))
++	var a = DirBrawl._ev(S, f, "press_ack", "held", ["x", "y", "b", "a"][k - 1])
++	a.n = S.tick
++
++
++## o has arrived: the kept press is made now, with the energy family held or not as it was.
++static func _answer(S: SimState, ex, f, o, kept: int) -> void:
++	if kept == 0:
++		return
++	var was: int = f.act.mode
++	f.act.mode = kept >> 3
++	if (kept & 7) != 4:
++		DirBrawl.holding = true   # (the press log has it since it was pressed)
++		DirExchange.requestAttack(S, f, DirExchange.KIND[(kept & 7) - 1])
++		DirBrawl.holding = false
++	elif _reachMisses(f, o) and S.tick >= _g(f, LOCK):
++		_pressMiss(S, f, o)
++	else:
++		_catch(S, ex, f, o)
++	f.act.mode = was
++
++
++## The exchange is over first: the kept press waits in the director's queue, as any press made then. An A has no queue, and is refused.
++static func _queue(S: SimState, f, o, kept: int) -> void:
++	if kept == 0 or S.game.ko != null:
++		return
++	if (kept & 7) == 4:
++		_refused(S, f, o, "busy", S.tick)
++		return
++	if not f.act.v2:
++		return
++	var w: int = (kept & 7) - 1
++	if (kept >> 3) != 1 and DirBrawl.isB(f, DirExchange.KIND[w]):
++		DirBrawl.noteBig(f, S.tick)
++		w = SimAct.HEAVY
++	if not SimAct.push(f, w, kept >> 3, 0, S.tick):
++		DirRefuse.burst(S, f, "queue_full")
++
++
++static func _flyCue(S: SimState, f, o) -> void:
++	_cue(S, f, o, "grapple_end", "reversal" if (_g(o, CLAIM_OFF) & 1) != 0 else ("thrown_down" if _g(o, CLAIM_Q) == 3 else "thrown_up"))
++
++
++## One tick of it: throw.fly.bhPerTick up or down. Going down, the ground, a water's floor and a roof under it end it where they are. False when the throw's blow ended the
++## exchange.
++static func _fly(S: SimState, ex, f, o) -> bool:
++	var left_: float = float(_g(o, PULSE)) / 16.0
++	var step: float = minf(flyStep(), left_)
++	var there: bool = left_ - step < 0.5
++	var struck: bool = false
++	if _g(o, CLAIM_Q) == 1:
++		o.y += step
++	else:
++		var y: float = o.y - step
++		var low: float = DirWater.held(S, o, SimFighter.floorFor(S, o, o.x, DirBrawl._gz()), DirBrawl._gz())
++		if S.wallsOn and not S.depthOn:
++			var b = DirWalls.inside(S, o.x, y, o.z)
++			var roof: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) if b != null else -INF
++			if o.y >= roof:   # (beside a wall, inside its margin: that house has no roof under it)
++				low = maxf(low, roof)
++		struck = y <= low or (there and (_g(o, CLAIM_OFF) & 4) != 0)
++		o.y = low if struck else y
++	o.stunTicks = maxi(o.stunTicks, 2)
++	_s(o, PULSE, int(round((left_ - step) * 16.0)))
++	return _flyEnd(S, ex, f, o, struck) if there or struck else true
++
++
++## It is there: the opening counted from now, a bury's blow before it, and the press f made meanwhile after it.
++static func _flyEnd(S: SimState, ex, f, o, struck: bool) -> bool:
++	var tc: Dictionary = cfg().throw
++	var bits: int = _g(o, CLAIM_OFF)
++	var down: bool = _g(o, CLAIM_Q) == 3
++	var kept: int = _g(o, CLAIM_K)
++	_end(S, f, o)
++	if struck and WorldFill.floorOn() and WorldWater.floorDepth(S, o.x) > 0.0 and o.y <= WorldWater.floorAt(S, o.x, DirBrawl._gz()) + 1.0:
++		SimFx.splash(S, o.x, o.y, 14, o.z)   # a splash, no crater (the throw digs none)
++	if (bits & 4) != 0 and not _throwHit(S, ex, f, o, _worthMul((bits & 2) != 0), true):
++		if not DirBrawl.inBrawl(S, f):
++			_queue(S, f, o, kept)
++		return false   # the throw's blow ended the exchange (a KO, a broken region's set piece)
++	if (bits & 4) != 0:
++		_flyCue(S, f, o)
++	var ticks: int = int(tc.bury) if struck else int(tc.upOpen)
++	SimEvents.feed(S, f.name + (" REVERSES AND THROWS " if (bits & 1) != 0 else " THROWS ") + o.name, ("down: buried" if struck else ("down" if down else "up")) + ", open for " + str(ticks) + " ticks")
++	DirBrawl._stagger(S, ex, f, o, ticks, "thrown_down" if down else "thrown_up", true)   # an opening: B is the launcher
++	_answer(S, ex, f, o, kept)
++	return DirBrawl.inBrawl(S, f) and ex.branch == ""
++
++
++## The exchange ends before it is there: it flies on at that speed (up, at throw.fly.cutUp at most), a sent body like any other. In a set piece, or sent by something else on this tick, it's theirs.
++static func _flyOut(S: SimState, ex, f, o) -> void:
++	var up: float = 1.0 if _g(o, CLAIM_Q) == 1 else -1.0
++	var late: bool = (_g(o, CLAIM_OFF) & 4) != 0
++	var kept: int = _g(o, CLAIM_K)
++	_s(o, MODE, 0)
++	if late:
++		_flyCue(S, f, o)
++	if DirBrawl._setPiece(ex):
++		return
++	_queue(S, f, o, kept)
++	if o.state != "locked":
++		return
++	var v: float = flyStep() / SimConst.DT
++	if up > 0.0:
++		v = minf(v, float(cfg().throw.fly.cutUp))
++	DirLaunch.doLaunch(S, f, o, {"name": "KNOCK BACK", "ux": 0.0, "uy": up, "dist": float(cfg().throw.upBh)}, v, false, (S.tick * 4 + S.fighters.find(o)) & 0x3fffffff)
++	o.vx = 0.0
++	o.vy = up * v
++
++
+ ## G2: the time with a leader: both part clinch.partBh, the leader takes the first move (clinch.timeFirstMove ticks
+ ## before the other may start an approach), and the brawl lets go. The lockout starts for both: nobody was thrown.
+ static func _timeLead(S: SimState, ex, lead, back) -> void:
+@@ -593,13 +764,15 @@ static func _aiThrowQ(S: SimState, f, o, k: int) -> int:
+ 
+ ## The throw's blow (Game Design, 2026-10-18 1c): worth throw.worth brawl lights (times mul: a hold-break's throw.holdBreak.worthMul), as a heavy, before what the throw
+ ## hands the brawl (the bury, the opening in the air, the send across with its landing). False when it ended the exchange.
+-static func _throwHit(S: SimState, ex, f, o, mul: float = 1.0) -> bool:
++static func _throwHit(S: SimState, ex, f, o, mul: float = 1.0, far: bool = false) -> bool:
+ 	var w: float = float(cfg().throw.get("worth", 0.0)) * mul
+ 	if w <= 0.0:
+ 		return true
+ 	var c: Dictionary = DirBrawl.cfg()
+ 	var o2 := {"class": "heavy", "stop": float(int(c.hitstop.heavy)) / DirData.TICKS_PER_SEC, "big": true, "kb": float(c.recoil),
+ 		"ignoreStance": true, "noParry": true, "weighed": true, "throw": true}
++	if far:
++		o2["placed"] = true   # at the end of a throw's way: the thrower stays where they are, and isn't set beside the body
+ 	DirMelee.weigh(S, o2, "heavy")   # hit-stop by weight: a throw is a heavy's
+ 	DirMelee.strike(S, ex, f, o, w * DirBrawl._unit(), o2)
+ 	if S.dirS.ex != ex or ex.cancel or ex.branch != "" or S.game.ko != null:
+diff --git a/sim/director/tools/throw_fly_check.gd b/sim/director/tools/throw_fly_check.gd
+new file mode 100644
+index 0000000..ede1c83
+--- /dev/null
++++ b/sim/director/tools/throw_fly_check.gd
+@@ -0,0 +1,291 @@
++extends SceneTree
++## A clinch's throw up or down as a flight (data/director/interrupts.json grapple.throw.fly, off; DirGrapple._letFly, _fly, _flyEnd, _flyOut, _keep). One on one, both by hand: a catch on a guard, two pummels on the
++## pulse, and the throw goes the way the stick points. Each throw is played with the switch on and, as its control, off: off, the thrown one is there in one tick.
++##   godot --headless --path . --script res://sim/director/tools/throw_fly_check.gd
++
++const BH: float = 75.0
++const MOST: float = 80.0      # units: the most a throw may move them in a tick
++const THROWS: Array = [["up", 1, 0.0], ["down onto the ground from 2.5 body heights", 3, 2.5], ["down in the air from 9 body heights", 3, 9.0], ["down from standing", 3, 0.0]]
++
++var failed: int = 0
++
++
++func _init() -> void:
++	DirInterrupt.setGrabChargeForce(1)
++	for t in THROWS:
++		_throw(t[0], t[1], t[2])
++	_cut()
++	_rolled()
++	_same()
++	_kept()
++	_dodge()   # last: it pins the hand-made arena
++	DirGrapple.flyForTests = -1
++	DirInterrupt.setGrabChargeForce(-1)
++	print("THROW FLIGHT: %d check(s) failed" % failed)
++	quit(1 if failed > 0 else 0)
++
++
++func _ok(good: bool, what: String) -> void:
++	print(("ok    " if good else "FAIL  ") + what)
++	if not good:
++		failed += 1
++
++
++func _stage(up: float) -> SimState:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"horde": false, "intro": false, "v2": [true, true]})
++	var flat: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(S, 0.0)
++	if not flat.ok:
++		print("  read  no open ground: %s; the throws are played where the match starts" % String(flat.why))
++	var P = S.fighters[0]
++	var C = S.fighters[1]
++	for f in S.fighters:
++		f.hp = 100000.0
++		f.ki = 100.0
++	P.x = float(flat.x) if flat.ok else P.x
++	C.x = SimWrap.wrap(P.x + float(DirData.contact().offset))
++	P.y = maxf(SimFighter.floorFor(S, P, P.x, P.z), SimFighter.floorFor(S, C, C.x, C.z)) + up * BH
++	C.y = P.y
++	for _t in range(5):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	S.out.fx.clear()
++	S.out.feed.clear()
++	return S
++
++
++## Plays the clinch to its throw and on until the opening's stagger, at most 160 ticks. at: called once after each step of the way, with how many it has taken
++## and the thrower's next input; false stops the run there. (The hit-stop of a blow at the release holds the first step.)
++func _play(S: SimState, q: int, on, at: Callable = Callable()) -> Dictionary:
++	DirGrapple.flyForTests = -1 if on == null else (1 if on else 0)   # null: as the data has it
++	var P = S.fighters[0]
++	var C = S.fighters[1]
++	var r: Dictionary = {"t0": -1, "end": -1, "text": "", "there": -1, "step": 0.0, "way": 0.0, "flown": 0, "free": 0, "stun": 0, "y": 0.0, "endY": 0.0, "hp": C.hp, "thrower": 0.0, "let": -1, "blow": -1, "line": 0, "kind": 0}
++	var full: float = float(DirGrapple.cfg().throw.upBh) * BH
++	for t in range(260):
++		var i := SimIntent.new()
++		if DirGrapple.flies(C):
++			var n: int = int(round((full - float(DirGrapple._g(C, DirGrapple.PULSE)) / 16.0) / DirGrapple.flyStep()))
++			var fresh: bool = n != r.flown
++			r.flown = n
++			r.free += 0 if C.state == "locked" else 1
++			if fresh and at.is_valid() and not at.call(n, i):
++				return r
++		var j := SimIntent.new()
++		j.guard = r.t0 < 0
++		var ct: int = S.tick + 1 - int(r.t0) if r.t0 >= 0 else -999
++		i.context = i.context or t == 2 or ct == 20 or ct == 40
++		if ct == 20 or ct == 40:
++			i.my = 1.0 if q == 1 else -1.0
++		var y0: float = C.y
++		var hp0: float = C.hp
++		var px: float = P.x
++		var py: float = P.y
++		SimCore.step(S, [i, j])
++		var gone: bool = false
++		for e in S.out.fx:
++			if e.type != "cue":
++				continue
++			if String(e.kind) == "grapple_clinch" and String(e.text) == "start" and r.t0 < 0:
++				r.t0 = S.tick
++			elif String(e.kind) == "grapple_end" and r.end < 0:
++				r.end = S.tick
++				r.text = String(e.text)
++				r.endY = C.y
++			elif String(e.kind) == "stagger" and String(e.text).begins_with("thrown_"):
++				gone = true
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if r.t0 >= 0 and r.let < 0 and (gone or DirGrapple.flies(C)):
++			r.let = S.tick
++		if r.let >= 0 and r.blow < 0 and C.hp < hp0:
++			r.blow = S.tick
++		if r.t0 >= 0 and (gone or DirGrapple.flies(C) or r.flown > 0):
++			r.step = maxf(r.step, absf(C.y - y0))
++			r.way += C.y - y0
++			r.thrower = maxf(r.thrower, SimDetMath.hypot(SimWrap.sdx(px, P.x), P.y - py))
++		if gone:
++			r.there = S.tick
++			r.stun = C.stunTicks
++			r.y = C.y
++			r.floor = SimFighter.floorFor(S, C, C.x, C.z)
++			r.hp -= C.hp
++			r.line = DirBrawl._g(P, DirBrawl.LINE)
++			r.kind = DirBrawl._g(P, DirBrawl.KIND)
++			return r
++	return r
++
++
++func _throw(what: String, q: int, up: float) -> void:
++	var on: Dictionary = _play(_stage(up), q, true)
++	var off: Dictionary = _play(_stage(up), q, false)
++	var full: float = float(DirGrapple.cfg().throw.upBh) * BH
++	var text: String = "thrown_up" if q == 1 else "thrown_down"
++	_ok(on.there >= 0 and off.there >= 0 and on.text == text and off.text == text, "%s: the throw and its opening came, on and off (%s, %s)" % [what, on.text, off.text])
++	if on.there < 0 or off.there < 0:
++		return
++	var ground: bool = q == 3 and up * BH < full
++	_ok(on.step <= MOST, "  its longest step %.1f units (%.0f at most), %.1f units in all" % [on.step, MOST, on.way])
++	_ok(on.thrower <= MOST, "  and the thrower isn't set anywhere: the longest step %.1f units" % on.thrower)
++	if up > 0.0 or q == 1:
++		_ok(off.step > 2.0 * MOST, "  control, the switch off: %.1f units in one tick" % off.step)
++		_ok(on.flown >= 1 and on.free == 0, "  locked on every tick of its way (%d steps before the last, %d ticks not locked)" % [on.flown, on.free])
++	_ok(absf(on.way - off.way) <= 2.0, "  it ends where it did: %.1f units on, %.1f off" % [on.way, off.way])
++	_ok(on.stun == off.stun and on.stun >= 10, "  the opening is as long, counted from there: stunned for %d ticks on, %d off" % [on.stun, off.stun])
++	_ok(absf(on.hp - off.hp) < 0.01 and on.hp > 0.0, "  the blow is worth the same, once: %.2f on, %.2f off" % [on.hp, off.hp])
++	_ok(on.blow == (on.there if ground else on.let), "  the blow comes %s (tick %d; let go on %d, there on %d)" % ["as it strikes the ground" if ground else "at the release", on.blow, on.let, on.there])
++	if ground:
++		_ok(on.end == on.there and absf(on.y - on.floor) <= 1.0 and absf(on.endY - on.floor) <= 1.0, "  the cue comes as it strikes the ground (cue on tick %d, there on %d, %.1f units over it)" % [on.end, on.there, on.y - on.floor])
++
++
++## The exchange ends while it's on its way: it flies on at that speed as a sent body, up at throw.fly.cutUp at most; and a press the thrower made meanwhile waits in the
++## director's queue, or has started. Control: with nothing ending it, it is never sent.
++func _cut() -> void:
++	for q in [1, 3]:
++		var S: SimState = _stage(9.0)
++		var C = S.fighters[1]
++		var stop: Callable = func(n: int, _i: SimIntent) -> bool: return n < 2
++		var r: Dictionary = _play(S, q, true, stop)
++		if r.flown < 2:
++			_ok(false, "the exchange ended on its way %s: the throw never flew" % ("up" if q == 1 else "down"))
++			continue
++		var y := SimIntent.new()
++		y.heavy = true
++		SimCore.step(S, [y, SimIntent.new()])
++		if not DirGrapple.flies(C):
++			_ok(false, "the exchange ended on its way: it was there already")
++			continue
++		DirBrawl.end(S, S.dirS.ex, "apart")
++		var v: float = float(DirGrapple.cfg().throw.fly.cutUp) if q == 1 else DirGrapple.flyStep() / SimConst.DT
++		var vy: float = C.vy * (1.0 if q == 1 else -1.0)
++		_ok(C.state == "launched" and vy >= 0.9 * v and vy <= 1.1 * v, "the exchange ended on its way %s: a sent body (%s), %.0f units a second (%.0f)" % ["up" if q == 1 else "down", C.state, C.vy, v])
++		var P = S.fighters[0]
++		_ok(P.act.queue.size() == 1 or (S.dirS.ex != null and S.dirS.ex.A == P), "  the press made on its way isn't lost (%d waiting, %s)" % [P.act.queue.size(), "an exchange on" if S.dirS.ex != null else "none on"])
++
++
++## Rolled back to the middle of the way and played again: the same state, 60 ticks on. The other branch, one press different, must not be the same.
++func _rolled() -> void:
++	var S: SimState = _stage(9.0)
++	var stop: Callable = func(n: int, _i: SimIntent) -> bool: return n < 2
++	var r: Dictionary = _play(S, 3, true, stop)
++	if r.flown < 2:
++		_ok(false, "a rollback on its way: the throw never flew")
++		return
++	var snap = NetSnapshot.take(S)
++	var h: Array = []
++	for k in range(3):
++		if k > 0:
++			NetSnapshot.restore(S, snap)
++			SimField.bindStep(S)
++		for t in range(60):
++			var i := SimIntent.new()
++			i.light = k == 2 and t == 6
++			SimCore.step(S, [i, SimIntent.new()])
++		h.append(SimHash.stateHash(S))
++	_ok(h[0] == h[1], "a rollback on its way ends the same, 60 ticks on")
++	_ok(h[2] != h[0], "  control: with one press more it doesn't")
++
++
++## The switch adds nothing by itself: a whole clinch with it off, against the data's own setting when that is off. On, the same clinch ends in another state.
++func _same() -> void:
++	var h: Array = []
++	for v in [0, 1]:
++		var S: SimState = _stage(0.0)
++		_play(S, 1, v == 1)
++		h.append(SimHash.stateHash(S))
++	var own: bool = bool(DirGrapple.cfg().throw.get("fly", {}).get("enabled", false))
++	var S2: SimState = _stage(0.0)
++	_play(S2, 1, null)
++	_ok(SimHash.stateHash(S2) == h[1 if own else 0], "with nothing set the throw goes by the data (%s)" % ("on" if own else "off"))
++	_ok(h[0] != h[1], "  control: on and off differ")
++
++
++## X, then Y, pressed while it's on its way: nothing before it is there, and on that tick the Y, the newer one. Control: with no press the thrower's line is empty on that tick.
++func _kept() -> void:
++	var early: Array = [0]
++	for pressed in [true, false]:
++		var S: SimState = _stage(9.0)
++		var P = S.fighters[0]
++		var press: Callable = func(n: int, i: SimIntent) -> bool:
++			i.light = pressed and n == 2
++			i.heavy = pressed and n == 3
++			early[0] += 1 if DirBrawl._g(P, DirBrawl.LINE) != 0 else 0
++			return true
++		var r: Dictionary = _play(S, 1, true, press)
++		if r.there < 0 or r.flown < 3:
++			_ok(false, "a press on its way: the throw never flew the whole way (%d steps)" % r.flown)
++			continue
++		if pressed:
++			_ok(r.line != 0 and r.kind == DirBrawl.MEDIUM and early[0] == 0, "X, then Y, pressed on its way: the Y begins on the tick it's there (line %d, blow %d; %d before)" % [r.line, r.kind, early[0]])
++		else:
++			_ok(r.line == 0, "  control: no press, no blow (line %d)" % r.line)
++
++
++## A signature beam dodged in time (beam_front_check's way there): the hop up takes a few ticks, and the dodger is free from the same tick and drifts the same.
++func _dodge() -> void:
++	DirBeamSpace.setForce(0)
++	WorldPin.arena()
++	DirBeamPlay.setFrontForce(1)
++	var on: Dictionary = _dodged(true)
++	var off: Dictionary = _dodged(false)
++	DirBeamPlay.setFrontForce(-1)
++	DirBeamSpace.setForce(-1)
++	_ok(on.at >= 0 and off.at >= 0, "a beam dodged in time, on and off (ticks %d and %d)" % [on.at, off.at])
++	if on.at < 0 or off.at < 0:
++		return
++	_ok(on.step <= MOST, "  the hop's longest step %.1f units (%.0f at most)" % [on.step, MOST])
++	_ok(off.step >= 290.0, "  control, the switch off: %.1f units in one tick" % off.step)
++	_ok(on.free == off.free and on.free >= 0, "  free to move from the same tick: %d after the dodge on, %d off" % [on.free, off.free])
++	var apart: float = 0.0
++	for k in range(mini(on.x.size(), off.x.size())):
++		apart = maxf(apart, absf(SimWrap.sdx(on.x[k], off.x[k])))
++	_ok(apart <= 0.5 and absf(on.rise - off.rise) <= 5.0, "  and in the same place 12 ticks on: %.2f units apart on the way, %.1f up on, %.1f off" % [apart, on.rise, off.rise])
++
++
++func _dodged(on: bool) -> Dictionary:
++	DirGrapple.flyForTests = 1 if on else 0
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"horde": false, "intro": false, "v2": [true, true]})
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	for f in S.fighters:
++		f.ai = null
++		f.hp = 100000.0
++		f.ki = 100.0
++	D.x = SimWrap.wrap(A.x + 9000.0)
++	D.y = A.y
++	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2
++	var due: int = -1
++	var from: float = 0.0
++	var r: Dictionary = {"at": -1, "step": 0.0, "free": -1, "x": [], "rise": 0.0}
++	for t in range(hold + 500):
++		var i := SimIntent.new()
++		if t <= hold:
++			i.rsStart = t == 0
++			i.rsHeld = t < hold
++			i.rsRelease = t == hold
++			i.rsMask = DirStick.RB
++			i.stanceMask = DirStick.RB
++			i.rsDir = SimStrikeRead.RIGHT
++			i.rsAim = DirBeamSpace.sectorTo(S, A, D)
++		var j := SimIntent.new()
++		j.dodge = due >= 0 and S.tick == due - 6
++		var y0: float = D.y
++		SimCore.step(S, [i, j])
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "beam_window" and String(e.text) == "start":
++				due = S.tick + int(e.n)
++			elif e.type == "banner" and String(e.text) == "DODGED":
++				r.at = S.tick
++				from = y0
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if r.at < 0:
++			continue
++		r.step = maxf(r.step, absf(D.y - y0))
++		r.x.append(D.x)
++		r.rise = D.y - from
++		if r.free < 0 and D.state == "free":
++			r.free = S.tick - r.at
++		if r.x.size() > 12:
++			break
++	return r
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+index 68f0b41..d5d3958 100644
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -5180,6 +5180,17 @@
+               },
+               "required": ["worthMul"],
+               "additionalProperties": false
++            },
++            "fly": {
++              "type": "object",
++              "description": "A throw up or down as a flight (Orb, December 2026: a thrown fighter is a real body with force). enabled: false, the thrown one is there in one tick. On: bhPerTick body heights a tick (1.0 is 75 units), locked on the way; the ground, a water's floor or a roof ends it, and the opening counts from there. The blow comes at the release, and into the ground as they strike. An attack pressed meanwhile is answered as they arrive. The beam dodge's way up goes at the same speed.",
++              "properties": {
++                "enabled": {"type": "boolean"},
++                "bhPerTick": {"type": "number", "exclusiveMinimum": 0, "description": "Body heights a tick."},
++                "cutUp": {"type": "number", "exclusiveMinimum": 0, "description": "Units a second, at most, for one thrown up whose exchange ends on the way (1500 is about 15 body heights)."}
++              },
++              "required": ["enabled", "bhPerTick", "cutUp"],
++              "additionalProperties": false
+             }
+           },
+           "required": [
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 7ab4348..84be12d 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1425,6 +1425,15 @@
+       "from": false,
+       "to": true,
+       "needs": ["planet_change"]
++    },
++    {
++      "id": "throw_flight",
++      "what": "A throw up or down out of a clinch takes a few moments to get there, at a throw's speed, where the thrown fighter used to be there at once. A dodged beam's hop up does the same.",
++      "owner": "Encounter (docs/director/pending/throw-flight/)",
++      "file": "data/director/interrupts.json",
++      "path": ["grapple", "throw", "fly", "enabled"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }

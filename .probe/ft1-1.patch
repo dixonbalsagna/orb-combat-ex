@@ -1,0 +1,31 @@
+diff --git a/sim/director/tools/throw_fly_check.gd b/sim/director/tools/throw_fly_check.gd
+index ede1c83..aea1be5 100644
+--- a/sim/director/tools/throw_fly_check.gd
++++ b/sim/director/tools/throw_fly_check.gd
+@@ -59,7 +59,7 @@ func _play(S: SimState, q: int, on, at: Callable = Callable()) -> Dictionary:
+ 	DirGrapple.flyForTests = -1 if on == null else (1 if on else 0)   # null: as the data has it
+ 	var P = S.fighters[0]
+ 	var C = S.fighters[1]
+-	var r: Dictionary = {"t0": -1, "end": -1, "text": "", "there": -1, "step": 0.0, "way": 0.0, "flown": 0, "free": 0, "stun": 0, "y": 0.0, "endY": 0.0, "hp": C.hp, "thrower": 0.0, "let": -1, "blow": -1, "line": 0, "kind": 0}
++	var r: Dictionary = {"t0": -1, "end": -1, "text": "", "there": -1, "step": 0.0, "way": 0.0, "flown": 0, "free": 0, "stun": 0, "y": 0.0, "endY": 0.0, "hp": C.hp, "thrower": 0.0, "let": -1, "blow": -1, "line": 0, "kind": 0, "floor": 0.0, "rest": 0.0}
+ 	var full: float = float(DirGrapple.cfg().throw.upBh) * BH
+ 	for t in range(260):
+ 		var i := SimIntent.new()
+@@ -108,6 +108,8 @@ func _play(S: SimState, q: int, on, at: Callable = Callable()) -> Dictionary:
+ 			r.stun = C.stunTicks
+ 			r.y = C.y
+ 			r.floor = SimFighter.floorFor(S, C, C.x, C.z)
++			var under: float = SimFighter.floorFor(S, P, P.x, P.z)
++			r.rest = maxf(r.floor, P.y) if P.y <= under + 0.5 else r.floor   # later in the tick a brawl on a slope lifts the lower one level with the one who stands higher (brawl.gd's tick)
+ 			r.hp -= C.hp
+ 			r.line = DirBrawl._g(P, DirBrawl.LINE)
+ 			r.kind = DirBrawl._g(P, DirBrawl.KIND)
+@@ -134,7 +136,7 @@ func _throw(what: String, q: int, up: float) -> void:
+ 	_ok(absf(on.hp - off.hp) < 0.01 and on.hp > 0.0, "  the blow is worth the same, once: %.2f on, %.2f off" % [on.hp, off.hp])
+ 	_ok(on.blow == (on.there if ground else on.let), "  the blow comes %s (tick %d; let go on %d, there on %d)" % ["as it strikes the ground" if ground else "at the release", on.blow, on.let, on.there])
+ 	if ground:
+-		_ok(on.end == on.there and absf(on.y - on.floor) <= 1.0 and absf(on.endY - on.floor) <= 1.0, "  the cue comes as it strikes the ground (cue on tick %d, there on %d, %.1f units over it)" % [on.end, on.there, on.y - on.floor])
++		_ok(on.end == on.there and on.stun == int(DirGrapple.cfg().throw.bury) and absf(on.y - on.rest) <= 1.0, "  the cue comes as it strikes the ground (cue on tick %d, there on %d, a bury's %d ticks), and it ends the tick on it, or level with a thrower who stands higher on the slope (%.1f units off; its own ground %.1f under it)" % [on.end, on.there, on.stun, on.y - on.rest, on.y - on.floor])
+ 
+ 
+ ## The exchange ends while it's on its way: it flies on at that speed as a sent body, up at throw.fly.cutUp at most; and a press the thrower made meanwhile waits in the
