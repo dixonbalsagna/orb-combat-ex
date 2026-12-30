@@ -1,0 +1,34 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index d6485e9..03ede18 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -1489,6 +1489,13 @@ func _hud_anchor(slot: int) -> Dictionary:
+ 		return {"pos": Vector2.ZERO, "h": 0.0, "visible": false}
+ 	if split_frame != null:
+ 		var a: float = host.alpha()
++		if slot >= 2:   # an enemy has no pane of its own: it is read in each half that is drawn
++			var halves: Array = []
++			for i in 2:
++				halves.append(split_frame.hud_anchor(i if split_frame.two_up() else 0, host.fighter_x(slot, a), host.fighter_pose(slot, a).y, host.fighter_z(slot, a)))
++			var first: Dictionary = (halves[0] as Dictionary).duplicate()
++			first["halves"] = halves
++			return first
+ 		var rec: Dictionary = split_frame.hud_anchor(slot, host.fighter_x(slot, a), host.fighter_pose(slot, a).y, host.fighter_z(slot, a))
+ 		# In a split each half draws the other fighter too: where they are in this one, for what must keep clear of both (UI's control list).
+ 		if slot < 2 and fighter_views.size() >= 2 and split_frame.two_up():
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index eebbaff..75c29aa 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -7356,6 +7356,11 @@ func _update_form(reduced: bool) -> void:
+ 			var bodies: Array = []
+ 			for k in range(hub.models.size()):
+ 				var an: Dictionary = anchor_fn.call(k) if anchor_fn.is_valid() else {}
++				# the body as it is drawn in THIS half: an enemy has one record a half, the other player is in my record
++				if an.has("halves"):
++					an = an["halves"][i]
++				elif k != i and k < 2 and anchor_fn.is_valid():
++					an = (anchor_fn.call(i) as Dictionary).get("other", an)
+ 				if bool(an.get("visible", false)):
+ 					bodies.append(UiHints.body_box(an, layout.vp))
+ 			at = UiFormPrompt.place([box, up_box], bodies, _form_at[i], _form_since[i], _form_pushed[i])
