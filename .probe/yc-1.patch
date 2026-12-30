@@ -1,0 +1,107 @@
+diff --git a/sim/director/tools/pile_chase_check.gd b/sim/director/tools/pile_chase_check.gd
+index aa82625..8d63bfb 100644
+--- a/sim/director/tools/pile_chase_check.gd
++++ b/sim/director/tools/pile_chase_check.gd
+@@ -568,7 +568,7 @@ func _late() -> void:
+ 				print("  read  no house to fly over on this planet, so this row says nothing here: %d standing, %d of them on the line and tall enough, %d with a clear place before it" % at)
+ 				break
+ 			var b = at[0]
+-			var h: Dictionary = {"k": 0, "x": 0.0, "y": 0.0, "up": 0.0, "far": at[1], "from": at[3], "way": "", "m": null, "foot": 0.0, "lo": 0.0, "hi": 0.0, "ax": 0.0, "ay": 0.0, "past": -INF, "over": false}
++			var h: Dictionary = {"k": 0, "x": 0.0, "y": 0.0, "up": 0.0, "far": at[1], "from": at[3], "way": "", "m": null, "foot": 0.0, "lo": 0.0, "hi": 0.0, "ax": 0.0, "ay": 0.0, "past": -INF, "over": false, "last": [], "roofs": ""}
+ 			DirPileChase.limitForTests = mend
+ 			var r: Dictionary = _run(S, "B", 0.94, 0.34, _once_at("X", 24, 0.94, 0.34), 230, func(T): _hold(T, b, h))
+ 			DirPileChase.limitForTests = true
+@@ -586,6 +586,12 @@ func _late() -> void:
+ 				_each([c[0], ["past its limit (by %.1f units)" % past, past > 1.0]], "  control, the time made up at once: " + said)
+ 			if house:
+ 				print("        where it was, every fourth tick, in body heights from the house's near face and over its foot: " + h.way)
++				print("  read  the reason it missed: %s; called off: %s; the enemy was held for %d ticks of the flight and was %s when it ended; a blow reaches %.2f body heights" % [r.why, r.off, mini(int(h.k), 60), h.get("then", "?"), float(DirData.contact().reach) / BH])
++				print("  read  the houses between where the run began and its place beside the enemy: " + h.roofs)
++				for line in h.last:
++					print("  read    " + line)
++	for up in [4.0, 8.0, 12.0]:
++		_hangs(up)
+ 
+ 
+ ## A row of several conditions: it says each of them.
+@@ -878,6 +884,10 @@ func _wall(S: SimState, A, b, h: Dictionary, on_: bool) -> void:
+ 		h.m.vy = 0.0
+ 	if h.k > 0 and not h.over:   # (the flight's own ticks and the one it ends on, not where the stick goes after it)
+ 		h.over = not on_
++		if h.has("last"):
++			h.then = h.m.state
++			if on_:
++				_tell(S, A, h)
+ 		h.up = maxf(h.up, A.y - h.foot)
+ 		h.past = maxf(h.past, SimWrap.sdx(h.hi, A.x))
+ 		if on_ and h.k % 4 == 1:
+@@ -886,6 +896,69 @@ func _wall(S: SimState, A, b, h: Dictionary, on_: bool) -> void:
+ 
+ ## The lowest standing house on the fighters' line, 1.5 body heights tall or more, with a clear place to start before it and one for the enemy behind it: [house, how far behind it, others on the
+ ## line between the two, how far before it]. Others may stand in between: the flight goes over them all. None: three counts, of those standing, on the line, and with a clear place before them.
++## Prints only: one tick of the flight before its step, the last six kept, and the houses on its way. In body heights from the house's near face and over its foot.
++func _tell(S: SimState, A, h: Dictionary) -> void:
++	var r = A.rush
++	var left_: int = A.hd.at - S.tick
++	if r == null or r.tgt == null:
++		h.last.append("%d ticks to the blow: no run any more, at (%.2f, %.2f), the enemy %s" % [left_, SimWrap.sdx(h.lo, A.x) / BH, (A.y - h.foot) / BH, h.m.state])
++	else:
++		var tx: float = SimWrap.wrap(r.tgt.x + r.off)
++		var ty: float = DirHorde._endY(S, A, r.tgt, r.off)
++		var x0: float = r.x0 if r.dur > 0.0 else A.x
++		var y0: float = r.y0 if r.dur > 0.0 else A.y
++		var far_: float = DirWalls.needFar
++		var near_: float = DirWalls.needNear
++		var n: float = DirWalls.need(S, x0, y0, tx, ty, A.x, A.z)
++		DirWalls.needFar = far_
++		DirWalls.needNear = near_
++		h.last.append("%d ticks to the blow: at (%.2f, %.2f), its place beside the enemy (%.2f, %.2f), the enemy (%.2f, %.2f) %s; the roofs hold it at %s" % [left_, SimWrap.sdx(h.lo, A.x) / BH, (A.y - h.foot) / BH, SimWrap.sdx(h.lo, tx) / BH, (ty - h.foot) / BH, SimWrap.sdx(h.lo, h.m.x) / BH, (h.m.y - h.foot) / BH, h.m.state, "none" if n == -INF else "%.2f" % ((n - h.foot) / BH)])
++		h.roofs = ""
++		for bi in WorldStructures.along(S, x0, tx, SimDepth.rx):
++			var o = S.buildings[bi]
++			if o.alive and SimBox.span(o, A.z, SimDepth.rx, SimDepth.rz):
++				h.roofs += " [%.2f to %.2f, roof %.2f%s]" % [SimWrap.sdx(h.lo, o.x + SimBox.lo) / BH, SimWrap.sdx(h.lo, o.x + SimBox.hi) / BH, (WorldStructures.baseY(S, o) + WorldStructures.curH(o) - h.foot) / BH, ", its place is inside this one" if SimWrap.sdx(o.x + SimBox.lo, tx) >= 0.0 and SimWrap.sdx(o.x + SimBox.hi, tx) <= 0.0 else ""]
++	if h.last.size() > 6:
++		h.last.pop_front()
++
++
++## Prints only: the same throw with nobody after it and nothing held, from `up` body heights: how long the enemy flies, how long of that in the air, and how long it stays in one place there.
++func _hangs(up: float) -> void:
++	var S: SimState = _scene(_soil, up)
++	var g: Dictionary = {"m": null, "fly": 0, "air": 0, "still": 0, "most": 0, "x": 0.0, "y": 0.0, "v": INF}
++	var play: Callable = func(_t: int, since: int) -> Array:
++		if since >= 0:
++			_watch(S, g)
++		return [0.94, 0.34, ""] if since < 1 else [0.0, 0.0, ""]
++	var r: Dictionary = _run(S, "B", 0.94, 0.34, play, 230)
++	print("  read  thrown from %.0f body heights up, nobody after it: %d ticks thrown, %d of them in the air; the slowest tick in the air %.1f units, the longest it stayed in one place in the air (under 7.5 units a tick) %d ticks; chases begun %d (0 wanted)" % [up, g.fly, g.air, g.v if g.air > 0 else -1.0, g.most, r.starts.size()])
++
++
++func _watch(S: SimState, g: Dictionary) -> void:
++	if g.m == null:
++		for k in range(SimHorde.seats, S.fighters.size()):
++			if S.fighters[k].state == "launched" and not S.fighters[k].out:
++				g.m = S.fighters[k]
++		if g.m == null:
++			return
++		g.x = g.m.x
++		g.y = g.m.y
++		return
++	if g.m.state != "launched" or g.m.out:
++		return
++	g.fly += 1
++	var v: float = SimDetMath.hypot(SimWrap.sdx(g.x, g.m.x), g.m.y - g.y)
++	g.x = g.m.x
++	g.y = g.m.y
++	if g.m.y - SimFighter.floorFor(S, g.m, g.m.x, g.m.z) <= 0.1 * BH:
++		g.still = 0
++		return
++	g.air += 1
++	g.v = minf(g.v, v)
++	g.still = g.still + 1 if v < 0.1 * BH else 0
++	g.most = maxi(g.most, g.still)
++
++
+ func _house(S: SimState) -> Array:
+ 	var best: Array = []
+ 	var seen: Array = [0, 0, 0]
