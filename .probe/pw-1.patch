@@ -1,0 +1,51 @@
+diff --git a/render/camera/tests/pile_wider_check.gd b/render/camera/tests/pile_wider_check.gd
+index b833541..440b7e6 100644
+--- a/render/camera/tests/pile_wider_check.gd
++++ b/render/camera/tests/pile_wider_check.gd
+@@ -286,6 +286,22 @@ func _struggle() -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## The horizon's height in the picture as pile_calm_check's _tilt_horizon reads it (the highest ground drawn along three lines away from the camera), but along the same
++## three lines of the planet for both pictures: that one takes them 0.4 of the picture's width to either side, so the wider picture was asked about other ground, and a hill there counted as its doing.
++static func _line_up(S: SimState, fr: SplitFrame, places: Array) -> float:
++	var best: float = 1.0e9
++	var zmax: float = minf(RenderLook.FOG_FAR, SimField.R * acos(0.05))
++	for xs in places:
++		var g: float = maxf(WorldTerrain.groundY(S, xs), WorldWater.SEA_LEVEL)
++		var zd: float = 0.0
++		while zd < zmax:
++			var q = PC._tilt_pt(fr, xs, g, -zd)
++			if q != null and q.x >= 0.0 and q.x <= VW and q.y < best:
++				best = q.y
++			zd += 25.0 * (1.0 + zd / 4000.0)
++	return best / VH
++
++
+ ## The horizon on the small planet with the player 8 body heights up: the height tilt holds it, with the wider picture and without. (Until 28 December this row asked the wider picture to lift
+ ## it. It can't: docs/camera/pending/pile-wider-print/README.md.)
+ func _horizon() -> void:
+@@ -302,6 +318,8 @@ func _horizon() -> void:
+ 	var g0: float = WorldTerrain.groundY(S, x0)
+ 	var at: Array = []
+ 	var tilts: Array = []
++	var own: Array = []      # (as the row read it until 29 December, each picture along its own lines)
++	var frames: Array = []
+ 	var held: float = 0.0
+ 	for w in [share, 0.0]:
+ 		A.y = g0
+@@ -318,8 +336,13 @@ func _horizon() -> void:
+ 			A.y = y
+ 			A.face = 1.0
+ 			r.step(S, VW, VH, [])
+-		at.append(PC._tilt_horizon(S, r.current()))
++		own.append(PC._tilt_horizon(S, r.current()))
++		frames.append(r.current().duplicate())
+ 		tilts.append(r.ht)
++	var places: Array = [-0.4, 0.0, 0.4].map(func(sx): return SimWrap.wrap(float(frames[1].cam_x[0]) + sx * VW / float(frames[1].cam_z[0])))   # (the picture without the share: the wider one shows them too)
++	for fr in frames:
++		at.append(_line_up(S, fr, places))
++	print("  each along its own lines: %.3f and %.3f; the ground on the shared lines %s, on the wider picture's own %s" % [own[0], own[1], str(places.map(func(x): return roundi(WorldTerrain.groundY(S, x)))), str([-0.4, 0.0, 0.4].map(func(sx): return roundi(WorldTerrain.groundY(S, SimWrap.wrap(float(frames[0].cam_x[0]) + sx * VW / float(frames[0].cam_z[0]))))))])
+ 	ok(absf(at[0] - at[1]) <= SAME and absf(at[0] - held) <= HORIZON and absf(at[1] - held) <= HORIZON, "the horizon on the small planet (%s), 8 body heights up: %.3f of the height from the top, against %.3f without the share (within %.2f of each other), held at %.2f (each within %.3f); tilted %.1f and %.1f degrees" % [str(su.get("planet", "the seed's")), at[0], at[1], SAME, held, HORIZON, tilts[0], tilts[1]])
+ 	SimCore.dispose(S)
+ 

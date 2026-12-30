@@ -1,0 +1,35 @@
+diff --git a/render/camera/tests/calm_brawl_check.gd b/render/camera/tests/calm_brawl_check.gd
+index b32b319..eb169e6 100644
+--- a/render/camera/tests/calm_brawl_check.gd
++++ b/render/camera/tests/calm_brawl_check.gd
+@@ -18,6 +18,7 @@ const SEEN_LESS := 2     # an enemy sent up is typically seen at most this many
+ const SHORT_MORE := 2.0  # ... and at most this many more in a hundred for less than half a second (12 more before the box gave way at the side)
+ const LOW_MOST := 15.0   # near the ground, the most of the time in the bottom third, of a hundred (whole_body_check's line)
+ const LOW_MORE := 1.0    # ... and at most this much more of it than without it
++var pairs := [0, 0]      # this fight's launches seen for less than HALF only with calm-brawl, and only without it
+ var failed := 0
+ var rows := 0
+ 
+@@ -49,8 +50,10 @@ func _init() -> void:
+ 	DirFinish.force = 1
+ 	var n := {"way": [[], []], "still": [0, 0], "across": [0, 0], "steps": [0, 0], "open": [0, 0, 0], "shut": [0, 0], "shut_still": [0, 0], "ticks": [0, 0], "cut": [0, 0], "near": [0, 0], "low": [0, 0], "jolt": [0.0, 0.0], "seen": [[], []]}
+ 	for sd in [1017191, 2210477, 4400003, 5550123, 6600007, 8800011]:
++		pairs = [0, 0]
+ 		var was := [n.across[0], n.across[1], n.steps[0], n.steps[1]]
+ 		_fight(sd, on, n)
++		print("FIGHT %d: launches short only with it %d, only without it %d" % [sd, pairs[0], pairs[1]])
+ 		print("FIGHT %d: still across %.1f / %.1f %% of %d ticks (with / without)" % [sd, 100.0 * (n.across[0] - was[0]) / maxf(n.steps[0] - was[2], 1.0), 100.0 * (n.across[1] - was[1]) / maxf(n.steps[1] - was[3], 1.0), n.steps[0] - was[2]])
+ 	var mean := [0.0, 0.0]
+ 	var busy := [0.0, 0.0]
+@@ -173,6 +176,11 @@ func _fight(sd: int, on: bool, n: Dictionary) -> void:
+ 				if up.has(k):
+ 					for i in range(2):
+ 						n.seen[i].append(up[k][i][0])
++					var with_: int = up[k][0][0]
++					var bare_: int = up[k][1][0]
++					if (with_ < HALF) != (bare_ < HALF):   # (the launches the short row turns on: the same body, both cameras)
++						pairs[int(bare_ < HALF)] += 1
++						print("  SHORT %d tick %d, body %d: seen %d ticks with, %d without" % [sd, t, k, with_, bare_])
+ 				up.erase(k)
+ 				continue
+ 			if not up.has(k):
