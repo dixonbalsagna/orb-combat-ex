@@ -1,0 +1,44 @@
+World, 29 December (EP): leave.crestBack lifts only at a break, not a rounded top or a bump. After 13-crest-back-2. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 44261a3..3b48d37 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -1025,6 +1025,27 @@ static func aroundY(S: SimState, x: float, z: float = 0.0) -> float:
+ 
+ 
+ static var K_CREST: bool = false   # contact.json leave.crestBack
++## leave.crestBack: the way up behind a break near x, 0 if there is none. A break keeps its change of slope looked at twice as wide;
++## a rounded top's change grows with the width. Under 0.15, single uneven columns stay noise. L: two of his steps.
++static func _breakUp(S, x: float, z: float, dir: float, L: float) -> float:
++	var best: float = 0.15
++	var at: float = 0.0
++	var up: float = 0.0
++	for k in range(-10, 13):   # every 8 units, a step behind him to a step and a half ahead
++		var c: float = x + dir * 8.0 * float(k)
++		var h: float = WorldTerrain.groundY(S, SimWrap.wrap(c), z)
++		var u: float = (h - WorldTerrain.groundY(S, SimWrap.wrap(c - dir * L), z)) / L
++		var ch: float = u - (WorldTerrain.groundY(S, SimWrap.wrap(c + dir * L), z) - h) / L
++		if ch > best:
++			best = ch
++			at = c
++			up = u
++	if up <= 0.0:
++		return 0.0
++	var wide: float = (2.0 * WorldTerrain.groundY(S, SimWrap.wrap(at), z) - WorldTerrain.groundY(S, SimWrap.wrap(at - 2.0 * L), z) - WorldTerrain.groundY(S, SimWrap.wrap(at + 2.0 * L), z)) / (2.0 * L)
++	return up if best > 0.8 * wide else 0.0
++
++
+ static func _holeAt(S: SimState, x: float) -> float:
+ 	if S.planetGen < 3 or int(S.storeN) == 0:
+ 		return 0.0
+@@ -1172,8 +1193,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
+ 	# leave.crestBack: the crest fell inside this step, so the slope ahead is already down: try the leave along the slope he came UP,
+ 	# taken over two steps (one uneven column is no ramp). Never for a hole or a ploughing body; no new cap.
+ 	if K_CREST and kind == 0 and not plowing and sl < -0.1 and absf(dx) > 1.0:
+-		var st_: float = absf(dx)
+-		var up: float = (WorldTerrain.groundY(S, SimWrap.wrap(b.x - dir * st_), b.z) - WorldTerrain.groundY(S, SimWrap.wrap(b.x - dir * 3.0 * st_), b.z)) / (2.0 * st_)
++		var up: float = _breakUp(S, b.x, b.z, dir, maxf(2.0 * absf(dx), 128.0))
+ 		if up > 0.1:
+ 			vyT = up * vN2 * K_LIFT
+ 			yb = b.y + (vyT - 1000.0 * dt) * dt
