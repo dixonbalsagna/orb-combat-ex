@@ -1,0 +1,84 @@
+World, 29 December (EP): the later entrance rows count judged throws only; a leaving throw prints its cause. After 14-entrance-stage. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index 5da68ca..8173700 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -149,6 +149,9 @@ func _entry(planet: int, intro = "skip") -> SimState:
+ 
+ ## The fighter thrown along the ground from x, the way `way`, at `tier` (the throw's own vector: DirLaunch.throwDir), followed to its stop. {up: the highest he got over the
+ ## ground after touching it, apex: the highest over where he began, len: the distance from the touch, trench: the length the slide's trench covers, how, v: the speed it ended at}.
++var _unjudged: Dictionary = {}   # entrance throws the stay-down rule lets go, by way and tier
++
++
+ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array = [], lift: float = 0.0) -> Dictionary:
+ 	var by = S.fighters[0]
+ 	var f = S.fighters[1]
+@@ -191,6 +194,7 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 			if String(e9.type) == "left_ground" and not r.has("offD"):   # the trench's depth where he first left, by the rule's own sum
+ 				r["offD"] = WorldTrench.depth(f.slideE, Vector2(f.vx, f.vy).length() / maxf(1.0, sqrt(f.slideE) * WorldTrench.SPEED_REF), WorldContact.lookAt(S, f.x)) / 75.0
+ 				r["offX"] = f.x
++				r["offC"] = String(e9.cause)   # "bounce" and "glance" never ask the stay-down rule
+ 		S.tick += 1
+ 		for e in S.out.fx:
+ 			if String(e.type) == "bounce" and String(e.get("surface")) == "water" and is_nan(touch):
+@@ -343,8 +347,10 @@ func _plow() -> void:
+ 				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
+ 				var off: bool = r.has("offD")
+ 				if off:
+-					print("  note: entrance throw way %+.0f tier %.0f leaves at x %.0f: hop %.1f bh, trench there %.1f bh: %s" % [way, t, r.offX, r.up, r.offD, "not judged" if r.up > r.offD else "UNDER the depth"])
++					print("  note: entrance throw way %+.0f tier %.0f leaves at x %.0f: hop %.1f bh, trench there %.1f bh: %s" % [way, t, r.offX, r.up, r.offD, "not judged" if r.up > r.offD else "UNDER the depth" + " (" + r.offC + ")"])
+ 				free += 1 if off and r.up > r.offD else 0
++				if on_ and off and r.up > r.offD:
++					_unjudged["%+.0f %.0f" % [way, t]] = true
+ 				low += 1 if off and r.up <= r.offD else 0
+ 				good += 1 if _good(r) and not (off and r.up > r.offD) else 0
+ 				high += 1 if r.up > 5.0 else 0
+@@ -615,6 +621,9 @@ func _allTheWay() -> void:
+ 				T["enabled"] = on_ and not control
+ 				var S := _entry(7)
+ 				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
++				if _unjudged.has("%+.0f %.0f" % [way, t]):
++					SimCore.dispose(S)
++					continue
+ 				if on_:
+ 					var x0: float = S.fighters[1].slideX0
+ 					var run: float = SimWrap.sdx(x0, r.end.x) * way
+@@ -645,6 +654,7 @@ func _allTheWay() -> void:
+ 	print("  note: 3 bh before the body (bh), by way and tier:" + rows)
+ 	ok(short_ == 0, "the real throw's trench is at least Game Design's end size 3 bh before the body, both ways, tiers 1 to 4 (%d short)" % short_)
+ 	ok(thin == 0, "and every body height back from there to the scoop (%d places under 0.9 of it)" % thin)
++	print("  note: end size and depth back are read on the %d judged throws of 8 (%d not judged)" % [8 - _unjudged.size(), _unjudged.size()])
+ 	ok(under <= 0.1, "level under the body where he stops (%.2f bh cut there at most)" % under)
+ 	ok(moved <= 0.5 and other == 0, "the throw is the same throw tick by tick with the deeper cut and without it (%.2f units apart at most, %d of 8 with another length or ending)" % [moved, other])
+ 
+@@ -661,21 +671,27 @@ func _slope() -> void:
+ 	var seen: int = 0
+ 	for way in [1.0, -1.0]:
+ 		for t in [1.0, 2.0, 3.0, 4.0]:
++			if _unjudged.has("%+.0f %.0f" % [way, t]):
++				continue
+ 			var e: Dictionary = _end(way, t)
+ 			if e.cratered:
+ 				continue
+ 			read += 1
+ 			bad += 0 if (e.pieces >= n - 2 and e.even) else 1
+ 			rows += " %+.0f t%.0f: %d pieces, %s;" % [way, t, e.pieces, e.shares]
++	var left8: int = 0
+ 	T["steps"] = 8
+ 	for t in [1.0, 2.0, 3.0, 4.0]:
++		if _unjudged.has("%+.0f %.0f" % [1.0, t]):
++			continue
++		left8 += 1
+ 		var e: Dictionary = _end(1.0, t)
+ 		seen += 1 if (e.pieces < n - 2 and not e.even) else 0
+ 	T["steps"] = n
+ 	print("  note: the last %.0f bh, depth as a share of full each half body height:%s" % [float(T.tailBH), rows])
+-	ok(read >= 6, "the slope is read on %d of 8 ends clear of craters" % read)
++	ok(read >= 6 - _unjudged.size(), "the slope is read on %d of 8 ends clear of craters" % read)
+ 	ok(bad == 0, "the trench ends in an even slope: its pieces are dug and the depth falls by steps to level under the body (%d ends that do not)" % bad)
+-	ok(seen == 4, "the row sees the fault: with 8 steps no slope piece is dug and the end is a wall (%d of 4)" % seen)
++	ok(seen == left8, "the row sees the fault: with 8 steps no slope piece is dug and the end is a wall (%d of %d judged)" % [seen, left8])
+ 
+ 
+ func _end(way: float, t: float) -> Dictionary:
