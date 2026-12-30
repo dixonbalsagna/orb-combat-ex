@@ -1,0 +1,17 @@
+World, 29 December (EP): a tumbling body is not the stay-down rule's to hold, so the entrance row does not judge it; no stale figures in its line. After planets-8n/2. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index b30d880..8e18bb7 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -196,8 +196,8 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 				r["offX"] = f.x
+ 				r["offC"] = String(e9.cause)   # "bounce" and "glance" never ask the stay-down rule
+ 				var asked: bool = r["offC"] != "bounce" and r["offC"] != "glance"
+-				r["offOver"] = asked and WorldContact.stayWhy == "over"   # the rule's own sum, as it judged this leave
+-				r["offRule"] = ("%s, hop %.2f over trench %.2f bh" % [WorldContact.stayWhy, WorldContact.stayGap / 75.0, WorldContact.stayDeep / 75.0]) if asked else "rule not asked"
++				r["offOver"] = asked and (WorldContact.stayWhy == "over" or WorldContact.stayWhy.begins_with("not held: mode %d" % WorldContact.TUMBLE))   # over by its own sum, or tumbling: the rule holds only skids
++				r["offRule"] = ("%s, hop %.2f over trench %.2f bh" % [WorldContact.stayWhy, WorldContact.stayGap / 75.0, WorldContact.stayDeep / 75.0]) if asked and WorldContact.stayWhy == "over" else (WorldContact.stayWhy if asked else "rule not asked")   # the two figures are this leave's only when it got as far as the sum
+ 		S.tick += 1
+ 		for e in S.out.fx:
+ 			if String(e.type) == "bounce" and String(e.get("surface")) == "water" and is_nan(touch):
