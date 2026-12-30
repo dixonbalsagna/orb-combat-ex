@@ -1,0 +1,89 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  dh:
+    name: "The data steps behind the split self-test"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          true
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { bad=0; ( node tools/horde-split-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/horde-split-selftest.mjs'; tail -12 o.txt; }; ( node tools/ci-local-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/ci-local-selftest.mjs'; tail -12 o.txt; }; ( node tools/first-run/friend-program-read-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/first-run/friend-program-read-selftest.mjs'; tail -12 o.txt; }; ( node tools/first-run/linux-start-check-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/first-run/linux-start-check-selftest.mjs'; tail -12 o.txt; }; ( node tools/lint-determinism-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/lint-determinism-selftest.mjs'; tail -12 o.txt; }; ( node tools/lint-determinism.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/lint-determinism.mjs'; tail -12 o.txt; }; ( node tools/ratchet-two-fighter-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/ratchet-two-fighter-selftest.mjs'; tail -12 o.txt; }; ( node tools/ratchet-two-fighter.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/ratchet-two-fighter.mjs'; tail -12 o.txt; }; ( node qa/godot/selftest.js ) > o.txt 2>&1 || { bad=1; echo 'RED node qa/godot/selftest.js'; tail -12 o.txt; }; ( node tools/check-desktop-audience-selftest.mjs && node tools/check-desktop-audience.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/check-desktop-audience-selftest.mjs && node tools/check-desktop-audience.mjs'; tail -12 o.txt; }; ( node tools/feel/gauntlet-selftest.mjs --no-e2e ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/feel/gauntlet-selftest.mjs --no-e2e'; tail -12 o.txt; }; ( node tools/desktop-local-build-selftest.mjs && node tools/build-changes-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/desktop-local-build-selftest.mjs && node tools/build-changes-selftest.mjs'; tail -12 o.txt; }; ( node tools/record-paths-selftest.mjs && node tools/desktop-run-record-selftest.mjs && node tools/record-paths.mjs check docs/tools ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/record-paths-selftest.mjs && node tools/desktop-run-record-selftest.mjs && node tools/record-paths.mjs check docs/tools'; tail -12 o.txt; }; ( node tools/smoke/mode-smoke-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/smoke/mode-smoke-selftest.mjs'; tail -12 o.txt; }; ( node tools/ratchet-fighter-specific-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/ratchet-fighter-specific-selftest.mjs'; tail -12 o.txt; }; ( node tools/ratchet-fighter-specific.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/ratchet-fighter-specific.mjs'; tail -12 o.txt; }; ( node tools/check-workflows-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/check-workflows-selftest.mjs'; tail -12 o.txt; }; ( node tools/check-workflows.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/check-workflows.mjs'; tail -12 o.txt; }; ( node tools/ci-budgets-check.mjs --self-test ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/ci-budgets-check.mjs --self-test'; tail -12 o.txt; }; ( node tools/ci-budgets-check.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/ci-budgets-check.mjs'; tail -12 o.txt; }; ( node tools/check-scripts-table-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/check-scripts-table-selftest.mjs'; tail -12 o.txt; }; ( node tools/check-scripts-table.mjs --check ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/check-scripts-table.mjs --check'; tail -12 o.txt; }; ( node tools/lint-horde-default-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/lint-horde-default-selftest.mjs'; tail -12 o.txt; }; ( node tools/lint-horde-default.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/lint-horde-default.mjs'; tail -12 o.txt; }; ( node tools/lint-city-ai-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/lint-city-ai-selftest.mjs'; tail -12 o.txt; }; ( node tools/lint-city-ai.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/lint-city-ai.mjs'; tail -12 o.txt; }; ( node tools/lint-narration-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/lint-narration-selftest.mjs'; tail -12 o.txt; }; ( node tools/lint-narration.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/lint-narration.mjs'; tail -12 o.txt; }; ( node tools/version-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/version-selftest.mjs'; tail -12 o.txt; }; ( node tools/version.mjs --check ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/version.mjs --check'; tail -12 o.txt; }; ( node tools/first-run/first-run-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/first-run/first-run-selftest.mjs'; tail -12 o.txt; }; ( node tools/crash/crash-check-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/crash/crash-check-selftest.mjs'; tail -12 o.txt; }; ( node tools/restart/restart-program-check-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/restart/restart-program-check-selftest.mjs'; tail -12 o.txt; }; ( node tools/report-scan-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/report-scan-selftest.mjs'; tail -12 o.txt; }; ( node tools/make-report-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/make-report-selftest.mjs'; tail -12 o.txt; }; ( node net/tools/lan_kit.mjs --self-test ) > o.txt 2>&1 || { bad=1; echo 'RED node net/tools/lan_kit.mjs --self-test'; tail -12 o.txt; }; ( node tools/l10n/strings.mjs --self-test && node tools/l10n/pseudo.mjs --self-test ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/l10n/strings.mjs --self-test && node tools/l10n/pseudo.mjs --self-test'; tail -12 o.txt; }; ( node tools/l10n/pseudo.mjs --check ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/l10n/pseudo.mjs --check'; tail -12 o.txt; }; ( node tools/backup-kept-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/backup-kept-selftest.mjs'; tail -12 o.txt; }; ( node tools/preview/build-check-selftest.mjs ) > o.txt 2>&1 || { bad=1; echo 'RED node tools/preview/build-check-selftest.mjs'; tail -12 o.txt; }; [ $bad = 0 ] && echo ALL GREEN
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/validate.js
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/world-statics.mjs --verify
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 4
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/trial-switches.mjs --check
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 5
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/desktop-package-selftest.mjs
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
