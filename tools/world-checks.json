@@ -227,6 +227,7 @@
   "leaveOut": {
     "ground_read_check": "Performance: reads each planet twice, a plain way and a short way, over 24 planet setups; minutes long. Run it when WorldRanges.belt changes.",
     "gen3_ground": "helper, not a check: the setup and switches of the generation 3 rows of farsites_check and planet_world_check (the planet change on, in memory, and put back)",
+    "giants_sheet": "a picture tool, no verdict: prints the giants' height grids and profiles for giants_sheet.mjs; ranges_check holds their rules",
     "make_time": "probe: times the new ground's making with a part off and on; prints, passes nothing",
     "find_ground": "helper, not a check: finds the ground a check's row needs; find_ground_check checks it",
     "new_ground": "helper, not a check: the throw, slam and house hit on the planet change's ground that anim_check and effects_check each run as one row",

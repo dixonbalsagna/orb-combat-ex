@@ -326,7 +326,12 @@
       "_asked": "data",
       "on": "data",
       "plain": "data",
-      "cut": "data"
+      "cut": "data",
+      "secondOff": "override",
+      "raiseOff": "override",
+      "strongestFirst": "override",
+      "rule": "data",
+      "_rule": "data"
     },
     "lanes": {
       "_d": "data",
