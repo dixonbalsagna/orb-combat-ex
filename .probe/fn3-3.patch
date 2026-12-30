@@ -1,0 +1,67 @@
+World, 29 December (EP): the dry row no longer asks for water; trial.gd arm for water_built_bed; dataHash folds builtBed only when on. After 1 and 2. NOT PARSED, NOT RUN.
+
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index e66b75e..121d1db 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -128,6 +128,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
+ 			"planet_change":
+ 				planetChange(_held(id, on, WorldDeep.on()))   # the changed ground (World: deep ocean, rivers, holes that fill, rounded ranges, its own first fights): every match
++			"water_built_bed":
++				builtBed(_held(id, on, WorldFill.K_BUILT_BED))
+ 			"crater_cut_only":
+ 				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
+ 			"heap_records":
+@@ -295,6 +297,14 @@ static func planetChange(on: bool) -> void:
+ ## parsed file, which WorldContact.dataHash folds in whole while the crater module is on, and WorldCraters' switch, which the store reads on every ground
+ ## read). There is no hash to make again: WorldContact.dataHash is made on every call and names the switch while it is on, so two PCs whose builds
+ ## differ in it refuse each other's hello, a one-on-one's too. A match running keeps the store it has; the switch changes how it is read.
++## World's data/biomes/water.json floor.builtBed: the flag the sim reads and the data the state's hash folds.
++static func builtBed(on: bool) -> void:
++	WorldFill.K_BUILT_BED = on
++	var f = WorldFill.data().get("floor")
++	if f is Dictionary:
++		f["builtBed"] = on
++
++
+ static func craterCutOnly(on: bool) -> void:
+ 	var g = WorldCraters.parsed().get("globe")
+ 	if g is Dictionary:
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index ba05201..93e8291 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -178,7 +178,10 @@ static func dataHash() -> String:
+ 		FighterData._canon(h, WorldFill.data().surface)   # the surfacing rule, on: a replay must know
+ 	if WorldFill.floorOn():
+ 		h.text("biomes.floor")
+-		FighterData._canon(h, WorldFill.data().floor)   # the floor of a lake or the sea, on: a replay must know (and wade.below, which it reads)
++		var fl: Dictionary = (WorldFill.data().floor as Dictionary).duplicate()
++		if not bool(fl.get("builtBed", false)):
++			fl.erase("builtBed")   # off, it changes nothing a replay could see
++		FighterData._canon(h, fl)   # the floor of a lake or the sea, on: a replay must know (and wade.below, which it reads)
+ 		FighterData._canon(h, WorldFill.data().wade)
+ 	if WorldFire.on():
+ 		h.text("biomes.fire")
+diff --git a/sim/world/tools/floor_check.gd b/sim/world/tools/floor_check.gd
+index 0050793..9f884dc 100644
+--- a/sim/world/tools/floor_check.gd
++++ b/sim/world/tools/floor_check.gd
+@@ -166,14 +166,14 @@ func _builtBed(kind: String, only: bool) -> void:
+ 				n += 1
+ 			var g: float = WorldTerrain.groundY(S, x)
+ 			var w: float = WorldWater.depthAt(S, x)
+-			if kind == "dry" and w < 100.0:
++			if kind == "dry" and g > -50.0:
+ 				continue
+ 			WorldFill.K_BUILT_BED = false
+ 			var off: float = WorldWater.floorAt(S, x)
+ 			WorldFill.K_BUILT_BED = true
+ 			var on: float = WorldWater.floorAt(S, x)
+ 			WorldFill.K_BUILT_BED = false
+-			print("      %s crater, planet %d column %d: before %.0f; ground %.0f, water %.0f, floor %.0f off and %.0f on (%d digs tried)" % [kind, planet, i, g0, g, w, off, on, tries])
++			print("      %s crater, planet %d column %d: before %.0f; ground %.0f, depthAt %.0f, floor %.0f off and %.0f on (%d digs tried)" % [kind, planet, i, g0, g, w, off, on, tries])
+ 			if not only and kind == "dry":
+ 				ok(absf(on - g) < 1.0, "a hole dug on dry ground is stood in: floor %.0f, ground %.0f" % [on, g])
+ 				ok(off > g + 50.0, "control: with the key off he stands over it (floor %.0f, ground %.0f)" % [off, g])
