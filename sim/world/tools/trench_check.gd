@@ -271,32 +271,37 @@ func _skip() -> void:
 	var skipped: int = 0
 	var marked: int = 0
 	var rows: String = ""
-	var S0: SimState = SimCore.createSim()
-	SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
-	var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
-	for i in range(int(SimConst.W / 160.0)):
-		var sx: float = float(i) * 160.0
-		for way in [1.0, -1.0]:
-			if WorldTerrain.seaAt(S0, sx) and not WorldTerrain.seaAt(S0, SimWrap.wrap(sx + way * 640.0)) and (shores.is_empty() or absf(SimWrap.sdx(shores[-1][0], sx)) > 1200.0):
-				shores.append([sx, way])
-	SimCore.dispose(S0)
-	for s in shores:
-		for t in [2.0, 3.0, 4.0]:
-			if skipped >= 12:
-				break
-			var S: SimState = SimCore.createSim()
-			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
-			var r: Dictionary = _send(S, s[0], s[1], t, not control)   # (the control: not marked as thrown, so it is as every other knockback)
-			if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
-				var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
-				for i in r.path.size():
-					if r.down[i]:
-						var full: float = float(WorldTrench.thrownFloor(t, str(WorldContact.lookAt(S, r.path[i].x)))[1])
-						share = maxf(share, WorldContact._grooveAt(S, r.path[i].x) / maxf(1.0, full))
-				skipped += 1
-				marked += 1 if share >= 0.45 else 0
-				rows += " x%.0f%+.0ft%.0f:%.0f/%.0f%%" % [s[0], s[1], t, r.len, 100.0 * share]
-			SimCore.dispose(S)
+	# the stage: today's planets in turn (planet 4's line has no sea on some builds) until enough sends have skipped off water; none leaves the row red
+	for pl in [4, 7, 5, 9, 3, 11]:
+		if skipped >= 3:
+			break
+		var S0: SimState = SimCore.createSim()
+		SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+		var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
+		for i in range(int(SimConst.W / 160.0)):
+			var sx: float = float(i) * 160.0
+			for way in [1.0, -1.0]:
+				if WorldTerrain.seaAt(S0, sx) and not WorldTerrain.seaAt(S0, SimWrap.wrap(sx + way * 640.0)) and (shores.is_empty() or absf(SimWrap.sdx(shores[-1][0], sx)) > 1200.0):
+					shores.append([sx, way])
+		SimCore.dispose(S0)
+		for s in shores:
+			for t in [2.0, 3.0, 4.0]:
+				if skipped >= 12:
+					break
+				var S: SimState = SimCore.createSim()
+				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+				var r: Dictionary = _send(S, s[0], s[1], t, not control, [], maxf(0.0, WorldWater.SEA_LEVEL - WorldContact.aroundY(S, s[0])) + 150.0)   # let go over the water: from the bed it never touched the surface   # (the control: not marked as thrown, so it is as every other knockback)
+				if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
+					var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
+					for i in r.path.size():
+						if r.down[i]:
+							var full: float = float(WorldTrench.thrownFloor(t, str(WorldContact.lookAt(S, r.path[i].x)))[1])
+							share = maxf(share, WorldContact._grooveAt(S, r.path[i].x) / maxf(1.0, full))
+					skipped += 1
+					marked += 1 if share >= 0.45 else 0
+					rows += " x%.0f%+.0ft%.0f:%.0f/%.0f%%" % [s[0], s[1], t, r.len, 100.0 * share]
+				SimCore.dispose(S)
+		print("      stage: planet %d (medium): %d shore(s), %d send(s) skipped off water so far" % [pl, shores.size(), skipped])
 	T["enabled"] = was[0]
 	P["enabled"] = was[1]
 	print("  note: skipped off water, then slid (spot, way, tier: bh slid / deepest groove under its way, of that ground's full trench):%s" % rows)
@@ -347,18 +352,47 @@ func _plow() -> void:
 
 	# a full hit's hole in soil, and one twice as deep as the throw goes through. Staged on the level stretch the check finds (_flat), not at the baked start: the planet change
 	# moved the ground there, and these rows are of the hole, not of the slope beyond it
-	var ground = load("res://sim/world/tools/find_ground.gd")
+	# (29 December, EP) level ALONG the throw: over its first 1,500 units the ground differs by at most 40. A slope here is the ground's answer, not the rule's.
 	var level: float = -1.0
 	var on: int = 7   # the planet the stretch is on: the first of these that has one
-	for planet in [7, 4, 5, 9]:
-		var Q := _entry(planet, false)
-		var at_: Dictionary = ground.level(Q, Q.fighters[0].x)
-		print("  planet %d: %s" % [planet, at_.why])
-		SimCore.dispose(Q)
-		if at_.ok:
-			level = float(at_.x)
-			on = planet
+	var tried: int = 0
+	var spread: float = 0.0
+	var height: float = 0.0
+	var used: Array = []
+	# (EP) high over the sea as well, or a full hit's hole goes under sea level and fills: the unevenness gives before the height does
+	for want in [[40.0, 600.0], [80.0, 600.0], [80.0, 300.0]]:
+		if level >= 0.0:
 			break
+		for planet in [7, 4, 5, 9]:
+			var Q := _entry(planet, false)
+			for i in range(0, SimConst.NC, 25):
+				var x: float = float(i) * SimConst.COL
+				if not WorldStructures.along(Q, SimWrap.wrap(x - 900.0), SimWrap.wrap(x + 6000.0), 10.0).is_empty():
+					continue
+				tried += 1
+				var lo: float = 1.0e12
+				var hi: float = -1.0e12
+				var wet: bool = false
+				for k in range(0, 61):
+					var xk: float = SimWrap.wrap(x + 25.0 * float(k))
+					wet = wet or WorldTerrain.seaAt(Q, xk) or WorldWater.depthAt(Q, xk) > 0.0
+					var g: float = WorldTerrain.groundY(Q, xk)
+					lo = minf(lo, g)
+					hi = maxf(hi, g)
+				if not wet and hi - lo <= float(want[0]) and lo - WorldWater.SEA_LEVEL >= float(want[1]):
+					level = x
+					on = planet
+					spread = hi - lo
+					height = lo - WorldWater.SEA_LEVEL
+					used = want
+					break
+			SimCore.dispose(Q)
+			if level >= 0.0:
+				break
+	print("  full-hit stage: planet %d x %.0f, ground differs by %.0f over 1,500 units, %d places tried" % [on, level, spread, tried])
+	print("  full-hit stage: lowest ground %.0f over the sea; asked (unevenness, height) %s" % [height, str(used)])
+	if level < 0.0:
+		print("  full-hit stage: NO place is level to 80 and 300 over the sea for 1,500 units on planets 7, 4, 5, 9")
 	ok(level >= 0.0, "the staging: a level stretch for the full-hit rows (planet %d, x %.0f)" % [on, level])
 	for t in [1.0, 2.0, 3.0, 4.0]:
 		if level < 0.0:
@@ -761,7 +795,7 @@ func _flat(S: SimState) -> float:
 		var g: float = WorldTerrain.groundY(S, x)
 		for k in range(-6, 94):
 			var xk: float = SimWrap.wrap(x + 128.0 * float(k))
-			if WorldTerrain.seaAt(S, xk):
+			if WorldTerrain.seaAt(S, xk) or WorldWater.depthAt(S, xk) > 0.0:   # water stands under the sea level beside a shore too
 				worst = 1.0e9
 				break
 			var gk: float = WorldTerrain.groundY(S, xk)
@@ -770,6 +804,10 @@ func _flat(S: SimState) -> float:
 		if worst < least:
 			least = worst
 			best = x
+	if least >= 1.0e9:
+		print("      stage: NO dry, open stretch on this planet; the rows below stand where the fighter was")
+	else:
+		print("      stage: flattest dry stretch x %.0f, ground %.0f there, uneven by %.0f before levelling" % [best, WorldTerrain.groundY(S, best), least])
 	return best
 
 

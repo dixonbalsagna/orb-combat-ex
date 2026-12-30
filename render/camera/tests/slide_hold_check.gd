@@ -92,11 +92,18 @@ var waits: Array = []         # ticks between the first asking whether it fits a
 var lets: Array = []          # each time the player goes for somebody else with the picture over: [ticks until it's on its way back, ticks until it's back; -1 never]
 
 
+var no_at := false      # --no-at: the control for slide_at: as if the frame said nothing of the move
+var at_n := [0, 0.0, 0.0, 0, 0.0]   # slide_at: pictures with the picture over, the most px it is out across and up, pictures of the other camera with any, the most px over
+var at_film := {}       # ... planet 4, seed 1440 (--planets=4 --seeds=500): tick: px over; the body the films show left at 2504?
+const AT_FILM := {2556: 336.0, 2592: 317.0}   # the films of 29 December, today against new, whole pixels
+
+
 func _init() -> void:
 	var planets := PackedStringArray(["7", "4", "5", "9"])
 	var size := "big"
 	for a in OS.get_cmdline_user_args():
 		old = old or a == "--old"
+		no_at = no_at or a == "--no-at"
 		jump = jump or a == "--jump"
 		keep = keep or a == "--keep"
 		blind = blind or a == "--blind"
@@ -110,6 +117,8 @@ func _init() -> void:
 		if a.begins_with("--count="):
 			enough = maxi(int(a.substr(8)), ENDS)
 		no_low = no_low or a == "--no-low"
+		foe_only = foe_only or a == "--foe-only"
+		no_back = no_back or a == "--no-back"
 		sag = sag or a == "--sag"
 		no_floor = no_floor or a == "--floor=off"
 		if a.begins_with("--open="):
@@ -128,6 +137,12 @@ func _init() -> void:
 		DirFinish.cfg().line.slide.set = "near"
 		WorldTrench.setOn(true)
 		WorldTrench.setSized(true)
+	if foe_only:
+		_foe(size)
+		_foe(size, true)
+		_foe_leap(size)
+		quit(1 if failed > 0 else 0)
+		return
 	for p in planets:
 		for n in range(2):
 			_fight(int(p), size, n)
@@ -186,6 +201,16 @@ func _init() -> void:
 	else:   # (the bar is the slide's that ships: the EP, 28 December)
 		print("TODAY'S SLIDE (no row, the bar is the long one's): %s" % said)
 	ok(own[0] > 5000 and own[1] == 0, "the player is whole in it on every one of %d ticks (%d not)" % [own[0], own[1]])
+	if not old:
+		ok(at_n[0] >= 1000 and at_n[1] <= 2.0 and at_n[2] <= 2.0, "slide_at is what the picture is over by against the camera without the move, also between two ticks: at most %.2f px out across and %.2f up on %d pictures (line 2, at least 1000; over by %.0f px at most)" % [at_n[1], at_n[2], at_n[0], at_n[4]])
+	ok(own[0] > 5000 and at_n[3] == 0, "... and nothing with the slide camera off (%d pictures say otherwise)" % at_n[3])
+	if at_film.has("seen"):
+		if at_film.has("left"):
+			for k in AT_FILM:
+				ok(at_film.has(k) and absf(absf(float(at_film[k])) - float(AT_FILM[k])) <= 2.0, "the filmed fight, tick %d: over by %.0f px; the film says %.0f" % [k, at_film.get(k, 0.0), AT_FILM[k]])
+			print("  the filmed fight, tick 2519 to 2521: %s px; the film says 184 at 2520, 20 a tick" % str([at_film.get(2519), at_film.get(2520), at_film.get(2521)]))
+		else:
+			print("  THE FILMED FIGHT PLAYS DIFFERENTLY HERE (no body leaves at 2504): its figures aren't asked for")
 	print("TOLD AND FOUND: in the last %d ticks before a stop the body lies at most %.2f body heights under the place the picture was told; more than %.2f on %d of %d finishes" % [EDGE, dips.max() if not dips.is_empty() else NAN, DIP, deep[0], dips.size()])
 	ok(dips.size() >= 20 and deep[1] == 0, "of the %d finishes that end more than %.2f body heights under the place told, the bottom edge cuts %d in their last %d ticks (none; %d finishes looked at, at least 20)" % [deep[0], DIP, deep[1], EDGE, dips.size()])
 	ok(dips.size() >= 20 and deep[2] <= DIP_JOLT, "... and the picture's pace up or down changes by %.4f widths a tick at most there (line %.2f)" % [deep[2], DIP_JOLT])
@@ -209,6 +234,9 @@ func _init() -> void:
 		print("FAR SIDE, %s: an enemy on the other side winds up at a player with the picture over by 2 bh or more on %d ticks of %d wind-ups (the picture without the move shows them on %d)" % ["two players" if i == 1 else "one player at the slower speed", far_side[i][0], far_side[i][2].size(), far_side[i][1]])
 	_two_told()
 	_foe(size)
+	_foe(size, true)
+	_foe_leap(size)
+	_leaps_told()
 	var late: int = lets.filter(func(q): return q[0] < 0 or q[0] > LET_TURN or q[1] < 0 or q[1] > LET_BACK).size()
 	ok(lets.size() >= LETS and late == 0, "the player goes for somebody else with the picture over: on its way back within %d ticks and back within %d, %d of %d times, at least %d (the slowest %d and %d)" % [LET_TURN, LET_BACK, lets.size() - late, lets.size(), LETS, lets.reduce(func(m, q): return maxi(m, q[0]), -1), lets.reduce(func(m, q): return maxi(m, q[1]), -1)])
 	_same()
@@ -218,6 +246,26 @@ func _init() -> void:
 
 var S_jug := false
 var _probe: SplitRig   # the last camera built, for its switches
+
+
+## The offset the frame tells Rendering, beside the one between the two cameras, on the tick and a third of the way to it.
+func _slide_at(rs: Array, S: SimState, planet: int, seed_: int) -> void:
+	for al in [0.33, 1.0]:
+		var g: SplitFrame = rs[0].frame(al)
+		var h: SplitFrame = rs[1].frame(al)
+		var says: Vector3 = Vector3.ZERO if no_at else g.slide_at(0)
+		at_n[3] += int(h.slide_at(0) != Vector3.ZERO or g.slide_at(1) != Vector3.ZERO)
+		var is_: float = SimWrap.sdx(h.cam_x[0], g.cam_x[0])
+		if absf(is_) * float(g.cam_z[0]) >= 1.0 or says != Vector3.ZERO:
+			at_n[0] += 1
+			at_n[1] = maxf(at_n[1], absf(is_ - says.x) * float(g.cam_z[0]))
+			at_n[2] = maxf(at_n[2], absf(float(g.cam_y[0]) - float(h.cam_y[0]) - g.slide.y * (0.0 if no_at else 1.0)) * float(g.cam_z[0]))
+			at_n[4] = maxf(at_n[4], absf(says.x) * float(g.cam_z[0]))
+		if al == 1.0 and planet == 4 and seed_ == 1440:
+			at_film["seen"] = true
+			if S.tick == 2510 and rs[0]._sld.any(func(e): return e.k == 6):
+				at_film["left"] = true
+			at_film[S.tick] = says.x * float(g.cam_z[0])
 
 
 func ok(c: bool, what: String) -> void:
@@ -278,6 +326,8 @@ func _rig(S: SimState, on: bool) -> SplitRig:
 	r.sld_drawn = not inner
 	r.sld_leads = not no_lead
 	r.sld_low = not no_low
+	if no_back:
+		r.set("sld_back", false)
 	if open_ >= 0.0:
 		r.sld_open = open_
 		r.sld_open_all = true
@@ -419,6 +469,7 @@ func _fight(planet: int, size: String, n: int) -> void:
 					e.to.y += 6.0 * BH
 					e["sag"] = e.to.y
 		rs[1].step(S, VW, VH, ev)
+		_leaps(S, rs, false, t, planet)
 		near_last.append(rs[0].sld_near.map(func(q): return int(q > 0)) if not rs[0]._sld.is_empty() else [0, 0, 0])
 		if near_last.size() > 75:
 			near_last.pop_front()
@@ -524,6 +575,7 @@ func _fight(planet: int, size: String, n: int) -> void:
 			by_was = rs[0]._sld_by
 			continue
 		var fr: SplitFrame = rs[0].current()
+		_slide_at(rs, S, planet, 900 + shift + planet * 10 + n)
 		var tall: Array = rs.map(func(r): return float(r.current().cam_z[0]) * BH / VH)
 		if not rs[0]._sld.is_empty():
 			for k in range(SimHorde.seats, S.fighters.size()):
@@ -654,6 +706,7 @@ func _winds(planet: int, size: String, n: int, two: bool, pace_: String) -> void
 		S.out.feed.clear()
 		for r in rs:
 			r.step(S, VW, VH, ev)
+		_leaps(S, rs, two, t, planet)
 		if two:
 			_two_stops(S, rs, fly, t, planet)
 		if rs[0]._sld.is_empty() and rs[0]._sld_by.length() > 1.0:
@@ -803,7 +856,177 @@ static func _plain(S: SimState, rs: Array) -> bool:
 ## wind up the look-ahead's ticks later, then winding up for LONGS ticks (horde.json's own at both speeds). Whole in the picture on each of the last 24 ticks before the blow, or
 ## of a shorter wind-up, wherever the picture without the move shows it. The letting go is off, so that nothing else brings the picture back.
 const LONGS: Array = [12, 12, 14, 18, 24, 26, 30, 32]
-func _foe(size: String) -> void:
+const STEP_ALL := 0.148     # Game Design, section 16: no step of the whole picture is ever over this ...
+const STEP_PER := 18000     # ... and in real fights at most one over JOLT in this many ticks for each player
+var leaps := {"ticks": 0, "n": 0, "told": 0, "out": 0, "steps": 0, "bare": 0, "most": 0.0}   # real fights: players' ticks, wind-ups with a player's leap in them, ticks from the leap on, how many of them out; steps over JOLT, how many of them without the move too, the widest
+var _lp := {}               # ... the match in hand
+
+
+## Real fights: the leaps a player makes while somebody on the far side winds up at them and the picture is over for a slide, and the steps the whole picture takes with it over (the wider of its two ways, sideways and up).
+func _leaps(S: SimState, rs: Array, two: bool, t: int, planet: int) -> void:
+	var at: Array = range(2 if two else 1).map(func(s): return S.fighters[s].x)
+	if t == 0:
+		_lp = {"at": at, "cam": [], "by": 0.0, "wind": {}}
+	leaps.ticks += at.size()
+	var plain: bool = _plain(S, rs)
+	var by: float = rs[0]._sld_by.x
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var g = S.fighters[k]
+		var m: int = int(S.horde.mark[k])
+		if g.out or g.hd == null or g.hd.phase != 3 or m < 0 or m >= at.size():
+			_lp.wind.erase(k)
+			continue
+		var bare_: bool = plain and _in(rs[1].current(), g.x, g.y, g.z, 20.0)[0]
+		if not _lp.wind.has(k):   # (one that begins outside the picture without the move is the LATE row's)
+			_lp.wind[k] = 0 if bare_ or not plain else -1
+		if _lp.wind[k] == 0 and plain and absf(SimWrap.sdx(_lp.at[m], at[m])) >= LEAP * BH and SimWrap.sdx(at[m], g.x) * by < 0.0 and absf(by) > 1.0:
+			_lp.wind[k] = 1
+			leaps.n += 1
+		if _lp.wind[k] == 1 and plain:
+			leaps.told += 1
+			if bare_ and not _in(rs[0].current(), g.x, g.y, g.z, 20.0)[0]:
+				leaps.out += 1
+				print("  LEAP planet %d, %d player(s): tick %d body %d winding up is out of the picture after a leap" % [planet, at.size(), t, k])
+	_lp.at = at
+	if not plain or rs[0].current().cut or rs[1].current().cut:
+		_lp.cam = []
+	else:
+		var now: Array = rs.map(func(r): return Vector3(r.current().cam_x[0], r.current().cam_y[0], r.current().cam_z[0]))
+		if not _lp.cam.is_empty() and (absf(by) > 1.0 or absf(_lp.by) > 1.0):
+			var w: Array = range(2).map(func(i): return maxf(absf(SimWrap.sdx(_lp.cam[i].x, now[i].x)), absf(now[i].y - _lp.cam[i].y)) * now[i].z / VW)
+			leaps.most = maxf(leaps.most, w[0])
+			if w[0] > JOLT:
+				leaps.steps += 1
+				leaps.bare += int(w[1] > JOLT)
+				print("  STEP planet %d, %d player(s): tick %d the picture went %.4f of the width, %.4f without the move" % [planet, at.size(), t, w[0], w[1]])
+		_lp.cam = now
+	_lp.by = by
+
+
+func _leaps_told() -> void:
+	if leaps.n == 0:
+		print("NO CHANCE  real fights: no player leapt while somebody on the far side was winding up at them with the picture over for a slide: whether they stay in it isn't told here")
+	else:
+		ok(leaps.out == 0, "real fights: in %d wind-ups a player leaps with the picture over for a slide: whoever winds up is out of it on %d of the %d ticks from the leap on (none)" % [leaps.n, leaps.out, leaps.told])
+	ok(leaps.ticks > 5000 and leaps.steps <= maxi(1, leaps.ticks / STEP_PER), "... and with the picture over it takes %d steps over %.3f of the width in %d players' ticks (one in %d at most; %d of them without the move too; %d wind-ups with a leap)" % [leaps.steps, JOLT, leaps.ticks, STEP_PER, leaps.bare, leaps.n])
+	ok(leaps.ticks > 5000 and leaps.most <= STEP_ALL, "... none of them over %.3f (the widest %.4f)" % [STEP_ALL, leaps.most])
+
+
+## Staged: the picture is over for a slide, and somebody on the far side whom only the picture without the move shows begins to wind up with no notice. As the picture
+## starts to come back for them the player leaps towards them (LEAPS, as a blow at somebody far off does). From that tick on they are whole in the picture.
+const LEAPS := 2.6
+const FROM_MIDDLE := 0.61   # where they stand in the picture as they begin, widths from its middle
+func _foe_leap(size: String) -> void:
+	print("STAGED LEAPS in a wind-up on the far side")
+	var tried := 0
+	var before := 0
+	var told := 0
+	var outs: Array = []
+	var most := 0.0
+	var ran_ := 1.0e9
+	for n in range(10):
+		if told >= 4 or tried >= 12:
+			break
+		var S: SimState = _setup(7 if n % 2 == 0 else 9, size, 40 + n)
+		var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
+		var rs: Array = [_rig(S, not old), _rig(S, false)]
+		rs[0].sld_lets = false
+		var at := -1
+		var leapt := -1
+		var who := -1
+		var way := 1.0
+		var put := 0.0
+		var by_was := 0.0
+		var gave := false
+		var rest := 0
+		for t in range(3600):
+			if S.horde.over != 0 or told >= 4 or tried >= 12:
+				break
+			var P = S.fighters[0]
+			P.hp = P.maxhp
+			P.ki = maxf(P.ki, 60.0)
+			var px: float = P.x
+			SimCore.step(S, [_pad(S, 0, pad, t), null, null, null, null])
+			var ev: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			rest -= 1
+			if at < 0 and rest <= 0 and _plain(S, rs) and rs[0].current() != null and rs[0]._sld.all(func(e): return e.go >= 1.0 and e.back <= 0.0):
+				var fr0: SplitFrame = rs[0].current()
+				if absf(rs[0]._sld_by.x) * float(fr0.cam_z[0]) / VW >= FROM_MIDDLE - 0.46:
+					who = -1
+					for k in range(SimHorde.seats, S.fighters.size()):
+						if not S.fighters[k].out and S.fighters[k].hd != null and S.fighters[k].state != "launched" and not rs[0]._sld.any(func(e): return e.k == k):
+							who = k
+					if who >= 0:
+						at = t
+						leapt = -1
+						gave = false
+						tried += 1
+						way = -signf(rs[0]._sld_by.x)
+						put = SimWrap.wrap(float(fr0.cam_x[0]) + way * FROM_MIDDLE * VW / float(fr0.cam_z[0]))
+			if at >= 0:
+				var g = S.fighters[who]
+				if leapt < 0 and gave:
+					P.x = SimWrap.wrap(P.x + way * LEAPS * BH)
+					leapt = t
+					ran_ = minf(ran_, SimWrap.sdx(px, P.x) * way / BH)
+				g.x = put
+				g.y = P.y
+				g.z = P.z
+				g.vx = 0.0
+				g.vy = 0.0
+				S.horde.mark[who] = 0
+				P.hd.phase = 2
+				g.hd.phase = 3
+			var drawn: float = rs[0].current().cam_x[0] if rs[0].current() != null else 0.0
+			for r in rs:
+				r.step(S, VW, VH, ev)
+			var by: float = absf(rs[0]._sld_by.x)
+			if at < 0:
+				by_was = by
+				continue
+			var g = S.fighters[who]
+			var end_: bool = leapt >= 0 and t - leapt >= 8
+			if not _plain(S, rs) or leapt < 0 and t - at > 40:
+				print("  leap %d says nothing: %s" % [tried, "a split or a shot of its own" if not _plain(S, rs) else "the picture never came back for them"])
+				end_ = true
+			else:
+				var fr: SplitFrame = rs[0].current()
+				var in_: bool = _in(fr, g.x, g.y, g.z, 20.0)[0]
+				var bare_: bool = _in(rs[1].current(), g.x, g.y, g.z, 20.0)[0]
+				gave = gave or t > at and by_was - by > 0.15 * BH
+				if leapt < 0:
+					before += int(not in_)
+				else:
+					var step_: float = absf(SimWrap.sdx(drawn, fr.cam_x[0])) * float(fr.cam_z[0]) / VW
+					most = maxf(most, step_)
+					if t == leapt:
+						told += 1
+					if bare_ and not in_:
+						outs.append([tried, t - leapt])
+					if t - leapt < 5:
+						print("  leap %d, %d ticks after it: they stand %.3f of the width from the middle (%.3f without the move), the player %.3f; the picture went %.4f, over by %.1f bh" % [tried, t - leapt, SimWrap.sdx(fr.cam_x[0], g.x) * float(fr.cam_z[0]) / VW, SimWrap.sdx(rs[1].current().cam_x[0], g.x) * float(rs[1].current().cam_z[0]) / VW, SimWrap.sdx(fr.cam_x[0], P.x) * float(fr.cam_z[0]) / VW, step_, rs[0]._sld_by.x / BH])
+			by_was = by
+			if end_:
+				g.hd.phase = 2
+				at = -1
+				rest = 60
+		SimCore.dispose(S)
+	ok(told >= 2 and before > 0 and ran_ >= LEAP and outs.is_empty(), "staged: the player leaps %.2f bh in a tick towards somebody winding up on the far side, %d times (at least 2, by at least %.1f): from that tick on they're whole in the picture (out on [leap, ticks after it] %s; before it on %d ticks)" % [0.0 if told == 0 else ran_, told, LEAP, str(outs), before])
+	ok(told >= 2 and most <= STEP_ALL, "... and the whole picture goes %.4f of the width in a tick at most for it (line %.3f)" % [most, STEP_ALL])
+
+
+var foe_only := false   # --foe-only: the staged enemies alone, the second case told tick by tick
+var no_back := false    # --no-back: the slide camera as before room-back (slide-hold 27)
+const LEAP := 1.0       # the second case has to have the player's own blow in it: this many body heights in a tick at least
+
+
+## stands: the second enemy stays where it was put, as its speed says; the others, and without it all of them, are carried along with the player. The fight is the same one up to the second case.
+func _foe(size: String, stands: bool = false) -> void:
+	print("STAGED ENEMIES, %s" % ("the second one standing where it was put" if stands else "carried along with the player"))
+	var put := 0.0
+	var leap := 0.0
 	var times := 0
 	var done := 0
 	var seen := [0, 0]
@@ -814,7 +1037,7 @@ func _foe(size: String) -> void:
 	var drawn_most := 0.0
 	var old_most := 0.0   # (the measure until the tenth cut: the move in all)
 	for n in range(10):
-		if times >= LONGS.size():
+		if times >= (2 if stands else LONGS.size()):
 			break
 		var S: SimState = _setup(7 if n % 2 == 0 else 9, size, 40 + n)
 		var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
@@ -827,7 +1050,7 @@ func _foe(size: String) -> void:
 		var far := 0.0
 		var lost := 0
 		for t in range(3600):
-			if S.horde.over != 0 or times >= LONGS.size() and at < 0:
+			if S.horde.over != 0 or times >= (2 if stands else LONGS.size()) and at < 0:
 				break
 			var P = S.fighters[0]
 			P.hp = P.maxhp
@@ -850,7 +1073,9 @@ func _foe(size: String) -> void:
 			var long_: int = LONGS[maxi(times - 1, 0)]
 			if at >= 0:
 				var g = S.fighters[who]
-				g.x = SimWrap.wrap(P.x + way * far)
+				if t == at:
+					put = SimWrap.wrap(P.x + way * far)
+				g.x = put if stands and times == 2 else SimWrap.wrap(P.x + way * far)
 				g.y = P.y
 				g.z = P.z
 				g.vx = 0.0
@@ -875,6 +1100,7 @@ func _foe(size: String) -> void:
 				S.fighters[who].hd.phase = 2
 				if times == 2:
 					second.clear()
+					leap = 0.0
 				times -= 1
 				at = -1
 				continue
@@ -885,6 +1111,12 @@ func _foe(size: String) -> void:
 			var whole_: float = absf(SimWrap.sdx(drawn0, rs[0].current().cam_x[0])) * zoom
 			if beyond > FAST or whole_ > JOLT:
 				print("  staged %d, %d ticks in: the move went %.4f of the width in a tick, %.4f of it beyond the player's own movement; the picture in all %.4f; %.1f to %.1f bh over" % [times, t - at, absf(move) * zoom, beyond, whole_, by.x / BH, rs[0]._sld_by.x / BH])
+			if times == 2:
+				if t > at:
+					leap = maxf(leap, absf(went_p))
+				if foe_only:
+					var bare: float = rs[1].current().cam_x[0]
+					print("  second, %d ticks in: blow %d, ran %.2f bh; enemy %.1f bh from them; over by %.2f bh; from the middle of the picture, widths: player %.3f, enemy %.3f; without the move: %.3f, %.3f" % [t - at, P.hd.at, went_p, SimWrap.sdx(P.x, S.fighters[who].x) / BH, rs[0]._sld_by.x / BH, SimWrap.sdx(rs[0].current().cam_x[0], P.x) * zoom, SimWrap.sdx(rs[0].current().cam_x[0], S.fighters[who].x) * zoom, SimWrap.sdx(bare, P.x) * zoom, SimWrap.sdx(bare, S.fighters[who].x) * zoom])
 			most = maxf(most, beyond)
 			drawn_most = maxf(drawn_most, whole_)
 			old_most = maxf(old_most, absf(move) * zoom)
@@ -904,10 +1136,15 @@ func _foe(size: String) -> void:
 				done += 1
 				g.hd.phase = 2
 				at = -1
+	var leapt: String = "the player goes %.2f bh in a tick in it, at least %.1f" % [leap, LEAP]
+	if stands:
+		ok(second_done and leap >= LEAP and second.size() <= SECOND_MOST and second == range(1, second.size() + 1), "allowed by Game Design, section 16: the second (7 bh off, a wind-up of 12 ticks, standing where it was put; %s) is out on the first %d of its 12 at most and whole from then to the blow (out on ticks %s)" % [leapt, SECOND_MOST, str(second)])
+		ok(second_done and leap >= LEAP and drawn_most <= JOLT, "... the whole picture by %.4f in a tick at most (line %.3f; %s)" % [drawn_most, JOLT, leapt])
+		return
 	ok(done >= 8 and seen[0] >= 80 and seen[1] == 0, "staged: an enemy winds up on the player's other side while the picture is over for a slide, %d times: whole in the picture for the last 24 ticks before the blow, or all of a shorter wind-up, in all but the second (out on %d of the %d ticks the picture without the move shows it)" % [done, seen[1], seen[0]])
-	ok(second_done and second.size() <= SECOND_MOST and second == range(1, second.size() + 1), "allowed by Game Design, section 16: the second (7 bh off, a wind-up of 12 ticks) is out on the first %d of its 12 at most and whole from then to the blow (out on ticks %s)" % [SECOND_MOST, str(second)])
+	print("  the second, carried along with the player, says nothing of an enemy when they leap (no row; the standing one is asked below): out on ticks %s" % str(second))
 	ok(done >= 8 and most <= FAST, "... and it comes back for them by %.4f of the width in a tick at most beyond the player's own movement (line %.3f; the move in all %.4f)" % [most, FAST, old_most])
-	ok(done >= 8 and drawn_most <= JOLT, "... the whole picture by %.4f in a tick at most (line %.3f)" % [drawn_most, JOLT])
+	ok(done >= 8 and leap >= LEAP and drawn_most <= JOLT, "... the whole picture by %.4f in a tick at most (line %.3f; %s)" % [drawn_most, JOLT, leapt])
 
 
 ## The camera leaves the match as it is.

@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { scanRoutes } from './site-routes.mjs';
 import { wanted } from './webrtc.mjs';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { ADDON_DLL, ADDON_DYLIB, ADDON_FRAMEWORK, ADDON_LIBS, ADDON_SO, netPackProblems, LICENCE_POINTER, WEBRTC_MARK, activeNotice, PRIVATE_LINE, readmeText, noticesText, SEIZURE_WARNING, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, renderToolProblems, RENDER_TOOLS_KEPT, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
+import { NOTE_LINE, noteSource, noteText, ADDON_DLL, ADDON_DYLIB, ADDON_FRAMEWORK, ADDON_LIBS, ADDON_SO, netPackProblems, LICENCE_POINTER, WEBRTC_MARK, activeNotice, PRIVATE_LINE, readmeText, noticesText, SEIZURE_WARNING, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, renderToolProblems, RENDER_TOOLS_KEPT, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -659,6 +659,21 @@ try {
     check("friend: the permission page is the friend's: the computer or the Mac, a link not a key, and the testers' own page is not changed", (() => { const w = permissionText(winWords), m = permissionText(macWords); return w.includes('- play the build on your own computer;') && m.includes('- play the build on your own Mac;') && [w, m].every((p) => p.includes('your download link') && p.includes('Tell Orb through your private report channel.') && !/Steam Deck|key/.test(p)) && permissionText(t).includes('Steam Deck'); })());
     check("friend: the same words in a testers' package are the testers' own (runLines without a friend is the plain steps)", runLines('windows', null).length + FRIEND_WIN_LINES.length === runLines('windows', {}).length && runLines('macos', null).length + 1 === runLines('macos', {}).length);
     check('friend: a Mac run step that has moved is refused, not half changed', (() => { try { friendNotice({ ...filled, tester: [filled.tester[0], { ...filled.tester[1], p: 'other words' }, filled.tester[2]] }, 'windows'); return false; } catch (e) { return /exactly once/.test(e.message); } })());
+    for (const [p, w] of [['windows', winWords], ['macos', macWords], ['linux', friendNotice(filled, 'linux')]]) {
+      const d = mkdtempSync(join(tmpdir(), 'note-'));
+      const says = () => verifyDir(p, d, { notice: w, friend: true }).filter((x) => x.includes('NOTE.txt'));
+      check(`${p}: a friend package without the note is found`, says().some((x) => x.includes('missing')), '');
+      const src = readFileSync(new URL(`../${noteSource(p)}`, import.meta.url), 'utf8');
+      writeFileSync(join(d, 'NOTE.txt'), noteText(src));
+      check(`${p}: the note as packed passes, with the part for Orb left out`, says().length === 0 && !noteText(src).includes('For Orb'), JSON.stringify(says()));
+      writeFileSync(join(d, 'README.txt'), 'no pointer');
+      check(`${p}: a friend README that does not point to the note is found`, says().some((x) => x.includes('does not point')), '');
+      check(`${p}: the friend README as written points to the note`, readmeText(p, w, info).includes(NOTE_LINE), '');
+      rmSync(join(d, 'README.txt'));
+      writeFileSync(join(d, 'NOTE.txt'), src);
+      check(`${p}: the whole note file, Orb's questions included, is refused`, says().some((x) => x.includes('word for word')), '');
+      rmSync(d, { recursive: true, force: true });
+    }
     // the Linux copy's words (Legal RL-453, RL-457; docs/legal/friend-readme-words-linux.md and PW-7L in docs/legal/privacy-words.md): the code holds Legal's, word for word
     {
       const lx = friendNotice(filled, 'linux'), lr = readmeText('linux', lx, info), lp = permissionText(lx);

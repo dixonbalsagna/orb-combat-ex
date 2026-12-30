@@ -38,7 +38,7 @@ func _init() -> void:
 	_ok(flat.ok, String(flat.why))
 	if flat.ok:
 		_soil = float(flat.x)
-		for r in [["stage", _stage], ["flies", _flies], ["wait", _wait], ["once", _once], ["crowd", _crowd], ["else", _elsewhere], ["slide", _slide], ["aim", _aim], ["break", _break], ["dodge", _dodge], ["owed", _owed], ["lent", _lent], ["late", _late], ["long", _long], ["fast", _fast], ["last", _last], ["off", _off]]:
+		for r in [["stage", _stage], ["flies", _flies], ["wait", _wait], ["once", _once], ["crowd", _crowd], ["else", _elsewhere], ["slide", _slide], ["aim", _aim], ["break", _break], ["dodge", _dodge], ["owed", _owed], ["lent", _lent], ["late", _late], ["long", _long], ["fast", _fast], ["own", _own], ["last", _last], ["off", _off]]:
 			if only.is_empty() or only.has(r[0]):
 				print("-- " + r[0])
 				(r[1] as Callable).call()
@@ -729,6 +729,45 @@ func _fast() -> void:
 				if String(row[3]) == "later":
 					c.append(["later than %d ticks" % plain, r.ticks > plain])
 				_each(c, said)
+
+
+## ... or the player's own flat out where that's more: at power 100 only the highest form's is (section 5). A body sent at 4,700 is met sooner there, and one at 5,600 at all; the control, flight.mostSpeed
+## alone, is held to 117 units a tick in every form. The third form flies slower than that itself, so nothing changes for it.
+func _own() -> void:
+	for row in [[4700.0, 486.0, 8, 4.0], [5600.0, 486.0, 8, 4.0], [4700.0, 486.0, 8, 3.0]]:
+		var got: Array = []
+		var tops: Array = []
+		for own in [true, false]:
+			var h: Dictionary = {"done": false, "v": 0.0}
+			DirPileChase.ownForTests = own
+			var S: SimState = _scene(_soil, 8.0)
+			var M = S.fighters[SimHorde.seats]
+			for f in S.fighters:
+				if DirHorde.broken(f):
+					M = f
+			got.append(_run(S, "B", 0.94, 0.34, _once_at("X", row[2], 0.94, 0.34), 230, func(T): _formed(T, M, row, h)))
+			S.fighters[0].tier = row[3]   # (as it stood at the press)
+			S.fighters[0].power = 100.0
+			tops.append(DirPileChase.most(S, S.fighters[0]))
+			DirPileChase.ownForTests = true
+			_ok(h.done, "it left at %.0f a second in form %d" % [row[0], int(row[3])])
+		var a: Dictionary = got[0]
+		var b: Dictionary = got[1]
+		var plain: float = DirPileChase.most()
+		var said: String = "form %d, sent at %.0f a second: %d begun, %d met, the longest step %.1f (%.1f at most), %d ticks; with 117 alone %d begun, %d met, %.1f (%.1f at most), %d ticks" % [int(row[3]), row[0], a.starts.size(), a.catches.size(), a.step, tops[0], a.ticks, b.starts.size(), b.catches.size(), b.step, tops[1], b.ticks]
+		var c: Array = [["met", a.starts.size() == 1 and a.catches.size() == 1], ["never faster than its most", a.step <= float(tops[0]) + 0.5]]
+		if float(row[3]) < 4.0:
+			c += [["117 is its most", absf(float(tops[0]) - plain) < 0.001], ["the same without", b.ticks == a.ticks and absf(b.step - a.step) < 0.001]]
+		else:
+			c += [["its own flat out is more", float(tops[0]) > plain + 1.0], ["faster than 117", a.step > plain + 0.5], ["the control never", b.step <= plain + 0.5]]
+			c.append(["the control later", b.starts.size() == 1 and b.ticks > a.ticks] if float(row[0]) < 5000.0 else ["the control begins none", b.starts.is_empty()])
+		_each(c, said)
+
+
+func _formed(S: SimState, M, row: Array, h: Dictionary) -> void:
+	S.fighters[0].tier = row[3]
+	S.fighters[0].power = 100.0
+	_speed(S, M, row, h)
 
 
 func _speed(S: SimState, M, row: Array, h: Dictionary) -> void:

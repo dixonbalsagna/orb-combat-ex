@@ -178,7 +178,10 @@ static func dataHash() -> String:
 		FighterData._canon(h, WorldFill.data().surface)   # the surfacing rule, on: a replay must know
 	if WorldFill.floorOn():
 		h.text("biomes.floor")
-		FighterData._canon(h, WorldFill.data().floor)   # the floor of a lake or the sea, on: a replay must know (and wade.below, which it reads)
+		var fl: Dictionary = (WorldFill.data().floor as Dictionary).duplicate()
+		if not bool(fl.get("builtBed", false)):
+			fl.erase("builtBed")   # off, it changes nothing a replay could see
+		FighterData._canon(h, fl)   # the floor of a lake or the sea, on: a replay must know (and wade.below, which it reads)
 		FighterData._canon(h, WorldFill.data().wade)
 	if WorldFire.on():
 		h.text("biomes.fire")
