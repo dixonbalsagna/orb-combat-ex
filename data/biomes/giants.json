@@ -1,0 +1,9 @@
+{
+  "schema": "biomes.giants/1",
+  "_about": "The giants' rule (sim/world/ranges.gd): each new planet's one giant is a mountain of its own, its summit `rise` units over the natural summit at its place (the strongest peak of the pairs of closing plates), `wide` + `per` * `rise` in radius. Read from the ground alone, for any seed. Off, nothing here is read and no planet changes. `rise` is Orb's picture read back, the EP's choice from three.",
+  "enabled": false,
+  "count": 1,
+  "rise": 4000,
+  "wide": 2000,
+  "per": 1.2
+}
