@@ -1,0 +1,168 @@
+diff --git a/data/vfx/energy.json b/data/vfx/energy.json
+index 663ad81..ee2463f 100644
+--- a/data/vfx/energy.json
++++ b/data/vfx/energy.json
+@@ -167,7 +167,7 @@
+   "calm_beam": {"lum": [0.12, 0.22, 0.3], "sat": 0.92, "streak_up": 0.05, "strength": 0.85, "up_s": 0.1, "out_s": 0.25, "thin": 0.15, "hold_s": 0.5, "mark_alpha": 0.45, "mark_rise_s": 0.1},
+   "soft_blows": {"on": false, "send_a": 0.5, "send_lum": 0.22, "dust_dim": 0.045, "spike_lum": 0.22, "puff_a": 0.65},
+   "calm_hits": {"calm": 1.0, "chip": "#6e6052", "alpha": 0.6, "keep": 0.35, "length": 0.5, "rise_s": 0.1, "share_s": 1.0, "share_u": 100.0, "puff_a": 0.3, "flame": ["#a8642a", "#ae6e2c", "#b47f38"], "flame_a": 0.45},
+-  "blow_marks": {"step": 3, "dim": 0.07, "puffs_max": 3, "puff_r": [28.0, 36.0, 56.0, 70.0], "side_u": 20.0, "mid_u": 42.0, "back_z": 45.0, "grow_s": 0.06, "hold_s": 0.33, "shrink_s": 0.14, "share_s": 0.67, "share_u": 90.0, "chips": [2, 3, 5, 7], "chip_u": [9.0, 10.0, 12.0, 13.0], "chip_s": 1.15, "near_u": 120.0, "lie_u": 110.0, "flying": [3, 4], "speed": [240.0, 320.0, 360.0, 440.0], "fan_deg": 26.0, "gravity": 900.0, "stop_k": 0.3, "jolt_k": [0.06, 0.07, 0.1], "jolt_lean": [0.07, 0.08, 0.12], "jolt_ticks": 9, "star_ticks": 9, "star_k": [0.5, 1.0, 1.0, 1.0, 1.0, 1.0, 0.75, 0.5, 0.25], "star_gap": 15, "star_max": 2, "star_px": [23.0, 24.0, 25.0], "star_u": [50.0, 56.0, 62.0], "star_lum": 0.055, "star_bright": 0.5, "star_side": 18.0, "star_mid": 52.0, "star_front": 70.0, "star_reach": 36.0, "star_edge": 10.0, "star_top": 105.0, "deep_lum": 0.07, "points": {"PROTAGONIST": 6, "RIVAL": 5, "other": 7}, "tones": {"PROTAGONIST": "#00bfff", "RIVAL": "#c9a8ff", "other": "#ffa000"}},
++  "blow_marks": {"body": {"on": false, "speed": [5.0, 12.0, 18.0], "again_ticks": 6}, "step": 3, "dim": 0.07, "puffs_max": 3, "puff_r": [28.0, 36.0, 56.0, 70.0], "side_u": 20.0, "mid_u": 42.0, "back_z": 45.0, "grow_s": 0.06, "hold_s": 0.33, "shrink_s": 0.14, "share_s": 0.67, "share_u": 90.0, "chips": [2, 3, 5, 7], "chip_u": [9.0, 10.0, 12.0, 13.0], "chip_s": 1.15, "near_u": 120.0, "lie_u": 110.0, "flying": [3, 4], "speed": [240.0, 320.0, 360.0, 440.0], "fan_deg": 26.0, "gravity": 900.0, "stop_k": 0.3, "jolt_k": [0.06, 0.07, 0.1], "jolt_lean": [0.07, 0.08, 0.12], "jolt_ticks": 9, "star_ticks": 9, "star_k": [0.5, 1.0, 1.0, 1.0, 1.0, 1.0, 0.75, 0.5, 0.25], "star_gap": 15, "star_max": 2, "star_px": [23.0, 24.0, 25.0], "star_u": [50.0, 56.0, 62.0], "star_lum": 0.055, "star_bright": 0.5, "star_side": 18.0, "star_mid": 52.0, "star_front": 70.0, "star_reach": 36.0, "star_edge": 10.0, "star_top": 105.0, "deep_lum": 0.07, "points": {"PROTAGONIST": 6, "RIVAL": 5, "other": 7}, "tones": {"PROTAGONIST": "#00bfff", "RIVAL": "#c9a8ff", "other": "#ffa000"}},
+  "cap": 40,
+  "rates": {
+   "_why": "The moving marks this file's effects draw, with their rates, for the HUD and effects rate lists (Legal fx04, k06). hz: how often the mark repeats while its state lasts (0: steady); calm_hz: the same under Reduce flashing (the shipped default) and Reduced motion, which must be 1.5 or slower; strokes_only: thin rings and lines, no fill and no brightness change.",
+diff --git a/render/vfx/blow_marks.gd b/render/vfx/blow_marks.gd
+index 3ff9d63..3dc75c0 100644
+--- a/render/vfx/blow_marks.gd
++++ b/render/vfx/blow_marks.gd
+@@ -40,6 +40,37 @@ var _ground: Callable = Callable()
+ var _k: int = 0
+ 
+ 
++static func body_on() -> bool:
++	return bool(p("body")["on"])
++
++
++## One body striking another (the sim's body_hit: the contact, and the closing speed): a blow's puff and chips centred on the
++## contact, behind both bodies. A slow brush draws nothing; a pair reporting again within again_ticks draws once.
++func _body(S: SimState, e) -> void:
++	var at: int = int(VfxHub._g(e, "actor", -1))
++	var to: int = int(VfxHub._g(e, "target", -1))
++	if at < 0 or to < 0 or at >= S.fighters.size() or to >= S.fighters.size():
++		return
++	var d: Dictionary = p("body")
++	var bh: float = float(e.amount) / VfxLook.BH
++	var speed: Array = d["speed"]
++	if bh < float(speed[0]):
++		return
++	var w: int = 2 if bh >= float(speed[2]) else (1 if bh >= float(speed[1]) else 0)
++	var pair: int = mini(at, to) * 64 + maxi(at, to)
++	if _bodies.has(pair) and S.tick - int(_bodies[pair]) < int(d["again_ticks"]):
++		return
++	_bodies[pair] = S.tick
++	var A = S.fighters[at]
++	var T = S.fighters[to]
++	var far: float = 1.0 if SimWrap.sdx(A.x, T.x) >= 0.0 else -1.0
++	var x: float = SimWrap.wrap(float(e.x) - far * (float(p("side_u")) + float(p("puff_r")[w]) * 0.8))      # _blow sets its puff that far on
++	_blow(S, x, float(e.y) - float(p("mid_u")), minf(float(e.z), minf(A.z, T.z)), Vector2(far, 0.18).normalized(), w)
++
++
++var _bodies: Dictionary = {}      # pair -> the tick it last drew
++
++
+ static func p(key: String):
+ 	return VfxBeamLook._group("blow_marks")[key]
+ 
+@@ -50,6 +81,7 @@ func reset() -> void:
+ 	jolts.clear()
+ 	bursts.clear()
+ 	made.clear()
++	_bodies.clear()
+ 	_k = 0
+ 
+ 
+@@ -62,6 +94,8 @@ func _hash() -> float:
+ func on_events(S: SimState, events: Array, ground: Callable) -> void:
+ 	_ground = ground
+ 	for e in events:
++		if e.type == "body_hit" and body_on():
++			_body(S, e)
+ 		if e.type == "damage":
+ 			_knock(S, e)
+ 		if e.type == "damage" and WEIGHTS.has(String(e.kind)) and bool(VfxHub._g(e, "number", true)) and float(VfxHub._g(e, "attacker", -1.0)) >= 0.0:      # a blow, not a landing or a wall
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index c48052a..f45b29b 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -232,6 +232,7 @@ func _run() -> void:
+ 	_calm_hit_rows()
+ 	_calm_colour_rows()
+ 	_calm_flame_rows()
++	_body_hit_rows()
+ 	_calm_jolt_rows()
+ 	_calm_star_rows()
+ 	_calm_mark_rows()
+@@ -4469,6 +4470,34 @@ func _calm_beam_rows() -> void:
+ 	view.free()
+ 
+ 
++## A body striking a body (blow_marks' body_hit), fed by the sim's own event.
++func _body_hit_rows() -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
++	var m := VfxBlowMarks.new()
++	var d: Dictionary = VfxBlowMarks.p("body")
++	var was: bool = d["on"]
++	var A = S.fighters[0]
++	var at := Vector2(A.x + 40.0, A.y + 40.0)
++	var ground := func(_x: float, _z: float) -> float: return A.y
++	S.out.fx.clear()
++	SimFx.bodyHit(S, 0, 1, at.x, at.y, A.z, 22.0 * VfxLook.BH, 0, "")
++	d["on"] = false
++	m.on_events(S, S.out.fx, ground)
++	_check(m.puffs.is_empty() and m.chips.is_empty(), "body hit, switch off: no mark (%d puffs)" % m.puffs.size())
++	d["on"] = true
++	m.on_events(S, S.out.fx, ground)
++	var far: float = INF
++	if m.puffs.size() == 1:
++		far = Vector2(SimWrap.sdx(at.x, m.puffs[0].x), m.puffs[0].y - at.y).length() / VfxLook.BH
++	_check(m.puffs.size() == 1 and far <= 0.5, "body hit: %d burst, %.2f bh from the contact" % [m.puffs.size(), far])
++	var chips: int = m.chips.size()
++	S.tick += 5
++	m.on_events(S, S.out.fx, ground)
++	_check(m.puffs.size() == 1 and m.chips.size() == chips, "body hit, the same pair 5 ticks on: still one burst")
++	d["on"] = was
++
++
+ func _calm_jolt_rows() -> void:
+ 	print("a struck body's knock under Reduce flashing")
+ 	var S := SimCore.createSim()
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index 8b39bd2..0ac811d 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -605,8 +605,8 @@ func _consume(S: SimState, events: Array) -> void:
+ 	if not is_other:
+ 		dash.step(S, events, frozen)     # on its own switches, not the press styles'
+ 		_dash_dust()
+-	if reduced_flashing:
+-		blows.on_events(S, events, debris.ground_of if debris.ground_of.is_valid() else func(x: float, z: float) -> float: return WorldTerrain.groundY(S, x, z))
++	if reduced_flashing or VfxBlowMarks.body_on():      # a body striking a body is marked with Reduce flashing off too
++		blows.on_events(S, events if reduced_flashing else events.filter(func(ev): return ev.type == "body_hit"), debris.ground_of if debris.ground_of.is_valid() else func(x: float, z: float) -> float: return WorldTerrain.groundY(S, x, z))
+ 		blows.step(S, SimConst.DT, frozen)
+ 	elif not blows.chips.is_empty() or not blows.puffs.is_empty() or not blows.jolts.is_empty() or not blows.bursts.is_empty():
+ 		blows.reset()
+diff --git a/tools/schemas/vfx-energy.schema.json b/tools/schemas/vfx-energy.schema.json
+index e7fe02c..3d354c9 100644
+--- a/tools/schemas/vfx-energy.schema.json
++++ b/tools/schemas/vfx-energy.schema.json
+@@ -250,6 +250,7 @@
+     "blow_marks": {
+       "type": "object",
+       "properties": {
++        "body": {"type": "object", "additionalProperties": false, "required": ["on", "speed", "again_ticks"], "properties": {"on": {"type": "boolean"}, "speed": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0}}, "again_ticks": {"type": "integer", "minimum": 0}}},
+         "step": {"type": "integer", "minimum": 1, "maximum": 3},
+         "dim": {"type": "number", "minimum": 0, "maximum": 0.07},
+         "puffs_max": {"type": "number", "minimum": 0},
+@@ -293,7 +294,7 @@
+         "points": {"type": "object", "required": ["other"], "additionalProperties": {"type": "integer", "minimum": 4, "maximum": 9}},
+         "tones": {"type": "object", "required": ["other"], "additionalProperties": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}}
+       },
+-      "required": ["step", "dim", "puffs_max", "puff_r", "side_u", "mid_u", "back_z", "grow_s", "hold_s", "shrink_s", "share_s", "share_u", "chips", "chip_u", "chip_s", "near_u", "lie_u", "flying", "speed", "fan_deg", "gravity", "stop_k", "jolt_k", "jolt_lean", "jolt_ticks", "star_ticks", "star_k", "star_gap", "star_max", "star_px", "star_u", "star_lum", "star_bright", "star_side", "star_mid", "star_front", "star_reach", "star_edge", "star_top", "deep_lum", "points", "tones"],
++      "required": ["body", "step", "dim", "puffs_max", "puff_r", "side_u", "mid_u", "back_z", "grow_s", "hold_s", "shrink_s", "share_s", "share_u", "chips", "chip_u", "chip_s", "near_u", "lie_u", "flying", "speed", "fan_deg", "gravity", "stop_k", "jolt_k", "jolt_lean", "jolt_ticks", "star_ticks", "star_k", "star_gap", "star_max", "star_px", "star_u", "star_lum", "star_bright", "star_side", "star_mid", "star_front", "star_reach", "star_edge", "star_top", "deep_lum", "points", "tones"],
+       "additionalProperties": false
+     },
+     "soft_blows": {
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 7ab4348..7821682 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1425,6 +1425,7 @@
+       "from": false,
+       "to": true,
+       "needs": ["planet_change"]
+-    }
++    },
++    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true}
+   ]
+ }

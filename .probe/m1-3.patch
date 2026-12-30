@@ -1,0 +1,17 @@
+diff --git a/render/camera/tests/throw_real_check.gd b/render/camera/tests/throw_real_check.gd
+index 022444b..b3537d5 100644
+--- a/render/camera/tests/throw_real_check.gd
++++ b/render/camera/tests/throw_real_check.gd
+@@ -341,6 +341,12 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 				n.excused += 1
+ 			else:
+ 				n.off.append(u)
++		if trace and focus >= 0 and u >= focus and u < focus + 40:   # what each half's focus did, and by which of the rig's ways: the counts are since the match began
++			for i in range(2):
++				var g0 = S.fighters[i]
++				print("  FOLLOW +%d p%d %s%s y %.0f, focus y %.0f (moved %+.0f), %.0f units short of them = %.3f widths, drawn y %.0f; hold %d, wait %d, pin %s, stage %s, whip %d, onset %d; whips %d, bound %d, safety %d, rush cuts %d, hold cuts %d, limited %d; door %d, stiff %.2f, sep %.2f, e %.2f, pane_k %.2f, zoom %.3f, lead %.0f" % [
++					u, i + 1, g0.state, " in a rush" if g0.rush != null else "", g0.y, r._fy[i], float(r._fy[i]) - half_f[i], g0.y + CamParams.CHEST - r._fy[i], Vector2(SimWrap.sdx(r._fx[i], g0.x), g0.y + CamParams.CHEST - r._fy[i]).length() * r._zo[i] / VW, fr.cam_y[i],
++					int(r._lh[i]), int(r._rush_wait[i]), str(r._rush_pin[i]), str(r._stg_on[i]), int(r._wp_t[i]), int(r._onset[i]), r.whips, r.lag_whips, r.lag_cuts, r.rush_cuts, r.launch_hold_cuts, r.scroll_caps, r._slam_slot, r._stiff_w, r.sep, r.e, r._pane_k(i), r._zo[i], r._vly[i]])
+ 		# how far a half's own fighter goes up or down in it in this tick
+ 		for i in range(2):
+ 			var g_ = S.fighters[i]
