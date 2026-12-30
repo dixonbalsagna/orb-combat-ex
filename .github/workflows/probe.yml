@@ -1,0 +1,445 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  y70:
+    name: "Slides counted, planet 7, ramps as today"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/y70-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/y70-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=7 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  y71:
+    name: "Slides counted, planet 7, ramps mended"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/y71-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/y71-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=7 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  y40:
+    name: "Slides counted, planet 4, ramps as today"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/y40-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/y40-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=4 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  y41:
+    name: "Slides counted, planet 4, ramps mended"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/y41-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/y41-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=4 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  y50:
+    name: "Slides counted, planet 5, ramps as today"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/y50-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/y50-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=5 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  y51:
+    name: "Slides counted, planet 5, ramps mended"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/y51-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/y51-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=5 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  y90:
+    name: "Slides counted, planet 9, ramps as today"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/y90-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/y90-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=9 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  y91:
+    name: "Slides counted, planet 9, ramps mended"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/y91-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/y91-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read(); n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=9 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
