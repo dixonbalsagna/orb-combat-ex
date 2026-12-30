@@ -17,6 +17,8 @@ static var _hash: String = ""
 static var _errors: Array = []
 static var _on: bool = false
 static var _dash: bool = false      # "dashThrough".enabled: a high form's dash goes through houses (SimFighter.dashThrough)
+static var _fall: bool = false      # "fallWhenDown".enabled: a body down or sliding falls into a new hole
+static var _fallDrop: float = 0.5   # ... when the floor goes more than this many body heights in a tick
 static var dashFromTier: float = 4.0
 static var dashMinShare: float = 0.6
 static var dashDamageShare: float = 1.0
@@ -72,6 +74,9 @@ static func _ensure() -> void:
 		_err("dashThrough: must be a block")
 		dt = {}
 	_dash = dt.get("enabled", false) == true
+	var fw: Dictionary = j.get("fallWhenDown", {})
+	_fall = fw.get("enabled", false) == true
+	_fallDrop = float(fw.get("minDrop", 0.5))
 	dashFromTier = float(dt.get("fromTier", 4))
 	dashMinShare = float(dt.get("minShare", 0.6))
 	dashDamageShare = float(dt.get("damageShare", 1.0))
@@ -134,6 +139,16 @@ static func enabled() -> bool:
 static func dashThrough() -> bool:
 	_ensure()
 	return _dash
+
+
+static func fallWhenDown() -> bool:
+	_ensure()
+	return _fall
+
+
+static func fallDrop() -> float:
+	_ensure()
+	return _fallDrop * BH
 
 
 static func walls() -> bool:

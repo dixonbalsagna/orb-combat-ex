@@ -177,7 +177,10 @@ func _plough_rows() -> void:
 	var view := VfxPloughView.new()
 	get_root().add_child(view)
 	view.ground_over = func(_x, _z): return 0.0
-	view.update(four, S, x0 + 30.0 * bh, 8000.0)
+	var pictures: int = ceili(float(four.pieces.size()) / 4.0)      # four new pieces are read a picture
+	for k in pictures:
+		view.update(four, S, x0 + 30.0 * bh, 8000.0)
+	print("  drawn after %d pictures" % pictures)
 	_check(view.drawn >= four.pieces.size() * 0.9 and view.get_child_count() == 2, "the view draws them in two instanced meshes (%d)" % view.drawn)
 	view.ground_over = func(_x, _z): return 60.0      # the ground rises under what lies there, as the end's heap does
 	for t in range(int(c["settle_ticks"][2])):

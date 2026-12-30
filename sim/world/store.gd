@@ -300,6 +300,7 @@ static func _push(S, rec: Array) -> int:
 		if full[O_WATER] > DRY * 0.5:
 			var changed: Array = []   # [record, the surface it held before] of each older hole this one's water changes
 			_spread(S, ent, n, changed)
+			SimField.waterChanged()
 			if S is SimState and WorldFill.planetWater(S):
 				_douse(S, n)
 				for c in changed:
@@ -701,6 +702,8 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 	var lift: float = 0.0
 	var cutOnly: bool = flat and WorldCraters.globeCutOnly()   # craters only ever cut (craters.json globe.cutOnly; docs/world/crater-new-base.md): records are read oldest first, so inBowl is an older crater's bowl
 	var inBowl: bool = false
+	var deepIn: float = 0.0   # how far inside the rim of an older bowl this column is
+	var midIn: float = 0.0
 	var recs: bool = WorldCraters.globeHeapRecords()   # heaps as records (craters.json globe.heapRecords): the tallest stands for those that overlap, and a later bowl removes one
 	var heaps: Array = []    # [index, height here] of each heap at this point
 	var bowlsHere: Array = []   # [index, u] of each crater whose bowl or lip is here
@@ -734,7 +737,13 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 				groove *= WorldTrench.grooveKept(u)
 			if u < 2.0:
 				var pu: float = WorldCrater.profile(u, st[o + 5], st[o + 6])
-				sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
+				if cutOnly and inBowl and WorldCraters.G_RIM_EASE:   # craters.json globe.rimEase: a rim raised inside an older bowl falls away inwards, not in a step
+					sum += minf(pu, 0.0) + maxf(0.0, minf(pu - WorldCraters.globeRepose() * deepIn, pu * (1.0 - midIn)))
+				else:
+					sum += minf(pu, 0.0) if inBowl else pu   # (cutOnly: a newer rim is not laid inside an older bowl; bowls below keeps the whole profile, so the tiles carry the difference)
+				if cutOnly and u < 1.0:
+					deepIn = maxf(deepIn, (1.0 - u) * st[o + 4])
+					midIn = maxf(midIn, minf(1.0, 2.0 * (1.0 - u)))   # 1 at half the older bowl's radius: the run-out ends there
 				inBowl = inBowl or (cutOnly and u < 1.0)
 				if kd == KIND_CRATER:
 					bowls += pu
