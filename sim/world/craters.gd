@@ -47,6 +47,7 @@ static var G_FURROW: bool = false
 static var G_FLATTEN: bool = false      # a crater's bowl is cut on a level floor: the hills under it do not stay inside it (docs/world/crater-flatten.md)
 static var G_FLATTEN_FADE: float = 1.45 # ... fully flat inside the lip, easing back to the ground by this many radii
 static var G_FLATTEN_HELD: bool = false # ... and never steepens a wall past the repose slope (flattenHeld; store.gd _floorLimit)
+static var G_RIM_EASE: bool = false   # craters.json globe.rimEase (store.gd)
 static var G_FLATTEN_SPARE: float = 0.35 # ... or by this slope more than the hill, where the hill is already steeper
 static var T_ON: bool = false           # an impact's energy takes its tier from a table (T_E) instead of 25 percent a tier, with the energy model off (A-WORLD-06; docs/world/crater-tiers.md)
 static var T_E: PackedFloat64Array = PackedFloat64Array([1.0, 1.25, 1.5, 1.75])   # ... the energy multipliers of tiers 1 to 4 (radius goes with the square root)
@@ -350,6 +351,7 @@ static func _load() -> void:
 		G_FLATTEN = bool(j.globe.get("flatten", false))
 		G_FLATTEN_FADE = float(j.globe.get("flattenFade", 1.45))
 		G_FLATTEN_HELD = bool(j.globe.get("flattenHeld", false))
+		G_RIM_EASE = bool(j.globe.get("rimEase", false))
 		G_FLATTEN_SPARE = float(j.globe.get("flattenSpare", 0.35))
 		G_SETTLE_G = bool(j.globe.get("settleGrooves", false))
 		G_DEEP = j.globe.get("deep", {})

@@ -144,24 +144,29 @@ func gen3_match(G, size: String, control: bool) -> void:
 			if pid < 0 or pid >= far.size():
 				stray += 1
 				continue
-			var v: Array = sum.get(pid, [0.0, 0.0, 0.0])
+			var v: Array = sum.get(pid, [0.0, 0.0, 0.0, 0])
 			v[0] += S.bDir[3 * i]
 			v[1] += S.bDir[3 * i + 1]
 			v[2] += S.bDir[3 * i + 2]
+			v[3] += 1
 			sum[pid] = v
 	var out: int = 0
+	var few: int = 0
 	var most: float = 0.0
 	var at: int = -1
 	for pid in sum:
 		var q: Dictionary = far[(int(pid) + 1) % far.size()] if control else far[pid]
 		var c: Array = WorldPlanet._unit(sum[pid])
 		var share: float = P.R * sqrt(pow(c[0] - q.dir[0], 2) + pow(c[1] - q.dir[1], 2) + pow(c[2] - q.dir[2], 2)) / float(q.rad)
-		if share > 1.0:
+		# fewer than 5 houses laid (the rest would stand in the sea or on a slope): a middle of so few may lie by the rim, so up to 1.5 radii (EP, 29 December)
+		var small: bool = int(sum[pid][3]) < 5
+		few += 1 if small else 0
+		if share > (1.5 if small else 1.0):
 			out += 1
 		if share > most:
 			most = share
 			at = int(pid)
-	ok(sum.size() > 0 and stray == 0 and out == 0, "%s: every town the match lays (%d places%s, %d buildings) has its middle within its own radius of where farPlaces puts it: %d do not, %d buildings name no listed place; the furthest is place %d at %.2f radii" % [tag, sum.size(), "" if sum.size() > 0 else ", none found", n, out, stray, at, most])
+	ok(sum.size() > 0 and stray == 0 and out == 0, "%s: every town the match lays (%d places%s, %d buildings) has its middle within its own radius of where farPlaces puts it: %d do not, %d buildings name no listed place; the furthest is place %d at %.2f radii; %d places of fewer than 5 houses, held to 1.5" % [tag, sum.size(), "" if sum.size() > 0 else ", none found", n, out, stray, at, most, few])
 	# the far map's field shows a settlement at each (the control empties the layer)
 	var fm := WorldFarMap.new(P, 128)
 	if control:

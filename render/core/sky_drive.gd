@@ -23,6 +23,9 @@ const BANDS: Array = ["horizon", "lower", "upper", "top"]             # Art's or
 const UNIFORMS: Array = ["sky_horizon", "sky_lower", "sky_upper", "sky_top"]   # the shader's names, in that order
 const SUNSET_STARS: float = 0.15     # the stars' level at the sunset key, where the shader's ground-level strength is 0.25 as it always was
 const STAR_LOW: float = 0.25
+static var high_on: bool = false       # stars high up (data/render/sight-line.json stars; --starshigh): where the sky has turned to space they come out at any hour
+static var high_share: float = 0.5     # ... to this share of the night's
+const HIGH_PX := Vector2(0.7, 1.5)     # ... and a star is whole to the first and gone at the second (pixels from its middle, a picture 1200 high): 2.2 across at half its strength
 
 static var _ready: bool = false
 static var ok: bool = false          # the data file was read (without it the sky is the sunset, still)
@@ -522,6 +525,11 @@ func _light(S: SimState, t: float) -> void:
 	win = lerpf(RenderLook.WINDOW_LIT_SHARE, win_at(wl_p), RenderLook.WORLD_LIGHT)
 
 
+## The stars' strength where `space` of the sky has turned to space: the hour's own (low), and up to high_share of the night's however light the hour. By height alone, never by time, and never under the hour's. thin: what ruin leaves of them.
+static func stars_up(low: float, thin: float, space: float) -> float:
+	return lerpf(low, maxf(low, high_share * thin), space) if high_on and space > 0.0 else low
+
+
 ## The place of the lap a camera at world x wants: the start's at the spawn, a lap round the planet a day on, plus
 ## the drift.
 func target(cam_x: float) -> float:
@@ -567,5 +575,6 @@ func pane(st: Dictionary, cam_x: float, t: float) -> Dictionary:
 	st.k = k
 	st.lin = lin
 	st.cols = cols
+	st.star_thin = 1.0 - RenderLook.SKY_RUIN_STARS * ruin
 	st.star_low = minf(1.0, STAR_LOW * stars_at(p) * (1.0 - RenderLook.SKY_RUIN_STARS * ruin) / SUNSET_STARS)
 	return {"changed": true, "cols": cols, "star_low": st.star_low}

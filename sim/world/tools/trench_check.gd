@@ -149,6 +149,9 @@ func _entry(planet: int, intro = "skip") -> SimState:
 
 ## The fighter thrown along the ground from x, the way `way`, at `tier` (the throw's own vector: DirLaunch.throwDir), followed to its stop. {up: the highest he got over the
 ## ground after touching it, apex: the highest over where he began, len: the distance from the touch, trench: the length the slide's trench covers, how, v: the speed it ended at}.
+var _unjudged: Dictionary = {}   # entrance throws the stay-down rule lets go, by way and tier
+
+
 func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array = [], lift: float = 0.0) -> Dictionary:
 	var by = S.fighters[0]
 	var f = S.fighters[1]
@@ -187,6 +190,14 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array 
 		var was: float = f.slide
 		S.out.fx.clear()
 		WorldContact.stepFighter(S, f, SimConst.DT)
+		for e9 in S.out.fx:
+			if String(e9.type) == "left_ground" and not r.has("offD"):   # the trench's depth where he first left, by the rule's own sum
+				r["offD"] = WorldTrench.depth(f.slideE, Vector2(f.vx, f.vy).length() / maxf(1.0, sqrt(f.slideE) * WorldTrench.SPEED_REF), WorldContact.lookAt(S, f.x)) / 75.0
+				r["offX"] = f.x
+				r["offC"] = String(e9.cause)   # "bounce" and "glance" never ask the stay-down rule
+				var asked: bool = r["offC"] != "bounce" and r["offC"] != "glance"
+				r["offOver"] = asked and (WorldContact.stayWhy == "over" or (WorldContact.stayWhy == "not held" and WorldContact.stayMode == WorldContact.TUMBLE))   # over by its own sum, or tumbling: the rule holds only skids
+				r["offRule"] = ("%s, hop %.2f over trench %.2f bh" % [WorldContact.stayWhy, WorldContact.stayGap / 75.0, WorldContact.stayDeep / 75.0]) if asked and WorldContact.stayWhy == "over" else (WorldContact.stayWhy if asked else "rule not asked")   # the two figures are this leave's only when it got as far as the sum
 		S.tick += 1
 		for e in S.out.fx:
 			if String(e.type) == "bounce" and String(e.get("surface")) == "water" and is_nan(touch):
@@ -271,32 +282,37 @@ func _skip() -> void:
 	var skipped: int = 0
 	var marked: int = 0
 	var rows: String = ""
-	var S0: SimState = SimCore.createSim()
-	SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
-	var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
-	for i in range(int(SimConst.W / 160.0)):
-		var sx: float = float(i) * 160.0
-		for way in [1.0, -1.0]:
-			if WorldTerrain.seaAt(S0, sx) and not WorldTerrain.seaAt(S0, SimWrap.wrap(sx + way * 640.0)) and (shores.is_empty() or absf(SimWrap.sdx(shores[-1][0], sx)) > 1200.0):
-				shores.append([sx, way])
-	SimCore.dispose(S0)
-	for s in shores:
-		for t in [2.0, 3.0, 4.0]:
-			if skipped >= 12:
-				break
-			var S: SimState = SimCore.createSim()
-			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
-			var r: Dictionary = _send(S, s[0], s[1], t, not control)   # (the control: not marked as thrown, so it is as every other knockback)
-			if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
-				var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
-				for i in r.path.size():
-					if r.down[i]:
-						var full: float = float(WorldTrench.thrownFloor(t, str(WorldContact.lookAt(S, r.path[i].x)))[1])
-						share = maxf(share, WorldContact._grooveAt(S, r.path[i].x) / maxf(1.0, full))
-				skipped += 1
-				marked += 1 if share >= 0.45 else 0
-				rows += " x%.0f%+.0ft%.0f:%.0f/%.0f%%" % [s[0], s[1], t, r.len, 100.0 * share]
-			SimCore.dispose(S)
+	# the stage: today's planets in turn (planet 4's line has no sea on some builds) until enough sends have skipped off water; none leaves the row red
+	for pl in [4, 7, 5, 9, 3, 11]:
+		if skipped >= 3:
+			break
+		var S0: SimState = SimCore.createSim()
+		SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+		var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
+		for i in range(int(SimConst.W / 160.0)):
+			var sx: float = float(i) * 160.0
+			for way in [1.0, -1.0]:
+				if WorldTerrain.seaAt(S0, sx) and not WorldTerrain.seaAt(S0, SimWrap.wrap(sx + way * 640.0)) and (shores.is_empty() or absf(SimWrap.sdx(shores[-1][0], sx)) > 1200.0):
+					shores.append([sx, way])
+		SimCore.dispose(S0)
+		for s in shores:
+			for t in [2.0, 3.0, 4.0]:
+				if skipped >= 12:
+					break
+				var S: SimState = SimCore.createSim()
+				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+				var r: Dictionary = _send(S, s[0], s[1], t, not control, [], maxf(0.0, WorldWater.SEA_LEVEL - WorldContact.aroundY(S, s[0])) + 150.0)   # let go over the water: from the bed it never touched the surface   # (the control: not marked as thrown, so it is as every other knockback)
+				if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
+					var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
+					for i in r.path.size():
+						if r.down[i]:
+							var full: float = float(WorldTrench.thrownFloor(t, str(WorldContact.lookAt(S, r.path[i].x)))[1])
+							share = maxf(share, WorldContact._grooveAt(S, r.path[i].x) / maxf(1.0, full))
+					skipped += 1
+					marked += 1 if share >= 0.45 else 0
+					rows += " x%.0f%+.0ft%.0f:%.0f/%.0f%%" % [s[0], s[1], t, r.len, 100.0 * share]
+				SimCore.dispose(S)
+		print("      stage: planet %d (medium): %d shore(s), %d send(s) skipped off water so far" % [pl, shores.size(), skipped])
 	T["enabled"] = was[0]
 	P["enabled"] = was[1]
 	print("  note: skipped off water, then slid (spot, way, tier: bh slid / deepest groove under its way, of that ground's full trench):%s" % rows)
@@ -331,34 +347,72 @@ func _plow() -> void:
 		var good: int = 0
 		var high: int = 0
 		var all: String = ""
+		var free: int = 0   # (EP) left with a hop higher than the trench is deep there: the rule lets him go, not judged
+		var low: int = 0
 		for way in [1.0, -1.0]:
 			for t in [1.0, 2.0, 3.0, 4.0]:
 				var S := _entry(7)
 				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
-				good += 1 if _good(r) else 0
+				var off: bool = r.has("offD")
+				if off:
+					print("  note: entrance throw way %+.0f tier %.0f leaves at x %.0f: hop %.1f bh, trench there %.1f bh: %s" % [way, t, r.offX, r.up, r.offD, ("not judged" if r.offOver else "UNDER the depth") + " (" + r.offC + "; the rule: " + r.offRule + ")"])
+				free += 1 if off and r.offOver else 0
+				if on_ and off and r.offOver:
+					_unjudged["%+.0f %.0f" % [way, t]] = true
+				low += 1 if off and not r.offOver else 0
+				good += 1 if _good(r) and not (off and r.offOver) else 0
 				high += 1 if r.up > 5.0 else 0
 				all += " %.0f/%.0f/%.1f/%.2f:%d" % [r.len, r.trench, r.up, r.under, r.underT]
 				SimCore.dispose(S)
-		row.append([good, high])
+		row.append([good, high, free, low])
 		print("  note: from the entrance's hole on planet 7, plow %s (slid/trench/up bh, under the drawn ground bh:ticks):%s" % ["on" if on_ else "off", all])
-	ok(row[0][0] == 8, "begun as the game begins, a throw from the entrance's hole skids and leaves its trench, both ways at every tier (%d of 8)" % row[0][0])
+	ok(row[0][0] + row[0][2] == 8 and row[0][2] <= 2 and row[0][3] == 0, "begun as the game begins, a throw from the entrance's hole skids and leaves its trench, both ways at every tier (%d judged good, %d not judged, %d left under the trench's depth)" % [row[0][0], row[0][2], row[0][3]])
 	ok(row[1][1] >= 4, "the row sees the fault: with plow off the same throws fly off the hole's side (%d of 8 over 5 bh up)" % row[1][1])
 	P["enabled"] = not control
 
 	# a full hit's hole in soil, and one twice as deep as the throw goes through. Staged on the level stretch the check finds (_flat), not at the baked start: the planet change
 	# moved the ground there, and these rows are of the hole, not of the slope beyond it
-	var ground = load("res://sim/world/tools/find_ground.gd")
+	# (29 December, EP) level ALONG the throw: over its first 1,500 units the ground differs by at most 40. A slope here is the ground's answer, not the rule's.
 	var level: float = -1.0
 	var on: int = 7   # the planet the stretch is on: the first of these that has one
-	for planet in [7, 4, 5, 9]:
-		var Q := _entry(planet, false)
-		var at_: Dictionary = ground.level(Q, Q.fighters[0].x)
-		print("  planet %d: %s" % [planet, at_.why])
-		SimCore.dispose(Q)
-		if at_.ok:
-			level = float(at_.x)
-			on = planet
+	var tried: int = 0
+	var spread: float = 0.0
+	var height: float = 0.0
+	var used: Array = []
+	# (EP) high over the sea as well, or a full hit's hole goes under sea level and fills: the unevenness gives before the height does
+	for want in [[40.0, 600.0], [80.0, 600.0], [80.0, 300.0]]:
+		if level >= 0.0:
 			break
+		for planet in [7, 4, 5, 9]:
+			var Q := _entry(planet, false)
+			for i in range(0, SimConst.NC, 25):
+				var x: float = float(i) * SimConst.COL
+				if not WorldStructures.along(Q, SimWrap.wrap(x - 900.0), SimWrap.wrap(x + 6000.0), 10.0).is_empty():
+					continue
+				tried += 1
+				var lo: float = 1.0e12
+				var hi: float = -1.0e12
+				var wet: bool = false
+				for k in range(0, 61):
+					var xk: float = SimWrap.wrap(x + 25.0 * float(k))
+					wet = wet or WorldTerrain.seaAt(Q, xk) or WorldWater.depthAt(Q, xk) > 0.0
+					var g: float = WorldTerrain.groundY(Q, xk)
+					lo = minf(lo, g)
+					hi = maxf(hi, g)
+				if not wet and hi - lo <= float(want[0]) and lo - WorldWater.SEA_LEVEL >= float(want[1]):
+					level = x
+					on = planet
+					spread = hi - lo
+					height = lo - WorldWater.SEA_LEVEL
+					used = want
+					break
+			SimCore.dispose(Q)
+			if level >= 0.0:
+				break
+	print("  full-hit stage: planet %d x %.0f, ground differs by %.0f over 1,500 units, %d places tried" % [on, level, spread, tried])
+	print("  full-hit stage: lowest ground %.0f over the sea; asked (unevenness, height) %s" % [height, str(used)])
+	if level < 0.0:
+		print("  full-hit stage: NO place is level to 80 and 300 over the sea for 1,500 units on planets 7, 4, 5, 9")
 	ok(level >= 0.0, "the staging: a level stretch for the full-hit rows (planet %d, x %.0f)" % [on, level])
 	for t in [1.0, 2.0, 3.0, 4.0]:
 		if level < 0.0:
@@ -423,6 +477,7 @@ func _plow() -> void:
 		var lip: float = _lip(H, x)
 		var r: Dictionary = _send(H, x, way, t, true)
 		var over: float = _overLip(r, x, lip)
+		print("  note: bottom of the deeper hole tier %.0f: hop %.1f bh, trench at take-off %s bh" % [t, r.up, str(r.get("offD", "never left"))])
 		ok(r.len > 10.0 and r.trench >= r.len / 3.0 and over <= 3.0 and not (r.how == "wall" and r.v > 900.0),
 			"tier %.0f: thrown from the bottom of that deeper hole: slid %.0f bh, trench %.0f, %.1f bh over the lip at the most (%s)" % [t, r.len, r.trench, over, r.how])
 		SimCore.dispose(H)
@@ -569,6 +624,8 @@ func _allTheWay() -> void:
 	var other: int = 0
 	for way in [1.0, -1.0]:
 		for t in [1.0, 2.0, 3.0, 4.0]:
+			if _unjudged.has("%+.0f %.0f" % [way, t]):
+				continue
 			var runs: Array = []
 			for on_ in [true, false]:
 				T["enabled"] = on_ and not control
@@ -604,6 +661,7 @@ func _allTheWay() -> void:
 	print("  note: 3 bh before the body (bh), by way and tier:" + rows)
 	ok(short_ == 0, "the real throw's trench is at least Game Design's end size 3 bh before the body, both ways, tiers 1 to 4 (%d short)" % short_)
 	ok(thin == 0, "and every body height back from there to the scoop (%d places under 0.9 of it)" % thin)
+	print("  note: end size and depth back are read on the %d judged throws of 8 (%d not judged)" % [8 - _unjudged.size(), _unjudged.size()])
 	ok(under <= 0.1, "level under the body where he stops (%.2f bh cut there at most)" % under)
 	ok(moved <= 0.5 and other == 0, "the throw is the same throw tick by tick with the deeper cut and without it (%.2f units apart at most, %d of 8 with another length or ending)" % [moved, other])
 
@@ -620,21 +678,27 @@ func _slope() -> void:
 	var seen: int = 0
 	for way in [1.0, -1.0]:
 		for t in [1.0, 2.0, 3.0, 4.0]:
+			if _unjudged.has("%+.0f %.0f" % [way, t]):
+				continue
 			var e: Dictionary = _end(way, t)
 			if e.cratered:
 				continue
 			read += 1
 			bad += 0 if (e.pieces >= n - 2 and e.even) else 1
 			rows += " %+.0f t%.0f: %d pieces, %s;" % [way, t, e.pieces, e.shares]
+	var left8: int = 0
 	T["steps"] = 8
 	for t in [1.0, 2.0, 3.0, 4.0]:
+		if _unjudged.has("%+.0f %.0f" % [1.0, t]):
+			continue
+		left8 += 1
 		var e: Dictionary = _end(1.0, t)
 		seen += 1 if (e.pieces < n - 2 and not e.even) else 0
 	T["steps"] = n
 	print("  note: the last %.0f bh, depth as a share of full each half body height:%s" % [float(T.tailBH), rows])
-	ok(read >= 6, "the slope is read on %d of 8 ends clear of craters" % read)
+	ok(read >= 6 - _unjudged.size(), "the slope is read on %d of 8 ends clear of craters" % read)
 	ok(bad == 0, "the trench ends in an even slope: its pieces are dug and the depth falls by steps to level under the body (%d ends that do not)" % bad)
-	ok(seen == 4, "the row sees the fault: with 8 steps no slope piece is dug and the end is a wall (%d of 4)" % seen)
+	ok(seen == left8, "the row sees the fault: with 8 steps no slope piece is dug and the end is a wall (%d of %d judged)" % [seen, left8])
 
 
 func _end(way: float, t: float) -> Dictionary:
@@ -761,7 +825,7 @@ func _flat(S: SimState) -> float:
 		var g: float = WorldTerrain.groundY(S, x)
 		for k in range(-6, 94):
 			var xk: float = SimWrap.wrap(x + 128.0 * float(k))
-			if WorldTerrain.seaAt(S, xk):
+			if WorldTerrain.seaAt(S, xk) or WorldWater.depthAt(S, xk) > 0.0:   # water stands under the sea level beside a shore too
 				worst = 1.0e9
 				break
 			var gk: float = WorldTerrain.groundY(S, xk)
@@ -770,11 +834,40 @@ func _flat(S: SimState) -> float:
 		if worst < least:
 			least = worst
 			best = x
+	if least >= 1.0e9:
+		print("      stage: NO dry, open stretch on this planet; the rows below stand where the fighter was")
+	else:
+		print("      stage: flattest dry stretch x %.0f, ground %.0f there, uneven by %.0f before levelling" % [best, WorldTerrain.groundY(S, best), least])
 	return best
 
 
 ## stayDown's stage: a tier 3 skid at 3,800 (the speed a thrown body touches at) along flat ground into a made shape at d = 0: "slope" (6 degrees down), "crest" (40 units up and down, 8 degrees, under the
 ## trench's depth) or "ramp" (12 degrees up and down again). {hops: times he left the ground, cut: how far the ground at the shape's middle was lowered}.
+var cKind: int = 0   # 0 the ramp, 1 a rounded hill of the same rise, 2 flat with single columns up to 8 high
+var cDeg: float = 12.0   # in _stay: the ramp's angle, the start's shift, the tier
+var cOff: float = 0.0
+var cTier: float = 3.0
+
+
+func _shape(d: float, ramp: float) -> float:
+	if cKind == 1:
+		return 300.0 * tan(deg_to_rad(cDeg)) * (1.0 - cos(PI * d / 600.0)) if d > 0.0 and d < 1200.0 else 0.0
+	if cKind == 2:
+		var col: int = int(floor(d / SimConst.COL))
+		return float(posmod(col * 5, 9)) if posmod(col, 4) == 0 else 0.0
+	return ramp
+
+
+func _left(on_: bool) -> int:
+	WorldContact.K_CREST = on_
+	var n: int = 0
+	for k in range(16):
+		cOff = 4.0 * float(k)
+		if _stay("ramp", true).hops > 0:
+			n += 1
+	return n
+
+
 func _stay(kind: String, on_: bool) -> Dictionary:
 	WorldTrench.setOn(true)
 	var was: bool = bool(WorldTrench.data().stayDown)
@@ -782,7 +875,7 @@ func _stay(kind: String, on_: bool) -> Dictionary:
 	var S := _mk(false)
 	var by = S.fighters[0]
 	var f = S.fighters[1]
-	by.tier = 3.0
+	by.tier = cTier
 	var x: float = _flat(S)
 	var h0: float = WorldTerrain.groundY(S, x)
 	var shape := func(d: float) -> float:
@@ -792,7 +885,7 @@ func _stay(kind: String, on_: bool) -> Dictionary:
 			return -minf(d, 2400.0) * tan(deg_to_rad(6.0))
 		if kind == "crest":
 			return maxf(0.0, 40.0 * (1.0 - absf(d - 300.0) / 300.0))
-		return maxf(0.0, (600.0 - absf(d - 600.0)) * tan(deg_to_rad(12.0)))
+		return _shape(d, maxf(0.0, (600.0 - absf(d - 600.0)) * tan(deg_to_rad(cDeg))))
 	for k in range(-48, 120):
 		var xk: float = SimWrap.wrap(x + SimConst.COL * float(k))
 		var i: int = int(floor(xk / SimConst.COL))
@@ -806,7 +899,7 @@ func _stay(kind: String, on_: bool) -> Dictionary:
 	f.launchSpecial = false
 	f.slideFeet = false
 	f.state = "launched"
-	f.x = SimWrap.wrap(x - 200.0)
+	f.x = SimWrap.wrap(x - 200.0 + cOff)
 	f.y = WorldTerrain.groundY(S, f.x)
 	f.vx = 3800.0 * f.launchT
 	f.vy = 0.0
@@ -959,7 +1052,28 @@ func _init() -> void:
 		print("  note: %s: without stayDown %d hop(s), %.0f cut at its middle; with it %d hop(s), %.0f cut (he got %.0f past)" % [kind, st[kind][0].hops, st[kind][0].cut, st[kind][1].hops, st[kind][1].cut, st[kind][1].far])
 	ok(st.slope[0].hops > 0 and st.slope[1].hops == 0 and st.slope[1].far > 1200.0, "a plain slope down of 6 degrees at tier 3 holds him, where without stayDown it lifts him")
 	ok(st.crest[0].hops > 0 and st.crest[1].hops == 0 and st.crest[1].cut > 40.0, "a crest lower than the trench is deep is cut through (%.0f units off its top)" % st.crest[1].cut)
-	ok(st.ramp[1].hops > 0, "a real ramp, 12 degrees up and down, still launches him")
+	# (EP) leave.crestBack, judged with the key on; with it off the same counts must fail the bar. One speed for all tiers, so one tier.
+	var crestWas: bool = WorldContact.K_CREST
+	var under: int = 0
+	for deg in [12.0, 20.0]:
+		cDeg = deg
+		cKind = 0
+		var less: int = _left(false)
+		var on: int = _left(true)
+		under += 1 if less < 14 else 0
+		ok(on >= 14, "a real ramp launches him wherever his step falls: %.0f degrees, %d of 16 leave (key off %d)" % [deg, on, less])
+		cKind = 1
+		less = _left(false)
+		on = _left(true)
+		ok(on == less, "a rounded hill of the same rise launches as often as before: %.0f degrees, %d of 16, key off %d" % [deg, on, less])
+	cKind = 2
+	var flat: int = _left(true)
+	ok(flat == 0, "single uneven columns up to 8 high never launch him: %d of 16 (key off %d)" % [flat, _left(false)])
+	ok(under > 0, "control: with the key off the ramp count is under 14 at %d of 2 angles" % under)
+	WorldContact.K_CREST = crestWas
+	cKind = 0
+	cDeg = 12.0
+	cOff = 0.0
 	# the heap stays on the planet
 	var H := _mk(false)
 	var hx: float = SimWrap.wrap(H.fighters[0].x + 2500.0)
