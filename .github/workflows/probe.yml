@@ -1,0 +1,213 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  h1:
+    name: "Pile-On for two, planet 7 medium, as in the next copy"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/h1-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-1.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=7 --size=medium --seeds=1017191,2210477,4400003,5550123 --waves=2,3
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=7 --size=medium --seeds=1017191,2210477,4400003,5550123 --waves=2,3 --alone
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  h2:
+    name: "Pile-On for two, planet 7 big, hits 2.5 2.5 1.7"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/h2-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h2-1.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          sed -i 's/"damageByWaves": \[2, 2, 1.35\]/"damageByWaves": [2.5, 2.5, 1.7]/' data/fight/horde.json && grep -o '"damageByWaves": [^}]*' data/fight/horde.json
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          sed -i 's/"damageByWaves": \[2, 2, 1.35\]/"damageByWaves": [2.5, 2.5, 1.7]/' data/fight/horde.json && grep -o '"damageByWaves": [^}]*' data/fight/horde.json
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=7 --size=big --seeds=1017191,2210477,4400003,5550123 --waves=2,3
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=7 --size=big --seeds=1017191,2210477,4400003,5550123 --waves=2,3 --alone
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  h3:
+    name: "Pile-On for two, planet 4 big, hits 2.5 2.5 1.7"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/h3-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h3-1.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          sed -i 's/"damageByWaves": \[2, 2, 1.35\]/"damageByWaves": [2.5, 2.5, 1.7]/' data/fight/horde.json && grep -o '"damageByWaves": [^}]*' data/fight/horde.json
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          sed -i 's/"damageByWaves": \[2, 2, 1.35\]/"damageByWaves": [2.5, 2.5, 1.7]/' data/fight/horde.json && grep -o '"damageByWaves": [^}]*' data/fight/horde.json
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=4 --size=big --seeds=1017191,2210477,4400003,5550123 --waves=2,3
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=4 --size=big --seeds=1017191,2210477,4400003,5550123 --waves=2,3 --alone
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  h4:
+    name: "Pile-On for two, planet 7 big, the pack may crowd as before"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/h4-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h4-1.patch
+          sed -i '/^pile_circle_clear$/d;/^pile_stand_clear$/d;/^pack_over_pace$/d' tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          sed -i '/^pile_circle_clear$/d;/^pile_stand_clear$/d;/^pack_over_pace$/d' tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=7 --size=big --seeds=1017191,2210477,4400003,5550123 --waves=2,3
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=7 --size=big --seeds=1017191,2210477,4400003,5550123 --waves=2,3 --alone
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
