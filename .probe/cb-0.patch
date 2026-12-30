@@ -1,0 +1,26 @@
+World, 29 December (EP): trench_check's flat stage rejects wet ground and prints what it found. NOT PARSED, NOT RUN. Base 01c716f8c.
+
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index 2ad9185..c5e34b5 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -761,7 +761,7 @@ func _flat(S: SimState) -> float:
+ 		var g: float = WorldTerrain.groundY(S, x)
+ 		for k in range(-6, 94):
+ 			var xk: float = SimWrap.wrap(x + 128.0 * float(k))
+-			if WorldTerrain.seaAt(S, xk):
++			if WorldTerrain.seaAt(S, xk) or WorldWater.depthAt(S, xk) > 0.0:   # water stands under the sea level beside a shore too
+ 				worst = 1.0e9
+ 				break
+ 			var gk: float = WorldTerrain.groundY(S, xk)
+@@ -770,6 +770,10 @@ func _flat(S: SimState) -> float:
+ 		if worst < least:
+ 			least = worst
+ 			best = x
++	if least >= 1.0e9:
++		print("      stage: NO dry, open stretch on this planet; the rows below stand where the fighter was")
++	else:
++		print("      stage: flattest dry stretch x %.0f, ground %.0f there, uneven by %.0f before levelling" % [best, WorldTerrain.groundY(S, best), least])
+ 	return best
+ 
+ 
