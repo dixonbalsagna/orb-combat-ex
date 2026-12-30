@@ -3379,6 +3379,14 @@ static func gcMissed(S: SimState, f, why: String = "reach") -> void:
 		_gcFlownEnd(S, f, 4, why)
 
 
+## A lunge over a house whose rival got away (DirBands.overMissed): the blow pressed is thrown and meets nothing. A heavy's next blow waits out its own whiff; no opening, no stagger.
+static func lungeMiss(S: SimState, f, o, weight: int) -> void:
+	if weight == SimAct.HEAVY:
+		_s(f, FREE_AT, maxi(_g(f, FREE_AT), S.tick + int(cfg().heavy.recoverWhiff)))
+	var e = _ev(S, f, "miss", "reach", _cellOf(2 if weight == SimAct.HEAVY else (0 if weight == SimAct.LIGHT else 1)))
+	e.target = float(S.fighters.find(o))
+
+
 ## ... or it started a set piece and no brawl (a far charge's plan): the B is thrown, and its wind-up ends there, as one that lands in a brawl does.
 static func gcPlanned(S: SimState, f) -> void:
 	if DirInterrupt.grabChargeOn() and (_hvG(f, GC_IPK) & GC_BGO) != 0 and (_hvG(f, GC_IPK) & 3) != 2:

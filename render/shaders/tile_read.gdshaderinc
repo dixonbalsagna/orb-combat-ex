@@ -41,6 +41,7 @@ uniform vec4 fl_h0[12];            // ... and the hill's slope round it on eight
 uniform vec4 fl_h1[12];
 uniform vec2 fl_slope = vec2(1.25, 0.35);   // WorldCraters.globeRepose, globeFlattenSpare
 uniform float fl_ease = 1.0;       // 1 / (WorldCraters.globeFlattenFade() - 1)
+uniform float fl_pts = 0.0;        // 1: worked out at the ground's own points and straight between them, as the tiles will have it (RenderTileField.floor_at_points)
 uniform float fl_cut = 0.0;        // 1: a floor only cuts (WorldCraters.globeCutOnly)
 uniform float crater_look = 0.0;   // Art's crater (RenderTileGround.crater_look): the rest of its numbers are RenderLook.CRATER_*
 uniform vec4 crater_rings = vec4(6.0, 40.0, 120.0, 0.12);   // depth of the lip, the outer wall's end, the inner wall's end; below .w of slope it's floor
@@ -168,6 +169,8 @@ float tile_floor(vec3 d, float h, float dug, float groove) {
 	return all > 0.0 ? clamp(most * (lev / all - h), -held, held) : 0.0;
 }
 
+uniform float wet_step = 4.0;   // the water depth's step (RenderTileField.wet_step)
+
 // A tile vertex: its direction on the planet, whether it's the skirt, the ground's height, a lake's or a river's depth at its node, and where
 // it reads from. m: the instance's matrix (the face's axes, its place on the face); c: its custom data (layer and data level, morph, width).
 // fl_l: what of the height is new craters' level floors (tile_floor), fl_d: how deep the tile's own marks are there (read only while there is such a floor).
@@ -203,8 +206,8 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 	h = f.x + f.y <= 1.0 ? h00 + f.x * (h10 - h00) + f.y * (h01 - h00) : h11 + (1.0 - f.x) * (h01 - h11) + (1.0 - f.y) * (h10 - h11);
 	ic = ivec2(floor(dg + 0.5));
 	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
-	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
-	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+	wet = wq.x + 256.0 * wq.y;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
+	wet = (wet < 32768.0 ? wet : 32768.0 - wet) * wet_step;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
 	fl_l = 0.0;
 	fl_d = 0.0;
 	if (fl_n > 0 && dl > 0.5) {   // (level 0's tiles take no marks)
@@ -217,7 +220,17 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 		float t10 = tile_groove(i0 + ivec2(1, 0), layer);
 		float t01 = tile_groove(i0 + ivec2(0, 1), layer);
 		float t11 = tile_groove(i0 + ivec2(1, 1), layer);
-		fl_l = tile_floor(dir, h, fl_d, f.x + f.y <= 1.0 ? t00 + f.x * (t10 - t00) + f.y * (t01 - t00) : t11 + (1.0 - f.x) * (t01 - t11) + (1.0 - f.y) * (t10 - t11));
+		if (fl_pts > 0.5 && (abs(f.x - floor(f.x + 0.5)) > 0.001 || abs(f.y - floor(f.y + 0.5)) > 0.001)) {   // between the ground's points: RenderTileField._floor_at
+			bool fl_far = f.x + f.y > 1.0;
+			float fl_c = dsize / 25.0;
+			vec2 fl_p = d0xy + (vec2(i0) - vec2(1.0)) * fl_c;
+			fl_l = fl_far ? (f.x + f.y - 1.0) * tile_floor(tile_dir(n, u, wv, fl_p + vec2(fl_c)), h11, e11, t11) + (1.0 - f.y) * tile_floor(tile_dir(n, u, wv, fl_p + vec2(fl_c, 0.0)), h10, e10, t10)
+					+ (1.0 - f.x) * tile_floor(tile_dir(n, u, wv, fl_p + vec2(0.0, fl_c)), h01, e01, t01)
+				: (1.0 - f.x - f.y) * tile_floor(tile_dir(n, u, wv, fl_p), h00, e00, t00) + f.x * tile_floor(tile_dir(n, u, wv, fl_p + vec2(fl_c, 0.0)), h10, e10, t10)
+					+ f.y * tile_floor(tile_dir(n, u, wv, fl_p + vec2(0.0, fl_c)), h01, e01, t01);
+		} else {
+			fl_l = tile_floor(dir, h, fl_d, f.x + f.y <= 1.0 ? t00 + f.x * (t10 - t00) + f.y * (t01 - t00) : t11 + (1.0 - f.x) * (t01 - t11) + (1.0 - f.y) * (t10 - t11));
+		}
 		h += fl_l;
 		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : (wet < 0.0 ? wet - fl_l : 0.0);   // (a lake's level stays where it is; a pool under the ground keeps its sign)
 	}
@@ -303,8 +316,8 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
 	ic = ivec2(g + vec2(1.5));                                    // on the layer: the ring outside the tile is its first row
 	h = tile_h(ic, layer);
 	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
-	wet = (wq.x + 256.0 * wq.y) * 4.0;
-	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+	wet = wq.x + 256.0 * wq.y;
+	wet = (wet < 32768.0 ? wet : 32768.0 - wet) * wet_step;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
 	fl_l = 0.0;
 	fl_d = 0.0;
 	if (fl_n > 0 && across > tile_l0 + 0.5) {                     // (level 0's tiles take no marks)

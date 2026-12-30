@@ -171,7 +171,19 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool =
 		var e10: float = dug.call(i0 + 1, j0)
 		var e01: float = dug.call(i0, j0 + 1)
 		var e11: float = dug.call(i0 + 1, j0 + 1)
-		h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11), tf._groove_at(lay, clampi(j0, 0, 26) * 28 + clampi(i0, 0, 26), fx, fy))
+		if RenderTileField.floor_at_points and (minf(fx, 1.0 - fx) > 0.001 or minf(fy, 1.0 - fy) > 0.001):   # between the ground's points: straight between what it is at them
+			var cell: float = dsize / 25.0
+			var x0: float = floor((px + 1.0) / dsize + 0.001) * dsize - 1.0 + float(i0 - 1) * cell
+			var y0: float = floor((py + 1.0) / dsize + 0.001) * dsize - 1.0 + float(j0 - 1) * cell
+			var add: float = 0.0
+			for e in ([[1, 1, fx + fy - 1.0], [1, 0, 1.0 - fy], [0, 1, 1.0 - fx]] if fx + fy > 1.0 else [[0, 0, 1.0 - fx - fy], [1, 0, fx], [0, 1, fy]]):
+				if float(e[2]) > 0.0:
+					var q: int = clampi(j0 + int(e[1]), 0, 27) * 28 + clampi(i0 + int(e[0]), 0, 27)
+					var gs: PackedFloat32Array = tf._gs[lay]
+					add += float(e[2]) * floors(tg, _dir(n, u, v, x0 + float(e[0]) * cell, y0 + float(e[1]) * cell), hs[q], RenderTileField.dug_of(cs, q), maxf(-gs[q], 0.0) if tf._adds() and gs.size() == 784 else 0.0)
+			h += add
+		else:
+			h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11), tf._groove_at(lay, clampi(j0, 0, 26) * 28 + clampi(i0, 0, 26), fx, fy))
 	if own:
 		return [gm, h, h]
 	var y: float = h + laid(S, pw, tg, d)

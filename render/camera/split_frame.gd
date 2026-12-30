@@ -36,6 +36,7 @@ var shake: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # each pane's s
 var fade: float = 0.0                # 0..1: a safety cut's brightness dip, fading in (the compositor darkens by CUT_DIM x this)
 var pitch: float = 0.0               # the cameras' pitch in degrees (0: straight on); Rendering's CameraRig takes it
 var tip: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # ... and how much more each half's own camera is tipped down (near land in front of it; a planet-scale launch's half, high up); pitch_of has the sum
+var slide := Vector3.ZERO            # slide-hold: how far the first pane's picture is over for a slide, units across and up, and how much wider it is for it (ln); slide_at
 var focus_z: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # per pane: the depth the zoom is defined at, the pivot of the camera's orbit (units, positive toward the camera). 0 with depth off or the dolly off: the fighter plane
 var scroll: Array = [0.0, 0.0]          # per pane: how fast the scenery crosses it, in px a tick at 1024 wide (eased; in one view both are the shared camera's). Rendering fades the windows' and facades' contrast with it
 var incoming: Array = [{}, {}]       # per fighter: the other fighter coming at him: {active, aimed, eta, dist_u, dist_bh, closing, side, shown, lost (he is in neither pane: active whether or not he is closing), screen_dir} (the HUD's edge marker reads it)
@@ -89,6 +90,7 @@ func duplicate() -> SplitFrame:
 	f.many_off = many_off.duplicate(true)
 	f.pitch = pitch
 	f.tip = tip.duplicate()
+	f.slide = slide
 	f.cutaway = cutaway.duplicate(true)
 	f.clear = clear.duplicate(true)
 	f.fade = fade
@@ -123,6 +125,17 @@ func weight1(p: Vector2) -> float:
 	if feather <= 0.001:
 		return 1.0 if s > 0.0 else 0.0
 	return smoothstep(-feather, feather, s)
+
+
+## How far the slide camera has moved pane i's camera from where it would stand without it, units: x along the planet, y up, z out toward the viewer (CameraRig's own place for it).
+## Nothing at rest, with slide_hold off and for the second pane. For Rendering's calm of a fast view (PaneWorld.slide_at; docs/camera/pending/slide-calm).
+func slide_at(i: int) -> Vector3:
+	if i != 0 or slide == Vector3.ZERO:
+		return Vector3.ZERO
+	var bare: float = float(cam_z[0]) * exp(slide.z)   # (its size without it)
+	var out: float = CameraRig.distance_for(float(cam_z[0]), vh) - CameraRig.distance_for(bare, vh)
+	var p: float = deg_to_rad(pitch_of(0))
+	return Vector3(slide.x, slide.y + 0.2 * vh * (1.0 / float(cam_z[0]) - 1.0 / bare) + out * sin(p), out * cos(p))
 
 
 ## How far pane i's camera is tipped down, degrees.
@@ -327,6 +340,7 @@ static func lerp_frames(a: SplitFrame, b: SplitFrame, t: float) -> SplitFrame:
 	f.pitch = lerpf(a.pitch, b.pitch, t)
 	for i in range(2):
 		f.tip[i] = lerpf(a.tip[i], b.tip[i], t)
+	f.slide = a.slide.lerp(b.slide, t)
 	f.held_u = lerpf(a.held_u, b.held_u, t)
 	if a.place.size() == 7 and b.place.size() == 7:
 		f.place = _lerp_place(a.place, b.place, t)

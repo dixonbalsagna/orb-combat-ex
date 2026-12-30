@@ -161,6 +161,9 @@ static func dataHash() -> String:
 	var h := SimHash.Hasher.new()
 	h.text("biomes.contact")
 	var c: Dictionary = _parsed
+	if not bool((c.get("leave", {}) as Dictionary).get("crestBack", false)):   # off: left out, the hash as it was
+		c = c.duplicate(true)
+		(c.get("leave", {}) as Dictionary).erase("crestBack")
 	if c.has("houseFallNoCrater") and not bool(c.houseFallNoCrater):   # off: left out, so a replay's header is as it was before the key
 		c = c.duplicate()
 		c.erase("houseFallNoCrater")
@@ -178,7 +181,10 @@ static func dataHash() -> String:
 		FighterData._canon(h, WorldFill.data().surface)   # the surfacing rule, on: a replay must know
 	if WorldFill.floorOn():
 		h.text("biomes.floor")
-		FighterData._canon(h, WorldFill.data().floor)   # the floor of a lake or the sea, on: a replay must know (and wade.below, which it reads)
+		var fl: Dictionary = (WorldFill.data().floor as Dictionary).duplicate()
+		if not bool(fl.get("builtBed", false)):
+			fl.erase("builtBed")   # off, it changes nothing a replay could see
+		FighterData._canon(h, fl)   # the floor of a lake or the sea, on: a replay must know (and wade.below, which it reads)
 		FighterData._canon(h, WorldFill.data().wade)
 	if WorldFire.on():
 		h.text("biomes.fire")
@@ -195,6 +201,9 @@ static func dataHash() -> String:
 		if cr.has("globe"):   # the held floor's two numbers are added below, on: off they move no replay's header
 			cr = cr.duplicate(true)
 			(cr.globe as Dictionary).erase("flattenHeld")
+		if not bool((cr.get("globe", {}) as Dictionary).get("rimEase", false)):   # off: left out
+			cr = cr.duplicate(true)
+			(cr.globe as Dictionary).erase("rimEase")
 			(cr.globe as Dictionary).erase("flattenSpare")
 		FighterData._canon(h, cr)   # a slam's crater by material, on: a replay must know
 	if WorldCraters.globeHeapRecords():
@@ -314,6 +323,7 @@ static func _cache() -> void:
 	K_STOP = float(D.leave.stop)
 	K_LIFT = float(D.leave.lipLift)
 	K_CLEAR = float(D.leave.clear)
+	K_CREST = bool(D.leave.get("crestBack", false))
 	K_RIMLIFT = float(D.leave.get("rimLift", 1.0))
 	K_SK2TU = float(D.bands.skidToTumble)
 	K_NOTHING = float(D.bands.nothingBelow)
@@ -1020,6 +1030,41 @@ static func aroundY(S: SimState, x: float, z: float = 0.0) -> float:
 	return g - WorldStore.cratersAt(S, SimField.ox, SimField.oy, SimField.oz)
 
 
+static var K_CREST: bool = false   # contact.json leave.crestBack
+## the ground as it was before any trench: the slide's own piece is laid behind him every tick, and read as it lies it is a rise everywhere.
+static func _untrenched(S: SimState, x: float, z: float) -> float:
+	var xw: float = SimWrap.wrap(x)
+	var y: float = WorldTerrain.groundY(S, xw, z)
+	if int(S.storeN) == 0:
+		return y
+	SimField.pointAt(S, xw)
+	var qx: float = SimField.ox
+	var qy: float = SimField.oy
+	var qz: float = SimField.oz
+	return y + WorldStore.heightDeltaX(S, qx, qy, qz, -1, true, true) - WorldStore.heightDelta(S, qx, qy, qz)
+
+
+## leave.crestBack: the way up behind a break near x, 0 if there is none. A break keeps its change of slope looked at twice as wide;
+## a rounded top's change grows with the width. Under 0.15, single uneven columns stay noise. L: two of his steps.
+static func _breakUp(S, x: float, z: float, dir: float, L: float) -> float:
+	var best: float = 0.15
+	var at: float = 0.0
+	var up: float = 0.0
+	for k in range(-10, 13):   # every 8 units, a step behind him to a step and a half ahead
+		var c: float = x + dir * 8.0 * float(k)
+		var h: float = _untrenched(S, c, z)
+		var u: float = (h - _untrenched(S, c - dir * L, z)) / L
+		var ch: float = u - (_untrenched(S, c + dir * L, z) - h) / L
+		if ch > best:
+			best = ch
+			at = c
+			up = u
+	if up <= 0.0:
+		return 0.0
+	var wide: float = (2.0 * _untrenched(S, at, z) - _untrenched(S, at - 2.0 * L, z) - _untrenched(S, at + 2.0 * L, z)) / (2.0 * L)
+	return up if best > 0.8 * wide else 0.0
+
+
 static func _holeAt(S: SimState, x: float) -> float:
 	if S.planetGen < 3 or int(S.storeN) == 0:
 		return 0.0
@@ -1164,6 +1209,13 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	var yb: float = b.y + (vyT - 1000.0 * dt) * dt
 	# past the journey's caps (8 contacts or 4 s) he tumbles to a stop: no more leaving the ground
 	var capNow: bool = b.contacts >= _maxC(S) or b.t >= K_MAXT
+	# leave.crestBack: the crest fell inside this step, so the slope ahead is already down: try the leave along the slope he came UP,
+	# taken over two steps (one uneven column is no ramp). Never for a hole or a ploughing body; no new cap.
+	if K_CREST and kind == 0 and not plowing and sl < -0.1 and absf(dx) > 1.0:
+		var up: float = _breakUp(S, b.x, b.z, dir, maxf(2.0 * absf(dx), 128.0))
+		if up > 0.1:
+			vyT = up * vN2 * K_LIFT
+			yb = b.y + (vyT - 1000.0 * dt) * dt
 	if (not standing or b.y - y2 > SimDepth.BH) and not capNow and not plowing and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR and not _staysDown(S, b, dt, vN2, vyT):
 		var cause: String = "crest"   # natural ground: a hill's or ridge's crest
 		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0 or _recordRubble(S, b.x) > 0.0:
