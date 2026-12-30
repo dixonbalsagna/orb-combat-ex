@@ -1,0 +1,63 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 763c9b3ef1710004299800053e2eb54e415f7d70..79a2bcf94ee99cdf602b1bd9b0d57f34e7e44880 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -4030,9 +4030,10 @@ func _floors_make() -> void:
+ func _older_rims(k: int, ent: Dictionary) -> Array:
+ 	var st: PackedFloat64Array = _S.store
+ 	var o: int = k * WorldStore.STRIDE
+-	var out: Array = [float(st[o + 5]), float(st[o + 6]), PackedFloat64Array(), PackedInt32Array()]
+-	if float(out[1]) == 0.0 or full_rims or not WorldCraters.globeCutOnly():
+-		return out
++	var bowls_old := PackedFloat64Array()   # (filled here and put in the answer at the end: a packed array taken out of an Array with "as" is a copy, and what was added to it was lost)
++	var recs_old := PackedInt32Array()
++	if float(st[o + 6]) == 0.0 or full_rims or not WorldCraters.globeCutOnly():
++		return [float(st[o + 5]), float(st[o + 6]), bowls_old, recs_old]
+ 	var at := Vector3(st[o + 1], st[o + 2], st[o + 3])
+ 	var by: Array = []
+ 	for j in _craters:
+@@ -4045,9 +4046,12 @@ func _older_rims(k: int, ent: Dictionary) -> Array:
+ 	by.sort()
+ 	for q in range(mini(by.size(), RIM_OLD_EACH)):
+ 		var p: int = int(by[q][1]) * WorldStore.STRIDE
+-		(out[2] as PackedFloat64Array).append_array([st[p + 1], st[p + 2], st[p + 3], R / float(st[p + 4])])
+-		(out[3] as PackedInt32Array).append(int(by[q][1]))
+-	return out
++		bowls_old.append(st[p + 1])
++		bowls_old.append(st[p + 2])
++		bowls_old.append(st[p + 3])
++		bowls_old.append(R / float(st[p + 4]))
++		recs_old.append(int(by[q][1]))
++	return [float(st[o + 5]), float(st[o + 6]), bowls_old, recs_old]
+ 
+ 
+ ## How much too high the vertex stage draws the ground at a planet direction, for the new craters' rims inside older bowls (tile_rim_over's twin, tile_read.gdshaderinc). With craters.json globe.rimEase the rim
+diff --git a/render/tools/floor_adds_check.gd b/render/tools/floor_adds_check.gd
+index 86ce6120b6721819aae651d5e2392f5e08b98020..e3a22769e160b29ebd24b3a54a4e563db9d9cd0b 100644
+--- a/render/tools/floor_adds_check.gd
++++ b/render/tools/floor_adds_check.gd
+@@ -458,10 +458,15 @@ func _two_craters(d: Vector3, back: Array) -> void:
+ 			var reach: float = 2.0 * r1
+ 			var pts: Array = _truths(c, reach)
+ 			var most: float = 0.0   # what the rule takes off a rim here, at most
++			var listed: int = 0   # the older bowls the new craters' rims were found to reach into
++			for e in fd.floors:
++				listed += (e[6][3] as PackedInt32Array).size()
++			var taken: float = 0.0   # what the picture's own sum takes off a rim here, at most
+ 			var off: Array = [0.0, 0.0]   # against the match: the first picture, the tiles
+ 			for p in pts:
+ 				var m: PackedFloat64Array = WorldStore.parts(S, p[0].x, p[0].y, p[0].z)
+ 				most = maxf(most, m[3] + m[4] - m[0])
++				taken = maxf(taken, fd._rim_over(p[0], true))
+ 				off[0] = maxf(off[0], absf(fd.height_at(p[0]) - float(p[1])))
+ 			var seen: Dictionary = _drawn_now(c, reach)
+ 			var corners: int = seen.size()
+@@ -481,7 +486,7 @@ func _two_craters(d: Vector3, back: Array) -> void:
+ 			for p in pts:
+ 				off[1] = maxf(off[1], absf(fd.height_at(p[0]) - float(p[1])))
+ 			var named: String = "%s, rims %s" % [way[0], "falling away inwards" if ease_on else "cut at the edge"]
+-			_ok(fresh == (2 if way[3] else 1) and pts.size() > 100 and corners > 100 and most > 5.0, "0. the stage for 6 (%s): %d new craters not in the tiles yet, %d points, %d drawn corners, the rule takes up to %.1f units off a rim (5 at least)" % [named, fresh, pts.size(), corners, most])
++			_ok(fresh == (2 if way[3] else 1) and pts.size() > 100 and corners > 100 and most > 5.0, "0. the stage for 6 (%s): %d new craters not in the tiles yet, %d points, %d drawn corners, the rule takes up to %.1f units off a rim (5 at least); told: %d older bowls in the picture's list, its own sum takes off up to %.2f" % [named, fresh, pts.size(), corners, most, listed, taken])
+ 			_ok(over >= 0 and jump <= BAR and off[0] <= BAR and off[1] <= BAR, "6. %s: no drawn corner moves when the tiles take them over (%d frames after): %.2f units at most in a frame; off the match's ground by %.2f in the first picture, %.2f after" % [named, over, jump, off[0], off[1]])
+ 	WorldCraters.G_RIM_EASE = data
+ 
