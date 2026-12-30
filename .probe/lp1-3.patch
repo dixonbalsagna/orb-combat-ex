@@ -1,0 +1,120 @@
+diff --git a/sim/core/tools/leaps_read.gd b/sim/core/tools/leaps_read.gd
+new file mode 100644
+index 0000000..6e4df72
+--- /dev/null
++++ b/sim/core/tools/leaps_read.gd
+@@ -0,0 +1,114 @@
++extends SceneTree
++## Reads only. Any tick a fighter's step differs from velocity x tick by over 0.75 body heights on an axis.
++## `-- matches` or `-- throws`; the control runs first either way.
++const OVER: float = 0.75 * 75.0
++var sums: Dictionary = {}
++var was: Dictionary = {}
++var label: String = ""
++var n: int = 0
++
++
++func _kind(S, f) -> String:
++	var k: String = str(f.state)
++	if f.get("rush") != null:
++		k += "+rush"
++	if f.get("slide") != null and float(f.get("slide")) > 0.0:
++		k += "+slide"
++	if S.dirS.get("ex") != null:
++		k += "+exchange"
++	return k
++
++
++## After every step.
++func _see(S: SimState) -> void:
++	var now: Array = []
++	for f in S.fighters:
++		now.append([f.x, f.y, f.z, f.vx, f.vy, f.vz, _kind(S, f)])
++	if was.has(S) and was[S].size() == now.size():
++		for i in range(now.size()):
++			var a: Array = was[S][i]
++			var b: Array = now[i]
++			var d := Vector3(SimWrap.sdx(a[0], b[0]), b[1] - a[1], b[2] - a[2])
++			var off: float = 0.0
++			for ax in range(3):
++				off = maxf(off, minf(absf(d[ax] - a[3 + ax] * SimConst.DT), absf(d[ax] - b[3 + ax] * SimConst.DT)))
++			if off > OVER:
++				var key: String = "%s -> %s" % [a[6], b[6]]
++				sums[key] = sums.get(key, 0) + 1
++				n += 1
++				print("LEAP %s tick %d seat %d %s step %s vel %s" % [label, S.tick, i, key, str(d), str(Vector3(b[3], b[4], b[5]))])
++	was[S] = now
++
++
++func _new(seed: int, ai: bool, su: Dictionary) -> SimState:
++	var S := SimState.new()
++	SimCore.newMatch(S, seed, {"p1": ai, "p2": ai}, su)
++	return S
++
++
++func _control() -> bool:
++	var S := _new(1, false, {"intro": false, "horde": false})
++	var f = S.fighters[0]
++	label = "control"
++	f.y += 600.0
++	_see(S)
++	f.x = SimWrap.wrap(f.x + 150.0)
++	_see(S)
++	var listed: bool = n == 1
++	f.vx = 3000.0
++	for t in range(10):
++		SimFighter.stepFighter(S, f, SimConst.DT)
++		_see(S)
++	var ok: bool = listed and n == 1
++	sums.clear()
++	was.clear()
++	n = 0
++	return ok
++
++
++func _matches() -> void:
++	for planet in [7, 4]:
++		for horde in [false, true]:
++			for seed in range(1, 7):
++				var S := _new(seed, true, {"intro": false, "horde": horde, "planet": planet, "planetGen": 3, "planetSize": "big", "touch": 1})
++				label = "p%d %s s%d" % [planet, "pile" if horde else "1v1", seed]
++				_see(S)
++				for t in range(7200):
++					SimCore.step(S)
++					_see(S)
++				was.clear()
++
++
++## Camera's own stage, unchanged on disk: its source is loaded with a call to _see after each of its steps.
++func _throws() -> void:
++	var src: String = FileAccess.get_file_as_string("res://render/camera/tests/throw_real_check.gd")
++	src = src.replace("extends SceneTree", "extends RefCounted\nvar see: Callable").replace("func _init() -> void:", "func _all() -> void:").replace("quit(", "print(")
++	var re := RegEx.new()
++	re.compile("(?m)^(\\t+)SimCore\\.step\\(S, .*\\n")
++	src = re.sub(src, "$0$1see.call(S)\n", true)
++	var sc := GDScript.new()
++	sc.source_code = src
++	if sc.reload() != OK:
++		print("FAIL: Camera's check did not load with the hook")
++		return
++	var h = sc.new()
++	h.see = _see
++	for sd in [5, 7]:
++		label = "solo%d-lost-touch" % sd
++		was.clear()
++		h._one("solo", sd, 1, "touch")
++
++
++func _init() -> void:
++	var good: bool = _control()
++	print("%s control: a body set 150 aside is listed, a full-speed flight is not" % ("ok   " if good else "FAIL "))
++	if "throws" in OS.get_cmdline_user_args():
++		_throws()
++	else:
++		_matches()
++	var keys: Array = sums.keys()
++	keys.sort_custom(func(a, b): return sums[a] > sums[b])
++	for k in keys:
++		print("SUM %6d  %s" % [sums[k], k])
++	print("SUM all %d" % n)
++	quit(0 if good else 1)

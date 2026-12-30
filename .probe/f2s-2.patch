@@ -1,0 +1,39 @@
+diff --git a/sim/core/tools/fall_down_check.gd b/sim/core/tools/fall_down_check.gd
+index e8117a8..01e069d 100644
+--- a/sim/core/tools/fall_down_check.gd
++++ b/sim/core/tools/fall_down_check.gd
+@@ -85,5 +85,11 @@ func _init() -> void:
+ 	_dig(B, 300.0, 150.0)
+ 	_go(B, 40)
+ 	_ok(str(SimHash.collect(A, "gameplay")) == h1 and str(SimHash.collect(B, "gameplay")) == h1, "a rollback in mid-fall and a second machine end the same")
++	var ends: Array = []
++	for on in [true, false]:
++		var W := _new(on, true)
++		_go(W, 240)
++		ends.append([W.fighters[0].x, W.fighters[0].y, W.fighters[0].vx])
++	_ok(ends[0] == ends[1], "a long ordinary slide, its own trench and all, ends the same on and off: %s %s" % [str(ends[0]), str(ends[1])])
+ 	print("%d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index edc8404..17aa749 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -1197,6 +1197,18 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
+ 	var x2: float = SimWrap.wrap(b.x + dx)
+ 	var y2: float = _lineY(S, b, x2, absf(dx), kind, vN) if plowing else WorldTerrain.groundY(S, x2, b.z)
+ 	var run: float = maxf(absf(dx), 1.0e-6)
++	# The ground under it taken away by somebody else's record (the ground 150 to each side went too; its own trench is narrow):
++	# it falls, keeping its speed along. A drop AHEAD stays the leave rule's.
++	var under: float = WorldTerrain.groundY(S, b.x, b.z)
++	if S.fallDownOn and not plowing and b.y - under > 0.5 and (b.vy < 0.0 or (b.y - under > SimDepth.fallDrop() and b.y - maxf(WorldTerrain.groundY(S, b.x, b.z - 150.0), WorldTerrain.groundY(S, b.x, b.z + 150.0)) > SimDepth.fallDrop())):
++		b.vy = minf(b.vy, 0.0) - SimFighter.DROP_GRAV * dt
++		if y2 <= b.y + SimDepth.fallDrop():
++			b.x = x2
++			under = WorldTerrain.groundY(S, b.x, b.z)
++		b.y = maxf(under, b.y + b.vy * dt)
++		if b.y <= under:
++			b.vy = 0.0
++		return
+ 	var rise: float = (y2 - b.y) / run
+ 	# ground that rises like a wall stops him with a stop-impact
+ 	if rise > K_WALL and vN2 > K_STOP and not (standing and y2 - b.y <= SimDepth.BH and WorldTerrain.groundY(S, SimWrap.wrap(x2 + dir * SimDepth.BH), b.z) - b.y <= SimDepth.BH):   # (a get-up's boots step over a bump, his own furrow's end among them; ground still climbing a body height further on is a wall)
