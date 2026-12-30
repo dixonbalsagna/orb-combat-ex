@@ -1,0 +1,35 @@
+World, 29 December (EP): place 27, who stands where (a print). NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/farsites_check.gd b/sim/world/tools/farsites_check.gd
+index ffb8ccb..f5b344d 100644
+--- a/sim/world/tools/farsites_check.gd
++++ b/sim/world/tools/farsites_check.gd
+@@ -161,6 +161,28 @@ func gen3_match(G, size: String, control: bool) -> void:
+ 		if share > most:
+ 			most = share
+ 			at = int(pid)
++	for pid in sum:   # a place whose middle is far out: who stands where (a print)
++		if control:
++			break
++		var q9: Dictionary = far[pid]
++		var c9: Array = WorldPlanet._unit(sum[pid])
++		var mid: Vector3 = Vector3(c9[0] - q9.dir[0], c9[1] - q9.dir[1], c9[2] - q9.dir[2])
++		if P.R * mid.length() / float(q9.rad) <= 0.75:
++			continue
++		var laid: int = 0
++		var outside: int = 0
++		var toward: int = 0
++		var most9: float = 0.0
++		for i in range(n):
++			if S.buildings[i].place != pid:
++				continue
++			var rel: Vector3 = Vector3(S.bDir[3 * i] - q9.dir[0], S.bDir[3 * i + 1] - q9.dir[1], S.bDir[3 * i + 2] - q9.dir[2])
++			var d9: float = P.R * rel.length()
++			laid += 1
++			outside += 1 if d9 > float(q9.rad) + float(S.buildings[i].w) else 0
++			toward += 1 if rel.dot(mid) > 0.0 else 0
++			most9 = maxf(most9, d9 / float(q9.rad))
++		print("  note: %s place %d kind %d: middle %.2f radii out; %d buildings laid for %d people, %d on the middle's side and %d on the other; %d further than radius and own width, the furthest at %.2f radii; radius %.0f" % [tag, pid, q9.kind, P.R * mid.length() / float(q9.rad), laid, q9.people, toward, laid - toward, outside, most9, q9.rad])
+ 	ok(sum.size() > 0 and stray == 0 and out == 0, "%s: every town the match lays (%d places%s, %d buildings) has its middle within its own radius of where farPlaces puts it: %d do not, %d buildings name no listed place; the furthest is place %d at %.2f radii" % [tag, sum.size(), "" if sum.size() > 0 else ", none found", n, out, stray, at, most])
+ 	# the far map's field shows a settlement at each (the control empties the layer)
+ 	var fm := WorldFarMap.new(P, 128)
