@@ -1,0 +1,23 @@
+World, 29 December (EP): 3b, an unjudged throw is skipped before both arms, not inside them (the empty runs[0]). After planets-8n/3. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index 8e18bb7..acbfd14 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -624,14 +624,13 @@ func _allTheWay() -> void:
+ 	var other: int = 0
+ 	for way in [1.0, -1.0]:
+ 		for t in [1.0, 2.0, 3.0, 4.0]:
++			if _unjudged.has("%+.0f %.0f" % [way, t]):
++				continue
+ 			var runs: Array = []
+ 			for on_ in [true, false]:
+ 				T["enabled"] = on_ and not control
+ 				var S := _entry(7)
+ 				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
+-				if _unjudged.has("%+.0f %.0f" % [way, t]):
+-					SimCore.dispose(S)
+-					continue
+ 				if on_:
+ 					var x0: float = S.fighters[1].slideX0
+ 					var run: float = SimWrap.sdx(x0, r.end.x) * way
