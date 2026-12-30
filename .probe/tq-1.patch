@@ -1,0 +1,46 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index a247723f1..82eb1737e 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -196,14 +196,33 @@ func _trialState() -> void:
+ 	var rows: Array = doc.rows if doc is Dictionary and doc.get("rows") is Array else []
+ 	var keys: int = 0
+ 	var wrong: Array = []
+-	for row in rows:
+-		for k in [row] + (row.get("more", []) as Array):
+-			keys += 1
+-			var at = JSON.parse_string(FileAccess.get_file_as_string("res://" + String(k.get("file", row.file))))
+-			for part in k.path:
+-				at = at.get(part) if at is Dictionary else null
+-			if str(at) != str(k.to):
+-				wrong.append("%s %s is %s" % [String(row.id), ".".join(PackedStringArray(k.path)), str(at)])
++	var mine: Array = []   # tools/copy-list.txt: the next copy's own rows (orb-state.mjs --as-copy); not there: every row
++	if FileAccess.file_exists("res://tools/copy-list.txt"):
++		for line in FileAccess.get_file_as_string("res://tools/copy-list.txt").split("\n"):
++			var id: String = line.get_slice("#", 0).strip_edges()
++			if id != "":
++				mine.append(id)
++	var held: Dictionary = {}
++	var left: int = 0
++	for listed in [true, false]:
++		for row in rows:
++			if (mine.is_empty() or mine.has(String(row.id))) != listed:
++				continue
++			left += 0 if listed else 1
++			for k in [row] + (row.get("more", []) as Array):
++				var key: String = "%s %s" % [String(k.get("file", row.file)), ".".join(PackedStringArray(k.path))]
++				var at = JSON.parse_string(FileAccess.get_file_as_string("res://" + String(k.get("file", row.file))))
++				for part in k.path:
++					at = at.get(part) if at is Dictionary else null
++				if listed:
++					held[key] = true
++					keys += 1
++					if str(at) != str(k.to):
++						wrong.append("%s %s is %s" % [String(row.id), key, str(at)])
++				elif str(at) == str(k.to) and not held.has(key):
++					wrong.append("%s %s is on, and the copy's list does not name it" % [String(row.id), key])
++	if not mine.is_empty():
++		print("   the copy's list: %d rows left out" % left)
+ 	ok(keys > 0 and wrong.is_empty() and SimHorde.enabled(), "--trial: every key of the trial list is on in the data (%d keys, %d not: %s), and Pile-On too (%s)" % [keys, wrong.size(), ", ".join(PackedStringArray(wrong)), str(SimHorde.enabled())])
+ 
+ 
