@@ -1,0 +1,97 @@
+diff --git a/render/tools/floor_adds_check.gd b/render/tools/floor_adds_check.gd
+index ef87c6a56b00e164fa41358a2118de200cc6b208..7e38fd9ac70aa4b2c98b76a6e45f1cef9f88804a 100644
+--- a/render/tools/floor_adds_check.gd
++++ b/render/tools/floor_adds_check.gd
+@@ -13,6 +13,7 @@ extends SceneTree
+ const Drawn := preload("res://render/tools/drawn_ground.gd")
+ const WIDE: float = 240.0   # units: the crater's radius
+ const TRENCH: float = 30.0  # ... how deep the old trench is
++const SLOPES: float = 4.0   # ... the least the ground beside the plain crater must stand over its middle: on dead level ground the floor has nothing to move, and row 2 proves nothing
+ const BAR: float = 0.6      # ... what a depth's note may be off (RenderTileField.NOTE_ROOM): under a pixel from 1,350 units off
+ 
+ var main: Node
+@@ -83,6 +84,7 @@ func _place(steep: bool, not_at: Vector3) -> Array:
+ 			good = good and _own(e) > 100.0 and p[0] == 0.0 and p[1] == 0.0
+ 			if _own(e) - mid > float(top[1]):
+ 				top = [by, _own(e) - mid]
++		good = good and (steep or float(top[1]) >= SLOPES)
+ 		if good and (best.is_empty() or (float(top[1]) > float(best[2])) == steep):
+ 			best = [d, top[0], top[1]]
+ 	return best
+@@ -126,6 +128,19 @@ func _nodes(d: Vector3) -> Array:
+ 	return out
+ 
+ 
++## The tile height_at just read, and where in it: 0 made whole, 1 inside a copy of a wider one, 2 on such a copy's outermost points.
++func _kind() -> int:
++	for k in fd._layer:
++		if int(fd._layer[k]) == fd._at_any:
++			if not fd._drafts.has(k):
++				return 0
++			for g in [float(fd._at_q % RenderTileField.TEX) + fd._at_a, float(fd._at_q / RenderTileField.TEX) + fd._at_b]:
++				if g < 1.01 or g > float(RenderTileField.CELLS) + 0.99:
++					return 2
++			return 1
++	return 0
++
++
+ func _dig(d: Vector3) -> void:
+ 	WorldStore.add(S, d.x, d.y, d.z, WIDE, 80.0, 0.0, 1.0, 0, 0, S.T, 0)
+ 
+@@ -187,8 +202,13 @@ func _run() -> void:
+ 			have[at_p] = true
+ 			pts.append(e[0])
+ 	var was := PackedFloat64Array()
++	var kinds := PackedInt32Array()
+ 	for p in pts:
+ 		was.append(fd.height_at(p))
++		kinds.append(_kind() if kinds.size() >= between else 0)
++	var first: PackedFloat64Array = was.duplicate()
++	var most: Array = [0.0, 0.0, 0.0]   # by kind of tile: the most a point moved in a frame
++	var at_worst: int = -1
+ 	var worst: float = 0.0
+ 	var gone: float = 0.0   # the most between the points
+ 	var when: int = -1
+@@ -201,13 +221,22 @@ func _run() -> void:
+ 			var h: float = fd.height_at(pts[i])
+ 			if i < between:
+ 				gone = maxf(gone, absf(h - was[i]))
+-			elif absf(h - was[i]) > worst:
+-				worst = absf(h - was[i])
+-				when = t
++			else:
++				most[kinds[i]] = maxf(most[kinds[i]], absf(h - was[i]))
++				if absf(h - was[i]) > worst:
++					worst = absf(h - was[i])
++					when = t
++					at_worst = i
+ 			was[i] = h
+ 		if over >= 0 and t > over + 30:
+ 			break
+ 	_ok(over >= 0 and pts.size() - between > 100 and worst <= BAR, "1. when the tiles take the crater over (%d frames after it came; -1: never) nothing moves at %d of the tiles' points (over 100): %.2f units at most in a frame, %d frames after it came" % [over, pts.size() - between, worst, when])
++	var many: Array = [0, 0, 0]
++	for i in range(between, pts.size()):
++		many[kinds[i]] += 1
++	print("     which tiles (copies keep their ground: %s): %d points in tiles made whole moved %.2f units at most, %d inside copies of a wider tile %.2f, %d on such copies' edges %.2f" % [RenderTileField.copies_keep, many[0], most[0], many[1], most[1], many[2], most[2]])
++	if at_worst >= 0:
++		print("     the worst: %.2f of the crater's radius from its middle, kind %d, %.2f in the first picture, %.2f at the end" % [(pts[at_worst] - at).length() * fd.R / WIDE, kinds[at_worst], first[at_worst], was[at_worst]])
+ 	print("     told, not judged: at %d places between the points height_at itself moved by up to %.2f units" % [between, gone])
+ 	_settle()
+ 	# 2 and 3: plain ground
+@@ -219,13 +248,14 @@ func _run() -> void:
+ 		var same: bool = true
+ 		var moved: int = 0
+ 		var two: bool = fd._two
+-		for e in _nodes(plain[0]):
++		var there: Array = _nodes(plain[0])
++		for e in there:
+ 			var h: float = (fd._hs[e[1]] as PackedFloat32Array)[e[2]]
+ 			var dug: float = RenderTileField.dug_of(fd._cs[e[1]], e[2])
+ 			var now: float = fd.floor_lift(e[0], h, dug, true, fd._groove_at(e[1], e[2], 0.0, 0.0))
+ 			same = same and now == _was_rule(e[0], h, dug)
+ 			moved += 1 if now != 0.0 else 0
+-		_ok(same and moved > 0, "2. a crater on plain ground: at %d points its floor moves the ground, and at every point it's what it was, bit for bit" % moved)
++		_ok(same and moved > 0, "2. a crater on plain ground (up to %.0f units over its middle): at %d of %d points its floor moves the ground, and at every point it's what it was, bit for bit" % [float(plain[2]), moved, there.size()])
+ 		var lay: int = nodes[0][1] if not nodes.is_empty() else 0
+ 		for e in nodes:
+ 			if (fd._gs[e[1]] as PackedFloat32Array).size() > 0:
