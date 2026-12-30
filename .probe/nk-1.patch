@@ -1,0 +1,33 @@
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index aced01ff5..b002526f8 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -2421,12 +2421,12 @@ func _savedPlay(r: Dictionary, dir: String, mutate: Callable = Callable()) -> Di
+ ## A Pile-On for two with Orb's trial switches on (the caller turns them on): the host offers NetTrial.pileOnSetup() at PILE_ON_SEED, with the
+ ## keys of `su` over it (PILE_ON_NO_JUGGLE), the joiner adopts it, the bots play both seats, `frames` frames. No scripted hit-stops (pure): the
+ ## match as it plays. A report it saves goes in the run's own data folder.
+-func _pileOnRun(pname: String, more: Dictionary = {}, frames: int = PILE_ON_FRAMES, su: Dictionary = {}) -> Dictionary:
++func _pileOnRun(pname: String, more: Dictionary = {}, frames: int = PILE_ON_FRAMES, su: Dictionary = {}, sd: int = PILE_ON_SEED) -> Dictionary:
+ 	var keepT: int = ticks
+ 	ticks = frames
+ 	var setup: Dictionary = NetTrial.pileOnSetup()
+ 	setup.merge(su, true)
+-	var o: Dictionary = {"offer": {"seed": PILE_ON_SEED, "setup": setup}, "bots": PILE_ON_SEED, "pure": true, "tally": {}, "flights": [NetTrial.Flights.new(), NetTrial.Flights.new()],
++	var o: Dictionary = {"offer": {"seed": sd, "setup": setup}, "bots": sd, "pure": true, "tally": {}, "flights": [NetTrial.Flights.new(), NetTrial.Flights.new()],
+ 		"saveDir": OS.get_user_data_dir().path_join("lan_check_pileon")}
+ 	o.merge(more, true)
+ 	var r := _run(pname, true, true, 0, false, true, true, -1, true, [], true, false, -1, 0, o)
+@@ -2489,6 +2489,13 @@ func _pileOnRows() -> void:
+ 		var su: Dictionary = run[1]
+ 		var pname: String = run[0] + (" (the juggle off by the setup)" if su.has("juggle") else "")
+ 		var r := _pileOnRun(run[0], {}, PILE_ON_FRAMES, su)
++		var sd: int = PILE_ON_SEED
++		while su.has("juggle"):   # the juggle off: a roof send is rare, so up to eight seeds, the first that has everything
++			print("      %s: seed %d gave %d roofs, %d roofHits" % [pname, sd, int(r.tally.get("roofs", 0)), int(r.tally.get("roofHits", 0))])
++			if NetTrial.missing(r.tally, true).is_empty() or sd >= PILE_ON_SEED + 7:
++				break
++			sd += 1
++			r = _pileOnRun(run[0], {}, PILE_ON_FRAMES, su, sd)
+ 		var a: NetLan = r.lans[0]
+ 		var b: NetLan = r.lans[1]
+ 		var sa: NetSession = a.net.session
