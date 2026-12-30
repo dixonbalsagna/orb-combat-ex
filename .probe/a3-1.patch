@@ -1,0 +1,225 @@
+diff --git a/data/render/sight-line.json b/data/render/sight-line.json
+index 791e273a85a020285d6e82dd881b7e8335ef186d..37778789f66ce89648d004d3257fadb41013e491 100644
+--- a/data/render/sight-line.json
++++ b/data/render/sight-line.json
+@@ -15,7 +15,7 @@
+     "share": 0.5
+   },
+   "ramp": {
+-    "_about": "Off. On: near ground is held down by where it lies, not by where the camera stands this frame (render/core/near_ramp.gd; docs/rendering/near-ramp.md), so it keeps its shape while the camera moves. Only with Camera's lensFloor (data/camera/swing.json) on. slope: how steeply the ramp climbs from the fight's line toward the camera, a share of the way; the lens has to look down on the line more steeply than this wherever land stands to it. top: how high over the line's lowest ground land may stand at most, units (67.5 is 0.9 of a body; 0: no such limit), out to reach; reach: how far in front of the line it runs like that, units; beyond: how much more steeply it climbs past that. side: how far to either side the line's lowest ground counts, a share of the way in front. liftOut, liftMost: ground a hit raised on the line lets the ground in front stand up as well, out to liftOut times that height, liftMost units at most. opens: how much of a dig on the line opens the ground in front of it, 0 to 1. 0: nothing, a hit moves only the ground it dug or lifted itself (docs/design/ground-that-breaks.md 3.4); 1: all of it, down to the floor; from 0 up dig and digBack count. dig: from the bottom of a dug place the opened ground climbs at this slope, so the view reaches its floor; it may be steeper than slope, and the steeper it is the less untouched land goes down; digBack: how fast it closes again further out. letGo: after a turn of the planet, land the line left held stays held but where it's nearer the new line than this slope. Page words: nearramp, nonearramp.",
++    "_about": "Off. On: near ground is held down by where it lies, not by where the camera stands this frame (render/core/near_ramp.gd; docs/rendering/near-ramp.md), so it keeps its shape while the camera moves. Only with Camera's lensFloor (data/camera/swing.json) on. slope: how steeply the ramp climbs from the fight's line toward the camera, a share of the way; the lens has to look down on the line more steeply than this wherever land stands to it. top: how high over the line's lowest ground land may stand at most, units (67.5 is 0.9 of a body; 0: no such limit), out to reach; reach: how far in front of the line it runs like that, units; beyond: how much more steeply it climbs past that. side: how far to either side the line's lowest ground counts, a share of the way in front. liftOut, liftMost: ground a hit raised on the line lets the ground in front stand up as well, out to liftOut times that height, liftMost units at most. opens: how much of a dig on the line opens the ground in front of it, 0 to 1. 0: nothing, a hit moves only the ground it dug or lifted itself (docs/design/ground-that-breaks.md 3.4); 1: all of it, down to the floor; from 0 up dig and digBack count. dig: from the bottom of a dug place the opened ground climbs at this slope, so the view reaches its floor; it may be steeper than slope, and the steeper it is the less untouched land goes down; digBack: how fast it closes again further out. letGo: after a turn of the planet, land the line left held stays held but where it's nearer the new line than this slope. settles: off. On: a dig on the line takes the land in front of it down in the same tick, by no more than its own depth, in one slope (dig) from its floor to where that meets the ramp, so whoever lies in it is seen; opens then counts as 1 and digBack not at all. Page words: nearramp, nonearramp, nearrampopens, nonearrampopens.",
+     "on": false,
+     "slope": 0.1,
+     "top": 67.5,
+@@ -26,6 +26,7 @@
+     "digBack": 0.5,
+     "letGo": 1.0,
+     "opens": 0,
++    "settles": false,
+     "liftOut": 8,
+     "liftMost": 200
+   }
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 3eba4e883a9c31bd1798019c1091389a051fda5c..8e2d5d7ad4963bbb745cb20d90a78320fb1afa42 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/main.gd b/render/core/main.gd
+index d2d5a2c461c8cc37143c62e34aa5f663d025c4b2..d6485e90e4b85fd18afb332c0de585a5d654a01f 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -344,6 +344,7 @@ func _ready() -> void:
+ 	RenderTileGround.stands = (RenderTileGround.still_data().get("bodiesStand", false) == true or args.has("bodiesstand")) and not args.has("nobodiesstand")   # a body lands on the ground that is drawn, on the line or beside it (data/render/still-ground.json bodiesStand)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
++	RenderNearRamp.settles = RenderNearRamp.settling(args)   # ... and a dig takes the land in front of it down with it (ramp settles)
+ 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
+ 	var air: Dictionary = RenderTileGround.sight_data().get("air", {})
+ 	RenderTileGround.air_above = (air.get("on", false) == true or args.has("airabove")) and not args.has("noairabove")   # the band of air from high up (data/render/sight-line.json air)
+diff --git a/render/core/near_ramp.gd b/render/core/near_ramp.gd
+index 50f42b274b8571f858442fa63233136e3841fb6f..a42bcaf533f484f7ee73b34a71244c7759814dc6 100644
+--- a/render/core/near_ramp.gd
++++ b/render/core/near_ramp.gd
+@@ -35,6 +35,7 @@ const AT: float = 0.25        # units: a point read this near to where it now is
+ const NEAR := Vector2(16.0, 80.0)   # ... up to x it puts the tiles right in full, and nothing from y on
+ 
+ static var on: bool = false
++static var settles: bool = false       # a dig on the line takes the land in front of it down as far as somebody lying on its floor needs (data settles; share), set where a match starts
+ static var third_reach: bool = false   # tests only: the stretch the third cut read in a turn, whatever the picture needs of it (near_ramp_check --third-reach must fail its row "reach")
+ static var read_once: bool = false     # tests only: in a turn a point keeps what the tiles had where it was first read (near_ramp_check --read-once must fail its row "same")
+ static var no_ahead: bool = false   # tests only: a turn reads its points from the tiles alone, as at first (near_ramp_check --no-ahead must fail its turn)
+@@ -139,14 +140,19 @@ var _field: RenderTileField
+ static func numbers() -> Dictionary:
+ 	if _data.is_empty():
+ 		var d = RenderTileGround.sight_data().get("ramp")
+-		_data = d if d is Dictionary else {"on": false, "slope": 0.10, "top": 67.5, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.14, "digBack": 0.5, "letGo": 1.0, "opens": 0.0, "liftOut": 8.0, "liftMost": 200.0}
++		_data = d if d is Dictionary else {"on": false, "slope": 0.10, "top": 67.5, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.14, "digBack": 0.5, "letGo": 1.0, "opens": 0.0, "settles": false, "liftOut": 8.0, "liftMost": 200.0}
+ 	return _data
+ 
+ 
+ ## How much of a dig on the line opens the ground in front of it: 1 all of it, down to the floor; 0 nothing, so only what the hit itself moved changes and the lens rule has to show who's in the hole. In between the ramp
+ ## starts that share of the way down, and is closed again the sooner. 0 for now (docs/design/ground-that-breaks.md 3.4, 28 December). The share is taken where a point is read, so the table and the shader know nothing of it.
+ static func opens() -> float:
+-	return 1.0 if open_anyway else clampf(float(numbers().get("opens", 0.0)), 0.0, 1.0)
++	return 1.0 if open_anyway or settles else clampf(float(numbers().get("opens", 0.0)), 0.0, 1.0)
++
++
++## Does a dig take the land in front of it down with it (settles; page word nearrampopens)? Only with the ramp on.
++static func settling(args: Dictionary) -> bool:
++	return on and not args.has("nonearrampopens") and (numbers().get("settles", false) == true or args.has("nearrampopens"))
+ 
+ 
+ ## Is the ramp on, by the data and the page's words? Only together with the camera's lens rule (data/camera/swing.json pieces.lensFloor): the ramp takes no notice of where the lens stands, so alone it can leave the
+@@ -894,7 +900,7 @@ static func _span(st: PackedFloat64Array, k: int) -> Array:
+ ## What the shader reads (tile_read.gdshaderinc tile_ramp): the camera's frame is the line's own; a held line brings its own.
+ func uniforms(mats: Array, pv: Vector3, r: float) -> void:
+ 	var nd: Dictionary = numbers()
+-	var u: Dictionary = {"ramp_n": 1 + held.size(), "ramp_r": r, "ramp_u": _fold(line.place(pv, r)), "plane_tex": tex,
++	var u: Dictionary = {"ramp_settle": 1.0 if settles else 0.0, "ramp_n": 1 + held.size(), "ramp_r": r, "ramp_u": _fold(line.place(pv, r)), "plane_tex": tex,
+ 		"ramp_k": Vector4(float(nd.slope), float(nd.reach), float(nd.beyond), float(nd.side)), "ramp_dig": Vector4(_dig(), float(nd.digBack), float(nd.letGo), float(nd.top) if float(nd.top) > 0.0 else NONE),
+ 		"ramp_lift": Vector2(1.0, 0.0) if lift_old else Vector2(float(nd.liftOut), float(nd.liftMost))}
+ 	for i in range(held.size()):
+@@ -1020,8 +1026,12 @@ static func _dig() -> float:
+ 
+ 
+ ## How far a dig D deep on the line opens the ramp z in front of it.
++## settles: the opened ground is one slope (dig) from the floor of the dug place until it meets the ramp, wherever that is. Closed again at digBack from dg / dig out, a hillside stood in the way there: a body lying in a
++## trench half a body deep was three quarters hidden. It's never more than dg, and it depends on the digs and the line alone: while a trench grows, land goes down only by what the new piece asks over what's down already.
+ static func share(dg: float, z: float) -> float:
+ 	var nd: Dictionary = numbers()
++	if settles:
++		return maxf(dg + _climb(z) - _dig() * z, 0.0) if dg > 0.0 else 0.0
+ 	var rise: float = float(nd.slope) - _dig()
+ 	var far: float = dg / _dig()
+ 	return maxf(dg + rise * minf(z, far) - float(nd.digBack) * maxf(z - far, 0.0), 0.0) if dg > 0.0 else 0.0
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index 02927882fb32aa9ae8555673868957e5de4e5508..1af6c87794cf8514590dda3b440dd6fd4bca299c 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -504,6 +504,7 @@ uniform int ramp_n = 0;                  // 0: the sight line (tile_fore), as be
+ uniform float ramp_r = 1.0;              // the planet's radius, units
+ uniform vec4 ramp_k = vec4(0.10, 3000.0, 1.0, 0.43);    // slope, reach, beyond, side
+ uniform vec4 ramp_dig = vec4(0.10, 0.5, 1.0, 67.5);     // dig, digBack, letGo; how high over the line the slope climbs at most
++uniform float ramp_settle = 0.0;         // 1: an opened place is one slope from its floor up to the ramp (RenderNearRamp.share, settles)
+ uniform vec2 ramp_lift = vec2(8.0, 200.0);                // how far a hit's lift of the line reaches out in front of it: this many times its height, so many units at most
+ uniform float ramp_u = 0.0;              // the camera's place along the line, folded to the texture's length
+ // plane_tex holds the ramp's lines while it's on: 512 points 32 units apart; for the line now and each held one 8 rows of its ground, then 8 of the same ground as it's dug
+@@ -537,6 +538,9 @@ float ramp_limit(int o, float x, float du, float z) {
+ 	float dg = e - mix(ramp_row(o + 8 + r0, x), ramp_row(o + 8 + r1, x), f);   // under 0: a hit lifted the line
+ 	float far = dg / ramp_dig.x;
+ 	float open = dg > 0.0 ? max(dg + (ramp_k.x - ramp_dig.x) * min(z, far) - ramp_dig.y * max(z - far, 0.0), 0.0) : 0.0;
++	if (ramp_settle > 0.5) {
++		open = dg > 0.0 ? max(dg + min(ramp_k.x * min(z, ramp_k.y), ramp_dig.w) - ramp_dig.x * z, 0.0) : 0.0;
++	}
+ 	return e + min(ramp_k.x * min(z, ramp_k.y), ramp_dig.w) + ramp_k.z * (max(z - ramp_k.y, 0.0) + max(abs(du) - RAMP_FADE.x, 0.0)) - open + (dg < 0.0 ? max(-dg + z * dg / max(-dg, min(-dg * ramp_lift.x, ramp_lift.y)), 0.0) : 0.0);   // (RenderNearRamp._raised)
+ }
+ 
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index a295590ff4f28c4d9abc8a812629f41c7ef76d7e..a2c29cbf5fb1884325df974a6e7a0ab5b12cb435 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319928,6 +319928,54 @@
+         "pointer": "/ramp/opens"
+       }
+     },
++    {
++      "id": "render-sight-line-ramp-settles-required",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/ramp/settles"
++          ],
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": "/ramp"
++      }
++    },
++    {
++      "id": "render-sight-line-ramp-settles-type",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/ramp/settles": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/ramp/settles"
++      }
++    },
++    {
++      "id": "render-sight-line-ramp-settles-unknown",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/ramp/settle": true
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/ramp/settle"
++      }
++    },
+     {
+       "id": "render-sight-line-ramp-slope-required",
+       "schema": "render-sight-line.schema.json",
+diff --git a/tools/schemas/render-sight-line.schema.json b/tools/schemas/render-sight-line.schema.json
+index ad91d2be3e4f29d95c6ec39e50975b2d13e7376c..73136ae736b36924c3f5f5c3295cf927e8a28565 100644
+--- a/tools/schemas/render-sight-line.schema.json
++++ b/tools/schemas/render-sight-line.schema.json
+@@ -36,7 +36,7 @@
+       "type": "object",
+       "patternProperties": { "^_": {} },
+       "additionalProperties": false,
+-      "required": ["on", "slope", "top", "reach", "beyond", "side", "dig", "digBack", "letGo", "opens", "liftOut", "liftMost"],
++      "required": ["on", "slope", "top", "reach", "beyond", "side", "dig", "digBack", "letGo", "opens", "settles", "liftOut", "liftMost"],
+       "properties": {
+         "on": { "type": "boolean" },
+         "slope": { "type": "number", "minimum": 0.05, "maximum": 0.6 },
+@@ -48,6 +48,7 @@
+         "digBack": { "type": "number", "minimum": 0.05, "maximum": 10 },
+         "letGo": { "type": "number", "minimum": 0.1, "maximum": 10 },
+         "opens": { "type": "number", "minimum": 0, "maximum": 1 },
++        "settles": { "type": "boolean" },
+         "liftOut": { "type": "number", "minimum": 1, "maximum": 20 },
+         "liftMost": { "type": "number", "minimum": 0, "maximum": 1000 }
+       }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index b7e467c4691bc462c2a8c612b953a010b2cc5d7a..8178677deb7347144e4e89c815d33112df6b4dfa 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -318,6 +318,16 @@
+       "to": true,
+       "needs": ["lens_floor", "line_water", "swing_line"]
+     },
++    {
++      "id": "ramp_settles",
++      "what": "A hit that digs a trench or a crater takes the ground in front of it down in the same moment, never deeper than the hole itself, so you can see who's lying in it.",
++      "owner": "Rendering (docs/rendering/near-ramp.md); on trial for a film",
++      "file": "data/render/sight-line.json",
++      "path": ["ramp", "settles"],
++      "from": false,
++      "to": true,
++      "needs": ["near_ramp"]
++    },
+     {
+       "id": "lens_floor",
+       "what": "The camera never sinks low over the ground the fight is on, so land in front can't hide you. In a fresh crater it stays as high as it was before the hit. The picture moves up for it, gently, and never tips.",

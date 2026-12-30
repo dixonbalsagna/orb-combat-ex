@@ -1,0 +1,201 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  a1:
+    name: "Trench opening with the drawn cut, its check and control"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a1-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a1-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a1-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a1-3.patch
+          true
+          printf "near_ramp\nlens_floor\nline_water\nramp_settles\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          true
+          printf "near_ramp\nlens_floor\nline_water\nramp_settles\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { for f in render/core/near_ramp.gd render/tools/near_ramp_check.gd; do "$GODOT" --headless --path . --check-only --script res://$f; done
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/tools/near_ramp_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set +e
+          "$GODOT" --headless --path . --script res://render/tools/near_ramp_check.gd -- --settlesatonce > ctl.log 2>&1; code=$?
+          set -e
+          cat ctl.log
+          if grep -qE "Can't load script|Parse Error|File not found|Failed to load script" ctl.log; then echo "THE CONTROL NEVER RAN"; exit 1; fi
+          if ! grep -qE "FAIL +dug, with the cut" ctl.log; then echo "THE CONTROL SAID NO FAIL LINE: it must fail"; exit 1; fi
+          echo "the control fails for its own reason, as it must"
+  a2:
+    name: "Trench opening with the drawn cut, lying bodies"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a2-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a2-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a2-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a2-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a2-4.patch
+          true
+          printf "near_ramp\nlens_floor\nline_water\nramp_settles\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          true
+          printf "near_ramp\nlens_floor\nline_water\nramp_settles\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/camera/tests/lying_body_check.gd -- --ramp=on --say=762,858,942
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  a3:
+    name: "Trench opening with the drawn cut, shader on a screen"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a3-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a3-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a3-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a3-3.patch
+          true
+          printf "near_ramp\nlens_floor\nline_water\nramp_settles\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          true
+          printf "near_ramp\nlens_floor\nline_water\nramp_settles\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 >/dev/null; rc=0; xvfb-run -a -s "-screen 0 1280x720x24" "$GODOT" --path . --rendering-driver opengl3 --fixed-fps 60 --audio-driver Dummy --resolution 640x360 --script res://render/tools/floor_adds_check.gd > "$RUNNER_TEMP/a.txt" 2>&1 || rc=$?; echo "EXIT $rc"; grep -aE "SHADER ERROR|Shader compil|OpenGL API|^(ok|FAIL)|failed|passed" "$RUNNER_TEMP/a.txt" | cut -c1-260 | head -60; ! grep -aqE "SHADER ERROR|Shader compil" "$RUNNER_TEMP/a.txt" && exit $rc
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  a4:
+    name: "Trench opening with the drawn cut, switch off"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a4-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a4-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a4-2.patch
+          true
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/validate.js && node tools/trial-switches.mjs --check
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/tools/near_ramp_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code

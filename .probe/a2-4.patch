@@ -1,0 +1,259 @@
+diff --git a/render/camera/tests/lying_body_check.gd b/render/camera/tests/lying_body_check.gd
+new file mode 100644
+index 0000000..5debd63
+--- /dev/null
++++ b/render/camera/tests/lying_body_check.gd
+@@ -0,0 +1,253 @@
++extends SceneTree
++## Does drawn land hide a body that lies on the ground? (EP, 30 December 2026, after Orb: earth may cover a fighter briefly, not where it comes to rest.) It plays one Pile-On fight through the
++## game's own scene, headless, and asks every body that lies in the picture: one that's out of the fight (the pane's fallen pictures) and one that's still in it. Each is read along its whole
++## length, on its drawn bones, from the lens to twelve places between feet and head, against the ground as the pane's mesh draws it (render/tools/drawn_ground.gd). It reads and changes nothing.
++##   godot --headless --path . --script res://render/camera/tests/lying_body_check.gd -- [--ramp=on|off] [--planet=4] [--size=big] [--seed=94] [--ticks=1200] [--sink=<body heights>] [--say=762,858,942]
++## --ramp: the near ramp with what it needs (the lens's floor, the line over water), or today's pressed land; without it, as the data says. --sink: the control, every body is asked that much
++## lower than it's drawn, so the ground in front must hide it and the last row must fail.
++## Not read: a split picture or a shot, a body in flight, one off the screen. Houses, water and other bodies aren't land.
++
++const DrawnGround = preload("res://render/tools/drawn_ground.gd")
++const Fight = preload("res://render/camera/tests/slide_hold_check.gd")   # (its scripted player)
++const DT: float = 1.0 / 60.0
++const EVERY: int = 6           # ticks between two readings
++const PLACES: int = 12         # along a body
++const HALF: float = 0.5        # hidden: more than this share of its length ...
++const LONG: int = 30           # ... for more ticks than this, one after the other, since it came to rest
++const FEW: int = 2             # bodies that lay in the picture for longer than LONG: fewer is no reading
++const OFF: float = 11.0        # units of the sight line next to the body that aren't asked: the ground it lies on
++const SLACK: float = 2.0       # units a line must pass under the land to be behind it
++const SPINE: Array = [["foot_l", "foot_r"], ["shin_l", "shin_r"], ["thigh_l", "thigh_r"], ["pelvis"], ["spine_2"], ["neck"], ["head"]]
++
++var ramp: String = ""
++var planet: int = 4
++var size: String = "big"
++var seed: int = 94
++var ticks: int = 1200
++var sink: float = 0.0
++var say: Array = []
++var main: Node
++var fails: int = 0
++var _pad_state: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0, "rest": 0}
++var _bodies: Dictionary = {}   # key -> what was read of it
++var _was: Dictionary = {}      # a fighter's place at the last reading
++var _read: int = 0
++var _left: int = 0
++
++
++func _ok(cond: bool, what: String) -> void:
++	print("%s %s" % ["ok  " if cond else "FAIL", what])
++	fails += int(not cond)
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--ramp="):
++			ramp = a.substr(7)
++		elif a.begins_with("--planet="):
++			planet = int(a.substr(9))
++		elif a.begins_with("--size="):
++			size = a.substr(7)
++		elif a.begins_with("--seed="):
++			seed = int(a.substr(7))
++		elif a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a.begins_with("--sink="):
++			sink = float(a.substr(7))
++		elif a.begins_with("--say="):
++			say = Array(a.substr(6).split(",")).map(func(v): return int(v))
++		else:
++			printerr("lying_body_check: %s?" % a)
++			quit(2)
++			return
++	if not ramp in ["", "on", "off"]:
++		printerr("lying_body_check: --ramp=on or off")
++		quit(2)
++		return
++	RenderTileField.steady_fill = true
++	if ramp != "":   # (before the game reads them)
++		RenderTileGround.sight_data()["ramp"]["on"] = ramp == "on"
++		RenderTileGround.sight_data()["endsOnWater"] = ramp == "on"
++		CamPlaces.data()["pieces"]["lensFloor"] = ramp == "on"
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	await process_frame
++	var sv := SplitView.new()   # (the game's own compositor, which a tool's main has none of)
++	main.split_view = sv
++	main.add_child(sv)
++	main._sync_split_options()
++	sv.attach(main)
++	main.host.vfx.auto_quality = false
++	var su: Dictionary = {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size}
++	WorldStarts.data()["enabled"] = true
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	main.ui_hud.opts["control_hints"] = "off"
++	main.ui_hud.opts["reduce_flashing"] = true
++	main.start_match(seed, {"p1": false, "p2": true}, su)
++	var host: SimHost = main.host
++	host.release_all()
++	host.hub.pad_button(0, "back", true)
++	host.hub.pad_button(0, "back", false)
++	host.take_players()
++	var asked: int = -1
++	var guard: int = 0
++	while host.ticks < ticks and guard < ticks * 4 + 20000:
++		guard += 1
++		if asked != host.ticks:   # (once a tick: the scripted player keeps count)
++			asked = host.ticks
++			host.film_in = [Fight._pad(host.S, 0, _pad_state, host.ticks), null]
++		var before: int = host.ticks
++		main.frame(DT)
++		if host.ticks == before:
++			await process_frame   # (the match's start waits for real frames)
++			continue
++		if host.ticks != before + 1:
++			_ok(false, "%d ticks in one frame, so the scripted player missed one" % (host.ticks - before))
++			break
++		if before % EVERY == 0:
++			_look(host.S, before)
++	_say(host)
++	host.film_in = [null, null]
++	quit(1 if fails > 0 else 0)
++
++
++## Every body that lies in the picture after the step of tick t.
++func _look(S: SimState, t: int) -> void:
++	var pw = main.pane
++	var r = main.split_rig
++	if pw._tiles == null or r.current().sep > 0.0 or r.solo_kind != "" or r.intro_active or r.fold_active or r._ov_kind != "":
++		_left += 1
++		return
++	_read += 1
++	for j in range(pw.fallen_views.size()):
++		var at: Array = pw._fallen_at[j]
++		if at.is_empty() or at[10] == null or not pw.fallen_views[j].visible:   # (no picture, still in the air, or off the screen)
++			continue
++		_body(S, t, "out, picture %d of tick %d" % [j, int(round(float(at[4]) / SimConst.DT))], pw.fallen_views[j])
++	for i in range(S.fighters.size()):
++		var f = S.fighters[i]
++		if f.out or i >= pw.fighter_views.size() or not pw.fighter_views[i].visible:
++			_was.erase(i)
++			continue
++		var here := Vector3(f.x, f.y, f.z)
++		var moved: float = INF
++		if _was.has(i):
++			moved = Vector3(SimWrap.sdx(_was[i].x, here.x), here.y - _was[i].y, here.z - _was[i].z).length()
++		_was[i] = here
++		if moved < SLACK and here.y - WorldTerrain.groundY(S, f.x, f.z) < 0.25 * CamParams.BODY_H and _flat(pw.fighter_views[i]):
++			_body(S, t, "in the fight, body %d" % i, pw.fighter_views[i])
++
++
++## Its drawn line from the feet to the head, bone by bone.
++func _line(fv) -> Array:
++	var out: Array = []
++	if fv.anim_body == null:
++		return out
++	var sk: Skeleton3D = fv.anim_body.skel
++	for names in SPINE:
++		var p := Vector3.ZERO
++		for n in names:
++			p += sk.global_transform * sk.get_bone_global_pose(int(AnimRig.index[n])).origin
++		out.append(p / float(names.size()))
++	return out
++
++
++## Lying: the line rises by less than half of its length.
++func _flat(fv) -> bool:
++	var l: Array = _line(fv)
++	return not l.is_empty() and absf(l[6].y - l[0].y) < 0.5 * CamParams.BODY_H and l[3].y - minf(l[0].y, l[6].y) < 0.4 * CamParams.BODY_H
++
++
++func _body(S: SimState, t: int, key: String, fv) -> void:
++	var l: Array = _line(fv)
++	var cam: Camera3D = main.pane.cam_rig
++	if l.is_empty() or cam.is_position_behind(l[3]):
++		return
++	var on: Vector2 = cam.unproject_position(l[3])
++	if on.x < 0.0 or on.y < 0.0 or on.x > 1280.0 or on.y > 720.0:
++		return
++	var whole: float = 0.0
++	for k in range(6):
++		whole += l[k].distance_to(l[k + 1])
++	var behind: int = 0
++	for n in range(PLACES):
++		var go: float = whole * (float(n) + 0.5) / float(PLACES)
++		var k: int = 0
++		while k < 5 and go > l[k].distance_to(l[k + 1]):
++			go -= l[k].distance_to(l[k + 1])
++			k += 1
++		var p: Vector3 = (l[k] as Vector3).move_toward(l[k + 1], go) - Vector3(0.0, sink * CamParams.BODY_H, 0.0)
++		behind += int(_behind(S, p, cam.global_position))
++	var share: float = float(behind) / float(PLACES)
++	if not _bodies.has(key) or t - int(_bodies[key].last) > EVERY:   # (new, or it was away: a spell doesn't run on through that)
++		var had: Dictionary = _bodies.get(key, {"from": t, "n": 0, "worst": 0.0, "at": t, "long": 0, "long_at": t})
++		had["since"] = -1
++		_bodies[key] = had
++	var b: Dictionary = _bodies[key]
++	b.last = t
++	b.n += 1
++	if share > b.worst:
++		b.worst = share
++		b.at = t
++	if share > HALF:
++		if b.since < 0:
++			b.since = t
++		if t - b.since > b.long:
++			b.long = t - b.since
++			b.long_at = b.since
++	else:
++		b.since = -1
++	if say.has(t):
++		print("     at tick %d (%.1f s): %s, %d of %d places behind the land" % [t, float(t) / 60.0, key, behind, PLACES])
++
++
++## Does drawn land stand on the line from p to the lens? The mesh itself is asked only where the tiles' own height comes near the line: it's slow.
++func _behind(S: SimState, p: Vector3, eye: Vector3) -> bool:
++	var pw = main.pane
++	var tg = pw._tiles
++	var far: float = p.distance_to(eye)
++	var way: Vector3 = (eye - p) / maxf(far, 0.001)
++	var go: float = OFF
++	while go < far:
++		var q: Vector3 = p + way * go
++		var up: float = q.y + pw.mats.sag(q.x, q.z)
++		var d: Vector3 = DrawnGround.under(pw, tg, SimWrap.wrap(pw.view_cam_x + q.x), q.z)
++		if up < tg.fore_at(tg.field.height_at(d), tg.chart(d)) + 30.0:
++			var got: Array = DrawnGround.at(S, pw, tg, pw.planet.tile_field, d)
++			if not got.is_empty() and up < float(got[0]) - SLACK:
++				return true
++		go += 10.0 if go < 400.0 else 40.0
++	return false
++
++
++func _say(host: SimHost) -> void:
++	var tg = main.pane._tiles
++	var su: Dictionary = host.setup_used
++	var lies: bool = tg != null and tg.ramp != null and main.split_rig.lens_floor and RenderTileGround.line_water   # (what the picture really has, not what was asked)
++	print("     planet %d %s, seed %d, %d ticks; ramp asked %s, whole in the picture %s, lens rule %s; bodies asked %.1f body heights lower; match hash at the end %s" % [int(su.get("planet", -1)),
++		WorldPlanetSize.nameOf(su), seed, host.ticks, ramp if ramp != "" else "as the data", str(lies), str(main.split_rig.lens_floor), sink, str(SimHash.stateHash(host.S).gameplay)])
++	print("     %d readings, %d left out (a split picture or a shot)" % [_read, _left])
++	var enough: int = 0
++	var hidden: int = 0
++	for key in _bodies:
++		var b: Dictionary = _bodies[key]
++		enough += int(int(b.n) * EVERY > LONG)
++		hidden += int(int(b.long) > LONG)
++		print("     %s: read %d times from tick %d, at the most %d in 100 of its length behind the land (tick %d); more than half for %d ticks on end%s" % [key, b.n, b["from"], int(round(100.0 * b.worst)),
++			b.at, b.long, " from tick %d" % b.long_at if b.long > 0 else ""])
++	_ok(host.ticks >= ticks, "the fight was played to tick %d" % ticks)
++	_ok(ramp == "" or (lies if ramp == "on" else not lies and tg != null and tg.ramp == null), "the ramp is as asked")
++	_ok(enough >= FEW, "%d bodies lay in the picture for over half a second (at least %d)" % [enough, FEW])
++	_ok(hidden == 0, "%d of %d lying bodies had more than half their length behind drawn land for over half a second" % [hidden, _bodies.size()])
++	print("lying_body_check: %s" % ("%d FAILED" % fails if fails > 0 else "all passed"))
