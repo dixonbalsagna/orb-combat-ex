@@ -1,0 +1,175 @@
+diff --git a/sim/director/tools/arc_check.gd b/sim/director/tools/arc_check.gd
+index 794c794..7e4ed90 100644
+--- a/sim/director/tools/arc_check.gd
++++ b/sim/director/tools/arc_check.gd
+@@ -23,6 +23,7 @@ func _init() -> void:
+ 	_meteorBowl()
+ 	_sides()
+ 	_crater()
++	_through()
+ 	_brake()
+ 	_stickSide()
+ 	DirArc.setForce(-1)
+@@ -36,9 +37,12 @@ func _expect(ok: bool, what: String) -> void:
+ 		failed += 1
+ 
+ 
+-func _fresh(seed: int = 11) -> SimState:
++func _fresh(seed: int = 11, planet: int = 7, size: String = "") -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"planet": 7, "touch": 2, "planetGen": 3, "intro": false, "horde": false})
++	var plays: Dictionary = {"planet": planet, "touch": 2, "planetGen": 3, "intro": false, "horde": false}
++	if size != "":
++		plays["planetSize"] = size
++	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, plays)
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.hp = 100000.0
+@@ -440,6 +444,147 @@ func _crater() -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## A meteor that comes down through a building: World's pass (WorldBrunt.through) hurts it by arc.towerShare of its hit points at most, or brings it down floor by floor, and the body flies on as if nothing
++## stood there. The buildings are the planet's own, where they stand on the fighters' line (one can't be put there by hand: on a field world its depth is read from the hold); the send is placed so that
++## the falling part of its curve ends in one. Control: the same send with the building gone.
++func _through() -> void:
++	var found: Dictionary = {}
++	var tried: String = ""
++	for w in [[7, 11], [9, 21], [9, 11], [7, 21], [4, 11], [5, 11]]:   # planet and match seed: where the fighters' line runs goes by both
++		var n: Array = _under(w[0], w[1], found)
++		tried += " planet %d, seed %d: %d standing, %d on the line, %d a curve ends in;" % [w[0], w[1], n[0], n[1], n[2]]
++		if found.size() == 2:
++			break
++	print("      the meteor's buildings, on big planets:" + tried)
++	_expect(not found.is_empty(), "a building for a meteor to come down in (%d of 2 kinds)" % found.size())
++	for what in ["a house", "a tall building"]:
++		if found.has(what):
++			_met(what, found[what])
++		else:
++			print("  read  %s: none on these planets, so that kind isn't shown" % what)
++
++
++func _met(what: String, at: Dictionary) -> void:
++	var on: Dictionary = _pass(at, true)
++	var off: Dictionary = _pass(at, false)
++	var most: float = float(DirArc.cfg().towerShare)
++	_expect(on.met > 0, "%s (planet %d, building %d): the meteor meets it at tick %d (planned for %d)" % [what, at.planet, at.b, on.met, at.age])
++	_expect(on.word in ["through", "collapse", "pancake"], "  the pass is told: '%s' (%d event(s))" % [on.word, on.n])
++	_expect(on.lost > 0.0, "  it's hurt: %.3f of its hit points" % on.lost)
++	_expect(on.lost <= most + 0.0001 or (what == "a tall building" and on.word in ["collapse", "pancake"]), "  by no more than %.2f, unless its floors come down" % most)
++	var apart: float = 0.0
++	for k in range(mini(on.way.size(), off.way.size())):
++		apart = maxf(apart, SimDetMath.hypot(SimWrap.sdx(on.way[k][0], off.way[k][0]), on.way[k][1] - off.way[k][1]))
++	_expect(on.way.size() == off.way.size() and apart < 0.01, "  the same curve and landing as with nothing there (%d and %d ticks, %.3f units apart at most)" % [on.way.size(), off.way.size(), apart])
++	_expect(off.met < 0 and off.n == 0, "  control, the building gone: not met (%d), no event of it (%d)" % [off.met, off.n])
++
++
++## Adds to `found` the first house and the first tall building of this planet that a meteor's curve is inside on one of its last ticks: {"planet", "seed", "b", "x", "side", "age"}. Back: how many stand, how many of
++## them are on the line, and how many of those a curve ends in, until both kinds are found.
++func _under(planet: int, seed_: int, found: Dictionary) -> Array:
++	var S := _fresh(seed_, planet, "big")
++	var r: Dictionary = DirArc._row(0)
++	var c: Dictionary = DirArc.cfg()
++	var ks: float = DirArc._scale()
++	var total: int = DirArc._ticks(r)
++	var n: Array = [0, 0, 0]
++	SimField.far()
++	for bi in range(S.buildings.size()):
++		var b = S.buildings[bi]
++		if not b.alive or b.hp < b.maxhp or WorldSettle.noTarget(b.landmark):
++			continue
++		n[0] += 1
++		if not SimBox.span(b, 0.0, 0.0, 0.0):
++			continue
++		var x: float = SimWrap.wrap(b.x + (SimBox.lo + SimBox.hi) * 0.5)
++		if not SimBox.meets(b, x, 0.0, 0.0, 0.0):
++			continue
++		n[1] += 1
++		var what: String = "a house" if WorldBrunt.isHouse(b) else "a tall building"
++		if found.has(what):
++			continue
++		var at: Dictionary = _aimAt(S, b, x, r, c, ks, total)
++		if at.is_empty():
++			continue
++		n[2] += 1
++		at["planet"] = planet
++		at["seed"] = seed_
++		at["b"] = bi
++		found[what] = at
++		if found.size() == 2:
++			break
++	SimField.near()
++	SimCore.dispose(S)
++	return n
++
++
++## Where to send from, and which way, so that the curve is at x inside b, over the ground there and not landed before.
++func _aimAt(S: SimState, b, x: float, r: Dictionary, c: Dictionary, ks: float, total: int) -> Dictionary:
++	var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) - 5.0
++	if top < _low(S, x) + 20.0:
++		return {}
++	for side in [1.0, -1.0]:
++		for age in range(total - 1, total - 30, -1):
++			var u: float = DirArc.along(float(age) / float(total), float(r.apex), float(c.apexU))
++			var x0: float = SimWrap.wrap(x - side * float(r.d) * ks * u)
++			var y: float = _curveY(S, x0, u, side, r, c, ks)
++			if y > top or y < _low(S, x) + 20.0:
++				continue
++			var clear: bool = true
++			for k in range(int(ceil(float(r.apex) * float(total))), age):
++				var v: float = DirArc.along(float(k) / float(total), float(r.apex), float(c.apexU))
++				if _curveY(S, x0, v, side, r, c, ks) <= _low(S, SimWrap.wrap(x0 + side * float(r.d) * ks * v)) + 1.0:
++					clear = false
++					break
++			if clear:
++				return {"x": x0, "side": side, "age": age}
++	return {}
++
++
++func _low(S: SimState, x: float) -> float:
++	return maxf(WorldTerrain.groundY(S, x), WorldWater.surfaceAt(S, x))
++
++
++func _curveY(S: SimState, x0: float, u: float, side: float, r: Dictionary, c: Dictionary, ks: float) -> float:
++	var g0: float = WorldTerrain.groundY(S, x0) + 10.0
++	return g0 + (_low(S, SimWrap.wrap(x0 + side * float(r.d) * ks)) - g0) * u + DirArc.rise(u, float(r.h) * ks, float(c.skew))
++
++
++## The meteor from at.x, tick by tick until it lands. met: the tick the curve took the building as met (DirArc.A_LASTB, before World is asked); what World did to it is read on the tick of its event, before the
++## landing's own blast.
++func _pass(at: Dictionary, stands: bool) -> Dictionary:
++	var S := _fresh(int(at.seed), int(at.planet), "big")
++	var D = S.fighters[1]
++	var b = S.buildings[int(at.b)]
++	b.alive = stands
++	D.x = float(at.x)
++	SimField.far()
++	D.y = WorldTerrain.groundY(S, D.x) + 10.0
++	SimField.near()
++	D.z = 0.0
++	DirArc.send(S, S.fighters[0], D, 0, float(at.side))
++	S.out.fx.clear()
++	var out: Dictionary = {"met": -1, "n": 0, "word": "", "lost": 0.0, "way": []}
++	var hp0: float = b.hp
++	var total: int = DirArc._ticks(DirArc._row(0))
++	for t in range(total + 5):
++		DirArc.step(S, D, SimConst.DT)
++		if out.met < 0 and DirArc._g(D, DirArc.A_LASTB) == int(at.b) + 1:
++			out.met = t + 1
++		for e in S.out.fx:
++			if e.type == "building_hit" and int(e.b) == int(at.b):
++				out.n += 1
++				if out.n == 1:
++					out.word = String(e.outcome)
++					out.lost = (hp0 - maxf(0.0, b.hp)) / b.maxhp
++		S.out.fx.clear()
++		out.way.append([D.x, D.y])
++		if DirArc._g(D, DirArc.A_ROW) == 0:
++			break
++	SimCore.dispose(S)
++	return out
++
++
+ ## The brake: nothing before the end of the hang; from there it leaves the curve on its heading.
+ func _brake() -> void:
+ 	var S := SimCore.createSim()
