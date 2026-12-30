@@ -1,0 +1,51 @@
+World, 29 December (EP): the full-hit rows and the air drop stand on ground level along the throw (40 over 1,500). After 5-trench-stage. NOT PARSED, NOT RUN. Base 01c716f8c.
+
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index c5e34b5..346ac7c 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -347,18 +347,38 @@ func _plow() -> void:
+ 
+ 	# a full hit's hole in soil, and one twice as deep as the throw goes through. Staged on the level stretch the check finds (_flat), not at the baked start: the planet change
+ 	# moved the ground there, and these rows are of the hole, not of the slope beyond it
+-	var ground = load("res://sim/world/tools/find_ground.gd")
++	# (29 December, EP) level ALONG the throw: over its first 1,500 units the ground differs by at most 40. A slope here is the ground's answer, not the rule's.
+ 	var level: float = -1.0
+ 	var on: int = 7   # the planet the stretch is on: the first of these that has one
++	var tried: int = 0
++	var spread: float = 0.0
+ 	for planet in [7, 4, 5, 9]:
+ 		var Q := _entry(planet, false)
+-		var at_: Dictionary = ground.level(Q, Q.fighters[0].x)
+-		print("  planet %d: %s" % [planet, at_.why])
++		for i in range(0, SimConst.NC, 25):
++			var x: float = float(i) * SimConst.COL
++			if not WorldStructures.along(Q, SimWrap.wrap(x - 900.0), SimWrap.wrap(x + 6000.0), 10.0).is_empty():
++				continue
++			tried += 1
++			var lo: float = 1.0e12
++			var hi: float = -1.0e12
++			var wet: bool = false
++			for k in range(0, 61):
++				var xk: float = SimWrap.wrap(x + 25.0 * float(k))
++				wet = wet or WorldTerrain.seaAt(Q, xk) or WorldWater.depthAt(Q, xk) > 0.0
++				var g: float = WorldTerrain.groundY(Q, xk)
++				lo = minf(lo, g)
++				hi = maxf(hi, g)
++			if not wet and hi - lo <= 40.0:
++				level = x
++				on = planet
++				spread = hi - lo
++				break
+ 		SimCore.dispose(Q)
+-		if at_.ok:
+-			level = float(at_.x)
+-			on = planet
++		if level >= 0.0:
+ 			break
++	print("  full-hit stage: planet %d x %.0f, ground differs by %.0f over 1,500 units, %d places tried" % [on, level, spread, tried])
++	if level < 0.0:
++		print("  full-hit stage: NO place is level to 40 over 1,500 units on planets 7, 4, 5, 9")
+ 	ok(level >= 0.0, "the staging: a level stretch for the full-hit rows (planet %d, x %.0f)" % [on, level])
+ 	for t in [1.0, 2.0, 3.0, 4.0]:
+ 		if level < 0.0:
