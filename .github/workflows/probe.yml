@@ -1,0 +1,973 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  x70:
+    name: "Slides themselves counted, planet 7, ramps as today"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/x70-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/x70-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=7 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  x71:
+    name: "Slides themselves counted, planet 7, ramps mended"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/x71-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/x71-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=7 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  x40:
+    name: "Slides themselves counted, planet 4, ramps as today"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/x40-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/x40-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=4 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  x41:
+    name: "Slides themselves counted, planet 4, ramps mended"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/x41-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/x41-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=4 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  x50:
+    name: "Slides themselves counted, planet 5, ramps as today"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/x50-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/x50-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=5 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  x51:
+    name: "Slides themselves counted, planet 5, ramps mended"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/x51-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/x51-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=5 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  x90:
+    name: "Slides themselves counted, planet 9, ramps as today"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/x90-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/x90-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=9 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  x91:
+    name: "Slides themselves counted, planet 9, ramps mended"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/x91-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/x91-1.patch
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+          python3 - <<'P'
+          import re
+          f="sim/director/tools/finish_count.gd"; t=open(f).read()
+          if "SLIDES" in t: raise SystemExit(0)
+          n=t.count("_match(int(sd), ticks, T)"); assert n==1, n
+          t=t.replace("_match(int(sd), ticks, T)","_match(int(sd), ticks, T, _extra(seeds.find(sd)))")
+          a="\tprint(\"the finish's landing:"; assert t.count(a)==1
+          t=t.replace(a,"\t_base = {\"planet\": int(planets[0]), \"planetGen\": 3, \"planetSize\": size}\n\t_head = \"SLIDES\"\n"+a)
+          def one(a,b):
+              global t
+              assert t.count(a)==1,(t.count(a),a); t=t.replace(a,b)
+          one("\tvar met: Dictionary = {}","\tvar sk: Dictionary = {}\n\tvar met: Dictionary = {}")
+          one("\t\tfor f in live.keys():\n\t\t\tvar v: Array = live[f]","""\t\tfor k in range(2, S.fighters.size()):
+          \t\t\tvar g = S.fighters[k]
+          \t\t\tvar on: bool = not g.out and g.slide > 0.0 and g.tumbleT < 0
+          \t\t\tif on and not sk.has(k):
+          \t\t\t\tsk[k] = [S.tick, 0.0, g.x]
+          \t\t\telif on:
+          \t\t\t\tsk[k][1] += absf(SimWrap.sdx(float(sk[k][2]), g.x)) / BH
+          \t\t\t\tsk[k][2] = g.x
+          \t\t\telif sk.has(k):
+          \t\t\t\tvar how: String = "gone" if g.out else ("rolls" if g.tumbleT >= 0 else ("air" if DirFinish.over(S, g) > 0.15 * BH else "stops"))
+          \t\t\t\tif not T.has("sl"):
+          \t\t\t\t\tT["sl"] = []
+          \t\t\t\tT.sl.append([how, float(sk[k][1]), S.tick - int(sk[k][0])])
+          \t\t\t\tsk.erase(k)
+          \t\tfor f in live.keys():
+          \t\t\tvar v: Array = live[f]""")
+          one("\t\tfor h in T.ways:\n","""\t\tvar sl: Array = T.get("sl", [])
+          \t\tfor least in [0.0, 1.0, 3.0]:
+          \t\t\tvar pick: Array = sl.filter(func(q): return q[1] >= least)
+          \t\t\tvar ls: Array = pick.map(func(q): return q[1])
+          \t\t\tls.sort()
+          \t\t\tvar ends: Dictionary = {}
+          \t\t\tfor q in pick:
+          \t\t\t\tends[q[0]] = int(ends.get(q[0], 0)) + 1
+          \t\t\tprint("SLID| %.0f bh or more along the ground: %d stretches, %.0f bh in all, middle %.1f, a tenth over %.1f, most %.1f; how each ends: %s" % [least, ls.size(), ls.reduce(func(a, b): return a + b, 0.0), ls[ls.size() / 2] if not ls.is_empty() else 0.0, ls[ls.size() * 9 / 10] if not ls.is_empty() else 0.0, ls[-1] if not ls.is_empty() else 0.0, str(ends)])
+          \t\tfor h in T.ways:
+          """)
+          open(f,"w").write(t)
+          P
+          printf "slide_crest\n" >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --planets=9 --size=big --only=on --seeds=1017191,2210477,4400003,5550123,4400005,6600007,7700009,8800011,1200017,1300021,1400029,1500031,1600033,1700039,1800041,1900043,2000053,2100059,2200061,2300069,2400077,2500081,2600083,2700089
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
