@@ -75,6 +75,8 @@ class Plates extends RefCounted:
 	var pairs := PackedFloat64Array()
 	var waves := PackedFloat64Array()   # WorldRanges.belt's seeded draws, a row a stream a pair (WorldRanges._waveTable)
 	var giants := PackedFloat64Array()
+	var domes := PackedFloat64Array()   # under the giants' rule: a mountain of its own at each giant (WorldRanges)
+	var told: Dictionary = {}   # and what the rule chose, for tools
 	var dots := PackedFloat64Array()
 	var list := PackedInt32Array()
 	var lx: float = 0.0
