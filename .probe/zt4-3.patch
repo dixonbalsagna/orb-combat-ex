@@ -1,0 +1,187 @@
+diff --git a/render/core/near_ramp.gd b/render/core/near_ramp.gd
+index aa3b529e2c5037535d9824b6407b7de83f2ec378..34ff7b57a95aea6f3f2528c68d464a37a73546fb 100644
+--- a/render/core/near_ramp.gd
++++ b/render/core/near_ramp.gd
+@@ -64,7 +64,10 @@ var _n: int = 0
+ var _hash: int = 0
+ var _store := PackedFloat64Array()
+ var _late: Dictionary = {}    # settles: hits not drawn yet: {its place in the store: the line's points it reaches (first, last)}. Those points stay as they were until it is
+-var _drawn_yet: Callable      # ... and who says so (RenderTileGround._mark_drawn: a place in the store -> bool)
++var _going: Dictionary = {}   # settles: points going down with their blow's bowl: {point: [what's read there, how deep it was opened when that began, the blow's place in the store, how far its bowl was open then, the furthest since]}
++var _opening: Array = []      # ... the blows whose bowls began to open in this picture: [place in the store, first point, last point]
++static var late_step: bool = false     # tests only: the land waits until the bowl is whole and drops in one picture, as before (near_ramp_check --settleslate must fail its row "dug, together")
++var _drawn_yet: Callable      # ... and who says so (RenderTileGround._mark_open: a place in the store -> how far it's open, under 0: not drawn)
+ var _soft: Dictionary = {}    # points a turn left as the tiles have them, still to be read from the match: {point: its ground there, NAN not yet read}
+ var _ahead: Dictionary = {}   # points of a turn's end line, read from the match before the line gets there: {point: [where it was read, its ground]}
+ var _out_n: int = -1          # the point looked over last, counted outward from the place the line turns about; how many in a row had nothing to read, and how far off its place the worst of them was
+@@ -185,6 +188,7 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
+ 		_soft.clear()
+ 		_ahead.clear()
+ 		_late.clear()
++		_going.clear()
+ 		_turning = false
+ 		_n = 0
+ 		_hash = 0
+@@ -198,10 +202,12 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
+ 		_turning = false
+ 		line.empty()
+ 		_late.clear()
++		_going.clear()
+ 		_lay(pv, hd, sd, 0.0)
+ 	elif off > AXIS_TOL:
+ 		if not _turning:
+ 			_hold()
++			_going.clear()
+ 			_turning = true
+ 			_ahead.clear()
+ 			_out_n = -1
+@@ -721,10 +727,12 @@ func _read_still(S: SimState, field: RenderTileField, c: int, half: float) -> vo
+ 		for k in range(maxi(touched.x, line.lo), mini(touched.y, line.hi - 1) + 1):
+ 			if _waits(k):
+ 				continue
+-			_put(k, _read(S, field, k))
++			_begin(k, _read(S, field, k))
+ 			_soft.erase(k)
+ 		_reckon(maxi(touched.x, line.lo), mini(touched.y, line.hi - 1))
+ 		sent = true
++	if _go_on():
++		sent = true
+ 	var first: bool = line.hi - line.lo < 2 * ceili(half / STEP)   # nothing to see yet: all of it at once
+ 	var room: int = 4 * KEEP if first else READS
+ 	while room > 0 and (line.lo > lo or line.hi < hi):
+@@ -862,7 +870,7 @@ func _hits(S: SimState, r: float) -> Vector2i:
+ 		var sk: int = int(S.store[k * W + WorldStore.O_SUP])
+ 		if sk >= 0 and sk < k:
+ 			to = _join(to, _reach(S.store, sk, r))
+-		if _drawn_yet.is_valid() and not at_once and to.y >= to.x and not _drawn_yet.call(k):
++		if _drawn_yet.is_valid() and not at_once and to.y >= to.x and _open_of(k) < 1.0:
+ 			_late[k] = to
+ 		else:
+ 			out = _join(out, to)
+@@ -874,13 +882,57 @@ func _hits(S: SimState, r: float) -> Vector2i:
+ ## pictures before the blow's own hole and its earth were there (planet 4's first fight, 30 December). Yes or no for a hit, by what is drawn.
+ func _come() -> Vector2i:
+ 	var out := Vector2i(0, -1)
++	_opening.clear()
+ 	for k in _late.keys():
+-		if not _drawn_yet.is_valid() or _drawn_yet.call(int(k)):
++		var o: float = _open_of(int(k))
++		if o >= 0.0:
++			if o < 1.0:
++				_opening.append([int(k), _late[k].x, _late[k].y])
+ 			out = _join(out, _late[k])
+ 			_late.erase(k)
+ 	return out
+ 
+ 
++## How far the bowl of the store's record k is open in the picture (0 to 1); under 0: it isn't in it yet.
++func _open_of(k: int) -> float:
++	var o: float = float(_drawn_yet.call(k)) if _drawn_yet.is_valid() else 1.0
++	return -1.0 if late_step and o < 1.0 else o
++
++
++## Point k, whose ground a hit has changed to v: with a bowl that's opening it goes there as the bowl does (RL-595), from where it stands now, so a second blow in the middle never lifts it; else at once.
++func _begin(k: int, v: Vector2) -> void:
++	_going.erase(k)
++	for e in _opening:
++		if k >= e[1] and k <= e[2]:   # (of two that begin together, the one less far open)
++			var o: float = _open_of(e[0])
++			if not _going.has(k) or o < _going[k][3]:
++				var q: int = k & (N - 1)
++				_going[k] = [v, line.rows[q] - line.rows[N * ROWS + q], e[0], o, o]
++	if not _going.has(k):
++		_put(k, v)
++
++
++## The points on their way, one picture further. Set off by the blow's record alone: neither the camera nor the fighters are asked.
++func _go_on() -> bool:
++	var a: int = 1 << 40
++	var b: int = -(1 << 40)
++	for k in _going.keys():
++		var g: Array = _going[k]
++		if k < line.lo or k >= line.hi or int(g[2]) >= _n:
++			_going.erase(k)
++			continue
++		g[4] = maxf(g[4], _open_of(g[2]))
++		_put(k, Vector2(g[0].x, lerpf(g[1], g[0].y, clampf((g[4] - g[3]) / maxf(1.0 - g[3], 0.001), 0.0, 1.0))))
++		if g[4] >= 1.0:
++			_going.erase(k)
++		a = mini(a, k)
++		b = maxi(b, k)
++	if b < a:
++		return false
++	_reckon(a, b)
++	return true
++
++
+ ## Does point k lie in the reach of a hit that isn't drawn yet?
+ func _waits(k: int) -> bool:
+ 	for e in _late.values():
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index ae8cfb1e9049cf80f1f5bf74809eb40493a1b6a9..fdff55c32b909a8e45c067b5d7ed8e45beff680b 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -484,7 +484,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 	if ramped:
+ 		if ramp == null:
+ 			ramp = RenderNearRamp.new()
+-		ramp.update(S, field, _pv, _hd, _sd, 0.5 * width, S.swing != null and S.swing.active, RenderNearRamp.spread(pane.cam_rig.transform, tan(deg_to_rad(pane.cam_rig.fov * 0.5)), vp.x / maxf(vp.y, 1.0)), _mark_drawn if RenderNearRamp.settles else Callable())
++		ramp.update(S, field, _pv, _hd, _sd, 0.5 * width, S.swing != null and S.swing.active, RenderNearRamp.spread(pane.cam_rig.transform, tan(deg_to_rad(pane.cam_rig.fov * 0.5)), vp.x / maxf(vp.y, 1.0)), _mark_open if RenderNearRamp.settles else Callable())
+ 		ramp.uniforms([mat, water_mat], _pv, field.R)
+ 		_dug = ramp.dug
+ 	elif ramp != null:   # switched off: the sight line's texture and its own points again
+@@ -642,12 +642,16 @@ func _bowls(S: SimState) -> void:
+ 	mat.set_shader_parameter("cb_open", RenderLook.TILE_BOWL_OPEN)
+ 
+ 
+-## Is the store's record k in the picture whole: the tiles have it with its earth, and a crater's bowl, which the vertex stage draws, is open? For the land in front of it (RenderNearRamp, settles).
+-func _mark_drawn(k: int) -> bool:
++## How far open the store's record k is in the picture: under 0 while the tiles haven't got it with its earth, then as its bowl opens (tile_bowls' curve), 1 for all that has no bowl of its own any more. For the land
++## in front of it (RenderNearRamp, settles).
++func _mark_open(k: int) -> float:
+ 	if k >= field._marks_n or field._hide_all.has(k):
+-		return false
++		return -1.0
+ 	var c = _cb_by.get(k)
+-	return c == null or _clock - float(c[6]) >= RenderLook.TILE_BOWL_OPEN
++	if c == null:
++		return 1.0
++	var o: float = clampf((_clock - float(c[6])) / RenderLook.TILE_BOWL_OPEN, 0.0, 1.0)
++	return o * o * (3.0 - 2.0 * o)
+ 
+ 
+ ## Has the view set off across the picture since the last choice of bowls, or turned round? A choice made at rest gives the places left over to the biggest craters just outside either side, and one made
+diff --git a/render/tools/near_ramp_check.gd b/render/tools/near_ramp_check.gd
+index 142dd2b8c5078655fcf1f5c247345a7e6d25f564..677280ff94dad3251ea47b584e5676b6c228b59f 100644
+--- a/render/tools/near_ramp_check.gd
++++ b/render/tools/near_ramp_check.gd
+@@ -42,6 +42,7 @@ func _initialize() -> void:
+ 	as_before = OS.get_cmdline_user_args().has("--as-before")
+ 	share = RenderNearRamp.opens()
+ 	RenderNearRamp.open_anyway = OS.get_cmdline_user_args().has("--opens")
++	RenderNearRamp.late_step = OS.get_cmdline_user_args().has("--settleslate")   # (... row "dug, together" must fail)
+ 	RenderNearRamp.at_once = OS.get_cmdline_user_args().has("--settlesatonce")   # (with ramp_settles on: row "dug, with the cut" must fail)
+ 	RenderNearRamp.no_ahead = OS.get_cmdline_user_args().has("--no-ahead")
+ 	RenderNearRamp.third_reach = OS.get_cmdline_user_args().has("--third-reach")
+@@ -267,13 +268,20 @@ func _one(planet: int) -> bool:
+ 	WorldStore.add(S, on.x, on.y, on.z, 130.0, deep, 0.2, 1.0, 0, 0, float(S.T), 0)
+ 	var early: Array = [-1.0e9, 0, 0]   # the most a point of the line was opened by over what's drawn cut there, places looked at, and the frame the crater's middle opened in
+ 	if RenderNearRamp.settles:
++		var fall: Array = [0.0, 0.0, 0.0]   # the most the land in front went down in one picture, the most it rose, and the most in all
++		var went: Array = [60.0, 120.0, 200.0, 300.0].map(func(z: float) -> Array: return [_at(x, z), _held(_at(x, z)), _held(_at(x, z))])
+ 		for t in range(90):
+ 			_stand([x - 90.0, x + 90.0], 150.0, 1)
+ 			_with_the_cut(x, on, early)
++			for w in went:
++				var y: float = _held(w[0])
++				fall = [maxf(fall[0], w[2] - y), maxf(fall[1], y - w[2]), maxf(fall[2], w[1] - y)]
++				w[2] = y
+ 			if early[2] == 0 and _opened(_along(on)) > 0.5 * deep:
+ 				early[2] = t + 1
+-			if early[2] > 0 and t > early[2] + 3 and tg.ramp._late.is_empty():
++			if early[2] > 0 and t > early[2] + 3 and tg.ramp._late.is_empty() and tg.ramp._going.is_empty():
+ 				break
++		_ok(fall[2] >= 0.6 * deep and fall[0] <= 0.2 * deep and fall[1] <= 0.1, "dug, together: with a bowl %.0f deep the land in front went down %.1f in all, at most %.1f in one picture (%.0f allowed), and rose by at most %.2f" % [deep, fall[2], fall[0], 0.2 * deep, fall[1]])
+ 		_ok(early[1] > 100 and early[2] > 0 and early[0] <= FLOOR_TOL, "dug, with the cut: at %d places and pictures the land in front was let down by at most %.1f more than the line beside it was drawn cut (%.0f allowed); it opened in picture %d after the blow" % [early[1], early[0], FLOOR_TOL, early[2]])
+ 	_again(2)
+ 	_own.clear()

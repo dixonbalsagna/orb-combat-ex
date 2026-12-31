@@ -1,0 +1,72 @@
+World: print only, which counted slide/late points are a blow's own. On top of docs/rendering/pending/sight-flicker/still-ground-6.patch (not in b6d472d58). NOT parsed, not run.
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+index 2d9db6a..1ead363 100644
+--- a/qa/still-ground.gd
++++ b/qa/still-ground.gd
+@@ -203,6 +203,49 @@ func _base_h(d: Vector3, key: Vector3i) -> float:
+ 
+ 
+ ## What the sim's digs and heaps have moved the ground by at and beside a place.
++var _mine: int = 0
++var _other: int = 0
++var _at_k: int = -1
++var _said: int = 0
++
++
++## The record nearest d, by distance over its radius: [u, age in ticks at time now, kind].
++func _near(d: Vector3, now: float) -> Array:
++	var best: Array = [1.0e9, -1.0, -1]
++	for i in range(int(S.storeN)):
++		var o: int = i * WorldStore.STRIDE
++		var u: float = acos(clampf(d.dot(Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]).normalized()), -1.0, 1.0)) * float(fd.R) / maxf(1.0, S.store[o + 4])
++		if u < float(best[0]):
++			best = [u, (now - S.store[o + 8]) * 60.0, int(S.store[o])]
++	return best
++
++
++func _own(d: Vector3, moved: float, cause: String, frame: int, level: int) -> void:
++	var n: Array = _near(d, S.T)
++	var mine: bool = float(n[0]) <= 2.0 and float(n[1]) < 24.0
++	_mine += 1 if mine else 0
++	_other += 0 if mine else 1
++	if frame != _at_k:
++		_at_k = frame
++		_said = 0
++	if _said < 10:
++		_said += 1
++		print("SGOWN frame %d %s %.1fpx: record kind %d, age %.0f ticks, %.2f radii (%s), tile level %d: %s" % [frame, cause, moved, n[2], n[1], n[0], "bowl" if float(n[0]) <= 1.0 else ("apron" if float(n[0]) <= 2.0 else "outside"), level, "OWN" if mine else "NOT OWN"])
++
++
++func _own_sum() -> void:
++	print("SGOWN case: %d counted slide and late points are a blow's own (within 2 radii, age under 24 ticks), %d are not" % [_mine, _other])
++	if int(S.storeN) > 0:
++		var o: int = (int(S.storeN) - 1) * WorldStore.STRIDE
++		var c: Vector3 = Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]).normalized()
++		var side: Vector3 = c.cross(Vector3.UP if absf(c.y) < 0.9 else Vector3.RIGHT).normalized()
++		var a: Array = _near(c, S.store[o + 8] + 0.1)
++		var b: Array = _near(c.rotated(side, 4.0 * S.store[o + 4] / float(fd.R)), S.store[o + 8] + 10.0)
++		print("SGOWN control: the newest record's centre just after it: %.2f radii, %.0f ticks (must be own); 4 radii off, 10 s later: %.2f radii, %.0f ticks (must not be)" % [a[0], a[1], b[0], b[1]])
++	_mine = 0
++	_other = 0
++
++
+ func _dug(d: Vector3) -> float:
+ 	var t1: Vector3 = d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+ 	var t2: Vector3 = d.cross(t1)
+@@ -430,6 +473,8 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 						over[CAUSES[c]] = true
+ 						tally[3] += 1
+ 						named.append(CAUSES[c])
++						if c < 2:
++							_own(d, v, CAUSES[c], k, (int(got[0]) >> 3) & 7)
+ 				if part[1] > LIMIT_FRAME and int(got[0]) != int(p[P_TILE]):
+ 					over["swap"] = true
+ 				if step > LIMIT_FRAME:
+@@ -494,6 +539,7 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 		if _base_h(points[key][P_DIR], key) >= 0.0:
+ 			land += 1
+ 	_out("SG   %s: %d of the last frame's %d points are on land (the sea's top is flat and can't move)" % [name, land, points.size()])
++	_own_sum()
+ 	_out("SG case=%s planet=%d size=%s frames=%d points=%d (middle frame) frames_over_1px=%d first=%d worst=%.2fpx points_over_2px_in_all=%d of %d followed, worst_in_all=%.1fpx excused=%d frames_with_a_tile_from_a_wider_size=%d behind_nearer=%d of %d looked fastest=%.0f" % [name, planet, size, n, mid, res.frames_over, res.first_over, res.worst, res.over_all, res.seen, res.worst_all, excused, res.coming, hidden_behind, hidden_looked, speed])
+ 	_out("SG %s %s flicker: %d times the hold moved a point one way and back in the next frame, in %d frames, by up to %.1f units (0 allowed)" % ["ok" if res.flips == 0 else "FAIL", name, res.flips, res.flip_frames, res.flip_most])
+ 	for c in CAUSES:

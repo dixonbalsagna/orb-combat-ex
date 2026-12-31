@@ -1,0 +1,132 @@
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+index 1ead3631a9f719d6cd5d45c6847cb89f02d16d39..70483cc686a8e67adccf7ddac7b1a9dce38e2f17 100644
+--- a/qa/still-ground.gd
++++ b/qa/still-ground.gd
+@@ -230,22 +230,55 @@ func _own(d: Vector3, moved: float, cause: String, frame: int, level: int) -> vo
+ 		_said = 0
+ 	if _said < 10:
+ 		_said += 1
+-		print("SGOWN frame %d %s %.1fpx: record kind %d, age %.0f ticks, %.2f radii (%s), tile level %d: %s" % [frame, cause, moved, n[2], n[1], n[0], "bowl" if float(n[0]) <= 1.0 else ("apron" if float(n[0]) <= 2.0 else "outside"), level, "OWN" if mine else "NOT OWN"])
++		_out("SGOWN frame %d %s %.1fpx: record kind %d, age %.0f ticks, %.2f radii (%s), tile level %d: %s" % [frame, cause, moved, n[2], n[1], n[0], "bowl" if float(n[0]) <= 1.0 else ("apron" if float(n[0]) <= 2.0 else "outside"), level, "OWN" if mine else "NOT OWN"])
+ 
+ 
+ func _own_sum() -> void:
+-	print("SGOWN case: %d counted slide and late points are a blow's own (within 2 radii, age under 24 ticks), %d are not" % [_mine, _other])
++	_out("SGOWN case: %d counted slide and late points are a blow's own (within 2 radii, age under 24 ticks), %d are not" % [_mine, _other])
+ 	if int(S.storeN) > 0:
+ 		var o: int = (int(S.storeN) - 1) * WorldStore.STRIDE
+ 		var c: Vector3 = Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]).normalized()
+ 		var side: Vector3 = c.cross(Vector3.UP if absf(c.y) < 0.9 else Vector3.RIGHT).normalized()
+ 		var a: Array = _near(c, S.store[o + 8] + 0.1)
+ 		var b: Array = _near(c.rotated(side, 4.0 * S.store[o + 4] / float(fd.R)), S.store[o + 8] + 10.0)
+-		print("SGOWN control: the newest record's centre just after it: %.2f radii, %.0f ticks (must be own); 4 radii off, 10 s later: %.2f radii, %.0f ticks (must not be)" % [a[0], a[1], b[0], b[1]])
++		_out("SGOWN control: the newest record's centre just after it: %.2f radii, %.0f ticks (must be own); 4 radii off, 10 s later: %.2f radii, %.0f ticks (must not be)" % [a[0], a[1], b[0], b[1]])
+ 	_mine = 0
+ 	_other = 0
+ 
+ 
++## Record i of the store that digs: its two ends (one place for a bowl) and its reach.
++func _blow(i: int) -> Array:
++	var st: PackedFloat64Array = S.store
++	var o: int = i * WorldStore.STRIDE
++	var a := Vector3(st[o + 1], st[o + 2], st[o + 3])
++	var kind: int = int(st[o])
++	if kind == WorldStore.KIND_CRATER or kind == WorldStore.KIND_MERGE:
++		return [a, a, WorldStore.REACH_R * float(st[o + 4])]
++	if kind == WorldStore.KIND_TRENCH or kind == WorldStore.KIND_SCAR:
++		return [a, Vector3(st[o + 4], st[o + 5], st[o + 6]), 2.0 * float(st[o + 8])]
++	return []
++
++
++## Does d lie in front of a blow of the last EXCUSE frames that lies on the fighters' line? Only where the ramp opens the land there (settles); asked of the blow's record, not of the ramp.
++func _before_blow(d: Vector3, fresh: Array, k: int, R: float) -> bool:
++	var rp = tg.get("ramp")
++	if fresh.is_empty() or rp == null or not rp.settles:
++		return false
++	var z: float = asin(clampf(d.dot(tg._sd), -1.0, 1.0)) * R
++	if z <= 0.0:
++		return false
++	var x: float = atan2(d.dot(tg._hd), d.dot(tg._pv)) * R
++	for e in fresh:
++		if k > int(e[0]) or minf(absf(e[1].dot(tg._sd)), absf(e[2].dot(tg._sd))) * R > float(e[3]):
++			continue
++		var xa: float = atan2(e[1].dot(tg._hd), e[1].dot(tg._pv)) * R
++		var xb: float = atan2(e[2].dot(tg._hd), e[2].dot(tg._pv)) * R
++		var wide: float = float(e[3]) + 0.86 * z + 64.0
++		if x > minf(xa, xb) - wide and x < maxf(xa, xb) + wide:
++			return true
++	return false
++
++
+ func _dug(d: Vector3) -> float:
+ 	var t1: Vector3 = d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
+ 	var t2: Vector3 = d.cross(t1)
+@@ -378,6 +411,9 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 	for c in CAUSES:
+ 		res[c] = [0, 0.0, 0, 0]   # frames over, worst step, points over in all, point-frames over
+ 	var excused: int = 0
++	var fresh: Array = []        # the blows of the last EXCUSE frames: [last frame, one end, the other, reach]
++	var known: int = int(S.storeN)
++	var opened: Dictionary = {"frames": {}, "worst": 0.0, "points": 0, "sum": {}}
+ 	var counts: Array = []
+ 	var line_was: String = ""   # the sight line's state in the frame before, for the frames in which the hold moved ground
+ 	var line_told: int = 0
+@@ -399,6 +435,12 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 		var R: float = float(tg._reff)
+ 		var dug_changed: bool = int(S.storeHash) != _store
+ 		_store = int(S.storeHash)
++		if dug_changed:
++			for i in range(mini(known, int(S.storeN)), int(S.storeN)):
++				var e: Array = _blow(i)
++				if not e.is_empty():
++					fresh.append([k + EXCUSE] + e)
++			known = int(S.storeN)
+ 		var cand: Dictionary = _candidates(R)
+ 		for key in points:   # a point once followed is followed until it leaves the picture
+ 			if not cand.has(key):
+@@ -438,6 +480,13 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 			if k <= int(p[P_EXCUSE]):
+ 				excused += 1
+ 				p[P_FLIP] = 0.0
++			elif h < float(p[P_H]) and _px(_world(d, hn, R)).distance_to(_px(_world(d, p[P_HN], R))) <= LIMIT_FRAME and _before_blow(d, fresh, k, R):
++				var down: float = _px(w).distance_to(_px(_world(d, p[P_H], R)))   # land in front of a fresh hole, going down with it (RL-595): not a fault, but told apart
++				opened.sum[key] = float(opened.sum.get(key, 0.0)) + down
++				opened.worst = maxf(opened.worst, down)
++				if down > LIMIT_FRAME:
++					opened.frames[k] = true
++					opened.points += 1
+ 			else:
+ 				var at: Vector2 = _px(w)
+ 				var h0: float = p[P_H]
+@@ -540,6 +589,8 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 			land += 1
+ 	_out("SG   %s: %d of the last frame's %d points are on land (the sea's top is flat and can't move)" % [name, land, points.size()])
+ 	_own_sum()
++	res["opened"] = opened.frames.size()
++	_out("SG   %s opened by a blow (counted apart, %d frames each): frames_over=%d worst=%.2fpx point_frames_over=%d most_in_all=%.1fpx" % [name, EXCUSE, opened.frames.size(), opened.worst, opened.points, opened.sum.values().max() if not opened.sum.is_empty() else 0.0])
+ 	_out("SG case=%s planet=%d size=%s frames=%d points=%d (middle frame) frames_over_1px=%d first=%d worst=%.2fpx points_over_2px_in_all=%d of %d followed, worst_in_all=%.1fpx excused=%d frames_with_a_tile_from_a_wider_size=%d behind_nearer=%d of %d looked fastest=%.0f" % [name, planet, size, n, mid, res.frames_over, res.first_over, res.worst, res.over_all, res.seen, res.worst_all, excused, res.coming, hidden_behind, hidden_looked, speed])
+ 	_out("SG %s %s flicker: %d times the hold moved a point one way and back in the next frame, in %d frames, by up to %.1f units (0 allowed)" % ["ok" if res.flips == 0 else "FAIL", name, res.flips, res.flip_frames, res.flip_most])
+ 	for c in CAUSES:
+@@ -780,6 +831,22 @@ func _case(name: String) -> void:
+ 					gone[0] = _let_go())
+ 			_every_tile(false)
+ 			_out("SG control late: %s (%d tiles let go; late %d frames, slide %d, press %d)" % ["REFUSED (" + _empty(res) + ")" if _empty(res) != "" else ("SEEN" if res.late[0] > 0 else "NOT SEEN"), gone[0], res.late[0], res.slide[0], res.press[0]])
++		"opened":   # the control for "opened by a blow": a blow opens the land in front and is told apart; the same land moved later without one is counted
++			_place(_roughest(), 400.0, 0.0)
++			await _settle(300, 900)
++			var rp = tg.get("ramp")
++			if rp == null or not rp.settles:
++				_out("SG control opened: REFUSED (the ramp and its opening aren't on)")
++				return
++			var hit: Dictionary = await _count(name, 60, func(k):
++				_idle()
++				if k == 20:
++					WorldStore.add(S, tg._pv.x, tg._pv.y, tg._pv.z, 130.0, 50.0, 0.2, 1.0, 0, 0, float(S.T), 0))
++			var again: Dictionary = await _count("reopened", 60, func(k):
++				_idle()
++				rp.settles = k < 20 or k >= 40)
++			rp.settles = true
++			_out("SG control opened: %s (the blow: %d frames told apart, press %d; the same land without a blow: press %d, told apart %d)" % ["SEEN" if hit.opened > 0 and hit.press[0] == 0 and again.press[0] > 0 and again.opened == 0 else "NOT SEEN", hit.opened, hit.press[0], again.press[0], again.opened])
+ 		"press":
+ 			var x: float = _roughest()
+ 			_place(x, 400.0, 0.0)
