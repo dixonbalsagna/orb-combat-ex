@@ -1,0 +1,73 @@
+World: new check sim/world/tools/start_wet_check.gd (2026-12-31): both starts dry, entrance off and on, planets 1-12, medium and big. Base perf/planets-8t. NOT parsed, not run.
+diff --git a/sim/world/tools/start_wet_check.gd b/sim/world/tools/start_wet_check.gd
+new file mode 100644
+index 0000000..1ee2154
+--- /dev/null
++++ b/sim/world/tools/start_wet_check.gd
+@@ -0,0 +1,66 @@
++extends "res://sim/world/tools/check_base.gd"
++## Both fighters' first start is dry, with the entrance off (the pick) and after it (the pick and the landing holes), planets 1 to 12, medium and big, on the planets the
++## tree plays (run with the new planets on). Ends on "START WET: N check(s) failed".
++var bad: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _start(planet: int, size: String, intro: bool) -> SimState:
++	WorldStarts.data()["enabled"] = true
++	var su: Dictionary = {"horde": false, "intro": "skip", "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size}
++	if not intro:
++		su["intro"] = false
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	for _k in range(1200):
++		if S.intro == null or S.intro.left <= 0:
++			break
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	return S
++
++
++## {wet, text}: the ground and the water over it at x.
++func _at(S: SimState, x: float) -> Dictionary:
++	var g: float = WorldTerrain.groundY(S, x)
++	var top: float = WorldWater.surfaceAt(S, x)
++	var sea: bool = WorldTerrain.seaAt(S, x)
++	if sea:
++		top = maxf(top, WorldWater.SEA_LEVEL)
++	var wet: bool = sea or top > g + 1.0
++	return {"wet": wet, "text": "x %.0f ground %.0f water %s" % [x, g, ("%.0f%s" % [top, " (sea)" if sea else ""]) if wet else "none"]}
++
++
++func _init() -> void:
++	var set_: String = str(WorldStarts.data().get("set", ""))
++	ok(set_ == "new-planet", "the new planets are on (starts set '%s')" % set_)
++	var planted: bool = false
++	for planet in range(1, 13):
++		for size in ["medium", "big"]:
++			var A := _start(planet, size, false)
++			var B := _start(planet, size, true)
++			for n in range(2):
++				var pick: Dictionary = _at(A, A.fighters[n].x)
++				var down: Dictionary = _at(B, B.fighters[n].x)
++				var why: String = "the PICK is wet" if pick.wet else ("wet only after the LANDING holes" if down.wet else "dry")
++				ok(not pick.wet and not down.wet, "planet %d %s fighter %d: %s | entrance off: %s | entrance on: %s" % [planet, size, n + 1, why, pick.text, down.text])
++			# the control: a start planted in the sea must read wet
++			if not planted:
++				for i in range(0, SimConst.NC, 8):
++					var x: float = float(i) * SimConst.COL
++					if WorldTerrain.seaAt(A, x):
++						planted = true
++						ok(_at(A, x).wet, "the control: a start planted in the sea reads wet (planet %d %s, %s)" % [planet, size, _at(A, x).text])
++						break
++			SimCore.dispose(A)
++			SimCore.dispose(B)
++	ok(planted, "the control ran: a sea was found to plant a start in")
++	print("START WET: %d check(s) failed" % bad)
++	end_check(0 if bad == 0 else 1)
