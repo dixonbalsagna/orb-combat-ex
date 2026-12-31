@@ -1,0 +1,37 @@
+diff --git a/sim/director/tools/rest_land_why.gd b/sim/director/tools/rest_land_why.gd
+index 17b9847..fedd13f 100644
+--- a/sim/director/tools/rest_land_why.gd
++++ b/sim/director/tools/rest_land_why.gd
+@@ -63,3 +63,32 @@ func _readAt(S: SimState, x: float, turn: float, fine: bool, side: float, every:
+ func _landH(P, fr: Dictionary, phi: float, d: float, fine: bool) -> float:
+ 	var q: Array = DirSwing._along(fr, phi, d)
+ 	return maxf(0.0, WorldField.height(P, q[0], q[1], q[2]) if fine else WorldField.heightBake(P, q[0], q[1], q[2]))
++
++
++# ---- the count's own land, as it was and mended ---------------------------------------------------------
++
++var _mended: bool = false
++var _gap: Array = [0.0, 0.0, 0.0]   # the most the count's land stood off the planet's own, as it was and mended, and the deepest bowl met
++
++
++## The tiles don't carry a crater's bowl (tile_field.gd height_at), and WorldStore.heightDelta does. So the bowl goes on before the marks come off: without it a bowl stands as a hill as high as it is deep.
++func _undug(d: Vector3) -> float:
++	var S: SimState = main.host.S
++	var bowl: float = WorldStore.bowlsAt(S, d.x, d.y, d.z)
++	var was: float = super(d)
++	var now: float = maxf(main.pane._tiles.field.height_at(d) + bowl - WorldStore.heightDelta(S, d.x, d.y, d.z), 0.0)
++	var own: float = maxf(WorldField.height(DirSwing._planet(S), d.x, d.y, d.z), 0.0)
++	_gap = [maxf(_gap[0], absf(was - own)), maxf(_gap[1], absf(now - own)), maxf(_gap[2], -bowl)]
++	return now if _mended else was
++
++
++func _worst(f: PackedFloat64Array, pv: float, up: float, dist: float, hill: float) -> Vector2:
++	_gap = [0.0, 0.0, 0.0]
++	_mended = false
++	var was: Vector2 = super(f, pv, up, dist, hill)
++	_mended = true
++	var now: Vector2 = super(f, pv, up, dist, hill)
++	_mended = false
++	print("COUNT tick %d: land over the line %.2f as it was, %.2f mended; off the planet's own ground by at most %.2f as it was, %.2f mended; deepest bowl %.2f (body heights)" % [
++		main.host.S.tick, was.x, now.x, _gap[0] / DirBands.BH, _gap[1] / DirBands.BH, _gap[2] / DirBands.BH])
++	return now

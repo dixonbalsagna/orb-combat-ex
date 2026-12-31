@@ -1,0 +1,332 @@
+diff --git a/render/camera/tests/press_count.gd b/render/camera/tests/press_count.gd
+new file mode 100644
+index 0000000..6e8a449
+--- /dev/null
++++ b/render/camera/tests/press_count.gd
+@@ -0,0 +1,326 @@
++extends SceneTree
++## press-count (docs/camera/pending/press-count): near land that is never held down, counted against today on the same matches. Pile-On, one scripted player, the whole game without a picture.
++##   godot --headless --fixed-fps 60 --path . --script res://render/camera/tests/press_count.gd -- --planet=7 [--seeds=21,22] [--ticks=3600] [--turn=1500]
++## Arms: today; flat (pressNothing and lensFloor); bare (pressNothing with the lens rule taken out of the camera again: the control, which must hide more than flat). The near ramp is off in all three.
++## Hidden is asked of the land as drawn (RenderTileGround.drawn_at) along the sight line from the lens. It doesn't see bowls, houses, trees or water. Read only.
++
++const Room = preload("res://render/camera/tests/launch_room_check.gd")
++const ARMS: Array = ["today", "flat", "bare"]
++const VW: float = 1280.0
++const VH: float = 720.0
++const EVERY: int = 3          # ticks between two looks at the bodies
++const LIE_T: int = 30         # a) a lying body: over half a second
++const FIGHT_T: int = 15       # b) the player, or the enemy they fight: over 15 ticks
++const NEAR: float = 10.0      # ... that enemy: the nearest one up, within this many body heights
++const STEPS: int = 20         # places asked along a sight line
++const NET := Vector2i(30, 10) # c) places on the planet in front of the line, laid out again every NET_T ticks
++const NET_T: int = 60
++const MOVED: float = 6.0
++const JOLT: float = 0.08      # d) of the picture's height in a tick
++
++var main: Node
++var vpn: SubViewport
++var fails: int = 0
++var planet: int = 7
++var seeds: Array = [21, 22]
++var ticks: int = 3600
++var turn_at: int = 1500
++
++
++func _ok(cond: bool, what: String) -> void:
++	fails += int(not cond)
++	print("%s %s" % ["ok  " if cond else "FAIL", what])
++
++
++func _init() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planet="):
++			planet = int(a.substr(9))
++		elif a.begins_with("--seeds="):
++			seeds = Array(a.substr(8).split(",", false)).map(func(q): return int(q))
++		elif a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a.begins_with("--turn="):
++			turn_at = int(a.substr(7))
++	RenderTileField.steady_fill = true
++	WorldStarts.data()["enabled"] = true
++	vpn = SubViewport.new()
++	vpn.size = Vector2i(int(VW), int(VH))
++	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	root.add_child(vpn)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	await process_frame
++	var all: Dictionary = {}
++	for arm in ARMS:
++		all[arm] = _zero()
++	for sd in seeds:
++		var got: Dictionary = {}
++		for arm in ARMS:
++			got[arm] = await _match(arm, int(sd))
++			print("PRESS planet %d seed %d %s: %s" % [planet, sd, arm, _line(got[arm])])
++		var one: bool = got.today.sum == got.flat.sum and got.today.sum == got.bare.sum and got.today.t == got.flat.t and got.today.t == got.bare.t
++		_ok(one, "planet %d seed %d: the same match in all arms (%s %s %s)" % [planet, sd, got.today.sum, got.flat.sum, got.bare.sum])
++		for arm in ARMS:
++			_beside(got[arm], got.today)
++			_add(all[arm], got[arm])
++	for arm in ARMS:
++		print("PRESS planet %d ALL %s: %s" % [planet, arm, _line(all[arm])])
++		if arm != "today":
++			var up: Array = all[arm].up
++			up.sort()
++			print("PRESS planet %d ALL %s: the lens over today's, same tick: median %.2f bh, the worst tenth from %.2f, the most %.2f; steps over %.0f in 100 of the height that today hasn't: %d" % [planet, arm, _at(up, 0.5), _at(up, 0.9), _at(up, 1.0), 100.0 * JOLT, all[arm].jolts])
++	var T: Dictionary = all.today
++	var F: Dictionary = all.flat
++	var B: Dictionary = all.bare
++	_ok(T.n > 1000 and T.lie > 0 and T.turn > 60, "the count had something to see: %d ticks, %d lying bodies, %d ticks of a turn" % [T.n, T.lie, T.turn])
++	_ok(B.lie_hid + B.me + B.foe > F.lie_hid + F.me + F.foe, "control: without the lens rule more is hidden (%d) than with it (%d)" % [B.lie_hid + B.me + B.foe, F.lie_hid + F.me + F.foe])
++	_ok(T.moved_turn + T.moved > 0, "control: today's near land does move untouched (%d places' ticks)" % (T.moved_turn + T.moved))
++	_ok(F.lie_hid * maxi(T.lie, 1) <= T.lie_hid * maxi(F.lie, 1), "a) lying bodies hidden: %d of %d, today %d of %d" % [F.lie_hid, F.lie, T.lie_hid, T.lie])
++	_ok(F.me <= T.me and F.foe <= T.foe, "b) hidden for over %d ticks: the player %d times, today %d; the enemy they fight %d, today %d" % [FIGHT_T, F.me, T.me, F.foe, T.foe])
++	_ok(F.moved == 0 and F.moved_turn == 0, "c) near land that moves by over %.0f units untouched: %d in play, %d in a turn" % [MOVED, F.moved, F.moved_turn])
++	_ok(F.jolts == 0, "d) steps over %.0f in 100 of the picture's height that today hasn't: %d" % [100.0 * JOLT, F.jolts])
++	print("press_count: %s" % ("all ok" if fails == 0 else "%d FAILED" % fails))
++	quit(1 if fails > 0 else 0)
++
++
++func _zero() -> Dictionary:
++	return {"n": 0, "t": 0, "lie": 0, "lie_hid": 0, "me": 0, "foe": 0, "moved": 0, "moved_turn": 0, "raw": 0, "far": 0.0, "turn": 0, "step": 0.0, "jolts": 0, "up": [], "lens": {}, "steps": {}, "sum": ""}
++
++
++func _add(o: Dictionary, r: Dictionary) -> void:
++	for k in ["n", "t", "lie", "lie_hid", "me", "foe", "moved", "moved_turn", "raw", "turn", "jolts"]:
++		o[k] += r[k]
++	o.far = maxf(o.far, r.far)
++	o.step = maxf(o.step, r.step)
++	o.up.append_array(r.up)
++
++
++## The same tick of today's run beside it: how much higher the lens stands, and the steps that are this arm's own.
++func _beside(r: Dictionary, today: Dictionary) -> void:
++	for t in r.lens:
++		if today.lens.has(t):
++			r.up.append((r.lens[t] - today.lens[t]) / CamParams.BODY_H)
++	for t in r.steps:
++		r.jolts += int(r.steps[t] > JOLT and float(today.steps.get(t, 0.0)) <= JOLT)
++
++
++func _at(a: Array, q: float) -> float:
++	return NAN if a.is_empty() else a[mini(int(q * a.size()), a.size() - 1)]
++
++
++func _line(r: Dictionary) -> String:
++	var per: float = 36000.0 / maxf(float(r.n), 1.0)
++	return "%d ticks seen, %d of them in a turn; lying bodies hidden %d of %d; the player hidden %d times (%.1f in ten minutes), the enemy they fight %d (%.1f); near land moved untouched on %d places' ticks in play, %d in a turn, the most %.1f units (its own height changed on %d); the greatest step %.1f in 100 of the height; hash %s" % [
++		r.n, r.turn, r.lie_hid, r.lie, r.me, r.me * per, r.foe, r.foe * per, r.moved, r.moved_turn, r.far, r.raw, 100.0 * r.step, r.sum]
++
++
++func _match(arm: String, sd: int) -> Dictionary:
++	RenderTileGround.sight_data()["ramp"]["on"] = false
++	RenderTileGround.sight_data()["ramp"]["settles"] = false
++	RenderTileGround.sight_data()["pressNothing"] = arm != "today"
++	CamPlaces.data()["pieces"]["lensFloor"] = arm != "today"
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	await process_frame
++	var su: Dictionary = {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"}
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	main.start_match(sd, {"p1": false, "p2": true}, su)
++	var host = main.host
++	var rig = main.split_rig
++	if arm == "bare":
++		rig.lens_floor = false
++	var out: Dictionary = _zero()
++	var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "said": "toward", "last": 0, "rest": 0}
++	var runs: Dictionary = {}   # who: [ticks hidden on end, counted]
++	var lies: Dictionary = {}   # a body down: [ticks hidden on end, counted]
++	var net: Array = []
++	var was: Array = []
++	var asked: bool = turn_at < 0
++	var guard: int = 0
++	while host.ticks < ticks and guard < ticks * 4:
++		if host.loading() or host.S == null or host.S.fighters.is_empty():
++			main.frame(1.0 / 60.0)
++			await process_frame
++			continue
++		guard += 1
++		var before: int = host.ticks
++		if before >= turn_at and not asked:
++			asked = DirSwing._askRound(host.S, {"deg": 60.0, "cause": "form", "pivotX": float(host.S.fighters[0].x)}, 0)
++		host.S.fighters[0].hp = host.S.fighters[0].maxhp
++		host.film_in = [Room._pad(host.S, 0, pad, before), null]
++		main.frame(1.0 / 60.0)
++		if host.ticks == before:
++			await process_frame
++			continue
++		var S: SimState = host.S
++		if S.horde.over != 0:
++			break
++		if out.t == 0:
++			print("STATE %s: near_flat %s, near ramp %s, lens rule %s, planet %d %s generation %d" % [arm, RenderTileGround.near_flat, RenderNearRamp.on, rig.lens_floor, int(host.setup_used.get("planet", -1)), WorldPlanetSize.nameOf(host.setup_used), int(S.frame.gen) if S.frame != null else -1])
++			_ok(RenderTileGround.near_flat == (arm != "today") and rig.lens_floor == (arm == "flat") and not RenderNearRamp.on, "arm %s plays what it says" % arm)
++		out.t = host.ticks
++		var fr: SplitFrame = rig.current()
++		if before < 60 or not fr.shows(0) or main.pane._tiles == null:
++			net = []
++			_last = []
++			continue
++		out.n += 1
++		out.turn += int(S.swing.active)
++		var f: PackedFloat64Array = CamPlaces.frame_of(S)
++		var v: Array = _lens(fr)
++		out.lens[before] = float(v[0])
++		var step: float = _step(fr, v)
++		out.steps[before] = step
++		out.step = maxf(out.step, step)
++		_land(S, fr, f, v, net, was, out, before)
++		if before % EVERY == 0:
++			_bodies(S, fr, f, v, runs, lies, out)
++	out.sum = str(SimHash.stateHash(host.S).gameplay)
++	_last = []
++	main.queue_free()
++	await process_frame
++	await process_frame
++	return out
++
++
++## The lens: its height, how far toward the viewer of the line it stands, its pitch, and its place along the line.
++func _lens(fr: SplitFrame) -> Array:
++	var z: float = maxf(fr.cam_z[0], 0.001)
++	var dist: float = fr.vh / (2.0 * z * CamParams.TAN_HALF_FOV)
++	var p: float = deg_to_rad(fr.pitch_of(0))
++	return [fr.cam_y[0] + (CamParams.PLANE_Y - 0.5) * fr.vh / z + dist * sin(p), dist * cos(p), p, fr.cam_x[0]]
++
++
++## Where a place on the line stands in the picture, in picture heights from its middle.
++func _seen(v: Array, x: float, y: float) -> Vector2:
++	var dy: float = y - float(v[0])
++	var deep: float = maxf(float(v[1]) * cos(float(v[2])) - dy * sin(float(v[2])), 1.0)
++	var k: float = 0.5 / CamParams.TAN_HALF_FOV / deep
++	return Vector2(SimWrap.sdx(float(v[3]), x) * k, (dy * cos(float(v[2])) + float(v[1]) * sin(float(v[2]))) * k)
++
++
++var _last: Array = []
++
++
++## The greatest move, since the tick before, of the old picture's middle, a side and a place over it: how hard the picture steps.
++func _step(fr: SplitFrame, v: Array) -> float:
++	var out: float = 0.0
++	if not _last.is_empty():
++		for p in _last[1]:
++			out = maxf(out, _seen(v, p.x, p.y).distance_to(_seen(_last[0], p.x, p.y)))
++	var h: float = fr.vh / maxf(fr.cam_z[0], 0.001)
++	var x: float = fr.cam_x[0]
++	_last = [v, [Vector2(x, fr.cam_y[0]), Vector2(SimWrap.wrap(x + 0.6 * h), fr.cam_y[0]), Vector2(x, fr.cam_y[0] + 0.35 * h)]]
++	return out
++
++
++func _dir(f: PackedFloat64Array, x: float, far: float) -> Vector3:
++	var q: PackedFloat64Array = CamPlaces.on_line(f, SimWrap.wrap(x))
++	var sv: Vector3 = CamPlaces.side(f)
++	var a: float = far / CamPlaces.radius()
++	return Vector3(q[0] * cos(a) + sv.x * sin(a), q[1] * cos(a) + sv.y * sin(a), q[2] * cos(a) + sv.z * sin(a)).normalized()
++
++
++## c) The net's places, drawn now against a tick ago, where the land's own height is the same.
++func _land(S: SimState, fr: SplitFrame, f: PackedFloat64Array, v: Array, net: Array, was: Array, out: Dictionary, t: int) -> void:
++	var tg = main.pane._tiles
++	if net.is_empty() or t % NET_T == 0:
++		net.clear()
++		was.clear()
++		var wide: float = 1.1 * fr.vw / maxf(fr.cam_z[0], 0.001)
++		for a in range(NET.x):
++			for b in range(NET.y):
++				var d: Vector3 = _dir(f, fr.cam_x[0] + ((float(a) + 0.5) / NET.x - 0.5) * wide, (float(b) + 0.5) / NET.y * float(v[1]))
++				var h: float = tg.field.height_at(d)
++				net.append(d)
++				was.append(Vector2(tg.drawn_at(d, h), h))
++		return
++	for i in range(net.size()):
++		var h: float = tg.field.height_at(net[i])
++		var now := Vector2(tg.drawn_at(net[i], h), h)
++		var by: float = absf(now.x - was[i].x)
++		if absf(now.y - was[i].y) > 0.01:
++			out.raw += 1
++		elif by > MOVED:
++			out.far = maxf(out.far, by)
++			if S.swing.active:
++				out.moved_turn += 1
++			else:
++				out.moved += 1
++		was[i] = now
++
++
++## Whether the land as drawn stands between the lens and a place on the line.
++func _hidden(f: PackedFloat64Array, v: Array, x: float, y: float) -> bool:
++	var tg = main.pane._tiles
++	var dx: float = SimWrap.sdx(x, float(v[3]))
++	for k in range(1, STEPS + 1):
++		var u: float = 0.95 * pow(float(k) / STEPS, 2.0)
++		var side: float = float(v[1]) * u
++		if tg.drawn_at(_dir(f, x + dx * u, side)) - side * side * PI / SimConst.W > lerpf(y, float(v[0]), u) + 1.0:
++			return true
++	return false
++
++
++## The share of a body's five places that land hides; -1 when its middle isn't in the picture.
++func _share(fr: SplitFrame, f: PackedFloat64Array, v: Array, b, lying: bool) -> float:
++	var bh: float = CamParams.BODY_H
++	var m: Vector2 = _seen(v, b.x, b.y + (0.15 if lying else 0.5) * bh)
++	if absf(m.x) > 0.5 * fr.vw / fr.vh or absf(m.y) > 0.5:
++		return -1.0
++	var n: int = 0
++	for k in range(5):
++		if lying:
++			var x: float = SimWrap.wrap(b.x + (float(k) / 4.0 - 0.5) * 0.9 * bh)
++			var g: float = main.pane._tiles.drawn_at(_dir(f, x, 0.0))
++			n += int(_hidden(f, v, x, maxf(g, b.y) + 0.15 * bh))
++		else:
++			n += int(_hidden(f, v, b.x, b.y + (0.1 + 0.2 * float(k)) * bh))
++	return n / 5.0
++
++
++## a) and b), every EVERY ticks.
++func _bodies(S: SimState, fr: SplitFrame, f: PackedFloat64Array, v: Array, runs: Dictionary, lies: Dictionary, out: Dictionary) -> void:
++	var P = S.fighters[0]
++	var foe = null
++	var near: float = NEAR * CamParams.BODY_H
++	for i in range(1, S.fighters.size()):
++		var b = S.fighters[i]
++		if b.hd == null or int(b.hd.kind) == 0:
++			continue
++		if b.out or b.state != "down":
++			lies.erase(i)
++			if not b.out and b.state != "launched":
++				var d: float = Vector2(SimWrap.sdx(P.x, b.x), b.y - P.y).length()
++				if d < near:
++					near = d
++					foe = b
++			continue
++		var s: float = _share(fr, f, v, b, true)
++		if s < 0.0:
++			continue
++		if not lies.has(i):
++			lies[i] = [0, false]
++			out.lie += 1
++		lies[i][0] = lies[i][0] + EVERY if s > 0.5 else 0
++		if lies[i][0] > LIE_T and not lies[i][1]:
++			lies[i][1] = true
++			out.lie_hid += 1
++	for who in ["me", "foe"]:
++		var b = P if who == "me" else foe
++		var s: float = -1.0 if b == null or b.out else _share(fr, f, v, b, b.state == "down")
++		if not runs.has(who):
++			runs[who] = [0, false]
++		if s > 0.5:
++			runs[who][0] += EVERY
++			if runs[who][0] > FIGHT_T and not runs[who][1]:
++				runs[who][1] = true
++				out[who] += 1
++		else:
++			runs[who] = [0, false]
