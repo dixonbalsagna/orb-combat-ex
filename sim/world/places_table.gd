@@ -48,6 +48,8 @@ static func made() -> Dictionary:
 	var out: Dictionary = _marks.duplicate()
 	if not WorldRivers.enabled():
 		out.erase("rivers.json")
+	if WorldRanges.isOn() and not WorldRanges.rule.is_empty():   # the giants move the ground the places were laid on; off, the file is not listed and nothing is stale
+		out["giants.json"] = _mark(str(WorldRanges.rule))
 	return out
 
 

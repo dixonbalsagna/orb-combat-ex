@@ -83,7 +83,9 @@ func _init() -> void:
 	var missed: Array = []
 	var leaked: Array = []
 	var dealt: int = 0
-	for key in spots:
+	WorldStarts._dealHand = control   # the second control: the deal's scene forced on hand picks
+	var hands: int = 0
+	for key in spots.duplicate(true):
 		var Q := WorldStarts.job(_setup(int(key)))
 		for kind in spots[key]:
 			var want: Dictionary = spots[key][kind].arena
@@ -94,14 +96,24 @@ func _init() -> void:
 					got += 1
 					if str(d.arena.c) != str(want.c) or str(d.arena.t) != str(want.t):
 						missed.append("%s %s match %d" % [key, kind, m])
+				if control:
+					WorldStarts.data()["dealSpot"] = spots
 				var h: Dictionary = Q.start(kind, m, {"mode": "duel"})
-				if str(h.get("arena", {}).get("c", "")) == str(want.c) and str(h.arena.t) == str(want.t):
+				var held: Dictionary = spots.duplicate()
+				spots.clear()   # the same pick with no dealSpot at all: a hand pick must not differ (it may well meet the dealt spot, one of its own)
+				var plain: Dictionary = Q.start(kind, m, {"mode": "duel"})
+				spots.merge(held)
+				if control:
+					WorldStarts.data()["dealSpot"] = {}
+				hands += 1
+				if str(h) != str(plain):
 					leaked.append("%s %s hand pick %d" % [key, kind, m])
 			dealt += got
+	WorldStarts._dealHand = false
 	if control:
 		WorldStarts.data()["dealSpot"] = spots
 	ok((dealt > 0 or (spots.is_empty() and WorldStarts.setName() != "")) and missed.is_empty(), "where the data gives the deal a scene, Surprise me deals that one for the card (%d dealt, other spots: %s)" % [dealt, str(missed.slice(0, 3))])
-	ok(leaked.is_empty(), "a kind picked by hand keeps its own spots (%s)" % str(leaked.slice(0, 3)))
+	ok(leaked.is_empty(), "a kind picked by hand is not touched by dealSpot: %d picks, the same without it (%s)" % [hands, str(leaked.slice(0, 3))])
 	# the planet the rows below read a start from: 7, or in another set the first planet that has one (there a planet may have none until its throws are run)
 	var w: int = 7
 	if WorldStarts.setName() != "" and not entries[7].has("arena"):
