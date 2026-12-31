@@ -41,7 +41,11 @@ static var limitForTests: bool = true   # tests only: false, a flight held up on
 static var boundForTests: bool = true   # tests only: false, a flight held up may take any time
 static var shutForTests: bool = true   # tests only: false, that bound is read only while the flight still has a run, as before
 static var capForTests: bool = true   # tests only: false, the plan as it was: straight on at the body's speed now, as fast as maxTicks ask
+static var ownForTests: bool = true   # tests only: false, flight.mostSpeed alone, also for a player who flies faster than that
+static var freeForTests: bool = false   # tests only: true, no such limit at all
 static var lastForTests: bool = true   # tests only: false, the next step planned before the walls have had their say, and the last one not held to the limit
+static var roofForTests: bool = true   # tests only: false, held over a roof it goes no further along it than its step down to the enemy would have, as before
+static var closeForTests: bool = true   # tests only: false, with every place beside its body shut by a house it waits for its blow's tick, as before
 static var easeForTests: bool = true  # tests only: false, the flight's steps as a lunge's
 
 
@@ -192,7 +196,7 @@ static func takes(S: SimState, A, w: int, kept = null) -> bool:
 # ----------------------------------------------------------------------------------------------------------------------- the flight
 
 ## The ticks from now to the blow: the fewest, from minTicks to maxTicks, whose fastest step stays under flight.speed, or under twice the body's own speed when that is more; and never
-## sooner than catchTicks after the body left (people need 18 to 24 ticks to see something and press). No step is ever over flight.mostSpeed: where maxTicks are too few for that, the fewest after
+## sooner than catchTicks after the body left (people need 18 to 24 ticks to see something and press). No step is ever over the most (most): where maxTicks are too few for that, the fewest after
 ## them that do, while the body is still in the air. 0: it can't be met like that within heldTicks, or before the house it's sent into, so the press is an ordinary one from the start.
 static func ticks(S: SimState, A, M) -> int:
 	var c: Dictionary = cfg().flight
@@ -202,7 +206,7 @@ static func ticks(S: SimState, A, M) -> int:
 	var hi: int = maxi(lo, int(c.maxTicks))
 	var last: int = maxi(hi, int(c.heldTicks))
 	var w: Array = _ahead(S, A, M, last)
-	var top: float = _top(M)
+	var top: float = _top(S, A, M)
 	for n in range(lo, hi):
 		if capForTests and n > int(w[2]):
 			return 0
@@ -213,20 +217,25 @@ static func ticks(S: SimState, A, M) -> int:
 	for n in range(hi, last + 1):
 		if n > int(w[2]) or (n > hi and n > int(w[1])):
 			return 0
-		if _peak(w[0], n) <= most():
+		if _peak(w[0], n) <= most(S, A):
 			return n
 	return 0
 
 
 ## The longest step a flight after M is planned with, while its ticks are enough: never over the most.
-static func _top(M) -> float:
+static func _top(S: SimState, A, M) -> float:
 	var v: float = maxf(float(cfg().flight.speed), 2.0 * SimDetMath.hypot(M.vx, M.vy)) * SimConst.DT
-	return minf(v, most()) if capForTests else v
+	return minf(v, most(S, A)) if capForTests else v
 
 
-## The most any step of any flight may be.
-static func most() -> float:
-	return float(cfg().flight.mostSpeed) * SimConst.DT
+## The most any step of a flight by A may be: flight.mostSpeed, or A's own flat out where that's more (the highest form). Nobody named: flight.mostSpeed.
+static func most(S: SimState = null, A = null) -> float:
+	if freeForTests:
+		return INF
+	var v: float = float(cfg().flight.mostSpeed)
+	if S != null and S.powerOn and ownForTests:
+		v = maxf(v, SimPower.flatFor(S, A))
+	return v * SimConst.DT
 
 
 ## Where M will be on each of the next n ticks, as SimFighter flies a launched body, from A's place now: [x and y by turns, the tick it first touches the ground or the water, the tick it reaches
@@ -298,8 +307,8 @@ static func begin(S: SimState, A, M, how: int) -> void:
 	_s(A, P_K, S.tick + 1)
 	_s(M, P_FOR, S.fighters.find(A) + 1)
 	var n: int = maxi(1, A.hd.at - S.tick)
-	var long_: float = maxf(_top(M), _peak(_ahead(S, A, M, n)[0], n))
-	_s(A, P_TOP, int(floor(1000.0 * (minf(long_, most()) if capForTests else long_))))
+	var long_: float = maxf(_top(S, A, M), _peak(_ahead(S, A, M, n)[0], n))
+	_s(A, P_TOP, int(floor(1000.0 * (minf(long_, most(S, A)) if capForTests else long_))))
 	_stood(A)
 	A.rush = r
 	A.vx = 0.0
@@ -389,8 +398,24 @@ static func stands(S: SimState, A) -> void:
 	if not lastForTests or not limitForTests or not on(S) or not flying(A):
 		return
 	if A.rush != null and A.rush.tgt != null and S.wallsOn and not S.depthOn:
+		var y: float = A.y
+		var went: float = SimDetMath.hypot(SimWrap.sdx(float(_g(A, P_PX)) / 1000.0, A.x), y - float(_g(A, P_PY)) / 1000.0)
 		DirWalls._over(S, A)
+		if roofForTests and A.y > y:
+			_along(S, A, went)
 	_kept(S, A)
+
+
+## A roof has held it up: the part of its step that was to take it down goes on along the roof, toward its place beside the enemy and never past it, so its step stays as long as it was planned. Without
+## it a place close by the far wall was never reached: each step took a share of the little way left across, the blow was put off tick by tick, and it stood over the roof until its time was up.
+static func _along(S: SimState, A, went: float) -> void:
+	var left_: float = SimWrap.sdx(A.x, SimWrap.wrap(A.rush.tgt.x + A.rush.off))
+	var up: float = A.y - float(_g(A, P_PY)) / 1000.0
+	var more: float = sqrt(maxf(0.0, went * went - up * up)) - absf(SimWrap.sdx(float(_g(A, P_PX)) / 1000.0, A.x))
+	if more <= 0.0:
+		return
+	A.x = SimWrap.wrap(A.x + clampf(left_, -more, more))
+	DirWalls._over(S, A)   # (the height the way asks for there)
 
 
 ## Last in the tick, after the walls and the ground have had their say: a flight they lifted or put aside further than its limit goes only that far, on the tick it ends too. On along its way where
@@ -404,6 +429,8 @@ static func keep(S: SimState) -> void:
 			continue
 		if limitForTests:
 			_kept(S, A)
+			if lastForTests and flying(A) and A.rush != null and A.rush.tgt != null and A.hd.at > S.tick:
+				A.rush.end = eased(S, A)   # its next step planned again from here: the walls and the limit had their last say after the plan, so it was off by a hair (0.6 units over the limit)
 		_stood(A)
 		if not flying(A):
 			_s(A, P_TOP, -_g(A, P_TOP))   # (over, and kept this once: the limit can still be read)

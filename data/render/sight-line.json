@@ -9,8 +9,13 @@
     "from": 60,
     "to": 120
   },
+  "stars": {
+    "_about": "Off. On: where the sky has turned to space the stars come out at any hour, to `share` of the night's strength, never under the hour's own, and each is 2 to 3 pixels wide on a picture 1200 high (render/core/sky_drive.gd stars_up; docs/art/dynamic-sky.md, Stars high up). By the lens's height alone; under 64 body heights nothing changes. Goes on with air: without it the planet's edge covers the stars' lower limit. Page words: starshigh, nostarshigh.",
+    "on": false,
+    "share": 0.5
+  },
   "ramp": {
-    "_about": "Off. On: near ground is held down by where it lies, not by where the camera stands this frame (render/core/near_ramp.gd; docs/rendering/near-ramp.md), so it keeps its shape while the camera moves. Only with Camera's lensFloor (data/camera/swing.json) on. slope: how steeply the ramp climbs from the fight's line toward the camera, a share of the way; the lens has to look down on the line more steeply than this wherever land stands to it. top: how high over the line's lowest ground land may stand at most, units (67.5 is 0.9 of a body; 0: no such limit), out to reach; reach: how far in front of the line it runs like that, units; beyond: how much more steeply it climbs past that. side: how far to either side the line's lowest ground counts, a share of the way in front. liftOut, liftMost: ground a hit raised on the line lets the ground in front stand up as well, out to liftOut times that height, liftMost units at most. opens: how much of a dig on the line opens the ground in front of it, 0 to 1. 0: nothing, a hit moves only the ground it dug or lifted itself (docs/design/ground-that-breaks.md 3.4); 1: all of it, down to the floor; from 0 up dig and digBack count. dig: from the bottom of a dug place the opened ground climbs at this slope, so the view reaches its floor; it may be steeper than slope, and the steeper it is the less untouched land goes down; digBack: how fast it closes again further out. letGo: after a turn of the planet, land the line left held stays held but where it's nearer the new line than this slope. Page words: nearramp, nonearramp.",
+    "_about": "Off. On: near ground is held down by where it lies, not by where the camera stands this frame (render/core/near_ramp.gd; docs/rendering/near-ramp.md), so it keeps its shape while the camera moves. Only with Camera's lensFloor (data/camera/swing.json) on. slope: how steeply the ramp climbs from the fight's line toward the camera, a share of the way; the lens has to look down on the line more steeply than this wherever land stands to it. top: how high over the line's lowest ground land may stand at most, units (67.5 is 0.9 of a body; 0: no such limit), out to reach; reach: how far in front of the line it runs like that, units; beyond: how much more steeply it climbs past that. side: how far to either side the line's lowest ground counts, a share of the way in front. liftOut, liftMost: ground a hit raised on the line lets the ground in front stand up as well, out to liftOut times that height, liftMost units at most. opens: how much of a dig on the line opens the ground in front of it, 0 to 1. 0: nothing, a hit moves only the ground it dug or lifted itself (docs/design/ground-that-breaks.md 3.4); 1: all of it, down to the floor; from 0 up dig and digBack count. dig: from the bottom of a dug place the opened ground climbs at this slope, so the view reaches its floor; it may be steeper than slope, and the steeper it is the less untouched land goes down; digBack: how fast it closes again further out. letGo: after a turn of the planet, land the line left held stays held but where it's nearer the new line than this slope. settles: off. On: a dig on the line takes the land in front of it down in the same tick, by no more than its own depth, in one slope (dig) from its floor to where that meets the ramp, so whoever lies in it is seen; opens then counts as 1 and digBack not at all. Page words: nearramp, nonearramp, nearrampopens, nonearrampopens.",
     "on": false,
     "slope": 0.1,
     "top": 67.5,
@@ -21,6 +26,7 @@
     "digBack": 0.5,
     "letGo": 1.0,
     "opens": 0,
+    "settles": false,
     "liftOut": 8,
     "liftMost": 200
   }
