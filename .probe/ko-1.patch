@@ -1,0 +1,152 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index d2270508f7906bf912eaca4f46d94b4841356e6a..5b073d3b458bb4de881c78f5c5b2bb5238248a25 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -34,6 +34,13 @@ const RIM_OLD_EACH: int = 8          # ... and for one of them, those it reaches
+ static var floor_adds: bool = false  # a new crater's level floor adds to an old trench or burn under it in the picture, as it does in the match (data/render/still-ground.json floorAdds; --flooradds)
+ static var floors_all: bool = false    # tests only: a new crater's floor is worked out at every place, also where none reaches, as until 2026-12-31 (line_count_check)
+ static var floor_short: float = 1.0    # tests only: ... and looked for only this share of its reach away (line_count_check --tooshort must fail)
++static var floor_corners: bool = true  # tests only, false: the new craters' floors are summed up at a triangle's corners at every asking, as until 2026-12-31 (line_count_check)
++static var floor_stale: bool = false   # tests only: ... or what was kept is used whatever has changed since (line_count_check --stale must fail)
++var floor_had: int = 0                 # for tools: how often a corner's sum was at hand
++var _fk_of: Array = []                 # the floors the kept sums are for (floors itself, not a copy),
++var _fk_was: Array = []                # ... and what they were made of: [the floor, its older rims, how many numbers those are]
++var _fk_at: Dictionary = {}            # a tile's key and a point of it -> where its sum stands in
++var _fk_in := PackedFloat64Array()     # ... this: the ground's height, how deep it was dug and grooved, and the sum for these
+ var floor_sums: int = 0                # for tools: how often the new craters' floors were summed up at a point (floor_lift),
+ var rim_sums: int = 0                  # ... and one's rim worked out for it (_rim_over)
+ static var floor_at_points: bool = false   # ... and is worked out at the ground's own points, straight between them, as the tiles will have it (_floor_at; data/render/still-ground.json floorPoints; --floorpoints)
+@@ -4025,10 +4032,43 @@ func _floors_make() -> void:
+ 			e[6][2] = (e[6][2] as PackedFloat64Array).slice(0, room * 4)
+ 			e[6][3] = (e[6][3] as PackedInt32Array).slice(0, room)
+ 		room -= mini(olds, room)
++	_corners_for()
+ 	if new:
+ 		version += 1   # (the houses' footings and the people beside them are read again)
+ 
+ 
++## The kept sums (_corner) go when a floor came, went or has other older rims; how far one has opened isn't in them.
++func _corners_for() -> void:
++	_fk_of = floors
++	var now: Array = floors.map(func(e: Array) -> Array: return [e, e[6], (e[6][2] as PackedFloat64Array).size()])
++	var same: bool = now.size() == _fk_was.size()
++	for i in range(now.size() if same else 0):
++		same = same and is_same(now[i][0], _fk_was[i][0]) and is_same(now[i][1], _fk_was[i][1]) and now[i][2] == _fk_was[i][2]
++	_fk_was = now
++	if not same and not floor_stale:
++		_fk_at.clear()
++		_fk_in.clear()
++
++
++## floor_lift at point p of a layer, the floors whole: kept, for the same height, depth and groove to the bit. A line of 128 points asks for the same corners in every picture of a beam.
++func _corner(lay: int, p: int, h: float, dug: float, groove: float) -> float:
++	var key: int = _keys[lay] * TEX * TEX + p
++	var at: int = _fk_at.get(key, -1)
++	if at >= 0 and (floor_stale or (_fk_in[at] == h and _fk_in[at + 1] == dug and _fk_in[at + 2] == groove)):
++		floor_had += 1
++		return _fk_in[at + 3]
++	var y: float = floor_lift(_point_dir(_keys[lay], p % TEX - 1, p / TEX - 1), h, dug, true, groove)
++	if at < 0:
++		at = _fk_in.size()
++		_fk_at[key] = at
++		_fk_in.resize(at + 4)
++	_fk_in[at] = h
++	_fk_in[at + 1] = dug
++	_fk_in[at + 2] = groove
++	_fk_in[at + 3] = y
++	return y
++
++
+ ## The older bowls new crater k's rim reaches into: [its depth, its rim, for each (its direction, R / its radius), their places in the store]. Where craters only cut, a rim isn't laid inside an older bowl
+ ## (WorldStore._sum, inBowl), but the vertex stage draws every bowl whole: what it draws too much is taken off with the floors (_rim_over) until the tiles have the crater and carry it themselves.
+ func _older_rims(k: int, ent: Dictionary) -> Array:
+@@ -4219,11 +4259,15 @@ func _floor_at(d: Vector3, h: float, lay: int, q: int, fa: float, fb: float, who
+ 	var g: PackedFloat32Array = _gs[lay]
+ 	var adds: bool = _adds() and g.size() == TEX * TEX
+ 	var past: bool = fa + fb > 1.0
++	var kept_sums: bool = floor_corners and whole and not floors_all and is_same(floors, _fk_of)
+ 	var sum: float = 0.0
+ 	for e in ([[TEX + 1, fa + fb - 1.0], [1, 1.0 - fb], [TEX, 1.0 - fa]] if past else [[0, 1.0 - fa - fb], [1, fa], [TEX, fb]]):
+ 		if float(e[1]) <= 0.0:
+ 			continue
+ 		var p: int = q + int(e[0])
++		if kept_sums:
++			sum += float(e[1]) * _corner(lay, p, _hs[lay][p], dug_of(_cs[lay], p), maxf(-g[p], 0.0) if adds else 0.0)
++			continue
+ 		sum += float(e[1]) * floor_lift(_point_dir(_keys[lay], p % TEX - 1, p / TEX - 1), _hs[lay][p], dug_of(_cs[lay], p), whole, maxf(-g[p], 0.0) if adds else 0.0)
+ 	return sum
+ 
+diff --git a/render/tools/line_count_check.gd b/render/tools/line_count_check.gd
+index c307af29506c6746c706951a03c6e72a15336561..87140cafb8f63fe184c739839f35d743e3a3eba8 100644
+--- a/render/tools/line_count_check.gd
++++ b/render/tools/line_count_check.gd
+@@ -7,6 +7,9 @@ extends SceneTree
+ ##   2. ground: a place no new crater reaches, passed over, is the ground the whole sum gives, bit for bit, as is every other;
+ ##   3. count: fewer sums for the same shots.
+ ##   godot --headless --path . --script res://render/tools/line_count_check.gd [-- --planet=4 --planetsize=big --seed=12345 --ticks=2400]
++##   4. corners: with a triangle's corners kept (RenderTileField._corner) every place is still the whole sum's, to the bit, in every picture with a new crater, through beams, more craters and the rollbacks;
++##   5. count: less than half the floor sums patch 1 leaves, for as many readings.
++## --stale: what was kept is used whatever changed: row 4 must fail, and only that one.
+ ## --tooshort: a floor is looked for only a third of its reach away: row 2 must fail.
+ 
+ const SHOT: int = 40   # frames from a beam's first that count as its shot
+@@ -56,19 +59,21 @@ func _beam(x: float, steep: bool) -> void:
+ 	DirBeam.fireBeam(S, S.fighters[0], SimWrap.wrap(x + from.x), g + from.y, way.x, way.y, 640.0 if steep else 1400.0, "HORIZON CLEAVE")
+ 
+ 
+-## The match read one way: [its name, floor_points, every place summed up].
++## The match read one way: [its name, floor_points, every place summed up, a triangle's corners kept].
+ func _arm(a: Array) -> Dictionary:
+ 	RenderNearRamp.on = false
+ 	RenderTileField.steady_fill = true   # the fill on its work clock: the same frames for every way of reading
+ 	RenderTileField.floor_at_points = a[1]
+ 	RenderTileField.floors_all = a[2]
+ 	RenderTileField.floor_short = 1.0
++	RenderTileField.floor_corners = a[3]
++	RenderTileField.floor_stale = opt.has("stale")
+ 	main.start_match(int(opt.seed), {"p1": true, "p2": true}, {"horde": false, "planet": int(opt.planet), "planetSize": opt.planetsize, "touch": 3, "planetGen": 3, "intro": "skip"})
+ 	while main.host.loading() or not main._build_queue.is_empty():
+ 		main.frame(1.0 / 60.0)
+ 	S = main.host.S
+ 	tg = main.pane._tiles
+-	var out: Dictionary = {"shots": 0, "in": PackedInt64Array([0, 0, 0, 0, 0]), "all": PackedInt64Array([0, 0, 0, 0, 0]), "frames": 0, "same": 0, "off": 0, "moved": 0, "floors": 0, "turned": false}
++	var out: Dictionary = {"shots": 0, "in": PackedInt64Array([0, 0, 0, 0, 0]), "all": PackedInt64Array([0, 0, 0, 0, 0]), "frames": 0, "same": 0, "off": 0, "moved": 0, "floors": 0, "had": 0, "turned": false}
+ 	if S.frame == null or tg == null or not tg.field.field_world:
+ 		return out
+ 	var shot: int = -1
+@@ -113,6 +118,7 @@ func _arm(a: Array) -> Dictionary:
+ ## Row 2, in this frame: every point of the line, and as many beside it.
+ func _ground(out: Dictionary) -> void:
+ 	var fd: RenderTileField = tg.field
++	var kept: Array = [fd._fk_at.duplicate(), fd._fk_in.duplicate(), fd.floor_had]   # (put back below: the check's own askings mustn't save the game any)
+ 	for d in tg._prof_at:
+ 		for p in [d, (d + tg._sd * (170.0 / fd.R)).normalized()]:
+ 			RenderTileField.floor_short = 0.33 if opt.has("tooshort") else 1.0
+@@ -127,6 +133,9 @@ func _ground(out: Dictionary) -> void:
+ 			RenderTileField.floors_all = false
+ 			out.same += 1
+ 			out.off += int(h != want)
++	out.had += fd.floor_had - int(kept[2])
++	fd._fk_at = kept[0]
++	fd._fk_in = kept[1]
+ 
+ 
+ ## The planet turned by 40 degrees about the camera's place, a degree a picture, then 30 pictures standing.
+@@ -158,7 +167,7 @@ func _turn(out: Dictionary) -> void:
+ 
+ 
+ func _run() -> void:
+-	var arms: Array = [["without floor_points, every place summed up", false, true], ["with floor_points, every place summed up (now)", true, true], ["1: places out of reach passed over", true, false]]
++	var arms: Array = [["without floor_points, every place summed up", false, true, false], ["with floor_points, every place summed up", true, true, false], ["1: places out of reach passed over (now)", true, false, false], ["1 and 3: and a triangle's corners kept", true, false, true]]
+ 	var got: Array = []
+ 	for a in arms:
+ 		got.append(_arm(a))
+@@ -172,5 +181,8 @@ func _run() -> void:
+ 	_row(got.all(func(g: Dictionary) -> bool: return g.get("hash", -1) == got[0].get("hash", -2)), "1. match: every way ends on the same hash")
+ 	_row(last.same > 1000 and last.moved > 100 and last.off == 0, "2. ground: %d places, %d of them moved by a floor: %d are not what the whole sum gives, to the bit" % [last.same, last.moved, last.off])
+ 	_row(last["in"][2] < 0.5 * got[1]["in"][2] and last["in"][0] == got[1]["in"][0], "3. count: %d floor sums in the shots, %d before, for as many readings (%d, %d)" % [last["in"][2], got[1]["in"][2], last["in"][0], got[1]["in"][0]])
++	var three: Dictionary = got[3]
++	_row(three.same > 1000 and three.had > 1000 and three.off == 0, "4. corners: %d places, %d corners of them at hand: %d places are not what the whole sum gives, to the bit" % [three.same, three.had, three.off])
++	_row(three["in"][2] < 0.5 * last["in"][2] and three["in"][0] == last["in"][0], "5. count: %d floor sums in the shots, %d with patch 1 alone; %d rims, %d; for as many readings (%d, %d)" % [three["in"][2], last["in"][2], three["in"][3], last["in"][3], three["in"][0], last["in"][0]])
+ 	print("LINE COUNT: %d row(s) failed" % bad)
+ 	quit(1 if bad > 0 else 0)
