@@ -1,0 +1,161 @@
+diff --git a/render/tools/drawn_check.gd b/render/tools/drawn_check.gd
+index 159494596e1a7925f70545a64465032b8eb3c575..0580fc21c3fe1af1853ffb1d04f90da125548cae 100644
+--- a/render/tools/drawn_check.gd
++++ b/render/tools/drawn_check.gd
+@@ -9,7 +9,8 @@ extends SceneTree
+ ##   lowered   the rule lowers every point in front of the fighter plane that is set above the eye and the profile, and twin holds there too. The point's own ground is often
+ ##             all below the rule's line (that depends on where the match left the camera), so the rule is tried with the heights lifted: else the check proves nothing.
+ ## Headless: the GPU's vertex stage doesn't run here, so "what the mesh draws" is the shader's formula on the values the GPU is given, not a read-back.
+-## --negative-control: the independent evaluation reads the eye 200 units higher; the twin row must then fail.
++## With the near ramp on (data/render/sight-line.json ramp) the mesh follows tile_ramp and not tile_fore: then that is evaluated, on the material's ramp_* uniforms and the image of the ramp's lines, and the row says so.
++## --negative-control: the independent evaluation reads the eye (with the ramp: the line's ground) 200 units higher; the twin row must then fail.
+ ##   godot --headless --path . --script res://render/tools/drawn_check.gd -- --tiles [--negative-control]
+ 
+ const TOL: float = 0.05
+@@ -71,6 +72,83 @@ static func _fore(y: float, p: Vector2, fc: Vector3, span: float, drop: float, p
+ 	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
+ 
+ 
++## tile_ramp, transcribed from the shader's text (ramp_row, ramp_limit, ramp_held), on the material's numbers and the image its plane_tex is made from. Not RenderNearRamp's own.
++static func _row_at(img: Image, r: int, x: float) -> float:
++	var q: float = x / 32.0
++	var a: float = floor(q)
++	return lerpf(img.get_pixel(int(a) & 511, r).r, img.get_pixel((int(a) + 1) & 511, r).r, q - a)
++
++
++static func _limit(m: ShaderMaterial, img: Image, o: int, x: float, du: float, z: float) -> float:
++	if absf(du) >= 5300.0:
++		return 1.0e6
++	var k: Vector4 = m.get_shader_parameter("ramp_k")
++	var dig: Vector4 = m.get_shader_parameter("ramp_dig")
++	var lift: Vector2 = m.get_shader_parameter("ramp_lift")
++	var lv: float = clampf(log(maxf(k.w * z / 32.0, 0.5)) / log(2.0) + 1.0, 0.0, 7.0)
++	var r0: int = int(lv)
++	var r1: int = mini(r0 + 1, 7)
++	var f: float = lv - float(r0)
++	var e: float = lerpf(_row_at(img, o + r0, x), _row_at(img, o + r1, x), f)
++	var dg: float = e - lerpf(_row_at(img, o + 8 + r0, x), _row_at(img, o + 8 + r1, x), f)
++	var far: float = dg / dig.x
++	var open: float = maxf(dg + (k.x - dig.x) * minf(z, far) - dig.y * maxf(z - far, 0.0), 0.0) if dg > 0.0 else 0.0
++	var stl = m.get_shader_parameter("ramp_settle")
++	if stl != null and float(stl) > 0.5:
++		open = maxf(dg + minf(k.x * minf(z, k.y), dig.w) - dig.x * z, 0.0) if dg > 0.0 else 0.0
++	var up: float = maxf(-dg + z * dg / maxf(-dg, minf(-dg * lift.x, lift.y)), 0.0) if dg < 0.0 else 0.0
++	return e + minf(k.x * minf(z, k.y), dig.w) + k.z * (maxf(z - k.y, 0.0) + maxf(absf(du) - 4800.0, 0.0)) - open + up
++
++
++static func _ramp(y: float, d: Vector3, m: ShaderMaterial, img: Image, hd: Vector3, sd: Vector3, pv: Vector3, more: float) -> float:
++	var r: float = m.get_shader_parameter("ramp_r")
++	var z: float = asin(clampf(d.dot(sd), -1.0, 1.0)) * r
++	if z <= 0.0:
++		return y
++	var du: float = atan2(d.dot(hd), d.dot(pv)) * r
++	var x: float = float(m.get_shader_parameter("ramp_u")) + du
++	var lim: float = _limit(m, img, 0, x, du, z)
++	var own: float = _row_at(img, 8, x)
++	for i in range(1, int(m.get_shader_parameter("ramp_n"))):   # the lines a turn left that are still held
++		var p: Vector3 = m.get_shader_parameter("ramp_p%d" % i)
++		var h: Vector3 = m.get_shader_parameter("ramp_h%d" % i)
++		var s: Vector3 = m.get_shader_parameter("ramp_s%d" % i)
++		var za: float = asin(clampf(d.dot(s), -1.0, 1.0)) * r
++		if za <= 0.0:
++			continue
++		var da: float = atan2(d.dot(h), d.dot(p)) * r
++		lim = minf(lim, maxf(_limit(m, img, 16 * i, float(m.get_shader_parameter("ramp_u%d" % i)) + da, da, za), own - float((m.get_shader_parameter("ramp_dig") as Vector4).z) * z))
++	return minf(y, lim + more)
++
++
++## Both sums at the place where they differ most, and what each was given. "card": the shader's text on the material's own numbers and the image its texture is made from (not read back from a card);
++## "game": RenderNearRamp's reading on its own points, which drawn_at follows.
++func _tell_worst(w: Array, m: ShaderMaterial, img: Image, tg, hd: Vector3, sd: Vector3, pv: Vector3) -> void:
++	var rp: RenderNearRamp = tg.ramp
++	var d: Vector3 = w[3]
++	var r: float = m.get_shader_parameter("ramp_r")
++	print("WORST: %.3f units, %.0f along the line, %.2f of the way to the lens; ground given %.2f, game %.3f, card %.3f" % [w[0], w[1], w[2], w[4], w[5], w[6]])
++	print("  frame: the material's pv, hd, sd are off the pane's by %.2f, %.2f, %.2f units; the place through the chart and back is off by %.2f units; R card %.1f, game %.1f" % [(pv - tg._pv).length() * r, (hd - tg._hd).length() * r, (sd - tg._sd).length() * r, (tg._dir_of(tg.chart(d)) - d).length() * r, r, tg.field.R])
++	print("  numbers: settles game %s, card %s; k %s, dig %s, lift %s; game %s" % [RenderNearRamp.settles, str(m.get_shader_parameter("ramp_settle")), str(m.get_shader_parameter("ramp_k")), str(m.get_shader_parameter("ramp_dig")), str(m.get_shader_parameter("ramp_lift")), str(RenderNearRamp.numbers())])
++	print("  image %d x %d, lines: card %d, game %d; waiting to be sent %s, turning %s" % [img.get_width(), img.get_height(), int(m.get_shader_parameter("ramp_n")), 1 + rp.held.size(), rp._stale, rp._turning])
++	for i in range(1 + rp.held.size()):
++		var l = rp.line if i == 0 else rp.held[i - 1]
++		var lp: Vector3 = pv if i == 0 else m.get_shader_parameter("ramp_p%d" % i)
++		var lh: Vector3 = hd if i == 0 else m.get_shader_parameter("ramp_h%d" % i)
++		var ls: Vector3 = sd if i == 0 else m.get_shader_parameter("ramp_s%d" % i)
++		var z: float = asin(clampf(d.dot(ls), -1.0, 1.0)) * r
++		var du: float = atan2(d.dot(lh), d.dot(lp)) * r
++		var xc: float = float(m.get_shader_parameter("ramp_u" if i == 0 else "ramp_u%d" % i)) + du
++		var zg: float = asin(clampf(d.dot(l.s), -1.0, 1.0)) * r
++		var xg: float = l.place(d, r)
++		var dg: float = atan2(d.dot(tg._hd), d.dot(tg._pv)) * r if i == 0 else xg - 0.5 * float(l.lo + l.hi) * RenderNearRamp.STEP
++		print("  line %d: in front card %.2f, game %.2f; place card %.2f, game %.2f (%.2f in the image); from its middle card %.2f, game %.2f; holds points %d to %d, dug %s, cone %s" % [i, z, zg, xc, xg, RenderNearRamp._fold(xg), du, dg, l.lo, l.hi, l.dug, str(l.cone)])
++		if z > 0.0 and zg > 0.0:
++			print("    limit card %.3f, game %.3f" % [_limit(m, img, 16 * i, xc, du, z), RenderNearRamp._limit(l, xg, dg, zg, 1.0)])
++		for q in range(16):
++			print("    row %d: card %.3f, game %.3f" % [q, _row_at(img, 16 * i + q, xc), RenderNearRamp._row(l, q, xg)])
++
++
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+@@ -78,7 +156,11 @@ func _run() -> void:
+ 		print("drawn check FAILED: the tile ground is off (run with --tiles)")
+ 		quit(1)
+ 		return
+-	main.start_match(1, {"p1": true, "p2": true}, {"planet": 7, "touch": 3, "intro": "skip", "horde": false})   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
++	var setup: Dictionary = {"planet": 7, "touch": 3, "intro": "skip", "horde": false}
++	if OS.get_cmdline_user_args().has("--big"):
++		setup.planetGen = 3
++		setup.planetSize = "big"
++	main.start_match(1, {"p1": true, "p2": true}, setup)   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
+ 	while main.host.loading():
+ 		main.frame(1.0 / 60.0)
+ 	for k in range(240):
+@@ -111,11 +193,16 @@ func _run() -> void:
+ 	var pkv = m.get_shader_parameter("plane_k")
+ 	_pk = float(pkv) if pkv != null else 0.0
+ 	var gr: float = tg._reff
++	var rnv = m.get_shader_parameter("ramp_n")
++	var ramped: bool = rnv != null and int(rnv) > 0
++	var line_img: Image = tg.ramp._img if ramped else null
++	var more: float = 200.0 if negative else 0.0
+ 	var fc_ind: Vector3 = fc + (Vector3(0.0, 200.0, 0.0) if negative else Vector3.ZERO)
+ 	var fr = RenderTileGround._shown_frame(S)
+ 	var cx: float = float(pane.view_cam_x)
+ 	var n: int = 0
+ 	var worst: float = 0.0
++	var worst_at: Array = []   # [how far off, along the line, the share of the way to the lens, its direction, the ground given, drawn_at's answer, the shader text's]
+ 	var behind_bad: int = 0
+ 	var above: int = 0
+ 	var lowered: int = 0
+@@ -130,9 +217,11 @@ func _run() -> void:
+ 			var h: float = tf.height_at(d)
+ 			var twin: float = tg.drawn_at(d)
+ 			var p: Vector2 = _chart(d, hd, sd, pv, gr)
+-			var ind: float = _fore(h, p, fc_ind, span, drop, prof)
++			var ind: float = _ramp(h, d, m, line_img, hd, sd, pv, more) if ramped else _fore(h, p, fc_ind, span, drop, prof)
+ 			n += 1
+ 			worst = maxf(worst, absf(twin - ind))
++			if worst_at.is_empty() or absf(twin - ind) > float(worst_at[0]):
++				worst_at = [absf(twin - ind), dx, f, d, h, twin, ind]
+ 			if p.y <= 0.0 and absf(twin - h) > 1.0e-6:
+ 				behind_bad += 1
+ 			if twin > h + 1.0e-6:
+@@ -141,12 +230,18 @@ func _run() -> void:
+ 				lowered += 1
+ 			var high: float = maxf(h, top) + 1000.0
+ 			var twin_up: float = tg.drawn_at(d, high)
+-			worst = maxf(worst, absf(twin_up - _fore(high, p, fc_ind, span, drop, prof)))
++			var ind_up: float = _ramp(high, d, m, line_img, hd, sd, pv, more) if ramped else _fore(high, p, fc_ind, span, drop, prof)
++			worst = maxf(worst, absf(twin_up - ind_up))
++			if absf(twin_up - ind_up) > float(worst_at[0]):
++				worst_at = [absf(twin_up - ind_up), dx, f, d, high, twin_up, ind_up]
+ 			if p.y > 0.0:
+ 				front += 1
+ 				if twin_up < high - 0.5:
+ 					lifted += 1
+ 	var ok_twin: bool = worst <= TOL
++	if ramped:
++		_tell_worst(worst_at, m, line_img, tg, hd, sd, pv)
++	print("the rule read: %s" % ("tile_ramp, %d line(s)" % int(rnv) if ramped else "tile_fore"))
+ 	print("%s twin: drawn_at against tile_chart and tile_fore on the material's own uniforms at %d points (each at its ground and lifted), worst %.4f units (at most %.2f); the line: %s%s" % ["ok  " if ok_twin else "FAIL", n, worst, TOL, ("%d points fixed to the planet, %.0f apart (F2)" % [_pn, _pd]) if _pd > 0.0 else "64 points about the camera", " [negative control: the eye read 200 higher]" if negative else ""])
+ 	print("%s behind: behind the fighter plane the ground is the field's (%d off)" % ["ok  " if behind_bad == 0 else "FAIL", behind_bad])
+ 	print("%s under: the drawn ground is never above the field's (%d above)" % ["ok  " if above == 0 else "FAIL", above])
