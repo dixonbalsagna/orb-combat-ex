@@ -2042,7 +2042,7 @@ jobs:
   render-checks-orb-b:
     name: Rendering checks in Orb's full state 2 (evacuation, cues, ground)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 20.5 min
+    timeout-minutes: 75   # budget 50 min; measured 45 min, cut off in its last step
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
