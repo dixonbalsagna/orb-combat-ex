@@ -168,7 +168,9 @@ func _run() -> void:
 	_ok(looked > 2000 and twos > 500 and differ == 0, "same: %d places looked at in two views (%d frames; %d more have no ground drawn), %d of them another height%s" % [looked, twos, bare, differ, ", worst by %s: %s" % [worst, first] if differ > 0 else ""])
 	_ok(touched > looked / 10 and several > 50, "near craters: a crater reaches the ground at %d of them, more than one at %d (%d dug)" % [touched, several, dug])
 	_ok(frames > 500 and over == 0, "once: over %d views drawn, %d worked out more heights than they had bodies (at most %d too many)" % [frames, over, maxi(most, 0)])
-	_ok(loose_all <= frames and loose_most <= 12, "the effects ask for few: %d heights over %d views, at most %d in one (no more than one a view on the whole, 12 in one)" % [loose_all, frames, loose_most])
+	# (One a view until 29 December. Landed earth now reads its height again within 40 pictures, so that it follows ground that is dug under it: 1.11 a view here.
+	# The bar was raised to 1.15 after that count, by the Executive Producer; the 12 in one picture is the limit that keeps a picture from being slow, and it stands.)
+	_ok(float(loose_all) <= 1.15 * float(frames) and loose_most <= 12, "the effects ask for few: %d heights over %d views, at most %d in one (no more than 1.15 a view on the whole, 12 in one)" % [loose_all, frames, loose_most])
 	_ok(wrong_skip == 0, "unseen: %d bodies passed over as off the screen, %d of their points on it" % [skipped, wrong_skip])
 	print("BODY HEIGHT: %d check(s) failed" % failed)
 	quit(1 if failed > 0 else 0)

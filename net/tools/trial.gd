@@ -14,13 +14,13 @@ extends RefCounted
 
 const LIST: String = "res://tools/trial-switches.json"
 ## No "horde" here, on purpose: these switches are laid over a match's setup, Pile-On or not, and that setup names the mode.
-const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "dashThrough": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
-const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet", "dash_through": "dashThrough"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
+const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "dashThrough": true, "fallWhenDown": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
+const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet", "dash_through": "dashThrough", "fall_when_down": "fallWhenDown"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
                          # data/combat/depth.json "walls"): SimCore.newMatch copies setup.get("walls", the data's) into S.wallsOn, and SimReplay.dataHash folds depth.json in
                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
-const NOT_SIM: Array = ["beam_runs_out", "slide_house", "near_ramp", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
@@ -49,7 +49,7 @@ const NOT_SIM: Array = ["beam_runs_out", "slide_house", "near_ramp", "lone_pad",
                          # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
-const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
@@ -120,8 +120,14 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				DirBlast.skidForce = v   # shots in a skid don't count toward a barrage (data/director/interrupts.json blast.barrage.notInSkid; Encounter's DirBlast): duels and co-op's fights; Pile-On is left out
 			"hands_off":
 				DirHands.setForce(v)   # hands off a skidding body that holds LT (data/director/interrupts.json handsOff; Encounter's DirHands): duels, co-op's fights and the computer; Pile-On is left out of it (DirHands.on)
+			"pack_over_pace":
+				_interruptKey(id, ["walls", "overPace"], "pack", on)   # an enemy streaking in ends outside a building and never crosses one in a tick (data/director/interrupts.json walls.overPace; Encounter's DirWalls)
+			"over_pace":
+				_interruptKey(id, ["walls", "overPace"], "enabled", on)   # a lunge over a building keeps to a step a tick (data/director/interrupts.json walls.overPace; Encounter's DirWalls)
 			"charge_last_step":
 				_interruptKey(id, ["brawl", "chargeClose"], "lastStep", on)   # a charge let go whose last step falls short takes one more tick (data/director/interrupts.json brawl.chargeClose.lastStep; Encounter's DirBrawl): duels and Pile-On alike
+			"throw_flight":
+				DirGrapple.flyForTests = v   # a throw up or down as a flight, and the beam dodge's way up (data/director/interrupts.json grapple.throw.fly; Encounter's DirGrapple): duels and co-op's fights; the pack doesn't grab
 			"walk_climb":
 				SimWalk.setForce(v)   # the walk's climb limit (data/fight/walk.json; sim/core/walk.gd): every match, duels and Pile-On alike
 			"plain_fight":
@@ -132,10 +138,16 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
 			"heap_records":
 				heapRecords(_held(id, on, WorldCraters.globeHeapRecords()))   # a fallen house's rubble as a record at its planet point (the same file's globe.heapRecords): every match on the globe
+			"crater_rim_ease":
+				rimEase(_held(id, on, WorldCraters.G_RIM_EASE))
 			"trench":
 				trench(_held(id, on, WorldTrench.on()))   # a sliding body digs a trench (World's data/biomes/trench.json enabled; stayDown and the rest follow it): every match
+			"slide_crest":
+				crestBack(_held(id, on, WorldContact.K_CREST))
 			"trench_sized":
 				WorldTrench.setSized(on)   # a send may carry its own trench size (World's data/biomes/trench.json sized): every match, though only Pile-On's finisher asks for it
+			"water_built_bed":
+				builtBed(_held(id, on, WorldFill.K_BUILT_BED))   # a hole dug on dry ground is stood in, not on top of (World's data/biomes/water.json floor.builtBed): every match, duels and Pile-On alike
 			"slide_out":
 				WorldContact.setSlideOut(on, float(r.get("to", 900.0)))   # a fast body slides out past the journey's caps (World's data/biomes/contact.json tumble.endBelow): every match
 			"bed_slide":
@@ -190,6 +202,8 @@ static func pileOnSwitch(id: String, on: bool, to = true) -> bool:
 			_was.erase(id)
 	elif id == "rest_swing":
 		DirSwing.setRestForce(1 if on else -1)
+	elif id == "rest_land":
+		DirSwing.setLandForce(1 if on else -1)   # (read only by DirSwing.atRest)
 	elif id == "rear_third":
 		rearThird(_held(id, on, DirHorde.rearOn()))
 	elif id == "pile_on_tips":
@@ -295,6 +309,14 @@ static func planetChange(on: bool) -> void:
 ## parsed file, which WorldContact.dataHash folds in whole while the crater module is on, and WorldCraters' switch, which the store reads on every ground
 ## read). There is no hash to make again: WorldContact.dataHash is made on every call and names the switch while it is on, so two PCs whose builds
 ## differ in it refuse each other's hello, a one-on-one's too. A match running keeps the store it has; the switch changes how it is read.
+## World's data/biomes/water.json floor.builtBed: the flag the sim reads and the data the state's hash folds.
+static func builtBed(on: bool) -> void:
+	WorldFill.K_BUILT_BED = on
+	var f = WorldFill.data().get("floor")
+	if f is Dictionary:
+		f["builtBed"] = on
+
+
 static func craterCutOnly(on: bool) -> void:
 	var g = WorldCraters.parsed().get("globe")
 	if g is Dictionary:
@@ -572,3 +594,18 @@ static func summary(c: Dictionary, pileOn: bool = false) -> String:
 ## The kinds of NEEDS (in a Pile-On, NEEDS_PILE_ON) the runs never had.
 static func missing(c: Dictionary, pileOn: bool = false) -> Array:
 	return (NEEDS_PILE_ON if pileOn else NEEDS).filter(func(k): return int(c.get(k, 0)) == 0)
+
+
+static func rimEase(on: bool) -> void:
+	var g = WorldCraters.parsed().get("globe")
+	if g is Dictionary:
+		g["rimEase"] = on
+	WorldCraters.G_RIM_EASE = on
+
+
+## World's data/biomes/contact.json leave.crestBack: the flag the sim reads and the data its hash folds.
+static func crestBack(on: bool) -> void:
+	WorldContact.errors()   # loaded first, or the load would put the file's value back
+	WorldContact.K_CREST = on
+	if WorldContact._parsed.has("leave"):
+		WorldContact._parsed.leave["crestBack"] = on

@@ -87,6 +87,8 @@
         "rimLift"
       ],
       "properties": {
+        "crestBack": { "type": "boolean" },
+        "throwBefore": {"type": "boolean"},
         "clear": {
           "type": "number",
           "minimum": 0
@@ -132,6 +134,7 @@
         "airDrag"
       ],
       "properties": {
+        "faceCap": { "type": "boolean" },
         "perTier": {
           "description": "Bounces per power tier 1 to 4.",
           "type": "array",

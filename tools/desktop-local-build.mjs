@@ -45,6 +45,7 @@
 //   add-on's library is copied beside the program on Windows and Linux (size and sha256 held to the unpacked zip's) and must be inside the app on a Mac, whose signature only a Mac can check.
 // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
 import { spawn, spawnSync } from 'node:child_process';
+import { packLeaks } from './pack-leak.mjs';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir, constants as osConstants } from 'node:os';
@@ -651,6 +652,10 @@ async function main() {
           step(`${platform}: that library is the pinned zip's, by size and sha256`, same, existsSync(to) ? `${lib} ${statSync(to).size} bytes, sha256 ${sha256(to)}` : `${lib} is not in the package folder`);
         }
       }
+      { let leaks;   // what no package may carry, friend's or Orb's (tools/pack-leak.mjs)
+        try { leaks = packLeaks(packPaths(readFileSync(bin)), pkg); } catch (e) { leaks = [e.message]; }
+        step(`${platform}: nothing under net/tools, .private, homework or docs is packed, and no text file holds an absolute path`, !leaks.length, leaks.slice(0, 5).join('; '));
+        if (leaks.length) continue; }   // no zip
       mkdirSync(out, { recursive: true });
       const archive = join(out, n.archive);
       rmSync(archive, { force: true });

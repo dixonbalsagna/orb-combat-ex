@@ -14,6 +14,7 @@ const AXIS_TOL: float = 1.0e-5           # a line is the same one while its axis
 const LOG: int = 64                      # new marks remembered for the panes (touched); a pane that last looked before them reads again
 
 var reads: int = 0                       # columns read from the store (the checks)
+var asks: int = 0                        # ... and points asked of it straight, past the room (the checks)
 var room: int = 0                        # columns this reading may still fill
 var seq: int = 0                         # counts the changes of the line's ground: a pane keeps the last it saw
 
@@ -52,6 +53,7 @@ func marks_at(S, x: float, d: Vector3) -> float:
 	var q0: int = posmod(k, _nc)
 	var q1: int = posmod(k + 1, _nc)
 	if room <= 0 and (is_nan(_m[q0]) or is_nan(_m[q1])):
+		asks += 1
 		return WorldStore.bowlsAt(S, d.x, d.y, d.z)
 	return lerpf(_col(S, q0), _col(S, q1), u - float(k))
 

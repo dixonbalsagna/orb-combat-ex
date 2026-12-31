@@ -87,6 +87,9 @@ class Piece:
 	var side: Color
 	var y0: float = NAN              # the drawn ground where it leaves and lands, read once by the view
 	var y1: float = NAN
+	var read_tick: int = 0
+	var seen: int = 0          # VfxGround.serial when its height was last read
+	var late: bool = false     # its one late look is done
 	var lift: float = 0.0      # a lump of the pile at rest sits this far up the heap
 	var flat: float = 1.0      # its height against its width
 	var tip: float = 0.0       # how far it leans its grass to the camera, radians

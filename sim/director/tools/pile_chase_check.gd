@@ -11,7 +11,12 @@ var failed: int = 0
 var planet: int = 7
 var old: bool = false   # the first kind of planet
 var only: Array = []
+const FARS: Array = [4.0, 3.0, 5.0, 6.0, 8.0, 10.0]   # body heights past a house, where the enemy starts
+const AWAY: float = 1200.0   # units a second: 20 a tick, the slowest a thrown enemy flew in the air (three free throws, 29 December)
+const UP: float = 500.0      # units a second: over a second in the air from 1.5 body heights up
+
 var _soil: float = 0.0
+var _seen: Array = [0, 0, 0]   # houses standing, on the line and tall enough, with both places clear (the last search)
 var _starts: int = 0   # every chase in every run, and how they ended
 var _ends: int = 0
 var _up: int = 1   # how many of the wave are left in a scene: with one, no place fills again and nobody else comes
@@ -38,7 +43,7 @@ func _init() -> void:
 	_ok(flat.ok, String(flat.why))
 	if flat.ok:
 		_soil = float(flat.x)
-		for r in [["stage", _stage], ["flies", _flies], ["wait", _wait], ["once", _once], ["crowd", _crowd], ["else", _elsewhere], ["slide", _slide], ["aim", _aim], ["break", _break], ["dodge", _dodge], ["owed", _owed], ["lent", _lent], ["late", _late], ["long", _long], ["fast", _fast], ["last", _last], ["off", _off]]:
+		for r in [["stage", _stage], ["flies", _flies], ["wait", _wait], ["once", _once], ["crowd", _crowd], ["else", _elsewhere], ["slide", _slide], ["aim", _aim], ["break", _break], ["dodge", _dodge], ["owed", _owed], ["lent", _lent], ["late", _late], ["edge", _edge], ["long", _long], ["fast", _fast], ["own", _own], ["last", _last], ["off", _off]]:
 			if only.is_empty() or only.has(r[0]):
 				print("-- " + r[0])
 				(r[1] as Callable).call()
@@ -557,35 +562,121 @@ func _lent() -> void:
 	DirPileChase.homeForTests = true
 
 
-## Held up on its way, a flight is late; it never makes the time up in one step. Staged without a house (it's kept where it is for six ticks) and with one (it starts at the foot of a wall, its
-## enemy behind the house; it has to go over it, past it, and meet). The control, making it up at once as before, has to go past the limit.
+## Held up on its way, a flight is late; it never makes the time up in one step. Staged without a house (it is put back for six ticks), then with one, the enemy flying on behind it. The control makes it
+## up at once, as before.
 func _late() -> void:
-	for house in [false, true]:
-		for mend in [true, false]:
-			var S: SimState = _scene(_soil, 8.0)
-			var at: Array = _house(S) if house else [null, 0.0, 0, 0.0]
-			if at.size() < 4:
-				print("  read  no house to fly over on this planet, so this row says nothing here: %d standing, %d of them on the line and tall enough, %d with a clear place before it" % at)
-				break
-			var b = at[0]
-			var h: Dictionary = {"k": 0, "x": 0.0, "y": 0.0, "up": 0.0, "far": at[1], "from": at[3], "way": "", "m": null, "foot": 0.0, "lo": 0.0, "hi": 0.0, "ax": 0.0, "ay": 0.0, "past": -INF, "over": false}
-			DirPileChase.limitForTests = mend
-			var r: Dictionary = _run(S, "B", 0.94, 0.34, _once_at("X", 24, 0.94, 0.34), 230, func(T): _hold(T, b, h))
-			DirPileChase.limitForTests = true
-			var how: String = "over a house of %.1f body heights (and %d more on the way)" % [WorldStructures.curH(b) / BH, at[2]] if house else "held for six ticks on its way"
-			var past: float = float(r.get("past", -INF))
-			var said: String = "%s: the longest step %.1f units, its limit %.1f, in %d ticks; %d met, %d missed, %d called off" % [how, r.step, float(r.get("top", 0.0)), r.ticks, r.catches.size(), r.miss, r.off.size()]
-			var c: Array = [["one chase", r.starts.size() == 1], ["one end", r.catches.size() + r.miss + r.off.size() == 1]]
-			if house:
-				c.append(["over the roof (%.1f body heights up)" % (h.up / BH), h.up > WorldStructures.curH(b)])
-				c.append(["past the house (%.1f body heights behind it)" % (h.past / BH), h.past > 0.0])
-				c.append(["met", r.catches.size() == 1])
-			if mend:
-				_each(c + [["inside its limit (%.2f units past it)" % past, past <= 0.05]], said)
-			else:
-				_each([c[0], ["past its limit (by %.1f units)" % past, past > 1.0]], "  control, the time made up at once: " + said)
-			if house:
-				print("        where it was, every fourth tick, in body heights from the house's near face and over its foot: " + h.way)
+	for mend in [true, false]:
+		var h: Dictionary = {"k": 0, "x": 0.0, "y": 0.0}
+		DirPileChase.limitForTests = mend
+		var r: Dictionary = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, _once_at("X", 24, 0.94, 0.34), 230, func(T): _hold(T, h))
+		DirPileChase.limitForTests = true
+		_lateRow(mend, "held for six ticks on its way", r, [])
+	_town("over a house", _lateHouse)
+
+
+func _lateRow(mend: bool, how: String, r: Dictionary, more: Array) -> void:
+	var past: float = float(r.get("past", -INF))
+	var said: String = "%s: the longest step %.1f units, its limit %.1f, in %d ticks; %d met, %d missed %s, %d called off" % [how, r.step, float(r.get("top", 0.0)), r.ticks, r.catches.size(), r.miss, r.why, r.off.size()]
+	if mend:
+		_each([["one chase", r.starts.size() == 1], ["one end", r.catches.size() + r.miss + r.off.size() == 1]] + more + [["inside its limit (%.2f units past it)" % past, past <= 0.05]], said)
+	else:
+		_each([["one chase", r.starts.size() == 1], ["past its limit (by %.1f units)" % past, past > 1.0]], "  control, the time made up at once: " + said)
+
+
+## A stage: the lowest house a chase really goes over, the enemy flying on behind it (nobody holds it). One the enemy comes down before it's reached is none.
+func _lateHouse() -> bool:
+	for s in _spots(_scene(_soil, 8.0), 1.0, FARS, 1.5):
+		var ran: Array = _flight(s, AWAY, UP)
+		var r: Dictionary = ran[0]
+		if not _isOver(s, ran):
+			continue
+		_lateRow(true, _houseSaid(s), r, [["over the roof (%.1f body heights up)" % (ran[1].up / BH), ran[1].up > s.h], ["met", r.catches.size() == 1]])
+		print("        where it was, and the enemy, every fourth tick, in body heights from the house's near face and over its foot: " + ran[1].way)
+		DirPileChase.limitForTests = false
+		var c: Array = _flight(s, AWAY, UP)
+		DirPileChase.limitForTests = true
+		_lateRow(false, _houseSaid(s), c[0], [])
+		return true
+	return false
+
+
+## An enemy that goes up and comes down close by the far wall of a house, so the place beside it is just past the roof the chase has to cross; both ways round. The stage is the first house where the chase
+## as it was never gets down to it. Then with every place beside the enemy shut: over as soon as it's at that house.
+func _edge() -> void:
+	for way in [1.0, -1.0]:
+		_town("close by a house's far wall, flying %s" % ("right" if way > 0.0 else "left"), func() -> bool: return _edgeOne(way))
+	_town("every place beside it shut", _shutOne)
+
+
+func _edgeOne(way: float) -> bool:
+	var parts: Array = DirHorde._c().play.besideParts
+	var near_: float = float(parts[parts.size() - 1]) * DirHorde._offset() / BH + 0.01   # its nearest place is a hundredth of a body height past the house
+	for s in _spots(_scene(_soil, 8.0), way, [near_], 2.5):
+		for up in [UP, 350.0]:
+			DirPileChase.roofForTests = false
+			var c: Dictionary = _flight(s, 0.0, up)[0]
+			DirPileChase.roofForTests = true
+			if c.starts.size() != 1 or c.miss != 1 or String(c.why[0]) == "late":
+				continue
+			var ran: Array = _flight(s, 0.0, up)
+			_lateRow(true, "%s, the enemy coming down %.2f body heights past its margin" % [_houseSaid(s), s.far], ran[0], [["over the roof (%.1f body heights up)" % (ran[1].up / BH), ran[1].up > s.h], ["met", ran[0].catches.size() == 1]])
+			print("        where it was, and the enemy, every fourth tick, in body heights from the house's near face and over its foot: " + ran[1].way)
+			print("  read    control, no further along the roof than before: %d met, %d missed %s, in %d ticks (the stage is picked by it)" % [c.catches.size(), c.miss, c.why, c.ticks])
+			return true
+	return false
+
+
+func _shutOne() -> bool:
+	var play: Dictionary = DirHorde._c().play
+	var parts: Array = play.besideParts
+	for s in _spots(_scene(_soil, 8.0), 1.0, [0.3], 2.5):
+		play.besideParts = []
+		DirPileChase.closeForTests = false
+		var c: Dictionary = _flight(s, 0.0, UP)[0]
+		DirPileChase.closeForTests = true
+		var r: Dictionary = _flight(s, 0.0, UP)[0]
+		play.besideParts = parts
+		if c.starts.size() != 1 or c.miss != 1 or String(c.why[0]) == "late":
+			continue
+		_each([["one chase", r.starts.size() == 1], ["one miss", r.miss == 1], ["sooner than in the control, which waits for its blow's tick (%d)" % c.ticks, r.ticks < c.ticks]], "%s, every place beside the enemy shut: over after %d ticks" % [_houseSaid(s), r.ticks])
+		return true
+	return false
+
+
+func _houseSaid(s: Dictionary) -> String:
+	return "over a house of %.1f body heights (and %d more on the way)" % [s.h / BH, s.more]
+
+
+func _isOver(s: Dictionary, ran: Array) -> bool:
+	return ran[0].starts.size() == 1 and ran[1].up > s.h and ran[1].past > 0.0 and not (ran[0].miss == 1 and String(ran[0].why[0]) == "late")
+
+
+## Runs a row that needs a house on this planet, and on others until one has a stage for it (row returns true once it has judged). None anywhere is a red of its own.
+func _town(what: String, row: Callable) -> void:
+	var was: Array = [planet, _soil]
+	var tried: String = ""
+	var got: bool = false
+	for p in [was[0], 5, 9, 4, 3, 1]:
+		if p != planet:
+			planet = p
+			_base.clear()
+			var flat: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(_scene(0.0, 3.0), 0.0)
+			if not flat.ok:
+				tried += " planet %d: no open ground;" % p
+				continue
+			_soil = float(flat.x)
+		got = row.call()
+		tried += " planet %d: %d standing, %d on the line and tall enough, %d with a clear place before and behind;" % [p, _seen[0], _seen[1], _seen[2]]
+		if got:
+			break
+	if planet != was[0]:
+		planet = was[0]
+		_soil = was[1]
+		_base.clear()
+	if got:
+		print("  read  the stage for \"%s\":%s" % [what, tried])
+	else:
+		_ok(false, "%s: no stage found, so nothing is shown:%s" % [what, tried])
 
 
 ## A row of several conditions: it says each of them.
@@ -646,23 +737,24 @@ func _last() -> void:
 			_each(c + [["inside its limit (%.2f units past it)" % past, past <= 0.05], ["a miss", r.catches.is_empty() and r.miss == 1], ["on at its own speed", absf(float(h.v) - float(h.went)) <= 1.0]], said)
 		else:
 			_each(c + [["past its limit (by %.1f units)" % past, past > 1.0]], "  control, the last tick free, as before: " + said)
-	for mend in [true, false]:
-		var S: SimState = _scene(_soil, 8.0)
-		var at: Array = _house(S)
-		if at.size() < 4:
-			print("  read  no house to fly over on this planet, so the plan over a roof says nothing here")
-			break
-		var b = at[0]
-		var h: Dictionary = {"k": 0, "x": 0.0, "y": 0.0, "up": 0.0, "far": at[1], "from": at[3], "way": "", "m": null, "foot": 0.0, "lo": 0.0, "hi": 0.0, "ax": 0.0, "ay": 0.0, "past": -INF, "over": false}
+	_town("the plan over a roof", _lastHouse)
+
+
+func _lastHouse() -> bool:
+	for s in _spots(_scene(_soil, 8.0), 1.0, FARS, 1.5):
 		var top: Array = [-INF, 0]
-		DirPileChase.lastForTests = mend
-		var r: Dictionary = _run(S, "B", 0.94, 0.34, _once_at("X", 24, 0.94, 0.34), 230, func(T): _holdAsk(T, b, h, top))
+		var ran: Array = _flight(s, AWAY, UP, func(T): _asks(T, top))
+		if not _isOver(s, ran):
+			continue
+		_each([["one chase", true], ["plans read", int(top[1]) >= 5], ["never past the limit", float(top[0]) <= 0.5], ["met", ran[0].catches.size() == 1]],
+			"%s, the longest step the plan asks for: %.2f units past the limit, %d plans read; %d met %s" % [_houseSaid(s), top[0], top[1], ran[0].catches.size(), ran[0].why])
+		top = [-INF, 0]
+		DirPileChase.lastForTests = false
+		var c: Array = _flight(s, AWAY, UP, func(T): _asks(T, top))
 		DirPileChase.lastForTests = true
-		var said: String = "over a house, the longest step the plan asks for: %.2f units past the limit, %d plans read; %d met" % [top[0], top[1], r.catches.size()]
-		if mend:
-			_each([["one chase", r.starts.size() == 1], ["plans read", int(top[1]) >= 5], ["never past the limit", float(top[0]) <= 0.5], ["met", r.catches.size() == 1]], said)
-		else:
-			print("  read    control, planned before the walls: " + said)
+		print("  read    control, planned before the walls: %.2f units past the limit, %d plans read; %d met" % [top[0], top[1], c[0].catches.size()])
+		return true
+	return false
 
 
 ## Before a step: the tick before the blow, the chaser is put 4 body heights up; after that step, how far it went and how fast it is.
@@ -680,11 +772,6 @@ func _lift(S: SimState, h: Dictionary) -> void:
 		h.k = 2
 		h.went = SimDetMath.hypot(SimWrap.sdx(h.x, A.x), A.y - h.y)
 		h.v = SimDetMath.hypot(A.vx, A.vy) * SimConst.DT
-
-
-func _holdAsk(S: SimState, b, h: Dictionary, top: Array) -> void:
-	_hold(S, b, h)
-	_asks(S, top)
 
 
 ## The step the core will take next by the run's own clock, from where the chaser stands now, against the flight's limit.
@@ -729,6 +816,45 @@ func _fast() -> void:
 				if String(row[3]) == "later":
 					c.append(["later than %d ticks" % plain, r.ticks > plain])
 				_each(c, said)
+
+
+## ... or the player's own flat out where that's more: at power 100 only the highest form's is (section 5). A body sent at 4,700 is met sooner there, and one at 5,600 at all; the control, flight.mostSpeed
+## alone, is held to 117 units a tick in every form. The third form flies slower than that itself, so nothing changes for it.
+func _own() -> void:
+	for row in [[4700.0, 486.0, 8, 4.0], [5600.0, 486.0, 8, 4.0], [4700.0, 486.0, 8, 3.0]]:
+		var got: Array = []
+		var tops: Array = []
+		for own in [true, false]:
+			var h: Dictionary = {"done": false, "v": 0.0}
+			DirPileChase.ownForTests = own
+			var S: SimState = _scene(_soil, 8.0)
+			var M = S.fighters[SimHorde.seats]
+			for f in S.fighters:
+				if DirHorde.broken(f):
+					M = f
+			got.append(_run(S, "B", 0.94, 0.34, _once_at("X", row[2], 0.94, 0.34), 230, func(T): _formed(T, M, row, h)))
+			S.fighters[0].tier = row[3]   # (as it stood at the press)
+			S.fighters[0].power = 100.0
+			tops.append(DirPileChase.most(S, S.fighters[0]))
+			DirPileChase.ownForTests = true
+			_ok(h.done, "it left at %.0f a second in form %d" % [row[0], int(row[3])])
+		var a: Dictionary = got[0]
+		var b: Dictionary = got[1]
+		var plain: float = DirPileChase.most()
+		var said: String = "form %d, sent at %.0f a second: %d begun, %d met, the longest step %.1f (%.1f at most), %d ticks; with 117 alone %d begun, %d met, %.1f (%.1f at most), %d ticks" % [int(row[3]), row[0], a.starts.size(), a.catches.size(), a.step, tops[0], a.ticks, b.starts.size(), b.catches.size(), b.step, tops[1], b.ticks]
+		var c: Array = [["met", a.starts.size() == 1 and a.catches.size() == 1], ["never faster than its most", a.step <= float(tops[0]) + 0.5]]
+		if float(row[3]) < 4.0:
+			c += [["117 is its most", absf(float(tops[0]) - plain) < 0.001], ["the same without", b.ticks == a.ticks and absf(b.step - a.step) < 0.001]]
+		else:
+			c += [["its own flat out is more", float(tops[0]) > plain + 1.0], ["faster than 117", a.step > plain + 0.5], ["the control never", b.step <= plain + 0.5]]
+			c.append(["the control later", b.starts.size() == 1 and b.ticks > a.ticks] if float(row[0]) < 5000.0 else ["the control begins none", b.starts.is_empty()])
+		_each(c, said)
+
+
+func _formed(S: SimState, M, row: Array, h: Dictionary) -> void:
+	S.fighters[0].tier = row[3]
+	S.fighters[0].power = 100.0
+	_speed(S, M, row, h)
 
 
 func _speed(S: SimState, M, row: Array, h: Dictionary) -> void:
@@ -792,16 +918,13 @@ func _pin(S: SimState, h: Dictionary) -> void:
 		A.rush = null
 
 
-## What holds it up: b, a house between it and its enemy from its first tick on; none, it's put back for six ticks.
-func _hold(S: SimState, b, h: Dictionary) -> void:
+## What holds it up: from its fifth tick on it is put back for six ticks.
+func _hold(S: SimState, h: Dictionary) -> void:
 	var A = S.fighters[0]
-	var on_: bool = DirPileChase.flying(A)
-	if b == null and not on_:
+	if not DirPileChase.flying(A):
 		return
-	h.k += 1 if on_ else 0
-	if b != null:
-		_wall(S, A, b, h, on_)
-	elif h.k == 5:
+	h.k += 1
+	if h.k == 5:
 		h.x = A.x
 		h.y = A.y
 	elif h.k > 5 and h.k <= 11:
@@ -810,71 +933,79 @@ func _hold(S: SimState, b, h: Dictionary) -> void:
 		DirPileChase._stood(A)
 
 
-## The house's stage, set two ticks BEFORE the press: a flight makes its first step in the tick of its press, and one moved after that believes it began where it stood before (17's red row). The
-## player waits at the foot of the wall until the flight begins; the enemy hangs behind the house until it's met, 60 ticks at most.
-func _wall(S: SimState, A, b, h: Dictionary, on_: bool) -> void:
+## Houses to fly over, going the way of `way` (1 right): the lowest first, eight at most, each at least `least` body heights tall, with a clear place before it for the player and one behind it for the
+## enemy, 1.5 body heights up and the first of `fars` body heights past the house's margin that's clear. b its index, near and past its faces, more the other houses between the two places.
+func _spots(S: SimState, way: float, fars: Array, least: float) -> Array:
+	var out: Array = []
+	_seen = [0, 0, 0]
+	for bi in range(S.buildings.size()):
+		var b = S.buildings[bi]
+		if not b.alive:
+			continue
+		_seen[0] += 1
+		if WorldStructures.curH(b) < least * BH or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+			continue
+		_seen[1] += 1
+		var near_: float = SimWrap.wrap(b.x + (SimBox.lo if way > 0.0 else SimBox.hi))
+		var past_: float = SimWrap.wrap(b.x + (SimBox.hi if way > 0.0 else SimBox.lo))
+		var foot: float = WorldStructures.baseY(S, b)
+		var from_: float = -1.0
+		for d in [0.5, 1.0, 2.0, 3.0, 5.0]:
+			if _clear(S, SimWrap.wrap(near_ - way * d * BH), foot, 0.5):
+				from_ = d
+				break
+		if from_ < 0.0:
+			continue
+		for far in fars:
+			var to: float = SimWrap.wrap(past_ + way * float(far) * BH)
+			if _clear(S, to, foot, 1.5):
+				_seen[2] += 1
+				var at: float = SimWrap.wrap(near_ - way * from_ * BH)
+				var more: int = 0
+				for o in WorldStructures.along(S, at, to, SimDepth.rx):
+					if o != bi and S.buildings[o].alive and SimBox.span(S.buildings[o], 0.0, SimDepth.rx, SimDepth.rz):
+						more += 1
+				out.append({"b": bi, "h": WorldStructures.curH(b), "way": way, "near": near_, "past": past_, "foot": foot, "at": at, "to": to, "far": float(far), "more": more})
+				break
+	out.sort_custom(func(p, q): return p.h < q.h or (p.h == q.h and p.b < q.b))
+	return out.slice(0, 8)
+
+
+## One chase at that house. The player and the enemy it sent are put at their places until the chase begins; from then on the enemy flies by itself, from vx units a second away from the house and vy up.
+func _flight(s: Dictionary, vx: float, vy: float, ask: Callable = Callable()) -> Array:
+	var h: Dictionary = {"k": 0, "m": null, "up": -INF, "past": -INF, "way": ""}
+	var r: Dictionary = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, _once_at("X", 24, 0.94 * float(s.way), 0.34), 230, func(T): _flyBy(T, s, h, vx, vy, ask))
+	return [r, h]
+
+
+func _flyBy(S: SimState, s: Dictionary, h: Dictionary, vx: float, vy: float, ask: Callable) -> void:
+	var A = S.fighters[0]
+	var on_: bool = DirPileChase.flying(A)
 	if h.m == null:
 		for f in S.fighters:
 			if f.state == "launched" and DirPileChase._g(f, DirPileChase.P_AT) != 0 and S.tick - (DirPileChase._g(f, DirPileChase.P_AT) - 1) >= 21:
 				h.m = f
 		if h.m == null:
 			return
-		h.foot = WorldStructures.baseY(S, b)
-		SimBox.span(b, A.z, SimDepth.rx, SimDepth.rz)
-		h.lo = SimWrap.wrap(b.x + SimBox.lo)
-		h.hi = SimWrap.wrap(b.x + SimBox.hi)
-		h.x = SimWrap.wrap(h.hi + float(h.far) * BH)
-		h.y = maxf(h.foot, SimFighter.floorFor(S, h.m, h.x, h.m.z)) + 1.5 * BH
-		h.ax = SimWrap.wrap(h.lo - float(h.from) * BH)
-		h.ay = maxf(h.foot, SimFighter.floorFor(S, A, h.ax, A.z)) + 0.5 * BH
-	if not on_ and h.k == 0:
-		A.x = h.ax
-		A.y = h.ay
+	if on_:
+		h.k += 1
+		h.up = maxf(h.up, A.y - s.foot)
+		h.past = maxf(h.past, SimWrap.sdx(s.past, A.x) * s.way)
+		if h.k % 4 == 1:
+			h.way += " (%.2f, %.2f; %.2f, %.2f)" % [SimWrap.sdx(s.near, A.x) * s.way / BH, (A.y - s.foot) / BH, SimWrap.sdx(s.near, h.m.x) * s.way / BH, (h.m.y - s.foot) / BH]
+		if ask.is_valid():
+			ask.call(S)
+	elif h.k == 0:
+		A.x = s.at
+		A.y = maxf(s.foot, SimFighter.floorFor(S, A, A.x, A.z)) + 0.5 * BH
 		A.vx = 0.0
 		A.vy = 0.0
-	if h.k <= 60 and h.m.state == "launched":
-		h.m.x = h.x
-		h.m.y = h.y
-		h.m.vx = 0.0
-		h.m.vy = 0.0
-	if h.k > 0 and not h.over:   # (the flight's own ticks and the one it ends on, not where the stick goes after it)
-		h.over = not on_
-		h.up = maxf(h.up, A.y - h.foot)
-		h.past = maxf(h.past, SimWrap.sdx(h.hi, A.x))
-		if on_ and h.k % 4 == 1:
-			h.way += " (%.1f, %.1f)" % [SimWrap.sdx(h.lo, A.x) / BH, (A.y - h.foot) / BH]
-
-
-## The lowest standing house on the fighters' line, 1.5 body heights tall or more, with a clear place to start before it and one for the enemy behind it: [house, how far behind it, others on the
-## line between the two, how far before it]. Others may stand in between: the flight goes over them all. None: three counts, of those standing, on the line, and with a clear place before them.
-func _house(S: SimState) -> Array:
-	var best: Array = []
-	var seen: Array = [0, 0, 0]
-	for b in S.buildings:
-		if not b.alive:
-			continue
-		seen[0] += 1
-		if WorldStructures.curH(b) < 1.5 * BH or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
-			continue
-		seen[1] += 1
-		var lo: float = b.x + SimBox.lo
-		var hi: float = b.x + SimBox.hi
-		var foot: float = WorldStructures.baseY(S, b)
-		var from_: float = -1.0
-		for d in [0.5, 1.0, 2.0, 3.0, 5.0]:
-			if _clear(S, SimWrap.wrap(lo - d * BH), foot, 0.5):
-				from_ = d
-				break
-		if from_ < 0.0:
-			continue
-		seen[2] += 1
-		if not best.is_empty() and WorldStructures.curH(b) >= WorldStructures.curH(best[0]):
-			continue
-		for far in [4.0, 3.0, 5.0, 6.0, 8.0, 10.0]:
-			if _clear(S, SimWrap.wrap(hi + far * BH), foot, 1.5):
-				best = [b, far, WorldStructures.along(S, SimWrap.wrap(lo - from_ * BH), SimWrap.wrap(hi + far * BH), SimDepth.rx).filter(func(o): return S.buildings[o] != b and S.buildings[o].alive and SimBox.span(S.buildings[o], 0.0, SimDepth.rx, SimDepth.rz)).size(), from_]
-				break
-	return best if not best.is_empty() else seen
+		if h.m.state == "launched":
+			h.m.x = s.to
+			h.m.y = maxf(s.foot, SimFighter.floorFor(S, h.m, s.to, h.m.z)) + 1.5 * BH
+			h.m.vx = vx * s.way
+			h.m.vy = vy
+			h.m.aimB = -1
 
 
 ## No house at x on the line, `up` body heights over the ground there (or over `foot`, the higher).

@@ -108,6 +108,18 @@ static func step(S: SimState, f, dt: float) -> void:
 	var tv: float = f.launchT
 	var dir: float = 1.0 if f.vx >= 0.0 else -1.0
 	var vN: float = absf(f.vx) / tv
+	# The support under the body itself gone (a new hole): it falls here, keeping its speed along, with no impact. A drop
+	# AHEAD of it stays the leave rule's (CLIFF, below).
+	if S.fallDownOn and (f.vy < 0.0 or f.y - WorldTerrain.groundY(S, f.x) > SimDepth.fallDrop()):
+		f.vy = minf(f.vy, 0.0) - SimFighter.DROP_GRAV * dt
+		var xf: float = SimWrap.wrap(f.x + dir * vN * tv * dt)
+		if WorldTerrain.groundY(S, xf) <= f.y + SimDepth.fallDrop():
+			f.x = xf
+		var gf: float = WorldTerrain.groundY(S, f.x)
+		f.y = maxf(gf, f.y + f.vy * dt)
+		if f.y <= gf:
+			f.vy = 0.0
+		return
 	# The slope ahead, from the fighter's own height (the undug surface) to the ground one column on.
 	var sl: float = (WorldTerrain.groundY(S, f.x + dir * SimConst.COL) - f.y) / SimConst.COL * dir * dir
 	var a: float = MU + KV * vN + GRAV * sl

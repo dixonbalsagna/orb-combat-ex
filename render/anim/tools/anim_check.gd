@@ -8096,6 +8096,16 @@ func _test_horde_carry() -> void:
 ## A flurry's half (docs/animation/flurry-half.md; GB-020's speed half): a light that counts half reels a body a little, and never as a whole light does. A bruiser held in front of the seat, lights `gap` ticks apart; `seq` says which are halves
 ## ("w" whole, "h" half). The sim does not send the half yet, so the animator is told as the cue tells it: on_half for the tick the blow lands.
 func _fh_run(seq: String, gap: int, calm: bool = false) -> Dictionary:
+	# staged with the pack's stand-clear stop off, whatever Orb's switches say (pile_stand_clear): the row's scene is its own, not where the pack
+	# is set to stand (stop on: another distance, and these two rows sit just past their bars)
+	var was_clear: bool = DirHorde.standClear()
+	DirHorde._c().play["standClear"] = false
+	var got: Dictionary = _fh_run_staged(seq, gap, calm)
+	DirHorde._c().play["standClear"] = was_clear
+	return got
+
+
+func _fh_run_staged(seq: String, gap: int, calm: bool = false) -> Dictionary:
 	RenderAnim.reduced_motion = calm
 	var S: SimState = _hz_start(7)
 	var P = S.fighters[0]
@@ -9981,6 +9991,16 @@ func _test_grunt_shrug() -> void:
 ## scripted run of target changes made through the director's own `_setTarget` (so the cue horde_target is sent as the game sends it): a seat's target moves between pack bodies, one of them lifted 220 units, then to nobody. The same run
 ## is played with `RenderAnim.target_body` off as the control: the sim is the same in both (the cue is render only), so every difference between the two runs is this layer's.
 func _tg_run(body_on: bool, sim_on: bool, ticks: int) -> Dictionary:
+	# staged with the pack's stand-clear stop off, whatever Orb's switches say (pile_stand_clear): the row's scene is its own, not where the pack
+	# is set to stand (stop on: another distance, and these two rows sit just past their bars)
+	var was_clear: bool = DirHorde.standClear()
+	DirHorde._c().play["standClear"] = false
+	var got: Dictionary = _tg_run_staged(body_on, sim_on, ticks)
+	DirHorde._c().play["standClear"] = was_clear
+	return got
+
+
+func _tg_run_staged(body_on: bool, sim_on: bool, ticks: int) -> Dictionary:
 	var was_b: bool = RenderAnim.target_body
 	var was_s = DirInterrupt.data().get("target", {}).get("enabled", false)
 	RenderAnim.target_body = body_on

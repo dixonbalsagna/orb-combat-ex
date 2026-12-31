@@ -28,6 +28,8 @@
     "_swingStill": "off; swing-still (docs/camera/pending/swing-still), with Reduce flashing on, outside a Pile-On: the picture stays level and centred while the planet turns under a fight. Off, it tilts 4 degrees low and leans a little for the turn, and comes back up during the next blows. The turn itself, and every throw, stay as they are.",
     "throwWhole": false,
     "_throwWhole": "off; throw-whole (docs/camera/pending/throw-whole), with throw_wide only: a struggle's loser stays whole in their half while the split opens",
+    "joinOwn": false,
+    "_joinOwn": "off; join-own (docs/camera/pending/join-own): as the two halves of a split join or part, each starts from the picture it shows, not from where its fighter would stand in it, so it never moves by the difference in one tick",
     "throwWide": false,
     "_throwWide": "off; throw-wide (docs/camera/pending/throw-wide), both flash settings: when a beam struggle ends in a one on one and its loser is thrown, one eased move takes the one view out with both of them in it, no push in first; a long throw opens the split while both are still whole, before they get too small, and a short one never splits; off, the loser leaves the picture and a split opens to catch them up",
     "pileOnCalm": false,

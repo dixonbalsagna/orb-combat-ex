@@ -175,7 +175,7 @@ jobs:
           node tools/flash/native-window.mjs "${CLIP}" --check "${dir}" --run "${run}" --words "${FLASH_WORDS}" | tee -a "$GITHUB_STEP_SUMMARY"
           held=${PIPESTATUS[0]}
           set -e
-          if [ "${held}" = "0" ]; then node tools/flash/native-read.mjs "${dir}" --unproven --clip "${CLIP}" --out "${RUNNER_TEMP}/out/reading.json" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+          if [ "${held}" = "0" ]; then node tools/flash/native-read.mjs "${dir}" --delete-frames --unproven --clip "${CLIP}" --out "${RUNNER_TEMP}/out/reading.json" | tee -a "$GITHUB_STEP_SUMMARY"; fi
           echo '```' >> "$GITHUB_STEP_SUMMARY"
           exit "${held}"
       - name: Keep the numbers (30 days; no picture is kept)

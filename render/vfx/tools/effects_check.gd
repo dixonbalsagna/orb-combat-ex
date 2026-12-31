@@ -232,6 +232,8 @@ func _run() -> void:
 	_calm_hit_rows()
 	_calm_colour_rows()
 	_calm_flame_rows()
+	_body_hit_rows()
+	_ground_store_rows()
 	_calm_jolt_rows()
 	_calm_star_rows()
 	_calm_mark_rows()
@@ -4467,6 +4469,61 @@ func _calm_beam_rows() -> void:
 	FighterView.beam_calm = false
 	_check(lit[0] == true and lit[1] == false, "a hit lights no white outline while a beam is on")
 	view.free()
+
+
+## A body striking a body (blow_marks' body_hit), fed by the sim's own event.
+func _body_hit_rows() -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+	var m := VfxBlowMarks.new()
+	var d: Dictionary = VfxBlowMarks.p("body")
+	var was: bool = d["on"]
+	var A = S.fighters[0]
+	var at := Vector2(A.x + 40.0, A.y + 40.0)
+	var ground := func(_x: float, _z: float) -> float: return A.y
+	S.out.fx.clear()
+	SimFx.bodyHit(S, 0, 1, at.x, at.y, A.z, 22.0 * VfxLook.BH, 0, "")
+	d["on"] = false
+	m.on_events(S, S.out.fx, ground)
+	_check(m.puffs.is_empty() and m.chips.is_empty(), "body hit, switch off: no mark (%d puffs)" % m.puffs.size())
+	d["on"] = true
+	m.on_events(S, S.out.fx, ground)
+	var far: float = INF
+	if m.puffs.size() == 1:
+		far = Vector2(SimWrap.sdx(at.x, m.puffs[0].x), m.puffs[0].y - at.y).length() / VfxLook.BH
+	_check(m.puffs.size() == 1 and far <= 0.5, "body hit: %d burst, %.2f bh from the contact" % [m.puffs.size(), far])
+	var chips: int = m.chips.size()
+	S.tick += 5
+	m.on_events(S, S.out.fx, ground)
+	_check(m.puffs.size() == 1 and m.chips.size() == chips, "body hit, the same pair 5 ticks on: still one burst")
+	d["on"] = was
+
+
+class _CountPane:
+	var n: int = 0
+
+	func ground_drawn(_S, _x: float, _z: float) -> float:
+		n += 1
+		return 5.0
+
+
+## VfxGround: one ask a place, again after a dig there or KEEP ticks; switched off it asks every time.
+func _ground_store_rows() -> void:
+	var S := SimCore.createSim()
+	var pane := _CountPane.new()
+	for off in [false, true]:
+		VfxGround.off = off
+		pane.n = 0
+		for i in range(100):
+			VfxGround.height(S, pane, 1000.0, 0.0)
+		_check(pane.n == (100 if off else 1), "ground store, switched %s: %d asks for 100 reads of one place" % ["off" if off else "on", pane.n])
+	VfxGround.off = false
+	pane.n = 0
+	VfxGround.dug([{"type": "crater", "x": 1100.0}])
+	VfxGround.height(S, pane, 1000.0, 0.0)
+	S.tick += VfxGround.KEEP
+	VfxGround.height(S, pane, 1000.0, 0.0)
+	_check(pane.n == 2, "ground store: asked again after a crater near and after %d ticks (%d)" % [VfxGround.KEEP, pane.n])
 
 
 func _calm_jolt_rows() -> void:
