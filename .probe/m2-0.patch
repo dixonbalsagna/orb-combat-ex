@@ -1,0 +1,39 @@
+diff --git a/render/camera/tests/lens_floor_check.gd b/render/camera/tests/lens_floor_check.gd
+index 5b42e6a..6d8112f 100644
+--- a/render/camera/tests/lens_floor_check.gd
++++ b/render/camera/tests/lens_floor_check.gd
+@@ -292,10 +292,14 @@ func _spot(planet: int, size: String) -> Dictionary:
+ 	var best: Dictionary = {"x": x0, "r": 6.0, "deep": 0.0, "far": 0}
+ 	for q in tried:
+ 		q.deep = (q.was - CamPlaces.land_top(S, pl, q.x, 0.0)) / CamParams.BODY_H
++		q.rows = (_before(S, pl, q.x) - CamPlaces.land_top(S, pl, q.x, 0.0)) / CamParams.BODY_H   # as the rows measure it
++		if not OS.get_cmdline_user_args().has("--no-records"):
++			q.deep = minf(q.deep, q.rows)   # (a place counts only if the rows will see it as deep)
+ 		var good: bool = q.deep >= 0.95 * DEEP
+ 		var had: bool = best.deep >= 0.95 * DEEP
+ 		if good and (not had or q.r < best.r) or not had and q.deep > best.deep:
+ 			best = q
++	print("SPOT as the rows measure it: %.2f bh deep; %d records of World's on this planet" % [float(best.get("rows", 0.0)), S.fieldRecs.size()])
+ 	print("SPOT planet %d %s: a hole %.0f bh to the side comes out %.2f bh deep (%.1f asked), %d x 35 bh from the start; %d of %d places are as deep as that asks" % [planet, size, best.r, best.deep, DEEP, best.far, tried.filter(func(q): return q.deep >= 0.95 * DEEP).size(), tried.size()])
+ 	SimCore.dispose(S)
+ 	spots[planet] = best
+@@ -514,6 +518,7 @@ func _staged(planet: int, size: String) -> void:
+ 			least[i] = minf(least[i], g.y)
+ 			bad[i] += int(g.y < CamParams.LF_HARD - 0.02)
+ 	SimCore.dispose(S)
++	print("STAGE: the hole is %.2f bh deep under the player, %.2f where it was looked for" % [deep, spot.deep])
+ 	ok(seen > 200 and deep > 2.0 and bad[0] == 0 and bad[1] > seen / 2, "standing in a hole %.1f bh deep the lens is never nearer than %.1f bh to land held from the ground before the hit: %d of %d ticks, at the least %.2f bh (measured from the hole's floor, as at first, %d of them, %.2f); the feet at the margin on %d" % [deep, CamParams.LF_HARD, bad[0], seen, least[0], bad[1], least[1], full])
+ 
+ 
+@@ -749,7 +754,10 @@ func _land(S: SimState, f: PackedFloat64Array, x: float, z: float) -> float:
+ 
+ 
+ func _lies(S: SimState, d: Array) -> float:
+-	return maxf(SimField.heightOf(S.frame.seed, S.frame.gen, 1, d[0], d[1], d[2]) + (WorldStore.heightDelta(S, d[0], d[1], d[2]) if int(S.storeN) > 0 else 0.0), 0.0)
++	var h: float = SimField.heightOf(S.frame.seed, S.frame.gen, 1, d[0], d[1], d[2])
++	if not S.fieldRecs.is_empty() and not OS.get_cmdline_user_args().has("--no-records"):   # World's own records too, as the game's land has them and as _before reads it (--no-records: the first cut's land, the control)
++		h = WorldField.applyRecords(S, d[0], d[1], d[2], h)
++	return maxf(h + (WorldStore.heightDelta(S, d[0], d[1], d[2]) if int(S.storeN) > 0 else 0.0), 0.0)
+ 
+ 
+ ## The land at a place of the line before any hit, where one has dug it; the land as it lies elsewhere. Never under the water that fills a hole.
