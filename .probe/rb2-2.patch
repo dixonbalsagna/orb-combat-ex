@@ -1,0 +1,419 @@
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index 07e741e3d85ee534263546c164c3a4e54f4b6c19..2e58c966280ea99fd425f2a3438f5560005dec30 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "render.still-ground/1",
+-  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep. bodiesStand (docs/rendering/pending/off-the-line/README.md): a body stands on the ground drawn under him also when he lands beside the line, and never rises as he falls. The match is as it was. Page words: bodiesstand, nobodiesstand.",
++  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep. bodiesStand (docs/rendering/pending/off-the-line/README.md): a body stands on the ground drawn under him also when he lands beside the line, and never rises as he falls. The match is as it was. Page words: bodiesstand, nobodiesstand. lineKeep (docs/rendering/pending/line-keep): off. On: the points of the line the ground in front of the fighters is held down by stay as they were read until a tile, a crater or a mark changes near them; off, any change anywhere has all 128 read again. Page words: linekeep, nolinekeep.",
+   "rims": false,
+   "kept": false,
+   "burns": false,
+@@ -9,6 +9,7 @@
+   "door": false,
+   "floorAdds": false,
+   "floorPoints": false,
++  "lineKeep": false,
+   "heapsQuick": false,
+   "copiesKeep": false,
+   "groovesKeep": false,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 3f5d73dd743ec3ba535900f5cfd33fb7b71d6719..1ebe3dd2cc8b3e0370f63c3241fab8a64460ff71 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "line_keep", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/line_marks.gd b/render/core/line_marks.gd
+index 44df8a1f4eaa92f8bd2817e8223642b23baf0af7..47355e2c3bc69545e0e44399c0b5175a5065b933 100644
+--- a/render/core/line_marks.gd
++++ b/render/core/line_marks.gd
+@@ -58,6 +58,22 @@ func marks_at(S, x: float, d: Vector3) -> float:
+ 	return lerpf(_col(S, q0), _col(S, q1), u - float(k))
+ 
+ 
++## The direction u units along the kept line. By the line's own frame, at 64 bits: a place has the same direction to the bit wherever the camera stands.
++func way_at(u: float) -> Vector3:
++	var co: float = cos(u / _r)
++	var si: float = sin(u / _r)
++	return Vector3(_a[0] * co + _b[0] * si, _a[1] * co + _b[1] * si, _a[2] * co + _b[2] * si)
++
++
++## What of the line changed since the change `since`: [middle, half its width] of each; [[0, INF]] where that isn't known any more.
++func changes_from(was: int) -> Array:
++	if was == seq:
++		return []
++	if _log.is_empty() or int(_log[0][0]) > was + 1:
++		return [[0.0, INF]]
++	return _log.filter(func(e: Array) -> bool: return int(e[0]) > was).map(func(e: Array) -> Array: return [float(e[1]), float(e[2])])
++
++
+ ## Did the line's ground change within `half` of `mid` since the change `since`?
+ func touched(since: int, mid: float, half: float) -> bool:
+ 	if since == seq:
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 03ede18746f89adbd14aff1c94614694e00284d2..4987429c5cbb58fbe31484ea963c6a81e3b3490e 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -335,6 +335,7 @@ func _ready() -> void:
+ 	RenderTileField.queue_on = (RenderTileGround.still_data().get("queue", false) == true or args.has("groundqueue")) and not args.has("nogroundqueue") and not RenderTileGround.rims   # what's missing of the ground is made by how much it shows, and before it's in the picture (data/render/still-ground.json queue)
+ 	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
+ 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
++	RenderTileGround.line_keep = (RenderTileGround.still_data().get("lineKeep", false) == true or args.has("linekeep")) and not args.has("nolinekeep")   # the sight line's points stay as read until something changes near them (data/render/still-ground.json lineKeep)
+ 	RenderTileField.floor_at_points = (RenderTileGround.still_data().get("floorPoints", false) == true or args.has("floorpoints")) and not args.has("nofloorpoints")   # a new crater's level floor as the tiles will have it, from its first picture on
+ 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+ 	RenderTileField.copies_wet = (RenderTileGround.still_data().get("wetCopies", false) == true or args.has("wetcopies")) and not args.has("nowetcopies")   # a ground tile with water in it is copied for a trench as a dry one is (data/render/still-ground.json wetCopies)
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index fe274712d48d1379727bb293b91e545a64d84877..3ca4ba671961634f349230faf74e810e3ad489cc 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -115,6 +115,26 @@ var _soft_t: float = 0.0
+ var _soft_n: int = 0
+ var _turn_x: float = 0.0                # ... don't slide over the ground as the camera moves
+ var _line_turn: bool = false            # the line the texture holds was a turning one (a change either way eases, as a change of spacing does)
++static var line_keep: bool = false     # line-keep: the sight line's points stay as read until something changes near them; off, one change anywhere has all 128 read again (data/render/still-ground.json lineKeep)
++static var line_deaf: String = ""      # tests only: "once": the first new crater under the line isn't noticed; "tiles": no change of a tile ever is (line_count_check --deaf=)
++static var line_prove: bool = false    # tests only: after each reading every kept point is read again as well,
++var line_said: Array = [0, 0, 0.0, 0]  # ... and how many were, how many of them weren't the same to the bit, the most they were off by, and how many kept ones there were
++const LINE_NONE: int = -1099511627776  # a place that holds no point
++const LINE_RING: int = 256             # places for kept points, by their number along the line; a power of two over PLANET_LINE_N
++var _kp_id := PackedInt64Array()       # ... which point each place holds,
++var _kp_at := PackedVector3Array()     # ... where that is,
++var _kp_h := PackedFloat64Array()      # ... the tiles' ground there,
++var _kp_dug := PackedFloat64Array()    # ... how deep a groove cut it,
++var _kp_top := PackedFloat64Array()    # ... the water's top over it,
++var _kp_bowl := PackedFloat64Array()   # ... what the craters' bowls take off it,
++var _kp_pad := PackedFloat64Array()    # ... and how far the points of the ground it was read from can lie from it
++var _kp_for: Array = []                # what they were read for: [the match, the field, the spacing, over water or not]
++var _kp_from: int = 0                  # the first of them in the last reading's window, and how many
++var _kp_n: int = 0
++var _kp_v: int = -1                    # the tiles, the marks and the new craters' floors as they were then
++var _kp_seq: int = -1
++var _kp_floors: Array = []
++var _kp_missed: bool = false
+ var line_count := PackedInt64Array([0, 0, 0, 0, 0])   # ... since the match began: readings, points read of the ground, sums of the new craters' floors for them, their rims, points or columns asked of the store (line_count_check)
+ var line_reads: int = 0                # the times it was read (the checks)
+ var _fill_at: int = 0
+@@ -1640,6 +1660,139 @@ func _line_edited(S: SimState, moved: bool) -> bool:
+ 	return hit
+ 
+ 
++## The sight line's points (_prof, _prof_dug, _prof_top, _prof_at) from the kept ones: read are only those new in the window and those near which a tile, a crater's floor or a mark of the store changed. The points are
++## the planet's, so one keeps its number and its place while the camera goes along.
++func _kept_points(S: SimState, n: int, marks: bool) -> void:
++	const M: int = LINE_RING - 1
++	var line: RenderLineMarks = field.line
++	line.sync(S)
++	var from: int = roundi(_prof_o / _prof_d)
++	var what: Array = [S, field, _prof_d, line_water]
++	var again: bool = _kp_id.size() != LINE_RING or _kp_for.size() != 4 or not is_same(_kp_for[0], S) or not is_same(_kp_for[1], field) or _kp_for[2] != _prof_d or _kp_for[3] != line_water or field.version < _kp_v
++	if again:
++		_kp_id.resize(LINE_RING)
++		_kp_id.fill(LINE_NONE)
++		_kp_at.resize(LINE_RING)
++		_kp_h.resize(LINE_RING)
++		_kp_dug.resize(LINE_RING)
++		_kp_top.resize(LINE_RING)
++		_kp_bowl.resize(LINE_RING)
++		_kp_pad.resize(LINE_RING)
++	else:
++		for i in range(_kp_from, _kp_from + _kp_n):   # out of the window: nobody watches over it, so it isn't kept
++			if i < from or i >= from + n:
++				_kp_id[i & M] = LINE_NONE
++		_line_changes(from, n)
++	_kp_for = what
++	_kp_from = from
++	_kp_n = n
++	_kp_v = field.version
++	_kp_seq = line.seq
++	_kp_floors = field.floors.map(func(e: Array) -> Array: return [e, e[6][2]])
++	var ask := PackedFloat64Array()
++	var who := PackedInt32Array()
++	for i in range(from, from + n):
++		var q: int = i & M
++		if _kp_id[q] == i:
++			continue
++		var d: Vector3 = line.way_at(float(i) * _prof_d)
++		var h: float = field.height_at(d)
++		line_count[1] += 1
++		_kp_id[q] = i
++		_kp_at[q] = d
++		_kp_h[q] = h
++		_kp_pad[q] = RenderTileField.point_pad((field._keys[field._at_any] >> 3) & 7) if field._at_any >= 0 and field._keys[field._at_any] >= 0 else RenderTileField.point_pad(0)
++		_kp_dug[q] = field.dug_there() if field.grooves > 0 else 0.0
++		_kp_top[q] = field.top_there(d) if line_water else 0.0
++		_kp_bowl[q] = 0.0
++		if marks and h >= 0.0:
++			who.append(q)
++			ask.append(d.x)
++			ask.append(d.y)
++			ask.append(d.z)
++	if not who.is_empty():
++		var got: PackedFloat64Array = WorldStore.bowlsAtBatch(S, ask)
++		line_count[4] += who.size()
++		for i in range(who.size()):
++			_kp_bowl[who[i]] = minf(got[i], 0.0)
++	for k in range(n):
++		var q: int = (from + k) & M
++		_prof[k] = 0.0 if _kp_h[q] < 0.0 else _kp_h[q] + _kp_bowl[q]
++		_prof_at[k] = _kp_at[q]
++		_prof_dug[k] = _kp_dug[q]
++		if line_water:
++			_prof_top[k] = _kp_top[q]
++	if line_prove:
++		_line_proof(S, from, n, marks)
++
++
++## The kept points in the window near which something changed since the last reading are forgotten.
++func _line_changes(from: int, n: int) -> void:
++	const M: int = LINE_RING - 1
++	var line: RenderLineMarks = field.line
++	var came: Array = field.floors.filter(func(e: Array) -> bool: return not _kp_floors.any(func(w: Array) -> bool: return is_same(w[0], e) and w[1] == e[6][2]))
++	var went: Array = _kp_floors.filter(func(w: Array) -> bool: return not field.floors.any(func(e: Array) -> bool: return is_same(w[0], e) and w[1] == e[6][2]))
++	if line_deaf == "once" and not _kp_missed:
++		for e in came:
++			for i in range(from, from + n):
++				if _kp_id[i & M] == i and (_kp_at[i & M] - (e[1] as Vector3)).length() * float(e[2]) < 0.5:
++					_kp_missed = true
++		if _kp_missed:
++			return
++	var out := PackedInt32Array()
++	# the tiles: a circle round each that came, went or changed, a little wide
++	if field.version != _kp_v and line_deaf != "tiles":
++		var came_in: Array = field._stored
++		var tiles: Dictionary = {}
++		if came_in.is_empty() or int(came_in[0][0]) > _kp_v + 1:   # more has come than the log holds
++			_kp_id.fill(LINE_NONE)
++			return
++		for x in range(came_in.size() - 1, -1, -1):
++			if int(came_in[x][0]) <= _kp_v:
++				break
++			tiles[int(came_in[x][1])] = true
++			tiles[int(came_in[x][2])] = true
++		for key in tiles:
++			if key < 0:
++				continue
++			var tn: int = RenderTileField.level_n((key >> 3) & 7)
++			var mid: Vector3 = _centre_of(key & 7, (key >> 3) & 7, tn, (key >> 6) & 511, (key >> 15) & 511)
++			var far: float = 0.95 * RenderTileField.edge() / float(tn) / field.R
++			for i in range(from, from + n):
++				if _kp_at[i & M].distance_squared_to(mid) < far * far:
++					out.append(i & M)
++	# the new craters' floors: those that came, those the tiles have now, and those whose older rims are others
++	for e in came + went.map(func(w: Array) -> Array: return w[0]):
++		for i in range(from, from + n):
++			if field.floor_reaches(e, _kp_at[i & M], _kp_pad[i & M]):
++				out.append(i & M)
++	# the store's marks
++	for e in line.changes_from(_kp_seq):
++		for i in range(from, from + n):
++			if absf(line._turn(float(i) * _prof_d - e[0])) <= e[1] + RenderLineMarks.STEP:
++				out.append(i & M)
++	for q in out:
++		_kp_id[q] = LINE_NONE
++
++
++## tests only: every point of the window read anew, beside what's kept.
++func _line_proof(S: SimState, from: int, n: int, marks: bool) -> void:
++	var c: Array = [field.floor_sums, field.rim_sums]
++	for i in range(from, from + n):
++		var q: int = i & (LINE_RING - 1)
++		var d: Vector3 = field.line.way_at(float(i) * _prof_d)
++		var h: float = field.height_at(d)
++		var dug: float = field.dug_there() if field.grooves > 0 else 0.0
++		var top: float = field.top_there(d) if line_water else 0.0
++		var bowl: float = minf(WorldStore.bowlsAt(S, d.x, d.y, d.z), 0.0) if marks and h >= 0.0 else 0.0
++		line_said[0] += 1
++		if h != _kp_h[q] or dug != _kp_dug[q] or top != _kp_top[q] or bowl != _kp_bowl[q] or d != _kp_at[q]:
++			line_said[1] += 1
++			line_said[2] = maxf(line_said[2], maxf(absf(h + bowl - _kp_h[q] - _kp_bowl[q]), absf(dug - _kp_dug[q])))
++	field.floor_sums = c[0]
++	field.rim_sums = c[1]
++
++
+ func _line_costs() -> PackedInt64Array:
+ 	return PackedInt64Array([field.floor_sums, field.rim_sums, field.line.reads + field.line.asks])
+ 
+@@ -1692,7 +1845,10 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 	var bat_k := PackedInt32Array()
+ 	var bat_h := PackedFloat64Array()
+ 	var bat_at := PackedFloat64Array()
+-	for k in range(n):
++	var keep: bool = line_keep and field.field_world and _prof_d > 0.0 and not _turn and not is_nan(u0)
++	if keep:
++		_kept_points(S, n, marks)
++	for k in range(0 if keep else n):
+ 		var along: float = lerpf(-half, half, float(k) / 63.0) if _prof_d <= 0.0 else _prof_o + float(k) * _prof_d - lu
+ 		var a: float = along / field.R
+ 		var pd: Vector3 = _pv * cos(a) + _hd * sin(a)
+diff --git a/render/tools/line_count_check.gd b/render/tools/line_count_check.gd
+index c307af29506c6746c706951a03c6e72a15336561..cb8b8b353ce6437b0de0e6126f24b0070d8a59b7 100644
+--- a/render/tools/line_count_check.gd
++++ b/render/tools/line_count_check.gd
+@@ -8,6 +8,9 @@ extends SceneTree
+ ##   3. count: fewer sums for the same shots.
+ ##   godot --headless --path . --script res://render/tools/line_count_check.gd [-- --planet=4 --planetsize=big --seed=12345 --ticks=2400]
+ ## --tooshort: a floor is looked for only a third of its reach away: row 2 must fail.
++##   4. kept: with lineKeep every point of the line, in every reading of the match, the rollbacks and the turn, is what reading it then and there gives, to the bit;
++##   5. count: fewer points read, and fewer asked of the store, for the same shots.
++## --deaf=once: the first new crater under the line isn't noticed; --deaf=tiles: no change of a tile is. Row 4 must fail with either.
+ 
+ const SHOT: int = 40   # frames from a beam's first that count as its shot
+ 
+@@ -56,13 +59,16 @@ func _beam(x: float, steep: bool) -> void:
+ 	DirBeam.fireBeam(S, S.fighters[0], SimWrap.wrap(x + from.x), g + from.y, way.x, way.y, 640.0 if steep else 1400.0, "HORIZON CLEAVE")
+ 
+ 
+-## The match read one way: [its name, floor_points, every place summed up].
++## The match read one way: [its name, floor_points, every place summed up, kept].
+ func _arm(a: Array) -> Dictionary:
+ 	RenderNearRamp.on = false
+ 	RenderTileField.steady_fill = true   # the fill on its work clock: the same frames for every way of reading
+ 	RenderTileField.floor_at_points = a[1]
+ 	RenderTileField.floors_all = a[2]
+ 	RenderTileField.floor_short = 1.0
++	RenderTileGround.line_keep = a[3]
++	RenderTileGround.line_prove = a[3]
++	RenderTileGround.line_deaf = opt.get("deaf", "")
+ 	main.start_match(int(opt.seed), {"p1": true, "p2": true}, {"horde": false, "planet": int(opt.planet), "planetSize": opt.planetsize, "touch": 3, "planetGen": 3, "intro": "skip"})
+ 	while main.host.loading() or not main._build_queue.is_empty():
+ 		main.frame(1.0 / 60.0)
+@@ -103,10 +109,11 @@ func _arm(a: Array) -> Dictionary:
+ 				out["in"][q] += by
+ 		out.frames += int(shot >= 0 and t < shot + SHOT)
+ 		out.floors += int(not tg.field.floors.is_empty())
+-		if not a[2] and a[1] and not tg.field.floors.is_empty():
++		if not a[2] and a[1] and not a[3] and not tg.field.floors.is_empty():
+ 			_ground(out)
+ 	out["hash"] = SimHash.stateHash(S)
+ 	_turn(out)
++	out["said"] = tg.line_said
+ 	return out
+ 
+ 
+@@ -158,7 +165,7 @@ func _turn(out: Dictionary) -> void:
+ 
+ 
+ func _run() -> void:
+-	var arms: Array = [["without floor_points, every place summed up", false, true], ["with floor_points, every place summed up (now)", true, true], ["1: places out of reach passed over", true, false]]
++	var arms: Array = [["without floor_points, every place summed up", false, true, false], ["with floor_points, every place summed up (now)", true, true, false], ["1: places out of reach passed over", true, false, false], ["1 and 2: and the line kept (lineKeep)", true, false, true]]
+ 	var got: Array = []
+ 	for a in arms:
+ 		got.append(_arm(a))
+@@ -172,5 +179,9 @@ func _run() -> void:
+ 	_row(got.all(func(g: Dictionary) -> bool: return g.get("hash", -1) == got[0].get("hash", -2)), "1. match: every way ends on the same hash")
+ 	_row(last.same > 1000 and last.moved > 100 and last.off == 0, "2. ground: %d places, %d of them moved by a floor: %d are not what the whole sum gives, to the bit" % [last.same, last.moved, last.off])
+ 	_row(last["in"][2] < 0.5 * got[1]["in"][2] and last["in"][0] == got[1]["in"][0], "3. count: %d floor sums in the shots, %d before, for as many readings (%d, %d)" % [last["in"][2], got[1]["in"][2], last["in"][0], got[1]["in"][0]])
++	var kept: Dictionary = got[3]
++	var said: Array = kept.get("said", [0, 0, 0.0, 0])
++	_row(said[0] > 10000 and said[1] == 0, "4. kept: %d points read again beside the kept ones, %d not the same to the bit (%.3f units at most)" % [said[0], said[1], said[2]])
++	_row(kept["in"][1] < 0.5 * last["in"][1] and kept["in"][4] < last["in"][4], "5. count: %d ground points read in the shots, %d before; the store asked %d times, %d before" % [kept["in"][1], last["in"][1], kept["in"][4], last["in"][4]])
+ 	print("LINE COUNT: %d row(s) failed" % bad)
+ 	quit(1 if bad > 0 else 0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index a2c29cbf5fb1884325df974a6e7a0ab5b12cb435..250f1db9217f537c61a205104655ed1ac79a8d9c 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322576,6 +322576,54 @@
+         "pointer": "/giants"
+       }
+     },
++    {
++      "id": "render-still-ground-linekeep-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/lineKeep"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-linekeep-number",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/lineKeep": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/lineKeep"
++      }
++    },
++    {
++      "id": "render-still-ground-linekeep-text",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/lineKeep": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/lineKeep"
++      }
++    },
+     {
+       "id": "render-still-ground-start-second-type",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index d8f35c7dad0f032b31c251e9ddd6080f2567717c..6fcc8641a8ea6a8c7a2d146c4f2176ac90c73d10 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "floorPoints", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "floorPoints", "lineKeep", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+@@ -17,6 +17,7 @@
+     "door": { "type": "boolean" },
+     "floorAdds": { "type": "boolean" },
+     "floorPoints": { "type": "boolean" },
++    "lineKeep": { "type": "boolean" },
+     "heapsQuick": { "type": "boolean" },
+     "copiesKeep": { "type": "boolean" },
+     "wetCopies": { "type": "boolean" },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index b755d56470e3295d69abfb9742d3beafb79b7f46..c789c1537ab86070c025a4f20798323406174601 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1365,6 +1365,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "line_keep",
++      "what": "Less work in the frames where a beam or a crater marks the ground. You shouldn't see any difference.",
++      "owner": "Rendering (docs/rendering/pending/line-keep)",
++      "file": "data/render/still-ground.json",
++      "path": ["lineKeep"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "wet_copies",
+       "what": "A body that slides near water opens its trench right under it. Before, close to water it could slide on over unbroken ground, and the trench came only after it had stopped.",

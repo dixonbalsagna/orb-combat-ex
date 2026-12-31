@@ -1,0 +1,36 @@
+diff --git a/render/tools/line_count_check.gd b/render/tools/line_count_check.gd
+index d1183ada242233ef32667e1a61578f1ce7347cb4..c307af29506c6746c706951a03c6e72a15336561 100644
+--- a/render/tools/line_count_check.gd
++++ b/render/tools/line_count_check.gd
+@@ -1,6 +1,6 @@
+ extends SceneTree
+ ## What the line in front of the fighters costs a beam, counted, not timed (Rendering, 2026-12-31; docs/rendering/pending/line-keep). The sight line's 128 points (RenderTileGround._profile) are read again whenever
+-## the ground changed and the camera moved, which through a beam is every frame. The same match is played once for each way of reading, both seats by the computer; two craters and a trench are laid beside the
++## the ground changed and the camera moved, which through a beam is every frame. The same match is played once for each way of reading, both seats by the computer; beams, one along the ground and one down onto it, and two craters are laid at the
+ ## camera at set ticks, and at another two craters come and are taken back as in a rollback; then the planet turns by 40 degrees. Headless. Rows:
+ ##   0. stage: the match had beams, new craters' floors under the line, and it turned;
+ ##   1. match: every way of reading ends on the same match hash;
+@@ -48,6 +48,14 @@ func _crater(x: float, r: float) -> void:
+ 	WorldStore.add(S, on.x, on.y, on.z, r, 0.4 * r, 0.2, 1.0, 0, 0, float(S.T), 0)
+ 
+ 
++## A beam of the first fighter's, laid on: along the ground, or down onto it (steep enough for its strike crater), at x.
++func _beam(x: float, steep: bool) -> void:
++	var g: float = WorldTerrain.groundY(S, SimWrap.wrap(x))
++	var from := Vector2(-500.0, 300.0) if steep else Vector2(-700.0, 30.0)
++	var way: Vector2 = Vector2(0.857493, -0.514496) if steep else Vector2(1.0, 0.0)
++	DirBeam.fireBeam(S, S.fighters[0], SimWrap.wrap(x + from.x), g + from.y, way.x, way.y, 640.0 if steep else 1400.0, "HORIZON CLEAVE")
++
++
+ ## The match read one way: [its name, floor_points, every place summed up].
+ func _arm(a: Array) -> Dictionary:
+ 	RenderNearRamp.on = false
+@@ -72,6 +80,8 @@ func _arm(a: Array) -> Dictionary:
+ 			_crater(x - 120.0, 160.0)
+ 		elif t % 400 == 212:
+ 			_crater(x + 90.0, 110.0)
++		elif t % 400 == 60 or t % 400 == 205:
++			_beam(x, t % 400 == 205)
+ 		elif t % 400 == 300:   # two that a rollback takes back 14 ticks on
+ 			back = [S.store.duplicate(), int(S.storeN), int(S.storeHash)]
+ 			_crater(x + 40.0, 140.0)
