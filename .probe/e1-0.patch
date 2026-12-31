@@ -1,0 +1,116 @@
+diff --git a/audio/tools/leave_check.gd b/audio/tools/leave_check.gd
+index e36f3af..b8a3f85 100644
+--- a/audio/tools/leave_check.gd
++++ b/audio/tools/leave_check.gd
+@@ -120,12 +120,76 @@ func quiet(p: PC) -> void:
+ 		print("  (quiet %.1f s after the usual wait)" % (float(Time.get_ticks_msec() - t0) / 1000.0))
+ 
+ 
++## Every player on the Ambience bus above the fade's end (-80 dB), listed or not: the loop list stops at HEARD_DB, the bus reading does not.
++func sounding() -> Array:
++	var out: Array = []
++	for n in root.find_children("*", "", true, false):
++		if n.has_method("get_playback_position") and n.playing and n.bus == &"Ambience" and n.volume_db > -79.0:
++			out.append("%s %.0f dB %s" % [n.name, n.volume_db, n.stream.resource_name if n.stream != null else ""])
++	return out
++
++
++## Fades run on the game's frames: go on until they have ended, to a limit, and say what is left. First, once, the control.
++var faded_control: bool = false
++func faded() -> void:
++	if not faded_control:
++		faded_control = true
++		var c := AudioStreamPlayer.new()
++		var w := AudioStreamWAV.new()      # a real sound, looped: a square wave
++		var d := PackedByteArray()
++		d.resize(8820)
++		for i in range(4410):
++			d.encode_s16(i * 2, 20000 if i % 100 < 50 else -20000)
++		w.format = AudioStreamWAV.FORMAT_16_BITS
++		w.mix_rate = 22050
++		w.data = d
++		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
++		w.loop_end = 4410
++		c.stream = w
++		c.bus = &"Ambience"
++		c.volume_db = -60.0
++		root.add_child(c)
++		c.play()
++		ok(c.volume_db < HEARD_DB and not sounding().is_empty(), "control: a loop at -60 dB is under the list's floor and still found")
++		var one: float = await ambience_rms()
++		var two: float = await ambience_rms()
++		ok(one >= QUIET_RMS and two >= QUIET_RMS, "control: a loop that stays at -60 dB fails both readings: %.5f, %.5f" % [one, two])
++		c.free()
++	var t0: int = Time.get_ticks_msec()
++	while not sounding().is_empty() and Time.get_ticks_msec() - t0 < 6000:
++		await settle(0.05)
++	if not sounding().is_empty():
++		print("  (still sounding on Ambience: %s)" % str(sounding()))
++
++
++## A red reading: everything that is playing, what sends into the bus, and the same meter again after clearing it.
++func tell(first: float) -> float:
++	for n in root.find_children("*", "", true, false):
++		if n.has_method("get_playback_position") and n.playing:
++			print("  playing: %s, bus %s, %.1f dB, %s %.2f s" % [n.get_path(), n.bus, n.volume_db, n.stream.get_class() if n.stream != null else "no stream", n.stream.get_length() if n.stream != null else 0.0])
++	var into: Array = []
++	for i in range(AudioServer.bus_count):
++		if AudioServer.get_bus_send(i) == &"Ambience":
++			into.append(AudioServer.get_bus_name(i))
++	var idx: int = AudioServer.get_bus_index("Ambience")
++	var fx: Array = []
++	for i in range(AudioServer.get_bus_effect_count(idx)):
++		fx.append(AudioServer.get_bus_effect(idx, i).get_class())
++	var again: float = await ambience_rms()
++	print("  into Ambience: %s; its effects: %s; read %.5f, then 0.5 s later %.5f" % [str(into), str(fx), first, again])
++	return again
++
++
+ func gone(p: PC, label: String) -> void:
+ 	await settle(GONE_S)
+ 	await quiet(p)
++	await faded()
+ 	ok(heard(p).is_empty(), "%s: no loop is heard (%s)" % [label, str(heard(p))])
+ 	var rms: float = await ambience_rms()
+-	ok(rms >= 0.0 and rms < QUIET_RMS, "%s: the Ambience bus reads %.4f" % [label, rms])
++	var again: float = rms      # a fade's tail ends: a red first reading passes only if the next one is under the same bar
++	if not (rms >= 0.0 and rms < QUIET_RMS):
++		again = await tell(rms)
++	ok(rms >= 0.0 and again >= 0.0 and again < QUIET_RMS, "%s: the Ambience bus reads %.5f, then %.5f" % [label, rms, again])
+ 
+ 
+ # ---- a loop started afresh in its group fades the old voice; it does not cut it
+@@ -194,7 +258,7 @@ func start_solo(p: PC) -> bool:
+ 
+ 
+ ## Down the players so the run or the fight ends, and wait for the result card.
+-func end_match(p: PC, label: String) -> void:
++func end_match(p: PC, label: String, wait: bool = true) -> void:
+ 	keep_up = false
+ 	var S: SimState = p.main.host.S
+ 	var taken: int = S.fighters[0].hd.taken if S.hordeOn else 0
+@@ -205,6 +269,9 @@ func end_match(p: PC, label: String) -> void:
+ 	else:
+ 		SimDamage.ko(S, S.fighters[1], S.fighters[0])
+ 	var t0: int = Time.get_ticks_msec()
++	if not wait:
++		await settle(0.5)
++		return
+ 	while S.tick - from < END_TICKS and Time.get_ticks_msec() - t0 < END_WALL_MS and not p.hud.is_pause_menu_open():
+ 		await settle(0.3)
+ 	var card_up: bool = p.hud.is_pause_menu_open()
+@@ -301,6 +368,14 @@ func _solo(p: PC) -> void:
+ 	await end_match(p, "the second")
+ 	card(p, "menu")
+ 	await gone(p, "Main menu from the result card")
++	print("  (menu rows after the result card: %s)" % str(p.hud.menu_where()["rows"]))
++	await start_solo(p)      # its own row says whether a match started
++	await up(p, "A third match")
++	await end_match(p, "the third", false)      # leave while the ending still plays, before its card
++	p.hud.show_pause_menu(false)
++	await gone(p, "the pause card during the ending")
++	p.hud.pause_menu_choose("menu")
++	await gone(p, "Main menu during the ending")
+ 	if pc.size() == 1:
+ 		finished = true
+ 
