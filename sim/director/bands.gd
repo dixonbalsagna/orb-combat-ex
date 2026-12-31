@@ -38,6 +38,8 @@ const HOLD: int = 1 << 12     # APPR_REQ: no approach: a press beside his rival,
 const HOLD_MEET: int = 1 << 14   # APPR_REQ, with HOLD: the answer to the rival's taunt, still held (answerHold)
 const HOLD_RET: int = 1 << 16    # APPR_REQ, with HOLD: a press meeting the rival on his way back from a send, still held (returnHold)
 const HOLD_AT: int = 1 << 15     # APPR_REQ, with HOLD: its line is the tick in APPR_WIND, counted from his arrival (DirBrawl.holdAtArrival), not from the push
+const LATE: int = 1 << 20     # APPR_REQ: a lunge over a building, each tick later than it was told (DirWalls._overPaced; five bits, only with walls.overPace on)
+const SHUT: int = 1 << 26     # ... and its building takes too long to cross: it ends at the face
 const HOLD_FU: int = 1 << 13  # APPR_REQ: ... and it's the free blow at a buried rival
 
 
@@ -273,6 +275,9 @@ static func _snapTick(S: SimState, A, req: int) -> void:
 	if dr <= cap and not point:
 		_snapAim(A, SimWrap.wrap(D.x + off), D.y, D.z + A.rush.offZ)
 		return   # inside the cap: it follows him
+	if not point and DirWalls.pacesOver(S) and DirWalls.onWay(S, A):
+		_snapAim(A, SimWrap.wrap(D.x + off), D.y, D.z + A.rush.offZ)
+		return   # over a house it follows them past the cap, until its ticks are up (docs/design/lunge-over-a-house.md; DirWalls._overPaced ends it). A slip still commits it
 	var k: float = minf(1.0, cap / maxf(dr, 0.001))
 	if not point:
 		A.rush.tgt = null
@@ -315,6 +320,20 @@ static func _snapMissed(S: SimState, A, req: int) -> bool:
 	if (req & COMMIT) == 0 and (_sg(A, SN_F) & SNF_ESC) != 0:
 		_carryStart(S, A, D)
 	return true
+
+
+## A lunge over a house whose rival got away (docs/design/lunge-over-a-house.md, 2): the blow is thrown toward them where the attacker is, over the house if it's still under, and the
+## attacker carries on after them as an escaped snap does, easing off over bands.escapeCarry.ticks, any input taking over.
+static func overMissed(S: SimState, A, over: bool) -> void:
+	var req: int = DirInterrupt.gi(A, DirInterrupt.APPR_REQ)
+	var D = A.rush.tgt if A.rush.tgt != null else DirBrawl.rivalOf(S, A)
+	DirBrawl.gcMissed(S, A)
+	DirBrawl.gcLanded(A)
+	drop(S, A, D.name + " got away over the house, " + SimMathx.fixed(dist(A, D) / BH, 1) + " bh off")
+	DirBrawl.lungeMiss(S, A, D, req & 3)
+	_carryStart(S, A, D)
+	if over:
+		_ss(A, SN_CVY, maxi(0, _sg(A, SN_CVY)))   # not down into the roof
 
 
 ## An escape miss carries him on (Game Design 2026-12-03): no exchange and no second catch, but he keeps the snap's speed after the
@@ -434,7 +453,7 @@ static func slipCarry(S: SimState, f) -> bool:
 
 
 static func arrive(S: SimState, f, dt: float) -> void:
-	if S.wellOn:
+	if S.wellOn or DirWalls.pacesOver(S):
 		_carryTick(S, f)   # an escape miss's carry, before the arrival reads his flight (its own switch, the well's)
 	if not arriveOn() or f.state != "free" or f.rush != null or f.input == null or dt <= 0.0:
 		return
@@ -580,6 +599,12 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 		var rc: Dictionary = c.get("return", {})
 		n = maxi(n, int(rc.get("minTicks", 40)))
 		wind = maxi(wind, int(rc.get("windTicks", 10)))
+	var shut: bool = false
+	if DirWalls.pacesOver(S):   # a building on the way: the ticks its crossing takes, counted now, so what is told below is the true arrival
+		var ox: float = SimWrap.wrap(D.x + _endOff(S, D, SimMathx.jsign(DirMelee.sideOff(A, D, eng, "own"))))
+		var over: int = DirWalls.overTicks(S, A, A.x, A.y, ox, D.y, A.x, A.y)
+		shut = over > DirWalls.overMost(n - 1)
+		n = DirWalls.faceTicks(S, A, ox, D.y) + 1 if shut else maxi(n, over + 1)
 	A.state = "free"
 	A.hideT = 0.0
 	A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, D.x)), A.face)
@@ -593,7 +618,7 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 	var free: bool = S.tick < DirInterrupt.gi(A, DirInterrupt.FREE_UNTIL)   # a deflect's free approach: this charge or lunge uses it
 	if free:
 		DirInterrupt.si(A, DirInterrupt.FREE_UNTIL, 0)
-	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2) | (opn << 4) | (CHARGE if charge else 0) | (FREE if free else 0) | (SNAP if snap else 0))
+	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2) | (opn << 4) | (CHARGE if charge else 0) | (FREE if free else 0) | (SNAP if snap else 0) | (SHUT if shut else 0))
 	DirInterrupt.si(A, DirInterrupt.APPR_TICK, pressTick)
 	DirBrawl.notePress(A, pressTick)   # (the stick's push it came from, for section 7's "still held")
 	if snap:
@@ -1035,7 +1060,7 @@ static func tick(S: SimState) -> void:
 			DirInterrupt.si(f, DirInterrupt.REACT_AT, ra - 1)
 		_tauntTick(S, f)
 		_holdTick(S, f)
-		if S.wellOn:
+		if S.wellOn or DirWalls.pacesOver(S):
 			_carryWatch(S, f)   # an escape miss's carry ends on any input, though his free step didn't run
 	for f in S.fighters:
 		if DirInterrupt.grabChargeOn():

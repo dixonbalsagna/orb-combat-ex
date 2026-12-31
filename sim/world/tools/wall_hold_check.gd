@@ -201,7 +201,11 @@ func _slamAt(seed: int, tier: float, gap: float, k: int) -> Array:
 		for e in S.out.fx:
 			if e.type == "building_hit":
 				hit = true
-				wall = wall or String(e.outcome) == "wall"
+				if String(e.outcome) == "wall":
+					if absf(SimWrap.sdx(float(tw.x), float(e.x))) < 1.0:
+						wall = true
+					else:   # the distances below are from the stage's tower: a wall on another building is not this case
+						print("      seed %d tier %.0f: a wall on another building, %.0f units before the tower" % [seed, tier, SimWrap.sdx(float(e.x), float(tw.x))])
 	if not wall:
 		print("      seed %d tier %.0f: no wall (a building was %s; the tower at x %.0f, %d floors; he ended at x %.0f; the ground %.0f at the start, the tower's base %.0f)" % [seed, tier, "hit" if hit else "never hit", tw.x, tw.floors, D.x, WorldTerrain.groundY(S, SimWrap.wrap(tw.x - gap)), WorldStructures.baseY(S, tw)])
 		SimCore.dispose(S)

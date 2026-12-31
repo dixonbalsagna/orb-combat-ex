@@ -4,7 +4,8 @@ extends RefCounted
 ## instead of the hand-made world. Unset, nothing changes and the records are as they were.
 ##   QA_PLANET="gen=2;planets=3,7,11,13,17,19,23,25,37,31;touches=0,1,2,3;cols=2400"   (29 was in it until 2026-10-29: planet 29 at touch 2 has no ring, planet_scan.gd)
 ## Seed s plays planet planets[(s-1) % P] at touch touches[((s-1) / P) % T]: every planet and touch is met in turn.
-## gen is the setup's planetGen (1 or 2); cols the ring's columns (2400, the campaign's ringCols).
+## gen is the setup's planetGen (1, 2 or 3); cols the ring's columns (2400, the campaign's ringCols).
+## The game's own planets: "gen=3;size=big;horde=0" (size sets setup.planetSize and leaves cols out; horde=0 plays one on one where the data has Pile-On on).
 
 
 ## Set by fellBack() when a planet match's slice failed (the first message); the runners quit with exit code 3 on it, so a batch never goes on to play the hand-made world
@@ -37,6 +38,8 @@ static func setup(seed: int, base: Dictionary = {}) -> Dictionary:
 	var civilians: bool = true   # civilians=0 sets setup.civilians false: World's civilians-removed switch, a run with every person removed (RL-244)
 	var power: int = -1   # power=1|0 sets setup.power: the one energy model on or off for the match, as the page does (-1 leaves the data's switch)
 	var travel: float = 0.0   # travel=1.5 sets setup.travel, the page's ?travel= slider (held to 1.25 .. 2.0 by sim/core/power.gd)
+	var size: String = ""    # size=small|medium|big sets setup.planetSize, the game's own planets, and no arena; empty leaves the ring of cols columns
+	var horde: int = -1      # horde=0|1 sets setup.horde (-1 leaves the data's)
 	var level: String = ""   # level=easy|medium sets setup.aiLevel, the computer's level for the match (a level of data/director/ai.json); empty leaves the data's own
 	for part in spec.split(";", false):
 		var kv: PackedStringArray = part.split("=")
@@ -57,6 +60,10 @@ static func setup(seed: int, base: Dictionary = {}) -> Dictionary:
 				travel = float(kv[1].strip_edges())
 			"level":
 				level = kv[1].strip_edges()
+			"size":
+				size = kv[1].strip_edges()
+			"horde":
+				horde = 0 if kv[1].strip_edges() == "0" else 1
 			"planets":
 				planets = Array(kv[1].split(",", false)).map(func(x): return int(x))
 			"touches":
@@ -65,7 +72,12 @@ static func setup(seed: int, base: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = base.duplicate(true)
 	out["planet"] = int(planets[i % planets.size()])
 	out["touch"] = int(touches[(i / planets.size()) % touches.size()])
-	out["arena"] = {"cols": cols}
+	if size == "":
+		out["arena"] = {"cols": cols}
+	else:
+		out["planetSize"] = size
+	if horde >= 0:
+		out["horde"] = horde == 1
 	out["planetGen"] = gen
 	out["intro"] = false
 	if swing != "":

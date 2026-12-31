@@ -1209,6 +1209,18 @@ static func lockedKeep(dt: float) -> float:
 	return SimDetMath.pow(LOCKED_DAMP, dt)
 
 
+## A body on the floor. Where the floor has gone from under it (more than SimDepth.fallDrop in a tick) it falls, still down,
+## by the gravity a body in the air has (1000, DROP_GRAV). No new state: vy under zero is a fall.
+static func _lieOn(S: SimState, f, floorNow: float, dt: float) -> void:
+	if S.fallDownOn and (f.vy < 0.0 or f.y - floorNow > SimDepth.fallDrop()):
+		f.vy = minf(f.vy, 0.0) - DROP_GRAV * dt
+		f.y = maxf(floorNow, f.y + f.vy * dt)
+		if f.y <= floorNow:
+			f.vy = 0.0
+	else:
+		f.y = floorNow
+
+
 static func stepFighter(S: SimState, f, dt: float) -> void:
 	if f.jug != null and f.state != "juggled":
 		SimJuggle.ended(f)   # another system took it out of the juggle: its phase isn't left stale (sim/core/juggle.gd)
@@ -1369,11 +1381,11 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 		else:
 			f.stateT += dt
 		if S.depthOn:   # the surface under him at his depth: the ground there, or the roof he lies on
-			f.y = WorldStructures.standingAt(S, f.x, f.y, f.z).y
+			_lieOn(S, f, WorldStructures.standingAt(S, f.x, f.y, f.z).y, dt)
 		else:   # (the walls, ADR 0015: a body that lies on a roof stays on it; with no roof under him, the ground as ever)
 			var lie: Dictionary = WorldStructures.standingAt(S, f.x, f.y, f.z) if S.wallsOn else {}
-			f.y = float(lie.y) if lie.get("kind", "") == "roof" else WorldTerrain.groundY(S, f.x)
-		if f.stateT > 0.75:
+			_lieOn(S, f, float(lie.y) if lie.get("kind", "") == "roof" else WorldTerrain.groundY(S, f.x), dt)
+		if f.stateT > 0.75 and (not S.fallDownOn or f.vy >= 0.0 or f.stateT > 1.75):   # it waits for the landing, a second past at most
 			f.state = "free"
 			spin(S, f, dt, SPIN_STOP)
 	elif f.state == "juggled":
