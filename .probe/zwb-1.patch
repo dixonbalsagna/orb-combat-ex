@@ -1,0 +1,13 @@
+diff --git a/sim/core/tools/start_wet_check.gd b/sim/core/tools/start_wet_check.gd
+index 7acd533..8c75674 100644
+--- a/sim/core/tools/start_wet_check.gd
++++ b/sim/core/tools/start_wet_check.gd
+@@ -53,6 +53,8 @@ func _init() -> void:
+ 	hu.merge({"planet": 7, "planetGen": 3, "planetSize": "medium", "intro": false}, true)
+ 	hu = WorldDefault.apply(hu, 7, true)
+ 	var U := _lay(hu, [], true)
++	print("HUB wet %s moved %d others %d setup %s" % [str(SimCore.startWet(U)), U.startMoved, WorldStarts.after(hu).size(), str(hu)])
++	print("HAND wet %s setup %s" % [str(SimCore.startWet(_lay(_su(7, "medium")))), str(_su(7, "medium"))])
+ 	_ok(SimCore.startWet(U) <= 0.0 and U.startMoved > 0, "the hub's own setup for planet 7 medium starts dry (%d along; arena asked: %s)" % [U.startMoved, hu.has("arena")])
+ 	var su: Dictionary = _su(7, "medium")
+ 	var asked: String = str(su)
