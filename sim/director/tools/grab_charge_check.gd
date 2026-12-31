@@ -959,8 +959,18 @@ func _handTick(how: String, at: int, hand: int, off: int) -> Dictionary:
 ## he was open, and how far off the rival was at the release.
 ## tier: his own (at base the stick has two stages, so stage 3 is a higher tier's).
 ## trace: each tick from the release on, as it ended, goes into r.trace (_chaseTick); it changes nothing.
-func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: float = 1.0, follow: bool = false, trace: bool = false) -> Dictionary:
+## brawl.chargeClose.lastStep in the data the grab charge plays by (docs/director/pending/charge-last-step); what it was.
+func _lastStep(on: bool) -> bool:
 	DirInterrupt.setGrabChargeForce(1)
+	var cc: Dictionary = DirBrawl.cfg().chargeClose
+	var was: bool = bool(cc.get("lastStep", false))
+	cc["lastStep"] = on
+	DirInterrupt.setGrabChargeForce(-1)
+	return was
+
+
+func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: float = 1.0, follow: bool = false, trace: bool = false, gcOn: int = 1) -> Dictionary:
+	DirInterrupt.setGrabChargeForce(gcOn)
 	var S: SimState = _stage(11, 0.0, false)
 	var P = S.fighters[0]
 	var C = S.fighters[1]
@@ -1082,6 +1092,9 @@ func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and 
 		ok(float(bu.dmg) == 0.0 and one.call(bu, 2, "his burst"), "... his burst beats it, by name (%s)" % str(bu.ends))
 	# He paid to leave before it was let go: its reach is leftBh at either stage. Let go inside his dodge's protection, it's dodged; after it, and still in reach, it lands; past its reach, it says so.
 	var lb: float = float(DirBrawl.cfg().chargeClose.leftBh)
+	# A charge goes after a rival who left only with the grab charge on (grab_charge, off on main). On rising ground player one's then needs the last step too (charge_last_step), so these rows play with both.
+	var stepWas: bool = _lastStep(true)
+	print("      let go after he left: played with grabCharge on and chargeClose.lastStep on, set by the check (the data has them %s and %s)" % ["on" if DirInterrupt.grabChargeOn() else "off", "on" if stepWas else "off"])
 	for h in [["b", 38, "B at the first stage", 1.0], ["b", 60, "B at full", 1.0], ["stick", 40, "the stick at stage 2", 1.0], ["stick", 60, "the stick at stage 3", 4.0]]:
 		for way in ["dodge", "boost", "flat"]:
 			var said: Array = []
@@ -1123,6 +1136,14 @@ func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and 
 	for tp in [["b", 3, 2, "a tapped B"], ["stick", 20, 0, "the stick let go at stage 1"]]:
 		var tapped: Dictionary = _chase(tp[0], tp[1], "dodge", tp[2])
 		ok(float(tapped.dmg) == 0.0 and not (tapped.ends as Array).is_empty() and int(tapped.ends[0][1]) == 3 and String(tapped.ends[0][2]) == "brawl left", "%s, he leaves: lost with the brawl, as ever (%s)" % [tp[3], str(tapped.ends)])
+	_lastStep(false)
+	for way in ["dodge", "boost"]:
+		var b: Dictionary = _chase("stick", 40, way, -12)
+		var e: Array = b.ends[0] if (b.ends as Array).size() == 1 else [-1, -1, ""]
+		ok(int(e[1]) == 4 and String(b.miss).begins_with("'reach'") and float(b.dmg) == 0.0 and float(b.gap) <= lb and int(e[0]) - 28 >= SimAct.dodgeWindow, "... the control, lastStep off: the stick at stage 2, let go 12 ticks after a %s, falls short of a rival it should reach (%.2f bh of %.1f, %d ticks after he left; ended %s; the miss: %s)" % [way, float(b.gap), lb, int(e[0]) - 28, str(b.ends), String(b.miss)])
+	_lastStep(stepWas)
+	var asMain: Dictionary = _chase("stick", 40, "dodge", -12, 0.0, 1.0, false, false, 0)
+	print("      a figure, no row: the same let-go with grabCharge off, as on main: the brawl ended '%s', the wind-up %s, the miss '%s', %.1f damage" % [String(asMain.why), str(asMain.ends), String(asMain.miss), float(asMain.dmg)])
 
 
 ## Section 8: one charge held by `hand` to `rel` against the computer at `level`, its chance of an answer set to `chance`: "brawl" (in reach from the start), "planted" (from 8 bh), "carried" (in a brawl that ends at 30, 2.8 bh apart at the

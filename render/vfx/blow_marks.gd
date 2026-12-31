@@ -40,6 +40,37 @@ var _ground: Callable = Callable()
 var _k: int = 0
 
 
+static func body_on() -> bool:
+	return bool(p("body")["on"])
+
+
+## One body striking another (the sim's body_hit: the contact, and the closing speed): a blow's puff and chips centred on the
+## contact, behind both bodies. A slow brush draws nothing; a pair reporting again within again_ticks draws once.
+func _body(S: SimState, e) -> void:
+	var at: int = int(VfxHub._g(e, "actor", -1))
+	var to: int = int(VfxHub._g(e, "target", -1))
+	if at < 0 or to < 0 or at >= S.fighters.size() or to >= S.fighters.size():
+		return
+	var d: Dictionary = p("body")
+	var bh: float = float(e.amount) / VfxLook.BH
+	var speed: Array = d["speed"]
+	if bh < float(speed[0]):
+		return
+	var w: int = 2 if bh >= float(speed[2]) else (1 if bh >= float(speed[1]) else 0)
+	var pair: int = mini(at, to) * 64 + maxi(at, to)
+	if _bodies.has(pair) and S.tick - int(_bodies[pair]) < int(d["again_ticks"]):
+		return
+	_bodies[pair] = S.tick
+	var A = S.fighters[at]
+	var T = S.fighters[to]
+	var far: float = 1.0 if SimWrap.sdx(A.x, T.x) >= 0.0 else -1.0
+	var x: float = SimWrap.wrap(float(e.x) - far * (float(p("side_u")) + float(p("puff_r")[w]) * 0.8))      # _blow sets its puff that far on
+	_blow(S, x, float(e.y) - float(p("mid_u")), minf(float(e.z), minf(A.z, T.z)), Vector2(far, 0.18).normalized(), w)
+
+
+var _bodies: Dictionary = {}      # pair -> the tick it last drew
+
+
 static func p(key: String):
 	return VfxBeamLook._group("blow_marks")[key]
 
@@ -50,6 +81,7 @@ func reset() -> void:
 	jolts.clear()
 	bursts.clear()
 	made.clear()
+	_bodies.clear()
 	_k = 0
 
 
@@ -62,6 +94,8 @@ func _hash() -> float:
 func on_events(S: SimState, events: Array, ground: Callable) -> void:
 	_ground = ground
 	for e in events:
+		if e.type == "body_hit" and body_on():
+			_body(S, e)
 		if e.type == "damage":
 			_knock(S, e)
 		if e.type == "damage" and WEIGHTS.has(String(e.kind)) and bool(VfxHub._g(e, "number", true)) and float(VfxHub._g(e, "attacker", -1.0)) >= 0.0:      # a blow, not a landing or a wall

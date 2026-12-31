@@ -1791,6 +1791,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
 				best = e
 		if best != null:
 			all.sort_custom(func(a, b): return float(a.s) > float(b.s))
+			if landOn():
+				best = _landPick(S, A, pv, all, float(c.minDeg), cap, last)
 			_explain(S, "rest", all, true, "fighter" if one else "pair", 0)
 			var ls: Dictionary = {"deg": float(best.turn), "cause": String(c.cause)}
 			if one:
@@ -1818,11 +1820,150 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
 	if best == null:
 		return   # nothing to turn to in reach this tick
 	all.sort_custom(func(a, b): return float(a.s) > float(b.s))
+	if landOn():
+		best = _landPick(S, A, pv, all, float(c.minDeg), cap, last)
 	_explain(S, "rest", all, true, "fighter" if one else "pair", 0)
 	var spec: Dictionary = {"deg": float(best.turn), "cause": String(c.cause)}
 	if one:
 		spec["pivotX"] = pv
 	_take(S, "rest", A, best, spec, "fighter" if one else "pair")
+
+
+# ---- the rest looks at the land first (horde.json rest.swing.land) ---------------------------------------
+
+static var _landForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on (net/tools/trial.gd's rest_land row)
+static var landForTests: Callable = Callable()   # tests only: the height at a unit vector, in place of the planet's
+static var landReads: int = 0   # tests only: heights read so far
+static var _landAt: Array = []        # what _landMemo was worked out for: the planet, the line and the place on it
+static var _landMemo: Dictionary = {}   # the land over the line by end angle there. A pure function of _landAt, so it's a cache and no state: a rollback or the other machine gets the same
+
+
+static func landOn() -> bool:
+	return bool(_landCfg().get("enabled", false)) if _landForce < 0 else _landForce == 1
+
+
+static func setLandForce(v: int) -> void:
+	_landForce = v
+	_landAt = []
+
+
+static func _landCfg() -> Dictionary:
+	return _restCfg().get("land", {})
+
+
+static func _landH(P, fr: Dictionary, phi: float, d: float) -> float:
+	var q: Array = _along(fr, phi, d)
+	landReads += 1
+	return maxf(0.0, float(landForTests.call(q)) if landForTests.is_valid() else WorldField.heightBake(P, q[0], q[1], q[2]))
+
+
+## How far the ground as generated (never dug) stands over the sight line once the line has turned `turn` degrees about x: from a lying body (land.body up) anywhere within land.side of the turn's middle to a
+## nominal lens (land.up, land.out), the most of it, in body heights. 0 or less: free. x is taken on a grid of four body heights and the angle to a quarter degree, so asks from one spot are worked out once.
+static func landOver(S: SimState, x: float, turn: float) -> float:
+	var bh: float = DirBands.BH
+	var px: float = SimWrap.wrap(round(x / (4.0 * bh)) * 4.0 * bh)
+	var f = S.frame
+	var at: Array = [f.seed, f.gen, f.px, f.py, f.pz, f.tx, f.ty, f.tz, f.x0, px]
+	if at != _landAt:
+		_landAt = at
+		_landMemo = {}
+	var key: int = int(round(turn * 4.0))
+	if _landMemo.has(key):
+		return _landMemo[key]
+	var c: Dictionary = _landCfg()
+	var P = _planet(S)
+	var fr: Dictionary = _frame(S, px)
+	var way: float = float(key) / 4.0
+	var n: int = int(round(float(c.side) / float(c.every)))
+	var most: float = -INF
+	for i in range(-n, n + 1):
+		var a: float = float(i) * float(c.every) * bh
+		var g: float = _landH(P, fr, way if a >= 0.0 else way + 180.0, absf(a))
+		for u in c.at:
+			var out_: float = float(c.out) * bh * float(u)
+			var phi: float = way + WorldPlanet.atan2f(out_, a) * 180.0 / SimMathx.PI
+			var h: float = _landH(P, fr, phi, SimDetMath.hypot(a, out_)) - out_ * out_ * SimMathx.PI / SimConst.W
+			most = maxf(most, (h - g) / bh - (float(c.body) + (float(c.up) - float(c.body)) * float(u)))
+	_landMemo[key] = most
+	return most
+
+
+## The rest's pick with the land asked first. all: today's candidates, best first; the first with no land over the line is it. Then land.angles even ones each way: of the free, one that still shows a landmark
+## this run hasn't, then the one variety likes best. None free: the lowest land of all. With the walls each is judged where the core would stop it, within 5 degrees. The pick comes first in `all`, for the feed.
+static func _landPick(S: SimState, A, pv: float, all: Array, lo: float, cap: float, last: bool) -> Dictionary:
+	var c: Dictionary = _restCfg()
+	var clear: Array = [cap, cap]
+	if S.wallsOn:
+		clear = [SimSwing.clearAngle(S, pv, cap, 1.0), SimSwing.clearAngle(S, pv, cap, -1.0)]
+	var best = null
+	var low: float = INF
+	for e in all:
+		var w: float = _landEnd(S, pv, float(e.turn), lo, clear)
+		(e.parts as Array).append(["land over", w])
+		if w < low:
+			low = w
+			best = e
+		if w <= 0.0:
+			break
+	if low > 0.0:
+		var free: Array = []
+		var n: int = int(c.land.angles)
+		for k in range(2 * n):
+			var t: float = (1.0 if k < n else -1.0) * (lo + (cap - lo) * float(k % n) / float(maxi(1, n - 1)))
+			var w: float = _landEnd(S, pv, t, lo, clear)
+			var v: float = 0.0
+			if last and absf(absf(t) - float(_g(S, W_SIZE))) < float(c.sizeBand):
+				v -= float(c.sameSize)
+			if last and signf(t) == float(_g(S, W_SIDE)):
+				v -= float(c.sameSide)
+			var e: Dictionary = {"turn": t, "id": -1, "kind": "open", "s": float(c.moment) + v, "parts": [["moment", float(c.moment)], ["rest variety", v], ["land over", w]]}
+			if w <= 0.0:
+				free.append(e)
+			elif w < low:
+				low = w
+				best = e
+		if not free.is_empty():
+			if lensOn() and not lensBlindForTests:
+				_landLens(S, A, pv, free)
+			best = free[0]
+			for e in free:
+				if float(e.s) > float(best.s):
+					best = e
+	if best == null:
+		best = all[0]   # the walls bar every one: today's, which the core refuses, and it's asked again
+	all.erase(best)
+	all.push_front(best)
+	return best
+
+
+## The land at the angle a turn would really end at; INF for one the walls would refuse.
+static func _landEnd(S: SimState, pv: float, turn: float, lo: float, clear: Array) -> float:
+	var c: float = float(clear[0] if turn > 0.0 else clear[1])
+	if c < lo:
+		return INF
+	return landOver(S, pv, turn if absf(turn) <= c else signf(turn) * maxf(lo, floor(c / 5.0) * 5.0))
+
+
+## A free even angle that ends with an unshown landmark in the lens scores as the lens's own picks do.
+static func _landLens(S: SimState, A, pv: float, free: Array) -> void:
+	var lc: Dictionary = _lensCfg()
+	var half: float = float(cfg().landmark.viewHalfDeg)
+	var fr: Dictionary = _frame(S, pv)
+	var eyeAlt: float = maxf(0.0, float(A.y))
+	var marks: Array = reach(S, fr, eyeAlt)
+	for e in free:
+		var most: float = -INF
+		for L in marks:
+			var off: float = absf(_wrap180(float(e.turn) - _phi(L.q, fr) - 90.0))
+			var s: float = float(lc.unshown) + float(lc.kinds.get(String(L.kind), 0.0)) - float(lc.centre) * off / maxf(1.0, half)
+			if off > half or s <= most or (S.hordeOn and DirHorde.shown(S, int(L.id))) or not showsAfter(S, fr, eyeAlt, L, float(e.turn)):
+				continue
+			most = s
+			e["id"] = int(L.id)
+			e["kind"] = String(L.kind)
+		if most > -INF:
+			e["s"] = float(e.s) + most
+			(e.parts as Array).append(["landmark", most])
 
 
 ## The core's cause and its rate for one of ours: a flight an AI chose runs as a chase.
