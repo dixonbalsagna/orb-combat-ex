@@ -1,0 +1,135 @@
+diff --git a/render/camera/tests/turn_view_count.gd b/render/camera/tests/turn_view_count.gd
+index d75eb70..5485838 100644
+--- a/render/camera/tests/turn_view_count.gd
++++ b/render/camera/tests/turn_view_count.gd
+@@ -5,6 +5,7 @@ extends "res://render/camera/tests/press_count.gd"
+ 
+ const STRETCH: float = 12.0    # B: the fight's ground, this many body heights to each side of the turn's middle, asked every 2
+ const TURNS: int = 6           # B: fewer turns than this in a job say nothing
++const WAVE: int = 5             # enemies in a wave here (the game's first has 36: over 3,600 ticks, so no wave ended and nothing turned)
+ const WATCH: int = 1200        # ticks after a turn in which the player's distance from its middle is taken
+ 
+ var _now: Array = []           # the last body asked: [b, frame, lens, lying]
+@@ -17,7 +18,10 @@ var _swing_n: int = 0
+ var _ups: Array = []
+ var _outs: Array = []
+ var _far: Array = []
+-var _arm: String = ""
++var _watching: bool = false
++var _rests: int = 0            # breathers begun
++var _rest_was: int = 0
++var _causes: Dictionary = {}   # every swing seen, by what asked for it
+ var _match_n: int = 0          # which match a turn belongs to
+ 
+ 
+@@ -26,30 +30,34 @@ func _run() -> void:
+ 	turn_at = -1
+ 	DirSwing.setRestForce(1)
+ 	DirSwing.setLensForce(1)
+-	var all: Dictionary = {"today": _zero(), "flat": _zero()}
+-	var why: Dictionary = {"today": {}, "flat": {}}
+-	var built: Dictionary = {"today": 0, "flat": 0}
++	for w in SimHorde.data().waves:
++		w.fodder = WAVE
++		w.bruiser = 0
++		w.speedster = 0
++	var all: Dictionary = _zero()
+ 	for sd in seeds:
+-		var got: Dictionary = {}
+-		for arm in ["today", "flat"]:
+-			_arm = arm
++		var sums: Array = []
++		for watched in ([false, true] if sd == seeds[0] else [true]):
++			_watching = watched
+ 			_match_n += 1
+-			_why_n = why[arm]
+ 			_bruns = {}
+ 			_bn = 0
+ 			_swing_n = 0
++			_rest_was = 0
+ 			_ups = []
+ 			_outs = []
+-			got[arm] = await _match(arm, int(sd))
+-			built[arm] += _bn
+-			_add(all[arm], got[arm])
+-			print("VIEW planet %d seed %d %s: %s; behind a building %d times" % [planet, sd, arm, _line(got[arm]), _bn])
+-			_ok(got[arm].step > 0.0 and got[arm].felled > 0, "stage, seed %d %s: the picture moved (%.1f in 100) and %d enemies fell" % [sd, arm, 100.0 * got[arm].step, got[arm].felled])
+-		_ok(got.today.sum == got.flat.sum and got.today.t == got.flat.t, "seed %d: the same match in both arms (%s %s)" % [sd, got.today.sum, got.flat.sum])
+-	for arm in ["today", "flat"]:
+-		print("A planet %d %s: hidden by land: lying %d of %d, player %d, enemy %d; by cause %s; behind a building %d times" % [planet, arm, all[arm].lie_hid, all[arm].lie, all[arm].me, all[arm].foe, why[arm], built[arm]])
+-	_ok(all.flat.lie >= LAY, "stage A: %d bodies lay in the picture (at least %d)" % [all.flat.lie, LAY])
+-	_ok(_ctl == 0, "control A: with the lens 60 body heights up none of them is hidden (%d)" % _ctl)
++			var got: Dictionary = await _match("today", int(sd))
++			sums.append("%s %d" % [got.sum, got.t])
++			print("VIEW planet %d seed %d %s: %s; behind a building %d times" % [planet, sd, "watched" if watched else "unwatched", _line(got), _bn])
++			_ok(got.step > 0.0 and got.felled > 0, "stage, seed %d: the picture moved (%.1f in 100) and %d enemies fell" % [sd, 100.0 * got.step, got.felled])
++			if watched:
++				_add(all, got)
++		if sums.size() == 2:
++			_ok(sums[0] == sums[1], "seed %d: the same match watched and unwatched (%s, %s)" % [sd, sums[0], sums[1]])
++	print("A planet %d today, waves of %d: hidden by land: lying %d of %d, player %d, enemy %d; by cause %s" % [planet, WAVE, all.lie_hid, all.lie, all.me, all.foe, _why_n])
++	print("B planet %d: %d breathers begun, %d turns in them; every swing by cause %s" % [planet, _rests, _turns.size(), _causes])
++	_ok(_rests >= TURNS, "stage B: %d breathers began (at least %d)" % [_rests, TURNS])
++	_ok(_ctl == 0, "control A: with the lens 60 body heights up only a body in the ground at its own feet is hidden (%d others)" % _ctl)
+ 	var bad: int = 0
+ 	var mend: int = 0
+ 	var bad_s: int = 0
+@@ -74,13 +82,18 @@ func _run() -> void:
+ 	quit(1 if fails > 0 else 0)
+ 
+ 
+-## (c) isn't asked again here.)
++## press_count's line without c): this script never asks it (_land does nothing), so its zeros said nothing.
++func _line(r: Dictionary) -> String:
++	var a: String = super._line(r)
++	return a.left(a.find("; near land")) + a.substr(a.find("; the greatest step"))
++
++
+ func _land(_S: SimState, _fr: SplitFrame, _f: PackedFloat64Array, _v: Array, _net: Array, _was: Array, _out: Dictionary, _t: int) -> void:
+ 	pass
+ 
+ 
+ func _step(fr: SplitFrame, v: Array) -> float:
+-	if _arm == "flat":
++	if _watching:
+ 		_watch(v)
+ 	return super._step(fr, v)
+ 
+@@ -167,15 +180,18 @@ func _why(kind: String) -> void:
+ 	var up: Array = v.duplicate()
+ 	up[0] = float(v[0]) + 60.0 * CamParams.BODY_H
+ 	var most: Array = [-INF, 0.0, -INF]
++	var still: int = 0
+ 	for p in _places(f, _now[0], _now[3]):
+ 		var o: Array = _over(f, v, p.x, p.y)
+ 		if o[0] > most[0]:
+ 			most = o
+-		_ctl += int(_hidden(f, up, p.x, p.y))
+-	var by: String = "hill" if most[2] > 1.0 else "bank"
++		still += int(_hidden(f, up, p.x, p.y))
++	var feet: bool = still > 0 and most[1] < CamParams.BODY_H   # hidden from straight above too: the land drawn right in front of it stands over its own feet
++	_ctl += 0 if feet else still
++	var by: String = "feet" if feet else ("hill" if most[2] > 1.0 else "bank")
+ 	var key: String = "%s %s" % [kind, by]
+ 	_why_n[key] = int(_why_n.get(key, 0)) + 1
+-	print("HID planet %d %s tick %d %s: %s, %.2f bh over the line, %.1f bh in front (undug %.2f)" % [planet, _arm, main.host.ticks, kind, by, most[0] / CamParams.BODY_H, most[1] / CamParams.BODY_H, most[2] / CamParams.BODY_H])
++	print("HID planet %d %s tick %d %s: %s, %.2f bh over the line, %.1f bh in front (undug %.2f)" % [planet, "today", main.host.ticks, kind, by, most[0] / CamParams.BODY_H, most[1] / CamParams.BODY_H, most[2] / CamParams.BODY_H])
+ 
+ 
+ ## Whether a standing building is between the lens and a place: its width along the line, whichever way it faces.
+@@ -240,9 +256,15 @@ func _watch(v: Array) -> void:
+ 			_outs.append(float(v[1]))
+ 	if not _turns.is_empty() and int(_turns[-1].m) == _match_n and main.host.ticks - int(_turns[-1].t) < WATCH:
+ 		_far[-1] = maxf(_far[-1], absf(SimWrap.sdx(float(_turns[-1].pv), P.x)) / CamParams.BODY_H)
++	if int(S.horde.rest) > _rest_was:
++		_rests += 1
++	_rest_was = int(S.horde.rest)
+ 	if int(S.swing.n) == _swing_n:
+ 		return
+ 	_swing_n = int(S.swing.n)
++	var c: int = (DirSwing._g(S, DirSwing.W_CAUSE) & 15) - 1
++	var by: String = "%s (last big %s)" % [S.swing.cause, DirSwing.CAUSES[c] if c >= 0 else "none"]
++	_causes[by] = int(_causes.get(by, 0)) + 1
+ 	if not S.swing.active or (DirSwing._g(S, DirSwing.W_CAUSE) & 15) != DirSwing.CAUSES.find("rest") + 1:
+ 		return
+ 	if _ups.size() < 30:
