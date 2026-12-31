@@ -1,0 +1,143 @@
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index ebc56a1..b1817c2 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -1833,6 +1833,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 
+ static var _landForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on (net/tools/trial.gd's rest_land row)
+ static var landForTests: Callable = Callable()   # tests only: the height at a unit vector, in place of the planet's
++static var landClearForTests: Array = []   # tests only: how far the walls let the line turn, each way
++static var landTell: Callable = Callable()   # tools only (tools/rest_land_why.gd): told each choice
+ static var landReads: int = 0   # tests only: heights read so far
+ static var _landAt: Array = []        # what _landMemo was worked out for: the planet, the line and the place on it
+ static var _landMemo: Dictionary = {}   # the land over the line by end angle there. A pure function of _landAt, so it's a cache and no state: a rollback or the other machine gets the same
+@@ -1895,6 +1897,8 @@ static func _landPick(S: SimState, A, pv: float, all: Array, lo: float, cap: flo
+ 	var clear: Array = [cap, cap]
+ 	if S.wallsOn:
+ 		clear = [SimSwing.clearAngle(S, pv, cap, 1.0), SimSwing.clearAngle(S, pv, cap, -1.0)]
++	if not landClearForTests.is_empty():
++		clear = landClearForTests
+ 	var best = null
+ 	var low: float = INF
+ 	for e in all:
+@@ -1931,6 +1935,8 @@ static func _landPick(S: SimState, A, pv: float, all: Array, lo: float, cap: flo
+ 					best = e
+ 	if best == null:
+ 		best = all[0]   # the walls bar every one: today's, which the core refuses, and it's asked again
++	if landTell.is_valid():
++		landTell.call(S, pv, best, clear)
+ 	all.erase(best)
+ 	all.push_front(best)
+ 	return best
+diff --git a/sim/director/tools/rest_land_check.gd b/sim/director/tools/rest_land_check.gd
+index afd32f2..9b3a33a 100644
+--- a/sim/director/tools/rest_land_check.gd
++++ b/sim/director/tools/rest_land_check.gd
+@@ -65,6 +65,15 @@ func _init() -> void:
+ 		least = minf(least, DirSwing.landOver(S, A.x, (1.0 if k < 4 else -1.0) * lerpf(lo, cap, float(k % 4) / 3.0)))
+ 	var got: float = DirSwing.landOver(S, A.x, none.deg)
+ 	_ok(none.asked and got > 0.0 and got <= least, "land on every side: the lowest (%.1f degrees, %.2f body heights over; the lowest of the eight %.2f)" % [none.deg, got, least])
++	DirSwing.landClearForTests = [cap, lo - 1.0]
++	var barred: Dictionary = _ask(1, true)
++	DirSwing.landClearForTests = []
++	_ok(none.deg < 0.0 and barred.asked and barred.deg > 0.0, "the walls refuse the side with the lowest land: the other side (%.1f degrees; control, with no wall it's %.1f)" % [barred.deg, none.deg])
++	DirSwing.landForTests = _hill.bind(60.0)
++	DirSwing._landAt = []
++	var full: float = DirSwing._landEnd(S, A.x, cap, lo, [cap, cap])
++	var cut: float = DirSwing._landEnd(S, A.x, cap, lo, [60.0, cap])
++	_ok(full <= 0.0 and cut > 1.0 and cut == DirSwing.landOver(S, A.x, 60.0), "the walls stop a turn at 60 degrees, before a hill: the land is judged there (%.2f; control, the whole turn %.2f)" % [cut, full])
+ 	DirSwing.lensBlindForTests = true
+ 	DirSwing.landForTests = func(_q): return 0.0
+ 	DirSwing._landAt = []   # (other land: nothing kept)
+@@ -72,6 +81,22 @@ func _init() -> void:
+ 	var b1: Dictionary = _ask(1, true)
+ 	DirSwing.lensBlindForTests = false
+ 	_ok(b0.asked == b1.asked and (not b0.asked or b0.deg == b1.deg), "no landmark in reach, flat land: on turns as off does (%.1f, %.1f)" % [b1.deg, b0.deg])
++	DirSwing.sightAllForTests = true
++	DirSwing.setLensForce(1)
++	var before: Array = _even(lo, cap)
++	var seen: int = -1
++	for e in before:
++		if int(e.id) >= 0:
++			seen = int(e.id)
++	DirHorde.setShown(S, seen)
++	var after: Array = _even(lo, cap)
++	var n0: int = before.filter(func(e): return int(e.id) == seen).size()
++	var n1: int = after.filter(func(e): return int(e.id) == seen).size()
++	_ok(seen >= 0 and n0 > 0 and n1 == 0, "a landmark already shown draws no turn (%d of %d angles; control, before it was shown %d)" % [n1, after.size(), n0])
++	var s0: Dictionary = _ask(1, false)
++	var s1: Dictionary = _ask(1, true)
++	DirSwing.sightAllForTests = false
++	_ok(s0.asked and s1.asked and s0.deg == s1.deg, "that landmark shown, flat land: on turns as off does (%.1f, %.1f)" % [s1.deg, s0.deg])
+ 	DirSwing.landForTests = Callable()
+ 	DirSwing.setLandForce(1)
+ 	var seam: float = 0.0
+@@ -111,6 +136,16 @@ func _ask(lens: int, land) -> Dictionary:
+ 	return r
+ 
+ 
++## Free angles every five degrees each way, with the landmark each would show.
++func _even(lo: float, cap: float) -> Array:
++	var out: Array = []
++	for k in range(int((cap - lo) / 5.0) + 1):
++		for way in [1.0, -1.0]:
++			out.append({"turn": way * (lo + 5.0 * k), "id": -1, "kind": "open", "s": 0.0, "parts": []})
++	DirSwing._landLens(S, A, float(A.x), out)
++	return out
++
++
+ func _hash(land) -> String:
+ 	var snap = NetSnapshot.take(S)
+ 	_ask(1, land)
+diff --git a/sim/director/tools/rest_land_why.gd b/sim/director/tools/rest_land_why.gd
+new file mode 100644
+index 0000000..29bf1dd
+--- /dev/null
++++ b/sim/director/tools/rest_land_why.gd
+@@ -0,0 +1,46 @@
++extends "res://render/camera/tests/turn_view_count.gd"
++## Camera's turn count with one line more a turn between waves: the land over the sight line as the choice saw it (DirSwing.landOver) beside four other readings of the same angles, so a bad pick's cause
++## can be read. Run it as turn_view_count is run, same arguments. Per angle: as chosen / the fine heights / the baked ones closer together / the baked ones 12 body heights to each side / fine, closer and 12.
++
++
++func _init() -> void:
++	DirSwing.landTell = _sayWhy
++
++
++func _sayWhy(S: SimState, pv: float, best: Dictionary, clear: Array) -> void:
++	var c: Dictionary = DirSwing._landCfg()
++	var thick: Array = []
++	for k in range(1, 25):
++		thick.append(0.95 * pow(k / 24.0, 2.0))
++	var bits: PackedStringArray = []
++	for t in [float(best.turn), 45.0, 75.0, 105.0, 135.0, -45.0, -75.0, -105.0, -135.0]:
++		var same: float = _readAt(S, pv, t, false, float(c.side), float(c.every), c.at)
++		if absf(same - DirSwing.landOver(S, pv, t)) > 0.001:
++			bits.append("NOT THE CHOICE'S OWN MEASURE")
++		bits.append("%.0f:%.2f/%.2f/%.2f/%.2f/%.2f" % [t, same, _readAt(S, pv, t, true, float(c.side), float(c.every), c.at), _readAt(S, pv, t, false, float(c.side), 2.0, thick),
++			_readAt(S, pv, t, false, 12.0, 2.0, thick), _readAt(S, pv, t, true, 12.0, 2.0, thick)])
++	print("WHY tick %d: %s, walls let it turn %.0f and -%.0f; took %s" % [S.tick, String(best.kind), clear[0], clear[1], " ".join(bits)])
++
++
++## DirSwing.landOver's measure at the same place and quarter degree, with the heights, the width and the samples given.
++func _readAt(S: SimState, x: float, turn: float, fine: bool, side: float, every: float, at: Array) -> float:
++	var bh: float = DirBands.BH
++	var c: Dictionary = DirSwing._landCfg()
++	var P = DirSwing._planet(S)
++	var fr: Dictionary = DirSwing._frame(S, SimWrap.wrap(round(x / (4.0 * bh)) * 4.0 * bh))
++	var way: float = round(turn * 4.0) / 4.0
++	var n: int = int(round(side / every))
++	var most: float = -INF
++	for i in range(-n, n + 1):
++		var a: float = i * every * bh
++		var g: float = _landH(P, fr, way if a >= 0.0 else way + 180.0, absf(a), fine)
++		for u in at:
++			var o: float = float(c.out) * bh * float(u)
++			var h: float = _landH(P, fr, way + rad_to_deg(atan2(o, a)), sqrt(a * a + o * o), fine) - o * o * PI / SimConst.W
++			most = maxf(most, (h - g) / bh - lerpf(float(c.body), float(c.up), float(u)))
++	return most
++
++
++func _landH(P, fr: Dictionary, phi: float, d: float, fine: bool) -> float:
++	var q: Array = DirSwing._along(fr, phi, d)
++	return maxf(0.0, WorldField.height(P, q[0], q[1], q[2]) if fine else WorldField.heightBake(P, q[0], q[1], q[2]))

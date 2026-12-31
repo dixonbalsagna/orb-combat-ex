@@ -1,0 +1,46 @@
+diff --git a/sim/director/tools/rest_land_why.gd b/sim/director/tools/rest_land_why.gd
+index a3c5df8..17b9847 100644
+--- a/sim/director/tools/rest_land_why.gd
++++ b/sim/director/tools/rest_land_why.gd
+@@ -3,11 +3,25 @@ extends "res://render/camera/tests/turn_view_count.gd"
+ ## can be read. Run it as turn_view_count is run, same arguments. Per angle: as chosen / the fine heights / the baked ones closer together / the baked ones 12 body heights to each side / fine, closer and 12.
+ 
+ 
++const MOST_MS: int = 1200000   # twenty minutes of readings in all; after that only the choice's own
++
++var _seenAt: int = -1000   # the last tick a rest was chosen at: a turn the walls refuse is asked again every 15 ticks, and is one rest
++var _spent: int = 0
++
++
+ func _init() -> void:
++	super()   # (without it the parent's never runs, so no match starts and nothing ends)
+ 	DirSwing.landTell = _sayWhy
++	print("WHY start: rest_land %s, planet %d, seeds %s" % ["on" if DirSwing.landOn() else "OFF: no line will come", planet, str(seeds)])
+ 
+ 
+ func _sayWhy(S: SimState, pv: float, best: Dictionary, clear: Array) -> void:
++	var again: bool = S.tick >= _seenAt and S.tick - _seenAt <= 20
++	_seenAt = S.tick
++	if again:
++		return
++	var t0: int = Time.get_ticks_msec()
++	var all: bool = _spent < MOST_MS
+ 	var c: Dictionary = DirSwing._landCfg()
+ 	var thick: Array = []
+ 	for k in range(1, 25):
+@@ -17,9 +31,14 @@ func _sayWhy(S: SimState, pv: float, best: Dictionary, clear: Array) -> void:
+ 		var same: float = _readAt(S, pv, t, false, float(c.side), float(c.every), c.at)
+ 		if absf(same - DirSwing.landOver(S, pv, t)) > 0.001:
+ 			bits.append("NOT THE CHOICE'S OWN MEASURE")
++		if not all:
++			bits.append("%.0f:%.2f" % [t, same])
++			continue
+ 		bits.append("%.0f:%.2f/%.2f/%.2f/%.2f/%.2f" % [t, same, _readAt(S, pv, t, true, float(c.side), float(c.every), c.at), _readAt(S, pv, t, false, float(c.side), 2.0, thick),
+ 			_readAt(S, pv, t, false, 12.0, 2.0, thick), _readAt(S, pv, t, true, 12.0, 2.0, thick)])
+-	print("WHY tick %d: %s, walls let it turn %.0f and -%.0f; took %s" % [S.tick, String(best.kind), clear[0], clear[1], " ".join(bits)])
++	var ms: int = Time.get_ticks_msec() - t0
++	_spent += ms
++	print("WHY tick %d: %s, walls let it turn %.0f and -%.0f; read in %d ms; took %s" % [S.tick, String(best.kind), clear[0], clear[1], ms, " ".join(bits)])
+ 
+ 
+ ## DirSwing.landOver's measure at the same place and quarter degree, with the heights, the width and the samples given.

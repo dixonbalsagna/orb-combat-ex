@@ -1,0 +1,49 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 82eb173..f1d916e 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -6342,6 +6342,7 @@ func _t32keptStaged(S: SimState, A, city: Dictionary, lo: float) -> void:
+ 	for L in DirSwing.reach(S, DirSwing._frame(S, float(A.x)), maxf(0.0, float(A.y))):
+ 		DirHorde.setShown(S, int(L.id))
+ 	var side: int = 1 if float(city.turn) > 0.0 else -1
++	DirSwing.setLandForce(0)   # (the lens rule alone; with rest_land on, open land comes first: _t32open)
+ 	var kept: Dictionary = _t32after(S, A, lo, side)
+ 	DirSwing.lensBlindForTests = true
+ 	var score: Dictionary = _t32after(S, A, lo, side)
+@@ -6351,9 +6352,36 @@ func _t32keptStaged(S: SimState, A, city: Dictionary, lo: float) -> void:
+ 	DirHorde.setShown(S, int(city.id))
+ 	ok(bool(kept.asked) and absf(float(kept.deg) - float(score.deg)) < 0.01 and absf(float(fresh.deg) - float(city.turn)) < 0.01,
+ 		"T32 (section 8.2): the city %d already shown, a %.0f-degree turn would keep it in the lens, the last rest %.0f that way: this rest turns %.1f, today's score's %.1f; unshown, it takes the city's %.1f (%.1f)" % [int(city.id), lo, lo * side, float(kept.deg), float(score.deg), float(city.turn), float(fresh.deg)])
++	_t32open(S, A, city, lo, side)
++	DirSwing.setLandForce(-1)
+ 
+ 
+ ## A rest swing asked as _t32rest does (the lens on), after a last rest of `size` degrees to `side`, long since run.
++## With rest_land on (EP, 2026-12-31): open land comes first, a city second. The same unshown city, with staged land (DirSwing.landForTests): it's taken over flat land, and not from behind a hill.
++func _t32open(S: SimState, A, city: Dictionary, lo: float, side: int) -> void:
++	DirHorde._setBit(S, DirHorde.T_SHOWN, int(city.id), false)
++	var fr: Dictionary = DirSwing._frame(S, float(A.x))
++	var to: float = float(city.turn)
++	DirSwing.landForTests = func(_q): return 0.0
++	DirSwing.setLandForce(1)
++	var open: Dictionary = _t32after(S, A, lo, side)
++	var hill: Callable = func(q):
++		var M: Array = fr.M
++		var d: float = acos(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R / DirBands.BH
++		return 12.0 * DirBands.BH if d > 3.0 and d < 10.0 and absf(DirSwing._wrap180(DirSwing._phi(q, fr) - to - 90.0)) < 30.0 else 0.0
++	DirSwing.landForTests = hill
++	DirSwing.setLandForce(1)   # (it also forgets the flat land)
++	var over: float = DirSwing.landOver(S, float(A.x), to)
++	var behind: Dictionary = _t32after(S, A, lo, side)
++	DirSwing.setLandForce(0)
++	var off: Dictionary = _t32after(S, A, lo, side)
++	DirSwing.landForTests = Callable()
++	DirHorde.setShown(S, int(city.id))
++	ok(bool(open.asked) and absf(float(open.deg) - to) < 0.01, "T32 (section 8.2), rest_land on, open land: the unshown city %d is taken (%.1f, its turn %.1f)" % [int(city.id), float(open.deg), to])
++	ok(over > 1.0 and bool(behind.asked) and absf(float(behind.deg) - to) > 1.0 and absf(float(off.deg) - to) < 0.01,
++		"T32 (section 8.2), rest_land on, a hill %.1f body heights over the line there: the city isn't taken (%.1f; control, rest_land off, %.1f)" % [over, float(behind.deg), float(off.deg)])
++
++
+ func _t32after(S: SimState, A, size: float, side: int) -> Dictionary:
+ 	DirSwing.setLensForce(1)
+ 	S.swing.active = false
