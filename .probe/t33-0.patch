@@ -1,0 +1,22 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index f1d916e..0c54162 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -6483,6 +6483,8 @@ func _t33() -> void:
+ 		A = g3[1]
+ 		var id3: int = int(s3[1])
+ 		var picks: Array = DirSwing._lensPicks(S, A, float(A.x), float(rc.minDeg), float(rc.maxDeg))
++		DirSwing.landForTests = func(_q): return 0.0   # (open land all round: with rest_land on, a hill before the city would turn the swing elsewhere, cap or no cap)
++		DirSwing.setLandForce(-1)   # (forgets the land read so far)
+ 		var on3: Dictionary = _t32rest(S, A, 1)
+ 		tc["sightD"] = 0.0
+ 		var turn: float = NAN
+@@ -6490,6 +6492,8 @@ func _t33() -> void:
+ 			if int(pk.id) == id3:
+ 				turn = float(pk.turn)
+ 		var off3: Dictionary = _t32rest(S, A, 1)
++		DirSwing.landForTests = Callable()
++		DirSwing.setLandForce(-1)
+ 		tc["sightD"] = cap
+ 		ok(not picks.any(func(pk): return int(pk.id) == id3) and absf(float(off3.deg) - turn) < 0.01 and absf(float(on3.deg) - turn) >= 0.01,
+ 			"T33: an unshown city %.0f units out isn't among the rest swing's picks (%s) and the swing turns %.1f deg; with the cap off it turns %.1f to it (its turn %.1f)" % [float(s3[2]), str(picks.map(func(pk): return [int(pk.id), String(pk.kind)])), float(on3.deg), float(off3.deg), turn])
