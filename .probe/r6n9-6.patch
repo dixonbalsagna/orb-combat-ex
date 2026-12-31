@@ -1,0 +1,317 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index bef2f90..b389929 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -78,7 +78,7 @@
+     {"fodder": 31, "bruiser": 15, "speedster": 11}
+   ],
+   "_waves": "eight waves, 357 bodies alone (three more fodder in each of waves 2 to 7 and five more in wave 8, Game Design's rulings-2026-12-13.md section 5, 15 December: wave 8 back over 60 s), shaped to Game Design's target 4 (docs/design/pile-on-tuning.md: a short fodder-only wave 1, each wave a little longer with more grunts); the kind of the next body is a keyed draw over what its wave has left",
+-  "rest": {"ticks": 600, "backBody": 0, "swing": {"enabled": false, "minDeg": 45.0, "maxDeg": 135.0, "settleSec": 2.0, "reach": 6000.0, "cause": "form", "moment": 3.0, "sameSize": 6.0, "sizeBand": 30.0, "sameSide": 2.0, "lens": {"enabled": false, "minPlanet": "medium", "unshown": 20.0, "kinds": {"city": 3.0, "town": 2.0, "peak": 1.0}, "centre": 1.0}, "land": {"enabled": false, "angles": 4, "body": 0.15, "up": 1.8, "out": 18.7, "side": 18.0, "every": 4.5, "at": [0.08, 0.19, 0.32, 0.51, 0.75, 0.94]}}},
++  "rest": {"ticks": 600, "backBody": 0, "swing": {"enabled": false, "minDeg": 45.0, "maxDeg": 135.0, "settleSec": 2.0, "reach": 6000.0, "cause": "form", "moment": 3.0, "sameSize": 6.0, "sizeBand": 30.0, "sameSide": 2.0, "lens": {"enabled": false, "minPlanet": "medium", "unshown": 20.0, "kinds": {"city": 3.0, "town": 2.0, "peak": 1.0}, "centre": 1.0}, "land": {"enabled": false, "angles": 4, "body": 0.15, "up": 1.8, "out": 18.7, "side": 18.0, "every": 4.5, "at": [0.08, 0.19, 0.32, 0.51, 0.75, 0.94], "near": {"tries": 3, "apart": 60.0, "side": 12.0, "every": 2.0, "samples": 24}}}},
+   "tip": {
+     "_note": "Pile-On's tips (Game Design, rulings-2026-12-15.md sections 2.1 and 5; DirSwing.atFell): a heavy that fells a pack body may tip the course minDeg to maxDeg at the impact, at least minSec apart, toward the best town or city in sight within windowDeg of straight behind the fight that the run hasn't shown and wasn't steered away from (fewest tips to the lens among equals); a send at a building off the ring toward that building, up to roofDeg. With none, fallback \"direction\": the direction score's best in the window; \"none\": no tip. showEvery and showRuns: the shown list's samples (ticks apart, and how many running in the lens mark a landmark shown). sightD (section 6.1): the shown list, the tips, the rest swing's lens and the view read count only landmarks within sightD units of the player (DirSwing.reach); a launch's landmark swing doesn't read it; 0, no cap, as since World's sight fix (58584b237), when every reader asks the picture itself (WorldLandmarks.sees). Off on main.",
+     "enabled": false,
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index ebc56a1..64ddaca 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -1833,6 +1833,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 
+ static var _landForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on (net/tools/trial.gd's rest_land row)
+ static var landForTests: Callable = Callable()   # tests only: the height at a unit vector, in place of the planet's
++static var landClearForTests: Array = []   # tests only: how far the walls let the line turn, each way
++static var landTell: Callable = Callable()   # tools only (tools/rest_land_why.gd): told each choice
+ static var landReads: int = 0   # tests only: heights read so far
+ static var _landAt: Array = []        # what _landMemo was worked out for: the planet, the line and the place on it
+ static var _landMemo: Dictionary = {}   # the land over the line by end angle there. A pure function of _landAt, so it's a cache and no state: a rollback or the other machine gets the same
+@@ -1851,15 +1853,21 @@ static func _landCfg() -> Dictionary:
+ 	return _restCfg().get("land", {})
+ 
+ 
+-static func _landH(P, fr: Dictionary, phi: float, d: float) -> float:
++## near: the state, for the closer look (land.near): the fine heights with what World built on them (pads, lots, roads), never a crater. Else the baked field.
++static func _landH(P, fr: Dictionary, phi: float, d: float, near: SimState = null) -> float:
+ 	var q: Array = _along(fr, phi, d)
+ 	landReads += 1
+-	return maxf(0.0, float(landForTests.call(q)) if landForTests.is_valid() else WorldField.heightBake(P, q[0], q[1], q[2]))
++	if landForTests.is_valid():
++		return maxf(0.0, float(landForTests.call(q)))
++	if near != null:
++		return maxf(0.0, WorldField.applyRecords(near, q[0], q[1], q[2], WorldField.height(P, q[0], q[1], q[2])))
++	return maxf(0.0, WorldField.heightBake(P, q[0], q[1], q[2]))
+ 
+ 
+ ## How far the ground as generated (never dug) stands over the sight line once the line has turned `turn` degrees about x: from a lying body (land.body up) anywhere within land.side of the turn's middle to a
+ ## nominal lens (land.up, land.out), the most of it, in body heights. 0 or less: free. x is taken on a grid of four body heights and the angle to a quarter degree, so asks from one spot are worked out once.
+-static func landOver(S: SimState, x: float, turn: float) -> float:
++## near: the closer look (land.near), its place on a grid of one body height.
++static func landOver(S: SimState, x: float, turn: float, near: bool = false) -> float:
+ 	var bh: float = DirBands.BH
+ 	var px: float = SimWrap.wrap(round(x / (4.0 * bh)) * 4.0 * bh)
+ 	var f = S.frame
+@@ -1867,22 +1875,30 @@ static func landOver(S: SimState, x: float, turn: float) -> float:
+ 	if at != _landAt:
+ 		_landAt = at
+ 		_landMemo = {}
+-	var key: int = int(round(turn * 4.0))
++	var quarter: int = int(round(turn * 4.0))
++	var key: int = quarter + (10000 * (1 + int(round(SimWrap.wrap(x) / bh))) if near else 0)
+ 	if _landMemo.has(key):
+ 		return _landMemo[key]
+ 	var c: Dictionary = _landCfg()
+ 	var P = _planet(S)
+-	var fr: Dictionary = _frame(S, px)
+-	var way: float = float(key) / 4.0
+-	var n: int = int(round(float(c.side) / float(c.every)))
++	var see: SimState = S if near else null
++	var nc: Dictionary = c.near if near else c
++	var fr: Dictionary = _frame(S, SimWrap.wrap(round(x / bh) * bh) if near else px)
++	var way: float = float(quarter) / 4.0
++	var shares: Array = c.at
++	if near:
++		shares = []
++		for k in range(1, int(nc.samples) + 1):
++			shares.append(0.95 * float(k * k) / float(int(nc.samples) * int(nc.samples)))
++	var n: int = int(round(float(nc.side) / float(nc.every)))
+ 	var most: float = -INF
+ 	for i in range(-n, n + 1):
+-		var a: float = float(i) * float(c.every) * bh
+-		var g: float = _landH(P, fr, way if a >= 0.0 else way + 180.0, absf(a))
+-		for u in c.at:
++		var a: float = float(i) * float(nc.every) * bh
++		var g: float = _landH(P, fr, way if a >= 0.0 else way + 180.0, absf(a), see)
++		for u in shares:
+ 			var out_: float = float(c.out) * bh * float(u)
+ 			var phi: float = way + WorldPlanet.atan2f(out_, a) * 180.0 / SimMathx.PI
+-			var h: float = _landH(P, fr, phi, SimDetMath.hypot(a, out_)) - out_ * out_ * SimMathx.PI / SimConst.W
++			var h: float = _landH(P, fr, phi, SimDetMath.hypot(a, out_), see) - out_ * out_ * SimMathx.PI / SimConst.W
+ 			most = maxf(most, (h - g) / bh - (float(c.body) + (float(c.up) - float(c.body)) * float(u)))
+ 	_landMemo[key] = most
+ 	return most
+@@ -1895,17 +1911,25 @@ static func _landPick(S: SimState, A, pv: float, all: Array, lo: float, cap: flo
+ 	var clear: Array = [cap, cap]
+ 	if S.wallsOn:
+ 		clear = [SimSwing.clearAngle(S, pv, cap, 1.0), SimSwing.clearAngle(S, pv, cap, -1.0)]
++	if not landClearForTests.is_empty():
++		clear = landClearForTests
+ 	var best = null
+ 	var low: float = INF
++	var tries: int = int(c.land.get("near", {}).get("tries", 0))
++	var tried: Array = []
++	var done: bool = false
+ 	for e in all:
+ 		var w: float = _landEnd(S, pv, float(e.turn), lo, clear)
+ 		(e.parts as Array).append(["land over", w])
+ 		if w < low:
+ 			low = w
+ 			best = e
+-		if w <= 0.0:
++		if w <= 0.0 and _landTry(S, pv, e, lo, clear, tries, tried):
++			best = e
++			done = true
++		if done or (tries > 0 and tried.size() >= tries):
+ 			break
+-	if low > 0.0:
++	if not done and (tries == 0 or tried.size() < tries):
+ 		var free: Array = []
+ 		var n: int = int(c.land.angles)
+ 		for k in range(2 * n):
+@@ -1916,32 +1940,55 @@ static func _landPick(S: SimState, A, pv: float, all: Array, lo: float, cap: flo
+ 				v -= float(c.sameSize)
+ 			if last and signf(t) == float(_g(S, W_SIDE)):
+ 				v -= float(c.sameSide)
+-			var e: Dictionary = {"turn": t, "id": -1, "kind": "open", "s": float(c.moment) + v, "parts": [["moment", float(c.moment)], ["rest variety", v], ["land over", w]]}
++			var e: Dictionary = {"turn": t, "id": -1, "kind": "open", "k": k, "s": float(c.moment) + v, "parts": [["moment", float(c.moment)], ["rest variety", v], ["land over", w]]}
+ 			if w <= 0.0:
+ 				free.append(e)
+ 			elif w < low:
+ 				low = w
+ 				best = e
+-		if not free.is_empty():
+-			if lensOn() and not lensBlindForTests:
+-				_landLens(S, A, pv, free)
+-			best = free[0]
+-			for e in free:
+-				if float(e.s) > float(best.s):
+-					best = e
++		if lensOn() and not lensBlindForTests and not free.is_empty():
++			_landLens(S, A, pv, free)
++		free.sort_custom(func(a, b): return float(a.s) > float(b.s) or (float(a.s) == float(b.s) and int(a.k) < int(b.k)))
++		for e in free:
++			if _landTry(S, pv, e, lo, clear, tries, tried):
++				best = e
++				done = true
++			if done or (tries > 0 and tried.size() >= tries):
++				break
++	if not done and not tried.is_empty():   # each angle looked at closer has land: the least of it
++		var least: Array = tried[0]
++		for t in tried:
++			if float(t[0]) < float(least[0]):
++				least = t
++		best = least[1]
+ 	if best == null:
+ 		best = all[0]   # the walls bar every one: today's, which the core refuses, and it's asked again
++	if landTell.is_valid():
++		landTell.call(S, pv, best, clear)
+ 	all.erase(best)
+ 	all.push_front(best)
+ 	return best
+ 
+ 
+ ## The land at the angle a turn would really end at; INF for one the walls would refuse.
+-static func _landEnd(S: SimState, pv: float, turn: float, lo: float, clear: Array) -> float:
++static func _landEnd(S: SimState, pv: float, turn: float, lo: float, clear: Array, near: bool = false) -> float:
+ 	var c: float = float(clear[0] if turn > 0.0 else clear[1])
+ 	if c < lo:
+ 		return INF
+-	return landOver(S, pv, turn if absf(turn) <= c else signf(turn) * maxf(lo, floor(c / 5.0) * 5.0))
++	return landOver(S, pv, turn if absf(turn) <= c else signf(turn) * maxf(lo, floor(c / 5.0) * 5.0), near)
++
++
++## A free angle looked at closer (land.near; tries 0: never, every free one stands): whether it's still free. One nearer than near.apart degrees to an angle that failed fails with it, unread: a hill that hides one hides its neighbours, so the looks reach the other side.
++static func _landTry(S: SimState, pv: float, e: Dictionary, lo: float, clear: Array, tries: int, tried: Array) -> bool:
++	if tries <= 0:
++		return true
++	for t in tried:
++		if absf(float(t[1].turn) - float(e.turn)) < float(_landCfg().near.apart):
++			return false
++	var w: float = _landEnd(S, pv, float(e.turn), lo, clear, true)
++	(e.parts as Array).append(["land near", w])
++	tried.append([w, e])
++	return w <= 0.0
+ 
+ 
+ ## A free even angle that ends with an unshown landmark in the lens scores as the lens's own picks do.
+diff --git a/sim/director/tools/rest_land_check.gd b/sim/director/tools/rest_land_check.gd
+index afd32f2..ed4f0e8 100644
+--- a/sim/director/tools/rest_land_check.gd
++++ b/sim/director/tools/rest_land_check.gd
+@@ -55,7 +55,7 @@ func _init() -> void:
+ 	_ask(1, true)
+ 	DirSwing.landReads = 0
+ 	_ask(1, true)
+-	_ok(paid > 0 and paid <= 63 * 12 and DirSwing.landReads == 0, "one choice reads %d heights; asked again from the same place, %d" % [paid, DirSwing.landReads])
++	_ok(paid > 0 and paid <= 63 * 12 + 3 * 325 and DirSwing.landReads == 0, "one choice reads %d heights; asked again from the same place, %d" % [paid, DirSwing.landReads])
+ 	var want: float = -lerpf(lo, cap, 1.0 / 3.0)
+ 	DirSwing.landForTests = _ring.bind(want)
+ 	DirSwing._landAt = []   # (other land: nothing kept)
+@@ -65,6 +65,44 @@ func _init() -> void:
+ 		least = minf(least, DirSwing.landOver(S, A.x, (1.0 if k < 4 else -1.0) * lerpf(lo, cap, float(k % 4) / 3.0)))
+ 	var got: float = DirSwing.landOver(S, A.x, none.deg)
+ 	_ok(none.asked and got > 0.0 and got <= least, "land on every side: the lowest (%.1f degrees, %.2f body heights over; the lowest of the eight %.2f)" % [none.deg, got, least])
++	# A ridge one body height deep, between the first look's samples (6.0 and 9.5 out) where the landmark's turn ends: only the closer look (land.near) meets it.
++	var near: Dictionary = DirSwing._restCfg().land.near
++	DirSwing.landForTests = _ridge.bind(float(mark.deg))
++	var tries: int = int(near.tries)
++	near.tries = 0
++	DirSwing._landAt = []
++	var blind: Dictionary = _ask(1, true)
++	near.tries = tries
++	DirSwing._landAt = []
++	var closer: Dictionary = _ask(1, true)
++	var far_w: float = DirSwing.landOver(S, A.x, blind.deg)
++	var near_w: float = DirSwing.landOver(S, A.x, blind.deg, true)
++	_ok(blind.deg == mark.deg and far_w <= 0.0 and near_w > 1.0, "  control, a ridge the first look can't see (%.2f): with no closer look the turn goes behind it (%.1f degrees, %.2f body heights over)" % [far_w, blind.deg, near_w])
++	_ok(closer.asked and closer.deg != blind.deg and DirSwing.landOver(S, A.x, closer.deg, true) <= 0.0, "the closer look finds the ridge and takes another side (%.1f degrees)" % closer.deg)
++	DirSwing.landForTests = Callable()
++	var P = DirSwing._planet(S)
++	var most: float = 0.0
++	var read: float = 0.0
++	for b in range(S.bDir.size() / 3):
++		var q: Array = [S.bDir[b * 3], S.bDir[b * 3 + 1], S.bDir[b * 3 + 2]]
++		var bare: float = maxf(0.0, WorldField.height(P, q[0], q[1], q[2]))
++		var up: float = maxf(0.0, WorldField.applyRecords(S, q[0], q[1], q[2], bare)) - bare
++		if up > most:
++			most = up
++			var w: Array = _where(q)
++			read = DirSwing._landH(P, fr, w[0], w[1] * BH, S) - bare
++	_ok(most > 0.25 * BH and absf(read - most) < 0.1 * BH, "the closer look reads the built ground (a lot %.2f body heights over the planet's own; it reads %.2f)" % [most / BH, read / BH])
++	DirSwing.landForTests = _ring.bind(want)
++	DirSwing._landAt = []
++	DirSwing.landClearForTests = [cap, lo - 1.0]
++	var barred: Dictionary = _ask(1, true)
++	DirSwing.landClearForTests = []
++	_ok(none.deg < 0.0 and barred.asked and barred.deg > 0.0, "the walls refuse the side with the lowest land: the other side (%.1f degrees; control, with no wall it's %.1f)" % [barred.deg, none.deg])
++	DirSwing.landForTests = _hill.bind(60.0)
++	DirSwing._landAt = []
++	var full: float = DirSwing._landEnd(S, A.x, cap, lo, [cap, cap])
++	var cut: float = DirSwing._landEnd(S, A.x, cap, lo, [60.0, cap])
++	_ok(full <= 0.0 and cut > 1.0 and cut == DirSwing.landOver(S, A.x, 60.0), "the walls stop a turn at 60 degrees, before a hill: the land is judged there (%.2f; control, the whole turn %.2f)" % [cut, full])
+ 	DirSwing.lensBlindForTests = true
+ 	DirSwing.landForTests = func(_q): return 0.0
+ 	DirSwing._landAt = []   # (other land: nothing kept)
+@@ -72,6 +110,22 @@ func _init() -> void:
+ 	var b1: Dictionary = _ask(1, true)
+ 	DirSwing.lensBlindForTests = false
+ 	_ok(b0.asked == b1.asked and (not b0.asked or b0.deg == b1.deg), "no landmark in reach, flat land: on turns as off does (%.1f, %.1f)" % [b1.deg, b0.deg])
++	DirSwing.sightAllForTests = true
++	DirSwing.setLensForce(1)
++	var before: Array = _even(lo, cap)
++	var seen: int = -1
++	for e in before:
++		if int(e.id) >= 0:
++			seen = int(e.id)
++	DirHorde.setShown(S, seen)
++	var after: Array = _even(lo, cap)
++	var n0: int = before.filter(func(e): return int(e.id) == seen).size()
++	var n1: int = after.filter(func(e): return int(e.id) == seen).size()
++	_ok(seen >= 0 and n0 > 0 and n1 == 0, "a landmark already shown draws no turn (%d of %d angles; control, before it was shown %d)" % [n1, after.size(), n0])
++	var s0: Dictionary = _ask(1, false)
++	var s1: Dictionary = _ask(1, true)
++	DirSwing.sightAllForTests = false
++	_ok(s0.asked and s1.asked and s0.deg == s1.deg, "that landmark shown, flat land: on turns as off does (%.1f, %.1f)" % [s1.deg, s0.deg])
+ 	DirSwing.landForTests = Callable()
+ 	DirSwing.setLandForce(1)
+ 	var seam: float = 0.0
+@@ -111,6 +165,16 @@ func _ask(lens: int, land) -> Dictionary:
+ 	return r
+ 
+ 
++## Free angles every five degrees each way, with the landmark each would show.
++func _even(lo: float, cap: float) -> Array:
++	var out: Array = []
++	for k in range(int((cap - lo) / 5.0) + 1):
++		for way in [1.0, -1.0]:
++			out.append({"turn": way * (lo + 5.0 * k), "id": -1, "kind": "open", "s": 0.0, "parts": []})
++	DirSwing._landLens(S, A, float(A.x), out)
++	return out
++
++
+ func _hash(land) -> String:
+ 	var snap = NetSnapshot.take(S)
+ 	_ask(1, land)
+@@ -132,6 +196,14 @@ func _hill(q: Array, turn: float) -> float:
+ 	return 12.0 * BH if w[1] > 3.0 and w[1] < 10.0 and absf(DirSwing._wrap180(float(w[0]) - turn - 90.0)) < 30.0 else 0.0
+ 
+ 
++## A ridge 12 body heights high, 7.4 to 8.4 out and 6 long, in front of the line as it stands after `turn`.
++func _ridge(q: Array, turn: float) -> float:
++	var w: Array = _where(q)
++	var off: float = deg_to_rad(DirSwing._wrap180(float(w[0]) - turn - 90.0))
++	var o: float = float(w[1]) * cos(off)
++	return 12.0 * BH if o > 7.4 and o < 8.4 and absf(float(w[1]) * sin(off)) < 3.0 else 0.0
++
++
+ ## Land on every side, lowest in front of the line as it stands after `turn`.
+ func _ring(q: Array, turn: float) -> float:
+ 	var w: Array = _where(q)
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 8b10170..7ca788e 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -304,7 +304,14 @@
+                 "enabled": { "type": "boolean" },
+                 "angles": { "type": "integer", "minimum": 1, "maximum": 12 },
+                 "body": { "type": "number", "exclusiveMinimum": 0 }, "up": { "type": "number", "exclusiveMinimum": 0 }, "out": { "type": "number", "exclusiveMinimum": 0 }, "side": { "type": "number", "exclusiveMinimum": 0 }, "every": { "type": "number", "exclusiveMinimum": 0 },
+-                "at": { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 } }
++                "at": { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 } },
++                "near": {
++                  "type": "object",
++                  "description": "The closer look at a picked angle: the fine heights with the built ground. tries: angles looked at, 0 never. apart: degrees between them. side, every: body heights. samples: places along each sight line.",
++                  "required": ["tries", "apart", "side", "every", "samples"],
++                  "properties": { "tries": { "type": "integer", "minimum": 0, "maximum": 8 }, "apart": { "type": "number", "minimum": 0, "maximum": 180 }, "side": { "type": "number", "exclusiveMinimum": 0 }, "every": { "type": "number", "exclusiveMinimum": 0 }, "samples": { "type": "integer", "minimum": 1, "maximum": 64 } },
++                  "additionalProperties": false
++                }
+               },
+               "additionalProperties": false
+             },
