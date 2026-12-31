@@ -1,0 +1,112 @@
+World: new check sim/world/tools/old_hole_water_check.gd (2026-12-31): a crater dug beside a shore, its water and ground over 600 idle ticks. Base 8d3bde037. NOT parsed, not run.
+diff --git a/sim/world/tools/old_hole_water_check.gd b/sim/world/tools/old_hole_water_check.gd
+new file mode 100644
+index 0000000..7ec4be1
+--- /dev/null
++++ b/sim/world/tools/old_hole_water_check.gd
+@@ -0,0 +1,105 @@
++extends "res://sim/world/tools/check_base.gd"
++## A crater dug near a shore, earlier in the match: what water stands in it, and do water and ground hold still while nobody acts? Planets 7 and 4, medium and big, a sea
++## shore and a lake shore where the planet has one. Ends on "OLD HOLE WATER: N check(s) failed".
++const HALF := 24   # columns read each side of the hole's centre
++var bad: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++func _step(S: SimState, n: int) -> void:
++	for _k in range(n):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++
++
++## Water surface (DRY where none) and ground, column by column round x.
++func _read(S: SimState, x: float) -> Array:
++	var out: Array = []
++	for k in range(-HALF, HALF + 1):
++		var u: float = SimWrap.wrap(x + SimConst.COL * float(k))
++		out.append(Vector2(WorldWater.surfaceAt(S, u), WorldTerrain.groundY(S, u)))
++	return out
++
++
++## [the most the water moved, the most the ground moved, the column of the water's]
++func _moved(a: Array, b: Array) -> Array:
++	var w: float = 0.0
++	var g: float = 0.0
++	var at: int = 0
++	for i in range(a.size()):
++		if absf(a[i].x - b[i].x) > w:
++			w = absf(a[i].x - b[i].x)
++			at = i - HALF
++		g = maxf(g, absf(a[i].y - b[i].y))
++	return [w, g, at]
++
++
++## The first shore of a kind: [x of the last wet column, the way inland], or [].
++func _shore(S: SimState, sea: bool) -> Array:
++	for i in range(0, SimConst.NC, 2):
++		var x: float = float(i) * SimConst.COL
++		if WorldWater.depthAt(S, x) <= 0.0 or WorldTerrain.seaAt(S, x) != sea:
++			continue
++		for way in [1.0, -1.0]:
++			var dry: bool = true
++			for k in range(2, 30):
++				dry = dry and WorldWater.depthAt(S, SimWrap.wrap(x + way * SimConst.COL * float(k))) <= 0.0
++			if dry:
++				return [x, way]
++	return []
++
++
++func _init() -> void:
++	var staged: int = 0
++	var controlled: bool = false
++	for planet in [7, 4]:
++		for size in ["medium", "big"]:
++			for sea in [true, false]:
++				var name_: String = "planet %d %s %s shore" % [planet, size, "sea" if sea else "lake"]
++				var S: SimState = SimCore.createSim()
++				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size})
++				_step(S, 2)
++				var shore: Array = _shore(S, sea)
++				if shore.is_empty():
++					print("  note: %s: none found, not judged" % name_)
++					SimCore.dispose(S)
++					continue
++				var x: float = SimWrap.wrap(shore[0] + shore[1] * SimConst.COL * 14.0)
++				var level: float = WorldWater.surfaceAt(S, shore[0])
++				var before: float = WorldTerrain.groundY(S, x)
++				var by = S.fighters[0]
++				by.tier = 4.0
++				WorldCrater.dig(S, x, WorldCrater.impactEnergy(SimPower.speed(by, 1.0), 4.0, S), by, "impact")
++				var bottom: float = WorldTerrain.groundY(S, x)
++				_step(S, 120)
++				var settled: Array = _read(S, x)
++				var worst: Array = [0.0, 0.0, 0]
++				var last: int = 0
++				var prev: Array = settled
++				for n in range(1, 11):
++					_step(S, 60)
++					var now: Array = _read(S, x)
++					var m: Array = _moved(settled, now)
++					worst = [maxf(worst[0], m[0]), maxf(worst[1], m[1]), m[2] if m[0] > worst[0] else worst[2]]
++					if _moved(prev, now)[0] > 1.0:
++						last = 120 + 60 * n
++					prev = now
++				staged += 1
++				var here: float = WorldWater.surfaceAt(S, x)
++				print("  note: %s: hole at x %.0f, ground %.0f dug to %.0f, the water beside at %.0f (bottom %s it); in the hole after 720 ticks: %s" % [name_, x, before, bottom, level, "under" if bottom < level else "over", ("%.0f, %.0f deep" % [here, WorldWater.depthAt(S, x)]) if WorldWater.depthAt(S, x) > 0.0 else "no water"])
++				ok(worst[0] <= 1.0, "%s: the water holds still from tick 120 to 720 with nobody acting (moved %.1f at column %+d, last moved at tick %d)" % [name_, worst[0], worst[2], last])
++				ok(worst[1] <= 1.0, "%s: the ground holds still too (moved %.1f)" % [name_, worst[1]])
++				if not controlled:
++					controlled = true
++					var was: Array = _read(S, x)
++					var c: int = int(floor(x / SimConst.COL))
++					S.water[c] = maxf(S.water[c], WorldWater.depthAt(S, x)) + 100.0
++					ok(_moved(was, _read(S, x))[0] > 1.0, "the control: water planted in the hole is seen as a move (%.1f)" % _moved(was, _read(S, x))[0])
++				SimCore.dispose(S)
++	ok(staged >= 2 and controlled, "the staging: %d holes dug beside water, and the control ran" % staged)
++	print("OLD HOLE WATER: %d check(s) failed" % bad)
++	end_check(0 if bad == 0 else 1)
