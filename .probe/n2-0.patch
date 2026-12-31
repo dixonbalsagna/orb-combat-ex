@@ -1,0 +1,103 @@
+World: print patch (2026-12-31) for the five big reds in trench_check.gd, with --size=big. Base perf/probe-wet8, without the entrance prints. NOT parsed, not run. Not a mend.
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index e8194e6..97704d1 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -4,6 +4,7 @@ extends "res://sim/world/tools/check_base.gd"
+ ## Off: nothing differs (hash, the groove rule). On: the sizes are Game Design's table, by ground; a groove inside an older crater cuts down from its floor (QA's TR-8); a newer crater takes the groove under it with
+ ## it, with no step; a skidding body's trench opens behind it and leaves its way as it was; the heap stays where it was on the planet when the course turns; a fought match digs trenches wider than one column. The negative control leaves the switch off in the "on" rows: they must fail.
+ 
++var _size: String = "big" if "--size=big" in OS.get_cmdline_user_args() else "medium"
+ var bad: int = 0
+ var control: bool = false
+ 
+@@ -16,7 +17,7 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _mk(ai: bool, seed_: int = 7) -> SimState:
+ 	var S: SimState = SimCore.createSim()
+-	SimCore.newMatch(S, seed_, {"p1": ai, "p2": ai}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	SimCore.newMatch(S, seed_, {"p1": ai, "p2": ai}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": _size})
+ 	return S
+ 
+ 
+@@ -133,7 +134,7 @@ func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary
+ ## ground with no holes.
+ func _entry(planet: int, intro = "skip") -> SimState:
+ 	WorldStarts.data()["enabled"] = true
+-	var su: Dictionary = {"horde": false, "intro": "skip", "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "medium"}
++	var su: Dictionary = {"horde": false, "intro": "skip", "planet": planet, "touch": 3, "planetGen": 3, "planetSize": _size}
+ 	su["intro"] = intro
+ 	var st: Dictionary = WorldStarts.baked(su)
+ 	if not st.is_empty():
+@@ -287,7 +288,7 @@ func _skip() -> void:
+ 		if skipped >= 3:
+ 			break
+ 		var S0: SimState = SimCore.createSim()
+-		SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++		SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": _size})
+ 		var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
+ 		for i in range(int(SimConst.W / 160.0)):
+ 			var sx: float = float(i) * 160.0
+@@ -300,7 +301,7 @@ func _skip() -> void:
+ 				if skipped >= 12:
+ 					break
+ 				var S: SimState = SimCore.createSim()
+-				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": _size})
+ 				var r: Dictionary = _send(S, s[0], s[1], t, not control, [], maxf(0.0, WorldWater.SEA_LEVEL - WorldContact.aroundY(S, s[0])) + 150.0)   # let go over the water: from the bed it never touched the surface   # (the control: not marked as thrown, so it is as every other knockback)
+ 				if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
+ 					var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
+@@ -310,6 +311,10 @@ func _skip() -> void:
+ 							share = maxf(share, WorldContact._grooveAt(S, r.path[i].x) / maxf(1.0, full))
+ 					skipped += 1
+ 					marked += 1 if share >= 0.45 else 0
++					var j5: int = r.down.find(true)
++					if j5 >= 0:
++						var p5: Vector2 = r.path[j5]
++						print("  RED5 skip planet %d x %.0f way %+.0f tier %.0f: share %.2f slid %.1f bh, first slides at %+.1f bh on %s, slope %+.2f, water there %.0f, at the end %.0f" % [pl, s[0], s[1], t, share, r.len, SimWrap.sdx(s[0], p5.x) / 75.0, WorldContact.lookAt(S, p5.x), (WorldTerrain.groundY(S, SimWrap.wrap(p5.x + 32.0 * s[1])) - WorldTerrain.groundY(S, p5.x)) / 32.0, WorldWater.depthAt(S, p5.x), WorldWater.depthAt(S, r.end.x)])
+ 					rows += " x%.0f%+.0ft%.0f:%.0f/%.0f%%" % [s[0], s[1], t, r.len, 100.0 * share]
+ 				SimCore.dispose(S)
+ 		print("      stage: planet %d (medium): %d shore(s), %d send(s) skipped off water so far" % [pl, shores.size(), skipped])
+@@ -468,6 +473,8 @@ func _plow() -> void:
+ 		WorldCrater.dig(H, x, E, H.fighters[0], "impact")
+ 		var in_: Array = DirLaunch.throwDir(H, H.fighters[1], way, 20.0, H.fighters[0])
+ 		WorldCrater.dig(H, x, E * 8.0, H.fighters[0], "impact")
++		var g5: float = WorldTerrain.groundY(H, x)
++		print("  RED5 angle tier %.0f x %.0f way %+.0f: flat (%.3f, %.3f), in the hole (%.3f, %.3f); ground from the hole's bottom at -8 -4 -2 +2 +4 +8 bh: %.1f %.1f %.1f %.1f %.1f %.1f; the lip %.1f; body %+.1f bh, the other fighter %+.1f bh away" % [t, x, way, flat_[0], flat_[1], in_[0], in_[1], (WorldTerrain.groundY(H, SimWrap.wrap(x - way * 600.0)) - g5) / 75.0, (WorldTerrain.groundY(H, SimWrap.wrap(x - way * 300.0)) - g5) / 75.0, (WorldTerrain.groundY(H, SimWrap.wrap(x - way * 150.0)) - g5) / 75.0, (WorldTerrain.groundY(H, SimWrap.wrap(x + way * 150.0)) - g5) / 75.0, (WorldTerrain.groundY(H, SimWrap.wrap(x + way * 300.0)) - g5) / 75.0, (WorldTerrain.groundY(H, SimWrap.wrap(x + way * 600.0)) - g5) / 75.0, (WorldContact.aroundY(H, x) - g5) / 75.0, (H.fighters[1].y - g5) / 75.0, SimWrap.sdx(x, H.fighters[0].x) / 75.0])
+ 		var deep_: Array = DirLaunch.throwDir(H, H.fighters[1], way, 20.0, H.fighters[0])
+ 		P["enabled"] = false
+ 		var today: Array = DirLaunch.throwDir(H, H.fighters[1], way, 20.0, H.fighters[0])
+@@ -513,6 +520,15 @@ func _plow() -> void:
+ 			if arm == "turned, every rise a wall":
+ 				WorldContact.K_WALL = 0.05
+ 			res.append(_send(H, at if arm.begins_with("air") else x, way, t, true, [], 150.0 if arm.begins_with("air") else 0.0))
++			if arm.begins_with("air"):
++				var q5: Dictionary = res.back()
++				var was5: bool = false
++				for i5 in range(q5.path.size()):
++					var v5: Vector2 = q5.path[i5]
++					var on5: bool = v5.y <= WorldTerrain.groundY(H, v5.x) + 4.0
++					if on5 != was5 and i5 > 0:
++						print("  RED5 air tier %.0f, %s: %s at tick %d, %+.1f bh from the hole's centre, %+.1f bh over the ground round it, slope %+.2f, moving (%.0f, %.0f) a tick" % [t, arm, "touches" if on5 else "leaves", i5, SimWrap.sdx(at, v5.x) * way / 75.0, (v5.y - WorldContact.aroundY(H, at)) / 75.0, (WorldTerrain.groundY(H, SimWrap.wrap(v5.x + 32.0 * way)) - WorldTerrain.groundY(H, v5.x)) / 32.0, (v5.x - q5.path[i5 - 1].x) * way, v5.y - q5.path[i5 - 1].y])
++					was5 = on5
+ 			WorldContact.K_WALL = kw
+ 			SimCore.dispose(H)
+ 		ok(_good(res[1]) and absf(res[1].len - res[0].len) <= 1.0 and absf(res[1].trench - res[0].trench) <= 1.0,
+@@ -648,6 +664,8 @@ func _allTheWay() -> void:
+ 							thin += 1 if share < 0.9 else 0
+ 						d += WorldTrench.BH
+ 					short_ += 1 if got < 0.9 * want else 0
++					if got < 0.9 * want:
++						print("  RED5 end x0 %.0f way %+.0f tier %.0f: got %.2f want %.2f at x %.0f on %s, hole there %.1f, slope %+.2f, water %.0f, run %.1f bh" % [x0, way, t, got, want, at3, WorldContact.lookAt(S, at3), WorldContact._holeAt(S, at3), (WorldTerrain.groundY(S, SimWrap.wrap(at3 + 32.0 * way)) - WorldTerrain.groundY(S, at3)) / 32.0, WorldWater.depthAt(S, at3), run / 75.0])
+ 					under = maxf(under, WorldContact._grooveAt(S, r.end.x) / WorldTrench.BH)
+ 					rows += " %+.0f t%.0f %s run %.0f: %.2f of %.2f, under %.2f, least %.2f;" % [way, t, WorldContact.lookAt(S, at3), run / WorldTrench.BH, got / WorldTrench.BH, want / WorldTrench.BH, WorldContact._grooveAt(S, r.end.x) / WorldTrench.BH, low]
+ 				runs.append(r)
+@@ -757,7 +775,7 @@ func _shortStretch() -> void:
+ 		for on_ in [true, false]:
+ 			T["enabled"] = on_ and not control
+ 			var S: SimState = SimCore.createSim()
+-			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": _size})
+ 			S.powerOn = true
+ 			var by = S.fighters[0]
+ 			var f = S.fighters[1]
