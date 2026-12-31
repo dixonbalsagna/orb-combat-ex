@@ -41,6 +41,10 @@ uniform vec4 fl_h0[12];            // ... and the hill's slope round it on eight
 uniform vec4 fl_h1[12];
 uniform vec2 fl_slope = vec2(1.25, 0.35);   // WorldCraters.globeRepose, globeFlattenSpare
 uniform float fl_ease = 1.0;       // 1 / (WorldCraters.globeFlattenFade() - 1)
+uniform vec4 fl_rc[12];            // its depth, its rim, the first of the older bowls its rim reaches into (fl_ro), how many
+uniform vec4 fl_ro[24];            // such a bowl: its planet direction, the planet's radius over its radius
+uniform vec3 fl_rw = vec3(0.5, 1.0, 0.0);   // WorldCrater.RIM_IN, RIM_OUT; 1: the rim falls away inwards (craters.json globe.rimEase)
+uniform float fl_pts = 0.0;        // 1: worked out at the ground's own points and straight between them, as the tiles will have it (RenderTileField.floor_at_points)
 uniform float fl_cut = 0.0;        // 1: a floor only cuts (WorldCraters.globeCutOnly)
 uniform float crater_look = 0.0;   // Art's crater (RenderTileGround.crater_look): the rest of its numbers are RenderLook.CRATER_*
 uniform vec4 crater_rings = vec4(6.0, 40.0, 120.0, 0.12);   // depth of the lip, the outer wall's end, the inner wall's end; below .w of slope it's floor
@@ -48,6 +52,7 @@ uniform vec4 crater_steps = vec4(0.74, 0.88, 0.08, 1.6);   // the inner ring's s
 uniform sampler2D scar_tex : filter_nearest, repeat_enable;   // per column: how much of a scar's width is left, 0 at its ends (RenderTileGround._scar_slice)
 uniform vec4 scar_look = vec4(0.27, 0.1, 1.0, 0.33);   // RenderLook.SCAR_LOOK: the width as a share of the burn alone, the outline's variation, its rate along the line, the fringe past the core
 uniform float scar_fringe = 0.72;   // RenderLook.SCAR_FRINGE: the ground under the singe, by multiply
+uniform float fore_soft = 0.0;         // the hold comes in over so many units in front of the fighters' line (RenderTileGround.soft_line); 0: all at once at the line
 uniform float fore_relief = 1.0;       // the near ground keeps its relief (RenderLook.FORE_RELIEF): the cap's rows blended, held ground lit by how far, the tone ramped
 uniform float fore_tone_k = 0.55;      // RenderLook.FORE_TONE_K: the share of the one tone in front of the plane
 uniform float fore_tone_ramp = 240.0;  // RenderLook.FORE_TONE_RAMP: the depth over which it comes in
@@ -136,6 +141,49 @@ float tile_floor_most(int k, vec3 v, float u) {
 	return max(fl_slope.y, fl_slope.x - hill) * max(1.0 + 1.0 / fl_ease - u, 0.0) * fl_b[k].z;
 }
 
+// How much too high tile_bowls draws the ground for the new craters' rims inside older bowls: where craters only cut, a rim isn't laid there. The tiles carry it once they have the crater.
+// RenderTileField._rim_over is its twin.
+float tile_rim_over(vec3 d) {
+	float over = 0.0;
+	for (int k = 0; k < fl_n; k++) {
+		if (fl_rc[k].w < 0.5) {
+			continue;
+		}
+		float u = length(d - fl_a[k].xyz) * fl_a[k].w;
+		if (u >= 1.0 + fl_rw.y) {
+			continue;
+		}
+		float p = 0.0;
+		if (u < 1.0) {
+			float t = 1.0 - u * u;
+			float a = max(u - 1.0 + fl_rw.x, 0.0) / fl_rw.x;
+			p = fl_rc[k].y * a * a * (3.0 - 2.0 * a) - fl_rc[k].x * t * t;
+		} else {
+			float b = (u - 1.0) / fl_rw.y;
+			p = fl_rc[k].y * (1.0 - b * b * (3.0 - 2.0 * b));
+		}
+		if (p <= 0.0) {
+			continue;
+		}
+		float deep_in = -1.0;
+		float mid_in = 0.0;
+		int first = int(fl_rc[k].z + 0.5);
+		int past = min(first + int(fl_rc[k].w + 0.5), 24);
+		for (int j = first; j < past; j++) {
+			float v = length(d - fl_ro[j].xyz) * fl_ro[j].w;
+			if (v < 1.0) {
+				deep_in = max(deep_in, (1.0 - v) * fl_a[k].w * fl_b[k].z / fl_ro[j].w);   // (R / its radius, times its radius: R)
+				mid_in = max(mid_in, min(1.0, 2.0 * (1.0 - v)));
+			}
+		}
+		if (deep_in >= 0.0) {
+			float kept_p = fl_rw.z > 0.5 ? max(0.0, min(p - fl_slope.x * deep_in, p * (1.0 - mid_in))) : 0.0;
+			over += fl_b[k].y * (p - kept_p);
+		}
+	}
+	return over;
+}
+
 // What the new craters' level floors move the ground by at a planet direction: the store's own rule (WorldStore.combine), on the tile's height there (h) and how deep its older marks
 // dug it (dug). Where floors only cut, the ground is the lower of what the tile has and the new floor worked out from the ground with no mark on it: what the tile will have when it's read again.
 // RenderTileField.floor_lift is its twin.
@@ -163,10 +211,12 @@ float tile_floor(vec3 d, float h, float dug, float groove) {
 		}
 	}
 	if (fl_cut > 0.5) {
-		return min(0.0, old + cut);
+		return min(0.0, old + cut) - tile_rim_over(d);
 	}
 	return all > 0.0 ? clamp(most * (lev / all - h), -held, held) : 0.0;
 }
+
+uniform float wet_step = 4.0;   // the water depth's step (RenderTileField.wet_step)
 
 // A tile vertex: its direction on the planet, whether it's the skirt, the ground's height, a lake's or a river's depth at its node, and where
 // it reads from. m: the instance's matrix (the face's axes, its place on the face); c: its custom data (layer and data level, morph, width).
@@ -203,8 +253,8 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 	h = f.x + f.y <= 1.0 ? h00 + f.x * (h10 - h00) + f.y * (h01 - h00) : h11 + (1.0 - f.x) * (h01 - h11) + (1.0 - f.y) * (h10 - h11);
 	ic = ivec2(floor(dg + 0.5));
 	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
-	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
-	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+	wet = wq.x + 256.0 * wq.y;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
+	wet = (wet < 32768.0 ? wet : 32768.0 - wet) * wet_step;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
 	fl_l = 0.0;
 	fl_d = 0.0;
 	if (fl_n > 0 && dl > 0.5) {   // (level 0's tiles take no marks)
@@ -217,7 +267,17 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 		float t10 = tile_groove(i0 + ivec2(1, 0), layer);
 		float t01 = tile_groove(i0 + ivec2(0, 1), layer);
 		float t11 = tile_groove(i0 + ivec2(1, 1), layer);
-		fl_l = tile_floor(dir, h, fl_d, f.x + f.y <= 1.0 ? t00 + f.x * (t10 - t00) + f.y * (t01 - t00) : t11 + (1.0 - f.x) * (t01 - t11) + (1.0 - f.y) * (t10 - t11));
+		if (fl_pts > 0.5 && (abs(f.x - floor(f.x + 0.5)) > 0.001 || abs(f.y - floor(f.y + 0.5)) > 0.001)) {   // between the ground's points: RenderTileField._floor_at
+			bool fl_far = f.x + f.y > 1.0;
+			float fl_c = dsize / 25.0;
+			vec2 fl_p = d0xy + (vec2(i0) - vec2(1.0)) * fl_c;
+			fl_l = fl_far ? (f.x + f.y - 1.0) * tile_floor(tile_dir(n, u, wv, fl_p + vec2(fl_c)), h11, e11, t11) + (1.0 - f.y) * tile_floor(tile_dir(n, u, wv, fl_p + vec2(fl_c, 0.0)), h10, e10, t10)
+					+ (1.0 - f.x) * tile_floor(tile_dir(n, u, wv, fl_p + vec2(0.0, fl_c)), h01, e01, t01)
+				: (1.0 - f.x - f.y) * tile_floor(tile_dir(n, u, wv, fl_p), h00, e00, t00) + f.x * tile_floor(tile_dir(n, u, wv, fl_p + vec2(fl_c, 0.0)), h10, e10, t10)
+					+ f.y * tile_floor(tile_dir(n, u, wv, fl_p + vec2(0.0, fl_c)), h01, e01, t01);
+		} else {
+			fl_l = tile_floor(dir, h, fl_d, f.x + f.y <= 1.0 ? t00 + f.x * (t10 - t00) + f.y * (t01 - t00) : t11 + (1.0 - f.x) * (t01 - t11) + (1.0 - f.y) * (t10 - t11));
+		}
 		h += fl_l;
 		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : (wet < 0.0 ? wet - fl_l : 0.0);   // (a lake's level stays where it is; a pool under the ground keeps its sign)
 	}
@@ -303,8 +363,8 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
 	ic = ivec2(g + vec2(1.5));                                    // on the layer: the ring outside the tile is its first row
 	h = tile_h(ic, layer);
 	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
-	wet = (wq.x + 256.0 * wq.y) * 4.0;
-	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+	wet = wq.x + 256.0 * wq.y;
+	wet = (wet < 32768.0 ? wet : 32768.0 - wet) * wet_step;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
 	fl_l = 0.0;
 	fl_d = 0.0;
 	if (fl_n > 0 && across > tile_l0 + 0.5) {                     // (level 0's tiles take no marks)
@@ -415,7 +475,13 @@ float tile_fore(float y, vec2 p) {
 	}
 	// past where t stops (0.95 of the way to the lens) the line stops dropping too: the mesh runs on past the camera, and a vertex there held ever
 	// lower pulled the triangles reaching it into steep teeth along the frame's bottom edge
-	return min(y, mix(pl - dg * at_line, fore_cam.y, t) - fore_drop * min(p.y, 0.95 * fore_cam.z));
+	float held = mix(pl - dg * at_line, fore_cam.y, t) - fore_drop * min(p.y, 0.95 * fore_cam.z);
+	// The line's own ground is known at points 64 units apart and runs straight between them. Real ground on the line that stands above that was held down by the whole difference as soon as it
+	// lay a hair in front, and let go a hair behind: with a line that sways by a hair it went up and down from picture to picture.
+	if (fore_soft > 0.0 && p.y < fore_soft && plane_d > 0.0) {
+		held = mix(y, held, p.y / fore_soft);
+	}
+	return min(y, held);
 }
 
 #ifdef RIM_READ
@@ -445,6 +511,7 @@ uniform int ramp_n = 0;                  // 0: the sight line (tile_fore), as be
 uniform float ramp_r = 1.0;              // the planet's radius, units
 uniform vec4 ramp_k = vec4(0.10, 3000.0, 1.0, 0.43);    // slope, reach, beyond, side
 uniform vec4 ramp_dig = vec4(0.10, 0.5, 1.0, 67.5);     // dig, digBack, letGo; how high over the line the slope climbs at most
+uniform float ramp_settle = 0.0;         // 1: an opened place is one slope from its floor up to the ramp (RenderNearRamp.share, settles)
 uniform vec2 ramp_lift = vec2(8.0, 200.0);                // how far a hit's lift of the line reaches out in front of it: this many times its height, so many units at most
 uniform float ramp_u = 0.0;              // the camera's place along the line, folded to the texture's length
 // plane_tex holds the ramp's lines while it's on: 512 points 32 units apart; for the line now and each held one 8 rows of its ground, then 8 of the same ground as it's dug
@@ -478,6 +545,9 @@ float ramp_limit(int o, float x, float du, float z) {
 	float dg = e - mix(ramp_row(o + 8 + r0, x), ramp_row(o + 8 + r1, x), f);   // under 0: a hit lifted the line
 	float far = dg / ramp_dig.x;
 	float open = dg > 0.0 ? max(dg + (ramp_k.x - ramp_dig.x) * min(z, far) - ramp_dig.y * max(z - far, 0.0), 0.0) : 0.0;
+	if (ramp_settle > 0.5) {
+		open = dg > 0.0 ? max(dg + min(ramp_k.x * min(z, ramp_k.y), ramp_dig.w) - ramp_dig.x * z, 0.0) : 0.0;
+	}
 	return e + min(ramp_k.x * min(z, ramp_k.y), ramp_dig.w) + ramp_k.z * (max(z - ramp_k.y, 0.0) + max(abs(du) - RAMP_FADE.x, 0.0)) - open + (dg < 0.0 ? max(-dg + z * dg / max(-dg, min(-dg * ramp_lift.x, ramp_lift.y)), 0.0) : 0.0);   // (RenderNearRamp._raised)
 }
 

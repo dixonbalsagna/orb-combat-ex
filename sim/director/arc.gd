@@ -351,7 +351,7 @@ static func _towers(S: SimState, f, c: Dictionary) -> void:
 			continue
 		_s(f, A_LASTB, bi + 1)
 		if _through.is_valid():
-			_through.call(S, f, b, f.y, SimWrap.wrap(b.x - signf(f.vx) * b.w * 0.5) if SimBox.square(b) else SimBox.edge(b, float(f.z), signf(f.vx)), signf(f.vx))
+			_through.call(S, f, b, f.y, SimWrap.wrap(b.x - signf(f.vx) * b.w * 0.5) if SimBox.square(b) else SimBox.edge(b, float(f.z), signf(f.vx)), signf(f.vx), float(c.towerShare))
 		else:
 			WorldStructures.damageBuilding(S, b, float(b.maxhp) * float(c.towerShare), f.launchBy, "burst", f.x, 0.0)
 

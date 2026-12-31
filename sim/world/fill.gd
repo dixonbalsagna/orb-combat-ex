@@ -40,6 +40,7 @@ static var K_DOUSE: float = 0.3
 static var K_SURF_ON: bool = false
 static var K_SURF_TICKS: int = 30
 static var K_FLOOR_ON: bool = false
+static var K_BUILT_BED: bool = false   # water.json floor.builtBed (water.gd bedAt)
 static var K_FLOOD_ON: bool = false        # B1 on the planet store (water.json flood.enabled): a hole dug with a source of water near it holds water at the source's level
 static var K_FLOOD_MINDUG: float = 6.0     # a hole dug less than this deep looks for no source
 static var K_FLOOD_REACH: float = 1150.0   # the source is looked for this far (plus the hole's own radius) from its centre
@@ -209,6 +210,7 @@ static func _load() -> void:
 	K_SURF_ON = bool(j.surface.enabled) if j.has("surface") else false
 	K_SURF_TICKS = int(j.surface.ticks) if j.has("surface") else 30
 	K_FLOOR_ON = bool(j.floor.enabled) if j.has("floor") else false
+	K_BUILT_BED = bool(j.floor.get("builtBed", false)) if j.has("floor") else false
 	K_FLOOD_ON = bool(j.flood.enabled) if j.has("flood") else false
 	K_FLOOD_MINDUG = float(j.flood.minDug) if j.has("flood") else 6.0
 	K_FLOOD_REACH = float(j.flood.reach) if j.has("flood") else 1150.0

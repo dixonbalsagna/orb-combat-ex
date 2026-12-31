@@ -60,6 +60,8 @@ const STREET_OWN: Array = ["span_n", "street_spans", "avenue_n", "avenues"]   # 
 static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving cracks keyed to the planet (RenderLook.CRACK_PLANET). --crackplanet
 static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
 static var _sight: Dictionary = {}
+static var soft_line: bool = false    # soft-line: the hold comes in over FORE_SOFT units in front of the fighters' line, not all at once at the line itself (data/render/sight-line.json softLine; --softline)
+const FORE_SOFT: float = 32.0          # (half of 64 units, the points' spacing where the flicker was counted)
 static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
 static var line_water: bool = false   # the sight line ends on the water's top, not on a lake's bed (data/render/sight-line.json endsOnWater; --linewater; docs/rendering/pending/line-water)
 static var rims: bool = false   # closed edges between tiles of any size (RenderTileRims; data/render/still-ground.json rims; --groundrims)
@@ -115,6 +117,7 @@ var _soft_t: float = 0.0
 var _soft_n: int = 0
 var _turn_x: float = 0.0                # ... don't slide over the ground as the camera moves
 var _line_turn: bool = false            # the line the texture holds was a turning one (a change either way eases, as a change of spacing does)
+var line_count := PackedInt64Array([0, 0, 0, 0, 0])   # ... since the match began: readings, points read of the ground, sums of the new craters' floors for them, their rims, points or columns asked of the store (line_count_check)
 var line_reads: int = 0                # the times it was read (the checks)
 var _fill_at: int = 0
 var _fill_dt: float = float(RenderLook.TILE_FILL_TARGET_US)
@@ -475,11 +478,13 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		water_mat.set_shader_parameter("plane_o", _prof_o - lu)
 		mat.set_shader_parameter("plane_k", pk)
 		water_mat.set_shader_parameter("plane_k", pk)
+		mat.set_shader_parameter("fore_soft", FORE_SOFT if soft_line else 0.0)
+		water_mat.set_shader_parameter("fore_soft", FORE_SOFT if soft_line else 0.0)
 	_ease(width)
 	if ramped:
 		if ramp == null:
 			ramp = RenderNearRamp.new()
-		ramp.update(S, field, _pv, _hd, _sd, 0.5 * width, S.swing != null and S.swing.active, RenderNearRamp.spread(pane.cam_rig.transform, tan(deg_to_rad(pane.cam_rig.fov * 0.5)), vp.x / maxf(vp.y, 1.0)))
+		ramp.update(S, field, _pv, _hd, _sd, 0.5 * width, S.swing != null and S.swing.active, RenderNearRamp.spread(pane.cam_rig.transform, tan(deg_to_rad(pane.cam_rig.fov * 0.5)), vp.x / maxf(vp.y, 1.0)), _mark_drawn if RenderNearRamp.settles else Callable())
 		ramp.uniforms([mat, water_mat], _pv, field.R)
 		_dug = ramp.dug
 	elif ramp != null:   # switched off: the sight line's texture and its own points again
@@ -635,6 +640,14 @@ func _bowls(S: SimState) -> void:
 	mat.set_shader_parameter("cb_b", _cb_b)
 	mat.set_shader_parameter("cb_rim", Vector2(WorldCrater.RIM_IN, WorldCrater.RIM_OUT))
 	mat.set_shader_parameter("cb_open", RenderLook.TILE_BOWL_OPEN)
+
+
+## Is the store's record k in the picture whole: the tiles have it with its earth, and a crater's bowl, which the vertex stage draws, is open? For the land in front of it (RenderNearRamp, settles).
+func _mark_drawn(k: int) -> bool:
+	if k >= field._marks_n or field._hide_all.has(k):
+		return false
+	var c = _cb_by.get(k)
+	return c == null or _clock - float(c[6]) >= RenderLook.TILE_BOWL_OPEN
 
 
 ## Has the view set off across the picture since the last choice of bowls, or turned round? A choice made at rest gives the places left over to the biggest craters just outside either side, and one made
@@ -996,6 +1009,8 @@ func _make_tiles() -> void:
 	for k in eu:
 		mat.set_shader_parameter(k, eu[k])
 	water_mat = ShaderMaterial.new()
+	mat.set_shader_parameter("wet_step", RenderTileField.wet_step)   # (set in main.gd, before any pane)
+	water_mat.set_shader_parameter("wet_step", RenderTileField.wet_step)
 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
 	water_mat.render_priority = RenderMats.WATER_PRIORITY
 	_copy_to(water_mat, pane.planet._water_mat)
@@ -1629,6 +1644,10 @@ func _line_edited(S: SimState, moved: bool) -> bool:
 	return hit
 
 
+func _line_costs() -> PackedInt64Array:
+	return PackedInt64Array([field.floor_sums, field.rim_sums, field.line.reads + field.line.asks])
+
+
 ## The line's own ground in view, 64 points: the foreground rule's sight lines end on it.
 func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	var half: float = width * 1.4
@@ -1669,6 +1688,7 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	_prof_seq = field.line.seq
 	_prof_at.resize(n)
 	line_reads += 1
+	var c0: PackedInt64Array = _line_costs()
 	# A turning line (u0 NAN: RenderLineMarks keeps nothing while it turns) asks the store once for all its points at or over the sea
 	# (WorldStore.bowlsAtBatch: the bits the single read gives, one lookup a box; docs/world/store-batch.md). Most of the sight line's
 	# cost on a turn was these 64 reads one at a time (docs/perf/rotation-drops-2026-12-19.md).
@@ -1681,6 +1701,7 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		var a: float = along / field.R
 		var pd: Vector3 = _pv * cos(a) + _hd * sin(a)
 		var h: float = field.height_at(pd)
+		line_count[1] += 1
 		if dug:
 			_prof_dug[k] = field.dug_there()
 		if line_water:
@@ -1707,6 +1728,10 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		var got: PackedFloat64Array = WorldStore.bowlsAtBatch(S, bat_at)
 		for i in range(bat_k.size()):
 			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
+	var c1: PackedInt64Array = _line_costs()
+	line_count[0] += 1
+	for q in range(3):
+		line_count[2 + q] += c1[q] - c0[q] + (bat_k.size() if q == 2 else 0)
 	if line_water:
 		# On a lake the line runs over its water, as over the sea's: a body stands on that, or wades in it, and never on a deep bed. Ended on the bed, it pulled the water and the near bank in front of
 		# the fighters down by up to the lake's depth. A trench on the bed opens nothing: the water lies level over it.
@@ -1787,6 +1812,7 @@ func _soften(S: SimState, n: int) -> void:
 
 
 ## Where the sight line from the lens to each body's feet meets the fighters' line, from the camera (x), and how high he is (y): the fighters, and the beaten ones lying there.
+## A beaten one is where he was drawn last (PaneWorld._fallen_at, its last place): its first two numbers are where he was knocked out, and one beaten in the air counted as up there for good.
 func _feet(S: SimState) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var far: float = maxf(pane.cam_rig.dist, 1.0)
@@ -1795,11 +1821,12 @@ func _feet(S: SimState) -> PackedVector2Array:
 	for e in pane._fallen_at:
 		if (e as Array).is_empty():
 			continue
+		var last: Vector3 = e[11]
 		if e[10] is Vector3 and S.frame != null:   # (he lies at a place on the planet, and the line turns over him)
 			var d: Vector3 = e[10]
-			out.append(Vector2(atan2(d.dot(_hd), d.dot(_pv)) * field.R / maxf(1.0 - d.dot(_sd) * field.R / far, 0.1), float(e[1])))
+			out.append(Vector2(atan2(d.dot(_hd), d.dot(_pv)) * field.R / maxf(1.0 - d.dot(_sd) * field.R / far, 0.1), last.y))
 		else:
-			out.append(Vector2(SimWrap.sdx(_prof_x, float(e[0])), float(e[1])))
+			out.append(Vector2(SimWrap.sdx(_prof_x, last.x), last.y))
 	return out
 
 
@@ -2233,4 +2260,7 @@ static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: floa
 		var b1: float = lerpf(old_rows[o1 * old_n + oa], old_rows[o1 * old_n + ob], ou - float(oa))
 		pl = lerpf(lerpf(b0, b1, ov - float(o0)), pl, mixv)
 		dg = lerpf(lerpf(old_rows[(orm + 1) * old_n + oa], old_rows[(orm + 1) * old_n + ob], ou - float(oa)), dg, mixv)
-	return minf(y, lerpf(pl - dg * at_line * opened, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
+	var held: float = lerpf(pl - dg * at_line * opened, fc.y, t) - drop * minf(p.y, 0.95 * fc.z)
+	if soft_line and p.y < FORE_SOFT and y < 1.0e8 and pd > 0.0:   # (1.0e9 asks for the hold itself: _held_at)
+		held = lerpf(y, held, p.y / FORE_SOFT)
+	return minf(y, held)

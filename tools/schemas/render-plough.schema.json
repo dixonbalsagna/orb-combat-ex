@@ -27,6 +27,7 @@
     "redraw",
     "cutFirst",
     "downAgain",
+    "groundAhead",
     "level"
   ],
   "properties": {
@@ -120,6 +121,10 @@
     },
     "downAgain": {
       "type": "boolean"
+    },
+    "groundAhead": {
+      "type": "boolean",
+      "description": "the skid's own trench is guessed by the ground he will be on as the match cuts each piece, not by the ground under him now"
     },
     "cutFirst": {
       "type": "boolean",

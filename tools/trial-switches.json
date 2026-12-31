@@ -263,11 +263,29 @@
       "to": true
     },
     {
+      "id": "join_own",
+      "what": "As a split screen closes, each half starts from the picture it shows, so nobody jumps up or down in it.",
+      "owner": "Camera (docs/camera/pending/join-own)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "joinOwn"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "swing_line",
       "what": "While the course swings round between waves, the ground in front of the fighters holds still: it no longer sinks and jumps back up every few frames as the view turns.",
       "owner": "Rendering (docs/rendering/pending/swing-line)",
       "file": "data/render/sight-line.json",
       "path": ["swingLine"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "soft_line",
+      "what": "The ground right at the fighters' feet no longer jumps up and down between two heights while the picture moves.",
+      "owner": "Rendering (docs/rendering/pending/sight-flicker)",
+      "file": "data/render/sight-line.json",
+      "path": ["softLine"],
       "from": false,
       "to": true
     },
@@ -281,6 +299,25 @@
       "to": true
     },
     {
+      "id": "air_above",
+      "what": "From high above, a thin lit band of air lies along the planet's edge. Before, the land covered it, and far rows of houses went half black against the sky.",
+      "owner": "Rendering (docs/rendering/pending/air-above)",
+      "file": "data/render/sight-line.json",
+      "path": ["air", "on"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "stars_high",
+      "what": "High above the planet, where the sky goes black, the stars come out at any time of day. Before, a daytime sky up there was empty.",
+      "owner": "Rendering (docs/rendering/pending/stars-high)",
+      "file": "data/render/sight-line.json",
+      "path": ["stars", "on"],
+      "from": false,
+      "to": true,
+      "needs": ["air_above"]
+    },
+    {
       "id": "near_ramp",
       "what": "The ground between you and the camera keeps its shape while the camera moves. Before, any land high enough to stand in the way was pressed down and shifted under you with every zoom and every step.",
       "owner": "Rendering (docs/rendering/near-ramp.md)",
@@ -289,6 +326,16 @@
       "from": false,
       "to": true,
       "needs": ["lens_floor", "line_water", "swing_line"]
+    },
+    {
+      "id": "ramp_settles",
+      "what": "A hit that digs a trench or a crater takes the ground in front of it down in the same moment, never deeper than the hole itself, so you can see who's lying in it.",
+      "owner": "Rendering (docs/rendering/near-ramp.md); on trial for a film",
+      "file": "data/render/sight-line.json",
+      "path": ["ramp", "settles"],
+      "from": false,
+      "to": true,
+      "needs": ["near_ramp"]
     },
     {
       "id": "lens_floor",
@@ -667,6 +714,15 @@
       "to": true
     },
     {
+      "id": "rest_land",
+      "what": "In Pile-On, the turn between waves looks for a side with no hill in front of the fight.",
+      "owner": "Encounter (docs/director/pending/rest-land/)",
+      "file": "data/fight/horde.json",
+      "path": ["rest", "swing", "land", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "rest_lens",
       "what": "In Pile-On on medium and larger planets, the turn between waves brings a town, a skyline or a mountain into view behind the fight, one you haven't seen yet where there is one. On the small planet it's off.",
       "owner": "Game Design (rulings 2026-12-15 sections 4.1, 5, 6.1, 8 and 9; rulings 2026-12-18 section 9); Encounter (docs/director/pending/tips-lens-rows, docs/director/pending/lens-medium, docs/director/runs/f06369b8/lens-lever/park)",
@@ -690,6 +746,42 @@
       "owner": "Game Design (rulings 2026-12-18 section 8); Encounter (docs/director/pending/down-warning, docs/director/pending/plain-grace-rows)",
       "file": "data/fight/horde.json",
       "path": ["down", "lastGrace"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "face_cap",
+      "what": "A thrown body springs off a rising face steeper than the face it hit",
+      "owner": "World (docs/world/pending/trial-rows-throws/)",
+      "file": "data/biomes/contact.json",
+      "path": ["bounce", "faceCap"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "throw_before",
+      "what": "Thrown out of a crater, the aim misreads the ground and can drive the body into the floor",
+      "owner": "World (docs/world/pending/trial-rows-throws/)",
+      "file": "data/biomes/contact.json",
+      "path": ["leave", "throwBefore"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "slide_crest",
+      "what": "A sliding body leaves a ramp's crest wherever its step happens to fall",
+      "owner": "World (docs/world/pending/shard-rows-4/)",
+      "file": "data/biomes/contact.json",
+      "path": ["leave", "crestBack"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "crater_rim_ease",
+      "what": "A crater beside another no longer ends in a step at its rim",
+      "owner": "World (docs/world/pending/rim-ease/)",
+      "file": "data/biomes/craters.json",
+      "path": ["globe", "rimEase"],
       "from": false,
       "to": true
     },
@@ -965,6 +1057,16 @@
       ]
     },
     {
+      "id": "plough_ground",
+      "what": "Where a sliding body goes from one kind of ground to another, the trench opens as deep behind them as it is going to be. Before, it could drop a second time a moment later.",
+      "owner": "Rendering (docs/rendering/pending/plough-ground)",
+      "file": "data/render/plough.json",
+      "path": ["groundAhead"],
+      "from": false,
+      "to": true,
+      "needs": ["plough"]
+    },
+    {
       "id": "slide_heap",
       "what": "The heap a thrown fighter ends up against is loose earth, piled right across the end of the trench and as wide as it. Before, it was a grey, checkered mound, like a fallen building's rubble.",
       "owner": "Rendering (docs/rendering/slide-heap.md; Game Design's ground-that-breaks.md section 1.9)",
@@ -1110,6 +1212,15 @@
       "path": ["bystanders", "warnBh"],
       "from": 0,
       "to": 8
+    },
+    {
+      "id": "water_built_bed",
+      "what": "A crater dug on dry ground that fills with water is stood in, not on top of",
+      "owner": "World (docs/world/pending/lake-floor-2/)",
+      "file": "data/biomes/water.json",
+      "path": ["floor", "builtBed"],
+      "from": false,
+      "to": true
     },
     {
       "id": "planet_change",
@@ -1271,6 +1382,24 @@
       "needs": ["struggle_burst"]
     },
     {
+      "id": "floor_points",
+      "what": "The ground just outside a new crater holds its shape from the blow on. Before, a small part of it could shift a quarter of a second later.",
+      "owner": "Rendering (docs/rendering/pending/floor-adds)",
+      "file": "data/render/still-ground.json",
+      "path": ["floorPoints"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "wet_copies",
+      "what": "A body that slides near water opens its trench right under it. Before, close to water it could slide on over unbroken ground, and the trench came only after it had stopped.",
+      "owner": "Rendering (docs/rendering/pending/orb-state-reds)",
+      "file": "data/render/still-ground.json",
+      "path": ["wetCopies"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "struggle_crater",
       "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",
       "owner": "World (docs/world/struggle-meet.md); Encounter's call in sim/director/beam.gd; Combat (docs/combat/pending/struggle-crater-row)",
@@ -1302,6 +1431,26 @@
       "to": true
     },
     {
+      "id": "pack_over_pace",
+      "what": "an enemy streaking in beside a house stops outside it, and flies over a house in its way where you can see it; before, it landed inside and was out at the side in the same moment",
+      "owner": "Encounter (docs/director/pending/orb-state-rows/)",
+      "file": "data/director/interrupts.json",
+      "path": ["walls", "overPace", "pack"],
+      "from": false,
+      "to": true,
+      "needs": ["walls"]
+    },
+    {
+      "id": "over_pace",
+      "what": "a lunge at someone behind a house flies over its roof where you can see it, and lands a few ticks later; before, it crossed the whole house in one tick",
+      "owner": "Encounter (docs/director/pending/orb-state-rows/)",
+      "file": "data/director/interrupts.json",
+      "path": ["walls", "overPace", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["walls"]
+    },
+    {
       "id": "dash_through",
       "what": "At the highest power, a dash goes straight through a house and breaks it.",
       "owner": "Simulation (Orb, 28 December; docs/ep/vision.md)",
@@ -1312,6 +1461,24 @@
       "needs": ["walls"]
     },
     {
+      "id": "throw_flight",
+      "what": "A throw up or down out of a clinch takes a few moments to get there, at a throw's speed, where the thrown fighter used to be there at once. A dodged beam's hop up does the same.",
+      "owner": "Encounter (docs/director/pending/throw-flight/)",
+      "file": "data/director/interrupts.json",
+      "path": ["grapple", "throw", "fly", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "fall_when_down",
+      "what": "A fighter lying or sliding when the ground under them is dug away falls to the new floor, instead of jumping there in one instant.",
+      "owner": "Simulation (sim/core/fighter.gd, sim/world/slide.gd, data/combat/depth.json fallWhenDown)",
+      "file": "data/combat/depth.json",
+      "path": ["fallWhenDown", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "bed_slide",
       "what": "A body sliding along the bed of the sea is slowed by the water, so it stops sooner.",
       "owner": "Simulation (commit 4612f6514; sim/world/contact.gd, data/biomes/contact.json water.bed). The new planets' group: it comes on with planet_change",
@@ -1320,6 +1487,7 @@
       "from": false,
       "to": true,
       "needs": ["planet_change"]
-    }
+    },
+    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true}
   ]
 }

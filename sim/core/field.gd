@@ -413,6 +413,12 @@ static func _reachOf(S: SimState, o: int, kind: int) -> float:
 	return 0.0   # a crack adds no height
 
 
+## A record with water changes OLDER pools (WorldStore._spread), outside its own columns: every kept water value goes.
+static func waterChanged() -> void:
+	_t0.fill(-1)
+	_t1.fill(-1)
+
+
 ## Forget the columns a record can reach. A point at chord distance d from another has both its arc along the line and its depth at most 2R asin(d / 2R), under 1.05 d while d is
 ## under R; past that, or for a segment too long to read as straight on the strip, everything goes.
 static func _clearColumns(S: SimState, o: int, kind: int) -> void:
@@ -456,6 +462,7 @@ static func _clearColumns(S: SimState, o: int, kind: int) -> void:
 		_s1[i] = -1
 		_t0[i] = -1
 		_t1[i] = -1
+		_holes.erase(i)   # (holeAt's own: the serial doesn't move with a record, so it kept the marks from before the dig while a restored match read them new)
 
 
 ## Forget the buildings' ground a record can reach: a building reads one point, its own.

@@ -177,9 +177,22 @@ func _plough_rows() -> void:
 	var view := VfxPloughView.new()
 	get_root().add_child(view)
 	view.ground_over = func(_x, _z): return 0.0
-	view.update(four, S, x0 + 30.0 * bh, 8000.0)
+	var pictures: int = ceili(float(four.pieces.size()) / 4.0)      # four new pieces are read a picture
+	for k in pictures:
+		view.update(four, S, x0 + 30.0 * bh, 8000.0)
+	print("  drawn after %d pictures" % pictures)
 	_check(view.drawn >= four.pieces.size() * 0.9 and view.get_child_count() == 2, "the view draws them in two instanced meshes (%d)" % view.drawn)
+	var had: Array = four.pieces.filter(func(p): return not is_nan(p.y0))
+	for q in had:
+		q.late = true      # past its one late look, so only a reported dig moves it
 	view.ground_over = func(_x, _z): return 60.0      # the ground rises under what lies there, as the end's heap does
+	for t in range(int(c["settle_ticks"][2])):
+		four.tick += 1
+		view.update(four, S, x0 + 30.0 * bh, 8000.0)
+	var moved: int = had.filter(func(p): return p.y1 == 60.0).size()
+	_check(moved == 0, "control, no dig reported: a lying piece keeps its height (%d moved)" % moved)
+	for q in four.pieces:
+		VfxGround.dug([{"type": "crater", "x": q.x1}])
 	for t in range(int(c["settle_ticks"][2])):
 		four.tick += 1
 		view.update(four, S, x0 + 30.0 * bh, 8000.0)
