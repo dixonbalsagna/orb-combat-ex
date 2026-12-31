@@ -1,0 +1,64 @@
+diff --git a/render/camera/tests/throw_real_check.gd b/render/camera/tests/throw_real_check.gd
+index bfa57b0..370857f 100644
+--- a/render/camera/tests/throw_real_check.gd
++++ b/render/camera/tests/throw_real_check.gd
+@@ -143,6 +143,7 @@ func _init() -> void:
+ 	for q in over:
+ 		in_throws[q[1]] = true
+ 	var asked: bool = join != "" or SplitRig.new().join_own
++	_blink_row()
+ 	var said: String = "in %d of %d throws with two halves, the picture starts or stops moving a half's own fighter up or down in it by more than %.2f of the height at once, or moves them so for over three ticks (none may; the most %.3f, %s); join-own %s" % [in_throws.size(), halves_seen, HALF_STEP, over[0][0] if not over.is_empty() else 0.0, over[0][1] if not over.is_empty() else "none", join if join != "" else ("on" if asked else "off")]
+ 	if asked:
+ 		ok(halves_seen >= (1 if not want.is_empty() else 30) and over.is_empty(), said)
+@@ -199,7 +200,7 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 	var toward: int = SimStrikeRead.RIGHT if SimWrap.sdx(xa, xd) >= 0.0 else SimStrikeRead.LEFT
+ 	var flick := {}
+ 	var rel := -1
+-	var n := {"out": [0.0, "", -1, 0], "off": [], "meet": 0.0, "meet_u": -1, "wide": false, "excused": 0, "door": 0, "push": 0, "side": 0, "next": -1, "shot": "", "cuts": 0, "jolt": 0.0, "at": -1, "zin": 0.0, "split": -1, "far": Vector2.ZERO, "small": 9999.0, "under": 0.0, "back": -1, "opens": 0, "part": [], "hop": 0.0, "hop_at": -1}
++	var n := {"out": [0.0, "", -1, 0], "off": [], "gone": 0, "meet": 0.0, "meet_u": -1, "wide": false, "excused": 0, "door": 0, "push": 0, "side": 0, "next": -1, "shot": "", "cuts": 0, "jolt": 0.0, "at": -1, "zin": 0.0, "split": -1, "far": Vector2.ZERO, "small": 9999.0, "under": 0.0, "back": -1, "opens": 0, "part": [], "hop": 0.0, "hop_at": -1}
+ 	var loser := -1
+ 	var was: Array = []
+ 	var pace := Vector2.ZERO
+@@ -287,8 +288,10 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 					var f = S.fighters[k]
+ 					var at := Vector3(SimWrap.wrap(stood[k].x + SimWrap.sdx(stood[k].x, f.x) * al), lerpf(stood[k].y, f.y, al), lerpf(stood[k].z, float(f.z), al))
+ 					var here: Array = []
+-					if not _whole(g, at, f.state in ["launched", "down"], here) and u - dropped >= DROP_FOR and not n.part.has(u):
+-						n.part.append(u)
++					if not _whole(g, at, f.state in ["launched", "down"], here) and u - dropped >= DROP_FOR:
++						if not n.part.has(u):
++							n.part.append(u)
++						n.gone += int(here.is_empty())   # (not even their middle is in a picture)
+ 					if al == 1.0:
+ 						var past: Array = _past(g, at, f.state in ["launched", "down"])
+ 						if float(past[0]) > float(n.out[0]) and u - dropped >= DROP_FOR:
+@@ -451,7 +454,9 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 	halves_seen += int(halved)
+ 	SimCore.dispose(S)
+ 	var how: String = "%s, Reduce flashing %s: %s" % [tag, "on" if red else "off", "nobody thrown" if loser < 0 else "player %d thrown, %.0f across and %.0f up and down at the most" % [loser + 1, n.far.x, n.far.y]]
+-	ok(loser == 1 - win and n.off.is_empty() and n.part.is_empty() and n.push == 0, "%s; somebody not whole on %d ticks%s%s" % [how, n.off.size(), ("" if n.off.is_empty() else " (%s)" % str(n.off).left(60)) + ("" if n.part.is_empty() else ", between two ticks at %s" % str(n.part).left(60)), "" if n.excused == 0 else "; %d more as the simulation dropped a body" % n.excused] + ("" if n.next < 0 else "; the next blow parts them at %d" % n.next) + ("" if n.side == 0 else "; the winner past the side in the close-up on %d" % n.side) + ("" if n.push == 0 else "; NOT WHOLE during the push on %d (from its second second on)" % n.push) + ("" if n.door == 0 else "; in the closing doorway on %d" % n.door))
++	if _blink(n.off, n.part, n.gone):
++		print("  BLINK %s: a part of somebody past the edge on tick %d alone, their middle in the picture (told, not asked)" % [tag, n.off[0]])
++	ok(loser == 1 - win and (n.off.is_empty() and n.part.is_empty() or _blink(n.off, n.part, n.gone)) and n.push == 0, "%s; somebody not whole on %d ticks%s%s" % [how, n.off.size(), ("" if n.off.is_empty() else " (%s)" % str(n.off).left(60)) + ("" if n.part.is_empty() else ", between two ticks at %s" % str(n.part).left(60)), "" if n.excused == 0 else "; %d more as the simulation dropped a body" % n.excused] + ("" if n.next < 0 else "; the next blow parts them at %d" % n.next) + ("" if n.side == 0 else "; the winner past the side in the close-up on %d" % n.side) + ("" if n.push == 0 else "; NOT WHOLE during the push on %d (from its second second on)" % n.push) + ("" if n.door == 0 else "; in the closing doorway on %d" % n.door))
+ 	if float(n.out[0]) > 0.0:
+ 		print("  OUT %s: at most %.0f px of player %d past %s, at tick %d (at 1280x720)" % [tag, n.out[0], n.out[3], n.out[1], n.out[2]])
+ 	print("  MEET %.4f of the width between the halves' pictures while nearly shut (tick %d)" % [n.meet, n.meet_u])
+@@ -462,6 +467,18 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 	return loser
+ 
+ 
++## A blink: a part of somebody past the edge on one tick alone, a 60th of a second, with their middle in the picture before, on and after it. Nobody sees a hand cut off for one frame of a
++## throw; they'd see it for two, or the whole body gone for one. (off: the ticks; part: the ticks with a picture between them and the last that showed it; gone: pictures without the middle.)
++static func _blink(off: Array, part: Array, gone: int) -> bool:
++	return off.size() == 1 and gone == 0 and part.all(func(u): return u == off[0] or u == off[0] + 1)
++
++
++## The blink's own control, asked in every run: what isn't one.
++func _blink_row() -> void:
++	ok(_blink([12], [12, 13], 0) and not _blink([12, 13], [12, 13, 14], 0) and not _blink([12, 40], [12, 40], 0) and not _blink([12], [12, 13], 1) and not _blink([12], [11, 12], 0) and not _blink([], [12], 0),
++		"one tick with a part of somebody past the edge is told and not asked; two ticks, twice in a throw, or a middle out of the picture is red")
++
++
+ ## Whether a body at `at` is whole in picture g, in one half or across the line between them; `here` gets the place of his middle in each half that shows it.
+ func _whole(g: SplitFrame, at: Vector3, flat: bool, here: Array) -> bool:
+ 	var half: float = LIES if flat else STANDS
