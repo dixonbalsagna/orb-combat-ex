@@ -1,0 +1,96 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 01a43fd..d0e853a 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -735,6 +735,7 @@ const TW_TALL_MOST: float = 0.72   # the most of the height the two may be apart
+ const TW_EDGE: float = 0.03        # until the throw is over: how far inside his part of the picture each is kept, head and feet, shares of the height
+ const TW_KEEP: float = 0.03        # ... and how much more of that move each tick may bring, widths
+ const TW_KEEP_OPEN: float = 0.07   # throw-whole: ... while the split opens (he goes 0.1 a tick, and his half starts slower than the one view was going)
++const TW_SOON: float = 2.0         # throw-soon: ... and the one view, before the split, goes to where he will be this many ticks on (a burst holds him 4 ticks, the blow before it 0.16 s), as far as keeps the other whole
+ const TW_PACE: float = 0.08       # ... and the other half's pace changes by at most this much a tick meanwhile, widths
+ const TW_CALM: float = 1.0         # the throw is over this long after the one view has them both again
+ const TW_NEAR: float = 0.6         # a struggle fought at arm's length: its move takes this share of the time ...
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 399f4cb..f4c5c59 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -4544,6 +4544,8 @@ func _tw_keep(S: SimState) -> void:
+ 				d.y = vh * 0.5 - (y0 + y1) * 0.5
+ 			else:
+ 				d.y = maxf(m - y0, 0.0) + minf(vh - m - y1, 0.0)
++			if throw_soon > 0.0 and not two and not alone and _tw_t >= 0.0 and x1 - x0 <= vw - 2.0 * m and y1 - y0 <= vh - 2.0 * m:
++				d = _tw_sooner(c, d, m, Rect2(x0, y0, x1 - x0, y1 - y0), float(_fzo[i]), _ng_tip[i])
+ 			if two and not there and line < 2.0 * m and d == Vector2.ZERO:
+ 				d = _cur.n * side * (2.0 * m - line)   # (twice the edge's room: the line is last tick's, and it turns quickly as they pass one another)
+ 			if d.length() < 0.25:
+@@ -4582,6 +4584,23 @@ func _tw_keep(S: SimState) -> void:
+ 	_tw_sep = sep
+ 
+ 
++## throw-soon: how far the bodies are to go on the screen (d) so that the thrown one is still inside `throw_soon` ticks from now, at the pace he has: he is held for a few ticks with
++## it, and the move uses them. Never further than leaves both, as they are now (all), inside the edges by m.
++func _tw_sooner(cam: Vector3, d: Vector2, m: float, all: Rect2, fzo: float, tip: float) -> Vector2:
++	var f = _F[_tw_slot]
++	if f.state != "launched":
++		return d
++	var go: Vector2 = Vector2(float(f.vx), -float(f.vy)) * DT * throw_soon * cam.z
++	var out := Vector2.ZERO
++	for q in _tw_ends(cam, f, fzo, tip):
++		var to: Vector2 = q + go
++		out.x = maxf(out.x, m - to.x) if go.x < 0.0 else minf(out.x, vw - m - to.x)
++		out.y = maxf(out.y, m - to.y) if go.y < 0.0 else minf(out.y, vh - m - to.y)
++	out.x = minf(out.x, maxf(vw - m - all.end.x, 0.0)) if go.x < 0.0 else maxf(out.x, minf(m - all.position.x, 0.0))
++	out.y = minf(out.y, maxf(vh - m - all.end.y, 0.0)) if go.y < 0.0 else maxf(out.y, minf(m - all.position.y, 0.0))
++	return Vector2(out.x if absf(out.x) > absf(d.x) else d.x, out.y if absf(out.y) > absf(d.y) else d.y)
++
++
+ ## throw-wide: whether fighter i is whole in the other half's picture, `room` clear of the line between them.
+ func _tw_over(i: int, room: float) -> bool:
+ 	var o: Vector3 = _od[1 - i]
+@@ -7367,6 +7386,7 @@ var many_above: bool = CamPlaces.piece("manyAbove")   # many-above (data/camera/
+ var finish_room: bool = CamPlaces.piece("finishRoom")   # finish-room (CamParams.FR_*; data/camera/swing.json pieces, off on main; docs/camera/pending/finish-room): _fr_tick
+ var join_own: bool = CamPlaces.piece("joinOwn")   # join-own (swing.json pieces, off; docs/camera/pending/join-own): _join_rest
+ var throw_whole: float = CamParams.TW_KEEP_OPEN if CamPlaces.piece("throwWhole") else 0.0   # throw-whole (swing.json pieces, off; docs/camera/pending/throw-whole): as the split opens on a long throw, the thrown one's half keeps up with them and the other half doesn't brake hard; 0: off
++var throw_soon: float = CamParams.TW_SOON if CamPlaces.piece("throwWhole") else 0.0   # throw-soon, on with throw-whole (docs/camera/pending/throw-soon): _tw_sooner
+ var _tw_last: Array = [null, null]             # ... where each half's camera was last tick, and how it was going, widths a tick
+ var _tw_v: Array = [Vector2.ZERO, Vector2.ZERO]
+ var throw_wide: bool = CamPlaces.piece("throwWide")   # throw-wide (CamParams.TW_*; data/camera/swing.json pieces, off on main; docs/camera/pending/throw-wide): _tw_tick
+diff --git a/render/camera/tests/throw_real_check.gd b/render/camera/tests/throw_real_check.gd
+index b3537d5..bfa57b0 100644
+--- a/render/camera/tests/throw_real_check.gd
++++ b/render/camera/tests/throw_real_check.gd
+@@ -29,6 +29,7 @@ var trace := false
+ var door := true
+ var focus := -99
+ var whole := -1.0   # --whole=<widths>: SplitRig.throw_whole, instead of the data's (0: off)
++var soon := -1.0   # --soon=<ticks>: SplitRig.throw_soon, instead of the camera's own (0: off, the control for throw-soon)
+ var freeze := -1   # --freeze=<ticks>: how long the blow that ends a struggle holds the thrown one (beamStruggle.burst.run.freezeTicks), instead of the data's
+ var want: PackedStringArray = []
+ ## A half's own fighter goes up or down in it by at most this share of its height in a tick, from the parting to the joining: 0.045 of the width, what the camera's own rule allows a picture (CamParams.TRAVEL_MAX),
+@@ -71,6 +72,8 @@ func _rig(S: SimState, red: bool, human: int, seat: int) -> SplitRig:
+ 	r.throw_wide = on
+ 	if whole >= 0.0:
+ 		r.throw_whole = whole
++	if soon >= 0.0:
++		r.throw_soon = soon
+ 	if join != "":
+ 		r.join_own = join == "on"
+ 	r.door_ease = door
+@@ -87,6 +90,8 @@ func _init() -> void:
+ 			focus = int(a.substr(8))
+ 		if a.begins_with("--whole="):
+ 			whole = float(a.substr(8))
++		if a.begins_with("--soon="):
++			soon = float(a.substr(7))
+ 		if a.begins_with("--freeze="):
+ 			freeze = int(a.substr(9))
+ 			DirInterrupt.data().beamStruggle.burst.run.freezeTicks = freeze
+@@ -102,7 +107,7 @@ func _init() -> void:
+ 		print("throw_real_check: FAILED to start: it needs Orb's state (node tools/orb-state.mjs .): the move is built on switches that are off in this data")
+ 		quit(2)
+ 		return
+-	print("throw_real_check: struggle burst %s, the blow holds him %s ticks, throw-whole %.3f" % [str(DirInterrupt.data().beamStruggle.burst.enabled), str(DirInterrupt.data().beamStruggle.burst.run.freezeTicks), whole if whole >= 0.0 else SplitRig.new().throw_whole])
++	print("throw_real_check: struggle burst %s, the blow holds him %s ticks, throw-whole %.3f, throw-soon %.1f ticks" % [str(DirInterrupt.data().beamStruggle.burst.enabled), str(DirInterrupt.data().beamStruggle.burst.run.freezeTicks), whole if whole >= 0.0 else SplitRig.new().throw_whole, soon if soon >= 0.0 else SplitRig.new().throw_soon])
+ 	var forms := ["flat", "up", "down"]
+ 	var thrown := {}
+ 	for sd in range(1, 11):
