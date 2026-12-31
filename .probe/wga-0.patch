@@ -1,0 +1,250 @@
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index 28fe9f6..03ffa1c 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -62,6 +62,46 @@ static func dispose(S: SimState, keepWorld: bool = false) -> void:
+ ## once; "intro": false starts flat, as matches did before.
+ ## I2a: "v2": [bool, bool] marks the slots whose intents are v2 (the stance follows the held fields), and "assists":
+ ## [[names], [names]] the Simple layout's assists per slot (SimAct.ASSISTS).
++const DRY_TRIES: int = 8
++const WET: float = 0.5                 # water over this under a fighter's start is a lake
++static var plantWet: Array = []        # tests only: the depths startWet answers, in turn
++
++
++## The deepest water either of the first two starts in; 0 when both are dry. Reads only.
++static func startWet(S: SimState) -> float:
++	if not plantWet.is_empty():
++		return float(plantWet.pop_front())
++	var d: float = 0.0
++	for i in range(mini(2, S.fighters.size())):
++		d = maxf(d, WorldWater.depthAt(S, S.fighters[i].x))
++	return d if d > WET else 0.0
++
++
++## The job's last step. A start can lie in a lake (World picks it before the match's water is laid): with a fighter in water and
++## the arena one of the planet's baked ones, the same job lays the match again on the next in the pick's order (DRY_TRIES at
++## most), else on the shallowest seen. A dry start is only read. False: the job goes on.
++static func _dryStart(J: MatchJob) -> bool:
++	if J.last < 0:
++		var wet: float = startWet(J.S)
++		if J.at == 0:
++			J.asked = J.setup
++			if wet > 0.0:
++				J.more = WorldStarts.after(J.setup).slice(0, DRY_TRIES)
++		if wet < J.bestWet:
++			J.bestWet = wet
++			J.bestAt = J.at
++		if wet > 0.0 and J.at < J.more.size():
++			J.again(J.at + 1)
++			return false
++		if wet > 0.0 and J.bestAt != J.at:
++			J.last = J.bestAt
++			J.again(J.bestAt)
++			return false
++	J.S.startWet = J.bestWet      # over 0: no dry start was found, this is the shallowest
++	J.S.startMoved = J.bestAt     # how far along the pick's order the start was taken; 0 is the asked one
++	return true
++
++
+ static func newMatch(S: SimState, seed: int, ai: Dictionary = {}, setup: Dictionary = {}) -> void:
+ 	var j := beginMatch(S, seed, ai, setup)
+ 	while not j.step():
+@@ -109,6 +149,30 @@ class MatchJob extends RefCounted:
+ 	var pieces: int = 0
+ 	var done: bool = false
+ 	var refused: bool = false
++	var asked: Dictionary = {}    # the setup as asked (a replay keeps this one, and moves the same way)
++	var more: Array = []          # the baked arenas after it
++	var at: int = 0               # which is being laid; 0 is the asked one
++	var last: int = -1            # the shallowest, being laid again
++	var bestWet: float = INF
++	var bestAt: int = 0
++	var held: float = 0.0         # the loading bar's highest so far
++
++	func again(i: int) -> void:
++		at = i
++		setup = asked
++		if i > 0:
++			setup = asked.duplicate(true)
++			setup["arena"] = more[i - 1]
++		phase = 0
++		done = false
++		gj = null
++		pgj = null
++		hadPlanetWorld = false
++		worldSteps = 0
++		pieces = 0
++		planetCols = PackedByteArray()
++		fineCols = PackedByteArray()
++		gen = 0
+ 
+ 	## One piece; true when the match has started (or was refused).
+ 	func step() -> bool:
+@@ -155,11 +219,18 @@ class MatchJob extends RefCounted:
+ 		planetCols = WorldBiomes.planetCols   # what this match's pieces have set, bound again at the next
+ 		fineCols = WorldBiomes.fineCols
+ 		gen = WorldClimate.curGen
+-		return done
++		return done and SimCore._dryStart(self)
+ 
+ 	## How far the start is, 0 to 1, for a loading screen: the pieces done over an estimate of them all (the head, the
+ 	## ground's slices, the smoothing, a piece a settlement, the lanes, the rest, and the pieces after the world).
++	## Never runs backwards: while a moved start is laid again the bar holds where it got to.
+ 	func progress() -> float:
++		if done:
++			return 1.0
++		held = maxf(held, _progress())
++		return held
++
++	func _progress() -> float:
+ 		if done:
+ 			return 1.0
+ 		if pgj != null:   # a planet's world: the head's piece, then the world's own steps (90% of the bar), then the pieces after
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index e20d6b4..c66148e 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -90,6 +90,8 @@ var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/figh
+ var wallsOn: bool = false             # ADR 0015, buildings collide: depth.json's "walls", or the setup's; the contact runs for every body, depth on or off
+ var wayOverOn: bool = false           # ... and a flight or a dash turns up a wall (SimFighter.wallTurn): depth.json's "wayOver", or the setup's
+ var dashThroughOn: bool = false      # a high form's dash goes through houses (depth.json dashThrough, or the setup's "dashThrough")
++var startWet: float = 0.0   # water under the start taken (0: dry)
++var startMoved: int = 0     # baked starts passed over for water
+ var fallDownOn: bool = false   # trial fall_when_down
+ var powerOn: bool = false             # one energy model (sim/core/power.gd): data/fight/power.json's switch or the setup's
+ var powerFlat: float = 5000.0         # ... flat-out flight's base for this match
+diff --git a/sim/core/tools/start_wet_check.gd b/sim/core/tools/start_wet_check.gd
+new file mode 100644
+index 0000000..7acd533
+--- /dev/null
++++ b/sim/core/tools/start_wet_check.gd
+@@ -0,0 +1,77 @@
++extends SceneTree
++## A start never leaves a fighter in a lake (sim/core/sim.gd _dryStart).
++var fails: int = 0
++
++
++func _ok(c: bool, what: String) -> void:
++	print(("ok    " if c else "FAIL  ") + what)
++	if not c:
++		fails += 1
++
++
++func _su(planet: int, size: String) -> Dictionary:
++	var su: Dictionary = {"horde": false, "intro": false, "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size}
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena   # no pick: the planet's own arena plays, and the setup holds none
++	return su
++
++
++## In one go (newMatch), or in pieces as the game does; `bar` turns false if the loading bar ran backwards.
++var bar: bool = true
++
++
++func _lay(su: Dictionary, plant: Array = [], stepped: bool = false) -> SimState:
++	var S := SimState.new()
++	SimCore.plantWet = plant.duplicate()
++	if not stepped:
++		SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++		return S
++	var j = SimCore.beginMatch(S, 7, {"p1": false, "p2": false}, su)
++	var top: float = 0.0
++	while not j.step():
++		var p: float = j.progress()
++		bar = bar and p >= top
++		top = p
++	return S
++
++
++func _hash(S: SimState) -> String:
++	return str(SimHash.collect(S, "gameplay"))
++
++
++func _run(S: SimState) -> String:
++	for i in range(120):
++		SimCore.step(S)
++	return _hash(S)
++
++
++func _init() -> void:
++	WorldStarts.data()["enabled"] = true
++	_ok(str(WorldStarts.data().get("set", "")) == "new-planet", "the new planets are on")
++	var hu: Dictionary = SimInputHub.new().setup()   # as sim_host's new_match makes it
++	hu.merge({"planetSize": "medium", "intro": false}, true)   # no planet key: the first match on a PC gets its planet, and the ground's touch, from WorldDefault
++	hu = WorldDefault.apply(hu, 7, true)
++	var U := _lay(hu, [], true)
++	_ok(int(hu.get("planet", 0)) == 7 and SimCore.startWet(U) <= 0.0 and U.startMoved > 0, "the hub's own setup for planet 7 medium starts dry (%d along; arena asked: %s)" % [U.startMoved, hu.has("arena")])
++	var su: Dictionary = _su(7, "medium")
++	var asked: String = str(su)
++	_ok(WorldStarts.after(su).size() >= 2, "planet 7 medium has other baked starts: %d" % WorldStarts.after(su).size())
++	var A := _lay(su)
++	_ok(SimCore.startWet(A) <= 0.0 and A.startMoved > 0, "planet 7 medium starts dry, %d along the order" % A.startMoved)
++	var B := _lay(su, [], true)
++	_ok(_hash(A) == _hash(B) and str(su) == asked, "stepped and in one go are one match; the asked setup is left alone")
++	_ok(_run(A) == _run(_lay(su)), "a replay of a moved start is the same match")
++	var P := _lay(su, [30.0, 0.0], true)
++	_ok(P.startMoved == 1 and P.startWet == 0.0 and _hash(P) == _hash(_lay(su, [30.0, 0.0])), "a planted wet pick moves to the next, both ways")
++	var W := _lay(su, [50.0, 40.0, 10.0, 20.0, 60.0, 70.0, 80.0, 90.0, 95.0], true)
++	_ok(W.startMoved == 2 and W.startWet == 10.0, "all wet takes the shallowest, and says so: %.0f at %d" % [W.startWet, W.startMoved])
++	var D := _su(7, "big")
++	var H := _lay(D, [], true)
++	_ok(H.startMoved == 0 and _hash(H) == _hash(_lay(D)), "a dry start is not moved, and is one match both ways")
++	_ok(WorldStarts.after(D).size() >= 1, "big has starts to move to: %d" % WorldStarts.after(D).size())
++	_ok(bar, "the loading bar never ran backwards")
++	var ring: float = float(SimConst.NC) * SimConst.COL
++	_ok(WorldWater.depthAt(H, -40.0) == WorldWater.depthAt(H, ring - 40.0), "the seam reads the same from both sides")
++	print("START WET CORE: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/sim/world/starts.gd b/sim/world/starts.gd
+index ada4227..2374b79 100644
+--- a/sim/world/starts.gd
++++ b/sim/world/starts.gd
+@@ -106,6 +106,47 @@ static func _sayStale() -> void:
+ 		push_warning("%s is out of date: the ground's data changed since it was made. First fights are searched for as the match starts (make it again: sim/world/tools/starts_bake.gd)." % bakedPath().trim_prefix("res://"))
+ 
+ 
++static func _key(a: Dictionary) -> String:
++	var c: Array = a.get("c", ["", "", ""])
++	return "%s %s %s" % [c[0], c[1], c[2]]
++
++
++## The planet's other baked arenas after the setup's own, in the bake's order (kind by kind), wrapping round. [] when the setup's
++## arena is none of them (a hand-made start may mean the sea). A setup with no arena plays the planet's own: all of them.
++static func after(setup: Dictionary) -> Array:
++	var B: Dictionary = bakedData()
++	if B.is_empty() or not setup.has("planet") or (setup.has("arena") and not setup.arena is Dictionary):
++		return []
++	# the arenas hold only for the ground they were made on (as in baked())
++	if SimPlanetLoad.genOf(setup) != int(B.gen) or str(WorldDials.stepsOf(setup)) != str([0, 0, 0]) or str(B.ground) != groundKey():
++		return []
++	for e in _entries(B, setup):
++		if int(e.planet) != int(setup.planet):
++			continue
++		var all: Array = []
++		if e.has("arena"):
++			all.append(e.arena)
++		for k in e.get("kinds", {}):
++			for c in e.kinds[k]:
++				all.append(c.arena)
++		var own: String = _key(setup.arena) if setup.has("arena") else ""
++		var seen: Dictionary = {own: true}
++		var out: Array = []
++		var at: int = -1
++		for i in range(all.size()):
++			if _key(all[i]) == own:
++				at = i   # the last of its copies: the kinds' order, not the default's place at the head
++		if at < 0 and own != "":
++			return []
++		for n in range(1, all.size() + 1):
++			var a: Dictionary = all[(at + n) % all.size()]
++			if not seen.has(_key(a)):
++				seen[_key(a)] = true
++				out.append({"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]})
++		return out
++	return []
++
++
+ ## The file's entries for the size this setup plays: `starts` for medium, else the block of `sizes` with its columns ([] for none).
+ static func _entries(B: Dictionary, setup: Dictionary) -> Array:
+ 	var cols: int = WorldPlanetSize.colsOf(setup)
