@@ -1,0 +1,82 @@
+diff --git a/render/vfx/ground_store.gd b/render/vfx/ground_store.gd
+index 3262f8e..51e184c 100644
+--- a/render/vfx/ground_store.gd
++++ b/render/vfx/ground_store.gd
+@@ -59,6 +59,11 @@ static func dug(events: Array) -> void:
+ 					store.erase(at)
+ 
+ 
++## One budget a view and tick for asks that can wait: is the view under `most` new places?
++static func room(pane: Object, tick: int, most: int) -> bool:
++	return spent(pane, tick) < most
++
++
+ ## Has a dig been reported at x since `since` (a value of `serial`)?
+ static func touched(x: float, since: int) -> bool:
+ 	return int(_dug_at.get(int(floorf(SimWrap.wrap(x) / 64.0)), 0)) > since
+diff --git a/render/vfx/lips_view.gd b/render/vfx/lips_view.gd
+index e53a93e..f27b0fd 100644
+--- a/render/vfx/lips_view.gd
++++ b/render/vfx/lips_view.gd
+@@ -109,7 +109,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
+-		return _pane.ground_drawn(S, x, z)
++		return VfxGround.height(S, _pane, x, z, 600)
+ 	var y: float = WorldTerrain.groundY(S, x, z)
+ 	if _field != null:
+ 		var d: Vector3 = _field.dir_at(x, z, S.frame)
+@@ -360,6 +360,8 @@ func update(lips: VfxLips, S: SimState, cam_x: float, half_w: float, pane = null
+ 			placed_now += 1
+ 		var taken: Array = _taken(lips, S, q, -1)
+ 		if taken.is_empty():
++			if not VfxGround.room(_pane, S.tick, 6):      # not drawn yet: next picture
++				continue
+ 			taken = _make(S, q)
+ 			_share(lips, q, taken)
+ 			made_new += 1
+diff --git a/render/vfx/plough_view.gd b/render/vfx/plough_view.gd
+index 8c2923e..558fac4 100644
+--- a/render/vfx/plough_view.gd
++++ b/render/vfx/plough_view.gd
+@@ -119,7 +119,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 	fresh.sort_custom(func(m, n): return m.size > n.size)
+ 	for j in fresh.size():
+ 		var q: VfxPlough.Piece = fresh[j]
+-		if j < 4:
++		if j < 4 and VfxGround.room(_pane, S.tick, 11):
+ 			left -= 2
+ 			q.y0 = _ground(S, q.x0, q.z0)
+ 			q.y1 = _ground(S, q.x1, q.z1)
+@@ -134,7 +134,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 			continue
+ 		if is_nan(p.y0):      # not read yet: shown a picture or two later, or (kept waiting too long) never
+ 			continue
+-		elif a.k >= 1.0 and left > piled and ((not p.late and plough.tick - p.born - p.air * 60.0 >= 60.0) or (plough.tick - p.read_tick >= (12 if plough.tick - p.born - p.air * 60.0 < 40.0 else 40) and VfxGround.touched(p.x1, p.seen))):      # lying: again only where a dig touched it, and one late look
++		elif a.k >= 1.0 and left > piled and VfxGround.room(_pane, S.tick, 12) and ((not p.late and plough.tick - p.born - p.air * 60.0 >= 60.0) or (plough.tick - p.read_tick >= (12 if plough.tick - p.born - p.air * 60.0 < 40.0 else 40) and VfxGround.touched(p.x1, p.seen))):      # lying: again only where a dig touched it, and one late look
+ 			p.late = p.late or plough.tick - p.born - p.air * 60.0 >= 60.0
+ 			p.read_tick = plough.tick
+ 			p.seen = VfxGround.serial
+@@ -171,7 +171,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 			var turn := Basis(Vector3(1.0, 0.0, 0.0), h.tip) * Basis(Vector3(0.0, 0.0, 1.0), -run.dir * (0.25 + 0.3 * h.up) + 0.12 * jig) * Basis(Vector3(0.0, 1.0, 0.0), h.rot)
+ 			var rise: float = clampf(float(plough.tick - run.born + 1) / maxf(float(VfxPlough.cfg()["rise_ticks"]), 1.0), 0.0, 1.0)      # it comes up out of the ground
+ 			# a lump with no budget this picture stands on its last height (a picture or two old); unread ones wait
+-			if left > 0 and (not _pile_y.has(h) or (k + plough.tick) % 2 == 0 or left >= piled):
++			if left > 0 and VfxGround.room(_pane, S.tick, 12) and (not _pile_y.has(h) or (k + plough.tick) % 2 == 0 or left >= piled):
+ 				_pile_y[h] = _ground(S, x, z)
+ 				left -= 1
+ 			if not _pile_y.has(h):
+diff --git a/render/vfx/skid_view.gd b/render/vfx/skid_view.gd
+index 45e9838..6c9b391 100644
+--- a/render/vfx/skid_view.gd
++++ b/render/vfx/skid_view.gd
+@@ -205,7 +205,7 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
+ 			fresh = true
+ 			again -= 1
+ 			made_again += 1
+-		if fresh and VfxGround.spent(_pane, S.tick) >= 8:      # the rest next picture; a built one keeps its shape
++		if fresh and not VfxGround.room(_pane, S.tick, 7):      # the rest next picture; a built one keeps its shape
+ 			if made == null:
+ 				continue
+ 			fresh = false
