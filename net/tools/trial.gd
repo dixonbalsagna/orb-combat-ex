@@ -134,6 +134,9 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
 			"planet_change":
 				planetChange(_held(id, on, WorldDeep.on()))   # the changed ground (World: deep ocean, rivers, holes that fill, rounded ranges, its own first fights): every match
+			"giant_peaks":
+				WorldRanges.isOn()   # the data first, so a later load can't put the switch back
+				WorldRanges.setGiantRule(_held(id, on, not WorldRanges.rule.is_empty()))   # one giant mountain a new planet (World's data/biomes/giants.json): every match's ground
 			"crater_cut_only":
 				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
 			"heap_records":

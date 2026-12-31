@@ -1252,6 +1252,17 @@
       ]
     },
     {
+      "id": "giant_peaks",
+      "what": "Each new planet has one giant mountain, rising over the planet's highest ground nearby. Needs planet_change. The baked towns and starts made with it go in the same commit.",
+      "owner": "World (docs/world/pending/giants/)",
+      "file": "data/biomes/giants.json",
+      "path": [
+        "enabled"
+      ],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "pad_answers",
       "what": "LB with A on a guard, with nothing to turn back or knock aside, is an ordinary A. RB with A lays a mine at any distance. With the push-twice stick setting, a quick flick is still a plain strike.",
       "owner": "Controls (docs/controls/pending/pad-answers)",
