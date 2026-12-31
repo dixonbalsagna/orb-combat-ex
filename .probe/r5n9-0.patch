@@ -1,0 +1,281 @@
+diff --git a/data/render/sight-line.json b/data/render/sight-line.json
+index 37778789f66ce89648d004d3257fadb41013e491..420508e800f685aab7ead5f51cc172df1ee262da 100644
+--- a/data/render/sight-line.json
++++ b/data/render/sight-line.json
+@@ -1,8 +1,9 @@
+ {
+   "schema": "render.sight-line/1",
+-  "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline. endsOnWater (docs/rendering/pending/line-water): over a lake or a river the line ends on the water's top, as it does over the sea; off, it ends on the bed, and the water and the near bank in front of the fighters are drawn lower than they are, by up to the lake's depth. Page words: linewater, nolinewater.",
++  "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline. endsOnWater (docs/rendering/pending/line-water): over a lake or a river the line ends on the water's top, as it does over the sea; off, it ends on the bed, and the water and the near bank in front of the fighters are drawn lower than they are, by up to the lake's depth. Page words: linewater, nolinewater. pressNothing (docs/rendering/pending/press-nothing): no land in front of the fighters is held down, neither by this line nor by the ramp; every place is drawn at its own height, and the lens alone keeps the fighters in sight. Only with Camera's lensFloor (data/camera/swing.json); the ramp, its settles, swingLine and endsOnWater do nothing with it. Page words: pressnothing, nopressnothing.",
+   "swingLine": false,
+   "endsOnWater": false,
++  "pressNothing": false,
+   "air": {
+     "_about": "Off. On: from high up the sky begins where the globe ends, so the thin band of air shows over the land's edge, and the rows of houses lose their haze as the sky behind them goes black (render/core/tile_ground.gd air_edge; docs/rendering/from-high-up.md). from, to: the lens's height in body heights; under the first nothing changes, from the second on the edge is the globe's own. Page words: airabove, noairabove.",
+     "on": false,
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 03ede18746f89adbd14aff1c94614694e00284d2..c9c884f1bcd9c53713974d38e1849f2aad20025e 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -343,7 +343,8 @@ func _ready() -> void:
+ 	RenderTileField.grooves_keep = (RenderTileGround.still_data().get("groovesKeep", false) == true or args.has("grooveskeep")) and not args.has("nogrooveskeep")   # a heap leaves a copied tile's grooves as they are (data/render/still-ground.json groovesKeep)
+ 	RenderTileGround.stands = (RenderTileGround.still_data().get("bodiesStand", false) == true or args.has("bodiesstand")) and not args.has("nobodiesstand")   # a body lands on the ground that is drawn, on the line or beside it (data/render/still-ground.json bodiesStand)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+-	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
++	RenderTileGround.near_flat = RenderTileGround.flat_wanted(args)   # no land in front of the fighters is held down at all (data/render/sight-line.json pressNothing)
++	RenderNearRamp.on = not RenderTileGround.near_flat and RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
+ 	RenderNearRamp.settles = RenderNearRamp.settling(args)   # ... and a dig takes the land in front of it down with it (ramp settles)
+ 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
+ 	var air: Dictionary = RenderTileGround.sight_data().get("air", {})
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 32aa0e955446cc0352c6ef9a6934e47123487cdb..767543784d2d4453df90d9ad85db5344cbadcc9e 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -60,6 +60,7 @@ const STREET_OWN: Array = ["span_n", "street_spans", "avenue_n", "avenues"]   #
+ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving cracks keyed to the planet (RenderLook.CRACK_PLANET). --crackplanet
+ static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
+ static var _sight: Dictionary = {}
++static var near_flat: bool = false     # press-nothing: no land in front of the fighters is held down, by the sight line or the ramp; all of it stands at its own height (data/render/sight-line.json pressNothing)
+ static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
+ static var line_water: bool = false   # the sight line ends on the water's top, not on a lake's bed (data/render/sight-line.json endsOnWater; --linewater; docs/rendering/pending/line-water)
+ static var rims: bool = false   # closed edges between tiles of any size (RenderTileRims; data/render/still-ground.json rims; --groundrims)
+@@ -342,6 +343,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 	for k in ["wl_mul", "wl_add", "fore_cam"]:
+ 		mat.set_shader_parameter(k, pane.planet._terrain_mat.get_shader_parameter(k))
+ 		water_mat.set_shader_parameter(k, pane.planet._terrain_mat.get_shader_parameter(k))
++	mat.set_shader_parameter("near_flat", near_flat)
++	water_mat.set_shader_parameter("near_flat", near_flat)
+ 	water_mat.set_shader_parameter("crater_now", S.T)
+ 	water_mat.set_shader_parameter("shore_line", pane.planet._water_mat.get_shader_parameter("shore_line"))   # run_calm's: with the ground's calm_pace, in the same frame
+ 	_water_marks(S, tk)
+@@ -459,7 +462,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		# TILE_PROFILE_FRAMES was sampled along the old heading in between, so the ground in front of the fighters sank and snapped back by up
+ 		# to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). Read every frame while it turns.
+ 		due = true
+-	var ramped: bool = RenderNearRamp.on and field.field_world
++	var ramped: bool = RenderNearRamp.on and field.field_world and not near_flat
+ 	if due and not ramped:
+ 		_prof_wait = RenderLook.TILE_PROFILE_FRAMES
+ 		_prof_x = cam_x
+@@ -2091,6 +2094,16 @@ func land_held(S: SimState, d: Vector3) -> float:
+ 	return h if ramp == null else ramp.hold(h, d, _pv, _hd, _sd, field.R)
+ 
+ 
++## Is nothing held down, by the data and the page's words? Only with the camera's lens rule (data/camera/swing.json pieces.lensFloor), as the ramp: without it the lens can end up inside a hill. The ramp stays off with it.
++static func flat_wanted(args: Dictionary) -> bool:
++	if args.has("nopressnothing") or not (sight_data().get("pressNothing", false) == true or args.has("pressnothing")):
++		return false
++	if CamPlaces.piece("lensFloor"):
++		return true
++	push_warning("press nothing: stays off, because the camera's lens rule is off (data/camera/swing.json pieces.lensFloor)")
++	return false
++
++
+ ## tile_chart's twin (tile_read.gdshaderinc): d's place in this pane's chart, along the view and toward the camera, in units.
+ func chart(d: Vector3) -> Vector2:
+ 	var x: float = d.dot(_hd)
+@@ -2114,7 +2127,7 @@ func _dir_of(p: Vector2) -> Vector3:
+ ## with F2 (plane_d > 0) the points fixed to the planet, the row picked by distance (plane_k) and a fifth row. A uniform this material doesn't hold
+ ## reads as the shader's default.
+ func fore_at(y: float, p: Vector2) -> float:
+-	if p.y <= 0.0 or mat == null:
++	if p.y <= 0.0 or mat == null or near_flat:
+ 		return y
+ 	if ramp != null:
+ 		return ramp.hold(y, _dir_of(p), _pv, _hd, _sd, field.R)
+@@ -2197,7 +2210,7 @@ func house_hold() -> Array:
+ 
+ ## ... the height it holds the ground to at a chart point (1.0e9: behind the line it holds nothing). opened: 0 leaves a trench on the line out of it.
+ func _held_at(h: Array, p: Vector2, opened: float) -> float:
+-	if p.y <= 0.0:
++	if p.y <= 0.0 or near_flat:
+ 		return 1.0e9
+ 	if ramp != null:
+ 		return ramp.hold(1.0e9, _dir_of(p), _pv, _hd, _sd, field.R, opened)
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index 1af6c87794cf8514590dda3b440dd6fd4bca299c..88725b6c605ee4de76f0f8fcb9170975688dd43a 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -500,6 +500,7 @@ vec4 rim_pixel(vec3 at, vec2 what, int tile, float way, out vec3 bits) {
+ #endif
+ 
+ // The near ground held by place (RenderNearRamp; its twin is RenderNearRamp.hold): in front of the fight's line nothing stands over a ramp from the line's own ground, at one fixed slope. Nothing about the lens is in it.
++uniform bool near_flat = false;          // nothing near is held down: every place at its own height (RenderTileGround.near_flat)
+ uniform int ramp_n = 0;                  // 0: the sight line (tile_fore), as before; else 1 and the lines a turn left that are still held
+ uniform float ramp_r = 1.0;              // the planet's radius, units
+ uniform vec4 ramp_k = vec4(0.10, 3000.0, 1.0, 0.43);    // slope, reach, beyond, side
+@@ -574,5 +575,8 @@ float tile_ramp(float y, vec3 d) {
+ 
+ // Near ground at height y, held down: by place (the ramp), or under this frame's sight line. p its place in the chart, d its direction.
+ float tile_held(float y, vec2 p, vec3 d) {
++	if (near_flat) {
++		return y;
++	}
+ 	return ramp_n > 0 ? tile_ramp(y, d) : tile_fore(y, p);
+ }
+diff --git a/render/tools/near_ramp_check.gd b/render/tools/near_ramp_check.gd
+index 142dd2b8c5078655fcf1f5c247345a7e6d25f564..e89fd407a7a28d09acab5aa4bf0f5639f49607f7 100644
+--- a/render/tools/near_ramp_check.gd
++++ b/render/tools/near_ramp_check.gd
+@@ -413,10 +413,84 @@ func _one(planet: int) -> bool:
+ 	var n0 = tg.mat.get_shader_parameter("ramp_n")
+ 	var back: bool = tg.ramp == null and int(n0) == 0 and tg.mat.get_shader_parameter("plane_tex") == tg._prof_tex and tg.water_mat.get_shader_parameter("plane_tex") == tg._prof_tex
+ 	_ok(back, "back: switched off, the ground and the water read the sight line's own texture again")
++	_nothing_pressed(x)
+ 	RenderNearRamp.on = true
+ 	return true
+ 
+ 
++## pressNothing (data/render/sight-line.json): 240 places in front of the line keep their height while the camera goes along and out, and while the planet turns by 40 degrees. The same moves with today's sight
++## line come first: it has to move them, or the row proves nothing. --pressanyway leaves the switch off the second time: the row must fail. No match runs meanwhile, and no hit comes.
++func _nothing_pressed(x: float) -> void:
++	var fr = S.frame
++	var a0: float = SimWrap.sdx(float(fr.x0), x) / tg.field.R
++	var p0 := Vector3(fr.px, fr.py, fr.pz)
++	var t0 := Vector3(fr.tx, fr.ty, fr.tz)
++	var mid: Vector3 = (p0 * cos(a0) + t0 * sin(a0)).normalized()
++	var way: Vector3 = (t0 * cos(a0) - p0 * sin(a0)).normalized()
++	fr.px = mid.x   # (the same line, its place given as the one it turns about)
++	fr.py = mid.y
++	fr.pz = mid.z
++	fr.x0 = x
++	var terrain = main.pane.planet._terrain_mat
++	var lens: Vector3 = terrain.get_shader_parameter("fore_cam")
++	var ds: Array = []
++	var hs: Array = []
++	var got: Array = []   # today's sight line, then with nothing pressed: [most in a picture as the camera moves, most in a turn, most pressed, uniform on both materials]
++	for flat in [false, true]:
++		RenderTileGround.near_flat = flat and not OS.get_cmdline_user_args().has("--pressanyway")
++		_face(way)
++		_again(3)
++		if ds.is_empty():
++			for q in range(240):
++				var d: Vector3 = _at(SimWrap.wrap(x + 2400.0 * (fposmod(float(q) * 0.7548776662, 1.0) - 0.5)), 40.0 + 1300.0 * fposmod(float(q) * 0.6180339887, 1.0))
++				ds.append(d)
++				hs.append(_land(d))
++		var out: Array = [0.0, 0.0, 0.0, false]
++		var was: Array = _stand_high(ds, hs)
++		for k in range(1, 81):
++			if k <= 40:
++				terrain.set_shader_parameter("fore_cam", lens + Vector3(0.0, 6.0 * k, 20.0 * k))
++				tg.apply(main.host, SimWrap.wrap(main.pane.view_cam_x + 8.0 * k), Vector2(1280, 720))
++			else:
++				if k == 41:   # (the camera back where it was, that jump not counted)
++					terrain.set_shader_parameter("fore_cam", lens)
++					_again(3)
++					was = _stand_high(ds, hs)
++				var by: float = deg_to_rad(float(k - 40))
++				_face(way * cos(by) + mid.cross(way) * sin(by))
++				S.swing.active = k < 80
++				S.swing.left = -(80.0 - k)
++				_again(1)
++			var now: Array = _stand_high(ds, hs)
++			for i in range(ds.size()):
++				out[0 if k <= 40 else 1] = maxf(out[0 if k <= 40 else 1], absf(now[i] - was[i]))
++				out[2] = maxf(out[2], float(hs[i]) - now[i])
++			was = now
++		out[3] = tg.mat.get_shader_parameter("near_flat") == true and tg.water_mat.get_shader_parameter("near_flat") == true and tg.ramp == null
++		got.append(out)
++	RenderTileGround.near_flat = false
++	_face(way)
++	_again(3)
++	print("     today's sight line, the same moves: up to %.1f units in a picture as the camera moves, %.1f in the turn; %.1f pressed at most" % [got[0][0], got[0][1], got[0][2]])
++	_ok(got[0][1] > FLOOR_TOL and got[1][0] == 0.0 and got[1][1] == 0.0 and got[1][2] == 0.0 and got[1][3], "nothing pressed: %d places in front move by %.2f units as the camera moves and %.2f in a turn of 40 degrees, and are held down by %.2f (0 allowed); the ground's and the water's material have the switch (%s); today's line moves them by %.1f in the turn (over %.0f wanted, or this proves nothing)" % [ds.size(), got[1][0], got[1][1], got[1][2], got[1][3], got[0][1], FLOOR_TOL])
++
++
++## The fight's line set to this heading.
++func _face(h: Vector3) -> void:
++	h = h.normalized()
++	S.frame.tx = h.x
++	S.frame.ty = h.y
++	S.frame.tz = h.z
++
++
++## How high land of height hs at places ds is drawn now.
++func _stand_high(ds: Array, hs: Array) -> Array:
++	var out: Array = []
++	for i in range(ds.size()):
++		out.append(tg.fore_at(float(hs[i]), tg.chart(ds[i])))
++	return out
++
++
+ ## Direction d's limit without the hit's opening, how deep the line is dug within its window, and how far that opens it there.
+ func _part(rp: RenderNearRamp, d: Vector3) -> Vector3:
+ 	var r: float = tg.field.R
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index a2c29cbf5fb1884325df974a6e7a0ab5b12cb435..e950d5d6f8a3e685c2a5cf2f6db01b4bad28bb1a 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319672,6 +319672,54 @@
+         "pointer": "/allBeams"
+       }
+     },
++    {
++      "id": "render-sight-line-pressnothing-required",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/pressNothing"
++          ],
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-sight-line-pressnothing-number",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/pressNothing": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/pressNothing"
++      }
++    },
++    {
++      "id": "render-sight-line-pressnothing-text",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/pressNothing": "on"
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/pressNothing"
++      }
++    },
+     {
+       "id": "render-sight-line-swingline-required",
+       "schema": "render-sight-line.schema.json",
+diff --git a/tools/schemas/render-sight-line.schema.json b/tools/schemas/render-sight-line.schema.json
+index 73136ae736b36924c3f5f5c3295cf927e8a28565..1035df66bfc8ed1289bf80a338e589c744cefe23 100644
+--- a/tools/schemas/render-sight-line.schema.json
++++ b/tools/schemas/render-sight-line.schema.json
+@@ -6,11 +6,12 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "swingLine", "endsOnWater", "air", "stars", "ramp"],
++  "required": ["schema", "swingLine", "endsOnWater", "pressNothing", "air", "stars", "ramp"],
+   "properties": {
+     "schema": { "const": "render.sight-line/1" },
+     "swingLine": { "type": "boolean" },
+     "endsOnWater": { "type": "boolean" },
++    "pressNothing": { "type": "boolean" },
+     "air": {
+       "type": "object",
+       "patternProperties": { "^_": {} },

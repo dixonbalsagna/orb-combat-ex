@@ -1,0 +1,100 @@
+diff --git a/sim/director/tools/rest_land_why.gd b/sim/director/tools/rest_land_why.gd
+new file mode 100644
+index 0000000..fedd13f
+--- /dev/null
++++ b/sim/director/tools/rest_land_why.gd
+@@ -0,0 +1,94 @@
++extends "res://render/camera/tests/turn_view_count.gd"
++## Camera's turn count with one line more a turn between waves: the land over the sight line as the choice saw it (DirSwing.landOver) beside four other readings of the same angles, so a bad pick's cause
++## can be read. Run it as turn_view_count is run, same arguments. Per angle: as chosen / the fine heights / the baked ones closer together / the baked ones 12 body heights to each side / fine, closer and 12.
++
++
++const MOST_MS: int = 1200000   # twenty minutes of readings in all; after that only the choice's own
++
++var _seenAt: int = -1000   # the last tick a rest was chosen at: a turn the walls refuse is asked again every 15 ticks, and is one rest
++var _spent: int = 0
++
++
++func _init() -> void:
++	super()   # (without it the parent's never runs, so no match starts and nothing ends)
++	DirSwing.landTell = _sayWhy
++	print("WHY start: rest_land %s, planet %d, seeds %s" % ["on" if DirSwing.landOn() else "OFF: no line will come", planet, str(seeds)])
++
++
++func _sayWhy(S: SimState, pv: float, best: Dictionary, clear: Array) -> void:
++	var again: bool = S.tick >= _seenAt and S.tick - _seenAt <= 20
++	_seenAt = S.tick
++	if again:
++		return
++	var t0: int = Time.get_ticks_msec()
++	var all: bool = _spent < MOST_MS
++	var c: Dictionary = DirSwing._landCfg()
++	var thick: Array = []
++	for k in range(1, 25):
++		thick.append(0.95 * pow(k / 24.0, 2.0))
++	var bits: PackedStringArray = []
++	for t in [float(best.turn), 45.0, 75.0, 105.0, 135.0, -45.0, -75.0, -105.0, -135.0]:
++		var same: float = _readAt(S, pv, t, false, float(c.side), float(c.every), c.at)
++		if absf(same - DirSwing.landOver(S, pv, t)) > 0.001:
++			bits.append("NOT THE CHOICE'S OWN MEASURE")
++		if not all:
++			bits.append("%.0f:%.2f" % [t, same])
++			continue
++		bits.append("%.0f:%.2f/%.2f/%.2f/%.2f/%.2f" % [t, same, _readAt(S, pv, t, true, float(c.side), float(c.every), c.at), _readAt(S, pv, t, false, float(c.side), 2.0, thick),
++			_readAt(S, pv, t, false, 12.0, 2.0, thick), _readAt(S, pv, t, true, 12.0, 2.0, thick)])
++	var ms: int = Time.get_ticks_msec() - t0
++	_spent += ms
++	print("WHY tick %d: %s, walls let it turn %.0f and -%.0f; read in %d ms; took %s" % [S.tick, String(best.kind), clear[0], clear[1], ms, " ".join(bits)])
++
++
++## DirSwing.landOver's measure at the same place and quarter degree, with the heights, the width and the samples given.
++func _readAt(S: SimState, x: float, turn: float, fine: bool, side: float, every: float, at: Array) -> float:
++	var bh: float = DirBands.BH
++	var c: Dictionary = DirSwing._landCfg()
++	var P = DirSwing._planet(S)
++	var fr: Dictionary = DirSwing._frame(S, SimWrap.wrap(round(x / (4.0 * bh)) * 4.0 * bh))
++	var way: float = round(turn * 4.0) / 4.0
++	var n: int = int(round(side / every))
++	var most: float = -INF
++	for i in range(-n, n + 1):
++		var a: float = i * every * bh
++		var g: float = _landH(P, fr, way if a >= 0.0 else way + 180.0, absf(a), fine)
++		for u in at:
++			var o: float = float(c.out) * bh * float(u)
++			var h: float = _landH(P, fr, way + rad_to_deg(atan2(o, a)), sqrt(a * a + o * o), fine) - o * o * PI / SimConst.W
++			most = maxf(most, (h - g) / bh - lerpf(float(c.body), float(c.up), float(u)))
++	return most
++
++
++func _landH(P, fr: Dictionary, phi: float, d: float, fine: bool) -> float:
++	var q: Array = DirSwing._along(fr, phi, d)
++	return maxf(0.0, WorldField.height(P, q[0], q[1], q[2]) if fine else WorldField.heightBake(P, q[0], q[1], q[2]))
++
++
++# ---- the count's own land, as it was and mended ---------------------------------------------------------
++
++var _mended: bool = false
++var _gap: Array = [0.0, 0.0, 0.0]   # the most the count's land stood off the planet's own, as it was and mended, and the deepest bowl met
++
++
++## The tiles don't carry a crater's bowl (tile_field.gd height_at), and WorldStore.heightDelta does. So the bowl goes on before the marks come off: without it a bowl stands as a hill as high as it is deep.
++func _undug(d: Vector3) -> float:
++	var S: SimState = main.host.S
++	var bowl: float = WorldStore.bowlsAt(S, d.x, d.y, d.z)
++	var was: float = super(d)
++	var now: float = maxf(main.pane._tiles.field.height_at(d) + bowl - WorldStore.heightDelta(S, d.x, d.y, d.z), 0.0)
++	var own: float = maxf(WorldField.height(DirSwing._planet(S), d.x, d.y, d.z), 0.0)
++	_gap = [maxf(_gap[0], absf(was - own)), maxf(_gap[1], absf(now - own)), maxf(_gap[2], -bowl)]
++	return now if _mended else was
++
++
++func _worst(f: PackedFloat64Array, pv: float, up: float, dist: float, hill: float) -> Vector2:
++	_gap = [0.0, 0.0, 0.0]
++	_mended = false
++	var was: Vector2 = super(f, pv, up, dist, hill)
++	_mended = true
++	var now: Vector2 = super(f, pv, up, dist, hill)
++	_mended = false
++	print("COUNT tick %d: land over the line %.2f as it was, %.2f mended; off the planet's own ground by at most %.2f as it was, %.2f mended; deepest bowl %.2f (body heights)" % [
++		main.host.S.tick, was.x, now.x, _gap[0] / DirBands.BH, _gap[1] / DirBands.BH, _gap[2] / DirBands.BH])
++	return now

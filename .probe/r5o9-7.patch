@@ -1,0 +1,13 @@
+diff --git a/render/camera/tests/turn_view_count.gd b/render/camera/tests/turn_view_count.gd
+index ddd0831..26d6343 100644
+--- a/render/camera/tests/turn_view_count.gd
++++ b/render/camera/tests/turn_view_count.gd
+@@ -218,7 +218,7 @@ func _built(S: SimState, f: PackedFloat64Array, v: Array, x: float, y: float) ->
+ 
+ ## The land as it was before any hit, the sea its least.
+ func _undug(d: Vector3) -> float:
+-	return maxf(main.pane._tiles.field.height_at(d) - WorldStore.heightDelta(main.host.S, d.x, d.y, d.z), 0.0)
++	return maxf(main.pane._tiles.field.height_at(d) + WorldStore.bowlsAt(main.host.S, d.x, d.y, d.z) - WorldStore.heightDelta(main.host.S, d.x, d.y, d.z), 0.0)
+ 
+ 
+ ## The worst, over the fight's ground on a line, of the undug land over the sight line to a lying and to a standing body, in body heights. hill: land set in front, for the control.

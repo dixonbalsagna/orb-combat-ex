@@ -1,0 +1,78 @@
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index b039a8c..0cc7548 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -265,6 +265,7 @@ func _run() -> void:
+ 	_soft_blows()
+ 	_collapse()
+ 	_into_hole()
++	_hole_proof()
+ 	_meet_hits()
+ 	_meteor()
+ 	_flight_lines()
+@@ -12550,6 +12551,65 @@ func _collapse() -> void:
+ 
+ 
+ ## One unfrozen tick for a hub, with the sim's clock moved on by hand (the collapse reads S.T): no match, so a hit-stop cannot hold the test still.
++## Proof for house_into_hole: REAL digs under a small house, a tall one and one on a slope, then real falls. Its pieces at
++## rest lie on the ground under them (within HP_TOL). Switched off they stop at the old floor line, over the hole.
++const HP_TOL: float = 5.0
++
++
++func _hole_proof() -> void:
++	var was: bool = VfxCollapse.into_hole_on()
++	for on in [false, true]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "planet": 7, "planetGen": 3})
++		VfxCollapse.warm()
++		VfxCollapse._data["into_hole"]["on"] = on
++		var picks: Dictionary = {}
++		var slope: float = -1.0
++		for bi in S.buildings.size():
++			var b = S.buildings[bi]
++			if not b.alive or b.kind != "house":
++				continue
++			if not picks.has("small") or b.h < S.buildings[picks.small].h:
++				picks["small"] = bi
++			if not picks.has("tall") or b.h > S.buildings[picks.tall].h:
++				picks["tall"] = bi
++			var tilt: float = absf(WorldTerrain.groundY(S, SimWrap.wrap(b.x - 0.5 * b.w), b.z) - WorldTerrain.groundY(S, SimWrap.wrap(b.x + 0.5 * b.w), b.z))
++			if tilt > slope:
++				slope = tilt
++				picks["slope"] = bi
++		for what: String in picks:
++			var bi: int = picks[what]
++			var b = S.buildings[bi]
++			var floor_y: float = WorldTerrain.groundY(S, b.x, b.z)
++			var energy: float = 40.0
++			for i in range(12):
++				if floor_y - WorldTerrain.groundY(S, b.x, b.z) >= 100.0:
++					break
++				WorldCrater.dig(S, b.x, energy, S.fighters[0], "impact", 0.0, 1.0, false, b.z)
++				energy *= 1.6
++			var drop: float = floor_y - WorldTerrain.groundY(S, b.x, b.z)
++			var h := VfxHub.new()
++			h.reset(S, 12345)
++			h.collapse_on = true
++			h._on_collapse(S, {"b": bi, "x": b.x, "w": b.w, "depth": b.h, "delay": 0.5, "cx": b.x - 400.0, "floorY": floor_y})
++			var gap: Dictionary = {}      # piece -> how far off the ground it was, the last tick it was seen
++			for t in range(8 * 60):
++				_collapse_tick(h, S)
++				for c: VfxCollapse.Chunk in h.collapse.chunks:
++					gap[c.get_instance_id()] = c.y - VfxCollapse.rest_y(S, c) if c.lying else INF
++			var hang: int = 0
++			var under: int = 0
++			for g: float in gap.values():
++				hang += 1 if g > HP_TOL else 0
++				under += 1 if g < -HP_TOL else 0
++			print("  hole %s house at x %.0f, switch %s: ground %.0f under its floor, %d pieces, %d hanging or never at rest, %d under" % [what, b.x, "on" if on else "off", drop, gap.size(), hang, under])
++			if on:
++				_check(drop >= 75.0 and gap.size() >= 5 and hang == 0 and under == 0, "into a real hole, %s house: pieces rest on its ground" % what)
++			else:
++				_check(drop >= 75.0 and hang > 0, "control, switch off, %s house: pieces hang over the hole (%d)" % [what, hang])
++	VfxCollapse._data["into_hole"]["on"] = was
++
++
+ ## A fall that knows the ground under it (collapse.json into_hole; docs/vfx/fall-into-hole.md): every house of a big blast throws pieces, from its own floor line, onto the ground under each piece.
+ func _into_hole() -> void:
+ 	print("a house falls into the hole under it: its floor line, the ground, the whole village")
