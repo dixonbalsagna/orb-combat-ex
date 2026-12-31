@@ -1,0 +1,148 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index f5229bc..65a0768 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -28,6 +28,8 @@
+     "_swingStill": "off; swing-still (docs/camera/pending/swing-still), with Reduce flashing on, outside a Pile-On: the picture stays level and centred while the planet turns under a fight. Off, it tilts 4 degrees low and leans a little for the turn, and comes back up during the next blows. The turn itself, and every throw, stay as they are.",
+     "throwWhole": false,
+     "_throwWhole": "off; throw-whole (docs/camera/pending/throw-whole), with throw_wide only: a struggle's loser stays whole in their half while the split opens",
++    "steepOpen": false,
++    "_steepOpen": "off; steep-open (docs/camera/pending/steep-open): when a throw goes up steeper than 45 degrees its split opens in 16 ticks and not 12, so the thrown one does not drop half the picture in a tenth of a second. Every other throw keeps 0.2 s, as Orb picked it.",
+     "joinOwn": false,
+     "_joinOwn": "off; join-own (docs/camera/pending/join-own): as the two halves of a split join or part, each starts from the picture it shows, not from where its fighter would stand in it, so it never moves by the difference in one tick",
+     "throwWide": false,
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 9b1332e..120f375 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -186,6 +186,7 @@ const SNAP_MISS_SPLIT_WINDOW: float = 1.0   # the gravity well on: this long aft
+ const KEEP_HUMAN_IN: float = 0.05      # the one view, its drawn zoom lagging its own: the one human's chest kept this much of the width inside the frame
+ const KEEP_HUMAN_IN_Y: float = 0.05    # ... and this much of the height inside its top and bottom
+ const THROW_OPEN_AT: int = 1             # throw-open: the split opens this many ticks after the release ...
++const THROW_OPEN_STEEP_T: float = 16.0 / 60.0   # steep-open (swing.json pieces, off): ... and this long for one going up steeper than 45 degrees: the opening takes them from the top of the one view down to their place in the half
+ const THROW_OPEN_T: float = 0.20         # ... and takes this long, s ...
+ const THROW_OPEN_LEAD: int = 30          # ... the pane follows the speed he'll leave the freeze with, for this many ticks at most ...
+ const THROW_OPEN_FRESH: int = 30         # ... and it's the throw's own send, not a later one: within this many ticks of it ...
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index c386015..2fbf6f7 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -4330,6 +4330,15 @@ func _push_mult(i: int) -> float:
+ 
+ # ---------------------------------------------------------------------------------------------------- layout
+ 
++## steep-open: is somebody thrown on their way up, steeper than 45 degrees? The throw that ends a beam struggle (throw-whole's, _tw_slot) or one out of the hands (throw-open's, _to_n); no other launch.
++func _steep_throw() -> bool:
++	for i in range(2):
++		var f = _F[i]
++		if f.state == "launched" and f.vy > absf(f.vx) and (_tw_slot == i or _to_n >= 0 and chase_slot == i):
++			return true
++	return false
++
++
+ func _update_layout() -> void:
+ 	var slam_active: bool = _slam_slot >= 0
+ 	if slam_active:
+@@ -4345,6 +4354,11 @@ func _update_layout() -> void:
+ 		var t_open: float = CamParams.T_OPEN_URGENT if (_view_lost or chase_slot >= 0 or time - _snap_miss_t <= CamParams.SNAP_MISS_SPLIT_WINDOW) else CamParams.T_OPEN
+ 		if _to_n >= 0:
+ 			t_open = CamParams.THROW_OPEN_T   # (throw-open: its own speed)
++		if steep_open:
++			if sep <= 0.0 or not split_wanted:   # (settled as the opening starts, one speed for the whole of it)
++				_to_steep = _steep_throw()
++			if _to_steep:
++				t_open = maxf(t_open, CamParams.THROW_OPEN_STEEP_T)
+ 		if calm_panes and _poc_two():
+ 			# (calm-panes: one speed for the whole opening, quick when it opened for a player on his way out: the hurry used to stop halfway, and the picture with it)
+ 			if sep <= 0.0 or not split_wanted:
+@@ -7390,6 +7404,8 @@ var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has ha
+ var whole_body: bool = CamPlaces.piece("wholeBody")   # whole-body (CamParams.WB_*; data/camera/swing.json pieces, off on main; docs/camera/pending/whole-body)
+ var many_above: bool = CamPlaces.piece("manyAbove")   # many-above (data/camera/swing.json pieces, off on main; docs/camera/pending/many-above): _above_marks
+ var finish_room: bool = CamPlaces.piece("finishRoom")   # finish-room (CamParams.FR_*; data/camera/swing.json pieces, off on main; docs/camera/pending/finish-room): _fr_tick
++var steep_open: bool = CamPlaces.piece("steepOpen")   # steep-open (swing.json pieces, off; docs/camera/pending/steep-open): the split of a throw that goes up steeply opens over CamParams.THROW_OPEN_STEEP_T
++var _to_steep: bool = false                              # ... this one does
+ var join_own: bool = CamPlaces.piece("joinOwn")   # join-own (swing.json pieces, off; docs/camera/pending/join-own): _join_rest
+ var throw_whole: float = CamParams.TW_KEEP_OPEN if CamPlaces.piece("throwWhole") else 0.0   # throw-whole (swing.json pieces, off; docs/camera/pending/throw-whole): as the split opens on a long throw, the thrown one's half keeps up with them and the other half doesn't brake hard; 0: off
+ var throw_soon: float = CamParams.TW_SOON if CamPlaces.piece("throwWhole") else 0.0   # throw-soon, on with throw-whole (docs/camera/pending/throw-soon): _tw_sooner
+diff --git a/render/camera/tests/throw_real_check.gd b/render/camera/tests/throw_real_check.gd
+index bfa57b0..574271e 100644
+--- a/render/camera/tests/throw_real_check.gd
++++ b/render/camera/tests/throw_real_check.gd
+@@ -41,6 +41,8 @@ const HALF_STEP := 0.08
+ ## the line for at most HALF_FOR ticks running once they themselves have stopped (their part is under it). A picture that catches up with a rush has to land; what it may not do is start or stop at once. (Set after the first sorting had been seen: 30 December.)
+ const HALF_FOR := 3
+ var join := ""
++var steep := ""   # --steep=on|off: SplitRig.steep_open, whatever the data says
++var steep_in: Dictionary = {}   # the throws whose split opened slower for it
+ var halves_seen := 0   # throws with two halves
+ var steps: Array = []   # every one over the line: [share of the height, throw, player, tick, how far the split was open, whose, the picture's part, theirs, what was going on]
+ var rows := 0
+@@ -76,6 +78,8 @@ func _rig(S: SimState, red: bool, human: int, seat: int) -> SplitRig:
+ 		r.throw_soon = soon
+ 	if join != "":
+ 		r.join_own = join == "on"
++	if steep != "":
++		r.steep_open = steep == "on"
+ 	r.door_ease = door
+ 	r.reset(S, VW, VH)
+ 	return r
+@@ -95,6 +99,8 @@ func _init() -> void:
+ 		if a.begins_with("--freeze="):
+ 			freeze = int(a.substr(9))
+ 			DirInterrupt.data().beamStruggle.burst.run.freezeTicks = freeze
++		if a.begins_with("--steep="):
++			steep = a.substr(8)
+ 		if a.begins_with("--join="):
+ 			join = a.substr(7)
+ 			if not join in ["on", "off"]:
+@@ -138,6 +144,9 @@ func _init() -> void:
+ 		for q in of:
+ 			in_[q[1]] = true
+ 		print("HALF STEPS, %s: %d ticks in %d of %d throws, the most %.3f" % [whose, of.size(), in_.size(), halves_seen, of[0][0] if not of.is_empty() else 0.0])
++	if steep == "on" or steep == "" and SplitRig.new().steep_open:
++		ok(not steep_in.is_empty(), "steep-open is on and slows the split of a steep throw (%d of them)" % steep_in.size())
++	print("STEEP: the split opened slower in %d throws: %s" % [steep_in.size(), str(steep_in.keys())])
+ 	var over: Array = steps.filter(func(q): return q[5] == "THE PICTURE")
+ 	var in_throws: Dictionary = {}
+ 	for q in over:
+@@ -380,6 +389,8 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 			half_was[i] = how_
+ 			half_v[i] = up_
+ 			half_f[i] = float(r._fy[i])
++			if r._to_steep and fr.sep > 0.001:
++				steep_in[tag] = true
+ 		# the picture's pace, a pane at a time; at the join the one view may be either half's (the door that shuts hands it over)
+ 		var now: Array = []
+ 		for i in range(2):
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index b276920..1e8978f 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -24,6 +24,7 @@
+         "swingStill": { "type": "boolean" },
+         "throwWide": { "type": "boolean" },
+         "throwWhole": { "type": "boolean" },
++        "steepOpen": { "type": "boolean" },
+         "joinOwn": { "type": "boolean" },
+         "calmBrawl": { "type": "boolean" },
+         "launchRoom": { "type": "boolean" },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..727ed7c 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -262,6 +262,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "steep_open",
++      "what": "When a throw goes up steeply, the split screen opens a little slower (0.27 s for 0.2), so the thrown fighter doesn't drop half the picture at once.",
++      "owner": "Camera (docs/camera/pending/steep-open)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "steepOpen"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "join_own",
+       "what": "As a split screen closes, each half starts from the picture it shows, so nobody jumps up or down in it.",
