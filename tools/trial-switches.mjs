@@ -48,16 +48,20 @@ export function loadList(text) {
       else if (FIXED.includes(k.path[k.path.length - 1])) problems.push(`${at}: ${k.path[k.path.length - 1]} is a fixed switch (${FIXED.join(', ')}): never a trial`);
     }
   });
-  for (const r of rows) for (const n of (r && r.needs) || []) if (!seen.has(n)) problems.push(`row ${r.id}: needs "${n}", which is not a row`);
+  for (const r of rows) for (const n of (r && r.needs) || []) if (!seen.has(n) && !(doc.onInMain || []).includes(n)) problems.push(`row ${r.id}: needs "${n}", which is not a row`);
   for (const r of rows) {
     if (!r || typeof r.id !== 'string') continue;
     for (const k of [r, ...(r.more || [])]) {
       for (const m of MUST_NEED) {
         if ((k.file || r.file) !== m.file || !Array.isArray(k.path) || k.path.join('.') !== m.key) continue;
-        for (const n of m.needs) if (!(r.needs || []).includes(n)) problems.push(`row ${r.id}: turns ${m.key} on, so its "needs" must name "${n}"`);
+        for (const n of m.needs) if (!(r.needs || []).includes(n) && !(doc.onInMain || []).includes(n)) problems.push(`row ${r.id}: turns ${m.key} on, so its "needs" must name "${n}"`);
       }
     }
   }
+  // "onInMain": switches that have left the list because their value is on in the data files. A need for one of them is met.
+  const onMain = new Set(Array.isArray(doc.onInMain) ? doc.onInMain : []);
+  for (const r of rows) if (r && onMain.has(r.id)) problems.push(`row ${r.id}: is in "onInMain" and still a row`);
+  if (problems.length === 0) for (const r of rows) if (r.needs) r.needs = r.needs.filter((n) => !onMain.has(n));
   return { rows, problems };
 }
 
