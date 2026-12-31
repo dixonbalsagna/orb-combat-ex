@@ -1,0 +1,147 @@
+diff --git a/render/vfx/ground_store.gd b/render/vfx/ground_store.gd
+index f6e3e25..3262f8e 100644
+--- a/render/vfx/ground_store.gd
++++ b/render/vfx/ground_store.gd
+@@ -11,10 +11,13 @@ const DIGS: Array = ["crater", "slide", "skim", "scorch", "building_fall"]
+ static var off: bool = false        # the control: every ask goes to the view
+ static var asked: int = 0
+ static var reused: int = 0
++static var serial: int = 0          # digs reported so far
++static var _dug_at: Dictionary = {} # 64 units of the line -> the serial of the last dig there
++static var _now: Dictionary = {}    # view -> Vector2i(tick, places asked in it)
+ static var _by: Dictionary = {}     # view and match -> {place -> Vector2(height, tick)}
+ 
+ 
+-static func height(S: SimState, pane: Object, x: float, z: float) -> float:
++static func height(S: SimState, pane: Object, x: float, z: float, keep: int = KEEP) -> float:
+ 	var who := Vector2i(int(pane.get_instance_id()), int(S.get_instance_id()))
+ 	if not _by.has(who):
+ 		if _by.size() >= 8:
+@@ -25,11 +28,13 @@ static func height(S: SimState, pane: Object, x: float, z: float) -> float:
+ 	if not off and store.has(at):
+ 		var v: Vector2 = store[at]
+ 		var age: int = S.tick - int(v.y)
+-		if age >= 0 and age < KEEP:
++		if age >= 0 and age < keep:
+ 			reused += 1
+ 			return v.x
+ 	var h: float = pane.ground_drawn(S, x, z)
+ 	asked += 1
++	var pid: int = int(pane.get_instance_id())
++	_now[pid] = Vector2i(S.tick, spent(pane, S.tick) + 1)
+ 	if store.size() >= CAP:
+ 		store.clear()
+ 	store[at] = Vector2(h, float(S.tick))
+@@ -42,7 +47,26 @@ static func dug(events: Array) -> void:
+ 		if not DIGS.has(String(e.type)):
+ 			continue
+ 		var ex: float = float(e.x)
++		var r = e.get("r")
++		var reach: float = maxf(NEAR, float(r) * 1.5) if r != null else NEAR
++		serial += 1
++		var n: int = int(ceilf(reach / 64.0))
++		for i in range(-n, n + 1):
++			_dug_at[int(floorf(SimWrap.wrap(ex + i * 64.0) / 64.0))] = serial
+ 		for store: Dictionary in _by.values():
+ 			for at: Vector2i in store.keys():
+-				if absf(SimWrap.sdx(ex, at.x * 4.0 + 2.0)) < NEAR:
++				if absf(SimWrap.sdx(ex, at.x * 4.0 + 2.0)) < reach:
+ 					store.erase(at)
++
++
++## Has a dig been reported at x since `since` (a value of `serial`)?
++static func touched(x: float, since: int) -> bool:
++	return int(_dug_at.get(int(floorf(SimWrap.wrap(x) / 64.0)), 0)) > since
++
++
++## New places asked of this view in this tick.
++static func spent(pane: Object, tick: int) -> int:
++	if pane == null:
++		return 0
++	var v: Vector2i = _now.get(pane.get_instance_id(), Vector2i(-1, 0))
++	return v.y if v.x == tick else 0
+diff --git a/render/vfx/plough.gd b/render/vfx/plough.gd
+index 840e783..2607189 100644
+--- a/render/vfx/plough.gd
++++ b/render/vfx/plough.gd
+@@ -87,6 +87,9 @@ class Piece:
+ 	var side: Color
+ 	var y0: float = NAN              # the drawn ground where it leaves and lands, read once by the view
+ 	var y1: float = NAN
++	var read_tick: int = 0
++	var seen: int = 0          # VfxGround.serial when its height was last read
++	var late: bool = false     # its one late look is done
+ 	var lift: float = 0.0      # a lump of the pile at rest sits this far up the heap
+ 	var flat: float = 1.0      # its height against its width
+ 	var tip: float = 0.0       # how far it leans its grass to the camera, radians
+diff --git a/render/vfx/plough_view.gd b/render/vfx/plough_view.gd
+index 8379356..8c2923e 100644
+--- a/render/vfx/plough_view.gd
++++ b/render/vfx/plough_view.gd
+@@ -123,6 +123,8 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 			left -= 2
+ 			q.y0 = _ground(S, q.x0, q.z0)
+ 			q.y1 = _ground(S, q.x1, q.z1)
++			q.read_tick = plough.tick
++			q.seen = VfxGround.serial
+ 		elif plough.tick - q.born <= 3:      # only a new throw is ever dropped: old ones are read when a picture has room
+ 			q.y1 = INF
+ 	for p: VfxPlough.Piece in plough.pieces:
+@@ -132,7 +134,10 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 			continue
+ 		if is_nan(p.y0):      # not read yet: shown a picture or two later, or (kept waiting too long) never
+ 			continue
+-		elif a.k >= 1.0 and left > piled and (nth + plough.tick) % (12 if plough.tick - p.born - p.air * 60.0 < 40.0 else 40) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
++		elif a.k >= 1.0 and left > piled and ((not p.late and plough.tick - p.born - p.air * 60.0 >= 60.0) or (plough.tick - p.read_tick >= (12 if plough.tick - p.born - p.air * 60.0 < 40.0 else 40) and VfxGround.touched(p.x1, p.seen))):      # lying: again only where a dig touched it, and one late look
++			p.late = p.late or plough.tick - p.born - p.air * 60.0 >= 60.0
++			p.read_tick = plough.tick
++			p.seen = VfxGround.serial
+ 			p.y1 = _ground(S, p.x1, p.z1)
+ 			left -= 1
+ 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
+diff --git a/render/vfx/skid_view.gd b/render/vfx/skid_view.gd
+index 262d10a..45e9838 100644
+--- a/render/vfx/skid_view.gd
++++ b/render/vfx/skid_view.gd
+@@ -205,6 +205,10 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
+ 			fresh = true
+ 			again -= 1
+ 			made_again += 1
++		if fresh and VfxGround.spent(_pane, S.tick) >= 8:      # the rest next picture; a built one keeps its shape
++			if made == null:
++				continue
++			fresh = false
+ 		if fresh:
+ 			# hinges up from the ground, a little past its tilt, and back on the thud
+ 			var up: float = 1.1 * sin(clampf(age / 3.0, 0.0, 1.0) * PI * 0.5) if age < 3.0 else lerpf(1.1, 1.0, clampf((age - 3.0) / (HINGE_TICKS - 3.0), 0.0, 1.0))
+@@ -270,7 +274,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
+-		return _pane.ground_drawn(S, x, z)      # the triangle on the screen, the near ground held down as drawn
++		return VfxGround.height(S, _pane, x, z, 600)      # the triangle on the screen, the near ground held down as drawn
+ 	if _field != null:
+ 		var d: Vector3 = _field.dir_at(x, z, S.frame)
+ 		var h: float = _field.height_at(d)
+diff --git a/render/vfx/tools/plough_check.gd b/render/vfx/tools/plough_check.gd
+index e7e56ed..2d098e9 100644
+--- a/render/vfx/tools/plough_check.gd
++++ b/render/vfx/tools/plough_check.gd
+@@ -182,7 +182,17 @@ func _plough_rows() -> void:
+ 		view.update(four, S, x0 + 30.0 * bh, 8000.0)
+ 	print("  drawn after %d pictures" % pictures)
+ 	_check(view.drawn >= four.pieces.size() * 0.9 and view.get_child_count() == 2, "the view draws them in two instanced meshes (%d)" % view.drawn)
++	var had: Array = four.pieces.filter(func(p): return not is_nan(p.y0))
++	for q in had:
++		q.late = true      # past its one late look, so only a reported dig moves it
+ 	view.ground_over = func(_x, _z): return 60.0      # the ground rises under what lies there, as the end's heap does
++	for t in range(int(c["settle_ticks"][2])):
++		four.tick += 1
++		view.update(four, S, x0 + 30.0 * bh, 8000.0)
++	var moved: int = had.filter(func(p): return p.y1 == 60.0).size()
++	_check(moved == 0, "control, no dig reported: a lying piece keeps its height (%d moved)" % moved)
++	for q in four.pieces:
++		VfxGround.dug([{"type": "crater", "x": q.x1}])
+ 	for t in range(int(c["settle_ticks"][2])):
+ 		four.tick += 1
+ 		view.update(four, S, x0 + 30.0 * bh, 8000.0)

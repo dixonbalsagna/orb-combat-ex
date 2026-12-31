@@ -1,0 +1,129 @@
+diff --git a/render/vfx/ground_store.gd b/render/vfx/ground_store.gd
+index 51e184c..0be5450 100644
+--- a/render/vfx/ground_store.gd
++++ b/render/vfx/ground_store.gd
+@@ -11,13 +11,14 @@ const DIGS: Array = ["crater", "slide", "skim", "scorch", "building_fall"]
+ static var off: bool = false        # the control: every ask goes to the view
+ static var asked: int = 0
+ static var reused: int = 0
++static var short: bool = false
+ static var serial: int = 0          # digs reported so far
+ static var _dug_at: Dictionary = {} # 64 units of the line -> the serial of the last dig there
+ static var _now: Dictionary = {}    # view -> Vector2i(tick, places asked in it)
+ static var _by: Dictionary = {}     # view and match -> {place -> Vector2(height, tick)}
+ 
+ 
+-static func height(S: SimState, pane: Object, x: float, z: float, keep: int = KEEP) -> float:
++static func height(S: SimState, pane: Object, x: float, z: float, keep: int = KEEP, most: int = 0) -> float:
+ 	var who := Vector2i(int(pane.get_instance_id()), int(S.get_instance_id()))
+ 	if not _by.has(who):
+ 		if _by.size() >= 8:
+@@ -31,6 +32,9 @@ static func height(S: SimState, pane: Object, x: float, z: float, keep: int = KE
+ 		if age >= 0 and age < keep:
+ 			reused += 1
+ 			return v.x
++	if most > 0 and spent(pane, S.tick) >= most:
++		short = true      # the caller shows only what it has read, and goes on next picture
++		return 0.0
+ 	var h: float = pane.ground_drawn(S, x, z)
+ 	asked += 1
+ 	var pid: int = int(pane.get_instance_id())
+diff --git a/render/vfx/lips_view.gd b/render/vfx/lips_view.gd
+index f27b0fd..ffed038 100644
+--- a/render/vfx/lips_view.gd
++++ b/render/vfx/lips_view.gd
+@@ -101,6 +101,9 @@ func meshes() -> int:
+ 	return n
+ 
+ 
++var _most: int = 0
++
++
+ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if _yaw != 0.0:
+ 		var at: Vector2 = VfxPin.turned(x, z, _ax, _az, _yaw)
+@@ -109,7 +112,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
+-		return VfxGround.height(S, _pane, x, z, 600)
++		return VfxGround.height(S, _pane, x, z, 600, _most)
+ 	var y: float = WorldTerrain.groundY(S, x, z)
+ 	if _field != null:
+ 		var d: Vector3 = _field.dir_at(x, z, S.frame)
+@@ -362,7 +365,12 @@ func update(lips: VfxLips, S: SimState, cam_x: float, half_w: float, pane = null
+ 		if taken.is_empty():
+ 			if not VfxGround.room(_pane, S.tick, 6):      # not drawn yet: next picture
+ 				continue
++			VfxGround.short = false
++			_most = 12
+ 			taken = _make(S, q)
++			_most = 0
++			if VfxGround.short:      # part read (kept): drawn when whole
++				continue
+ 			_share(lips, q, taken)
+ 			made_new += 1
+ 		_built[q] = taken
+diff --git a/render/vfx/skid_view.gd b/render/vfx/skid_view.gd
+index 6c9b391..e05622b 100644
+--- a/render/vfx/skid_view.gd
++++ b/render/vfx/skid_view.gd
+@@ -135,8 +135,19 @@ func _sod(S: SimState, p: VfxSkid.Piece, grow: float) -> void:
+ 	var gr := PackedFloat32Array()
+ 	for pt: Vector2 in p.top:
+ 		var x: float = SimWrap.wrap(p.x + p.dir * pt.x)
+-		gf.append(_drawn(S, x, front) + 1.5 if near else _ground(S, x, front))
+-		gr.append(_drawn(S, x, rear) + 1.5 if near else _ground(S, x, rear))
++		VfxGround.short = false
++		_most = 12
++		var f_y: float = _drawn(S, x, front) + 1.5 if near else _ground(S, x, front)
++		var r_y: float = _drawn(S, x, rear) + 1.5 if near else _ground(S, x, rear)
++		_most = 0
++		if VfxGround.short:
++			_cut = true
++			break
++		gf.append(f_y)
++		gr.append(r_y)
++	n = gf.size()
++	if n < 2:
++		return
+ 	var show: float = VfxSkid.SOD_SHOW_BH * bh     # the turf seen from over it
+ 	var turf: Color = p.cover.darkened(0.2)
+ 	var under := PackedFloat32Array()
+@@ -215,6 +226,7 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
+ 			_verts = PackedVector3Array()
+ 			_cols = PackedColorArray()
+ 			_yaw = p.yaw
++			_cut = false
+ 			_ax = p.x
+ 			_az = p.z
+ 			if p.shape == "sod":
+@@ -226,7 +238,7 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
+ 				_verts = VfxPin.turn_verts(_verts, SimWrap.sdx(_anchor, p.x), p.z, p.yaw)
+ 			var yc: float = VfxPin.planet_y(_tiles, p.x, p.z) if not ground_over.is_valid() else 0.0
+ 			var had = made
+-			made = [_verts, _cols, _frame, rising, SimWrap.sdx(_anchor, p.x), p.z, p.yaw, false, yc, VfxPin.held(_tiles, p.x, p.z, yc), _frame]
++			made = [_verts, _cols, _frame, rising or _cut, SimWrap.sdx(_anchor, p.x), p.z, p.yaw, false, yc, VfxPin.held(_tiles, p.x, p.z, yc), _frame]
+ 			if had != null and made[0] == had[0]:      # nothing moved: the merged mesh stands
+ 				made[10] = had[10]
+ 		else:
+@@ -266,6 +278,10 @@ var _tiles = null      # and its drawer (RenderTileGround), for the ground as dr
+ 
+ 
+ ## The ground's height where a piece stands, as this pane draws it: beside the line the drawn ground can sit well over the sim's.
++var _most: int = 0      # above 0 while a strip is read: its budget
++var _cut: bool = false
++
++
+ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if _yaw != 0.0:
+ 		var at: Vector2 = VfxPin.turned(x, z, _ax, _az, _yaw)
+@@ -274,7 +290,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
+-		return VfxGround.height(S, _pane, x, z, 600)      # the triangle on the screen, the near ground held down as drawn
++		return VfxGround.height(S, _pane, x, z, 600, _most)      # the triangle on the screen, the near ground held down as drawn
+ 	if _field != null:
+ 		var d: Vector3 = _field.dir_at(x, z, S.frame)
+ 		var h: float = _field.height_at(d)
