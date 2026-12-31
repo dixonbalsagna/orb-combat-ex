@@ -1,0 +1,149 @@
+diff --git a/render/tools/body_height_check.gd b/render/tools/body_height_check.gd
+index 9d41f4f..2dc0375 100644
+--- a/render/tools/body_height_check.gd
++++ b/render/tools/body_height_check.gd
+@@ -114,7 +114,7 @@ func _run() -> void:
+ 		var before: Dictionary = {}
+ 		for pw in main.panes:
+ 			if pw._tiles != null:
+-				before[pw] = [pw._tiles.surface_reads, pw.ground_asks]
++				before[pw] = [pw._tiles.surface_reads, pw.ground_asks, VfxGround.by.get(pw.get_instance_id(), {}).duplicate()]
+ 		main.frame(1.0 / 60.0)
+ 		if S.horde.over != 0:
+ 			break
+@@ -132,6 +132,15 @@ func _run() -> void:
+ 				var loose: int = pw.ground_asks - int(before[pw][1])      # what the effects asked for: pieces of a blow, debris (PaneWorld.ground_drawn)
+ 				loose_most = maxi(loose_most, loose)
+ 				loose_all += loose
++				var ak_mine: Dictionary = {}
++				var ak_now: Dictionary = VfxGround.by.get(pw.get_instance_id(), {})
++				for ak_k in ak_now:
++					var ak_d: int = int(ak_now[ak_k]) - int(before[pw][2].get(ak_k, 0))
++					if ak_d > 0:
++						ak_mine[ak_k] = ak_d
++						VfxGround.tally[ak_k] = int(VfxGround.tally.get(ak_k, 0)) + ak_d
++				if loose == loose_most:
++					VfxGround.worst = ak_mine
+ 				var n: int = tg.surface_reads - int(before[pw][0]) - loose
+ 				most = maxi(most, n - asks)
+ 				over += int(n > asks)
+@@ -170,6 +179,7 @@ func _run() -> void:
+ 	_ok(frames > 500 and over == 0, "once: over %d views drawn, %d worked out more heights than they had bodies (at most %d too many)" % [frames, over, maxi(most, 0)])
+ 	# (One a view until 29 December. Landed earth now reads its height again within 40 pictures, so that it follows ground that is dug under it: 1.11 a view here.
+ 	# The bar was raised to 1.15 after that count, by the Executive Producer; the 12 in one picture is the limit that keeps a picture from being slow, and it stands.)
++	print("ASKS by asker: ", VfxGround.tally, " of ", loose_all, "; the worst picture: ", VfxGround.worst)
+ 	_ok(float(loose_all) <= 1.15 * float(frames) and loose_most <= 12, "the effects ask for few: %d heights over %d views, at most %d in one (no more than 1.15 a view on the whole, 12 in one)" % [loose_all, frames, loose_most])
+ 	_ok(wrong_skip == 0, "unseen: %d bodies passed over as off the screen, %d of their points on it" % [skipped, wrong_skip])
+ 	print("BODY HEIGHT: %d check(s) failed" % failed)
+diff --git a/render/vfx/blow_marks.gd b/render/vfx/blow_marks.gd
+index 3dc75c0..0000628 100644
+--- a/render/vfx/blow_marks.gd
++++ b/render/vfx/blow_marks.gd
+@@ -215,6 +215,7 @@ func _blow(S: SimState, x: float, y: float, z: float, dir: Vector2, w: int) -> v
+ 	_puff(S, 0, at.x + far * float(p("puff_r")[w]) * 0.8, at.y, z - back, float(p("puff_r")[w]), 1.0)
+ 	var step: int = int(p("step"))
+ 	if step >= 2 and _ground.is_valid():
++		VfxGround.who = "blow marks"
+ 		var g: float = _ground.call(x, z)
+ 		if y - g < float(p("near_u")):
+ 			var lie: int = int(p("chips")[w])
+diff --git a/render/vfx/debris.gd b/render/vfx/debris.gd
+index 77d8528..5801125 100644
+--- a/render/vfx/debris.gd
++++ b/render/vfx/debris.gd
+@@ -203,6 +203,7 @@ func step(S: SimState, dt: float) -> void:
+ 		if b.kind == FLAME:
+ 			flame_n += 1
+ 			if not is_nan(b.floor) and ground_of.is_valid() and fposmod(b.age, 0.1) < dt:      # about every 6 ticks
++				VfxGround.who = "flame lying"
+ 				var g: float = ground_of.call(b.x, b.z)
+ 				b.y += g - b.floor
+ 				b.floor = g
+@@ -1170,6 +1171,7 @@ func flame(x: float, y: float, z: float, vx: float, vy: float, size: float, life
+ 	b.col = Color("#ff9a2e")
+ 	b.seed = _rd.next()
+ 	if not is_nan(was) and ground_of.is_valid():
++		VfxGround.who = "flame new"
+ 		var g: float = ground_of.call(b.x, z)
+ 		if absf(was - g) <= STAND_REACH * VfxLook.BH:
+ 			b.y += g - was
+diff --git a/render/vfx/ground_store.gd b/render/vfx/ground_store.gd
+index f6e3e25..9be5123 100644
+--- a/render/vfx/ground_store.gd
++++ b/render/vfx/ground_store.gd
+@@ -10,6 +10,15 @@ const DIGS: Array = ["crater", "slide", "skim", "scorch", "building_fall"]
+ 
+ static var off: bool = false        # the control: every ask goes to the view
+ static var asked: int = 0
++static var who: String = "?"
++static var by: Dictionary = {}      # PRINT ONLY: view -> {asker -> heights asked of it}
++static var tally: Dictionary = {}
++static var worst: Dictionary = {}
++
++
++static func count(pane: Object, name: String) -> void:
++	var t: Dictionary = by.get_or_add(pane.get_instance_id(), {})
++	t[name] = int(t.get(name, 0)) + 1
+ static var reused: int = 0
+ static var _by: Dictionary = {}     # view and match -> {place -> Vector2(height, tick)}
+ 
+@@ -30,6 +39,7 @@ static func height(S: SimState, pane: Object, x: float, z: float) -> float:
+ 			return v.x
+ 	var h: float = pane.ground_drawn(S, x, z)
+ 	asked += 1
++	count(pane, who)
+ 	if store.size() >= CAP:
+ 		store.clear()
+ 	store[at] = Vector2(h, float(S.tick))
+diff --git a/render/vfx/lips_view.gd b/render/vfx/lips_view.gd
+index e53a93e..aacdb66 100644
+--- a/render/vfx/lips_view.gd
++++ b/render/vfx/lips_view.gd
+@@ -109,6 +109,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
++		VfxGround.count(_pane, "lips")
+ 		return _pane.ground_drawn(S, x, z)
+ 	var y: float = WorldTerrain.groundY(S, x, z)
+ 	if _field != null:
+diff --git a/render/vfx/plough_view.gd b/render/vfx/plough_view.gd
+index 8379356..39564db 100644
+--- a/render/vfx/plough_view.gd
++++ b/render/vfx/plough_view.gd
+@@ -121,6 +121,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 		var q: VfxPlough.Piece = fresh[j]
+ 		if j < 4:
+ 			left -= 2
++			VfxGround.who = "plough births"
+ 			q.y0 = _ground(S, q.x0, q.z0)
+ 			q.y1 = _ground(S, q.x1, q.z1)
+ 		elif plough.tick - q.born <= 3:      # only a new throw is ever dropped: old ones are read when a picture has room
+@@ -133,6 +134,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 		if is_nan(p.y0):      # not read yet: shown a picture or two later, or (kept waiting too long) never
+ 			continue
+ 		elif a.k >= 1.0 and left > piled and (nth + plough.tick) % (12 if plough.tick - p.born - p.air * 60.0 < 40.0 else 40) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
++			VfxGround.who = "plough landed"
+ 			p.y1 = _ground(S, p.x1, p.z1)
+ 			left -= 1
+ 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
+@@ -167,6 +169,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 			var rise: float = clampf(float(plough.tick - run.born + 1) / maxf(float(VfxPlough.cfg()["rise_ticks"]), 1.0), 0.0, 1.0)      # it comes up out of the ground
+ 			# a lump with no budget this picture stands on its last height (a picture or two old); unread ones wait
+ 			if left > 0 and (not _pile_y.has(h) or (k + plough.tick) % 2 == 0 or left >= piled):
++				VfxGround.who = "plough pile"
+ 				_pile_y[h] = _ground(S, x, z)
+ 				left -= 1
+ 			if not _pile_y.has(h):
+diff --git a/render/vfx/skid_view.gd b/render/vfx/skid_view.gd
+index 262d10a..64a294a 100644
+--- a/render/vfx/skid_view.gd
++++ b/render/vfx/skid_view.gd
+@@ -270,6 +270,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
++		VfxGround.count(_pane, "skid")
+ 		return _pane.ground_drawn(S, x, z)      # the triangle on the screen, the near ground held down as drawn
+ 	if _field != null:
+ 		var d: Vector3 = _field.dir_at(x, z, S.frame)
