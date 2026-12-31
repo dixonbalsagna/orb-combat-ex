@@ -1,0 +1,77 @@
+diff --git a/ui/core/ui_layout.gd b/ui/core/ui_layout.gd
+index 43ff98c..50f2361 100644
+--- a/ui/core/ui_layout.gd
++++ b/ui/core/ui_layout.gd
+@@ -279,6 +279,9 @@ func _place_faces() -> void:
+ ## the damage chip, the strip, the ring map, the pause button, the feedback pill and every touch button; if any of them is in the way the slot stays
+ ## empty and the prompt row's own Transform chip carries it (and, on touch, the lit button). Portrait has no column room: the touch button carries it.
+ static var step_forms := true   # hud_check's control: off is the one fixed place under the column
++static var second_place := true   # hud_check's control: off ignores "first place taken"
++var form_taken: Array = [false, false]   # no room under this column: form[i] keeps the column's x, width and height, and the sign may only take the second place
++var form_blocks: Array = []   # what the chip must not cover, at either place
+ var form_why: Array = ["", ""]   # what each column's chip stepped past (the check prints it)
+ const FORM_NAMES: Array = ["bark0", "bark1", "damage_chip", "strip", "ring", "read_slot", "pause_btn", "feedback_btn", "face0", "face1"]
+ 
+@@ -286,6 +289,8 @@ const FORM_NAMES: Array = ["bark0", "bark1", "damage_chip", "strip", "ring", "re
+ func _place_forms() -> void:
+ 	form = [Rect2(), Rect2()]
+ 	form_why = ["", ""]
++	form_taken = [false, false]
++	form_blocks = []
+ 	if portrait:
+ 		return
+ 	var gap: float = 12.0 * s
+@@ -295,6 +300,7 @@ func _place_forms() -> void:
+ 		for k in touch_keys():
+ 			var c: Dictionary = touch_ctrl[k]
+ 			obstacles.append(Rect2(float(c.x) - float(c.r) - 6.0 * dp, float(c.y) - float(c.r) - 6.0 * dp, (float(c.r) + 6.0 * dp) * 2.0, (float(c.r) + 6.0 * dp) * 2.0))
++	form_blocks = obstacles
+ 	for i in range(2):
+ 		var p: Rect2 = plate[i]
+ 		var top: float = col_end(i) + gap
+@@ -321,6 +327,9 @@ func _place_forms() -> void:
+ 		clash = clash or not Rect2(Vector2.ZERO, vp).encloses(r) or r.end.y > vp.y * 0.7
+ 		if not clash:
+ 			form[i] = r
++		elif r.size.x > 0.0:
++			form[i] = Rect2(x0, top, r.size.x, fh)
++			form_taken[i] = true
+ 
+ 
+ ## One layout pass at the current scale `s`.
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 75c29aa..eb6981e 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -7363,6 +7363,9 @@ func _update_form(reduced: bool) -> void:
+ 					an = (anchor_fn.call(i) as Dictionary).get("other", an)
+ 				if bool(an.get("visible", false)):
+ 					bodies.append(UiHints.body_box(an, layout.vp))
++			bodies.append_array(layout.form_blocks)   # a face or a speech line is not covered at either place
++			if UiLayout.second_place and bool(layout.form_taken[i]):
++				bodies.append(box)
+ 			at = UiFormPrompt.place([box, up_box], bodies, _form_at[i], _form_since[i], _form_pushed[i])
+ 			if at == 1:
+ 				box = up_box
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 4d1e360..235c351 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -22723,6 +22723,17 @@ func _horde_real_start_rules() -> void:
+ 		hud._update_form(true)   # at once, so no tick of the match undoes the stage
+ 		print("split half %d: form0=%s form1=%s s=%s vp=%s plan_first=%s plan_second=%s place=%d why=%s" % [half + 1, hud.layout.form[0], hud.layout.form[1], hud.layout.s, hud.layout.vp, UiFormPrompt.plan(hud.hub.models[half], hud.layout.form[half], hud.layout.s, hud._o()).size(), UiFormPrompt.plan(hud.hub.models[half], Rect2(Vector2(hud.layout.form[half].position.x, hud.size.y * 0.16), hud.layout.form[half].size), hud.layout.s, hud._o()).size(), hud._form_at[half], hud.layout.form_why])
+ 		_ok(not (hud._form_plan[half] as Dictionary).is_empty() and hud._form_at[half] == 1, "signs in a split Pile-On: half %d, an enemy on the first place, the sign is shown in the second (place %d)" % [half + 1, hud._form_at[half]])
++		if bool(hud.layout.form_taken[half]):
++			var seen_taken: Array = []
++			hud.anchor_fn = func(_k): return {}
++			for on_flag in [true, false]:
++				UiLayout.second_place = on_flag
++				hud._form_at[half] = -1
++				hud._form_pushed[half] = false
++				hud._update_form(true)
++				seen_taken.append(hud._form_at[half])
++			UiLayout.second_place = true
++			_ok(seen_taken == [1, 0], "signs in a split Pile-On: half %d's first place is taken (%s), so the second is used; control, the flag ignored, takes the first (%s)" % [half + 1, hud.layout.form_why[half], str(seen_taken)])
+ 	hud.anchor_fn = split_real; UiData._feature_override = split_was
+ 	await menu_start.call("horde", 1)
+ 	main.host.hub.slot_device[0] = "pad"   # player one on a controller, as a plugged-in pad's start leaves them

@@ -1,0 +1,50 @@
+diff --git a/ui/core/ui_layout.gd b/ui/core/ui_layout.gd
+index 50f2361..875726c 100644
+--- a/ui/core/ui_layout.gd
++++ b/ui/core/ui_layout.gd
+@@ -286,6 +286,11 @@ var form_why: Array = ["", ""]   # what each column's chip stepped past (the che
+ const FORM_NAMES: Array = ["bark0", "bark1", "damage_chip", "strip", "ring", "read_slot", "pause_btn", "feedback_btn", "face0", "face1"]
+ 
+ 
++## What the sign's chip must not cover: the obstacles of its placing, and the plates, figures, cards and prompt row (read when asked: some are placed after the chip).
++func form_covers() -> Array:
++	return form_blocks + [plate[0], plate[1], silhouette[0], silhouette[1], cards[0], cards[1], prompts[0], prompts[1]]
++
++
+ func _place_forms() -> void:
+ 	form = [Rect2(), Rect2()]
+ 	form_why = ["", ""]
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index e41738f..ee6a576 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -7364,7 +7364,7 @@ func _update_form(reduced: bool) -> void:
+ 				if bool(an.get("visible", false)):
+ 					bodies.append(UiHints.body_box(an, layout.vp))
+ 			if UiLayout.second_place:
+-				bodies.append_array(layout.form_blocks)   # a face or a speech line is not covered at either place
++				bodies.append_array(layout.form_covers())   # a face or a speech line is not covered at either place
+ 			if UiLayout.second_place and bool(layout.form_taken[i]):
+ 				bodies.append(box)
+ 			at = UiFormPrompt.place([box, up_box], bodies, _form_at[i], _form_since[i], _form_pushed[i])
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 756a362..77aa1f2 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -10823,7 +10823,7 @@ func _form_prompt_rules() -> void:
+ 				shown_n += 1
+ 				if bool(lay.form_taken[slot]):   # no room under the column: the chip takes the second place, or nothing
+ 					fr = Rect2(fr.position.x, sz.y * 0.16, fr.size.x, fr.size.y)
+-					if lay.form_blocks.any(func(o): return (o as Rect2).has_area() and fr.intersects(o)):
++					if lay.form_covers().any(func(o): return (o as Rect2).has_area() and fr.intersects(o)):
+ 						continue   # covered: no sign
+ 				if not Rect2(Vector2.ZERO, sz).encloses(fr):
+ 					bad_clear += 1
+@@ -10832,6 +10832,7 @@ func _form_prompt_rules() -> void:
+ 					bad_clear += 1
+ 				for o in others:
+ 					if (o as Rect2).size.y > 0.0 and fr.intersects(o):
++						print("chip overlap: %s touch=%s column %d taken=%s chip %s on obstacle %d of others %s" % [sz, touch, slot + 1, lay.form_taken[slot], fr, others.find(o), o])
+ 						bad_clear += 1
+ 				var mm := UiFighterModel.new()
+ 				mm.slot = slot
