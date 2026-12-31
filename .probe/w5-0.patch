@@ -1,0 +1,21 @@
+diff --git a/render/camera/tests/pile_wider_check.gd b/render/camera/tests/pile_wider_check.gd
+index 440b7e6..8d888a1 100644
+--- a/render/camera/tests/pile_wider_check.gd
++++ b/render/camera/tests/pile_wider_check.gd
+@@ -307,8 +307,16 @@ static func _line_up(S: SimState, fr: SplitFrame, places: Array) -> float:
+ func _horizon() -> void:
+ 	var su: Dictionary = WorldDefault.apply(PC.PLAYS.duplicate(true), 11762653, false)
+ 	su["planetSize"] = "small"
++	# the place, by name: the planet's own first start. Since 31 December a match whose start lies in water moves to the next one, and this row stood on other ground.
++	# A start the list doesn't know is never moved, so its first figure (a float's 16 hex digits) differs in the last bit: the same place. --moved: wherever the match goes by itself (the control).
++	var first: Dictionary = {} if OS.get_cmdline_user_args().has("--moved") else WorldStarts.baked(su)
++	if not first.is_empty():
++		su["arena"] = (first.arena as Dictionary).duplicate(true)
++		var c0: String = String(su.arena.c[0])
++		su.arena.c[0] = c0.left(-1) + ("%x" % (c0.right(1).hex_to_int() ^ 1))
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, 11762653, {"p1": false, "p2": true}, su)
++	print("  the horizon's place: %s, start %s, the player at %.0f on %.0f" % ["the first of the list" if not first.is_empty() else "the match's own", str(CamPlaces.frame_of(S)), S.fighters[0].x, S.fighters[0].y])
+ 	for t in range(240):
+ 		SimCore.step(S, [null, null])
+ 		S.out.fx.clear()
