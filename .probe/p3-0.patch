@@ -1,0 +1,32 @@
+World: a cap on leaving a rising face, switch contact.json bounce.faceCap (off). Base 8d3bde037. NOT parsed, not run.
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 17aa749..5ccb733 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -332,6 +332,7 @@ static func _cache() -> void:
+ 	K_TUMBLEBELOW = float(D.bands.tumbleBelow)
+ 	K_HOPSPEED = float(D.bounce.hopSpeed)
+ 	K_HOPLIFT = float(D.bounce.hopLift)
++	K_FACECAP = bool(D.bounce.get("faceCap", false))
+ 	K_TKEEP = float(D.bounce.tangentKeep)
+ 	K_VKEEP = D.bounce.vertKeep
+ 	K_PERTIER = D.bounce.perTier
+@@ -812,6 +813,10 @@ static func groundPhase(S: SimState, b: Body, ev: Array) -> void:
+ 	var g: float = WorldTerrain.groundY(S, b.x, b.z)
+ 	if b.y <= g:
+ 		_land(S, b, g, ev)
++		if K_FACECAP and b.thrown and b.vy > 0.0:   # a heavy body rides up a face, it does not spring off it
++			var face: float = _gslope(S, b.x, b.z) * signf(b.vx)
++			if face > 0.0:
++				b.vy = minf(b.vy, face * absf(b.vx))
+ 	if b.y > SimConst.CEILING:
+ 		b.y = SimConst.CEILING
+ 		b.vy = SimMathx.jmin(b.vy, 0.0)
+@@ -1043,6 +1048,7 @@ static func aroundY(S: SimState, x: float, z: float = 0.0) -> float:
+ 
+ 
+ static var K_CREST: bool = false   # contact.json leave.crestBack
++static var K_FACECAP: bool = false   # contact.json bounce.faceCap: a thrown body never leaves a rising face steeper than that face (off: the key left out)
+ ## the ground as it was before any trench: the slide's own piece is laid behind him every tick, and read as it lies it is a rise everywhere.
+ static func _untrenched(S: SimState, x: float, z: float) -> float:
+ 	var xw: float = SimWrap.wrap(x)
