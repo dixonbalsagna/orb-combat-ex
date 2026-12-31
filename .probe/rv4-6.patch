@@ -1,0 +1,400 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index f0a9ebe..bef2f90 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -78,7 +78,7 @@
+     {"fodder": 31, "bruiser": 15, "speedster": 11}
+   ],
+   "_waves": "eight waves, 357 bodies alone (three more fodder in each of waves 2 to 7 and five more in wave 8, Game Design's rulings-2026-12-13.md section 5, 15 December: wave 8 back over 60 s), shaped to Game Design's target 4 (docs/design/pile-on-tuning.md: a short fodder-only wave 1, each wave a little longer with more grunts); the kind of the next body is a keyed draw over what its wave has left",
+-  "rest": {"ticks": 600, "backBody": 0, "swing": {"enabled": false, "minDeg": 45.0, "maxDeg": 135.0, "settleSec": 2.0, "reach": 6000.0, "cause": "form", "moment": 3.0, "sameSize": 6.0, "sizeBand": 30.0, "sameSide": 2.0, "lens": {"enabled": false, "minPlanet": "medium", "unshown": 20.0, "kinds": {"city": 3.0, "town": 2.0, "peak": 1.0}, "centre": 1.0}}},
++  "rest": {"ticks": 600, "backBody": 0, "swing": {"enabled": false, "minDeg": 45.0, "maxDeg": 135.0, "settleSec": 2.0, "reach": 6000.0, "cause": "form", "moment": 3.0, "sameSize": 6.0, "sizeBand": 30.0, "sameSide": 2.0, "lens": {"enabled": false, "minPlanet": "medium", "unshown": 20.0, "kinds": {"city": 3.0, "town": 2.0, "peak": 1.0}, "centre": 1.0}, "land": {"enabled": false, "angles": 4, "body": 0.15, "up": 1.8, "out": 18.7, "side": 18.0, "every": 4.5, "at": [0.08, 0.19, 0.32, 0.51, 0.75, 0.94]}}},
+   "tip": {
+     "_note": "Pile-On's tips (Game Design, rulings-2026-12-15.md sections 2.1 and 5; DirSwing.atFell): a heavy that fells a pack body may tip the course minDeg to maxDeg at the impact, at least minSec apart, toward the best town or city in sight within windowDeg of straight behind the fight that the run hasn't shown and wasn't steered away from (fewest tips to the lens among equals); a send at a building off the ring toward that building, up to roofDeg. With none, fallback \"direction\": the direction score's best in the window; \"none\": no tip. showEvery and showRuns: the shown list's samples (ticks apart, and how many running in the lens mark a landmark shown). sightD (section 6.1): the shown list, the tips, the rest swing's lens and the view read count only landmarks within sightD units of the player (DirSwing.reach); a launch's landmark swing doesn't read it; 0, no cap, as since World's sight fix (58584b237), when every reader asks the picture itself (WorldLandmarks.sees). Off on main.",
+     "enabled": false,
+diff --git a/docs/director/tools/director-checks.json b/docs/director/tools/director-checks.json
+index 214b202..82d00f9 100644
+--- a/docs/director/tools/director-checks.json
++++ b/docs/director/tools/director-checks.json
+@@ -3,6 +3,7 @@
+   "checks": [
+     { "check": "pile_chase_check", "plan": "off", "why": "Pile-On: flying after the one you sent (data/fight/horde.json chase); run it on --planet=7 and 9, and with --old" },
+     { "check": "throw_fly_check", "plan": "keep", "nov": 0, "limit": 600, "why": "a clinch's throw up or down flies there and never jumps, its opening counts from there, and a rollback on the way ends the same (interrupts.json grapple.throw.fly, off)" },
++    { "check": "rest_land_check", "plan": "keep", "nov": 0, "limit": 600, "why": "Pile-On's turn between waves takes a side with no hill over the sight line (horde.json rest.swing.land, off)" },
+     { "check": "a_press_check", "plan": "keep", "nov": 7, "why": "A grabs up close and taunts elsewhere" },
+     { "check": "witness_rows_check", "plan": "keep", "nov": 22, "why": "with plain_fight on, Witness fills from the blows the Protagonist guards (a heavy more than a light, a guard break nothing) and no building feeds it; off, as today (Combat's rows, rulings-2026-12-18 section 6)" },
+     { "check": "brink_fair_check", "plan": "keep", "nov": 115, "limit": 600, "why": "a person on the brink holds on at 0.35 whatever they press (the computer's average), with the tilts, and over a network; the computer's side is as it was" },
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 3f5d73d..657e8f8 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -49,7 +49,7 @@ const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_abov
+                          # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
+                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
+                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
+-const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
++const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+@@ -205,6 +205,8 @@ static func pileOnSwitch(id: String, on: bool, to = true) -> bool:
+ 			_was.erase(id)
+ 	elif id == "rest_swing":
+ 		DirSwing.setRestForce(1 if on else -1)
++	elif id == "rest_land":
++		DirSwing.setLandForce(1 if on else -1)   # (read only by DirSwing.atRest)
+ 	elif id == "rear_third":
+ 		rearThird(_held(id, on, DirHorde.rearOn()))
+ 	elif id == "pile_on_tips":
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index bf87a27..ebc56a1 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -1791,6 +1791,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 				best = e
+ 		if best != null:
+ 			all.sort_custom(func(a, b): return float(a.s) > float(b.s))
++			if landOn():
++				best = _landPick(S, A, pv, all, float(c.minDeg), cap, last)
+ 			_explain(S, "rest", all, true, "fighter" if one else "pair", 0)
+ 			var ls: Dictionary = {"deg": float(best.turn), "cause": String(c.cause)}
+ 			if one:
+@@ -1818,6 +1820,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 	if best == null:
+ 		return   # nothing to turn to in reach this tick
+ 	all.sort_custom(func(a, b): return float(a.s) > float(b.s))
++	if landOn():
++		best = _landPick(S, A, pv, all, float(c.minDeg), cap, last)
+ 	_explain(S, "rest", all, true, "fighter" if one else "pair", 0)
+ 	var spec: Dictionary = {"deg": float(best.turn), "cause": String(c.cause)}
+ 	if one:
+@@ -1825,6 +1829,143 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 	_take(S, "rest", A, best, spec, "fighter" if one else "pair")
+ 
+ 
++# ---- the rest looks at the land first (horde.json rest.swing.land) ---------------------------------------
++
++static var _landForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on (net/tools/trial.gd's rest_land row)
++static var landForTests: Callable = Callable()   # tests only: the height at a unit vector, in place of the planet's
++static var landReads: int = 0   # tests only: heights read so far
++static var _landAt: Array = []        # what _landMemo was worked out for: the planet, the line and the place on it
++static var _landMemo: Dictionary = {}   # the land over the line by end angle there. A pure function of _landAt, so it's a cache and no state: a rollback or the other machine gets the same
++
++
++static func landOn() -> bool:
++	return bool(_landCfg().get("enabled", false)) if _landForce < 0 else _landForce == 1
++
++
++static func setLandForce(v: int) -> void:
++	_landForce = v
++	_landAt = []
++
++
++static func _landCfg() -> Dictionary:
++	return _restCfg().get("land", {})
++
++
++static func _landH(P, fr: Dictionary, phi: float, d: float) -> float:
++	var q: Array = _along(fr, phi, d)
++	landReads += 1
++	return maxf(0.0, float(landForTests.call(q)) if landForTests.is_valid() else WorldField.heightBake(P, q[0], q[1], q[2]))
++
++
++## How far the ground as generated (never dug) stands over the sight line once the line has turned `turn` degrees about x: from a lying body (land.body up) anywhere within land.side of the turn's middle to a
++## nominal lens (land.up, land.out), the most of it, in body heights. 0 or less: free. x is taken on a grid of four body heights and the angle to a quarter degree, so asks from one spot are worked out once.
++static func landOver(S: SimState, x: float, turn: float) -> float:
++	var bh: float = DirBands.BH
++	var px: float = SimWrap.wrap(round(x / (4.0 * bh)) * 4.0 * bh)
++	var f = S.frame
++	var at: Array = [f.seed, f.gen, f.px, f.py, f.pz, f.tx, f.ty, f.tz, f.x0, px]
++	if at != _landAt:
++		_landAt = at
++		_landMemo = {}
++	var key: int = int(round(turn * 4.0))
++	if _landMemo.has(key):
++		return _landMemo[key]
++	var c: Dictionary = _landCfg()
++	var P = _planet(S)
++	var fr: Dictionary = _frame(S, px)
++	var way: float = float(key) / 4.0
++	var n: int = int(round(float(c.side) / float(c.every)))
++	var most: float = -INF
++	for i in range(-n, n + 1):
++		var a: float = float(i) * float(c.every) * bh
++		var g: float = _landH(P, fr, way if a >= 0.0 else way + 180.0, absf(a))
++		for u in c.at:
++			var out_: float = float(c.out) * bh * float(u)
++			var phi: float = way + WorldPlanet.atan2f(out_, a) * 180.0 / SimMathx.PI
++			var h: float = _landH(P, fr, phi, SimDetMath.hypot(a, out_)) - out_ * out_ * SimMathx.PI / SimConst.W
++			most = maxf(most, (h - g) / bh - (float(c.body) + (float(c.up) - float(c.body)) * float(u)))
++	_landMemo[key] = most
++	return most
++
++
++## The rest's pick with the land asked first. all: today's candidates, best first; the first with no land over the line is it. Then land.angles even ones each way: of the free, one that still shows a landmark
++## this run hasn't, then the one variety likes best. None free: the lowest land of all. With the walls each is judged where the core would stop it, within 5 degrees. The pick comes first in `all`, for the feed.
++static func _landPick(S: SimState, A, pv: float, all: Array, lo: float, cap: float, last: bool) -> Dictionary:
++	var c: Dictionary = _restCfg()
++	var clear: Array = [cap, cap]
++	if S.wallsOn:
++		clear = [SimSwing.clearAngle(S, pv, cap, 1.0), SimSwing.clearAngle(S, pv, cap, -1.0)]
++	var best = null
++	var low: float = INF
++	for e in all:
++		var w: float = _landEnd(S, pv, float(e.turn), lo, clear)
++		(e.parts as Array).append(["land over", w])
++		if w < low:
++			low = w
++			best = e
++		if w <= 0.0:
++			break
++	if low > 0.0:
++		var free: Array = []
++		var n: int = int(c.land.angles)
++		for k in range(2 * n):
++			var t: float = (1.0 if k < n else -1.0) * (lo + (cap - lo) * float(k % n) / float(maxi(1, n - 1)))
++			var w: float = _landEnd(S, pv, t, lo, clear)
++			var v: float = 0.0
++			if last and absf(absf(t) - float(_g(S, W_SIZE))) < float(c.sizeBand):
++				v -= float(c.sameSize)
++			if last and signf(t) == float(_g(S, W_SIDE)):
++				v -= float(c.sameSide)
++			var e: Dictionary = {"turn": t, "id": -1, "kind": "open", "s": float(c.moment) + v, "parts": [["moment", float(c.moment)], ["rest variety", v], ["land over", w]]}
++			if w <= 0.0:
++				free.append(e)
++			elif w < low:
++				low = w
++				best = e
++		if not free.is_empty():
++			if lensOn() and not lensBlindForTests:
++				_landLens(S, A, pv, free)
++			best = free[0]
++			for e in free:
++				if float(e.s) > float(best.s):
++					best = e
++	if best == null:
++		best = all[0]   # the walls bar every one: today's, which the core refuses, and it's asked again
++	all.erase(best)
++	all.push_front(best)
++	return best
++
++
++## The land at the angle a turn would really end at; INF for one the walls would refuse.
++static func _landEnd(S: SimState, pv: float, turn: float, lo: float, clear: Array) -> float:
++	var c: float = float(clear[0] if turn > 0.0 else clear[1])
++	if c < lo:
++		return INF
++	return landOver(S, pv, turn if absf(turn) <= c else signf(turn) * maxf(lo, floor(c / 5.0) * 5.0))
++
++
++## A free even angle that ends with an unshown landmark in the lens scores as the lens's own picks do.
++static func _landLens(S: SimState, A, pv: float, free: Array) -> void:
++	var lc: Dictionary = _lensCfg()
++	var half: float = float(cfg().landmark.viewHalfDeg)
++	var fr: Dictionary = _frame(S, pv)
++	var eyeAlt: float = maxf(0.0, float(A.y))
++	var marks: Array = reach(S, fr, eyeAlt)
++	for e in free:
++		var most: float = -INF
++		for L in marks:
++			var off: float = absf(_wrap180(float(e.turn) - _phi(L.q, fr) - 90.0))
++			var s: float = float(lc.unshown) + float(lc.kinds.get(String(L.kind), 0.0)) - float(lc.centre) * off / maxf(1.0, half)
++			if off > half or s <= most or (S.hordeOn and DirHorde.shown(S, int(L.id))) or not showsAfter(S, fr, eyeAlt, L, float(e.turn)):
++				continue
++			most = s
++			e["id"] = int(L.id)
++			e["kind"] = String(L.kind)
++		if most > -INF:
++			e["s"] = float(e.s) + most
++			(e.parts as Array).append(["landmark", most])
++
++
+ ## The core's cause and its rate for one of ours: a flight an AI chose runs as a chase.
+ static func _coreCause(cause: String) -> String:
+ 	return "chase" if cause == "flee" else cause
+diff --git a/sim/director/tools/rest_land_check.gd b/sim/director/tools/rest_land_check.gd
+new file mode 100644
+index 0000000..afd32f2
+--- /dev/null
++++ b/sim/director/tools/rest_land_check.gd
+@@ -0,0 +1,138 @@
++extends SceneTree
++## Pile-On's turn between waves looks at the land first (data/fight/horde.json rest.swing.land, off; DirSwing._landPick, landOver). The hills are staged (DirSwing.landForTests), the choice is the game's own
++## (DirSwing.atRest). Every row's control is the same ask with the switch off.
++##   godot --headless --path . --script res://sim/director/tools/rest_land_check.gd
++
++const BH: float = 75.0
++
++var failed: int = 0
++var S: SimState
++var A
++var fr: Dictionary
++
++
++func _init() -> void:
++	DirSwing.setRestForce(1)
++	S = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3})
++	S.wallsOn = false
++	A = S.fighters[0]
++	for _t in range(400):
++		A.hp = A.maxhp
++		SimCore.step(S, [null, null, null, null, null])
++	var lo: float = float(DirSwing._restCfg().minDeg)
++	var cap: float = DirSwing.restMost(600)
++	var mark: Dictionary = {}
++	for k in range(int(SimConst.W / (4.0 * BH))):
++		A.x = float(k) * 4.0 * BH
++		A.y = SimFighter.floorFor(S, A, A.x, A.z)
++		DirSwing.landForTests = func(_q): return 0.0
++		mark = _ask(1, false)
++		if mark.asked and mark.id >= 0:
++			break
++	_ok(mark.get("id", -1) >= 0, "a place where the turn goes to a landmark with the switch off (%s)" % str(mark))
++	fr = DirSwing._frame(S, float(A.x))
++	var flat: Dictionary = _ask(1, true)
++	_ok(flat.asked and flat.deg == mark.deg, "flat land: on and off turn the same (%.1f, %.1f)" % [flat.deg, mark.deg])
++	var h0: String = _hash(false)
++	var land: Dictionary = DirSwing._restCfg().land
++	DirSwing._restCfg().erase("land")
++	var h1: String = _hash(null)
++	DirSwing._restCfg()["land"] = land
++	_ok(h0 == h1, "off, the state's hash is the same as with no such block in the data")
++	DirSwing.landForTests = _hill.bind(float(mark.deg))
++	var off: Dictionary = _ask(1, false)
++	DirSwing.setLandForce(1)
++	DirSwing.landReads = 0
++	var on: Dictionary = _ask(1, true)
++	var paid: int = DirSwing.landReads
++	var at_mark: float = DirSwing.landOver(S, A.x, off.deg)
++	var at_on: float = DirSwing.landOver(S, A.x, on.deg)
++	_ok(off.deg == mark.deg and at_mark > 1.0, "  control, a hill where the landmark's turn ends: off still takes it (%.1f degrees, the hill %.1f body heights over the line)" % [off.deg, at_mark])
++	_ok(on.asked and on.deg != off.deg and at_on <= 0.0, "a hill where the landmark's turn ends: on takes a free side (%.1f degrees, %.2f)" % [on.deg, at_on])
++	_ok(_hash(true) != _hash(false), "  control: on and off then end in different states")
++	DirSwing.landForTests = _hill.bind(float(mark.deg))
++	_ask(1, true)
++	DirSwing.landReads = 0
++	_ask(1, true)
++	_ok(paid > 0 and paid <= 63 * 12 and DirSwing.landReads == 0, "one choice reads %d heights; asked again from the same place, %d" % [paid, DirSwing.landReads])
++	var want: float = -lerpf(lo, cap, 1.0 / 3.0)
++	DirSwing.landForTests = _ring.bind(want)
++	DirSwing._landAt = []   # (other land: nothing kept)
++	var none: Dictionary = _ask(1, true)
++	var least: float = INF
++	for k in range(8):
++		least = minf(least, DirSwing.landOver(S, A.x, (1.0 if k < 4 else -1.0) * lerpf(lo, cap, float(k % 4) / 3.0)))
++	var got: float = DirSwing.landOver(S, A.x, none.deg)
++	_ok(none.asked and got > 0.0 and got <= least, "land on every side: the lowest (%.1f degrees, %.2f body heights over; the lowest of the eight %.2f)" % [none.deg, got, least])
++	DirSwing.lensBlindForTests = true
++	DirSwing.landForTests = func(_q): return 0.0
++	DirSwing._landAt = []   # (other land: nothing kept)
++	var b0: Dictionary = _ask(1, false)
++	var b1: Dictionary = _ask(1, true)
++	DirSwing.lensBlindForTests = false
++	_ok(b0.asked == b1.asked and (not b0.asked or b0.deg == b1.deg), "no landmark in reach, flat land: on turns as off does (%.1f, %.1f)" % [b1.deg, b0.deg])
++	DirSwing.landForTests = Callable()
++	DirSwing.setLandForce(1)
++	var seam: float = 0.0
++	for t in [-90.0, 45.0, 135.0]:
++		var w0: float = DirSwing.landOver(S, 0.0, t)
++		seam = maxf(seam, absf(w0 - DirSwing.landOver(S, SimConst.W - 1.0, t)))
++	_ok(seam < 0.000001, "the seam, the planet's own land: the same from both sides (%.6f apart)" % seam)
++	DirSwing.setLandForce(-1)
++	DirSwing.setLensForce(-1)
++	DirSwing.setRestForce(-1)
++	print("REST LAND: %d check(s) failed" % failed)
++	quit(1 if failed > 0 else 0)
++
++
++func _ok(good: bool, what: String) -> void:
++	print(("ok    " if good else "FAIL  ") + what)
++	if not good:
++		failed += 1
++
++
++## One ask of the rest, as at its start: what it turned to. land null: as the data has it.
++func _ask(lens: int, land) -> Dictionary:
++	DirSwing.setLensForce(lens)
++	if land != null:
++		DirSwing._landForce = 1 if land else 0
++	else:
++		DirSwing._landForce = -1
++	S.swing.active = false
++	DirSwing._s(S, DirSwing.W_LAST, 0)
++	S.out.fx.clear()
++	DirSwing.atRest(S, 600, 600)
++	var r: Dictionary = {"asked": S.swing.active, "deg": 0.0, "id": DirSwing._g(S, DirSwing.W_PLACE) - 1}
++	for e in S.out.fx:
++		if e.type == "cue" and String(e.kind) == "swing_place" and String(e.source) == "rest":
++			r.deg = float(e.amount)
++	S.out.fx.clear()
++	return r
++
++
++func _hash(land) -> String:
++	var snap = NetSnapshot.take(S)
++	_ask(1, land)
++	var h: String = SimHash.stateHash(S).gameplay
++	NetSnapshot.restore(S, snap)
++	SimField.bindStep(S)
++	A = S.fighters[0]
++	return h
++
++
++func _where(q: Array) -> Array:
++	var M: Array = fr.M
++	return [DirSwing._phi(q, fr), WorldPlanet.acosf(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R / BH]
++
++
++## A hill 12 body heights high in front of the line as it stands after `turn`, 3 to 10 body heights out.
++func _hill(q: Array, turn: float) -> float:
++	var w: Array = _where(q)
++	return 12.0 * BH if w[1] > 3.0 and w[1] < 10.0 and absf(DirSwing._wrap180(float(w[0]) - turn - 90.0)) < 30.0 else 0.0
++
++
++## Land on every side, lowest in front of the line as it stands after `turn`.
++func _ring(q: Array, turn: float) -> float:
++	var w: Array = _where(q)
++	return BH * (12.0 - 6.0 * cos(deg_to_rad(DirSwing._wrap180(float(w[0]) - turn - 90.0)))) if w[1] > 3.0 and w[1] < 10.0 else 0.0
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index bfab0e9..8b10170 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -296,6 +296,18 @@
+             "sameSize": { "type": "number", "minimum": 0 },
+             "sizeBand": { "type": "number", "minimum": 0, "maximum": 180 },
+             "sameSide": { "type": "number", "minimum": 0 },
++            "land": {
++              "type": "object",
++              "description": "The rest swing looks at the land first (DirSwing._landPick): no angle that ends with generated ground over the sight line while a free one is left. angles: even ones each way beside today's. body, up, out, side, every: body heights (the lying body, the nominal lens's height and distance, how far to each side and how close the columns). at: shares of the way to the lens. Off on main.",
++              "required": ["enabled", "angles", "body", "up", "out", "side", "every", "at"],
++              "properties": {
++                "enabled": { "type": "boolean" },
++                "angles": { "type": "integer", "minimum": 1, "maximum": 12 },
++                "body": { "type": "number", "exclusiveMinimum": 0 }, "up": { "type": "number", "exclusiveMinimum": 0 }, "out": { "type": "number", "exclusiveMinimum": 0 }, "side": { "type": "number", "exclusiveMinimum": 0 }, "every": { "type": "number", "exclusiveMinimum": 0 },
++                "at": { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 } }
++              },
++              "additionalProperties": false
++            },
+             "lens": {
+               "type": "object",
+               "description": "The rest swing aims at the lens (rulings-2026-12-15.md section 4.1): among its sizes, the one that ends with the best landmark in view behind the fight. Off on main.",
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index b755d56..fa317a5 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -704,6 +704,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "rest_land",
++      "what": "In Pile-On, the turn between waves looks for a side with no hill in front of the fight.",
++      "owner": "Encounter (docs/director/pending/rest-land/)",
++      "file": "data/fight/horde.json",
++      "path": ["rest", "swing", "land", "enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "rest_lens",
+       "what": "In Pile-On on medium and larger planets, the turn between waves brings a town, a skyline or a mountain into view behind the fight, one you haven't seen yet where there is one. On the small planet it's off.",
