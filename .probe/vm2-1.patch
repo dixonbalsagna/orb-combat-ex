@@ -1,0 +1,261 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index b599dbb..9b1332e 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -875,6 +875,9 @@ const LF_RATE: float = 7.0            # ... the picture going up and back for it
+ const LF_WIDE: float = 96.0           # ... that ground: the lowest of five places this far to either side of a fighter, units
+ const LF_HARD: float = 0.5            # ... and over the land right under it by this many body heights at once, whatever the spring has got to ...
+ const LF_CEIL: float = 0.9            # ... that land no higher than this over the line's ground, body heights (the near ramp's ceiling)
++const LF_OUT: float = 1.25          # ... in a deep hole, where the feet leave the lift too little room: the picture this much wider at the most ...
++const LF_OUT_IN: float = 40.0        # ... going out as a spring that never swings past, 1 / s (most of the way in six ticks), and back at LF_RATE ...
++const LF_OUT_NEAR: float = 4.0       # ... and a fighter not rising, this many body heights or less over the hole's floor, counts as standing on it
+ const LF_LET: float = 3.0             # ... let go again at this rate, 1 / s
+ const CT_IN: float = 0.5              # crater-tip: only for a player whose feet are this far under the ground as it was before any hit, body heights ...
+ const CT_WAIT: int = 10               # ... and whom the land in front has hidden from the waist up for this many ticks running (a sixth of a second)
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index f4c5c59..c386015 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -109,6 +109,9 @@ var _lf_m: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])    # how much hig
+ var _lf_v: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
+ var _lf_e: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])    # ... what the land right under the lens added at once
+ var _lf_up: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # ... and both together, as drawn
++var _lf_w: PackedFloat64Array = PackedFloat64Array([1.0, 1.0])    # how much wider each half's picture is where the feet leave the lift too little room, and its pace
++var _lf_wv: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
++var _lf_wide: PackedFloat64Array = PackedFloat64Array([1.0, 1.0])   # ... as drawn
+ var crater_tip: bool = CamPlaces.piece("craterTip")   # crater-tip (CamParams.CT_*; data/camera/swing.json pieces, off): one tip down for a player whom the land in front of a hole hides
+ var _ct: Array = [CraterTip.new(), CraterTip.new()]   # each half's
+ var _ct_new: bool = true          # the next picture starts where it should be (a cut)
+@@ -884,6 +887,9 @@ func _as_new() -> void:
+ 	_lf_m = PackedFloat64Array([0.0, 0.0])
+ 	_lf_v = PackedFloat64Array([0.0, 0.0])
+ 	_lf_e = PackedFloat64Array([0.0, 0.0])
++	_lf_w.fill(1.0)
++	_lf_wv.fill(0.0)
++	_lf_wide.fill(1.0)
+ 	_lf_up = PackedFloat64Array([0.0, 0.0])
+ 	_ct_new = true
+ 	_ct_up = PackedFloat64Array([0.0, 0.0])
+@@ -9134,6 +9140,7 @@ func _pw_small(f: SplitFrame, i: int, b: int, z: float) -> float:
+ func _lf_lift(S: SimState, f: SplitFrame) -> void:
+ 	var was: PackedFloat64Array = _lf_up
+ 	_lf_up = PackedFloat64Array([0.0, 0.0])
++	_lf_wide.fill(1.0)
+ 	if not lens_floor:
+ 		return
+ 	var pl: PackedFloat64Array = CamPlaces.frame_of(S)
+@@ -9154,7 +9161,10 @@ func _lf_lift(S: SimState, f: SplitFrame) -> void:
+ 		_lf_e[1] = _lf_e[0]
+ 		was[0] = was[_handed]
+ 		was[1] = was[0]
++		_lf_w.fill(_lf_w[_handed])
++		_lf_wv.fill(_lf_wv[_handed])
+ 	var rest: bool = intro_active or fold_active or _ov_kind != "" or (_lf_low and not lens_floor_low)
++	_lf_out(S, pl, f, fresh, one, k, rest)
+ 	var goal := PackedFloat64Array([0.0, 0.0])
+ 	var now := PackedFloat64Array([0.0, 0.0])
+ 	var room := PackedFloat64Array([1.0e9, 1.0e9])
+@@ -9236,6 +9246,78 @@ func _lf_lift(S: SimState, f: SplitFrame) -> void:
+ 	_lf_new = false
+ 
+ 
++## In a deep hole the feet's margin leaves the lift too little room, and the lens would stand in the land held from before the hit: the picture goes out, by just
++## what's missing, quickly out and slowly back, in place on a cut.
++func _lf_out(S: SimState, pl: PackedFloat64Array, f: SplitFrame, fresh: bool, one: bool, k: float, rest: bool) -> void:
++	var to: float = 1.0
++	for i in range(2):
++		if not rest and not (one and i == 1):   # (one view is one picture)
++			to = _lf_wants(S, pl, f, i, one, k)
++		if fresh:
++			_lf_w[i] = to
++			_lf_wv[i] = 0.0
++			continue
++		var rate: float = CamParams.LF_OUT_IN if to > _lf_w[i] else CamParams.LF_RATE
++		_lf_wv[i] = (_lf_wv[i] + rate * rate * (to - _lf_w[i]) * DT) / ((1.0 + rate * DT) * (1.0 + rate * DT))   # (implicit: steady at any rate)
++		_lf_w[i] = clampf(_lf_w[i] + _lf_wv[i] * DT, 1.0, CamParams.LF_OUT)
++		if absf(_lf_w[i] - 1.0) < 1.0e-5 and to == 1.0:
++			_lf_w[i] = 1.0
++			_lf_wv[i] = 0.0
++	if one:
++		_lf_w.fill(0.5 * (_lf_w[0] + _lf_w[1]))
++		_lf_wv.fill(0.5 * (_lf_wv[0] + _lf_wv[1]))
++	var mean: float = 0.5 * (_lf_w[0] + _lf_w[1])
++	for i in range(2):
++		_lf_wide[i] = lerpf(mean, _lf_w[i], k)
++		f.cam_z[i] /= _lf_wide[i]
++
++
++## How much wider half i's picture has to be for the lens to stand LF_HARD out of the land with the feet at their margin: 1 where the lift alone does it, or where
++## nobody stands in or over dug ground.
++func _lf_wants(S: SimState, pl: PackedFloat64Array, f: SplitFrame, i: int, one: bool, k: float) -> float:
++	var bh: float = CamParams.BODY_H
++	var who: Array = []   # [slot, the height their feet are asked at]
++	for b in range(2):
++		if (b == 1 and _F[1] == _F[0]) or (_horde and b < _F_out.size() and bool(_F_out[b])) or (b != i and not one and k >= 1.0) or not CamPlaces.dug_at(S, pl, _F[b].x):
++			continue
++		var y: float = _F[b].y
++		var bed: float = CamPlaces.land_top(S, pl, SimWrap.wrap(_F[b].x), 0.0)
++		if _F[b].vy <= 0.0 and y > bed and y - bed < CamParams.LF_OUT_NEAR * bh:   # (known the tick the hole opens, before they have sunk)
++			y = bed
++		who.append([b, y])
++	if who.is_empty():
++		return 1.0
++	var z0: float = f.cam_z[i]
++	var p: float = deg_to_rad(f.pitch_of(i))
++	var top: float = _lf_ground(S, pl, f.cam_x[i]) + CamParams.LF_CEIL * bh
++	var w: float = 1.0
++	for n in range(3):
++		var z: float = maxf(z0 / w, 0.001)
++		f.cam_z[i] = z
++		var dist: float = vh / (2.0 * z * CamParams.TAN_HALF_FOV)
++		var far: float = dist * cos(p) + f.focus_z[i]
++		var lens: float = f.cam_y[i] + (CamParams.PLANE_Y - 0.5) * vh / z + dist * sin(p) + far * far / (2.0 * SimField.R)
++		var room: float = 1.0e9
++		var alone: float = 1.0e9
++		for e in who:
++			var b: int = int(e[0])
++			var feet: Vector2 = f.screen_pos(i, _F[b].x, float(e[1]), float(_F[b].z))
++			var gives: float = ((1.0 - CamParams.WB_EDGE) * vh - feet.y) / z + CamParams.LF_ASIDE * maxf(maxf(-feet.x, feet.x - vw), 0.0) / z
++			room = minf(room, gives)
++			if b == i or one:
++				alone = minf(alone, gives)
++		if room > 1.0e8:
++			break
++		if alone > 1.0e8:
++			alone = room
++		var miss: float = minf(CamPlaces.land_top(S, pl, SimWrap.wrap(f.cam_x[i]), far), top) + CamParams.LF_HARD * bh - lens - lerpf(room, alone, k)
++		if n == 0 and miss <= 0.0:
++			break
++		w = clampf(w + miss / maxf(vh / z0 * (0.5 - CamParams.WB_EDGE) + vh / (2.0 * z0 * CamParams.TAN_HALF_FOV) * sin(p), bh), 1.0, CamParams.LF_OUT)
++	f.cam_z[i] = z0
++	return w
++
++
+ ## The ground of the fight's line about x, as it was before any hit: the lowest of five places. (The near ramp holds the land in front from that ground too: a lens
+ ## over a hole's floor would stand inside that land.) Where nothing has dug, it's the land as drawn; in a flooded hole never under the water.
+ func _lf_ground(S: SimState, pl: PackedFloat64Array, x: float) -> float:
+@@ -9408,7 +9490,7 @@ func _ct_need(S: SimState, f: SplitFrame, i: int, b: int, look: bool) -> float:
+ 
+ ## ... and the frame as it would be without the share.
+ func _pw_today() -> SplitFrame:
+-	if _pw_cam.is_empty() and _lf_up[0] == 0.0 and _lf_up[1] == 0.0 and _ct_up[0] == 0.0 and _ct_up[1] == 0.0:
++	if _pw_cam.is_empty() and _lf_up[0] == 0.0 and _lf_up[1] == 0.0 and _lf_wide[0] == 1.0 and _lf_wide[1] == 1.0 and _ct_up[0] == 0.0 and _ct_up[1] == 0.0:
+ 		return _shown
+ 	var f: SplitFrame = _shown.duplicate()
+ 	for i in range(2):   # (crater-tip)
+@@ -9416,6 +9498,7 @@ func _pw_today() -> SplitFrame:
+ 	if _pw_cam.is_empty():   # (lens-floor alone)
+ 		for i in range(2):
+ 			f.cam_y[i] -= _lf_up[i]
++			f.cam_z[i] *= _lf_wide[i]
+ 		return f
+ 	for i in range(2):
+ 		f.cam_x[i] = _pw_cam[i][0]
+diff --git a/render/camera/tests/lens_floor_check.gd b/render/camera/tests/lens_floor_check.gd
+index 6d8112f..f69b094 100644
+--- a/render/camera/tests/lens_floor_check.gd
++++ b/render/camera/tests/lens_floor_check.gd
+@@ -92,6 +92,7 @@ func _after(size: String, staged: bool) -> void:
+ 	_parted(4, size)
+ 	if not OS.get_cmdline_user_args().has("--dug"):   # (that control is about the staged hole's row alone)
+ 		_thrown(4, size)
++		_pair(4, size)
+ 		_two(7, size, 1800)
+ 	ok(split_jolt[1] <= maxf(JOLT, split_jolt[0]), "in the split a half's pace changes by %.4f widths a tick at most (line %.3f; without it %.4f). It says what the lift adds in this one split; the second cut's camera passed it too, so it isn't proof that a fault would be caught" % [split_jolt[1], JOLT, split_jolt[0]])
+ 	ok(join_n > 60 and join_pace <= EASE, "while the halves part and join a half's picture moves %.4f widths a tick further with the lift than without it, at most (line %.3f, over %d such readings, more than 60; the lift itself moves %.4f at most)" % [join_pace, EASE, join_n, join_lift])
+@@ -335,7 +336,7 @@ func _thrown(planet: int, size: String) -> void:
+ 	var by := 0.0
+ 	var air := 0
+ 	var air_up := 0
+-	var from: Array = [2.0, 4.0, 9.0, 20.0, 3.0, 3.5, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.5]
++	var from: Array = [2.0, 4.0, 9.0, 20.0, 3.0, 3.5, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.5, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 18.0]
+ 	for t in range(240 * from.size()):
+ 		var u: int = t % 240
+ 		P.hp = P.maxhp
+@@ -369,7 +370,49 @@ func _thrown(planet: int, size: String) -> void:
+ 		under += int(out > 1.5)
+ 		by = maxf(by, out / VH)
+ 	SimCore.dispose(S)
+-	ok(v > HARD and fell > 200 and air_up >= 20 and under == 0, "thrown down into a hole in the match itself, 16 times, at up to %.0f units a second: the lift puts the player's feet under the edge's margin on %d of %d ticks (by %.3f of the height at most), and is on for %d of them; in the air at full speed %d ticks, on for %d (20 at least, or this row shows too little)" % [v, under, fell, by, up_n, air, air_up])
++	ok(v > HARD and fell > 200 and air_up >= 20 and under == 0, "thrown down into a hole in the match itself, 24 times, at up to %.0f units a second: the lift puts the player's feet under the edge's margin on %d of %d ticks (by %.3f of the height at most), and is on for %d of them; in the air at full speed %d ticks, on for %d (20 at least, or this row shows too little)" % [v, under, fell, by, up_n, air, air_up])
++
++
++## Two people in one picture, the first on the floor of the hole, the other beside it on the ground.
++func _pair(planet: int, size: String) -> void:
++	scene = "two, one in a hole"
++	var S: SimState = _setup(planet, size, true, true)
++	var r: SplitRig = _rig(S, true)
++	var spot: Dictionary = _spot(planet, size)
++	var seen := 0
++	var low := 0
++	var cut := 0
++	var least := 1.0e9
++	for t in range(420):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++		var pl: PackedFloat64Array = CamPlaces.frame_of(S)
++		if t == 60:
++			var o: PackedFloat64Array = CamPlaces.on_line(pl, spot.x)
++			WorldStore.add(S, o[0], o[1], o[2], spot.r * CamParams.BODY_H, DEEP * CamParams.BODY_H, 0.2, 1.0, 0, 0, S.T, 0)
++		for i in range(2):
++			var P = S.fighters[i]
++			P.hp = P.maxhp
++			P.x = SimWrap.wrap(float(spot.x) + (float(spot.r) + 2.0) * CamParams.BODY_H * i)
++			P.y = CamPlaces.land_top(S, pl, P.x, 0.0)
++			P.z = 0.0
++			P.vx = 0.0
++			P.vy = 0.0
++			P.state = "free"
++		S.out.fx.clear()
++		S.out.feed.clear()
++		r.step(S, VW, VH, [])
++		if t < 150 or r.sep > 0.0 or r.fold_active or r._ov_kind != "" or r._lf_low:
++			continue
++		seen += 1
++		var f: SplitFrame = r.current()
++		var g: float = _lens(S, f).y
++		least = minf(least, g)
++		low += int(g < CamParams.LF_HARD - 0.02)
++		for i in range(2):
++			var at: Vector2 = f.screen_pos(0, S.fighters[i].x, S.fighters[i].y, 0.0)
++			cut += int(at.x < 0.0 or at.x > VW or at.y > (1.0 - CamParams.WB_EDGE) * VH + 1.5)
++	SimCore.dispose(S)
++	ok(seen > 200 and low == 0 and cut == 0, "two players in one picture, one in the hole: %d ticks (more than 200), the lens nearer than half a body height to the land on %d (%.2f at the least), a player's feet out of the picture or under the margin %d times" % [seen, low, least, cut])
+ 
+ 
+ ## Two people in a real Pile-On, each with a pad. Twice the first is put far off along the line, on the floor of a hole: the rig cuts there by its own rules.
+@@ -492,6 +535,10 @@ func _staged(planet: int, size: String) -> void:
+ 	var bad: Array = [0, 0]
+ 	var least: Array = [1.0e9, 1.0e9]
+ 	var deep := 0.0
++	var fresh_in := 0    # after the hole opens: ticks with the lens in the land, and the last of them
++	var last_in := 0
++	var asked := 0
++	var away := 0.0
+ 	for t in range(420):
+ 		P.hp = P.maxhp
+ 		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+@@ -508,6 +555,11 @@ func _staged(planet: int, size: String) -> void:
+ 		S.out.feed.clear()
+ 		for r in rs:
+ 			r.step(S, VW, VH, [])
++		if t >= 60 and t < 150 and rs[0].sep <= 0.0 and rs[0]._ov_kind == "" and not rs[0].fold_active:
++			asked += 1
++			if _lens(S, rs[0].current()).y < 0.0:
++				fresh_in += 1
++				last_in = t - 59
+ 		if t < 150 or rs[0].sep > 0.0 or rs[0].intro_active or rs[0].fold_active or rs[0]._ov_kind != "" or rs[0]._lf_low:
+ 			continue
+ 		seen += 1
+@@ -517,8 +569,11 @@ func _staged(planet: int, size: String) -> void:
+ 			deep = maxf(deep, g.z)
+ 			least[i] = minf(least[i], g.y)
+ 			bad[i] += int(g.y < CamParams.LF_HARD - 0.02)
++		away = 0.5 * VH / rs[0].current().cam_z[0] / tan(deg_to_rad(15.0)) / CamParams.BODY_H
+ 	SimCore.dispose(S)
+-	print("STAGE: the hole is %.2f bh deep under the player, %.2f where it was looked for" % [deep, spot.deep])
++	print("STAGE: the hole is %.2f bh deep under the player, %.2f where it was looked for; the lens %.1f bh away, the picture %.3f times as wide as without the hole" % [deep, spot.deep, away, rs[0]._lf_wide[0]])
++	if not OS.get_cmdline_user_args().has("--dug"):   # (that control is about the next row alone)
++		ok(asked > 60 and last_in <= 6, "after a hole opens under the player the lens is in the land on %d of %d ticks, the last of them tick %d (none after the 6th)" % [fresh_in, asked, last_in])
+ 	ok(seen > 200 and deep > 2.0 and bad[0] == 0 and bad[1] > seen / 2, "standing in a hole %.1f bh deep the lens is never nearer than %.1f bh to land held from the ground before the hit: %d of %d ticks, at the least %.2f bh (measured from the hole's floor, as at first, %d of them, %.2f); the feet at the margin on %d" % [deep, CamParams.LF_HARD, bad[0], seen, least[0], bad[1], least[1], full])
+ 
+ 
