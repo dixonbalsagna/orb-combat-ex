@@ -105,6 +105,47 @@ static func _sayStale() -> void:
 		push_warning("%s is out of date: the ground's data changed since it was made. First fights are searched for as the match starts (make it again: sim/world/tools/starts_bake.gd)." % bakedPath().trim_prefix("res://"))
 
 
+static func _key(a: Dictionary) -> String:
+	var c: Array = a.get("c", ["", "", ""])
+	return "%s %s %s" % [c[0], c[1], c[2]]
+
+
+## The planet's other baked arenas after the setup's own, in the bake's order (kind by kind), wrapping round. [] when the setup's
+## arena is none of them (a hand-made start may mean the sea). A setup with no arena plays the planet's own: all of them.
+static func after(setup: Dictionary) -> Array:
+	var B: Dictionary = bakedData()
+	if B.is_empty() or not setup.has("planet") or (setup.has("arena") and not setup.arena is Dictionary):
+		return []
+	# the arenas hold only for the ground they were made on (as in baked())
+	if SimPlanetLoad.genOf(setup) != int(B.gen) or str(WorldDials.stepsOf(setup)) != str([0, 0, 0]) or str(B.ground) != groundKey():
+		return []
+	for e in _entries(B, setup):
+		if int(e.planet) != int(setup.planet):
+			continue
+		var all: Array = []
+		if e.has("arena"):
+			all.append(e.arena)
+		for k in e.get("kinds", {}):
+			for c in e.kinds[k]:
+				all.append(c.arena)
+		var own: String = _key(setup.arena) if setup.has("arena") else ""
+		var seen: Dictionary = {own: true}
+		var out: Array = []
+		var at: int = -1
+		for i in range(all.size()):
+			if _key(all[i]) == own:
+				at = i   # the last of its copies: the kinds' order, not the default's place at the head
+		if at < 0 and own != "":
+			return []
+		for n in range(1, all.size() + 1):
+			var a: Dictionary = all[(at + n) % all.size()]
+			if not seen.has(_key(a)):
+				seen[_key(a)] = true
+				out.append({"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]})
+		return out
+	return []
+
+
 ## The file's entries for the size this setup plays: `starts` for medium, else the block of `sizes` with its columns ([] for none).
 static func _entries(B: Dictionary, setup: Dictionary) -> Array:
 	var cols: int = WorldPlanetSize.colsOf(setup)

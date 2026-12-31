@@ -60,7 +60,12 @@ const SHAKE_MAX: float = 0.001
 const SETTLE: int = 30
 const SWING_TICKS: int = 5000
 const JUMP_MAX: float = 12.0   # rows 6 and 7: the most a jump may be, px (see above)
+# Rows 6 and 7 judge what is seen (2026-12-29): Orb's rule is that ground doesn't move on the player's screen. The points in the picture count, and those within a tenth of its height round it, since the camera
+# moves and shakes. A jump further out is printed, not judged: three of 12.4 to 14.0 px that had made the rows red lay 245 to 331 lines under a picture 720 high (docs/rendering/pending/crater-still-why).
+const PICTURE_ROUND: float = 0.1
+const PICTURE_POINTS: int = 4   # ... and a match must give this many such points for each frame it has to judge, or the row says TOO FEW and is red
 const SWING_SEEDS: Array = [4, 5]   # the matches rows 6 and 7 play, in order, none picked; a negative control plays the first alone. A second match costs about 30 s on a runner on main's data, 100 s in Orb's state
+const MORE_SEEDS: Array = [6, 7, 8, 9, 10, 11, 12]   # ... and these after them, one at a time, until as many matches as rows 6 and 7 need had enough in the picture (on main's data seed 4 had 11 frames round its starts and stops for the 24 asked, 2026-12-29). Every match played is judged
 ## Readings for Rendering to look at, none of them failed on until they have (printed with the rows). Steps of one frame, not jumps by the rows' reading.
 const FOR_RENDERING: Array = [
 	"Orb's state at a0bb27b66: a step of 23.9 px in one frame at seed 6, tick 3807; 16.4 px at seed 9, tick 3771; 15.5 px at seed 4, tick 3883",
@@ -79,6 +84,7 @@ var picks_only: bool = false   # --picks-only, --by-nearness: no swing matches a
 var swing_only: bool = false   # --swing-only: rows 6 and 7 alone
 var ramped: bool = false       # --ramp: the near ground's ramp on, whatever the data says
 var blind: bool = false        # --blind: every height read as 0
+var why: bool = false          # --why: every jump over JUMP_MAX in rows 6 and 7 said in full (_why_said); it only reads, and judges nothing
 var _up: float = 0.0           # row 9's meter with the ramp on: how much higher it's taken to stand
 var _looks: int = 0            # how often a crater's points were read, and how often every one of them read exactly 0
 var _blank: int = 0
@@ -108,6 +114,8 @@ func _initialize() -> void:
 			RenderTileGround.turn_share = 1.0
 		elif a == "--swing-only":
 			swing_only = true
+		elif a == "--why":
+			why = true
 		elif a == "--ramp":
 			ramped = true
 		elif a == "--blind":
@@ -708,9 +716,14 @@ func _body_points(tg: RenderTileGround, S: SimState) -> Array:
 	return out
 
 
+var fallen_then: Array = []   # where the beaten bodies were as this picture's line was drawn: the pane moves them on after its ground (_at_once)
+
+
 ## The turning line taken at once, as rows (RenderTileGround._profile's own), and everything put back.
 func _at_once(tg: RenderTileGround, S: SimState) -> PackedFloat32Array:
 	var was: Array = [tg._soft.duplicate(), tg._soft_dug.duplicate(), tg._soft_o, tg._soft_d, tg._soft_t, tg._soft_n, RenderTileGround.turn_share]
+	var bodies: Array = main.pane._fallen_at
+	main.pane._fallen_at = fallen_then   # (a falling one has come nearer to the line since: laid again with him there it would be another line. The line at once, below, asks for nobody's feet)
 	RenderTileGround.turn_share = 1.0
 	tg._profile(S, tg._prof_x, tg._prof_w, tg._turn_u)
 	var rows: PackedFloat32Array = tg._prof_rows.duplicate()
@@ -722,7 +735,112 @@ func _at_once(tg: RenderTileGround, S: SimState) -> PackedFloat32Array:
 	tg._soft_t = was[4]   # (the same clock: no way to go, so this reads what was drawn)
 	tg._soft_n = was[5]
 	tg._profile(S, tg._prof_x, tg._prof_w, tg._turn_u)
+	main.pane._fallen_at = bodies
 	return rows
+
+
+## Is this planet point, drawn at this height, in the picture or within PICTURE_ROUND of its height round it?
+func _seen(tg: RenderTileGround, d: Vector3, h: float) -> bool:
+	var cam: Camera3D = main.pane.cam_rig
+	var rad: float = tg._reff if tg._reff > 0.0 else tg.field.R
+	var w: Vector3 = Vector3(d.dot(tg._hd), d.dot(tg._pv), d.dot(tg._sd)) * (rad + h) - Vector3(0.0, rad, 0.0)
+	if cam.is_position_behind(w):
+		return false
+	var room: Rect2 = cam.get_viewport().get_visible_rect()
+	return Rect2(Vector2.ZERO, room.size).grow(PICTURE_ROUND * room.size.y).has_point(cam.unproject_position(w))
+
+
+## --why: what one frame had to do with each point: the bare ground there (bowls and all), the sight line's height with the new line alone and with the old one alone, whether the point's in the picture and how
+## far it lies from the lens; the line's spacing and its ease; and how far the line fell at the points by a fighter's feet, which a turn takes at once (RenderTileGround._soften).
+func _why_now(tg: RenderTileGround, S: SimState, pts: Array, now: Array, line_was: Array, tile: bool, bowl: bool) -> Dictionary:
+	var ground := PackedFloat64Array()
+	var fresh := PackedFloat64Array()
+	var old := PackedFloat64Array()
+	var far := PackedFloat64Array()
+	var shown := PackedByteArray()
+	var at := PackedVector2Array()
+	var cam: Camera3D = main.pane.cam_rig
+	var room: Vector2 = cam.get_viewport().get_visible_rect().size
+	var mix_was = tg.mat.get_shader_parameter("plane_mix")
+	var has_old: bool = tg._old_n > 0 and tg.mat.get_shader_parameter("plane_old_d") != null and tg.mat.get_shader_parameter("plane_old_o") != null and tg.mat.get_shader_parameter("plane_old_k") != null
+	var r: float = tg._reff if tg._reff > 0.0 else tg.field.R
+	for k in range(pts.size()):
+		var d: Vector3 = pts[k]
+		var p: Vector2 = tg.chart(d)
+		ground.append(tg.field.height_at(d) + _bowls(tg, d))
+		tg.mat.set_shader_parameter("plane_mix", 1.0)
+		fresh.append(_fore(tg, 1.0e9, p))
+		tg.mat.set_shader_parameter("plane_mix", 0.0 if has_old else 1.0)   # (no old line yet: the new one)
+		old.append(_fore(tg, 1.0e9, p))
+		tg.mat.set_shader_parameter("plane_mix", mix_was)
+		var w: Vector3 = Vector3(d.dot(tg._hd), d.dot(tg._pv), d.dot(tg._sd)) * (r + float(now[0][k])) - Vector3(0.0, r, 0.0)
+		far.append(cam.global_position.distance_to(w))
+		var s: Vector2 = Vector2(-1.0, -1.0) if cam.is_position_behind(w) else cam.unproject_position(w)
+		at.append(s)
+		shown.append(1 if s.x >= 0.0 and s.y >= 0.0 and s.x <= room.x and s.y <= room.y else 0)
+	var feet_fell: float = 0.0     # the most the line fell at a point by a fighter's feet in this frame, and at any other point
+	var else_fell: float = 0.0
+	var eased: bool = tg._turn and bool(line_was[1]) and float(line_was[0]) == tg._prof_d and (line_was[4] as PackedFloat32Array).size() == tg._prof.size()
+	if eased:
+		var n: int = tg._prof.size()
+		var on: int = roundi((tg._prof_o - float(line_was[3])) / tg._prof_d)
+		var by_feet := PackedByteArray()
+		by_feet.resize(n)
+		for q in tg._feet(S):   # (_soften's own choice)
+			var place: float = (q.x + tg._turn_u - tg._prof_o) / tg._prof_d
+			if place < -1.0 or place > float(n) or q.y - tg._prof[clampi(roundi(place), 0, n - 1)] > RenderLook.TILE_LIFT_TO:
+				continue
+			for i in range(maxi(int(floor(place)) - 1, 0), mini(int(floor(place)) + 3, n)):
+				by_feet[i] = 1
+		for i in range(maxi(0, -on), mini(n, n - on)):
+			var fell: float = float(line_was[4][i + on]) - tg._prof[i]
+			if by_feet[i] == 1:
+				feet_fell = maxf(feet_fell, fell)
+			else:
+				else_fell = maxf(else_fell, fell)
+	return {"h": now[0], "scale": now[1], "ground": ground, "fresh": fresh, "old": old, "far": far, "shown": shown, "at": at, "room": room, "d": tg._prof_d, "old_d": tg._ease_da * tg.field.R, "turn": tg._turn,
+		"mix": tg._mix, "tile": tile, "bowl": bowl, "eased": eased, "feet": feet_fell, "else": else_fell}
+
+
+## --why: one jump in full, from the frames before, at and after it.
+func _why_said(seed: int, a: Dictionary, b: Dictionary, c: Dictionary, turned: Array) -> void:
+	var worst: float = 0.0
+	var at: int = -1
+	var many: int = 0
+	var many_shown: int = 0
+	var worst_shown: float = 0.0
+	var f: Dictionary = b.why
+	for k in range((b.px as PackedFloat64Array).size()):
+		var v: float = b.px[k]
+		var u: float = a.px[k]
+		var w: float = c.px[k]
+		if is_nan(v) or is_nan(u) or is_nan(w):
+			continue
+		var j: float = maxf(v - maxf(u, w), minf(u, w) - v)
+		var seen: bool = int(f.shown[k]) == 1 or int(a.why.shown[k]) == 1
+		many += 1 if j > JUMP_MAX else 0
+		many_shown += 1 if j > JUMP_MAX and seen else 0
+		worst_shown = maxf(worst_shown, j) if seen else worst_shown
+		if j > worst:
+			worst = j
+			at = k
+	if at < 0:
+		return
+	var three: Array = [a.why, b.why, c.why]
+	var s: Vector2 = f.at[at]
+	print("why seed %d tick %d, %d frames after a start or stop: %.2f px at point %d (column %d of 9 along, row %d of 8 towards the lens), %s the picture (at %.0f, %.0f of %.0f x %.0f), %.0f units from the lens; %d points over %.0f px, %d of them in the picture; the worst in the picture %.2f px" % [
+		seed, b.t, b.age, worst, at, at / 8 + 1, at % 8 + 1, "IN" if int(f.shown[at]) == 1 else "OUTSIDE", s.x, s.y, f.room.x, f.room.y, f.far[at], many, JUMP_MAX, many_shown, worst_shown])
+	print("why   its steps before, at and after: %s px; the point before, at and after, units: drawn %s, the bare ground %s, the new line alone %s, the old line alone %s; %.3f px a unit" % [
+		str([a.px[at], b.px[at], c.px[at]].map(func(q): return snappedf(q, 0.01))), _why_of(three, "h", at), _why_of(three, "ground", at), _why_of(three, "fresh", at), _why_of(three, "old", at), f.scale[at]])
+	print("why   the line's spacing before, at and after: %s, turning %s, the old line's %s; the new line's share %s; its changes in the 15 frames before [tick, spacing before, after, turning before, after, frames of the ease left]: %s" % [
+		str(three.map(func(q): return q.d)), str(three.map(func(q): return q.turn)), str(three.map(func(q): return snappedf(q.old_d, 0.1))), str(three.map(func(q): return snappedf(q.mix, 0.01))),
+		str(turned.filter(func(q): return int(q[0]) <= int(b.t) + 1 and int(q[0]) >= int(b.t) - 15))])
+	print("why   a tile arrived before, at and after: %s; a drawn bowl changed: %s; the line fell by the feet %s units, elsewhere %s (asked only where the turning line eases: %s)" % [
+		str(three.map(func(q): return q.tile)), str(three.map(func(q): return q.bowl)), str(three.map(func(q): return snappedf(q.feet, 0.1))), str(three.map(func(q): return snappedf(q["else"], 0.1))), str(three.map(func(q): return q.eased))])
+
+
+func _why_of(three: Array, key: String, k: int) -> String:
+	return str(three.map(func(q): return snappedf(q[key][k], 0.1)))
 
 
 func _swing_run(seed: int) -> Dictionary:
@@ -751,20 +869,29 @@ func _swing_run(seed: int) -> Dictionary:
 	var edge_age: int = 1000   # frames since a swing started or stopped
 	var edge_frames: int = 0
 	var steps: Array = []   # per frame with a step: {t, dug, clean, swing, edge, age, px: each point's step on screen, NAN where not in front both frames}
+	var turned: Array = []   # --why: the line's changes of spacing or of its points [tick, spacing before, after, turning before, after, frames of the ease left before]
+	var line_was: Array = []
+	if why:
+		print("why: on, seed %d" % seed)
 	for t in range(SWING_TICKS):
 		main.host.film_in = [_pad(t), _pad(t + 4)]
-		if was_on and after > 0:   # row 9: in the tips' swings the two stand on the ground, or in a fight that stays in the air it has nobody to ask about
+		if was_on:   # in every swing the two stand on the ground: with them in the air the crater lay under the picture, and rows 6 and 7 had 17 and 22 frames a match to judge (2026-12-29); and row 9 had nobody to ask about
 			for f in S.fighters.slice(0, SimHorde.seats):
 				if not f.out:
 					f.y = WorldTerrain.groundY(S, f.x, f.z)
 					f.vy = 0.0
+		if why:
+			line_was = [tg._prof_d, tg._turn, tg._ease_left, tg._prof_o, tg._prof.duplicate()]
 		if t >= 60 and t % DIG == 60 and not (S.swing != null and S.swing.active):
 			pts = _grid(tg, _dig(S, tg))
 			prev = []
 			dug_at = t
+		fallen_then = main.pane._fallen_at.duplicate(true)
 		main.frame(1.0 / 60.0)
 		if S.horde.over != 0:
 			break
+		if why and (float(line_was[0]) != tg._prof_d or bool(line_was[1]) != tg._turn):
+			turned.append([t, line_was[0], tg._prof_d, line_was[1], tg._turn, line_was[2]])
 		var cb: String = _cb_key(tg)
 		var fv: int = tg.field.version
 		var on: bool = S.swing != null and S.swing.active
@@ -795,6 +922,12 @@ func _swing_run(seed: int) -> Dictionary:
 					else:
 						px.append(NAN)
 				steps.append({"t": t, "dug": dug_at, "clean": clean, "swing": quiet and on, "edge": edge, "age": edge_age, "px": px})
+				var seen := PackedByteArray()
+				for k in range(pts.size()):
+					seen.append(1 if _seen(tg, pts[k], now[0][k]) else 0)
+				steps[-1]["seen"] = seen
+				if why:
+					steps[-1]["why"] = _why_now(tg, S, pts, now, line_was, fv != fv_prev, cb != cb_prev)
 				if quiet and on:
 					moves.append(worst)
 			prev = now
@@ -859,7 +992,7 @@ func _swing_run(seed: int) -> Dictionary:
 	mean = mean / float(maxi(n, 1))
 	moves.sort()
 	var r := {"seed": seed, "n": n, "mean": mean, "p95": moves[int(float(n) * 0.95)] if n > 0 else 0.0, "tips": tips, "tip_frames": tip_frames,
-		"edges": edges, "edge_frames": edge_frames, "swing_jump": 0.0, "swing_at": -1, "edge_jump": 0.0, "edge_at": -1, "swing_judged": 0, "edge_judged": 0, "over": [], "pace": [], "feet": feet}
+		"edges": edges, "edge_frames": edge_frames, "swing_jump": 0.0, "swing_at": -1, "edge_jump": 0.0, "edge_at": -1, "swing_judged": 0, "edge_judged": 0, "swing_points": 0, "edge_points": 0, "out": [], "over": [], "pace": [], "feet": feet}
 	# a jump needs the step before and the step after, of the same crater, with nothing new on the ground
 	for i in range(1, steps.size() - 1):
 		var a: Dictionary = steps[i - 1]
@@ -867,7 +1000,9 @@ func _swing_run(seed: int) -> Dictionary:
 		var c: Dictionary = steps[i + 1]
 		if not (b.swing or b.edge) or not (a.clean and b.clean and c.clean) or int(a.t) != int(b.t) - 1 or int(c.t) != int(b.t) + 1 or a.dug != b.dug or c.dug != b.dug:
 			continue
-		var j: float = 0.0      # the jump: a point's step beyond both its neighbours
+		var j: float = 0.0      # the jump: a point's step beyond both its neighbours, in the picture (PICTURE_ROUND) in one of the three frames,
+		var j_out: float = 0.0  # ... and outside it
+		var points: int = 0     # the points judged
 		var pace: float = 0.0   # the sharpest change of pace: a point's step against its neighbours' mean (printed, not judged)
 		for k in range((b.px as PackedFloat64Array).size()):
 			var v: float = b.px[k]
@@ -875,18 +1010,29 @@ func _swing_run(seed: int) -> Dictionary:
 			var w: float = c.px[k]
 			if is_nan(v) or is_nan(u) or is_nan(w):
 				continue
-			j = maxf(j, maxf(v - maxf(u, w), minf(u, w) - v))
+			var jk: float = maxf(v - maxf(u, w), minf(u, w) - v)
+			if int(a.seen[k]) + int(b.seen[k]) + int(c.seen[k]) > 0:
+				points += 1
+				j = maxf(j, jk)
+			else:
+				j_out = maxf(j_out, jk)
 			pace = maxf(pace, absf(v - 0.5 * (u + w)))
 		if b.swing:
-			r.swing_judged += 1
+			r.swing_judged += 1 if points > 0 else 0
+			r.swing_points += points
 			if j > r.swing_jump:
 				r.swing_jump = j
 				r.swing_at = b.t
 		if b.edge:
-			r.edge_judged += 1
+			r.edge_judged += 1 if points > 0 else 0
+			r.edge_points += points
 			if j > r.edge_jump:
 				r.edge_jump = j
 				r.edge_at = b.t
+		if why and maxf(j, j_out) > JUMP_MAX:
+			_why_said(seed, a, b, c, turned)
+		if j_out > JUMP_MAX:
+			r.out.append([b.t, snappedf(j_out, 0.1), b.age])
 		if j > JUMP_MAX:
 			r.over.append([b.t, snappedf(j, 0.1), b.age])
 		elif pace > JUMP_MAX:
@@ -894,20 +1040,36 @@ func _swing_run(seed: int) -> Dictionary:
 	return r
 
 
+## Why row 6 or 7 is red, in its own words: "" when it isn't.
+func _said_red(enough: bool, jump: float, frames: int, had: int, need: int, played: int) -> String:
+	return ("JUMPS IN THE PICTURE: " if jump > JUMP_MAX else "") + ("" if enough else "TOO FEW IN THE PICTURE, or too few swings: %d of the %d matches it takes had enough, %d played (each needs %d frames with a point in it and %d points in all): " % [had, need, played, frames, frames * PICTURE_POINTS])
+
+
 ## 6. swing and 7. edges, over every seed: the worst jump of them all, each seed's reading printed.
 func _swing_rows() -> void:
-	var run: Array = seeds if not seeds.is_empty() else (SWING_SEEDS.slice(0, 1) if negative or negative_swing or few else SWING_SEEDS)
-	var swing_ok: bool = true
-	var edges_ok: bool = true
+	var all: Array = seeds if not seeds.is_empty() else SWING_SEEDS + MORE_SEEDS
+	var need: int = seeds.size() if not seeds.is_empty() else (1 if negative or negative_swing or few else SWING_SEEDS.size())
+	var run: Array = []        # the matches played
+	var swing_in: Array = []   # ... those with enough in the picture for row 6, and for row 7
+	var edges_in: Array = []
 	var sw: Array = [0.0, -1, -1, 0]   # the worst jump, its seed, its tick, the frames judged
 	var ed: Array = [0.0, -1, -1, 0]
 	var ft: Array = [0, 0, 0, 0, 0, 0.0]
 	var ft_at: String = ""
-	for sd in run:
+	var sw_points: int = 0   # points judged in the picture, a frame each
+	var ed_points: int = 0
+	for sd in all:
+		if mini(swing_in.size(), edges_in.size()) >= need:
+			break
+		run.append(sd)
 		var t0: int = Time.get_ticks_msec()
 		var r: Dictionary = _swing_run(int(sd))
-		swing_ok = swing_ok and r.n >= 40 and r.tips == 3 and r.tip_frames >= 20 and r.swing_judged >= 40
-		edges_ok = edges_ok and r.edges >= 8 and r.edge_judged >= 24
+		if r.n >= 40 and r.tips == 3 and r.tip_frames >= 20 and r.swing_judged >= 40 and r.swing_points >= 40 * PICTURE_POINTS:
+			swing_in.append(sd)
+		sw_points += r.swing_points
+		if r.edges >= 8 and r.edge_judged >= 24 and r.edge_points >= 24 * PICTURE_POINTS:
+			edges_in.append(sd)
+		ed_points += r.edge_points
 		sw[3] += r.swing_judged
 		for q in range(4):
 			ft[q] += r.feet[q]
@@ -923,14 +1085,20 @@ func _swing_rows() -> void:
 		print("read seed %d: swing jump %.2f px (tick %d, %d frames judged of %d); edges jump %.2f px (tick %d, %d judged at %d starts and stops); speed %.2f mean %.2f at 95 in 100; %d tips, %d frames theirs; %.1f s" % [r.seed, r.swing_jump, r.swing_at, r.swing_judged, r.n, r.edge_jump, r.edge_at, r.edge_judged, r.edges, r.mean, r.p95, r.tips, r.tip_frames, (Time.get_ticks_msec() - t0) / 1000.0])
 		if not (r.over as Array).is_empty():
 			print("read seed %d: jumps over %.0f px [tick, px, frames since the start or stop] %s" % [r.seed, JUMP_MAX, str(r.over.slice(0, 12))])
+		print("read seed %d: in the picture %d points over the swings' frames and %d round their starts and stops" % [r.seed, r.swing_points, r.edge_points])
+		if not (r.out as Array).is_empty():
+			print("told, not judged: seed %d jumps over %.0f px OUTSIDE the picture [tick, px, frames since the start or stop] %s" % [r.seed, JUMP_MAX, str(r.out.slice(0, 12))])
 		if not (r.pace as Array).is_empty():
 			print("for Rendering, not judged: seed %d changes pace by over %.0f px in a frame without jumping [tick, px, frames since the start or stop] %s" % [r.seed, JUMP_MAX, str(r.pace.slice(0, 12))])
 	if not negative_swing:
 		for note in FOR_RENDERING:
 			print("for Rendering, not judged: " + note)
+	var swing_ok: bool = swing_in.size() >= need
+	var edges_ok: bool = edges_in.size() >= need
+	print("read: seeds played %s; enough in the picture for the swing row %s, for the edges row %s, of %d needed" % [str(run), str(swing_in), str(edges_in), need])
 	var line: String = "off: the negative control" if negative_swing else "on"
-	_ok(swing_ok and sw[0] <= JUMP_MAX, "swing: over %d frames of rest swings and tips in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f)" % [sw[3], run.size(), line, sw[0], sw[1], sw[2], JUMP_MAX])
-	_ok(edges_ok and ed[0] <= JUMP_MAX, "edges: over %d frames round the swings' starts and stops in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f)" % [ed[3], run.size(), line, ed[0], ed[1], ed[2], JUMP_MAX])
+	_ok(swing_ok and sw[0] <= JUMP_MAX, "swing: %sover %d frames of rest swings and tips in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f); %d point frames in the picture" % [_said_red(swing_ok, sw[0], 40, swing_in.size(), need, run.size()), sw[3], run.size(), line, sw[0], sw[1], sw[2], JUMP_MAX, sw_points])
+	_ok(edges_ok and ed[0] <= JUMP_MAX, "edges: %sover %d frames round the swings' starts and stops in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f); %d point frames in the picture" % [_said_red(edges_ok, ed[0], 24, edges_in.size(), need, run.size()), ed[3], run.size(), line, ed[0], ed[1], ed[2], JUMP_MAX, ed_points])
 	if not negative_swing:   # (no turning line there, so nothing eases)
 		if main.pane._tiles.ramp != null:
 			_ok(ft[0] >= 40 and ft[3] == 0 and ft[4] >= 40, "feet: %d points of bodies in a turning picture, each as the ground lies and with a hill in front: the ramp covers %d%s (60 up and with the hill: %d)" % [ft[0], ft[3], ft_at, ft[4]])

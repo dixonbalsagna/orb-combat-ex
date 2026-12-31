@@ -62,6 +62,46 @@ static func dispose(S: SimState, keepWorld: bool = false) -> void:
 ## once; "intro": false starts flat, as matches did before.
 ## I2a: "v2": [bool, bool] marks the slots whose intents are v2 (the stance follows the held fields), and "assists":
 ## [[names], [names]] the Simple layout's assists per slot (SimAct.ASSISTS).
+const DRY_TRIES: int = 8
+const WET: float = 0.5                 # water over this under a fighter's start is a lake
+static var plantWet: Array = []        # tests only: the depths startWet answers, in turn
+
+
+## The deepest water either of the first two starts in; 0 when both are dry. Reads only.
+static func startWet(S: SimState) -> float:
+	if not plantWet.is_empty():
+		return float(plantWet.pop_front())
+	var d: float = 0.0
+	for i in range(mini(2, S.fighters.size())):
+		d = maxf(d, WorldWater.depthAt(S, S.fighters[i].x))
+	return d if d > WET else 0.0
+
+
+## The job's last step. A start can lie in a lake (World picks it before the match's water is laid): with a fighter in water and
+## the arena one of the planet's baked ones, the same job lays the match again on the next in the pick's order (DRY_TRIES at
+## most), else on the shallowest seen. A dry start is only read. False: the job goes on.
+static func _dryStart(J: MatchJob) -> bool:
+	if J.last < 0:
+		var wet: float = startWet(J.S)
+		if J.at == 0:
+			J.asked = J.setup
+			if wet > 0.0:
+				J.more = WorldStarts.after(J.setup).slice(0, DRY_TRIES)
+		if wet < J.bestWet:
+			J.bestWet = wet
+			J.bestAt = J.at
+		if wet > 0.0 and J.at < J.more.size():
+			J.again(J.at + 1)
+			return false
+		if wet > 0.0 and J.bestAt != J.at:
+			J.last = J.bestAt
+			J.again(J.bestAt)
+			return false
+	J.S.startWet = J.bestWet      # over 0: no dry start was found, this is the shallowest
+	J.S.startMoved = J.bestAt     # how far along the pick's order the start was taken; 0 is the asked one
+	return true
+
+
 static func newMatch(S: SimState, seed: int, ai: Dictionary = {}, setup: Dictionary = {}) -> void:
 	var j := beginMatch(S, seed, ai, setup)
 	while not j.step():
@@ -109,6 +149,30 @@ class MatchJob extends RefCounted:
 	var pieces: int = 0
 	var done: bool = false
 	var refused: bool = false
+	var asked: Dictionary = {}    # the setup as asked (a replay keeps this one, and moves the same way)
+	var more: Array = []          # the baked arenas after it
+	var at: int = 0               # which is being laid; 0 is the asked one
+	var last: int = -1            # the shallowest, being laid again
+	var bestWet: float = INF
+	var bestAt: int = 0
+	var held: float = 0.0         # the loading bar's highest so far
+
+	func again(i: int) -> void:
+		at = i
+		setup = asked
+		if i > 0:
+			setup = asked.duplicate(true)
+			setup["arena"] = more[i - 1]
+		phase = 0
+		done = false
+		gj = null
+		pgj = null
+		hadPlanetWorld = false
+		worldSteps = 0
+		pieces = 0
+		planetCols = PackedByteArray()
+		fineCols = PackedByteArray()
+		gen = 0
 
 	## One piece; true when the match has started (or was refused).
 	func step() -> bool:
@@ -155,11 +219,18 @@ class MatchJob extends RefCounted:
 		planetCols = WorldBiomes.planetCols   # what this match's pieces have set, bound again at the next
 		fineCols = WorldBiomes.fineCols
 		gen = WorldClimate.curGen
-		return done
+		return done and SimCore._dryStart(self)
 
 	## How far the start is, 0 to 1, for a loading screen: the pieces done over an estimate of them all (the head, the
 	## ground's slices, the smoothing, a piece a settlement, the lanes, the rest, and the pieces after the world).
+	## Never runs backwards: while a moved start is laid again the bar holds where it got to.
 	func progress() -> float:
+		if done:
+			return 1.0
+		held = maxf(held, _progress())
+		return held
+
+	func _progress() -> float:
 		if done:
 			return 1.0
 		if pgj != null:   # a planet's world: the head's piece, then the world's own steps (90% of the bar), then the pieces after
@@ -194,6 +265,7 @@ static func _mHead(J: MatchJob) -> void:
 	S.wallsOn = setup.get("walls", SimDepth.walls()) == true   # ADR 0015, buildings collide: depth.json's "walls", or the setup's own for this match; before the world is made, since the buildings' index reads it (WorldStructures.inBand)
 	S.wayOverOn = S.wallsOn and setup.get("wayOver", SimDepth.wayOver()) == true   # the turn up a wall (SimFighter.wallTurn), only with the walls: depth.json's "wayOver", or the setup's
 	S.dashThroughOn = S.wallsOn and setup.get("dashThrough", SimDepth.dashThrough()) == true   # a high form's dash through houses (depth.json dashThrough)
+	S.fallDownOn = setup.get("fallWhenDown", SimDepth.fallWhenDown()) == true
 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
 	S.frame0 = null
 	S.swing = null

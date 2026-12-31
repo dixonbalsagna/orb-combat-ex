@@ -3736,6 +3736,9 @@ func fore_houses(S: SimState, tg, eye: Vector3, cam_x: float, half: float, bodie
 		for at in range(_fore_list.size()):
 			var bi: int = _fore_list[at]
 			if _top[bi] == -INF:
+				if _coll.has(bi) and int(was.get(bi, 0)) > 0:   # brought down while it was gone: its tiers in the air stay gone with it, or floors of a house that wasn't there come into the picture
+					_fore_was[bi] = was[bi]
+					fore_down[bi] = Vector2(-1.0, 0.0)
 				continue
 			if every > 1 and (at + S.tick) % every != 0 and was.has(bi):
 				_fore_was[bi] = was[bi]

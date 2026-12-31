@@ -135,8 +135,19 @@ func _sod(S: SimState, p: VfxSkid.Piece, grow: float) -> void:
 	var gr := PackedFloat32Array()
 	for pt: Vector2 in p.top:
 		var x: float = SimWrap.wrap(p.x + p.dir * pt.x)
-		gf.append(_drawn(S, x, front) + 1.5 if near else _ground(S, x, front))
-		gr.append(_drawn(S, x, rear) + 1.5 if near else _ground(S, x, rear))
+		VfxGround.short = false
+		_most = 12
+		var f_y: float = _drawn(S, x, front) + 1.5 if near else _ground(S, x, front)
+		var r_y: float = _drawn(S, x, rear) + 1.5 if near else _ground(S, x, rear)
+		_most = 0
+		if VfxGround.short:
+			_cut = true
+			break
+		gf.append(f_y)
+		gr.append(r_y)
+	n = gf.size()
+	if n < 2:
+		return
 	var show: float = VfxSkid.SOD_SHOW_BH * bh     # the turf seen from over it
 	var turf: Color = p.cover.darkened(0.2)
 	var under := PackedFloat32Array()
@@ -205,12 +216,17 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
 			fresh = true
 			again -= 1
 			made_again += 1
+		if fresh and not VfxGround.room(_pane, S.tick, 7):      # the rest next picture; a built one keeps its shape
+			if made == null:
+				continue
+			fresh = false
 		if fresh:
 			# hinges up from the ground, a little past its tilt, and back on the thud
 			var up: float = 1.1 * sin(clampf(age / 3.0, 0.0, 1.0) * PI * 0.5) if age < 3.0 else lerpf(1.1, 1.0, clampf((age - 3.0) / (HINGE_TICKS - 3.0), 0.0, 1.0))
 			_verts = PackedVector3Array()
 			_cols = PackedColorArray()
 			_yaw = p.yaw
+			_cut = false
 			_ax = p.x
 			_az = p.z
 			if p.shape == "sod":
@@ -222,7 +238,7 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
 				_verts = VfxPin.turn_verts(_verts, SimWrap.sdx(_anchor, p.x), p.z, p.yaw)
 			var yc: float = VfxPin.planet_y(_tiles, p.x, p.z) if not ground_over.is_valid() else 0.0
 			var had = made
-			made = [_verts, _cols, _frame, rising, SimWrap.sdx(_anchor, p.x), p.z, p.yaw, false, yc, VfxPin.held(_tiles, p.x, p.z, yc), _frame]
+			made = [_verts, _cols, _frame, rising or _cut, SimWrap.sdx(_anchor, p.x), p.z, p.yaw, false, yc, VfxPin.held(_tiles, p.x, p.z, yc), _frame]
 			if had != null and made[0] == had[0]:      # nothing moved: the merged mesh stands
 				made[10] = had[10]
 		else:
@@ -262,6 +278,10 @@ var _tiles = null      # and its drawer (RenderTileGround), for the ground as dr
 
 
 ## The ground's height where a piece stands, as this pane draws it: beside the line the drawn ground can sit well over the sim's.
+var _most: int = 0      # above 0 while a strip is read: its budget
+var _cut: bool = false
+
+
 func _ground(S: SimState, x: float, z: float) -> float:
 	if _yaw != 0.0:
 		var at: Vector2 = VfxPin.turned(x, z, _ax, _az, _yaw)
@@ -270,7 +290,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
 	if ground_over.is_valid():
 		return ground_over.call(x, z)
 	if _pane != null and _pane.has_method("ground_drawn"):
-		return _pane.ground_drawn(S, x, z)      # the triangle on the screen, the near ground held down as drawn
+		return VfxGround.height(S, _pane, x, z, 600, _most)      # the triangle on the screen, the near ground held down as drawn
 	if _field != null:
 		var d: Vector3 = _field.dir_at(x, z, S.frame)
 		var h: float = _field.height_at(d)

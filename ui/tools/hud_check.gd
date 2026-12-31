@@ -10766,6 +10766,15 @@ func _full_sign_rules() -> void:
 	var two: Array = [Rect2(0, 200, 200, 40), Rect2(0, 100, 200, 40)]
 	var both: Array = [Rect2(0, 90, 50, 200)]
 	_ok(UiFormPrompt.place(two, both, 0, 9.0) == -1 and UiFormPrompt.place(two, [], -1, 0.5, true) == -1 and UiFormPrompt.place(two, [], -1, 0.0) == 0 and UiFormPrompt.place(two, [], 1, 0.0) == 1, "signs clear: both taken shows none, a sign turned on is up at once, a return after a body waits a second, a free place is kept")
+	for vps in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(1920, 1200)]:
+		for stepped in [true, false]:
+			UiLayout.step_forms = stepped
+			var fl := UiLayout.new()
+			fl.compute(vps, false)
+			print("form columns %s step=%s: %s %s past [%s] [%s]" % [vps, stepped, fl.form[0], fl.form[1], fl.form_why[0], fl.form_why[1]])
+			if stepped:
+				_ok(fl.form[0].has_area() and fl.form[1].has_area(), "form columns: both columns have a place for the sign at %s" % vps)
+	UiLayout.step_forms = true
 	_ok(up and not ends.has(false), "full sign: up inside an exchange, and gone when the stick is let go or the charge is lost, spoiled or thrown (%s)" % str(ends))
 	hud.hub.patch(0, {"avail_transform": true, "form_free": true, "rs_held": false})
 	await _frames(hud, 3)
@@ -10812,6 +10821,8 @@ func _form_prompt_rules() -> void:
 						desktop_missing += 1
 					continue
 				shown_n += 1
+				if bool(lay.form_taken[slot]):   # no room under the column: the chip takes the second place, or nothing
+					continue   # no sign for a taken column
 				if not Rect2(Vector2.ZERO, sz).encloses(fr):
 					bad_clear += 1
 				var centre: Rect2 = Rect2(sz.x * UiFaces.CENTRE_FROM, 0.0, sz.x * (UiFaces.CENTRE_TO - UiFaces.CENTRE_FROM), sz.y)
@@ -10819,6 +10830,7 @@ func _form_prompt_rules() -> void:
 					bad_clear += 1
 				for o in others:
 					if (o as Rect2).size.y > 0.0 and fr.intersects(o):
+						print("chip overlap: %s touch=%s column %d taken=%s chip %s on obstacle %d of others %s" % [sz, touch, slot + 1, lay.form_taken[slot], fr, others.find(o), o])
 						bad_clear += 1
 				var mm := UiFighterModel.new()
 				mm.slot = slot
@@ -22680,6 +22692,78 @@ func _horde_real_start_rules() -> void:
 		await process_frame
 	var after_again: Array = [str(main.host.hub.slot_device[0]) == "pad", both_in.call()]
 	_ok(first == [lone, not lone] and after_again == [lone, not lone], "play again: a pad before anyone has pressed, lonePad %s: it drives player one's fighter when on and joins a second when off, and still does after Play again (%s %s)" % [lone, first, after_again])
+	# Signs in a split Pile-On (Orb's own match, 2026-12-30): an enemy has no half of its own, so it is read as drawn in each half, and the sign keeps off it there.
+	await menu_start.call("horde", 2)
+	for n in 2400:
+		if hud.hub.models.size() >= 5 and main.split_frame != null and main.split_frame.two_up():
+			break
+		await process_frame
+	var split_real: Callable = hud.anchor_fn; var split_was: Dictionary = UiData._feature_override.duplicate(); UiData.set_feature("full_sign", true); UiData.set_feature("forms_live", true)
+	var split_seats: int = hud.hub.models.size()
+	var split_halves: bool = split_seats >= 5 and main.split_frame != null
+	for k in range(2, split_seats):
+		split_halves = split_halves and (split_real.call(k) as Dictionary).get("halves", []).size() == 2
+	_ok(split_halves, "signs in a split Pile-On: with two people and three or more enemies, every enemy is read in both halves (seats %d, split %s)" % [split_seats, main.split_frame != null])
+	for half in 2:
+		var on_first: Rect2 = hud.layout.form[half]
+		hud.anchor_fn = func(k):
+			var rec: Dictionary = (split_real.call(k) as Dictionary).duplicate(true)
+			if k < 2:
+				rec["visible"] = false   # only the placed enemy is in the way
+				rec.erase("other")
+			elif rec.has("halves"):
+				for h in 2:
+					rec["halves"][h]["visible"] = false
+				if k == 2:
+					rec["halves"][half] = {"pos": Vector2(on_first.get_center().x, on_first.end.y + 20.0), "h": 110.0, "visible": true}
+			return rec
+		hud._form_at[half] = -1
+		hud._form_pushed[half] = false
+		hud._full_spent[half] = false
+		hud.hub.model(half).device = "xbox"   # a full stick has no sign on a keyboard
+		hud.hub.patch(half, {"ai": false, "ko": false, "cinematic": "", "rs_held": true, "form_free": false})
+		hud.consume({"type": "cue", "actor": half, "kind": "stick_stage", "k": 2, "n": 2, "source": ""})
+		hud._update_form(true)   # at once, so no tick of the match undoes the stage
+		print("split half %d: form0=%s form1=%s s=%s vp=%s plan_first=%s plan_second=%s place=%d why=%s" % [half + 1, hud.layout.form[0], hud.layout.form[1], hud.layout.s, hud.layout.vp, UiFormPrompt.plan(hud.hub.models[half], hud.layout.form[half], hud.layout.s, hud._o()).size(), UiFormPrompt.plan(hud.hub.models[half], Rect2(Vector2(hud.layout.form[half].position.x, hud.size.y * 0.16), hud.layout.form[half].size), hud.layout.s, hud._o()).size(), hud._form_at[half], hud.layout.form_why])
+		if half == 0:
+			_ok(not (hud._form_plan[half] as Dictionary).is_empty() and hud._form_at[half] == 1, "signs in a split Pile-On: half %d, an enemy on the first place, the sign is shown in the second (place %d)" % [half + 1, hud._form_at[half]])
+		if bool(hud.layout.form_taken[half]):
+			var seen_taken: Array = []
+			hud.anchor_fn = func(_k): return {}
+			for on_flag in [true, false]:
+				UiLayout.second_place = on_flag
+				hud._form_at[half] = -1
+				hud._form_pushed[half] = false
+				hud._update_form(true)
+				seen_taken.append(hud._form_at[half])
+			UiLayout.second_place = true
+			_ok(seen_taken == [1 if half == 0 else -1, 0], "signs in a split Pile-On: half %d's first place is taken (%s), so the second is used; control, the flag ignored, takes the first (%s)" % [half + 1, hud.layout.form_why[half], str(seen_taken)])
+		if half == 1:   # no free second place under this column (ruled): no sign, and the Transform chip in the prompt row says it
+			var mm = hud.hub.model(half)
+			var was_prompts = hud.opts["show_prompts"]
+			hud.opts["show_prompts"] = false   # only form_loud may put the chip up
+			hud._form_at[half] = -1
+			hud._form_pushed[half] = false
+			hud.hub.patch(half, {"rs_held": false, "form_free": true})   # a ready form: the full stick has no chip by design
+			mm.avail["transform"] = true
+			hud._update_form(true)   # the control loop above left the sign up: the row reads form_shown before the signs are redone
+			hud._box_row[half]["on"] = false
+			hud._box_row[half]["gone"] = 1.0e9
+			hud._update_layers()
+			var col: int = hud._marks_col(half)
+			for loud in [true, false]:
+				mm.form_loud = loud   # false is the control: the chip hangs on it
+				var items: Array = UiPrompts.plan(mm, hud.layout.prompts[col], hud.layout.s, hud._o()).filter(func(it): return str(it.get("name", "")) == "transform")
+				var drawn: bool = (hud._l_prompts[half] as UiLayer).sig != null   # the verdict of the HUD itself: not under the legend or the join note, not quiet, not cut
+				var inside: bool = not items.is_empty() and Rect2(Vector2.ZERO, hud.layout.vp).encloses(items[0]["rect"] as Rect2)
+				var said: bool = hud._form_at[half] == -1 and (hud._form_plan[half] as Dictionary).is_empty() and drawn and inside
+				if loud:
+					_ok(said, "signs in a split Pile-On: half 2, no free place: no sign (place %d) and the Transform chip is up in the prompt row (row drawn %s, chip inside %s)" % [hud._form_at[half], drawn, inside])
+				else:
+					_ok(not said and items.is_empty(), "signs in a split Pile-On: half 2, control: with form_loud false there is no Transform chip (%d), so the row above would fail" % items.size())
+			mm.form_loud = true
+			hud.opts["show_prompts"] = was_prompts
+	hud.anchor_fn = split_real; UiData._feature_override = split_was
 	await menu_start.call("horde", 1)
 	main.host.hub.slot_device[0] = "pad"   # player one on a controller, as a plugged-in pad's start leaves them
 	main.host.hub.slot_pad[0] = 0

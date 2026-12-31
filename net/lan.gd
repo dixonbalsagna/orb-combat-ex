@@ -147,6 +147,7 @@ static var quietBefore: bool = true   # tests only: false puts back the pause be
                                       # heard then counts and is kept into the match (the control: two PCs held at their cards wait on each other)
 var handOver: bool = true     # tests only: off for the negative control (a gone PC freezes the match)
 var droppedAt: int = -1        # the tick from which the computer plays the other PC's seat
+var _goneDown: bool = false  # this PC's Pile-On seat was not up when the other PC went, so the run ends
 var notices: int = 0           # banners shown about it
 var _droppedMs: float = -1.0
 var saveDir: String = ""       # --lan-save=DIR, else savedDir()
@@ -760,7 +761,7 @@ func _report(now: float) -> void:
 	elif two and bodyAt(gameHost.S, NetSession.slotNow(gameHost.S, SLOTS2[local])).out:
 		_say("You're out. Your partner fights on")
 	elif droppedAt >= 0:
-		_say("The other PC has gone: %s" % _whoPlays())
+		_say(goneWords(gameHost.S.hordeOn, _goneDown))
 	else:
 		_say("Connected, input wait %d ticks" % sess.delay)
 	if now - _logAt >= 10000.0 or (sess != null and sess.frame % 600 == 0 and sess.frame != _logTick):
@@ -862,6 +863,23 @@ func _whoPlays() -> String:
 	return "you play on alone" if gameHost.S.hordeOn else "the computer plays its fighter"
 
 
+## Nobody up once the other seat is emptied: DirHorde ends the run then, so no words may say the player plays on.
+static func leftDown(S: SimState, me: int) -> bool:
+	return S.hordeOn and S.horde.over == 0 and (S.fighters[me].out or S.fighters[me].hd.phase == 7)
+
+
+static func goneWords(pile: bool, down: bool) -> String:
+	if down:
+		return "The connection dropped while you were down. The run is over."
+	return "The other PC has gone: %s" % ("you play on alone" if pile else "the computer plays its fighter")
+
+
+static func goneBanner(n: int, pile: bool, down: bool) -> String:
+	if n % 2 == 0 or down:
+		return "THE OTHER PC HAS GONE"
+	return "YOU PLAY ON ALONE" if pile else "THE COMPUTER PLAYS ITS FIGHTER"
+
+
 ## The other PC is gone (its link closed, or nothing from it for dropAfter): the computer takes its seat from frame + delay (a Pile-On's director then
 ## empties it), and this PC rolls nothing back (NetSession.dropSlot). Only once; a PC that comes back after it finds the match parted (OUT OF STEP).
 func _checkDrop(now: float) -> void:
@@ -869,6 +887,7 @@ func _checkDrop(now: float) -> void:
 		return
 	if net.tr.isOpen() and not (net.heardAt >= 0.0 and now - net.heardAt > dropAfter) and not net.hs.bye:   # a friend who left mid-match is gone at once
 		return
+	_goneDown = leftDown(gameHost.S, 1 - net.remote)
 	droppedAt = net.session.dropSlot(net.remote)
 	_droppedMs = now
 	_note("the other PC has gone: %s from tick %d" % [_whoPlays(), droppedAt])
@@ -880,7 +899,7 @@ func _notice(now: float, S: SimState) -> void:
 	if droppedAt < 0 or now - _droppedMs > NOTICE_FOR or (_noticeMs >= 0.0 and now - _noticeMs < NOTICE_EVERY):
 		return
 	_noticeMs = now
-	SimFx.banner(S, "THE OTHER PC HAS GONE" if notices % 2 == 0 else ("YOU PLAY ON ALONE" if S.hordeOn else "THE COMPUTER PLAYS ITS FIGHTER"), "#ffd060", 2.2)
+	SimFx.banner(S, goneBanner(notices, S.hordeOn, _goneDown), "#ffd060", 2.2)
 	notices += 1
 
 
@@ -1478,6 +1497,7 @@ func _rematchOpen() -> void:
 	net.configure = conf
 	shareMatch(local == 0)
 	droppedAt = -1
+	_goneDown = false
 	_droppedMs = -1.0
 	desyncReport = ""
 	_savedOver = false

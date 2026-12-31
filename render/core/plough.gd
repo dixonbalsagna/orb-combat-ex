@@ -52,6 +52,9 @@ class Slide:
 	var level: Dictionary = {}   # the ground on his way, by World's columns: its height, and that of the ground around where it's a hole (_high)
 	var grip: Dictionary = {}    # ... and how it brakes (_grip), and how deep a hole there is (_hole)
 	var holes: Dictionary = {}
+	var looks: Dictionary = {}   # ... and what kind of ground it is, by World's columns (_look_at)
+	var went := PackedFloat32Array()   # where the ticks since the touch ended and how fast he was, until the first whole piece is cut (_skid)
+	var first: float = FAR       # where he is as World cuts that piece: before it the opening is the scoop's alone
 	var things: Array = []       # what stands there: [how far along he takes it, the thing] (RenderTileField._plough_things)
 
 	## How deep the trench is to be x along the slide and w to the side of it, as far as this draws it.
@@ -129,6 +132,7 @@ var closing: Array = []  # slides that ended off the ground's own end (a hop, a 
 var cuts: Array = []     # by body (SimHost: the fighters, then the other fights' bodies): the Slide the frames up to the next tick draw, or null
 const LATELY: int = 20   # ticks a slide's line is still a body's own after its last one: the end's pieces, and a frame that ran several ticks
 static var down_again: bool = false  # a body that comes down again after a hop opens the ground from there on (data downAgain; main.gd)
+static var ground_ahead: bool = false  # the skid's own trench goes by the ground he'll be on as World cuts each piece, not by the ground under him now (data groundAhead; main.gd)
 static var cut_first: bool = false   # the match's own trench along a slide goes into the ground before every other groove that waits (data cutFirst; main.gd)
 var _lately: Dictionary = {}   # by body: [the tick, evt, x0, dir, z, from, to], units along the slide
 var _now: Array = []     # by body: where each is at this tick, null when it isn't sliding
@@ -203,7 +207,9 @@ func tick(S: SimState, bodies: Array, new_from: int) -> void:
 				b.guessed = S.tick
 			b.hop = _hop(S, f, b)
 			b.end = minf(b.stop, b.hop - (SimConst.COL if b.thrown else 0.0))   # (World ends a thrown body's trench a column short of the take-off)
-			b.up = b.hop if not b.thrown and b.hop < b.stop else FAR
+			b.up = b.hop if (not b.thrown or ground_ahead) and b.hop < b.stop else FAR   # (a thrown body too: with only the trench's end to follow he came up 16 units in the last tick before he left the ground)
+			if ground_ahead and (not same or a.s < a.first):
+				_run_out(S, f, b, true, 12)   # (the ticks ahead by the hills he's on: how wide the round opening gets hangs on half a unit)
 			_shape(S, b, a if same else null, b.tum)
 			cuts.append(b)
 		if cut_first:
@@ -246,7 +252,7 @@ func _ended(S: SimState, new_from: int) -> bool:
 
 func _copy(a: Slide) -> Slide:
 	var c := Slide.new()
-	for k in ["evt", "x0", "dir", "z", "start", "s", "tier", "force", "v", "tumble", "thrown", "scoop", "skid0", "floors", "level", "holes", "y", "notch", "step", "tick"]:
+	for k in ["evt", "x0", "dir", "z", "start", "s", "tier", "force", "v", "tumble", "thrown", "scoop", "skid0", "floors", "level", "holes", "looks", "went", "first", "y", "notch", "step", "tick"]:
 		c.set(k, a.get(k))
 	return c
 
@@ -283,6 +289,9 @@ func _read(S: SimState, f, was: Slide) -> Slide:
 		b.level = was.level
 		b.grip = was.grip
 		b.holes = was.holes
+		b.looks = was.looks
+		b.went = was.went
+		b.first = was.first
 		b.scoop = was.scoop
 		b.skid0 = was.skid0
 		b.step = b.s - was.s
@@ -398,7 +407,7 @@ func _flies(S: SimState, b: Slide, s: float, y: float, v: float, vx: float, vy: 
 
 ## How far he goes from here: [where the skid turns to a tumble, where he stops], by World's own braking (WorldContact.stepContact), on level ground, or with hills
 ## on the ground as it lies. A guess, made again each tick: a few units out near the stop.
-func _run_out(S: SimState, f, b: Slide, hills: bool) -> Array:
+func _run_out(S: SimState, f, b: Slide, hills: bool, ticks: int = 400) -> Array:
 	var dt: float = SimConst.DT
 	var mu: float = WorldSlide.MU * _grip(S, b, b.s)
 	var v: float = f.slide
@@ -408,7 +417,7 @@ func _run_out(S: SimState, f, b: Slide, hills: bool) -> Array:
 	var tum: float = s if roll >= 0 else FAR
 	var most: bool = f.jContacts >= WorldContact._maxC(S)
 	_path = PackedFloat32Array([s, v])
-	for i in range(400):
+	for i in range(ticks):
 		if hills:
 			mu = WorldSlide.MU * _grip(S, b, s)
 		var a: float = (mu + WorldSlide.KV * v + (WorldSlide.GRAV * _rise(S, b, s, _high(S, b, s), _hole(S, b, s, v, v * float(f.launchT) * dt)) if hills else 0.0)) * (WorldContact.K_TUMBRAKE if roll >= 0 else 1.0)
@@ -509,28 +518,43 @@ func _skid(S: SimState, c: Slide, was: Slide, tum: float) -> void:
 	var td: float = WorldTrench.depth(c.force, ratio, look)
 	if td <= 0.0:
 		return
-	var stop: float = minf(tum, c.end)
+	var stop: float = minf(tum, c.end) if not ground_ahead else minf(tum, minf(c.stop, c.hop))   # (a thrown body's own trench ends a column short of the take-off, the skid's goes on up to it)
 	var set_: Array = WorldGlobe.settleGroove(td, tw)
 	var tail: float = float(set_[1]) + SimConst.COL
-	if c.scoop.is_empty():
+	var way := PackedFloat32Array()   # where he'll be as the next ticks end, and how fast, while the opening on the touch still grows
+	if ground_ahead and (was == null or was.s < was.first):
+		way = _path
+		while not c.went.is_empty() and c.went[c.went.size() - 2] >= c.s - 0.01:   # (a tick played again)
+			c.went.resize(c.went.size() - 2)
+	if c.scoop.is_empty() or not way.is_empty():
 		c.scoop = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+		c.first = FAR
 		c.skid0 = c.start
 		var was_s: float = c.start
 		# A round opening on the touch widens a tick at a time as he leaves it (WorldCrater's nose): for scoopLengths of its width twice as wide as the trench (only where he first touched), then until a piece of
 		# the trench fits behind him. The trench goes on from the tick before that one. As World will have it then: it isn't there yet at the touch.
-		for k in range(0, _path.size(), 2):
-			var far_r: float = _path[k + 1] / maxf(1.0, sqrt(c.force) * WorldTrench.SPEED_REF)
+		var all: PackedFloat32Array = c.went + _path if ground_ahead else _path   # (made again each tick till then, by where he really was)
+		for k in range(0, all.size(), 2):
+			var far_r: float = all[k + 1] / maxf(1.0, sqrt(c.force) * WorldTrench.SPEED_REF)
+			if ground_ahead:
+				look = _look_at(S, c, all[k])
 			var wide: float = WorldTrench.halfWidth(c.force, far_r, look)
-			var first: bool = c.start == 0.0 and _path[k] < float(body.scoopLengths) * 2.0 * wide
+			var first: bool = c.start == 0.0 and all[k] < float(body.scoopLengths) * 2.0 * wide
 			var far: Array = WorldGlobe.settleGroove(WorldTrench.depth(c.force, far_r, look), wide * (float(body.scoopWide) if first else 1.0))
-			var room: float = _path[k] - c.start - SimConst.COL
-			if (not first and room >= float(far[1])) or _path[k] > stop:
+			var room: float = all[k] - c.start - SimConst.COL
+			if ground_ahead and all[k] > stop + 1.0:
+				c.skid0 = stop   # he leaves the ground, or stops, before a whole piece fits
+				break
+			if (not first and room >= float(far[1])) or (not ground_ahead and all[k] > stop):
+				c.first = all[k]
 				c.skid0 = maxf(c.start, was_s - float(far[1]) - SimConst.COL)
 				break
-			was_s = _path[k]
+			was_s = all[k]
 			room = minf(room, float(far[1]))
 			if room >= SimConst.COL and room > c.scoop[2]:
 				c.scoop = PackedFloat32Array([c.start, c.start, room, float(far[0]) * room / float(far[1])])
+	if not way.is_empty():
+		c.went = c.went + PackedFloat32Array([c.s, c.v])
 	var last: float = was.s - tail if was != null else c.start - c.half   # World's own is there behind this
 	if c.scoop[2] > 0.0 and last < c.start + c.scoop[2]:
 		_add(c, c.scoop[0], c.scoop[1], c.scoop[2], c.scoop[3])
@@ -540,7 +564,41 @@ func _skid(S: SimState, c: Slide, was: Slide, tum: float) -> void:
 	var run: float = maxf(SimConst.COL, c.step)
 	var y: float = c.y
 	var notch: float = c.notch
-	while skid_on < upto:
+	# World cuts a piece as wide and deep as the ground HE is on just then takes it, and lays it that far behind him (WorldContact._skidEffects). So with ground_ahead each piece ahead is asked of the place he'll
+	# be at: where mud followed crust the trench was 88.7 deep a body height behind him, and 109.6 a tick later (planet 7, x 32000, 29 December 2026).
+	# But not before a whole piece fits behind him (c.first): till then World only widens the round opening, and a whole piece laid there was 158.7 deep for 124.6 (tier 4, the same place).
+	var by: float = c.s   # where he is as World cuts the piece in hand
+	var prev: float = was.s if was != null else c.start   # ... and the tick before
+	var fast: float = ratio
+	var n: int = 0
+	var here: float = td
+	var back: float = FAR   # where the first piece deeper than today's begins to open
+	var done: bool = false
+	while (skid_on < upto) if not ground_ahead else not done:
+		if ground_ahead:
+			var whole: bool = by >= c.first - 0.5 * run
+			if by > c.s:
+				var on_: String = _look_at(S, c, minf(by, stop))
+				tw = WorldTrench.halfWidth(c.force, fast, on_)
+				td = WorldTrench.depth(c.force, fast, on_)
+				tail = float(WorldGlobe.settleGroove(td, tw)[1]) + SimConst.COL
+				if whole:
+					skid_on = minf(skid_on, maxf(c.start, prev - tail))
+					if td > here + 0.5:
+						back = minf(back, skid_on - tail)
+			if whole and not way.is_empty():
+				back = minf(back, skid_on - tail)   # (the first whole piece's round end lies over the opening on the touch)
+			at = minf(by, stop) - tail
+			upto = c.s + 2.0 * WorldTrench.BH if whole else -FAR
+			done = by >= stop or at >= c.s + 2.0 * WorldTrench.BH
+			prev = by
+			n += 2
+			if n < way.size():
+				by = way[n]
+				fast = way[n + 1] / maxf(1.0, sqrt(c.force) * WorldTrench.SPEED_REF)
+				done = done or by <= prev
+			else:
+				by += run
 		var to: float = minf(upto, at)
 		if to > skid_on:
 			var h: Vector2 = _high(S, c, to) if c.thrown and _hole(S, c, to, c.v, 0.0) == 1 else Vector2.ZERO   # through a hole it keeps its depth under the ground around
@@ -556,7 +614,17 @@ func _skid(S: SimState, c: Slide, was: Slide, tum: float) -> void:
 				y = a1.x
 			notch = a1.x - y + WorldContact._grooveAt(S, SimWrap.wrap(c.x0 + c.dir * (at + tail + run))) if a1.x - y > WorldContact.UNDER else 0.0
 		at += run
+	last = minf(last, back)   # (its round end lies over ground World has been at already)
 	c.lo = maxf(c.start - c.half, last) if c.lo == -FAR else minf(c.lo, maxf(c.start - c.half, last))
+
+
+## What kind of ground he'll be on s along: read once for each of World's columns on his way.
+func _look_at(S: SimState, c: Slide, s: float) -> String:
+	var x: float = SimWrap.wrap(c.x0 + c.dir * s)
+	var col: int = int(floor(x / SimConst.COL))
+	if not c.looks.has(col):
+		c.looks[col] = WorldContact.lookAt(S, x)
+	return c.looks[col]
 
 
 func _add(c: Slide, s0: float, s1: float, hw: float, td: float) -> void:

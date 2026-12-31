@@ -101,6 +101,9 @@ func meshes() -> int:
 	return n
 
 
+var _most: int = 0
+
+
 func _ground(S: SimState, x: float, z: float) -> float:
 	if _yaw != 0.0:
 		var at: Vector2 = VfxPin.turned(x, z, _ax, _az, _yaw)
@@ -109,7 +112,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
 	if ground_over.is_valid():
 		return ground_over.call(x, z)
 	if _pane != null and _pane.has_method("ground_drawn"):
-		return _pane.ground_drawn(S, x, z)
+		return VfxGround.height(S, _pane, x, z, 600, _most)
 	var y: float = WorldTerrain.groundY(S, x, z)
 	if _field != null:
 		var d: Vector3 = _field.dir_at(x, z, S.frame)
@@ -360,7 +363,14 @@ func update(lips: VfxLips, S: SimState, cam_x: float, half_w: float, pane = null
 			placed_now += 1
 		var taken: Array = _taken(lips, S, q, -1)
 		if taken.is_empty():
+			if not VfxGround.room(_pane, S.tick, 6):      # not drawn yet: next picture
+				continue
+			VfxGround.short = false
+			_most = 12
 			taken = _make(S, q)
+			_most = 0
+			if VfxGround.short:      # part read (kept): drawn when whole
+				continue
 			_share(lips, q, taken)
 			made_new += 1
 		_built[q] = taken
