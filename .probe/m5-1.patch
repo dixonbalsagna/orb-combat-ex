@@ -1,0 +1,193 @@
+diff --git a/data/render/sight-line.json b/data/render/sight-line.json
+index 37778789f66ce89648d004d3257fadb41013e491..76419c8371e0431842cc5f7129e3d1212e29955a 100644
+--- a/data/render/sight-line.json
++++ b/data/render/sight-line.json
+@@ -1,7 +1,8 @@
+ {
+   "schema": "render.sight-line/1",
+-  "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline. endsOnWater (docs/rendering/pending/line-water): over a lake or a river the line ends on the water's top, as it does over the sea; off, it ends on the bed, and the water and the near bank in front of the fighters are drawn lower than they are, by up to the lake's depth. Page words: linewater, nolinewater.",
++  "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline. endsOnWater (docs/rendering/pending/line-water): over a lake or a river the line ends on the water's top, as it does over the sea; off, it ends on the bed, and the water and the near bank in front of the fighters are drawn lower than they are, by up to the lake's depth. Page words: linewater, nolinewater. softLine (docs/rendering/pending/sight-flicker): the ground right in front of the fighters' line is let down over its first 32 units, not all at once at the line; off. Page words: softline, nosoftline.",
+   "swingLine": false,
++  "softLine": false,
+   "endsOnWater": false,
+   "air": {
+     "_about": "Off. On: from high up the sky begins where the globe ends, so the thin band of air shows over the land's edge, and the rows of houses lose their haze as the sky behind them goes black (render/core/tile_ground.gd air_edge; docs/rendering/from-high-up.md). from, to: the lens's height in body heights; under the first nothing changes, from the second on the edge is the globe's own. Page words: airabove, noairabove.",
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 657e8f88afc67df9c75099638a6ee0ec6812549a..9e40c58b3626e2226c1beca1c385382a3d1ac27e 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 03ede18746f89adbd14aff1c94614694e00284d2..db149e2d3ef954f51e5180e0c2c250d102f81eb4 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -342,6 +342,7 @@ func _ready() -> void:
+ 	RenderTileField.copies_keep = (RenderTileGround.still_data().get("copiesKeep", false) == true or args.has("copieskeep")) and not args.has("nocopieskeep")   # a copied tile takes a new crater's floor at its own points (data/render/still-ground.json copiesKeep)
+ 	RenderTileField.grooves_keep = (RenderTileGround.still_data().get("groovesKeep", false) == true or args.has("grooveskeep")) and not args.has("nogrooveskeep")   # a heap leaves a copied tile's grooves as they are (data/render/still-ground.json groovesKeep)
+ 	RenderTileGround.stands = (RenderTileGround.still_data().get("bodiesStand", false) == true or args.has("bodiesstand")) and not args.has("nobodiesstand")   # a body lands on the ground that is drawn, on the line or beside it (data/render/still-ground.json bodiesStand)
++	RenderTileGround.soft_line = (RenderTileGround.sight_data().get("softLine", false) == true or args.has("softline")) and not args.has("nosoftline")   # the hold comes in over the first steps in front of the line (data/render/sight-line.json softLine)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
+ 	RenderNearRamp.settles = RenderNearRamp.settling(args)   # ... and a dig takes the land in front of it down with it (ramp settles)
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index fe274712d48d1379727bb293b91e545a64d84877..ae8cfb1e9049cf80f1f5bf74809eb40493a1b6a9 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -60,6 +60,8 @@ const STREET_OWN: Array = ["span_n", "street_spans", "avenue_n", "avenues"]   #
+ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving cracks keyed to the planet (RenderLook.CRACK_PLANET). --crackplanet
+ static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
+ static var _sight: Dictionary = {}
++static var soft_line: bool = false    # soft-line: the hold comes in over FORE_SOFT units in front of the fighters' line, not all at once at the line itself (data/render/sight-line.json softLine; --softline)
++const FORE_SOFT: float = 32.0          # (half of 64 units, the points' spacing where the flicker was counted)
+ static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
+ static var line_water: bool = false   # the sight line ends on the water's top, not on a lake's bed (data/render/sight-line.json endsOnWater; --linewater; docs/rendering/pending/line-water)
+ static var rims: bool = false   # closed edges between tiles of any size (RenderTileRims; data/render/still-ground.json rims; --groundrims)
+@@ -476,6 +478,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		water_mat.set_shader_parameter("plane_o", _prof_o - lu)
+ 		mat.set_shader_parameter("plane_k", pk)
+ 		water_mat.set_shader_parameter("plane_k", pk)
++		mat.set_shader_parameter("fore_soft", FORE_SOFT if soft_line else 0.0)
++		water_mat.set_shader_parameter("fore_soft", FORE_SOFT if soft_line else 0.0)
+ 	_ease(width)
+ 	if ramped:
+ 		if ramp == null:
+@@ -2256,4 +2260,7 @@ static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: floa
+ 		var b1: float = lerpf(old_rows[o1 * old_n + oa], old_rows[o1 * old_n + ob], ou - float(oa))
+ 		pl = lerpf(lerpf(b0, b1, ov - float(o0)), pl, mixv)
+ 		dg = lerpf(lerpf(old_rows[(orm + 1) * old_n + oa], old_rows[(orm + 1) * old_n + ob], ou - float(oa)), dg, mixv)
+-	return minf(y, lerpf(pl - dg * at_line * opened, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
++	var held: float = lerpf(pl - dg * at_line * opened, fc.y, t) - drop * minf(p.y, 0.95 * fc.z)
++	if soft_line and p.y < FORE_SOFT and y < 1.0e8 and pd > 0.0:   # (1.0e9 asks for the hold itself: _held_at)
++		held = lerpf(y, held, p.y / FORE_SOFT)
++	return minf(y, held)
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index 1af6c87794cf8514590dda3b440dd6fd4bca299c..6d74cc2263a8fa7a04fb7b354bad92d941c2d047 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -52,6 +52,7 @@ uniform vec4 crater_steps = vec4(0.74, 0.88, 0.08, 1.6);   // the inner ring's s
+ uniform sampler2D scar_tex : filter_nearest, repeat_enable;   // per column: how much of a scar's width is left, 0 at its ends (RenderTileGround._scar_slice)
+ uniform vec4 scar_look = vec4(0.27, 0.1, 1.0, 0.33);   // RenderLook.SCAR_LOOK: the width as a share of the burn alone, the outline's variation, its rate along the line, the fringe past the core
+ uniform float scar_fringe = 0.72;   // RenderLook.SCAR_FRINGE: the ground under the singe, by multiply
++uniform float fore_soft = 0.0;         // the hold comes in over so many units in front of the fighters' line (RenderTileGround.soft_line); 0: all at once at the line
+ uniform float fore_relief = 1.0;       // the near ground keeps its relief (RenderLook.FORE_RELIEF): the cap's rows blended, held ground lit by how far, the tone ramped
+ uniform float fore_tone_k = 0.55;      // RenderLook.FORE_TONE_K: the share of the one tone in front of the plane
+ uniform float fore_tone_ramp = 240.0;  // RenderLook.FORE_TONE_RAMP: the depth over which it comes in
+@@ -474,7 +475,13 @@ float tile_fore(float y, vec2 p) {
+ 	}
+ 	// past where t stops (0.95 of the way to the lens) the line stops dropping too: the mesh runs on past the camera, and a vertex there held ever
+ 	// lower pulled the triangles reaching it into steep teeth along the frame's bottom edge
+-	return min(y, mix(pl - dg * at_line, fore_cam.y, t) - fore_drop * min(p.y, 0.95 * fore_cam.z));
++	float held = mix(pl - dg * at_line, fore_cam.y, t) - fore_drop * min(p.y, 0.95 * fore_cam.z);
++	// The line's own ground is known at points 64 units apart and runs straight between them. Real ground on the line that stands above that was held down by the whole difference as soon as it
++	// lay a hair in front, and let go a hair behind: with a line that sways by a hair it went up and down from picture to picture.
++	if (fore_soft > 0.0 && p.y < fore_soft && plane_d > 0.0) {
++		held = mix(y, held, p.y / fore_soft);
++	}
++	return min(y, held);
+ }
+ 
+ #ifdef RIM_READ
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index a2c29cbf5fb1884325df974a6e7a0ab5b12cb435..fc74e40ec014f4e08a87f585cafc2a139aeb2ea4 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319672,6 +319672,54 @@
+         "pointer": "/allBeams"
+       }
+     },
++    {
++      "id": "render-sight-line-softline-required",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/softLine"
++          ],
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-sight-line-softline-number",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/softLine": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/softLine"
++      }
++    },
++    {
++      "id": "render-sight-line-softline-text",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/softLine": "on"
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/softLine"
++      }
++    },
+     {
+       "id": "render-sight-line-swingline-required",
+       "schema": "render-sight-line.schema.json",
+diff --git a/tools/schemas/render-sight-line.schema.json b/tools/schemas/render-sight-line.schema.json
+index 73136ae736b36924c3f5f5c3295cf927e8a28565..22b36d2f4919f0bfd9de77e30740be82444f21ee 100644
+--- a/tools/schemas/render-sight-line.schema.json
++++ b/tools/schemas/render-sight-line.schema.json
+@@ -6,10 +6,11 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "swingLine", "endsOnWater", "air", "stars", "ramp"],
++  "required": ["schema", "swingLine", "softLine", "endsOnWater", "air", "stars", "ramp"],
+   "properties": {
+     "schema": { "const": "render.sight-line/1" },
+     "swingLine": { "type": "boolean" },
++    "softLine": { "type": "boolean" },
+     "endsOnWater": { "type": "boolean" },
+     "air": {
+       "type": "object",
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index fa317a5d539c0535e0f2f49a17b445229ec7d114..d9a26ff3982382124240bde5e6ee17ea77d98e5f 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -280,6 +280,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "soft_line",
++      "what": "The ground right at the fighters' feet no longer jumps up and down between two heights while the picture moves.",
++      "owner": "Rendering (docs/rendering/pending/sight-flicker)",
++      "file": "data/render/sight-line.json",
++      "path": ["softLine"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "line_water",
+       "what": "By a lake, the water and the bank in front of the fighters are drawn as high as they are. Before, they were pulled down toward the lake's bed.",
