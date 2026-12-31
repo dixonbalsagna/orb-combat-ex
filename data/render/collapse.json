@@ -1,7 +1,7 @@
 {
   "schema": "render.collapse/1",
   "_doc": "Rendering's switch for a fallen building's collapse (docs/rendering/pending/collapse; Orb's playtest of 19 Dec, shots 6 and 17: a tower sank in half a second and read as culled). Read by render/core/building_collapse.gd (RenderCollapse), planet_view and the building shader. The fall's schedule is VFX's (VfxCollapse.plan, render/vfx/collapse.gd), so the building and its chunks and dust keep time.",
-  "enabled": false,
+  "enabled": true,
   "_enabled": "Off on main: an imploding building sinks straight down over half a second (RenderLook.IMPLODE_S). On: it comes down in its tiers over 1.5 s (a house) to 2 s (a tall tower), the top first, each tier breaking, dropping and tipping away from the blast and gone as it lands on World's heap, while the part below stands whole with its top cut until its own tier breaks; VFX's chunks and dust go with it (VfxHub.collapse_on). The word ?collapse=1 / --collapse=1 (=0 off) tries it on a local page.",
   "footing": false,
   "_footing": "Off on main: a building's walls are drawn down to the lowest ground there is under it now, so a hole dug beside a house lengthens its wall by up to 320 units, and a house stripped to its frame shows posts, floors and rooms all the way down (Orb's playtest of 27 December; docs/rendering/village-houses.md). On: the footing is as deep as the lot sloped before anything dug it and plain; over a hole there is earth under it, in the crater walls' own layers, until the house falls; a falling house comes down from the floor it stood on and is never laid bare under it. Page words footing and nofooting; trial row house_footing."

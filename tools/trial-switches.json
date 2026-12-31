@@ -3,6 +3,7 @@
   "featureLines": {
     "dev_keys": "the developer keys: extra keys for trying things out in a match (Orb's own builds only, never in a package for friends)"
   },
+  "onInMain": ["whole_body","look_profiles","own_opening","see_through","building_collapse","finish_room","reduced_layout_calm","calm_sweep","calm_town","run_calm","soft_blows","layout_calm_normal","pile_on_calm","pile_wider","swing_still","swing_line","height_tilt","many_above","throw_wide","ground_depth","ground_cracks","ground_scars","streets_laid","place_mask","near_houses","trees_whole","crater_bands","starts","brawl_hits","aura_pick","pile_on_teaching","fast_settle"],
   "rows": [
     {
       "id": "reduced_pan_cap",
@@ -10,24 +11,6 @@
       "owner": "Camera (docs/camera/pending/reduced-pan-cap)",
       "file": "data/camera/swing.json",
       "path": ["pieces", "reducedPanCap"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "brawl_hits",
-      "what": "the new hit sounds (heavier, more variety, a launch sound of its own); nobody has heard them yet",
-      "owner": "Audio and Music (docs/audio/brawl-pass.md)",
-      "file": "audio/data/chunk_cues.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "reduced_layout_calm",
-      "what": "a calmer screen with Reduce flashing on (the default): the split, the divider and the close-up strips change at most once a second (a strip stays open a second, the divider doesn't swing round when the fighters pass, the split doesn't reopen straight after closing unless someone is out of the picture); with Reduce flashing off, as it was",
-      "owner": "Camera (docs/camera/pending/reduced-layout-calm)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "reducedLayoutCalm"],
       "from": false,
       "to": true
     },
@@ -50,15 +33,6 @@
       "to": true
     },
     {
-      "id": "aura_pick",
-      "what": "your own aura for a network match: a pattern and a colour picked beside Host or Join, saved, worn by your fighter and shown to your friend",
-      "owner": "UI (the screen), VFX (the drawing), Netcode (the hello)",
-      "file": "ui/data/features.json",
-      "path": ["features", "aura_pick"],
-      "from": false,
-      "to": true
-    },
-    {
       "id": "meet",
       "what": "A body sent into a building now meets it instead of simply stopping: a shallow hit glances off, a hard one crashes through (and hurts what it breaks), a very hard one sticks in the wall, a slower one bounces back, and a broken Pile-On body bounces off. The building remembers: each earlier send that struck it makes the next one hit a tier harder, up to two. A launched or sliding body also breaks or stops at the front-row house it passes in front of on screen.",
       "owner": "Simulation (docs/architecture/projectile-meet.md); Game Design (rulings 2026-12-19 section 2); Combat's values; World (data/biomes/brunt.json repeatMarks, reachBH)",
@@ -70,15 +44,6 @@
         { "file": "data/biomes/brunt.json", "path": ["repeatMarks"], "from": 0, "to": 2 },
         { "file": "data/biomes/brunt.json", "path": ["reachBH"], "from": 0, "to": 3 }
       ]
-    },
-    {
-      "id": "look_profiles",
-      "what": "the one-aura trial: the Protagonist wears a look from the energy toy as his aura (Orb's first find)",
-      "owner": "VFX",
-      "file": "data/look/look.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
     },
     {
       "id": "beam_trial",
@@ -137,15 +102,6 @@
       "to": true
     },
     {
-      "id": "fast_settle",
-      "what": "a strike flicked all the way out is read on that very tick, as guard and dash are; a push still on its way is read one tick later, as now",
-      "owner": "Controls (Game Design's ruling, rule-of-cool-map.md)",
-      "file": "data/input/timing.json",
-      "path": ["switches", "fastSettle"],
-      "from": false,
-      "to": true
-    },
-    {
       "id": "kept_target",
       "what": "you keep your target (Pile-On): your fighter keeps facing one enemy until you change it, the picture holds that enemy in view, and when your target changes without you choosing it you hear a low knock and feel a small tap in the controller; nothing is drawn on anybody. One switch for the parts that go together: the director's kept target, the controller tap, the camera's target frame and the Target tap rows in the Controls settings (the tap and the frame do nothing without the kept target, and the frame's gate read is Camera's)",
       "owner": "Game Design's target spec; Encounter (the kept target), Controls (the tap, docs/controls/target-tap.md), Camera (the target frame, docs/camera/pending/w11-target-frame)",
@@ -160,15 +116,6 @@
       ]
     },
     {
-      "id": "pile_on_calm",
-      "what": "Calm Pile-On camera (one player): the picture holds you and the enemy you're fighting, and stays still while you both stay near the middle.",
-      "owner": "Camera (docs/camera/pending/pile-on-calm)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "pileOnCalm"],
-      "from": false,
-      "to": true
-    },
-    {
       "id": "walls",
       "what": "Buildings are solid. You can't fly or walk through one, so you go over it: a lunge or a dash arcs over a building in its way, the computer climbs over them, and the swinging ring never carries you into one. A light knock stops you against it; a hard one slams you into it or carries you through it. You'll meet them near towns.",
       "owner": "Simulation and Encounter (ADR 0015; docs/architecture/walls.md); Game Design (rulings 2026-12-19)",
@@ -180,42 +127,6 @@
       "more": [
         { "file": "data/combat/depth.json", "path": ["wayOver", "enabled"], "from": false, "to": true }
       ]
-    },
-    {
-      "id": "height_tilt",
-      "what": "Flying up, the picture tips down a little at a time so the ground and the town stay along the bottom instead of dropping out of the picture; near the ground nothing changes, and coming down it levels out again. One player, two players in one picture, and a duel. Two keys in your own copy set how much ground it keeps (Ctrl+F5) and how far it may tip (Ctrl+F4).",
-      "owner": "Camera (docs/camera/pending/height-tilt)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "heightTilt"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "many_above",
-      "what": "In a Pile-On, an enemy who flies out over the top of the picture gets a marker at the top edge until they come back, in one view and in each half of a split screen. Before, only one very high up did, and never in a split.",
-      "owner": "Camera (docs/camera/pending/many-above)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "manyAbove"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "whole_body",
-      "what": "In a Pile-On on your own screen, your fighter is always whole in the picture, head to feet, and stands around its middle instead of at the bottom edge, so you see the ground under them. They stand lower only while someone you are fighting, or your partner, is high above. Two players sharing one picture get it too; one on one is as it was.",
-      "owner": "Camera (docs/camera/pending/whole-body)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "wholeBody"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "finish_room",
-      "what": "In a Pile-On on your own screen, when you knock an enemy up with a finish, the picture makes a little room above at the blow, so you see them fly instead of losing them over the top at once; then it eases back.",
-      "owner": "Camera (docs/camera/pending/finish-room)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "finishRoom"],
-      "from": false,
-      "to": true
     },
     {
       "id": "calm_brawl",
@@ -236,47 +147,11 @@
       "to": true
     },
     {
-      "id": "pile_wider",
-      "what": "In a Pile-On with Reduce flashing on, the whole picture stands a little further back, by the same amount all the time, so less ground rushes past.",
-      "owner": "Camera (docs/camera/pending/pile-wider)",
-      "file": "data/camera/swing.json",
-      "path": ["pileWider"],
-      "from": 0,
-      "to": 0.2
-    },
-    {
-      "id": "swing_still",
-      "what": "One on one with Reduce flashing on, the picture stays level while the planet turns under you, instead of tilting for the turn and coming back up during the next blows.",
-      "owner": "Camera (docs/camera/pending/swing-still)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "swingStill"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "throw_wide",
-      "what": "When a beam struggle ends and one of you is thrown, the picture pulls back in one smooth move and keeps you both in it. A long throw still splits the screen, but nobody drops out of the picture first.",
-      "owner": "Camera (docs/camera/pending/throw-wide)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "throwWide"],
-      "from": false,
-      "to": true
-    },
-    {
       "id": "join_own",
       "what": "As a split screen closes, each half starts from the picture it shows, so nobody jumps up or down in it.",
       "owner": "Camera (docs/camera/pending/join-own)",
       "file": "data/camera/swing.json",
       "path": ["pieces", "joinOwn"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "swing_line",
-      "what": "While the course swings round between waves, the ground in front of the fighters holds still: it no longer sinks and jumps back up every few frames as the view turns.",
-      "owner": "Rendering (docs/rendering/pending/swing-line)",
-      "file": "data/render/sight-line.json",
-      "path": ["swingLine"],
       "from": false,
       "to": true
     },
@@ -339,113 +214,11 @@
       "needs": ["near_ramp"]
     },
     {
-      "id": "ground_depth",
-      "what": "The ground stops looking flat and grey: each kind of land has a pattern of a fixed real size (patches, stones, joints) that shrinks and squashes with distance, and slopes take a lit or a shaded tone, so you can tell the ground's angle and how far away it is.",
-      "owner": "Rendering (docs/rendering/runs/798254b7/ground-depth; Art's targets docs/art/ground-depth.md)",
-      "file": "data/render/ground-depth.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "ground_cracks",
-      "what": "A heavy blow cracks the ground itself: cracks run out from the crater as you watch, paving lifts into tipped slabs and opens along its joints, rock splits into spokes, soil turns over and sand is wiped smooth. The old pale crack strips are gone, and the cracks stay put when the view moves.",
-      "owner": "Rendering (docs/rendering/runs/891c26f5/ground-cracks; Art's tones docs/art/crack-tones.md)",
-      "file": "data/render/ground-cracks.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "streets_laid",
-      "what": "Streets stay in the towns: roads, kerbs and sidewalks are painted where the towns were built, so they no longer run along your heading over hills and fields after the course turns, no longer slide about during a turn, and a crater no longer seems to dig up a road.",
-      "owner": "Rendering (docs/rendering/pending/streets-laid; World's finding docs/world/road-paint.md)",
-      "file": "data/render/streets.json",
-      "path": ["laid"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "ground_scars",
-      "what": "Beam burns, their scars and glow, and the cracks a slide leaves in paving stay where they were made: they no longer swing round with the course or jump back every few moments during a turn.",
-      "owner": "Rendering (docs/rendering/pending/ground-scars; ground B step 3)",
-      "file": "data/render/ground-scars.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "place_mask",
-      "what": "The ground near the fight shows the land it really is (mountain rock, green plains, forest) instead of a town's grey pavement everywhere: a town's ground now stays round its own buildings.",
-      "owner": "Rendering (docs/rendering/pending/place-mask)",
-      "file": "data/render/places.json",
-      "path": ["mask2d"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "see_through",
-      "what": "Buildings no longer sink out of the picture when the camera swings round: every building stands, and one between the camera and a fighter is drawn as a see-through model of itself, so you can still tell where it is.",
-      "owner": "Rendering (docs/rendering/pending/see-through)",
-      "file": "data/render/see-through.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "near_houses",
-      "what": "A building no longer hangs in the sky when the hill it stands on is taken out of the way of the fight: it comes down with the ground, and goes with its hill.",
-      "owner": "Rendering (docs/rendering/pending/near-houses)",
-      "needs": ["see_through"],
-      "file": "data/render/see-through.json",
-      "path": ["nearHouses"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "soft_blows",
-      "what": "With Reduce flashing on (the default), a hit's send line is fainter, the dust of a blow and of the ground is lighter, and the spike that warns of a pack fighter's blow is drawn less bright. With Reduce flashing off, as before.",
-      "owner": "VFX (docs/vfx/pending/soft-blows)",
-      "file": "data/vfx/energy.json",
-      "path": ["soft_blows", "on"],
-      "from": false,
-      "to": true
-    },
-    {
       "id": "wall_pieces",
       "what": "Pieces that break off a house are the colour of its wall, lit as it is, not pale concrete. There are as many as before, the same size, flying the same way.",
       "owner": "VFX (docs/vfx/pending/wall-pieces)",
       "file": "data/vfx/collapse.json",
       "path": ["wall_pieces", "on"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "calm_town",
-      "what": "With Reduce flashing on, what the view passes is calmer while it moves fast: lit windows are nearer their walls, and pale walls, trees and grass come down toward the ground around them. Nothing goes away, and in a still or slow view it all looks as before.",
-      "owner": "Rendering (docs/rendering/pending/fast-view-calm)",
-      "file": "data/render/see-through.json",
-      "path": ["calmTown"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "run_calm",
-      "what": "With Reduce flashing on (the default), the ground is calmer all the time and in every mode, a little more in a Pile-On: its light and dark patches, its craters and trenches, its grass and its boulders come nearer to one tone. Where water meets land the white line is pale blue, and tree trunks on the savanna are paler near the ground. Houses are a little darker in a Pile-On. Fighters, sky and all other trees look as before.",
-      "owner": "Rendering (docs/rendering/pending/run-calm-always)",
-      "needs": ["calm_town"],
-      "file": "data/render/see-through.json",
-      "path": ["runCalm"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "own_opening",
-      "what": "In a town, a house opens only when it stands between you and the camera, one opening for each player, and it closes once you're clear of it. A house behind you stays whole.",
-      "owner": "Rendering (docs/rendering/pending/own-opening)",
-      "needs": ["see_through"],
-      "file": "data/render/see-through.json",
-      "path": ["ownOpening"],
       "from": false,
       "to": true
     },
@@ -456,15 +229,6 @@
       "needs": ["own_opening"],
       "file": "data/render/see-through.json",
       "path": ["slideBody"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "trees_whole",
-      "what": "When a hard throw turns the planet, a tall tree that comes round beside you stays a whole tree until it has gone by. Until now half of it went first and the rest was stretched into a dark green slab as tall as the screen.",
-      "owner": "Rendering (docs/rendering/pending/trees-whole)",
-      "file": "data/render/see-through.json",
-      "path": ["treesWhole"],
       "from": false,
       "to": true
     },
@@ -489,38 +253,11 @@
       "needs": ["building_collapse"]
     },
     {
-      "id": "building_collapse",
-      "what": "A building that is brought down no longer sinks into the ground in half a second: it comes down in pieces over one and a half to two seconds, the top first, each part breaking off, dropping and tipping away from the blast onto the rubble, with chunks and dust from it.",
-      "owner": "Rendering (docs/rendering/pending/collapse)",
-      "file": "data/render/collapse.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
       "id": "house_footing",
       "what": "When the ground is dug away beside a house, its wall no longer grows down into the hole like more stories: under the floor there is a short plain footing, then earth, until the house falls.",
       "owner": "Rendering (docs/rendering/pending/village-houses)",
       "file": "data/render/collapse.json",
       "path": ["footing"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "crater_bands",
-      "what": "A crater or a trench shows the layers it blasted through (topsoil, earth, then rock) instead of the ground's colours smeared down its walls, and road markings stop at its edge instead of zig-zagging into it.",
-      "owner": "Rendering (docs/rendering/pending/crater-bands; Art's docs/art/crater-wall-bands.md)",
-      "file": "data/render/crater-bands.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "pile_on_teaching",
-      "what": "Pile-On's own teaching: the first run's How to play card opens on a Pile-On page and then Controls, the legend and the Controls page leave out the grab and the beam, and the first three swings from behind in a run say Behind you. Dodge or guard.",
-      "owner": "UI (docs/ui/pile-on-teaching.md; Legal RL-413; QA's record docs/qa/runs/27e84805/pile-on-page)",
-      "file": "ui/data/features.json",
-      "path": ["features", "pile_on_teaching"],
       "from": false,
       "to": true
     },
@@ -669,29 +406,11 @@
       "to": true
     },
     {
-      "id": "calm_sweep",
-      "what": "In a fast up-and-down fight near the ground (a dive into a town, then darting up and down), the picture eases back so the town doesn't rush through it: you're drawn smaller for a moment, with the enemies around you in view, and the picture comes back in at the calm camera's usual slow pace. One player; higher up, going slowly, or with two players nothing changes.",
-      "owner": "Camera (docs/camera/pending/calm-sweep)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "calmSweep"],
-      "from": false,
-      "to": true
-    },
-    {
       "id": "rear_third",
       "what": "Pile-On's enemies rarely hit you from behind, and you always hear it coming: a blow from behind you comes at most once every 8 seconds at Medium, and the warning plays half a second before it lands.",
       "owner": "Game Design (rulings 2026-12-13 section 5); Encounter (docs/director/pending/rear-third)",
       "file": "data/fight/horde.json",
       "path": ["play", "rear", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "layout_calm_normal",
-      "what": "With Reduce flashing off, two players in a Pile-On get the same calmer screen as with it on: the split and the divider change at most once a second, so two players flying apart over a bright hill at night don't flicker the picture.",
-      "owner": "Camera (docs/camera/pending/layout-calm-normal)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "layoutCalmNormal"],
       "from": false,
       "to": true
     },
@@ -975,15 +694,6 @@
       "owner": "Encounter (docs/director/pending/ground-throw; Game Design's rulings-2026-12-22.md sections 4, 7, 8 and 9; Combat's the-throw.md)",
       "file": "data/director/stick.json",
       "path": ["fullSend", "groundThrow", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "starts",
-      "what": "A match starts on a clean, open stretch of the planet, picked ahead of time, so a throw has room to slide.",
-      "owner": "World (docs/world/pick-a-kind.md)",
-      "file": "data/biomes/starts.json",
-      "path": ["enabled"],
       "from": false,
       "to": true
     },
