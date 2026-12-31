@@ -1,0 +1,15 @@
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 30acc1d..6c6dedc 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -22711,7 +22711,9 @@ func _horde_real_start_rules() -> void:
+ 		hud.hub.patch(half, {"ai": false, "ko": false, "cinematic": "", "rs_held": true, "form_free": false})
+ 		hud.consume({"type": "cue", "actor": half, "kind": "stick_stage", "k": 2, "n": 2, "source": ""})
+ 		hud._update_form(true)   # at once, so no tick of the match undoes the stage
+-		_ok(not (hud._form_plan[half] as Dictionary).is_empty() and hud._form_at[half] == 1, "signs in a split Pile-On: half %d, an enemy on the first place, the sign is shown in the second (place %d)" % [half + 1, hud._form_at[half]])
++		var sm: UiFighterModel = hud.hub.models[half]
++		var split_why: String = "ai=%s ko=%s cine='%s' rs=%s stage=%s/%s form_free=%s transform=%s wanted_full=%s spent=%s tug=%s paused=%s lb=%s device=%s skid='%s' shown=%s" % [sm.ai, sm.ko, sm.cinematic, sm.rs_held, sm.cstage, sm.cstage_of, sm.form_free, sm.avail["transform"], UiFormPrompt.full_wanted(sm), hud._full_spent[half], not hud.hub.tug.is_empty(), hud.hub.sim_paused, hud._lb, sm.device, sm.skid, sm.form_shown]
++		_ok(not (hud._form_plan[half] as Dictionary).is_empty() and hud._form_at[half] == 1, "signs in a split Pile-On: half %d, an enemy on the first place, the sign is shown in the second (place %d; %s)" % [half + 1, hud._form_at[half], split_why])
+ 	hud.anchor_fn = split_real; UiData._feature_override = split_was
+ 	await menu_start.call("horde", 1)
+ 	main.host.hub.slot_device[0] = "pad"   # player one on a controller, as a plugged-in pad's start leaves them
