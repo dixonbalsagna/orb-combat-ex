@@ -1,0 +1,155 @@
+diff --git a/render/camera/tests/press_count.gd b/render/camera/tests/press_count.gd
+index 6e8a449..2d38f9b 100644
+--- a/render/camera/tests/press_count.gd
++++ b/render/camera/tests/press_count.gd
+@@ -11,6 +11,8 @@ const VH: float = 720.0
+ const EVERY: int = 3          # ticks between two looks at the bodies
+ const LIE_T: int = 30         # a) a lying body: over half a second
+ const FIGHT_T: int = 15       # b) the player, or the enemy they fight: over 15 ticks
++const LAY: int = 10           # a match shows nothing with fewer bodies down in the picture
++const REST: int = 30          # a fallen picture is asked from this many ticks after its fall: it has come to rest
+ const NEAR: float = 10.0      # ... that enemy: the nearest one up, within this many body heights
+ const STEPS: int = 20         # places asked along a sight line
+ const NET := Vector2i(30, 10) # c) places on the planet in front of the line, laid out again every NET_T ticks
+@@ -66,6 +68,7 @@ func _run() -> void:
+ 		for arm in ARMS:
+ 			_beside(got[arm], got.today)
+ 			_add(all[arm], got[arm])
++			_ok(got[arm].step > 0.0 and got[arm].felled > 0 and got[arm].lie >= LAY, "stage, %s: the picture moved (%.1f in 100 of the height at the most), %d enemies felled, %d bodies lay in the picture (at least %d)" % [arm, 100.0 * got[arm].step, got[arm].felled, got[arm].lie, LAY])
+ 	for arm in ARMS:
+ 		print("PRESS planet %d ALL %s: %s" % [planet, arm, _line(all[arm])])
+ 		if arm != "today":
+@@ -87,11 +90,11 @@ func _run() -> void:
+ 
+ 
+ func _zero() -> Dictionary:
+-	return {"n": 0, "t": 0, "lie": 0, "lie_hid": 0, "me": 0, "foe": 0, "moved": 0, "moved_turn": 0, "raw": 0, "far": 0.0, "turn": 0, "step": 0.0, "jolts": 0, "up": [], "lens": {}, "steps": {}, "sum": ""}
++	return {"n": 0, "t": 0, "lie": 0, "lie_hid": 0, "me": 0, "foe": 0, "moved": 0, "moved_turn": 0, "raw": 0, "felled": 0, "far": 0.0, "turn": 0, "step": 0.0, "jolts": 0, "up": [], "lens": {}, "steps": {}, "sum": ""}
+ 
+ 
+ func _add(o: Dictionary, r: Dictionary) -> void:
+-	for k in ["n", "t", "lie", "lie_hid", "me", "foe", "moved", "moved_turn", "raw", "turn", "jolts"]:
++	for k in ["n", "t", "lie", "lie_hid", "me", "foe", "moved", "moved_turn", "raw", "felled", "turn", "jolts"]:
+ 		o[k] += r[k]
+ 	o.far = maxf(o.far, r.far)
+ 	o.step = maxf(o.step, r.step)
+@@ -113,8 +116,8 @@ func _at(a: Array, q: float) -> float:
+ 
+ func _line(r: Dictionary) -> String:
+ 	var per: float = 36000.0 / maxf(float(r.n), 1.0)
+-	return "%d ticks seen, %d of them in a turn; lying bodies hidden %d of %d; the player hidden %d times (%.1f in ten minutes), the enemy they fight %d (%.1f); near land moved untouched on %d places' ticks in play, %d in a turn, the most %.1f units (its own height changed on %d); the greatest step %.1f in 100 of the height; hash %s" % [
+-		r.n, r.turn, r.lie_hid, r.lie, r.me, r.me * per, r.foe, r.foe * per, r.moved, r.moved_turn, r.far, r.raw, 100.0 * r.step, r.sum]
++	return "%d ticks seen, %d of them in a turn, %d enemies felled; lying bodies hidden %d of %d; the player hidden %d times (%.1f in ten minutes), the enemy they fight %d (%.1f); near land moved untouched on %d places' ticks in play, %d in a turn, the most %.1f units (its own height changed on %d); the greatest step %.1f in 100 of the height; hash %s" % [
++		r.n, r.turn, r.felled, r.lie_hid, r.lie, r.me, r.me * per, r.foe, r.foe * per, r.moved, r.moved_turn, r.far, r.raw, 100.0 * r.step, r.sum]
+ 
+ 
+ func _match(arm: String, sd: int) -> Dictionary:
+@@ -126,6 +129,12 @@ func _match(arm: String, sd: int) -> Dictionary:
+ 	main.manual = true
+ 	vpn.add_child(main)
+ 	await process_frame
++	# the compositor the game runs with: without one main never steps split_rig, and the first count (31 December) read a camera that stood where the match began
++	var sv := SplitView.new()
++	main.split_view = sv
++	main.add_child(sv)
++	main._sync_split_options()
++	sv.attach(main)
+ 	var su: Dictionary = {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"}
+ 	var st: Dictionary = WorldStarts.baked(su)
+ 	if not st.is_empty():
+@@ -139,6 +148,7 @@ func _match(arm: String, sd: int) -> Dictionary:
+ 	var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "said": "toward", "last": 0, "rest": 0}
+ 	var runs: Dictionary = {}   # who: [ticks hidden on end, counted]
+ 	var lies: Dictionary = {}   # a body down: [ticks hidden on end, counted]
++	_fell = {}
+ 	var net: Array = []
+ 	var was: Array = []
+ 	var asked: bool = turn_at < 0
+@@ -153,6 +163,7 @@ func _match(arm: String, sd: int) -> Dictionary:
+ 		if before >= turn_at and not asked:
+ 			asked = DirSwing._askRound(host.S, {"deg": 60.0, "cause": "form", "pivotX": float(host.S.fighters[0].x)}, 0)
+ 		host.S.fighters[0].hp = host.S.fighters[0].maxhp
++		host.S.fighters[0].ki = maxf(host.S.fighters[0].ki, 60.0)
+ 		host.film_in = [Room._pad(host.S, 0, pad, before), null]
+ 		main.frame(1.0 / 60.0)
+ 		if host.ticks == before:
+@@ -181,6 +192,7 @@ func _match(arm: String, sd: int) -> Dictionary:
+ 		_land(S, fr, f, v, net, was, out, before)
+ 		if before % EVERY == 0:
+ 			_bodies(S, fr, f, v, runs, lies, out)
++	out.felled = int(host.S.horde.felled)
+ 	out.sum = str(SimHash.stateHash(host.S).gameplay)
+ 	_last = []
+ 	main.queue_free()
+@@ -271,7 +283,8 @@ func _hidden(f: PackedFloat64Array, v: Array, x: float, y: float) -> bool:
+ ## The share of a body's five places that land hides; -1 when its middle isn't in the picture.
+ func _share(fr: SplitFrame, f: PackedFloat64Array, v: Array, b, lying: bool) -> float:
+ 	var bh: float = CamParams.BODY_H
+-	var m: Vector2 = _seen(v, b.x, b.y + (0.15 if lying else 0.5) * bh)
++	var on: float = maxf(b.y, main.pane._tiles.drawn_at(_dir(f, b.x, 0.0))) if lying else b.y
++	var m: Vector2 = _seen(v, b.x, on + (0.15 if lying else 0.5) * bh)
+ 	if absf(m.x) > 0.5 * fr.vw / fr.vh or absf(m.y) > 0.5:
+ 		return -1.0
+ 	var n: int = 0
+@@ -285,6 +298,22 @@ func _share(fr: SplitFrame, f: PackedFloat64Array, v: Array, b, lying: bool) ->
+ 	return n / 5.0
+ 
+ 
++var _fell: Dictionary = {}   # a fallen picture: the tick it was first there
++
++
++## a) One more look at a body that lies: s, the share of it that land hides (-1: not in the picture).
++func _lies(who: String, s: float, lies: Dictionary, out: Dictionary) -> void:
++	if s < 0.0:
++		return
++	if not lies.has(who):
++		lies[who] = [0, false]
++		out.lie += 1
++	lies[who][0] = lies[who][0] + EVERY if s > 0.5 else 0
++	if lies[who][0] > LIE_T and not lies[who][1]:
++		lies[who][1] = true
++		out.lie_hid += 1
++
++
+ ## a) and b), every EVERY ticks.
+ func _bodies(S: SimState, fr: SplitFrame, f: PackedFloat64Array, v: Array, runs: Dictionary, lies: Dictionary, out: Dictionary) -> void:
+ 	var P = S.fighters[0]
+@@ -294,24 +323,21 @@ func _bodies(S: SimState, fr: SplitFrame, f: PackedFloat64Array, v: Array, runs:
+ 		var b = S.fighters[i]
+ 		if b.hd == null or int(b.hd.kind) == 0:
+ 			continue
+-		if b.out or b.state != "down":
+-			lies.erase(i)
+-			if not b.out and b.state != "launched":
+-				var d: float = Vector2(SimWrap.sdx(P.x, b.x), b.y - P.y).length()
+-				if d < near:
+-					near = d
+-					foe = b
+-			continue
+-		var s: float = _share(fr, f, v, b, true)
+-		if s < 0.0:
++		if not b.out and DirHorde.broken(b) and DirHorde._onGround(b):   # broken, on the ground, not beaten yet
++			_lies("s%d" % i, _share(fr, f, v, b, true), lies, out)
+ 			continue
+-		if not lies.has(i):
+-			lies[i] = [0, false]
+-			out.lie += 1
+-		lies[i][0] = lies[i][0] + EVERY if s > 0.5 else 0
+-		if lies[i][0] > LIE_T and not lies[i][1]:
+-			lies[i][1] = true
+-			out.lie_hid += 1
++		lies.erase("s%d" % i)
++		if not b.out and b.state != "launched" and not DirHorde.broken(b):
++			var d: float = Vector2(SimWrap.sdx(P.x, b.x), b.y - P.y).length()
++			if d < near:
++				near = d
++				foe = b
++	for e in main.host.fallen:   # beaten: away in the match, its picture lies where it fell (SimHost.fallen: seq, slot, x, y, ...)
++		var q: String = "f%d" % int(e[0])
++		if not _fell.has(q):
++			_fell[q] = main.host.ticks
++		if main.host.ticks - int(_fell[q]) >= REST:
++			_lies(q, _share(fr, f, v, {"x": float(e[2]), "y": -1.0e6}, true), lies, out)
+ 	for who in ["me", "foe"]:
+ 		var b = P if who == "me" else foe
+ 		var s: float = -1.0 if b == null or b.out else _share(fr, f, v, b, b.state == "down")
