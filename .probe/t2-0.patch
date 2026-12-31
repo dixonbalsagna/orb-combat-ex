@@ -1,0 +1,45 @@
+World: the thrown aim out of a through-hole reads the ground as it was; switch contact.json leave.throwBefore (left out = off). Base 8d3bde037. NOT parsed, not run.
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 17aa749..9203a04 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -324,6 +324,7 @@ static func _cache() -> void:
+ 	K_LIFT = float(D.leave.lipLift)
+ 	K_CLEAR = float(D.leave.clear)
+ 	K_CREST = bool(D.leave.get("crestBack", false))
++	K_THROWBEFORE = bool(D.leave.get("throwBefore", false))
+ 	K_RIMLIFT = float(D.leave.get("rimLift", 1.0))
+ 	K_SK2TU = float(D.bands.skidToTumble)
+ 	K_NOTHING = float(D.bands.nothingBelow)
+@@ -1084,6 +1085,8 @@ static func _holeAt(S: SimState, x: float) -> float:
+ 	return WorldStore.holeAt(S, SimField.ox, SimField.oy, SimField.oz)
+ 
+ 
++static var K_THROWBEFORE: bool = false   # contact.json leave.throwBefore: thrown from a hole the throw goes through, the aim reads the ground as it was at both its points (off: the key left out)
++
+ ## The ground a throw's angle reads at x (DirLaunch.throwDir): where this throw would go through the hole there (by plow's table, at its full speed, as it
+ ## touches down), the ground around the hole; in every other place, and for a hole too deep for it, the ground as it lies. D is the one thrown, `by` the thrower
+ ## (DirLaunch.throwLine has them). Pure: nothing drawn, nothing kept.
+@@ -1091,6 +1094,10 @@ static func throwGround(S: SimState, D, x: float, by) -> float:
+ 	var g: float = WorldTerrain.groundY(S, x, D.z)
+ 	if not plowOn():
+ 		return g
++	if K_THROWBEFORE:
++		var h0: float = _holeAt(S, D.x)
++		if h0 > 0.0 and h0 <= float(WorldTrench.data().plow.holeShare) * WorldTrench.depth(WorldCrater.impactEnergy(SimPower.fullSpeed(by), by.tier, S), 1.0, lookAt(S, D.x)):
++			return aroundY(S, x, D.z)
+ 	var h: float = _holeAt(S, x)
+ 	if h <= 0.0:
+ 		return g
+diff --git a/tools/schemas/biomes-contact.schema.json b/tools/schemas/biomes-contact.schema.json
+index 7d04419..a013e20 100644
+--- a/tools/schemas/biomes-contact.schema.json
++++ b/tools/schemas/biomes-contact.schema.json
+@@ -88,6 +88,7 @@
+       ],
+       "properties": {
+         "crestBack": { "type": "boolean" },
++        "throwBefore": {"type": "boolean"},
+         "clear": {
+           "type": "number",
+           "minimum": 0

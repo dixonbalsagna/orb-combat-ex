@@ -1,0 +1,37 @@
+World: probe: both heights of the thrown aim with the switch off and on; skip rows under water on a steep frost bank print unjudged. NEEDS 1-throw-before first. Base 8d3bde037. NOT parsed, not run.
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index e8194e6..4d38bc1 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -308,8 +308,13 @@ func _skip() -> void:
+ 						if r.down[i]:
+ 							var full: float = float(WorldTrench.thrownFloor(t, str(WorldContact.lookAt(S, r.path[i].x)))[1])
+ 							share = maxf(share, WorldContact._grooveAt(S, r.path[i].x) / maxf(1.0, full))
+-					skipped += 1
+-					marked += 1 if share >= 0.45 else 0
++					var j6: int = r.down.find(true)
++					var p6: Vector2 = r.path[j6] if j6 >= 0 else Vector2.ZERO
++					if j6 >= 0 and WorldWater.depthAt(S, p6.x) > 0.0 and str(WorldContact.lookAt(S, p6.x)) == "frost" and (WorldTerrain.groundY(S, SimWrap.wrap(p6.x + 32.0 * s[1])) - WorldTerrain.groundY(S, p6.x)) / 32.0 >= 0.6:
++						print("      unjudged: x %.0f way %+.0f tier %.0f starts its slide under water on a steep frost bank (%.0f deep, %.0f%% groove)" % [s[0], s[1], t, WorldWater.depthAt(S, p6.x), 100.0 * share])
++					else:
++						skipped += 1
++						marked += 1 if share >= 0.45 else 0
+ 					rows += " x%.0f%+.0ft%.0f:%.0f/%.0f%%" % [s[0], s[1], t, r.len, 100.0 * share]
+ 				SimCore.dispose(S)
+ 		print("      stage: planet %d (medium): %d shore(s), %d send(s) skipped off water so far" % [pl, shores.size(), skipped])
+@@ -468,6 +473,15 @@ func _plow() -> void:
+ 		WorldCrater.dig(H, x, E, H.fighters[0], "impact")
+ 		var in_: Array = DirLaunch.throwDir(H, H.fighters[1], way, 20.0, H.fighters[0])
+ 		WorldCrater.dig(H, x, E * 8.0, H.fighters[0], "impact")
++		var was6: bool = WorldContact.K_THROWBEFORE
++		var D6 = H.fighters[1]
++		var on6x: float = SimWrap.wrap(D6.x + way * float(DirStick.cfg().fullSend.groundThrow.slopeBh) * 75.0)
++		var g6: float = WorldTerrain.groundY(H, D6.x)
++		for on6 in [false, true]:
++			WorldContact.K_THROWBEFORE = on6
++			var aim6: Array = DirLaunch.throwDir(H, D6, way, 20.0, H.fighters[0])
++			print("  BOTH angle tier %.0f, switch %s, in bh from the ground underfoot: the thrown one's x answers %+.2f (ground +0.00, hole %.2f); the other point answers %+.2f (ground %+.2f, hole %.2f); aim (%.3f, %.3f)" % [t, "on" if on6 else "off", (WorldContact.throwGround(H, D6, D6.x, H.fighters[0]) - g6) / 75.0, WorldContact._holeAt(H, D6.x) / 75.0, (WorldContact.throwGround(H, D6, on6x, H.fighters[0]) - g6) / 75.0, (WorldTerrain.groundY(H, on6x) - g6) / 75.0, WorldContact._holeAt(H, on6x) / 75.0, aim6[0], aim6[1]])
++		WorldContact.K_THROWBEFORE = was6
+ 		var deep_: Array = DirLaunch.throwDir(H, H.fighters[1], way, 20.0, H.fighters[0])
+ 		P["enabled"] = false
+ 		var today: Array = DirLaunch.throwDir(H, H.fighters[1], way, 20.0, H.fighters[0])
