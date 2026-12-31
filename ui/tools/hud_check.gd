@@ -10766,6 +10766,15 @@ func _full_sign_rules() -> void:
 	var two: Array = [Rect2(0, 200, 200, 40), Rect2(0, 100, 200, 40)]
 	var both: Array = [Rect2(0, 90, 50, 200)]
 	_ok(UiFormPrompt.place(two, both, 0, 9.0) == -1 and UiFormPrompt.place(two, [], -1, 0.5, true) == -1 and UiFormPrompt.place(two, [], -1, 0.0) == 0 and UiFormPrompt.place(two, [], 1, 0.0) == 1, "signs clear: both taken shows none, a sign turned on is up at once, a return after a body waits a second, a free place is kept")
+	for vps in [Vector2(1280, 720), Vector2(1920, 1080), Vector2(1920, 1200)]:
+		for stepped in [true, false]:
+			UiLayout.step_forms = stepped
+			var fl := UiLayout.new()
+			fl.compute(vps, false)
+			print("form columns %s step=%s: %s %s past [%s] [%s]" % [vps, stepped, fl.form[0], fl.form[1], fl.form_why[0], fl.form_why[1]])
+			if stepped:
+				_ok(fl.form[0].has_area() and fl.form[1].has_area(), "form columns: both columns have a place for the sign at %s" % vps)
+	UiLayout.step_forms = true
 	_ok(up and not ends.has(false), "full sign: up inside an exchange, and gone when the stick is let go or the charge is lost, spoiled or thrown (%s)" % str(ends))
 	hud.hub.patch(0, {"avail_transform": true, "form_free": true, "rs_held": false})
 	await _frames(hud, 3)

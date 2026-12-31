@@ -2,7 +2,9 @@
   "_about": "The reasons and the ratchet of tools/check-scripts-table.mjs (A-CODE-04, 2026-11-14). `reasons`: a check or test script that is NOT run in CI or in the landing gate on purpose, with why (a soak, a measurement for one owner's park, a tool that needs a window): { 'path': 'reason' }. A script with no reason, not in CI and not in the gate is UNREVIEWED; `unreviewedMax` is the number of those allowed, and it only goes down as owners wire their scripts into a workflow or give a reason (the EP routes the question to each owner). A script that is run has no reason.",
   "unreviewedMax": 0,
   "reasons": {
+    "render/tools/line_count_check.gd": "Rendering's count of what the line in front of the fighters costs a beam (docs/rendering/pending/line-keep): whole matches on a big planet, too long for CI; run by hand on GitHub, with its controls",
     "sim/world/tools/ground_read_check.gd": "Performance's before-and-after read of the ground short cut (WorldRanges.belt), with its control; run by hand",
+    "render/tools/slide_calm_check.gd": "Rendering's, for the slide camera (data/camera/swing.json slideHold), which is off: the fast-view calm leaves that camera's own move out. It goes into CI, with its control --counted, when the switch goes on.",
     "render/tools/near_ramp_check.gd": "Rendering's, for a switch that is off (data/render/sight-line.json ramp). Its row same is still red in a turn of the planet; it goes into CI once that is settled. Until then it is run alone (docs/rendering/pending/near-ramp/README.md).",
     "sim/director/tools/city_push_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
     "sim/director/tools/knock_wall_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
@@ -25,8 +27,6 @@
     "render/camera/tests/second_match_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/camera/pending/second-match, 29 December 2026) and gets its CI step in the commit that turns the switch on",
     "render/vfx/tools/debris_ground_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/vfx/pending/debris-reads, 29 December 2026) and gets its CI step in the commit that turns the switch on",
     "sim/director/tools/pile_chase_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/director/pending/pile-chase, 29 December 2026) and gets its CI step in the commit that turns the switch on",
-    "sim/input/test/first_match_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/controls/pending/first-match-check, 29 December 2026) and gets its CI step in the commit that turns the switch on",
-    "sim/core/tools/dash_through_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/sim/pending, 29 December 2026) and gets its CI step in the commit that turns the switch on",
     "sim/world/tools/lake_front_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/world/pending/lake-front, 29 December 2026) and gets its CI step in the commit that turns the switch on"
   },
   "ciGlobs": [

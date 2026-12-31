@@ -35,6 +35,8 @@ const AT: float = 0.25        # units: a point read this near to where it now is
 const NEAR := Vector2(16.0, 80.0)   # ... up to x it puts the tiles right in full, and nothing from y on
 
 static var on: bool = false
+static var settles: bool = false       # a dig on the line takes the land in front of it down as far as somebody lying on its floor needs (data settles; share), set where a match starts
+static var at_once: bool = false       # tests only: ... in the tick of the dig, before the dig itself is drawn, as at first (near_ramp_check --settlesatonce must fail its row "with the cut")
 static var third_reach: bool = false   # tests only: the stretch the third cut read in a turn, whatever the picture needs of it (near_ramp_check --third-reach must fail its row "reach")
 static var read_once: bool = false     # tests only: in a turn a point keeps what the tiles had where it was first read (near_ramp_check --read-once must fail its row "same")
 static var no_ahead: bool = false   # tests only: a turn reads its points from the tiles alone, as at first (near_ramp_check --no-ahead must fail its turn)
@@ -61,6 +63,8 @@ var _rest: int = 0
 var _n: int = 0
 var _hash: int = 0
 var _store := PackedFloat64Array()
+var _late: Dictionary = {}    # settles: hits not drawn yet: {its place in the store: the line's points it reaches (first, last)}. Those points stay as they were until it is
+var _drawn_yet: Callable      # ... and who says so (RenderTileGround._mark_drawn: a place in the store -> bool)
 var _soft: Dictionary = {}    # points a turn left as the tiles have them, still to be read from the match: {point: its ground there, NAN not yet read}
 var _ahead: Dictionary = {}   # points of a turn's end line, read from the match before the line gets there: {point: [where it was read, its ground]}
 var _out_n: int = -1          # the point looked over last, counted outward from the place the line turns about; how many in a row had nothing to read, and how far off its place the worst of them was
@@ -139,14 +143,19 @@ var _field: RenderTileField
 static func numbers() -> Dictionary:
 	if _data.is_empty():
 		var d = RenderTileGround.sight_data().get("ramp")
-		_data = d if d is Dictionary else {"on": false, "slope": 0.10, "top": 67.5, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.14, "digBack": 0.5, "letGo": 1.0, "opens": 0.0, "liftOut": 8.0, "liftMost": 200.0}
+		_data = d if d is Dictionary else {"on": false, "slope": 0.10, "top": 67.5, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.14, "digBack": 0.5, "letGo": 1.0, "opens": 0.0, "settles": false, "liftOut": 8.0, "liftMost": 200.0}
 	return _data
 
 
 ## How much of a dig on the line opens the ground in front of it: 1 all of it, down to the floor; 0 nothing, so only what the hit itself moved changes and the lens rule has to show who's in the hole. In between the ramp
 ## starts that share of the way down, and is closed again the sooner. 0 for now (docs/design/ground-that-breaks.md 3.4, 28 December). The share is taken where a point is read, so the table and the shader know nothing of it.
 static func opens() -> float:
-	return 1.0 if open_anyway else clampf(float(numbers().get("opens", 0.0)), 0.0, 1.0)
+	return 1.0 if open_anyway or settles else clampf(float(numbers().get("opens", 0.0)), 0.0, 1.0)
+
+
+## Does a dig take the land in front of it down with it (settles; page word nearrampopens)? Only with the ramp on.
+static func settling(args: Dictionary) -> bool:
+	return on and not args.has("nonearrampopens") and (numbers().get("settles", false) == true or args.has("nearrampopens"))
 
 
 ## Is the ramp on, by the data and the page's words? Only together with the camera's lens rule (data/camera/swing.json pieces.lensFloor): the ramp takes no notice of where the lens stands, so alone it can leave the
@@ -164,8 +173,9 @@ static func wanted(args: Dictionary) -> bool:
 
 ## This frame's line: the camera's place on it (pv), its heading and its side toward the lens; half: half the picture's width at the line, units; turn: the match is turning the planet.
 ## lens: how far the picture reaches (spread); empty: as far as the third cut read.
-func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: Vector3, half: float, turn: bool, lens: Vector3 = Vector3.ZERO) -> void:
+func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: Vector3, half: float, turn: bool, lens: Vector3 = Vector3.ZERO, drawn_yet: Callable = Callable()) -> void:
 	var t0: int = Time.get_ticks_usec()
+	_drawn_yet = drawn_yet
 	var r: float = field.R
 	_field = field
 	if line == null or _S != S:
@@ -174,6 +184,7 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
 		held.clear()
 		_soft.clear()
 		_ahead.clear()
+		_late.clear()
 		_turning = false
 		_n = 0
 		_hash = 0
@@ -186,6 +197,7 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
 		_soft.clear()
 		_turning = false
 		line.empty()
+		_late.clear()
 		_lay(pv, hd, sd, 0.0)
 	elif off > AXIS_TOL:
 		if not _turning:
@@ -704,9 +716,11 @@ func _read_still(S: SimState, field: RenderTileField, c: int, half: float) -> vo
 		line.hi -= 1
 		_drop(line.hi)
 	# a new hit
-	var touched: Vector2i = _hits(S, field.R)
+	var touched: Vector2i = _join(_hits(S, field.R), _come())
 	if touched.y >= touched.x:
 		for k in range(maxi(touched.x, line.lo), mini(touched.y, line.hi - 1) + 1):
+			if _waits(k):
+				continue
 			_put(k, _read(S, field, k))
 			_soft.erase(k)
 		_reckon(maxi(touched.x, line.lo), mini(touched.y, line.hi - 1))
@@ -740,6 +754,8 @@ func _read_still(S: SimState, field: RenderTileField, c: int, half: float) -> vo
 		for k in _soft.keys():
 			if k < line.lo or k >= line.hi:
 				_soft.erase(k)
+				continue
+			if _waits(k):
 				continue
 			var v = _soft[k]
 			if not v is Vector2:
@@ -835,15 +851,42 @@ func _hits(S: SimState, r: float) -> Vector2i:
 	const W: int = WorldStore.STRIDE
 	var c: int = RenderLineMarks.same(S.store, _store, mini(n, _n)) if _n > 0 else 0
 	var out := Vector2i(0, -1)
+	for k in _late.keys():
+		if int(k) >= c:   # (taken back by a rollback)
+			out = _join(out, _late[k])
+			_late.erase(k)
 	for k in range(c, _n):
 		out = _join(out, _reach(_store, k, r))
 	for k in range(c, n):
-		out = _join(out, _reach(S.store, k, r))
+		var to: Vector2i = _reach(S.store, k, r)
 		var sk: int = int(S.store[k * W + WorldStore.O_SUP])
 		if sk >= 0 and sk < k:
-			out = _join(out, _reach(S.store, sk, r))
+			to = _join(to, _reach(S.store, sk, r))
+		if _drawn_yet.is_valid() and not at_once and to.y >= to.x and not _drawn_yet.call(k):
+			_late[k] = to
+		else:
+			out = _join(out, to)
 	_seen(S)
 	return out
+
+
+## The points of the hits that are drawn from this picture on (settles): the land in front opens with them, never before. Until then it stood on ground nobody saw cut: the hill beside a house dropped up to eight
+## pictures before the blow's own hole and its earth were there (planet 4's first fight, 30 December). Yes or no for a hit, by what is drawn.
+func _come() -> Vector2i:
+	var out := Vector2i(0, -1)
+	for k in _late.keys():
+		if not _drawn_yet.is_valid() or _drawn_yet.call(int(k)):
+			out = _join(out, _late[k])
+			_late.erase(k)
+	return out
+
+
+## Does point k lie in the reach of a hit that isn't drawn yet?
+func _waits(k: int) -> bool:
+	for e in _late.values():
+		if k >= e.x and k <= e.y:
+			return true
+	return false
 
 
 func _seen(S: SimState) -> void:
@@ -894,7 +937,7 @@ static func _span(st: PackedFloat64Array, k: int) -> Array:
 ## What the shader reads (tile_read.gdshaderinc tile_ramp): the camera's frame is the line's own; a held line brings its own.
 func uniforms(mats: Array, pv: Vector3, r: float) -> void:
 	var nd: Dictionary = numbers()
-	var u: Dictionary = {"ramp_n": 1 + held.size(), "ramp_r": r, "ramp_u": _fold(line.place(pv, r)), "plane_tex": tex,
+	var u: Dictionary = {"ramp_settle": 1.0 if settles else 0.0, "ramp_n": 1 + held.size(), "ramp_r": r, "ramp_u": _fold(line.place(pv, r)), "plane_tex": tex,
 		"ramp_k": Vector4(float(nd.slope), float(nd.reach), float(nd.beyond), float(nd.side)), "ramp_dig": Vector4(_dig(), float(nd.digBack), float(nd.letGo), float(nd.top) if float(nd.top) > 0.0 else NONE),
 		"ramp_lift": Vector2(1.0, 0.0) if lift_old else Vector2(float(nd.liftOut), float(nd.liftMost))}
 	for i in range(held.size()):
@@ -1020,8 +1063,12 @@ static func _dig() -> float:
 
 
 ## How far a dig D deep on the line opens the ramp z in front of it.
+## settles: the opened ground is one slope (dig) from the floor of the dug place until it meets the ramp, wherever that is. Closed again at digBack from dg / dig out, a hillside stood in the way there: a body lying in a
+## trench half a body deep was three quarters hidden. It's never more than dg, and it depends on the digs and the line alone: while a trench grows, land goes down only by what the new piece asks over what's down already.
 static func share(dg: float, z: float) -> float:
 	var nd: Dictionary = numbers()
+	if settles:
+		return maxf(dg + _climb(z) - _dig() * z, 0.0) if dg > 0.0 else 0.0
 	var rise: float = float(nd.slope) - _dig()
 	var far: float = dg / _dig()
 	return maxf(dg + rise * minf(z, far) - float(nd.digBack) * maxf(z - far, 0.0), 0.0) if dg > 0.0 else 0.0

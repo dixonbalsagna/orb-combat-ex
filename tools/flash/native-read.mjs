@@ -5,7 +5,7 @@
 //   (c) the frames stay on Orb's PC and are DELETED after the analyser (never in run files, uploads or the repo); only the numbers and the proof are kept (--keep-frames keeps them and the reading then
 //       counts for nothing: countsForG4 false);
 //   (d) the record names the tier, the renderer and the adapter.
-//   node tools/flash/native-read.mjs <clip dir> --proof <window-proof.json> [--clip clash-normal] [--out reading.json] [--keep-frames]
+//   node tools/flash/native-read.mjs <clip dir> --proof <window-proof.json> [--clip clash-normal] [--out reading.json] [--delete-frames (needed for a reading that counts)]
 //   node tools/flash/native-read.mjs <clip dir> --unproven [...]      a reading that counts for nothing (the runner spike's virtual display): no proof asked, the record says countsForG4 false
 // Two readings, as the nightly does at one size: full scale and the analyser's default for the width; the worst counts (tools/flash/readings.mjs). With --clip it prints the nightly's recorded four
 // figures (tools/flash/nightly-baseline.json). It counts for no gate until Legal's row says so for this tier; the web reading stays the one that counts today.
@@ -51,7 +51,7 @@ export function recordOf({ clip, readings, worst, recorded, proof, keptFrames })
 function main(argv) {
   const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
   const dir = argv.find((a, i) => !a.startsWith('--') && (i === 0 || !['--proof', '--clip', '--out'].includes(argv[i - 1])));
-  if (!dir) { console.error('usage: node tools/flash/native-read.mjs <clip dir> --proof <window-proof.json> [--clip clash-normal] [--out reading.json] [--keep-frames] | --unproven (counts for nothing)'); return 2; }
+  if (!dir) { console.error('usage: node tools/flash/native-read.mjs <clip dir> --proof <window-proof.json> [--clip clash-normal] [--out reading.json] [--delete-frames (needed for a reading that counts)] | --unproven (counts for nothing)'); return 2; }
   let proof = null;
   if (opt('--proof') && existsSync(opt('--proof'))) { try { proof = JSON.parse(readFileSync(opt('--proof'), 'utf8')); } catch { proof = null; } }
   const unproven = argv.includes('--unproven');   // a reading that counts for NOTHING (a runner's virtual display, a trial): no proof is asked, and the record says so
@@ -87,14 +87,14 @@ function main(argv) {
       for (const k of Object.keys(worst)) console.log(`    ${k}: native ${worst[k]} vs web ${rec[k]}: ${worst[k] <= rec[k] ? 'equal or better' : 'WORSE than the web reading'}`);
     } else console.log(`  no recorded value for ${opt('--clip')} in nightly-baseline.json`);
   }
-  const keep = argv.includes('--keep-frames');
+  const keep = !argv.includes('--delete-frames'); // kept unless asked (29 Dec: a bare run deleted another team's pictures)
   const record = recordOf({ clip: opt('--clip'), readings, worst, recorded: rec, proof, keptFrames: keep });
   if (opt('--out')) writeFileSync(opt('--out'), JSON.stringify(record, null, 2) + '\n');
   // (c): the frames are deleted after the analyser, and only the numbers and the proof are kept
   if (!keep) {
     for (const f of pngs) rmSync(join(resolve(dir), f), { force: true });
     console.log(`  the ${pngs.length} frames were deleted after the analyser (RL-469 (c)); the numbers and the proof are kept${opt('--out') ? ' in ' + opt('--out') : ''}`);
-  } else console.log('  --keep-frames: the frames were kept and this reading counts for nothing (countsForG4 false)');
+  } else console.log('  no --delete-frames: the frames were kept and this reading counts for nothing (countsForG4 false)');
   return 0;
 }
 
