@@ -1,0 +1,1082 @@
+diff --git a/qa/still-ground-trial.txt b/qa/still-ground-trial.txt
+new file mode 100644
+index 0000000000000000000000000000000000000000..cf22993436c51ed9fba2c1639a9b325165dbdcef
+--- /dev/null
++++ b/qa/still-ground-trial.txt
+@@ -0,0 +1,89 @@
++reduced_pan_cap
++brawl_hits
++reduced_layout_calm
++music
++landmark_swing
++aura_pick
++meet
++look_profiles
++beam_trial
++grab_charge
++ballistic_shots
++flee_rules
++beam_segments
++well
++fast_settle
++kept_target
++pile_on_calm
++walls
++height_tilt
++many_above
++whole_body
++finish_room
++calm_brawl
++pile_wider
++swing_still
++throw_wide
++swing_line
++ground_depth
++ground_cracks
++streets_laid
++ground_scars
++place_mask
++see_through
++near_houses
++soft_blows
++calm_town
++run_calm
++own_opening
++trees_whole
++struck_fall
++building_collapse
++crater_bands
++pile_on_teaching
++planet_map
++planet_map_over
++roof_send
++pack_landing
++fall_flight
++far_flat_out
++entry_ease
++rest_swing
++calm_sweep
++rear_third
++layout_calm_normal
++pile_on_tips
++rest_lens
++plain_fight
++down_grace
++crater_cut_only
++heap_records
++pile_tough
++pile_juggle
++pile_aimed_finish
++pile_knock
++pile_charge
++pile_charge_lands
++pile_beams
++pile_energy
++pile_host_waves
++pile_attack_speed
++slide_out
++pile_charge_shrug
++ground_throw
++starts
++trench
++trench_sized
++plough
++slide_heap
++throw_hold
++throw_open
++slide_proud
++tumble_brace
++random_planet
++skid_slabs
++skid_tear
++plough_debris
++trench_clods
++rubble_calm
++people_run
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..23c148892b1eca0d2b8218ed738533613f548ce7
+--- /dev/null
++++ b/qa/still-ground.gd
+@@ -0,0 +1,892 @@
++extends Node
++## STILL GROUND (EP, 2026-12-27): on the players' screen, ground may only change shape where something in the match
++## acts on it. This follows points fixed on the planet from frame to frame and reads the height each is DRAWN at
++## (render/tools/drawn_ground.gd, copied beside this file: player builds leave it out). No picture is read, so no window.
++## The way of counting is agreed with Research (2026-12-27); the causes and controls are the EP's and the Stand-in's
++## (.private/ep/standin/still-ground.md):
++##   step  = how far a point moves on a 1920x1200 screen, this frame's height against last frame's, both put through
++##           this frame's camera and drawn radius: the camera's own movement cancels exactly.
++##   limit = 1 px in any frame, 2 px in all (the sum of its steps) while the point stays in the picture.
++##   points 128 units apart to 2,000 from under the camera, 256 to 6,000, 512 beyond, each a quarter of a step off the
++##           tiles' corners (a corner is kept by every wider size of tile, so no slide between sizes ever moves it),
++##           and 32 apart to 3,000 inside cells the planet refines (sim/world/field.gd) or that are dug.
++##   excused only inside a dig's footprint (the sim's own height change there) for 17 frames from its appearing.
++##   under the sea the water's top is taken where the bed is lower.
++## CAUSES, each counted on its own (one point can be counted under two):
++##   late   the data under the point changed: a tile that arrived or was filled in, or a change from or to a wider size's points.
++##   slide  the ground moved with its data unchanged: the lean and the switch between sizes by distance.
++##   press  the hold under the camera's sight line moved it.
++##   curve  the planet's drawn radius changed with the zoom. Counted apart: it is in no limit.
++## No row passes, and no control counts as seen, on a count with a frame of no point or with water under the camera
++## (the EP, 12-27). dash, turn and match cross some water: more than half their frames over it refuses them.
++## An autoload named by an override.cfg beside a BUILT copy (qa/still-ground.sh). It drives the game itself.
++##
++## After "--": --sg-token=<part the data folder must hold> [--sg-case=one,or,more] [--sg-planet=4] [--sg-size=big]
++## [--sg-fill=steady|slow|play] [--sg-out=<file for the lines>]   (steady: a good PC's fill, the same every run;
++## slow: the game's least a frame; play: by the real clock)
++##   still    nothing happens, on the roughest land with every tile ready: must count 0, or the check is no good.
++##   planted  the ground under the camera is raised in one frame: must be counted in that frame, or the check is no good.
++##   late     the camera stands still and the fine tiles are let go, so they come again in view. Tells apart: late only.
++##   press    every tile ready; the fighters rise 3,000 units and come down on one spot. Tells apart: press and slide.
++##   slide    every tile ready; a walk at 400 units a second past the planet's roughest land. The press's baseline: its
++##            slide stays under the limit.
++##   slidefast  the same at a full dash, 6,800 a second: the slide's control. Tells apart: slide and press.
++##   dash     six seconds in, one fighter sprints away for 2.5 s, then stops. All causes.
++##   turn     the planet is swung 70 degrees. All causes; its press is the turn's own number.
++##   match    two computer players, 15 seconds of a fight after 5 seconds. All causes.
++
++const HIGH: float = 1200.0
++const WIDE: float = 1920.0
++const LIMIT_FRAME: float = 1.0
++const LIMIT_ALL: float = 2.0
++const SMALL: float = 0.05
++const EXCUSE: int = 17
++const RAISE: float = 96.0
++const CAUSES: Array = ["late", "slide", "press"]
++## A followed point's fields.
++const P_DIR: int = 0
++const P_H: int = 1      # drawn height
++const P_HN: int = 2     # ... with no foreground hold
++const P_R: int = 3      # drawn radius then
++const P_TILE: int = 4
++const P_DATA: int = 5
++const P_SUM: int = 6
++const P_EXCUSE: int = 7
++const P_DUG: int = 8
++const P_STAND: int = 9
++const P_DKEY: int = 10
++const P_FLIP: int = 14  # what the hold moved it by in the last frame, units (0: under 1)
++const P_BY: int = 11    # ... its sum for each of CAUSES: 11, 12, 13
++
++var D: GDScript = null
++var _main: Node = null
++var S: SimState
++var pane
++var tg
++var fd
++var opts: Dictionary = {}
++var planet: int = 4
++var size: String = "big"
++var _tiles: Dictionary = {}
++var _kept: Dictionary = {}
++var _hash: Dictionary = {}
++var _base: Dictionary = {}
++var _cell: Dictionary = {}
++var _store: int = -999
++var _in: Array = [null, null]
++var _log: FileAccess = null
++var _field: Dictionary = {}   # the field's tiles last frame
++var _slice: int = 0   # the run's own fill slice
++
++signal ticked
++
++
++func _ready() -> void:
++	process_mode = Node.PROCESS_MODE_ALWAYS
++	process_priority = -1000
++	for a in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = a.trim_prefix("--").split("=")
++		opts[kv[0]] = kv[1] if kv.size() > 1 else ""
++	var token: String = str(opts.get("sg-token", ""))
++	if token == "" or not OS.get_user_data_dir().contains(token):
++		print("SG refused: needs a scratch data folder")
++		get_tree().quit(2)
++		return
++	if str(opts.get("sg-out", "")) != "":
++		_log = FileAccess.open(str(opts["sg-out"]), FileAccess.WRITE)   # a release build holds print() back until it ends
++	D = load(get_script().resource_path.get_base_dir().path_join("drawn_ground.gd"))
++	var late := Node.new()
++	var sc := GDScript.new()
++	sc.source_code = "extends Node\nvar to: Node\nfunc _process(_d: float) -> void:\n\tto.emit_signal(\"ticked\")\n"
++	sc.reload()
++	late.set_script(sc)
++	late.set("to", self)
++	late.process_mode = Node.PROCESS_MODE_ALWAYS
++	late.process_priority = 100000
++	add_child(late)
++	_run.call_deferred()
++
++
++func _out(line: String) -> void:
++	print(line)
++	if _log != null:
++		_log.store_line(line)
++		_log.flush()
++
++
++## One frame of the game. in0, in1: the players' intents, or null to leave the computer players to it.
++func _frame(run: bool = true) -> void:
++	_main.host.paused = not run
++	if _in[0] != null:
++		_main.host.film_in = [_in[0], _in[1]]
++	await ticked
++
++
++func _idle() -> void:
++	_in = [SimIntent.new(), SimIntent.new()]
++
++
++# --- the drawn ground ------------------------------------------------------------------------------------------------
++
++func _index() -> void:
++	_tiles.clear()
++	_kept.clear()
++	_hash.clear()
++	var B: PackedFloat32Array = tg._buf
++	var faces: Array = RenderTileField.FACES
++	for q in range(tg._drawn):
++		var o: int = q * 16
++		var sz: float = B[o + 11]
++		if sz <= 0.0:
++			continue
++		var n := Vector3(B[o], B[o + 4], B[o + 8])
++		var f: int = 0
++		for k in range(6):
++			if (faces[k][0] as Vector3).dot(n) > 0.9:
++				f = k
++		var L: int = int(round(log(2.0 / (sz * float(RenderTileField.LEVEL0))) / log(2.0)))
++		var i: int = int(round((B[o + 3] + 1.0) / sz))
++		var j: int = int(round((B[o + 7] + 1.0) / sz))
++		_tiles[RenderTileField.key_of(f, L, i, j)] = o
++
++
++func _face_of(d: Vector3) -> int:
++	var faces: Array = RenderTileField.FACES
++	var best: int = 0
++	var most: float = -2.0
++	for k in range(6):
++		var w: float = (faces[k][0] as Vector3).dot(d)
++		if w > most:
++			most = w
++			best = k
++	return best
++
++
++## [tile key, the tile's place in the buffer, drawn height, drawn height with no foreground hold], or [] where no tile lies.
++func _drawn_at(d: Vector3) -> Array:
++	var f: int = _face_of(d)
++	var fc: Array = RenderTileField.FACES[f]
++	var w: float = d.dot(fc[0])
++	var s: float = atan(d.dot(fc[1]) / w) / (PI / 4.0)
++	var t: float = atan(d.dot(fc[2]) / w) / (PI / 4.0)
++	for L in [4, 3, 2, 1, 0]:
++		var n: int = RenderTileField.LEVEL0 << L
++		var i: int = clampi(int(floor((s + 1.0) / 2.0 * n)), 0, n - 1)
++		var j: int = clampi(int(floor((t + 1.0) / 2.0 * n)), 0, n - 1)
++		for more in [[0, 0], [-1, 0], [0, -1], [1, 0], [0, 1]]:
++			var key: int = RenderTileField.key_of(f, L, i + more[0], j + more[1])
++			if not _tiles.has(key):
++				continue
++			var got: Array = D.on_tile(S, pane, tg, fd, _tiles[key], d, false, _kept)
++			if not got.is_empty():
++				return [key, _tiles[key], got[0], got[3]]
++	return []
++
++
++func _data_of(o: int) -> int:
++	var lay: int = int(tg._buf[o + 12] + 0.01)
++	if not _hash.has(lay):
++		_hash[lay] = hash(fd._hs[lay])
++	return _hash[lay]
++
++
++# --- the points ------------------------------------------------------------------------------------------------------
++
++func _key(d: Vector3) -> Vector3i:
++	return Vector3i((d * float(fd.R)).round())
++
++
++func _base_h(d: Vector3, key: Vector3i) -> float:
++	if not _base.has(key):
++		_base[key] = WorldStore._fieldH(S, d.x, d.y, d.z)
++	return _base[key]
++
++
++## What the sim's digs and heaps have moved the ground by at and beside a place.
++func _dug(d: Vector3) -> float:
++	var t1: Vector3 = d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
++	var t2: Vector3 = d.cross(t1)
++	var sum: float = 0.0
++	var step: float = 64.0 / float(fd.R)
++	var k: int = 1
++	for o in [Vector3.ZERO, t1 * step, -t1 * step, t2 * step, -t2 * step]:
++		var e: Vector3 = (d + o).normalized()
++		sum += float(k) * (WorldStore.heightDelta(S, e.x, e.y, e.z) + WorldStore.rubbleAt(S, e.x, e.y, e.z))
++		k += 1
++	return sum
++
++
++func _world(d: Vector3, y: float, R: float) -> Vector3:
++	var rr: float = R + y
++	return Vector3(rr * d.dot(tg._hd), rr * d.dot(tg._pv) - R, rr * d.dot(tg._sd))
++
++
++## The pixel on a 1920x1200 screen.
++func _px(w: Vector3) -> Vector2:
++	var cam: Camera3D = pane.cam_rig
++	return cam.unproject_position(w) * (HIGH / cam.get_viewport().get_visible_rect().size.y)
++
++
++func _in_view(w: Vector3, R: float, margin: float) -> bool:
++	var cam: Camera3D = pane.cam_rig
++	if cam.is_position_behind(w):
++		return false
++	if (cam.global_position - w).dot(w - Vector3(0.0, -R, 0.0)) <= 0.0:
++		return false   # behind the planet's own horizon
++	var vp: Vector2 = cam.get_viewport().get_visible_rect().size
++	var p: Vector2 = cam.unproject_position(w)
++	return p.x >= -margin * vp.x and p.x <= (1.0 + margin) * vp.x and p.y >= -margin * vp.y and p.y <= (1.0 + margin) * vp.y
++
++
++## This frame's candidates: key -> direction. A rough cull (the bare height, a fifth of a screen to spare).
++func _candidates(R: float) -> Dictionary:
++	var out: Dictionary = {}
++	var pv: Vector3 = tg._pv
++	var cam_h: float = maxf(pane.cam_rig.position.y, 200.0)
++	var far: float = minf(20000.0, sqrt(2.0 * float(fd.R) * cam_h) + sqrt(2.0 * float(fd.R) * 3000.0))
++	var bands: Array = [[2, 0.0, 2000.0], [1, 2000.0, 6000.0], [0, 6000.0, far]]
++	for f in range(6):
++		var fc: Array = RenderTileField.FACES[f]
++		var w: float = pv.dot(fc[0])
++		if w < 0.3:
++			continue
++		var s0: float = atan(pv.dot(fc[1]) / w) / (PI / 4.0)
++		var t0: float = atan(pv.dot(fc[2]) / w) / (PI / 4.0)
++		for band in bands:
++			var L: int = band[0]
++			var cells: int = (RenderTileField.LEVEL0 << L) * RenderTileField.CELLS
++			var apart: float = 512.0 / float(1 << L)
++			var reach: float = 3000.0 if L == 2 else float(band[2])
++			var half: int = int(reach / apart) + 3
++			var gi: int = int(round((s0 + 1.0) / 2.0 * cells))
++			var gj: int = int(round((t0 + 1.0) / 2.0 * cells))
++			for i in range(maxi(gi - half, 0), mini(gi + half, cells) + 1):
++				var a: Vector3 = (fc[0] as Vector3) + (fc[1] as Vector3) * tan((-1.0 + 2.0 * (float(i) + 0.25) / float(cells)) * PI / 4.0)
++				for j in range(maxi(gj - half, 0), mini(gj + half, cells) + 1):
++					var d: Vector3 = (a + (fc[2] as Vector3) * tan((-1.0 + 2.0 * (float(j) + 0.25) / float(cells)) * PI / 4.0)).normalized()
++					var dist: float = acos(clampf(d.dot(pv), -1.0, 1.0)) * float(fd.R)
++					if dist < float(band[1]) or dist > reach:
++						continue
++					var key: Vector3i = _key(d)
++					var h: float = maxf(_base_h(d, key), 0.0)
++					if not _in_view(_world(d, h, R), R, 0.2):
++						continue
++					if dist <= float(band[2]):
++						out[key] = d
++					if L == 2:
++						_refine(out, f, i, j, cells, R)
++	return out
++
++
++## The 32-unit points of one 128-unit cell, where the planet refines it or it is dug.
++func _refine(out: Dictionary, f: int, i: int, j: int, cells: int, R: float) -> void:
++	if i >= cells or j >= cells:
++		return
++	var id := Vector3i(f, i, j)
++	if not _cell.has(id):
++		var h: Array = []
++		var corners: Array = []
++		for c in [[0, 0], [1, 0], [0, 1], [1, 1]]:
++			var d: Vector3 = _node(f, cells, i + c[0], j + c[1])
++			corners.append(d)
++			h.append(_base_h(d, _key(d)))
++		_cell[id] = [WorldField.refinedByCorners(h[0], h[1], h[2], h[3]), corners]
++	var fine: bool = _cell[id][0]
++	if not fine and int(S.storeN) > 0:
++		for d in _cell[id][1]:
++			fine = fine or absf(WorldStore.heightDelta(S, d.x, d.y, d.z)) > 0.5
++	if not fine:
++		return
++	for a in range(4):
++		for b in range(4):
++			if a == 0 and b == 0:
++				continue
++			var d: Vector3 = _node(f, cells * 4, i * 4 + a, j * 4 + b)
++			var key: Vector3i = _key(d)
++			if _in_view(_world(d, maxf(_base_h(d, key), 0.0), R), R, 0.2):
++				out[key] = d
++
++
++func _node(f: int, cells: int, i: int, j: int) -> Vector3:
++	var fc: Array = RenderTileField.FACES[f]
++	return ((fc[0] as Vector3) + (fc[1] as Vector3) * tan((-1.0 + 2.0 * float(i) / float(cells)) * PI / 4.0) + (fc[2] as Vector3) * tan((-1.0 + 2.0 * float(j) / float(cells)) * PI / 4.0)).normalized()
++
++
++## Whether the ground drawn now stands between the camera and a place.
++func _behind_ground(w: Vector3, R: float) -> bool:
++	var from: Vector3 = pane.cam_rig.global_position
++	for k in range(1, 40):
++		var q: Vector3 = from.lerp(w, float(k) / 41.0) - Vector3(0.0, -R, 0.0)
++		var rr: float = q.length()
++		var d: Vector3 = ((tg._hd as Vector3) * q.x + (tg._pv as Vector3) * q.y + (tg._sd as Vector3) * q.z) / rr
++		var got: Array = _drawn_at(d.normalized())
++		if not got.is_empty() and float(got[2]) > rr - R + 2.0:
++			return true
++	return false
++
++
++# --- the count -------------------------------------------------------------------------------------------------------
++
++## Follows the ground for n frames. drive(k) sets the intents and whatever the scene does before frame k.
++func _count(name: String, n: int, drive: Callable) -> Dictionary:
++	var points: Dictionary = {}
++	var steps_over: Array = []   # [px, frame, causes, distance, hidden, height before, height now]
++	var res: Dictionary = {"frames": n, "frames_over": 0, "worst": 0.0, "over_all": 0, "worst_all": 0.0, "seen": 0, "first_over": -1, "curve_frames": 0, "curve_worst": 0.0, "coming": 0, "least": 1 << 30, "wet": 0, "swap": 0, "flips": 0, "flip_most": 0.0, "flip_frames": 0}
++	for c in CAUSES:
++		res[c] = [0, 0.0, 0, 0]   # frames over, worst step, points over in all, point-frames over
++	var excused: int = 0
++	var counts: Array = []
++	var line_was: String = ""   # the sight line's state in the frame before, for the frames in which the hold moved ground
++	var line_told: int = 0
++	var hd_was: Vector3 = Vector3.ZERO
++	var hidden_looked: int = 0
++	var hidden_behind: int = 0
++	var speed: float = 0.0
++	var t0: int = Time.get_ticks_msec()
++	_store = -999
++	_field.clear()
++	for k in range(n + 1):   # frame 0 only sets where each point was
++		drive.call(k)
++		var x0: float = S.fighters[0].x
++		await _frame(true)
++		speed = maxf(speed, absf(SimWrap.sdx(x0, S.fighters[0].x)) * 60.0)
++		_index()
++		if k > 0 and int(tg.stand_ins) > 0:
++			res.coming += 1
++		var R: float = float(tg._reff)
++		var dug_changed: bool = int(S.storeHash) != _store
++		_store = int(S.storeHash)
++		var cand: Dictionary = _candidates(R)
++		for key in points:   # a point once followed is followed until it leaves the picture
++			if not cand.has(key):
++				cand[key] = points[key][P_DIR]
++		var next: Dictionary = {}
++		var over: Dictionary = {}
++		var B: PackedFloat32Array = tg._buf
++		for key in cand:
++			var d: Vector3 = cand[key]
++			var got: Array = _drawn_at(d)
++			if got.is_empty():
++				continue
++			var h: float = got[2]
++			var hn: float = got[3]
++			if _base_h(d, key) < 0.0:
++				h = maxf(h, 0.0)
++				hn = maxf(hn, 0.0)
++			var w: Vector3 = _world(d, h, R)
++			if not _in_view(w, R, 0.0):
++				continue
++			var o: int = got[1]
++			var data: int = _data_of(o)
++			var dl: int = int(floor(B[o + 15] / 16.0))
++			var stand: bool = dl < mini((int(got[0]) >> 3) & 7, RenderTileField.LEVELS - 1)   # drawn from a wider size's points
++			var dsize: float = 2.0 / float(RenderTileField.LEVEL0 << dl)
++			var dkey: int = RenderTileField.key_of(int(got[0]) & 7, dl, int(floor((B[o + 3] + 1.0) / dsize + 0.001)), int(floor((B[o + 7] + 1.0) / dsize + 0.001)))
++			if not points.has(key):
++				res.seen += 1
++				next[key] = [d, h, hn, R, got[0], data, 0.0, -1, _dug(d) if int(S.storeN) > 0 else 0.0, stand, dkey, 0.0, 0.0, 0.0, 0.0]
++				continue
++			var p: Array = points[key]
++			if dug_changed:
++				var now: float = _dug(d) if int(S.storeN) > 0 else 0.0
++				if absf(now - float(p[P_DUG])) > 0.5:
++					p[P_EXCUSE] = k + EXCUSE
++					p[P_DUG] = now
++			if k <= int(p[P_EXCUSE]):
++				excused += 1
++				p[P_FLIP] = 0.0
++			else:
++				var at: Vector2 = _px(w)
++				var h0: float = p[P_H]
++				var hn0: float = p[P_HN]
++				var step: float = at.distance_to(_px(_world(d, h0, R)))
++				var curve: float = _px(_world(d, h0, R)).distance_to(_px(_world(d, h0, p[P_R])))
++				var press: float = _px(_world(d, hn0 + (h - hn), R)).distance_to(_px(_world(d, h0, R)))
++				var ground: float = _px(_world(d, hn, R)).distance_to(_px(_world(d, hn0, R)))
++				var late: bool = (dkey == p[P_DKEY] and data != int(p[P_DATA])) or (not _field.is_empty() and not _field.has(dkey)) or (dkey != p[P_DKEY] and (stand or bool(p[P_STAND])))
++				var by: float = (h - hn) - (h0 - hn0)
++				if absf(by) <= 1.0:
++					by = 0.0
++				if by * float(p[P_FLIP]) < 0.0:   # up, and down again in the very next frame
++					res.flips += 1
++					res.flip_most = maxf(res.flip_most, minf(absf(by), absf(float(p[P_FLIP]))))
++					over["flip"] = true
++				p[P_FLIP] = by
++				var part: Array = [ground if late else 0.0, 0.0 if late else ground, press]
++				if step >= SMALL:
++					p[P_SUM] = float(p[P_SUM]) + step
++				res.worst = maxf(res.worst, step)
++				res.curve_worst = maxf(res.curve_worst, curve)
++				if curve > LIMIT_FRAME:
++					over["curve"] = true
++				var named: PackedStringArray = []
++				for c in range(3):
++					var v: float = part[c]
++					if v >= SMALL:
++						p[P_BY + c] = float(p[P_BY + c]) + v
++					var tally: Array = res[CAUSES[c]]
++					tally[1] = maxf(tally[1], v)
++					if v > LIMIT_FRAME:
++						over[CAUSES[c]] = true
++						tally[3] += 1
++						named.append(CAUSES[c])
++				if part[1] > LIMIT_FRAME and int(got[0]) != int(p[P_TILE]):
++					over["swap"] = true
++				if step > LIMIT_FRAME:
++					over["any"] = true
++					var behind: int = -1
++					if hidden_looked < 300:
++						hidden_looked += 1
++						behind = 1 if _behind_ground(w, R) else 0
++						hidden_behind += behind
++					steps_over.append([step, k, "+".join(named) if not named.is_empty() else "several small", pane.cam_rig.global_position.distance_to(w), behind, h0, h])
++					if steps_over.size() > 4000:
++						steps_over.sort_custom(func(a, b): return a[0] > b[0])
++						steps_over.resize(200)
++			p[P_H] = h
++			p[P_HN] = hn
++			p[P_R] = R
++			p[P_TILE] = got[0]
++			p[P_DATA] = data
++			p[P_STAND] = stand
++			p[P_DKEY] = dkey
++			next[key] = p
++		for key in points:   # it left the picture: its totals are done
++			if not next.has(key):
++				_total(res, points[key])
++		points = next
++		_field = fd._layer.duplicate()
++		counts.append(points.size())
++		var line_now: String = _line_says(k, hd_was)
++		hd_was = tg._hd
++		if over.has("press") and line_told < 80:
++			if line_told == 0:
++				_out("SG   line, the frame before: " + line_was)
++			_out("SG   line: " + line_now)
++			line_told += 1
++		line_was = line_now
++		res.flip_frames += int(over.has("flip"))
++		if k > 0:
++			res.least = mini(res.least, points.size())
++			var under: Vector3 = tg._pv
++			if WorldStore._fieldH(S, under.x, under.y, under.z) < 0.0:
++				res.wet += 1
++		if over.has("any"):
++			res.frames_over += 1
++			if res.first_over < 0:
++				res.first_over = k
++		if over.has("curve"):
++			res.curve_frames += 1
++		if over.has("swap"):
++			res.swap += 1
++		for c in CAUSES:
++			if over.has(c):
++				res[c][0] += 1
++		if k % 30 == 0:
++			_out("SG ... %s frame %d/%d points=%d frames_over=%d t=%ds" % [name, k, n, points.size(), res.frames_over, (Time.get_ticks_msec() - t0) / 1000])
++	for key in points:
++		_total(res, points[key])
++	steps_over.sort_custom(func(a, b): return a[0] > b[0])
++	counts.sort()
++	var mid: int = counts[counts.size() / 2] if not counts.is_empty() else 0
++	var land: int = 0
++	for key in points:
++		if _base_h(points[key][P_DIR], key) >= 0.0:
++			land += 1
++	_out("SG   %s: %d of the last frame's %d points are on land (the sea's top is flat and can't move)" % [name, land, points.size()])
++	_out("SG case=%s planet=%d size=%s frames=%d points=%d (middle frame) frames_over_1px=%d first=%d worst=%.2fpx points_over_2px_in_all=%d of %d followed, worst_in_all=%.1fpx excused=%d frames_with_a_tile_from_a_wider_size=%d behind_nearer=%d of %d looked fastest=%.0f" % [name, planet, size, n, mid, res.frames_over, res.first_over, res.worst, res.over_all, res.seen, res.worst_all, excused, res.coming, hidden_behind, hidden_looked, speed])
++	_out("SG %s %s flicker: %d times the hold moved a point one way and back in the next frame, in %d frames, by up to %.1f units (0 allowed)" % ["ok" if res.flips == 0 else "FAIL", name, res.flips, res.flip_frames, res.flip_most])
++	for c in CAUSES:
++		_out("SG   %s cause=%s frames_over=%d worst=%.2fpx points_over_2px_in_all=%d point_frames_over=%d" % [name, c, res[c][0], res[c][1], res[c][2], res[c][3]])
++	_out("SG   %s: of the slide frames, %d had a point jump as its tile changed size" % [name, res.swap])
++	_out("SG   %s: fewest points in a frame %d; water under the camera in %d of %d frames" % [name, res.least, res.wet, n])
++	_out("SG   %s curve (counted apart) frames_over=%d worst=%.2fpx" % [name, res.curve_frames, res.curve_worst])
++	for i in range(mini(8, steps_over.size())):
++		var e: Array = steps_over[i]
++		_out("SG   %s: %.1fpx frame %d %s, %.0f from the camera, height %.0f to %.0f%s" % [name, e[0], e[1], e[2], e[3], e[5], e[6], ", behind nearer ground" if e[4] == 1 else ""])
++	return res
++
++
++## Why this count can't pass or prove anything ("" if it can): no point, or water under the camera (its top is flat and
++## can't move). most_wet: the frames over water it may have; a walk or a fight crosses some.
++func _empty(res: Dictionary, most_wet: int = 0) -> String:
++	if int(res.least) <= 0:
++		return "a frame counted no point at all"
++	if int(res.wet) > most_wet:
++		return "the ground under the camera was water in %d of %d frames" % [res.wet, res.frames]
++	return ""
++
++
++## What the ground in front of the fighters is held down by in this frame: the sight line's points, whether they are the planet's (a spacing over 0) or the camera's, and what could make them change.
++func _line_says(k: int, hd_was: Vector3) -> String:
++	var line: RenderLineMarks = fd.line
++	var ax: Vector3 = tg._pv.cross(tg._hd)
++	return "frame %d, spacing %.0f, start %s; axis off the kept one by %s (%s may be), off the next by %s; heading turned %s; turning line %s, swing %s; ease %d, mix %.2f; readings %d; width %.1f, lens %s" % [k, tg._prof_d, str(tg._prof_o), (ax - line._axis).length(), RenderLineMarks.AXIS_TOL, (ax - line._next).length(), (tg._hd - hd_was).length(), tg._turn, S.swing != null and S.swing.active, tg._ease_left, tg._mix, tg.line_count[0], tg._prof_w, str(tg.mat.get_shader_parameter("fore_cam"))]
++
++
++func _total(res: Dictionary, p: Array) -> void:
++	res.worst_all = maxf(res.worst_all, p[P_SUM])
++	if float(p[P_SUM]) > LIMIT_ALL:
++		res.over_all += 1
++	for c in range(3):
++		if float(p[P_BY + c]) > LIMIT_ALL:
++			res[CAUSES[c]][2] += 1
++
++
++# --- the scenes ------------------------------------------------------------------------------------------------------
++
++func _place(x: float, apart: float, high: float) -> void:
++	for i in range(2):
++		var at: float = SimWrap.wrap(x + (0.0 if i == 0 else apart))
++		S.fighters[i].x = at
++		S.fighters[i].y = maxf(WorldTerrain.groundY(S, at), 0.0) + high
++		S.fighters[i].vx = 0.0
++		S.fighters[i].vy = 0.0
++
++
++## Lets the game run until the tiles stop changing for a second, or most frames. Some tiles can stay drawn from a
++## wider size for good (no free layer, or nothing asks again), so none left is not the test.
++func _settle(least: int, most: int) -> void:
++	var quiet: int = 0
++	var was: Array = []
++	for k in range(most):
++		await _frame(true)
++		var now: Array = [int(tg.stand_ins), fd._layer.hash()]
++		quiet = quiet + 1 if now == was else 0
++		was = now
++		if k >= least and quiet >= 60:
++			break
++	var wide: Dictionary = {}   # "mesh size>data size" -> tiles
++	var B: PackedFloat32Array = tg._buf
++	for q in range(int(tg._drawn)):
++		var o: int = q * 16
++		var mesh: int = mini(int(round(log(2.0 / (B[o + 11] * RenderTileField.LEVEL0)) / log(2.0))), RenderTileField.LEVELS - 1)
++		var dl: int = int(floor(B[o + 15] / 16.0))
++		if dl < mesh:
++			var name: String = "%d>%d" % [mesh, dl]
++			wide[name] = int(wide.get(name, 0)) + 1
++	_out("SG note: settled with %d of %d tiles drawn from a wider size %s; layers in use %d, free %s, drafts %d, job %s, fill %s" % [int(tg.stand_ins), int(tg._drawn), str(wide), fd._layer.size(), "yes" if fd._free_slot(RenderTileField.key_of(0, RenderTileField.LEVELS - 1, 0, 0)) >= 0 else "NO", fd._drafts.size(), "busy" if fd._job_key >= 0 else "none", "at rest" if fd.at_rest() else "not at rest"])
++
++
++func _raise(by: float) -> int:
++	_index()
++	var lays: Dictionary = {}
++	for dx in range(-600, 601, 200):
++		for dz in range(-600, 601, 200):
++			var t1: Vector3 = ((tg._hd as Vector3) - (tg._pv as Vector3) * (tg._hd as Vector3).dot(tg._pv)).normalized()
++			var d: Vector3 = ((tg._pv as Vector3) + (t1 * float(dx) + (tg._pv as Vector3).cross(t1) * float(dz)) / float(fd.R)).normalized()
++			var got: Array = _drawn_at(d)
++			if not got.is_empty():
++				lays[int(tg._buf[got[1] + 12] + 0.01)] = true
++	for lay in lays:
++		var hs: PackedFloat32Array = fd._hs[lay]
++		for q in range(hs.size()):
++			hs[q] += by
++		fd._hs[lay] = hs
++	return lays.size()
++
++
++## Lets the fine tiles go, as when the view has just come there (ground_gap_check's row 10).
++func _let_go() -> int:
++	var gone: int = 0
++	for k in range(fd._keys.size()):
++		var key: int = fd._keys[k]
++		if key >= 0 and ((key >> 3) & 7) >= 2:
++			fd._layer.erase(key)
++			fd._keys[k] = -1
++			gone += 1
++	fd.version += 1
++	tg._walk_v = -1
++	return gone
++
++
++## The strip x whose land ahead bends the most: cliffs, crests and rims behind the line, over 3,000 units.
++func _roughest() -> float:
++	var wide: float = float(S.arenaCols) * SimConst.COL
++	var best: float = 0.0
++	var most: float = -1.0
++	var x: float = 0.0
++	while x < wide:
++		var score: float = 0.0
++		for z in [-300.0, -1200.0, -2400.0]:
++			var h: Array = []
++			for q in range(25):
++				var d: Vector3 = fd.dir_at(SimWrap.wrap(x + 128.0 * q), z, tg._shown_frame(S))   # the match's own line
++				h.append(WorldStore._fieldH(S, d.x, d.y, d.z))
++			for q in range(1, 24):
++				if float(h[q]) > 20.0:
++					score += absf(float(h[q - 1]) - 2.0 * float(h[q]) + float(h[q + 1]))
++		if score > most:
++			most = score
++			best = x
++		x += 1024.0
++	_out("SG note: the roughest land starts at x=%.0f (bend %.0f)" % [best, most])
++	return best
++
++
++func _every_tile(on: bool) -> void:
++	RenderTileField.steady_slice = 10000000 if on else _slice
++
++
++## The same ground read as Research's counter reads it (research/closed-ground, 2026-12-27): the fight line's frame is
++## printed, Research's program writes what it expects to be drawn at 40 places from 13 camera spots (--sg-check), and
++## the heights with no hold under the sight line are compared. It tells apart nothing: it checks the reading itself.
++func _common() -> void:
++	const X0: float = 10000.0
++	_every_tile(true)
++	_place(X0, 0.0, 0.0)
++	await _settle(300, 900)
++	var fr = tg._shown_frame(S)
++	var f0: Array = fd.frame_at(X0, fr)
++	var at: Vector3 = f0[0]
++	var head: Vector3 = f0[1]
++	_out("SG common at=%.10f,%.10f,%.10f,%.10f,%.10f,%.10f x0=%.1f radius=%.6f" % [at.x, at.y, at.z, head.x, head.y, head.z, X0, fd.R])
++	var path: String = str(opts.get("sg-check", ""))
++	var t0: int = Time.get_ticks_msec()
++	var doc = null
++	while doc == null and Time.get_ticks_msec() - t0 < 900000:
++		if FileAccess.file_exists(path + ".ready"):
++			doc = JSON.parse_string(FileAccess.get_file_as_string(path))
++			break
++		OS.delay_msec(250)
++		await get_tree().process_frame
++	if not doc is Dictionary or not doc.has("points"):
++		_out("SG common FAIL: no check file at %s" % path)
++		_every_tile(false)
++		return
++	var feet: Array = doc.feet
++	var pts: Array = doc.points
++	var all_read: int = 0
++	var all_off: int = 0
++	var all_missing: int = 0
++	var all_worst: float = 0.0
++	var ground_worst: float = 0.0
++	for k in range(feet.size()):
++		var x: float = SimWrap.wrap(X0 + float(feet[k]))
++		_place(x, 0.0, 0.0)
++		await _settle(30, 600)
++		await _frame(true)
++		_index()
++		var foot: Vector3 = (fd.frame_at(x, fr)[0] as Vector3).normalized()
++		var real: Vector3 = tg._pv
++		var off_by: float = atan2(real.cross(foot).length(), real.dot(foot)) * fd.R
++		tg._pv = foot   # the lean by distance is measured from here
++		var read: int = 0
++		var missing: int = 0
++		var over: int = 0
++		var worst: Array = [0.0, -1, 0.0, 0.0, 0]
++		for i in range(pts.size()):
++			var p: Dictionary = pts[i]
++			var d := Vector3(p.dir[0], p.dir[1], p.dir[2]).normalized()
++			var mine_ground: float = WorldStore._fieldH(S, d.x, d.y, d.z)
++			ground_worst = maxf(ground_worst, absf(mine_ground - float(p.ground)))
++			var got: Array = _drawn_at(d)
++			if got.is_empty():
++				missing += 1
++				continue
++			read += 1
++			var diff: float = absf(float(got[3]) - float(p.drawn[k]))
++			if diff > 0.01:
++				over += 1
++			if diff > worst[0]:
++				worst = [diff, i, float(p.drawn[k]), float(got[3]), int(floor(tg._buf[int(got[1]) + 15] / 16.0))]
++		tg._pv = real
++		all_read += read
++		all_off += over
++		all_missing += missing
++		all_worst = maxf(all_worst, worst[0])
++		_out("SG common foot %d: camera %.1f units from it; %d places read, %d with no tile; %d differ by over 0.01; most %.4f at point %d (Research %.4f, game %.4f, data level %d)" % [int(feet[k]), off_by, read, missing, over, worst[0], worst[1], worst[2], worst[3], worst[4]])
++	_every_tile(false)
++	_out("SG common case: %d readings, %d differ by over 0.01, most %.4f units; %d places with no tile; bare ground differs by at most %.4f" % [all_read, all_off, all_worst, all_missing, ground_worst])
++
++
++func _case(name: String) -> void:
++	var here: float = SimWrap.wrap(S.fighters[0].x + 3000.0)
++	match name:
++		"common":
++			await _common()
++		"still":
++			_place(_roughest(), 400.0, 0.0)   # on land: water's top can't move, so a still over it proves nothing
++			_every_tile(true)
++			await _settle(300, 900)
++			var res: Dictionary = await _count(name, 90, func(_k): _idle())
++			_every_tile(false)
++			_out("SG %s still: %d frames over%s" % ["REFUSED" if _empty(res) != "" else ("PASS" if res.frames_over == 0 else "FAIL (the check is no good)"), res.frames_over, "" if _empty(res) == "" else ": " + _empty(res)])
++		"planted":
++			_place(here, 400.0, 0.0)
++			await _settle(180, 900)
++			var raised: Array = [0]
++			var res: Dictionary = await _count(name, 40, func(k):
++				_idle()
++				if k == 20:
++					raised[0] = _raise(RAISE))
++			_raise(-RAISE)
++			var ok: bool = res.first_over == 20 and res.late[0] >= 1 and _empty(res) == ""
++			_out("SG %s planted: %d tiles raised %.0f in frame 20; first frame over %d, worst %.1fpx" % ["PASS" if ok else "FAIL (the check is no good)", raised[0], RAISE, res.first_over, res.worst])
++		"late":
++			_place(_roughest(), 400.0, 0.0)
++			_every_tile(true)   # everything in, then each tile let go comes back the next frame
++			await _settle(300, 900)
++			var gone: Array = [0]
++			var res: Dictionary = await _count(name, 120, func(k):
++				_idle()
++				if k == 1:
++					gone[0] = _let_go())
++			_every_tile(false)
++			_out("SG control late: %s (%d tiles let go; late %d frames, slide %d, press %d)" % ["REFUSED (" + _empty(res) + ")" if _empty(res) != "" else ("SEEN" if res.late[0] > 0 else "NOT SEEN"), gone[0], res.late[0], res.slide[0], res.press[0]])
++		"press":
++			var x: float = _roughest()
++			_place(x, 400.0, 0.0)
++			_every_tile(true)
++			await _settle(300, 900)
++			var res: Dictionary = await _count(name, 180, func(k):
++				_idle()
++				_place(x, 400.0, 3000.0 * (1.0 - absf(float(k) - 90.0) / 90.0)))
++			_every_tile(false)
++			_out("SG control press: %s (press %d frames, worst %.1fpx; slide %d, late %d)" % ["REFUSED (" + _empty(res) + ")" if _empty(res) != "" else ("SEEN" if res.press[0] > 0 else "NOT SEEN"), res.press[0], res.press[1], res.slide[0], res.late[0]])
++		"slide", "slidefast":
++			var fast: bool = name == "slidefast"   # a full dash, 6,800 a second (Research's): a walk's slide stays under the limit
++			var pace: float = 6800.0 if fast else 400.0
++			var frames: int = 180 if fast else 420
++			var x: float = SimWrap.wrap(_roughest() - 1500.0)
++			_place(x, 400.0, 0.0)
++			_every_tile(true)
++			await _settle(300, 900)
++			var res: Dictionary = await _count(name, frames, func(k):
++				_idle()
++				_place(SimWrap.wrap(x + pace / 60.0 * float(k)), 400.0, 0.0))
++			_every_tile(false)
++			if not fast:   # the walk is the press's baseline: it is no control, its slide stays under the limit
++				_out("SG walk: %s (press %d frames, worst %.1fpx; slide %d, late %d)" % ["REFUSED (" + _empty(res) + ")" if _empty(res) != "" else "counted", res.press[0], res.press[1], res.slide[0], res.late[0]])
++			else:
++				_out("SG control " + name + ": %s (slide %d frames, worst %.1fpx; press %d, late %d; frames with a tile drawn from a wider size somewhere in view %d)" % ["REFUSED (" + _empty(res) + ")" if _empty(res) != "" else ("SEEN" if res.slide[0] > 0 else "NOT SEEN"), res.slide[0], res.slide[1], res.press[0], res.late[0], res.coming])
++		"dash":
++			_place(here, -4000.0, 300.0)
++			await _settle(360, 900)
++			var res: Dictionary = await _count(name, 270, func(k):
++				_idle()
++				if k >= 1 and k <= 150:
++					_in[0].mx = 1.0
++					_in[0].sprint = true
++					_in[0].dodge = k == 1)
++			_say(name, res)
++		"turn":
++			_place(here, 600.0, 200.0)
++			await _settle(360, 900)
++			var asked: Array = [false]
++			var res: Dictionary = await _count(name, 240, func(k):
++				_idle()
++				if k == 10:
++					asked[0] = SimSwing.ask(S, {"deg": 70.0, "cause": "launch"}))
++			_out("SG note turn: the swing was %s" % ("taken" if asked[0] else "REFUSED: this case did not test a turn"))
++			_out("SG   turn: pressed land in a turn: %d frames over, worst %.2fpx, %d points over 2px in all" % [res.press[0], res.press[1], res.press[2]])
++			_say(name, res)
++		"match":
++			_in = [null, null]
++			_main.host.film_in = [null, null]
++			for slot in range(2):
++				_main.host.hub.claimed[slot] = false   # both fighters are the computer's; the camera stays the first seat's
++			_main.start_match(int(opts.get("sg-seed", "4")), {"p1": true, "p2": true}, _setup())
++			while _main.host.loading() or not _main._build_queue.is_empty():
++				await get_tree().process_frame
++			_bind()
++			for k in range(1200):
++				await _frame(true)
++			var res: Dictionary = await _count(name, 1500, func(_k): pass)
++			_say(name, res)
++
++
++func _say(name: String, res: Dictionary) -> void:
++	var why: String = _empty(res, int(res.frames) / 2)
++	var clean: bool = res.frames_over == 0 and res.over_all == 0
++	_out("SG %s %s%s" % ["REFUSED" if clean and why != "" else ("PASS" if clean else "FAIL"), name, "" if why == "" else ": " + why])
++
++
++func _setup() -> Dictionary:
++	return {"planet": planet, "planetGen": 3, "touch": 3, "planetSize": size, "intro": "skip", "horde": false}
++
++
++func _bind() -> void:
++	S = _main.host.S
++	pane = _main.pane
++	tg = pane._tiles
++	fd = tg.field
++	_base.clear()
++	_cell.clear()
++
++
++## The near-ground ramp, in a tree that has it (reached by name, so this runs on trees without it). Says at the start
++## what is set. "" when the run may count, or why it must not: the word given and the ramp not on, or the ramp on and
++## the reader's hold (the pane's fore_at, which drawn_ground.gd reads) not the ramp's own.
++func _ramp() -> String:
++	const AT: String = "res://render/core/near_ramp.gd"
++	var word: bool = OS.get_cmdline_user_args().has("--nearramp")
++	var there: bool = ResourceLoader.exists(AT)
++	var on: bool = there and load(AT).get("on") == true
++	var held = tg.get("ramp")
++	_out("SG ramp: in this tree %s, word nearramp %s, RenderNearRamp.on %s, the pane's ramp %s" % ["yes" if there else "no", "given" if word else "not given", "yes" if on else "no", "set" if held != null else "none"])
++	if word and not (on and held != null):
++		return "the word nearramp is given and the ramp is not on"
++	if held == null:
++		return ""
++	var cand: Dictionary = _candidates(float(tg._reff))
++	var holds: int = 0
++	var off: int = 0
++	for key in cand:
++		var d: Vector3 = cand[key]
++		var want: float = held.hold(1.0e9, d, tg._pv, tg._hd, tg._sd, float(fd.R))
++		if want > 1.0e5:
++			continue   # nothing is held there
++		holds += 1
++		if absf(tg.fore_at(1.0e9, tg.chart(d)) - want) > 4.0:
++			off += 1
++	_out("SG ramp: it holds %d of %d places; the reader's hold differs from it at %d" % [holds, cand.size(), off])
++	return "" if holds > 0 and off == 0 else "the reader does not see the ramp"
++
++
++func _run() -> void:
++	for i in range(600):
++		await get_tree().process_frame
++		_main = get_tree().current_scene
++		if _main != null and _main.get("host") != null:
++			break
++	if _main == null or _main.get("host") == null:
++		_out("SG FAIL no game")
++		get_tree().quit(2)
++		return
++	get_window().size = Vector2i(int(WIDE), int(HIGH))
++	for i in range(30):
++		await get_tree().process_frame
++	planet = int(opts.get("sg-planet", "4"))
++	size = str(opts.get("sg-size", "big"))
++	var fill: String = str(opts.get("sg-fill", "steady"))
++	if fill == "steady" or fill == "slow":   # the fill on its work clock, so a run is the same on any machine
++		RenderTileField.steady_fill = true
++		RenderTileField.steady_room = fill == "steady"
++		RenderTileField.steady_slice = RenderLook.TILE_FILL_STEADY_US if fill == "steady" else RenderLook.TILE_FILL_US
++	_slice = RenderTileField.steady_slice
++	while _main.host.loading() or not _main._build_queue.is_empty() or _main.ui_hud.is_loading() or _main.boot != null:
++		await get_tree().process_frame
++	if _main.ui_hud.is_howto_open():
++		_main.ui_hud.hide_howto()
++	if _main.ui_hud.is_start_menu_open():
++		_main.ui_hud.hide_photo_notice(false)
++	_main.lan_start(int(opts.get("sg-seed", "4")), {"p1": false, "p2": false}, _setup(), 0)   # one view, the match's own camera; opens no network
++	while _main.host.loading() or not _main._build_queue.is_empty():
++		await get_tree().process_frame
++	_bind()
++	_idle()
++	for k in range(120):
++		await _frame(true)
++	_bind()
++	var vp: Vector2 = pane.cam_rig.get_viewport().get_visible_rect().size
++	_out("SG planet=%d size=%s cols=%d screen %s (counted at 1920x1200%s) fill=%s tiles=%d" % [planet, size, S.arenaCols, vp, "" if vp.is_equal_approx(Vector2(WIDE, HIGH)) else ": THE SCREEN IS ANOTHER SIZE, so the framing is not the player's", str(opts.get("sg-fill", "steady")), tg._drawn])
++	var blind: String = _ramp()
++	if blind != "":
++		_out("SG REFUSED ramp: " + blind + ": nothing was counted")
++		get_tree().quit(3)
++		return
++	for name in str(opts.get("sg-case", "still")).split(",", false):   # one load for them all: it is most of a run's time
++		await _case(name)
++	_out("SG cannot see: ground narrower than 128 units between the points, but where the planet refines or a dig lies; lakes' and rivers' water (their beds are counted); late and slide are told apart by whether the data under the point changed, so a jump at a size switch with data already in reads as slide; ground hidden behind nearer ground is counted (an over-count); houses, trees and what stands on the ground; the picture itself (light and colour changes); one view only; %s" % ("a steady slow fill, not a real slow PC" if str(opts.get("sg-fill", "steady")) == "steady" else "this PC's own speed"))
++	get_tree().quit(0)
+diff --git a/qa/still-ground.sh b/qa/still-ground.sh
+new file mode 100644
+index 0000000000000000000000000000000000000000..26a5e52d3069045fcf770379e5d5a118952b33da
+--- /dev/null
++++ b/qa/still-ground.sh
+@@ -0,0 +1,83 @@
++#!/usr/bin/env bash
++# STILL GROUND: runs qa/still-ground.gd against a BUILT copy, headless, one Godot job at a time, below normal priority.
++# Use: bash qa/still-ground.sh <scratch work folder> <unzipped copy of the build | project> <planet> <medium|big> [cases...]
++#   planted,late,press as one word runs them in one game, one load
++#   cases (default): still late press slide slidefast planted dash turn match   (planted changes the ground: after the controls)
++# The copy must be a scratch copy: an override.cfg is written beside its exe (and removed after).
++# In its place the word "project" runs from source (a CI runner, where there is no built copy): the checkout as it
++# stands, uncommitted patches included, is copied into <work>/tree, the preview switches of qa/still-ground-trial.txt (the list in build 64846f500's build_info.json; or
++# SG_TRIAL=<file>, SG_TRIAL= for main's data) are flipped there, and it is imported once. GODOT names the engine.
++# Exit 1 if a row says FAIL or REFUSED, a script fails or a run prints nothing; with SG_CONTROLS=1 also if a control
++# is NOT SEEN (today's ground must show every one; a ramped ground should not, so leave it off there).
++# drawn_ground.gd is taken from this tree, or from DRAWN=<path> when the copy's ground is drawn another way.
++# Lines: <work>/logs/sg-<planet>-<size>-<case>.lines (the probe also writes them as it goes, to .sg)
++# common: with SG_CHECK=<file Research's program writes; then touch <file>.ready> (medium planets).
++# SG_WORDS: the game's own switch words for the run, e.g. SG_WORDS=--nearramp (words with no spaces in them).
++# SG_LIMIT: seconds a case may take, loading included (900; more when the disk is busy).
++# still and planted are the check's own controls: a run where either fails says nothing about the other cases.
++set -u
++W=${1:?work folder}; P=${2:?unzipped copy of the build}; PLANET=${3:?planet}; SIZE=${4:?medium or big}; shift 4
++win() { if command -v cygpath > /dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
++die() { echo "STOP: $*" >&2; exit 1; }
++case $PLANET in *[!0-9]*) die "the planet is a number" ;; esac
++case $SIZE in medium|big) ;; *) die "the size is medium or big" ;; esac
++DRAWN=${DRAWN:-render/tools/drawn_ground.gd}
++[ -f "$DRAWN" ] || die "no $DRAWN"
++mkdir -p "$W/probe" "$W/logs" || die mkdir
++cp qa/still-ground.gd "$W/probe/" || die probe
++cp "$DRAWN" "$W/probe/drawn_ground.gd" || die drawn
++if [ "$P" = project ]; then
++  T="$W/tree"
++  if [ ! -f "$W/tree.ready" ]; then
++    [ -e "$T" ] && die "$T is half made: use another work folder"
++    mkdir -p "$T" "$W/data/import" || die tree
++    # the checkout as it stands, not the last commit: a runner applies its patches and commits nothing
++    git ls-files -z -co --exclude-standard | tar --null -T - -cf - | tar -x -C "$T" || die "the copy of the checkout"
++    echo "SG note: the run tree is the checkout at $(git rev-parse --short HEAD) with $(git status --porcelain | wc -l) changed or new files"
++    TRIAL=${SG_TRIAL-qa/still-ground-trial.txt}
++    if [ -n "$TRIAL" ]; then
++      node --input-type=module -e "
++        import { readFileSync } from 'node:fs';
++        import { applyRows, loadList } from './tools/trial-switches.mjs';
++        const [tree, list] = process.argv.slice(1);
++        const want = new Set(readFileSync(list, 'utf8').split(/[\s,]+/).filter(Boolean));
++        const { rows } = loadList(readFileSync(tree + '/tools/trial-switches.json', 'utf8'));
++        const chosen = rows.filter((r) => want.has(r.id));
++        const gone = [...want].filter((id) => !rows.some((r) => r.id === id));
++        if (gone.length) console.log('SG note: switches not in this commit: ' + gone.join(' '));
++        console.log('SG note: ' + chosen.length + ' rows on, ' + applyRows(tree, chosen).length + ' values flipped');
++      " "$(win "$T")" "$TRIAL" || die "the switches"
++    fi
++    ORB_RUN_DATA="$(win "$W/data/import")" nice -n 10 bash tools/godot-run.sh --time-limit "${SG_LIMIT:-900}" --path "$(win "$T")" --import > "$W/logs/import.log" 2>&1 || die "the import failed: $W/logs/import.log"
++    grep -E "SCRIPT ERROR|Parse Error|SHADER ERROR" "$W/logs/import.log" | head -8 | sed 's/^/SG note: the import logged: /'
++    : > "$W/tree.ready"
++  fi
++  CFG="$T/override.cfg"; target=(--path "$(win "$T")")
++else
++  EXE="$P/orb-combat-ex.exe"
++  [ -f "$EXE" ] || die "no orb-combat-ex.exe in $P"
++  CFG="$P/override.cfg"; target=(--program "$(win "$EXE")")
++fi
++printf '[autoload]\nQProbe="*%s"\n' "$(win "$W/probe/still-ground.gd")" > "$CFG" || die override
++rc=0
++cases=("$@"); [ ${#cases[@]} -gt 0 ] || cases=(still late press slide slidefast planted dash turn match)
++for c in "${cases[@]}"; do
++  for one in ${c//,/ }; do case $one in still|planted|late|press|slide|slidefast|dash|turn|match|common) ;; *) die "no case $one" ;; esac; done
++  run="sg-$PLANET-$SIZE-${c//,/+}"
++  data="$W/data/$run-$(date +%H%M%S)"
++  [ -e "$data" ] && die "$data exists: every run starts on a fresh data folder"
++  mkdir -p "$data" || die data
++  ORB_RUN_DATA="$(win "$data")" nice -n 10 bash tools/godot-run.sh --time-limit "${SG_LIMIT:-900}" "${target[@]}" --fixed-fps 60 -- "--sg-token=$run" "--sg-case=$c" "--sg-planet=$PLANET" "--sg-size=$SIZE" "--sg-out=$(win "$W/logs/$run.sg")" ${SG_CHECK:+"--sg-check=$SG_CHECK"} ${SG_WORDS:-} > "$W/logs/$run.log" 2>&1
++  code=$?
++  { cat "$W/logs/$run.sg" 2>/dev/null; grep -E "SCRIPT ERROR|Parse Error|SHADER ERROR" "$W/logs/$run.log"; } > "$W/logs/$run.lines"
++  # ground code that did not load can still print figures: say in the lines themselves that they do not stand
++  grep -qE "SCRIPT ERROR|Parse Error|SHADER ERROR" "$W/logs/$run.log" && echo "SG REFUSED: script errors in this run's log, so the ground read may not be the ground asked for: no figure above stands" >> "$W/logs/$run.lines"
++  echo "== $run exit=$code $(date +%T)"
++  grep -v "^SG \.\.\. " "$W/logs/$run.lines" | cut -c1-600
++  [ -s "$W/logs/$run.lines" ] || { echo "STOP: $run printed nothing: see $W/logs/$run.log"; rc=1; }
++  [ $code = 0 ] || rc=1
++  grep -qE "^SG (FAIL|REFUSED)|SCRIPT ERROR|Parse Error|SHADER ERROR" "$W/logs/$run.lines" && rc=1
++  [ -n "${SG_CONTROLS:-}" ] && grep -qE "^SG control [a-z]+: (NOT SEEN|REFUSED)" "$W/logs/$run.lines" && rc=1
++done
++rm -f -- "${CFG:?}"
++exit $rc
