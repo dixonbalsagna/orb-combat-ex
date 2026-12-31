@@ -1,0 +1,138 @@
+diff --git b/render/vfx/ground_store.gd b/render/vfx/ground_store.gd
+new file mode 100644
+index 0000000..f6e3e25
+--- /dev/null
++++ b/render/vfx/ground_store.gd
+@@ -0,0 +1,48 @@
++class_name VfxGround
++extends RefCounted
++## The drawn ground's height for the effects: asked of the view once per place, then reused for KEEP ticks. Dropped where a
++## dig or slide is reported. Reads only.
++
++const KEEP: int = 30                # ticks; a change with no event is seen within this
++const NEAR: float = 400.0           # units each side of a reported dig
++const CAP: int = 3000               # places a view; past it the view's store starts again
++const DIGS: Array = ["crater", "slide", "skim", "scorch", "building_fall"]
++
++static var off: bool = false        # the control: every ask goes to the view
++static var asked: int = 0
++static var reused: int = 0
++static var _by: Dictionary = {}     # view and match -> {place -> Vector2(height, tick)}
++
++
++static func height(S: SimState, pane: Object, x: float, z: float) -> float:
++	var who := Vector2i(int(pane.get_instance_id()), int(S.get_instance_id()))
++	if not _by.has(who):
++		if _by.size() >= 8:
++			_by.clear()
++		_by[who] = {}
++	var store: Dictionary = _by[who]
++	var at := Vector2i(int(floorf(SimWrap.wrap(x) / 4.0)), int(floorf(z / 8.0)))
++	if not off and store.has(at):
++		var v: Vector2 = store[at]
++		var age: int = S.tick - int(v.y)
++		if age >= 0 and age < KEEP:
++			reused += 1
++			return v.x
++	var h: float = pane.ground_drawn(S, x, z)
++	asked += 1
++	if store.size() >= CAP:
++		store.clear()
++	store[at] = Vector2(h, float(S.tick))
++	return h
++
++
++## This tick's events: places near a dig are asked again.
++static func dug(events: Array) -> void:
++	for e in events:
++		if not DIGS.has(String(e.type)):
++			continue
++		var ex: float = float(e.x)
++		for store: Dictionary in _by.values():
++			for at: Vector2i in store.keys():
++				if absf(SimWrap.sdx(ex, at.x * 4.0 + 2.0)) < NEAR:
++					store.erase(at)
+diff --git a/render/vfx/plough_view.gd b/render/vfx/plough_view.gd
+index f85b43e..8379356 100644
+--- a/render/vfx/plough_view.gd
++++ b/render/vfx/plough_view.gd
+@@ -90,7 +90,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
+-		return _pane.ground_drawn(S, x, z)
++		return VfxGround.height(S, _pane, x, z)
+ 	return WorldTerrain.groundY(S, x, z)
+ 
+ 
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 237ca41..b039a8c 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -233,6 +233,7 @@ func _run() -> void:
+ 	_calm_colour_rows()
+ 	_calm_flame_rows()
+ 	_body_hit_rows()
++	_ground_store_rows()
+ 	_calm_jolt_rows()
+ 	_calm_star_rows()
+ 	_calm_mark_rows()
+@@ -4498,6 +4499,33 @@ func _body_hit_rows() -> void:
+ 	d["on"] = was
+ 
+ 
++class _CountPane:
++	var n: int = 0
++
++	func ground_drawn(_S, _x: float, _z: float) -> float:
++		n += 1
++		return 5.0
++
++
++## VfxGround: one ask a place, again after a dig there or KEEP ticks; switched off it asks every time.
++func _ground_store_rows() -> void:
++	var S := SimCore.createSim()
++	var pane := _CountPane.new()
++	for off in [false, true]:
++		VfxGround.off = off
++		pane.n = 0
++		for i in range(100):
++			VfxGround.height(S, pane, 1000.0, 0.0)
++		_check(pane.n == (100 if off else 1), "ground store, switched %s: %d asks for 100 reads of one place" % ["off" if off else "on", pane.n])
++	VfxGround.off = false
++	pane.n = 0
++	VfxGround.dug([{"type": "crater", "x": 1100.0}])
++	VfxGround.height(S, pane, 1000.0, 0.0)
++	S.tick += VfxGround.KEEP
++	VfxGround.height(S, pane, 1000.0, 0.0)
++	_check(pane.n == 2, "ground store: asked again after a crater near and after %d ticks (%d)" % [VfxGround.KEEP, pane.n])
++
++
+ func _calm_jolt_rows() -> void:
+ 	print("a struck body's knock under Reduce flashing")
+ 	var S := SimCore.createSim()
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index 0ac811d..bc00d06 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -605,6 +605,7 @@ func _consume(S: SimState, events: Array) -> void:
+ 	if not is_other:
+ 		dash.step(S, events, frozen)     # on its own switches, not the press styles'
+ 		_dash_dust()
++	VfxGround.dug(events)
+ 	if reduced_flashing or VfxBlowMarks.body_on():      # a body striking a body is marked with Reduce flashing off too
+ 		blows.on_events(S, events if reduced_flashing else events.filter(func(ev): return ev.type == "body_hit"), debris.ground_of if debris.ground_of.is_valid() else func(x: float, z: float) -> float: return WorldTerrain.groundY(S, x, z))
+ 		blows.step(S, SimConst.DT, frozen)
+diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
+index 4bc8706..a10e9e8 100644
+--- a/render/vfx/vfx_layer.gd
++++ b/render/vfx/vfx_layer.gd
+@@ -96,7 +96,7 @@ var _host: SimHost = null
+ 
+ ## The height of the ground as this pane draws it (Rendering's ground_drawn), for what stands on the ground beside or under the line.
+ func _floor(x: float, z: float) -> float:
+-	return get_parent().ground_drawn(_host.S, x, z)
++	return VfxGround.height(_host.S, get_parent(), x, z)
+ 
+ 
+ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> void:
