@@ -1,0 +1,117 @@
+World: print patch (2026-12-31) for the entrance-hole throws, and --size=big. Base perf/planets-8t. NOT parsed, not run. Not a mend.
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index e8194e6..e3a7fec 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -4,6 +4,8 @@ extends "res://sim/world/tools/check_base.gd"
+ ## Off: nothing differs (hash, the groove rule). On: the sizes are Game Design's table, by ground; a groove inside an older crater cuts down from its floor (QA's TR-8); a newer crater takes the groove under it with
+ ## it, with no step; a skidding body's trench opens behind it and leaves its way as it was; the heap stays where it was on the planet when the course turns; a fought match digs trenches wider than one column. The negative control leaves the switch off in the "on" rows: they must fail.
+ 
++var _size: String = "big" if "--size=big" in OS.get_cmdline_user_args() else "medium"
++var _say: bool = false
+ var bad: int = 0
+ var control: bool = false
+ 
+@@ -16,7 +18,7 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _mk(ai: bool, seed_: int = 7) -> SimState:
+ 	var S: SimState = SimCore.createSim()
+-	SimCore.newMatch(S, seed_, {"p1": ai, "p2": ai}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	SimCore.newMatch(S, seed_, {"p1": ai, "p2": ai}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": _size})
+ 	return S
+ 
+ 
+@@ -133,7 +135,7 @@ func _throw(on_: bool, deg: float, tier: float, dry: bool = false) -> Dictionary
+ ## ground with no holes.
+ func _entry(planet: int, intro = "skip") -> SimState:
+ 	WorldStarts.data()["enabled"] = true
+-	var su: Dictionary = {"horde": false, "intro": "skip", "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "medium"}
++	var su: Dictionary = {"horde": false, "intro": "skip", "planet": planet, "touch": 3, "planetGen": 3, "planetSize": _size}
+ 	su["intro"] = intro
+ 	var st: Dictionary = WorldStarts.baked(su)
+ 	if not st.is_empty():
+@@ -186,6 +188,18 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 	var r: Dictionary = {"up": 0.0, "apex": 0.0, "len": 0.0, "trench": 0.0, "how": "", "v": 0.0, "end": Vector2.ZERO, "over": 0.0, "hopped": 0, "under": 0.0, "underT": 0, "wetFirst": false, "path": [], "down": [], "rise": 0.0}
+ 	var touch: float = NAN
+ 	var leftY: float = NAN   # where he last left the ground
++	var x0: float = f.x
++	var lines: Array = []
++	var seen: Dictionary = {}
++	var last: String = "never slid"
++	if _say:
++		var g0: float = WorldTerrain.groundY(S, x0)
++		var prof: String = ""
++		for i in range(1, 81):
++			var u: float = SimWrap.wrap(x0 + way * 18.75 * float(i))
++			prof += " %+.2f%s" % [(WorldTerrain.groundY(S, u) - g0) / 75.0, "w" if WorldWater.depthAt(S, u) > 0.0 else ""]
++		print("  ENT start: size %s way %+.0f tier %.0f x %.0f ground %.0f body %+.2f bh, speed %.0f, wall rule over %.2f" % [_size, way, tier, x0, g0, (f.y - g0) / 75.0, Vector2(f.vx, f.vy).length(), WorldContact.K_WALL])
++		print("  ENT ground ahead, every 1/4 bh for 20 bh, bh from the start's ground (w water):%s" % prof)
+ 	for _t in range(900):
+ 		var was: float = f.slide
+ 		S.out.fx.clear()
+@@ -199,6 +213,17 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 				r["offOver"] = asked and (WorldContact.stayWhy == "over" or (WorldContact.stayWhy == "not held" and WorldContact.stayMode == WorldContact.TUMBLE))   # over by its own sum, or tumbling: the rule holds only skids
+ 				r["offRule"] = ("%s, hop %.2f over trench %.2f bh" % [WorldContact.stayWhy, WorldContact.stayGap / 75.0, WorldContact.stayDeep / 75.0]) if asked and WorldContact.stayWhy == "over" else (WorldContact.stayWhy if asked else "rule not asked")   # the two figures are this leave's only when it got as far as the sum
+ 		S.tick += 1
++		if _say:
++			var at: float = SimWrap.sdx(x0, f.x) * way / 75.0
++			var steep: float = (WorldTerrain.groundY(S, SimWrap.wrap(f.x + way * 32.0)) - WorldTerrain.groundY(S, f.x)) / 32.0
++			var now: String = "t%d at %+.1f bh, speed %.0f (vx %.0f vy %.0f), slope ahead %+.2f, %s" % [_t, at, Vector2(f.vx, f.vy).length(), f.vx * way, f.vy, steep, f.state]
++			if f.slide > 0.0:
++				last = now
++			for e7 in S.out.fx:
++				var kind: String = String(e7.type)
++				if lines.size() < 20 and (kind in ["left_ground", "land", "bounce", "journey_end"] or not seen.has(kind)):
++					seen[kind] = true
++					lines.append("%s %s%s%s | %s" % [kind, e7.get("cause", ""), e7.get("kind", ""), e7.get("surface", ""), now])
+ 		for e in S.out.fx:
+ 			if String(e.type) == "bounce" and String(e.get("surface")) == "water" and is_nan(touch):
+ 				r["wetFirst"] = true
+@@ -237,6 +262,10 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 		if int(S.store[o]) == WorldStore.KIND_TRENCH and S.store[o + 8] > SimConst.COL + 0.5:
+ 			var d := Vector3(S.store[o + 1] - S.store[o + 4], S.store[o + 2] - S.store[o + 5], S.store[o + 3] - S.store[o + 6])
+ 			r.trench += 2.0 * asin(minf(1.0, d.length() * 0.5)) * SimField.R / 75.0
++	if _say:
++		for l in lines:
++			print("  ENT event: %s" % l)
++		print("  ENT end: how '%s', last sliding tick: %s; rests at %+.1f bh, state %s" % [r.how, last, SimWrap.sdx(x0, f.x) * way / 75.0, f.state])
+ 	return r
+ 
+ 
+@@ -287,7 +316,7 @@ func _skip() -> void:
+ 		if skipped >= 3:
+ 			break
+ 		var S0: SimState = SimCore.createSim()
+-		SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++		SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": _size})
+ 		var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
+ 		for i in range(int(SimConst.W / 160.0)):
+ 			var sx: float = float(i) * 160.0
+@@ -300,7 +329,7 @@ func _skip() -> void:
+ 				if skipped >= 12:
+ 					break
+ 				var S: SimState = SimCore.createSim()
+-				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": _size})
+ 				var r: Dictionary = _send(S, s[0], s[1], t, not control, [], maxf(0.0, WorldWater.SEA_LEVEL - WorldContact.aroundY(S, s[0])) + 150.0)   # let go over the water: from the bed it never touched the surface   # (the control: not marked as thrown, so it is as every other knockback)
+ 				if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
+ 					var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
+@@ -352,7 +381,9 @@ func _plow() -> void:
+ 		for way in [1.0, -1.0]:
+ 			for t in [1.0, 2.0, 3.0, 4.0]:
+ 				var S := _entry(7)
++				_say = on_
+ 				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
++				_say = false
+ 				var off: bool = r.has("offD")
+ 				if off:
+ 					print("  note: entrance throw way %+.0f tier %.0f leaves at x %.0f: hop %.1f bh, trench there %.1f bh: %s" % [way, t, r.offX, r.up, r.offD, ("not judged" if r.offOver else "UNDER the depth") + " (" + r.offC + "; the rule: " + r.offRule + ")"])
+@@ -757,7 +788,7 @@ func _shortStretch() -> void:
+ 		for on_ in [true, false]:
+ 			T["enabled"] = on_ and not control
+ 			var S: SimState = SimCore.createSim()
+-			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": _size})
+ 			S.powerOn = true
+ 			var by = S.fighters[0]
+ 			var f = S.fighters[1]

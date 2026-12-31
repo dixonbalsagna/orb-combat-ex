@@ -1,0 +1,14 @@
+World: fix of print patch 1 (FxEvent.get takes one argument; it crashed the entrance throws). On top of 1. NOT parsed, not run.
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index e3a7fec..180267a 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -223,7 +223,7 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 				var kind: String = String(e7.type)
+ 				if lines.size() < 20 and (kind in ["left_ground", "land", "bounce", "journey_end"] or not seen.has(kind)):
+ 					seen[kind] = true
+-					lines.append("%s %s%s%s | %s" % [kind, e7.get("cause", ""), e7.get("kind", ""), e7.get("surface", ""), now])
++					lines.append("%s %s%s%s | %s" % [kind, e7.get("cause"), e7.get("kind"), e7.get("surface"), now])
+ 		for e in S.out.fx:
+ 			if String(e.type) == "bounce" and String(e.get("surface")) == "water" and is_nan(touch):
+ 				r["wetFirst"] = true
