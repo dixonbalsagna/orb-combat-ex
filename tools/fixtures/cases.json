@@ -322465,6 +322465,54 @@
       "expect": null
     },
     {
+      "id": "giants-switch-word",
+      "schema": "biomes-giants.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/giants.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "giants-rise-too-small",
+      "schema": "biomes-giants.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/giants.json",
+          "set": {
+            "/rise": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/rise"
+      }
+    },
+    {
+      "id": "giants-rise-too-tall",
+      "schema": "biomes-giants.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/giants.json",
+          "set": {
+            "/rise": 30000
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/rise"
+      }
+    },
+    {
       "id": "ranges-switch-word",
       "schema": "biomes-ranges.schema.json",
       "mutate": [
