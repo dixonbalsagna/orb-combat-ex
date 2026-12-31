@@ -1,0 +1,66 @@
+diff --git a/audio/tools/leave_check.gd b/audio/tools/leave_check.gd
+index e36f3af..bd5181c 100644
+--- a/audio/tools/leave_check.gd
++++ b/audio/tools/leave_check.gd
+@@ -120,12 +120,61 @@ func quiet(p: PC) -> void:
+ 		print("  (quiet %.1f s after the usual wait)" % (float(Time.get_ticks_msec() - t0) / 1000.0))
+ 
+ 
++## Every player on the Ambience bus above the fade's end (-80 dB), listed or not: the loop list stops at HEARD_DB, the bus reading does not.
++func sounding() -> Array:
++	var out: Array = []
++	for n in root.find_children("*", "", true, false):
++		if n.has_method("get_playback_position") and n.playing and n.bus == &"Ambience" and n.volume_db > -79.0:
++			out.append("%s %.0f dB %s" % [n.name, n.volume_db, n.stream.resource_name if n.stream != null else ""])
++	return out
++
++
++## Fades run on the game's frames: go on until they have ended, to a limit, and say what is left. First, once, the control.
++var faded_control: bool = false
++func faded() -> void:
++	if not faded_control:
++		faded_control = true
++		var c := AudioStreamPlayer.new()
++		c.stream = AudioStreamGenerator.new()
++		c.bus = &"Ambience"
++		c.volume_db = -60.0
++		root.add_child(c)
++		c.play()
++		ok(c.volume_db < HEARD_DB and not sounding().is_empty(), "control: a loop at -60 dB is under the list's floor and still found")
++		c.free()
++	var t0: int = Time.get_ticks_msec()
++	while not sounding().is_empty() and Time.get_ticks_msec() - t0 < 6000:
++		await settle(0.05)
++	if not sounding().is_empty():
++		print("  (still sounding on Ambience: %s)" % str(sounding()))
++
++
++## A red reading: everything that is playing, what sends into the bus, and the same meter again after clearing it.
++func tell(first: float) -> void:
++	for n in root.find_children("*", "", true, false):
++		if n.has_method("get_playback_position") and n.playing:
++			print("  playing: %s, bus %s, %.1f dB, %s %.2f s" % [n.get_path(), n.bus, n.volume_db, n.stream.get_class() if n.stream != null else "no stream", n.stream.get_length() if n.stream != null else 0.0])
++	var into: Array = []
++	for i in range(AudioServer.bus_count):
++		if AudioServer.get_bus_send(i) == &"Ambience":
++			into.append(AudioServer.get_bus_name(i))
++	var idx: int = AudioServer.get_bus_index("Ambience")
++	var fx: Array = []
++	for i in range(AudioServer.get_bus_effect_count(idx)):
++		fx.append(AudioServer.get_bus_effect(idx, i).get_class())
++	var again: float = await ambience_rms()
++	print("  into Ambience: %s; its effects: %s; read %.5f, then 0.5 s later %.5f" % [str(into), str(fx), first, again])
++
++
+ func gone(p: PC, label: String) -> void:
+ 	await settle(GONE_S)
+ 	await quiet(p)
++	await faded()
+ 	ok(heard(p).is_empty(), "%s: no loop is heard (%s)" % [label, str(heard(p))])
+ 	var rms: float = await ambience_rms()
+ 	ok(rms >= 0.0 and rms < QUIET_RMS, "%s: the Ambience bus reads %.4f" % [label, rms])
++	if not (rms >= 0.0 and rms < QUIET_RMS):
++		await tell(rms)
+ 
+ 
+ # ---- a loop started afresh in its group fades the old voice; it does not cut it
