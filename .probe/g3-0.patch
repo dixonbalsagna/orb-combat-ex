@@ -1,0 +1,18 @@
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 6e1de19..d6812c6 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -6624,6 +6624,13 @@ func _lan_card_rules() -> void:
+ 	card_lay.compute(Vector2(1280, 720), false)
+ 	var row: Dictionary = UiPlate.row1_plan(400.0, card_lay.s, card_lay.pm, theirs.name, "" if theirs.no_tag else theirs.net_tag, false, "", false)
+ 	_ok(me.teach == "Your friend left. You play on alone." and theirs.no_tag and theirs.net_tag == "" and str(row["tag"]) == "" and not me.no_tag and me.net_tag == "YOU", "lan match, Pile-On: a friend who left says you play on alone, and their plate takes no tag (%s; '%s')" % [me.teach, theirs.net_tag])
++	# Down when they went: the run is over, and its banner says so; "you play on alone" would be untrue.
++	hud.lan.line = ""
++	me.teach = ""
++	me.teach_left = 0.0
++	hud.net_state({"state": "gone", "down": true})
++	hud.advance(1.0 / 60.0)
++	_ok(me.teach == "" and hud.lan.line == "gone", "lan match, Pile-On: down when the friend left, nothing says you play on alone ('%s', line '%s')" % [me.teach, hud.lan.line])
+ 	UiData.set_name_mode(mode_was)
+ 	# A friend who goes silent (sleep, Wi-Fi): the computer takes over, and the card at the end of that run has no Play again. It has to say why.
+ 	for when in ["before the card", "while waiting for them"]:

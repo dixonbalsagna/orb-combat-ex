@@ -1,0 +1,57 @@
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -868,6 +868,11 @@
+ 	return S.hordeOn and S.horde.over == 0 and (S.fighters[me].out or S.fighters[me].hd.phase == 7)
+ 
+ 
++## The "gone" state; "down" also before the drop is taken (a closed link is seen first).
++static func goneState(dropped: bool, wasDown: bool, S: SimState, me: int) -> Dictionary:
++	return {"state": "gone", "down": wasDown or (not dropped and leftDown(S, me))}
++
++
+ static func goneWords(pile: bool, down: bool) -> String:
+ 	if down:
+ 		return "The connection dropped while you were down. The run is over."
+@@ -972,7 +977,7 @@
+ 	if hs.bye and (SimCore.ended(gameHost.S) or byeIsLeft):
+ 		return {"state": "friend_left"}   # they went back to the menu from the result card, which says so
+ 	if droppedAt >= 0 or not net.tr.isOpen() or hs.bye:
+-		return {"state": "gone"}   # silent, closed, or quit mid-match: the match's line says so (docs/ui/lan-cards.md section 5)
++		return goneState(droppedAt >= 0, _goneDown, gameHost.S, 1 - net.remote)   # silent, closed, or quit mid-match: the match's line says so (docs/ui/lan-cards.md section 5)
+ 	if SimCore.ended(gameHost.S):   # the match-over card: who has pressed Play again, and, once either card has set something, the friend's fighter and the host's ground
+ 		var over: Dictionary = {"state": "over_waiting" if wantAgain else ("friend_wants_rematch" if hs.theirAgain >= rematches else "off")}
+ 		if not two and (_carded or nextPick != "" or nextGround != "" or _theirs("pick") != "" or _theirs("ground") != ""):
+--- a/net/tools/gone_check.gd
++++ b/net/tools/gone_check.gd
+@@ -24,6 +24,7 @@
+ 	if how == "breather":
+ 		S.horde.rest = 600
+ 	var down: bool = NetLan.leftDown(S, 0)
++	ok(NetLan.goneState(false, false, S, 0).down == (how == "down"), how + ": the gone state says down only if you were")
+ 	SimCore.toggleAI(S, 1)
+ 	for t in range(300):
+ 		SimCore.step(S, [null, null, null, null, null])
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -3366,7 +3366,12 @@
+ # --- Play over a network (docs/ui/lan-cards.md; UiLanFlow holds what the cards say, UiLan draws them) ---------------------------------------
+ 
+ ## The link's state changed (the host passes NetLan.onNetState here): the card, line or match-over state that goes with it.
++var _lan_gone_down: bool = false  # this player was down when the friend went: the run is over
++
++
+ func net_state(d: Dictionary) -> void:
++	if str(d.get("state", "")) == "gone":
++		_lan_gone_down = bool(d.get("down", false))
+ 	if lan_link == null:
+ 		return
+ 	var was_card: String = lan.card
+@@ -3758,7 +3763,7 @@
+ 		if m.teach != UiLanFlow.word(lan.line) or m.teach_left < 0.5:
+ 			hub.say(m, UiLanFlow.word(lan.line), 2.0)
+ 	elif lan.line == "gone":
+-		if was != "gone":
++		if was != "gone" and not _lan_gone_down:
+ 			hub.say(m, UiLanFlow.word("gone_alone" if UiData.name_mode == "horde" else "gone"), 6.0)
+ 	elif m.teach == UiLanFlow.word("silent") or m.teach == UiLanFlow.word("paused"):
+ 		m.teach = ""
