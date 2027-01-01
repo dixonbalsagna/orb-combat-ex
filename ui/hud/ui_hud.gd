@@ -7356,8 +7356,16 @@ func _update_form(reduced: bool) -> void:
 			var bodies: Array = []
 			for k in range(hub.models.size()):
 				var an: Dictionary = anchor_fn.call(k) if anchor_fn.is_valid() else {}
+				# the body as it is drawn in THIS half: an enemy has one record a half, the other player is in my record
+				if an.has("halves"):
+					an = an["halves"][i]
+				elif k != i and k < 2 and anchor_fn.is_valid():
+					an = (anchor_fn.call(i) as Dictionary).get("other", an)
 				if bool(an.get("visible", false)):
 					bodies.append(UiHints.body_box(an, layout.vp))
+			if UiLayout.second_place and bool(layout.form_taken[i]):   # no room under this column: no sign anywhere; a ready form's chip says it
+				up_box = box
+				bodies.append(box)
 			at = UiFormPrompt.place([box, up_box], bodies, _form_at[i], _form_since[i], _form_pushed[i])
 			if at == 1:
 				box = up_box

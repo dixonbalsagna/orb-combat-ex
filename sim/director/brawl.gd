@@ -3379,6 +3379,14 @@ static func gcMissed(S: SimState, f, why: String = "reach") -> void:
 		_gcFlownEnd(S, f, 4, why)
 
 
+## A lunge over a house whose rival got away (DirBands.overMissed): the blow pressed is thrown and meets nothing. A heavy's next blow waits out its own whiff; no opening, no stagger.
+static func lungeMiss(S: SimState, f, o, weight: int) -> void:
+	if weight == SimAct.HEAVY:
+		_s(f, FREE_AT, maxi(_g(f, FREE_AT), S.tick + int(cfg().heavy.recoverWhiff)))
+	var e = _ev(S, f, "miss", "reach", _cellOf(2 if weight == SimAct.HEAVY else (0 if weight == SimAct.LIGHT else 1)))
+	e.target = float(S.fighters.find(o))
+
+
 ## ... or it started a set piece and no brawl (a far charge's plan): the B is thrown, and its wind-up ends there, as one that lands in a brawl does.
 static func gcPlanned(S: SimState, f) -> void:
 	if DirInterrupt.grabChargeOn() and (_hvG(f, GC_IPK) & GC_BGO) != 0 and (_hvG(f, GC_IPK) & 3) != 2:
@@ -5221,7 +5229,9 @@ static func tick(S: SimState, ex) -> void:
 			return
 	else:
 		_s(ex.A, PART_N, 0)
-	_move(S, ex)
+	var thrown: bool = DirGrapple.flies(ex.A) or DirGrapple.flies(ex.D)   # (a throw up or down on its way: nothing else moves the pair)
+	if not thrown:
+		_move(S, ex)
 	# A press from a gap closes it over ticks, as part of the blow (_throw).
 	var stepping: bool = false
 	for f in [ex.A, ex.D]:
@@ -5261,7 +5271,7 @@ static func tick(S: SimState, ex) -> void:
 		return
 	var ct: Dictionary = DirData.contact()
 	var pull: float = float(c.pullBhPerSec) * DirInterrupt.BH * SimConst.DT * 0.5
-	if ex.A.rush == null and ex.D.rush == null and gv == null and not stepping:
+	if ex.A.rush == null and ex.D.rush == null and gv == null and not stepping and not thrown:
 		var was := [ex.A.x, ex.A.y, ex.D.x, ex.D.y]
 		if absf(d) > float(ct.offset):
 			var px: float = minf((absf(d) - float(ct.offset)) * 0.5, pull)

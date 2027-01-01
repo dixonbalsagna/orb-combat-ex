@@ -178,18 +178,32 @@ static func opBeamImpact(S: SimState, ex, args) -> void:
 
 const DODGE_DRIFT_X: float = 420.0   # the dodger's drift after the beam dodge, units per second
 const DODGE_DRIFT_Y: float = 180.0
+const DODGE_UP: float = 300.0        # how far up the dodge goes, units
 
 
 ## Beat "beamDodge".
 static func opBeamDodge(S: SimState, ex, _args) -> void:
 	var D = ex.D
 	SimFx.afterimage(S, D)
-	D.y += 300.0
+	if DirGrapple.flyOn():   # the same way up in ticks, at a throw's speed (grapple.throw.fly)
+		var step: float = DirGrapple.flyStep()
+		var n: int = maxi(1, int(ceil(DODGE_UP / step - 1.0e-6)))
+		D.y += DODGE_UP / float(n)
+		for k in range(1, n):
+			DirExchange.schedule(ex, ex.t + (float(k) - 0.5) * SimConst.DT, "beamDodgeStep", {"up": DODGE_UP / float(n)})   # (half a tick early: one a tick, whatever the clock rounds to)
+	else:
+		D.y += DODGE_UP
 	# CC-005: freed at the dodge, drifting up and away from the beam (it hung locked for 0.9 s). No draw.
 	D.state = "free"
 	D.vx = SimMathx.jsign(SimWrap.sdx(ex.A.x, D.x)) * DODGE_DRIFT_X
 	D.vy = DODGE_DRIFT_Y
 	SimFx.banner(S, "DODGED", "#9fe0ff", 0.7)
+
+
+## Beat "beamDodgeStep": the dodge's way up, one tick of it. Hit or held in the meantime, the rest of it is dropped.
+static func opBeamDodgeStep(ex, args) -> void:
+	if ex.D.state == "free":
+		ex.D.y += float(args.up)
 
 
 ## Beat "beamEscape".
