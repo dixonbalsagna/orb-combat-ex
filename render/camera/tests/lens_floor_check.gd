@@ -72,8 +72,47 @@ func _init() -> void:
 	print("LIFTED on %.1f%% of %d ticks, by %.1f body heights at most; the picture's pace at most %.4f widths a tick, %.4f without" % [100.0 * lifted / m, n, most, pace[1], pace[0]])
 	var staged: bool = OS.get_cmdline_user_args().has("--staged")   # (the staged rows alone: the fights and their rows are left out)
 	if not staged:
+		_step_down(4, size)
 		_fights_rows()
 	_after(size, staged)
+
+
+## Two people in one picture, the first on ground 2 body heights over the second's: the picture hangs between them, so without the rule its lens is low over the
+## first's. Counted with the fights: on the ground of 31 December they never brought the lens low by themselves (0 of 7140 ticks; 150 on the ground before).
+func _step_down(planet: int, size: String) -> void:
+	scene = "the step"
+	var S: SimState = _setup(planet, size, true, true)
+	var rs: Array = [_rig(S, false), _rig(S, true)]
+	var x: float = S.fighters[0].x
+	var had: Array = low.duplicate()
+	var seen := 0
+	for t in range(600):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+		if t == 0:
+			var top: float = CamPlaces.land_top(S, CamPlaces.frame_of(S), x, 0.0)
+			hill = [SimWrap.wrap(x - 900.0), top - 2.0 * CamParams.BODY_H, 2.0 * CamParams.BODY_H]   # (it rises 600 units on: 300 short of the first)
+		for i in range(2):
+			var P = S.fighters[i]
+			P.hp = P.maxhp
+			P.x = SimWrap.wrap(x - 600.0 * i)
+			P.y = CamPlaces.land_top(S, CamPlaces.frame_of(S), P.x, 0.0)
+			P.z = 0.0
+			P.vx = 0.0
+			P.vy = 0.0
+			P.state = "free"
+		S.out.fx.clear()
+		S.out.feed.clear()
+		for r in rs:
+			r.step(S, VW, VH, [])
+		if t < 120 or rs[0].sep > 0.0 or rs[0].fold_active or rs[0]._ov_kind != "" or rs[0]._lf_low:
+			continue
+		seen += 1
+		n += 1
+		for q in range(2):
+			low[q] += int(_lens(S, rs[q].current()).x < CamParams.LF_OVER - SHORT)
+	hill = []
+	SimCore.dispose(S)
+	print("THE STEP: %d ticks in one picture; the lens low on %d of them without the rule, on %d with it; the fights alone %d and %d" % [seen, low[0] - had[0], low[1] - had[1], had[0], had[1]])
 
 
 func _fights_rows() -> void:
@@ -92,6 +131,7 @@ func _after(size: String, staged: bool) -> void:
 	_parted(4, size)
 	if not OS.get_cmdline_user_args().has("--dug"):   # (that control is about the staged hole's row alone)
 		_thrown(4, size)
+		_pair(4, size)
 		_two(7, size, 1800)
 	ok(split_jolt[1] <= maxf(JOLT, split_jolt[0]), "in the split a half's pace changes by %.4f widths a tick at most (line %.3f; without it %.4f). It says what the lift adds in this one split; the second cut's camera passed it too, so it isn't proof that a fault would be caught" % [split_jolt[1], JOLT, split_jolt[0]])
 	ok(join_n > 60 and join_pace <= EASE, "while the halves part and join a half's picture moves %.4f widths a tick further with the lift than without it, at most (line %.3f, over %d such readings, more than 60; the lift itself moves %.4f at most)" % [join_pace, EASE, join_n, join_lift])
@@ -292,10 +332,14 @@ func _spot(planet: int, size: String) -> Dictionary:
 	var best: Dictionary = {"x": x0, "r": 6.0, "deep": 0.0, "far": 0}
 	for q in tried:
 		q.deep = (q.was - CamPlaces.land_top(S, pl, q.x, 0.0)) / CamParams.BODY_H
+		q.rows = (_before(S, pl, q.x) - CamPlaces.land_top(S, pl, q.x, 0.0)) / CamParams.BODY_H   # as the rows measure it
+		if not OS.get_cmdline_user_args().has("--no-records"):
+			q.deep = minf(q.deep, q.rows)   # (a place counts only if the rows will see it as deep)
 		var good: bool = q.deep >= 0.95 * DEEP
 		var had: bool = best.deep >= 0.95 * DEEP
 		if good and (not had or q.r < best.r) or not had and q.deep > best.deep:
 			best = q
+	print("SPOT as the rows measure it: %.2f bh deep; %d records of World's on this planet" % [float(best.get("rows", 0.0)), S.fieldRecs.size()])
 	print("SPOT planet %d %s: a hole %.0f bh to the side comes out %.2f bh deep (%.1f asked), %d x 35 bh from the start; %d of %d places are as deep as that asks" % [planet, size, best.r, best.deep, DEEP, best.far, tried.filter(func(q): return q.deep >= 0.95 * DEEP).size(), tried.size()])
 	SimCore.dispose(S)
 	spots[planet] = best
@@ -331,7 +375,7 @@ func _thrown(planet: int, size: String) -> void:
 	var by := 0.0
 	var air := 0
 	var air_up := 0
-	var from: Array = [2.0, 4.0, 9.0, 20.0, 3.0, 3.5, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.5]
+	var from: Array = [2.0, 4.0, 9.0, 20.0, 3.0, 3.5, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5, 8.0, 8.5, 9.5, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 18.0, 2.2, 2.5, 2.8, 3.2, 3.8, 4.2, 4.8, 5.2, 5.8, 6.2, 6.8, 7.2]
 	for t in range(240 * from.size()):
 		var u: int = t % 240
 		P.hp = P.maxhp
@@ -365,7 +409,49 @@ func _thrown(planet: int, size: String) -> void:
 		under += int(out > 1.5)
 		by = maxf(by, out / VH)
 	SimCore.dispose(S)
-	ok(v > HARD and fell > 200 and air_up >= 20 and under == 0, "thrown down into a hole in the match itself, 16 times, at up to %.0f units a second: the lift puts the player's feet under the edge's margin on %d of %d ticks (by %.3f of the height at most), and is on for %d of them; in the air at full speed %d ticks, on for %d (20 at least, or this row shows too little)" % [v, under, fell, by, up_n, air, air_up])
+	ok(v > HARD and fell > 200 and air_up >= 20 and under == 0, "thrown down into a hole in the match itself, 36 times, at up to %.0f units a second: the lift puts the player's feet under the edge's margin on %d of %d ticks (by %.3f of the height at most), and is on for %d of them; in the air at full speed %d ticks, on for %d (20 at least, or this row shows too little)" % [v, under, fell, by, up_n, air, air_up])
+
+
+## Two people in one picture, the first on the floor of the hole, the other beside it on the ground.
+func _pair(planet: int, size: String) -> void:
+	scene = "two, one in a hole"
+	var S: SimState = _setup(planet, size, true, true)
+	var r: SplitRig = _rig(S, true)
+	var spot: Dictionary = _spot(planet, size)
+	var seen := 0
+	var low := 0
+	var cut := 0
+	var least := 1.0e9
+	for t in range(1200):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+		var pl: PackedFloat64Array = CamPlaces.frame_of(S)
+		if t == 60:
+			var o: PackedFloat64Array = CamPlaces.on_line(pl, spot.x)
+			WorldStore.add(S, o[0], o[1], o[2], spot.r * CamParams.BODY_H, DEEP * CamParams.BODY_H, 0.2, 1.0, 0, 0, S.T, 0)
+		for i in range(2):
+			var P = S.fighters[i]
+			P.hp = P.maxhp
+			P.x = SimWrap.wrap(float(spot.x) + (float(spot.r) + 2.0) * CamParams.BODY_H * i)
+			P.y = CamPlaces.land_top(S, pl, P.x, 0.0)
+			P.z = 0.0
+			P.vx = 0.0
+			P.vy = 0.0
+			P.state = "free"
+		S.out.fx.clear()
+		S.out.feed.clear()
+		r.step(S, VW, VH, [])
+		if t < 150 or r.sep > 0.0 or r.fold_active or r._ov_kind != "" or r._lf_low:
+			continue
+		seen += 1
+		var f: SplitFrame = r.current()
+		var g: float = _lens(S, f).y
+		least = minf(least, g)
+		low += int(g < CamParams.LF_HARD - 0.02)
+		for i in range(2):
+			var at: Vector2 = f.screen_pos(0, S.fighters[i].x, S.fighters[i].y, 0.0)
+			cut += int(at.x < 0.0 or at.x > VW or at.y > (1.0 - CamParams.WB_EDGE) * VH + 1.5)
+	SimCore.dispose(S)
+	ok(seen > 200 and low == 0 and cut == 0, "two players in one picture, one in the hole: %d ticks (more than 200), the lens nearer than half a body height to the land on %d (%.2f at the least), a player's feet out of the picture or under the margin %d times" % [seen, low, least, cut])
 
 
 ## Two people in a real Pile-On, each with a pad. Twice the first is put far off along the line, on the floor of a hole: the rig cuts there by its own rules.
@@ -488,6 +574,10 @@ func _staged(planet: int, size: String) -> void:
 	var bad: Array = [0, 0]
 	var least: Array = [1.0e9, 1.0e9]
 	var deep := 0.0
+	var fresh_in := 0    # after the hole opens: ticks with the lens in the land, and the last of them
+	var last_in := 0
+	var asked := 0
+	var away := 0.0
 	for t in range(420):
 		P.hp = P.maxhp
 		SimCore.step(S, [SimIntent.new(), null, null, null, null])
@@ -504,6 +594,11 @@ func _staged(planet: int, size: String) -> void:
 		S.out.feed.clear()
 		for r in rs:
 			r.step(S, VW, VH, [])
+		if t >= 60 and t < 150 and rs[0].sep <= 0.0 and rs[0]._ov_kind == "" and not rs[0].fold_active:
+			asked += 1
+			if _lens(S, rs[0].current()).y < 0.0:
+				fresh_in += 1
+				last_in = t - 59
 		if t < 150 or rs[0].sep > 0.0 or rs[0].intro_active or rs[0].fold_active or rs[0]._ov_kind != "" or rs[0]._lf_low:
 			continue
 		seen += 1
@@ -513,7 +608,11 @@ func _staged(planet: int, size: String) -> void:
 			deep = maxf(deep, g.z)
 			least[i] = minf(least[i], g.y)
 			bad[i] += int(g.y < CamParams.LF_HARD - 0.02)
+		away = 0.5 * VH / rs[0].current().cam_z[0] / tan(deg_to_rad(15.0)) / CamParams.BODY_H
 	SimCore.dispose(S)
+	print("STAGE: the hole is %.2f bh deep under the player, %.2f where it was looked for; the lens %.1f bh away, the picture %.3f times as wide as without the hole" % [deep, spot.deep, away, rs[0]._lf_wide[0]])
+	if not OS.get_cmdline_user_args().has("--dug"):   # (that control is about the next row alone)
+		ok(asked > 60 and last_in <= 6, "after a hole opens under the player the lens is in the land on %d of %d ticks, the last of them tick %d (none after the 6th)" % [fresh_in, asked, last_in])
 	ok(seen > 200 and deep > 2.0 and bad[0] == 0 and bad[1] > seen / 2, "standing in a hole %.1f bh deep the lens is never nearer than %.1f bh to land held from the ground before the hit: %d of %d ticks, at the least %.2f bh (measured from the hole's floor, as at first, %d of them, %.2f); the feet at the margin on %d" % [deep, CamParams.LF_HARD, bad[0], seen, least[0], bad[1], least[1], full])
 
 
@@ -749,7 +848,10 @@ func _land(S: SimState, f: PackedFloat64Array, x: float, z: float) -> float:
 
 
 func _lies(S: SimState, d: Array) -> float:
-	return maxf(SimField.heightOf(S.frame.seed, S.frame.gen, 1, d[0], d[1], d[2]) + (WorldStore.heightDelta(S, d[0], d[1], d[2]) if int(S.storeN) > 0 else 0.0), 0.0)
+	var h: float = SimField.heightOf(S.frame.seed, S.frame.gen, 1, d[0], d[1], d[2])
+	if not S.fieldRecs.is_empty() and not OS.get_cmdline_user_args().has("--no-records"):   # World's own records too, as the game's land has them and as _before reads it (--no-records: the first cut's land, the control)
+		h = WorldField.applyRecords(S, d[0], d[1], d[2], h)
+	return maxf(h + (WorldStore.heightDelta(S, d[0], d[1], d[2]) if int(S.storeN) > 0 else 0.0), 0.0)
 
 
 ## The land at a place of the line before any hit, where one has dug it; the land as it lies elsewhere. Never under the water that fills a hole.

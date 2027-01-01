@@ -96,7 +96,7 @@ var _host: SimHost = null
 
 ## The height of the ground as this pane draws it (Rendering's ground_drawn), for what stands on the ground beside or under the line.
 func _floor(x: float, z: float) -> float:
-	return get_parent().ground_drawn(_host.S, x, z)
+	return VfxGround.height(_host.S, get_parent(), x, z)
 
 
 func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> void:

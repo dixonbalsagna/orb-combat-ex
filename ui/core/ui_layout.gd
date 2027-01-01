@@ -278,8 +278,19 @@ func _place_faces() -> void:
 ## tall as the chip. It takes the top of the legend's space; the legend starts under it while it shows. It must clear the bark lane, the docked face,
 ## the damage chip, the strip, the ring map, the pause button, the feedback pill and every touch button; if any of them is in the way the slot stays
 ## empty and the prompt row's own Transform chip carries it (and, on touch, the lit button). Portrait has no column room: the touch button carries it.
+static var step_forms := true   # hud_check's control: off is the one fixed place under the column
+static var second_place := true   # hud_check's control: off ignores "first place taken"
+var form_taken: Array = [false, false]   # no room under this column: form[i] keeps the column's x, width and height, and the sign may only take the second place
+var form_blocks: Array = []   # what the chip must not cover, at either place
+var form_why: Array = ["", ""]   # what each column's chip stepped past (the check prints it)
+const FORM_NAMES: Array = ["bark0", "bark1", "damage_chip", "strip", "ring", "read_slot", "pause_btn", "feedback_btn", "face0", "face1"]
+
+
 func _place_forms() -> void:
 	form = [Rect2(), Rect2()]
+	form_why = ["", ""]
+	form_taken = [false, false]
+	form_blocks = []
 	if portrait:
 		return
 	var gap: float = 12.0 * s
@@ -289,6 +300,7 @@ func _place_forms() -> void:
 		for k in touch_keys():
 			var c: Dictionary = touch_ctrl[k]
 			obstacles.append(Rect2(float(c.x) - float(c.r) - 6.0 * dp, float(c.y) - float(c.r) - 6.0 * dp, (float(c.r) + 6.0 * dp) * 2.0, (float(c.r) + 6.0 * dp) * 2.0))
+	form_blocks = obstacles
 	for i in range(2):
 		var p: Rect2 = plate[i]
 		var top: float = col_end(i) + gap
@@ -297,13 +309,27 @@ func _place_forms() -> void:
 		var x0: float = p.position.x if left else maxf(p.position.x, vp.x * UiFaces.CENTRE_TO + gap * 0.5)
 		var x1: float = minf(p.end.x, vp.x * UiFaces.CENTRE_FROM - gap * 0.5) if left else p.end.x
 		var r := Rect2(x0, top, maxf(x1 - x0, 0.0), fh)
-		var clash: bool = not Rect2(Vector2.ZERO, vp).encloses(r)
-		for o in obstacles:
-			if (o as Rect2).size.y > 0.0 and (o as Rect2).size.x > 0.0 and r.intersects(o):
-				clash = true
+		var clash: bool = false
+		for step in obstacles.size() + 1:   # past whatever stands there, one obstacle a step, while there is room
+			var hit: int = -1
+			for k in range(obstacles.size()):
+				var o: Rect2 = obstacles[k]
+				if o.size.y > 0.0 and o.size.x > 0.0 and r.intersects(o):
+					hit = k
+					break
+			clash = hit >= 0
+			if not clash:
 				break
+			form_why[i] += (FORM_NAMES[hit] if hit < FORM_NAMES.size() else "touch") + " "
+			if not step_forms:
+				break
+			r.position.y = (obstacles[hit] as Rect2).end.y + gap
+		clash = clash or not Rect2(Vector2.ZERO, vp).encloses(r) or r.end.y > vp.y * 0.7
 		if not clash:
 			form[i] = r
+		elif r.size.x > 0.0:
+			form[i] = Rect2(x0, top, r.size.x, fh)
+			form_taken[i] = true
 
 
 ## One layout pass at the current scale `s`.

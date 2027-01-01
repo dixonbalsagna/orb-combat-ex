@@ -3366,7 +3366,12 @@ func _menu_input(event: InputEvent) -> void:
 # --- Play over a network (docs/ui/lan-cards.md; UiLanFlow holds what the cards say, UiLan draws them) ---------------------------------------
 
 ## The link's state changed (the host passes NetLan.onNetState here): the card, line or match-over state that goes with it.
+var _lan_gone_down: bool = false  # this player was down when the friend went: the run is over
+
+
 func net_state(d: Dictionary) -> void:
+	if str(d.get("state", "")) == "gone":
+		_lan_gone_down = bool(d.get("down", false))
 	if lan_link == null:
 		return
 	var was_card: String = lan.card
@@ -3758,7 +3763,7 @@ func _lan_line(was: String) -> void:
 		if m.teach != UiLanFlow.word(lan.line) or m.teach_left < 0.5:
 			hub.say(m, UiLanFlow.word(lan.line), 2.0)
 	elif lan.line == "gone":
-		if was != "gone":
+		if was != "gone" and not _lan_gone_down:
 			hub.say(m, UiLanFlow.word("gone_alone" if UiData.name_mode == "horde" else "gone"), 6.0)
 	elif m.teach == UiLanFlow.word("silent") or m.teach == UiLanFlow.word("paused"):
 		m.teach = ""
@@ -7356,8 +7361,16 @@ func _update_form(reduced: bool) -> void:
 			var bodies: Array = []
 			for k in range(hub.models.size()):
 				var an: Dictionary = anchor_fn.call(k) if anchor_fn.is_valid() else {}
+				# the body as it is drawn in THIS half: an enemy has one record a half, the other player is in my record
+				if an.has("halves"):
+					an = an["halves"][i]
+				elif k != i and k < 2 and anchor_fn.is_valid():
+					an = (anchor_fn.call(i) as Dictionary).get("other", an)
 				if bool(an.get("visible", false)):
 					bodies.append(UiHints.body_box(an, layout.vp))
+			if UiLayout.second_place and bool(layout.form_taken[i]):   # no room under this column: no sign anywhere; a ready form's chip says it
+				up_box = box
+				bodies.append(box)
 			at = UiFormPrompt.place([box, up_box], bodies, _form_at[i], _form_since[i], _form_pushed[i])
 			if at == 1:
 				box = up_box

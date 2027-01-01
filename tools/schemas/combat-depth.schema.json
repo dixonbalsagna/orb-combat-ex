@@ -22,6 +22,7 @@
       "type": "boolean",
       "description": "ADR 0015, buildings collide: the contact rule for every body, depth on or off; with depth off at the line's own depth (Simulation, sim/core/fighter.gd contactLine; sim/core/swing.gd's stop-short). A setup may set its own \"walls\". Optional: absent is off."
     },
+    "fallWhenDown": {"type": "object", "additionalProperties": false, "properties": {"enabled": {"type": "boolean"}, "minDrop": {"type": "number", "minimum": 0}}},
     "dashThrough": {
       "type": "object",
       "additionalProperties": false,

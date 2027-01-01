@@ -196,14 +196,33 @@ func _trialState() -> void:
 	var rows: Array = doc.rows if doc is Dictionary and doc.get("rows") is Array else []
 	var keys: int = 0
 	var wrong: Array = []
-	for row in rows:
-		for k in [row] + (row.get("more", []) as Array):
-			keys += 1
-			var at = JSON.parse_string(FileAccess.get_file_as_string("res://" + String(k.get("file", row.file))))
-			for part in k.path:
-				at = at.get(part) if at is Dictionary else null
-			if str(at) != str(k.to):
-				wrong.append("%s %s is %s" % [String(row.id), ".".join(PackedStringArray(k.path)), str(at)])
+	var mine: Array = []   # tools/copy-list.txt: the next copy's own rows (orb-state.mjs --as-copy); not there: every row
+	if FileAccess.file_exists("res://tools/copy-list.txt"):
+		for line in FileAccess.get_file_as_string("res://tools/copy-list.txt").split("\n"):
+			var id: String = line.get_slice("#", 0).strip_edges()
+			if id != "":
+				mine.append(id)
+	var held: Dictionary = {}
+	var left: int = 0
+	for listed in [true, false]:
+		for row in rows:
+			if (mine.is_empty() or mine.has(String(row.id))) != listed:
+				continue
+			left += 0 if listed else 1
+			for k in [row] + (row.get("more", []) as Array):
+				var key: String = "%s %s" % [String(k.get("file", row.file)), ".".join(PackedStringArray(k.path))]
+				var at = JSON.parse_string(FileAccess.get_file_as_string("res://" + String(k.get("file", row.file))))
+				for part in k.path:
+					at = at.get(part) if at is Dictionary else null
+				if listed:
+					held[key] = true
+					keys += 1
+					if str(at) != str(k.to):
+						wrong.append("%s %s is %s" % [String(row.id), key, str(at)])
+				elif str(at) == str(k.to) and not held.has(key):
+					wrong.append("%s %s is on, and the copy's list does not name it" % [String(row.id), key])
+	if not mine.is_empty():
+		print("   the copy's list: %d rows left out" % left)
 	ok(keys > 0 and wrong.is_empty() and SimHorde.enabled(), "--trial: every key of the trial list is on in the data (%d keys, %d not: %s), and Pile-On too (%s)" % [keys, wrong.size(), ", ".join(PackedStringArray(wrong)), str(SimHorde.enabled())])
 
 
@@ -6323,6 +6342,7 @@ func _t32keptStaged(S: SimState, A, city: Dictionary, lo: float) -> void:
 	for L in DirSwing.reach(S, DirSwing._frame(S, float(A.x)), maxf(0.0, float(A.y))):
 		DirHorde.setShown(S, int(L.id))
 	var side: int = 1 if float(city.turn) > 0.0 else -1
+	DirSwing.setLandForce(0)   # (the lens rule alone; with rest_land on, open land comes first: _t32open)
 	var kept: Dictionary = _t32after(S, A, lo, side)
 	DirSwing.lensBlindForTests = true
 	var score: Dictionary = _t32after(S, A, lo, side)
@@ -6332,9 +6352,36 @@ func _t32keptStaged(S: SimState, A, city: Dictionary, lo: float) -> void:
 	DirHorde.setShown(S, int(city.id))
 	ok(bool(kept.asked) and absf(float(kept.deg) - float(score.deg)) < 0.01 and absf(float(fresh.deg) - float(city.turn)) < 0.01,
 		"T32 (section 8.2): the city %d already shown, a %.0f-degree turn would keep it in the lens, the last rest %.0f that way: this rest turns %.1f, today's score's %.1f; unshown, it takes the city's %.1f (%.1f)" % [int(city.id), lo, lo * side, float(kept.deg), float(score.deg), float(city.turn), float(fresh.deg)])
+	_t32open(S, A, city, lo, side)
+	DirSwing.setLandForce(-1)
 
 
 ## A rest swing asked as _t32rest does (the lens on), after a last rest of `size` degrees to `side`, long since run.
+## With rest_land on (EP, 2026-12-31): open land comes first, a city second. The same unshown city, with staged land (DirSwing.landForTests): it's taken over flat land, and not from behind a hill.
+func _t32open(S: SimState, A, city: Dictionary, lo: float, side: int) -> void:
+	DirHorde._setBit(S, DirHorde.T_SHOWN, int(city.id), false)
+	var fr: Dictionary = DirSwing._frame(S, float(A.x))
+	var to: float = float(city.turn)
+	DirSwing.landForTests = func(_q): return 0.0
+	DirSwing.setLandForce(1)
+	var open: Dictionary = _t32after(S, A, lo, side)
+	var hill: Callable = func(q):
+		var M: Array = fr.M
+		var d: float = acos(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R / DirBands.BH
+		return 12.0 * DirBands.BH if d > 3.0 and d < 10.0 and absf(DirSwing._wrap180(DirSwing._phi(q, fr) - to - 90.0)) < 30.0 else 0.0
+	DirSwing.landForTests = hill
+	DirSwing.setLandForce(1)   # (it also forgets the flat land)
+	var over: float = DirSwing.landOver(S, float(A.x), to)
+	var behind: Dictionary = _t32after(S, A, lo, side)
+	DirSwing.setLandForce(0)
+	var off: Dictionary = _t32after(S, A, lo, side)
+	DirSwing.landForTests = Callable()
+	DirHorde.setShown(S, int(city.id))
+	ok(bool(open.asked) and absf(float(open.deg) - to) < 0.01, "T32 (section 8.2), rest_land on, open land: the unshown city %d is taken (%.1f, its turn %.1f)" % [int(city.id), float(open.deg), to])
+	ok(over > 1.0 and bool(behind.asked) and absf(float(behind.deg) - to) > 1.0 and absf(float(off.deg) - to) < 0.01,
+		"T32 (section 8.2), rest_land on, a hill %.1f body heights over the line there: the city isn't taken (%.1f; control, rest_land off, %.1f)" % [over, float(behind.deg), float(off.deg)])
+
+
 func _t32after(S: SimState, A, size: float, side: int) -> Dictionary:
 	DirSwing.setLensForce(1)
 	S.swing.active = false
@@ -6436,6 +6483,8 @@ func _t33() -> void:
 		A = g3[1]
 		var id3: int = int(s3[1])
 		var picks: Array = DirSwing._lensPicks(S, A, float(A.x), float(rc.minDeg), float(rc.maxDeg))
+		DirSwing.landForTests = func(_q): return 0.0   # (open land all round: with rest_land on, a hill before the city would turn the swing elsewhere, cap or no cap)
+		DirSwing.setLandForce(-1)   # (forgets the land read so far)
 		var on3: Dictionary = _t32rest(S, A, 1)
 		tc["sightD"] = 0.0
 		var turn: float = NAN
@@ -6443,6 +6492,8 @@ func _t33() -> void:
 			if int(pk.id) == id3:
 				turn = float(pk.turn)
 		var off3: Dictionary = _t32rest(S, A, 1)
+		DirSwing.landForTests = Callable()
+		DirSwing.setLandForce(-1)
 		tc["sightD"] = cap
 		ok(not picks.any(func(pk): return int(pk.id) == id3) and absf(float(off3.deg) - turn) < 0.01 and absf(float(on3.deg) - turn) >= 0.01,
 			"T33: an unshown city %.0f units out isn't among the rest swing's picks (%s) and the swing turns %.1f deg; with the cap off it turns %.1f to it (its turn %.1f)" % [float(s3[2]), str(picks.map(func(pk): return [int(pk.id), String(pk.kind)])), float(on3.deg), float(off3.deg), turn])
@@ -7093,11 +7144,13 @@ func _t37() -> void:
 	var want9: float = float(kc.bh["medium"]) * BHU
 	DirHorde.setChargeForce(1)   # (these four are the medium's: with the charge off a flick from the middle band is the light lunge, stick.json lungeLight, and slides a light's length)
 	var dip: Dictionary = _t37case(down, true)
-	ok(String(dip.weight) == "medium" and _t37follows(dip, want9) and float(dip.fall) > 4.0, "T37 knock on, %s: %s" % [String(down[0]), _t37said(dip, want9)])
+	if _t37dug(dip, String(down[0])):
+		ok(String(dip.weight) == "medium" and _t37follows(dip, want9) and float(dip.fall) > 4.0, "T37 knock on, %s: %s" % [String(down[0]), _t37said(dip, want9)])
 	kc["alongGround"] = false
 	var was9: Dictionary = _t37case(down, true)
 	kc["alongGround"] = true
-	ok(String(was9.weight) == "medium" and bool(was9.knocked) and float(was9.feet) > 0.5, "T37, the control: at the same dip, straight and level as it was, its feet leave the floor (%s)" % _t37said(was9, want9))
+	if _t37dug(was9, "the control at the dip"):
+		ok(String(was9.weight) == "medium" and bool(was9.knocked) and float(was9.feet) > 0.5, "T37, the control: at the same dip, straight and level as it was, its feet leave the floor (%s)" % _t37said(was9, want9))
 	down[0] = "the stick down on a standing body at an edge"
 	var edge: float = float(kc.edgeBh)
 	kc["edgeBh"] = maxf(0.001, 0.9 * float(dip.ahead) / BHU)   # (no ground made by a crater falls a whole body height within half a body's width: the same dip, with the number a little under the most it falls there)
@@ -7107,8 +7160,10 @@ func _t37() -> void:
 	kc["alongGround"] = true
 	kc["edgeBh"] = edge
 	DirHorde.setChargeForce(-1)
-	ok(String(over9.weight) == "medium" and bool(over9.knocked) and bool(over9.dropped) and float(over9.feet) < 0.5, "T37 knock on, %s (edgeBh %.3f for this row): it lets go and falls, its feet on the floor until then (%s)" % [String(down[0]), maxf(0.001, 0.9 * float(dip.ahead) / BHU), _t37said(over9, want9)])
-	ok(String(stays.weight) == "medium" and bool(stays.knocked) and not bool(stays.dropped), "T37, the control: at the same edge, as it was, it never lets go (%s)" % _t37said(stays, want9))
+	if _t37dug(over9, String(down[0])):
+		ok(String(over9.weight) == "medium" and bool(over9.knocked) and bool(over9.dropped) and float(over9.feet) < 0.5, "T37 knock on, %s (edgeBh %.3f for this row): it lets go and falls, its feet on the floor until then (%s)" % [String(down[0]), maxf(0.001, 0.9 * float(dip.ahead) / BHU), _t37said(over9, want9)])
+	if _t37dug(stays, "the control at the edge"):
+		ok(String(stays.weight) == "medium" and bool(stays.knocked) and not bool(stays.dropped), "T37, the control: at the same edge, as it was, it never lets go (%s)" % _t37said(stays, want9))
 	for q in [["X", "x", "light"], ["Y", "y", "medium"], ["B", "b", "heavy"]]:   # Game Design, 28 December: a face button slides a standing body too
 		for on in ["level", "slope"]:
 			var f9: Array = ["%s on a standing body, %s" % [String(q[0]), "level ground" if on == "level" else "a slope"], [2.0, 0.0], String(q[1]), 0, 0.0, String(q[2]), true, on]
@@ -7118,13 +7173,95 @@ func _t37() -> void:
 			var b9: Dictionary = _t37case(f9, true)
 			kc["alongGround"] = true
 			var d9: float = float(kc.bh[String(a9.weight) if String(a9.weight) != "" else String(q[2])]) * BHU
-			ok(_t37follows(a9, d9) and (float(a9.fall) < 1.5 if on == "level" else float(a9.fall) > 0.05 * d9), "T37 knock on, %s: %s" % [String(f9[0]), _t37said(a9, d9)])
-			ok(bool(b9.knocked) and float(b9.feet) > 0.5, "T37, the control: %s with its 8 degrees back, its feet leave the floor (%s)" % [String(f9[0]), _t37said(b9, d9)])
+			if _t37dug(a9, String(f9[0])):
+				ok(_t37follows(a9, d9) and (float(a9.fall) < 1.5 if on == "level" else float(a9.fall) > 0.05 * d9), "T37 knock on, %s: %s" % [String(f9[0]), _t37said(a9, d9)])
+			if _t37dug(b9, "the control, " + String(f9[0])):
+				ok(bool(b9.knocked) and float(b9.feet) > 0.5, "T37, the control: %s with its 8 degrees back, its feet leave the floor (%s)" % [String(f9[0]), _t37said(b9, d9)])
 	var shot9: Dictionary = _t37case(["a bolt on a standing body", [4.0, 0.0], "bolt", 0, 0.0, "light", true, "level"], true)
 	ok(bool(shot9.knocked) and absf(float(shot9.turn) - float(kc.riseDeg)) < 0.5 and float(shot9.feet) > 0.5, "T37 knock on, a bolt on a standing body isn't one of these: it still rises, by %.1f deg (want %.1f; %s)" % [float(shot9.turn), float(kc.riseDeg), _t37said(shot9, float(kc.bh["light"]) * BHU)])
 	kc["alongGround"] = was
 	var off: Dictionary = _t37case(cases[0], false)
 	ok(not bool(off.knocked) and bool(off.landed) and absf(float(off.moved)) < 0.5, "T37 knock off (the control): the light lands, nothing is sent, it reels where it stood (moved %.2f through its reel)" % float(off.moved))
+
+
+## A dug row's own stage: red in its own words where the crater left nothing to slide down, and then the fight isn't judged. A row on ground that isn't dug always passes here.
+func _t37dug(r: Dictionary, name: String) -> bool:
+	if String(r.nodip) != "":
+		ok(false, "T37 the stage, %s: %s" % [name, String(r.nodip)])
+	return String(r.nodip) == ""
+
+
+var _t37sites: Dictionary = {}   # a dug row's place, tried out once: {x: the body's before the dig, nodip: why there is none}
+
+
+## Where a dug row plays: up to 8 places of level ground, each dug in a match of its own and its floor read, until one goes down as far as the row needs.
+func _t37site(c: Array) -> Dictionary:
+	var go: float = float(SimHorde.data().knock.bh[String(c[5])]) * BHU
+	var asks: float = _t37asks(c, go)
+	var tried: Array = []
+	var said: Array = []
+	var x: float = NAN
+	while tried.size() < 8:
+		var S: SimState = _stage([[float(c[1][0]), float(c[1][1]), 1]])
+		var M = S.fighters[SimHorde.seats]
+		if is_nan(x):
+			x = M.x
+		var to: float = _t37even(S, M, 160.0 + absf(float(c[1][0])) * BHU, 160.0 + go + SimDepth.rx, tried)   # (all it uses: 160 units of looking for the best stretch, the slide, half a body ahead)
+		if is_nan(to):
+			SimCore.dispose(S)
+			break
+		M.x = SimWrap.wrap(M.x + to)
+		x = M.x
+		tried.append(x)
+		var dug: bool = WorldCrater.dig(S, SimWrap.wrap(x + 1.5 * BHU), WorldCrater.powerupEnergy(4.0), M, "powerup") != null
+		var falls: float = float(_t37fall(S, M, go)[1])
+		said.append("x %.0f %s, %.1f down" % [x, "dug" if dug else "NOT dug (the dig was refused)", falls])
+		SimCore.dispose(S)
+		if falls >= asks:
+			print("  T37 stage, a %s for a %s: place %d is the one (the row needs %.1f): %s" % [String(c[7]), String(c[5]), tried.size(), asks, "; ".join(said)])
+			return {"x": x, "nodip": ""}
+	print("  T37 stage, a %s for a %s: none of %d places (the row needs %.1f): %s" % [String(c[7]), String(c[5]), tried.size(), asks, "; ".join(said)])
+	return {"x": x, "nodip": "no dip here: none of %d places tried goes down as far as the row needs (%.1f): %s" % [tried.size(), asks, "; ".join(said)]}
+
+
+## What a dug row needs its floor to fall over the slide: a tenth more than it asks of the slide itself.
+func _t37asks(c: Array, go: float) -> float:
+	return 1.1 * (4.0 if String(c[7]) == "dip" else 0.05 * go)
+
+
+## The stretch of go units within 160 of M that falls most along the line: [how far off, how much].
+func _t37fall(S: SimState, M, go: float) -> Array:
+	var best: Array = [0.0, -INF]
+	for k in range(41):
+		var sh: float = 8.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
+		var low: float = SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh), M.z) - SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh + go), M.z)
+		if low > float(best[1]):
+			best = [sh, low]
+	return best
+
+
+## How far along the line the nearest stretch is that a row can dig in: dry, no building on it, from back units behind M to ahead units before it no step over 1.5 units a column (32),
+## and its end no more than one such step higher than its start. Nowhere: the same with a tenth of a body height a column. NAN: none at all.
+func _t37even(S: SimState, M, back: float, ahead: float, tried: Array = []) -> float:
+	for tol in [1.5, 0.1 * BHU]:
+		for k in range(6001):
+			var sh: float = 8.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
+			var from: float = SimWrap.wrap(M.x + sh - back)
+			if tried.any(func(q): return absf(SimWrap.sdx(float(q), SimWrap.wrap(M.x + sh))) < 1500.0):   # (a crater's radius from one that was no good)
+				continue
+			var h0: float = SimFighter.floorFor(S, M, from, M.z)
+			var was: float = h0
+			var even: bool = true
+			var w: float = 0.0
+			while even and w <= back + ahead:
+				var x: float = SimWrap.wrap(from + w)
+				var h: float = SimFighter.floorFor(S, M, x, M.z)
+				even = absf(h - was) <= float(tol) and absf(h - WorldTerrain.groundY(S, x, M.z)) < 0.01
+				was = h
+				w += SimConst.COL
+			if even and was <= h0 + float(tol) and DirWalls._firstIn(S, from, h0, SimWrap.wrap(from + back + ahead), was, 0.0, M.z) > 1.0:
+				return sh
+	return NAN
 
 
 func _t37follows(r: Dictionary, d: float) -> bool:
@@ -7141,15 +7278,23 @@ func _t37case(c: Array, on: bool) -> Dictionary:
 	var S: SimState = _stage([[float(off[0]), float(off[1]), 1]])
 	var M = S.fighters[SimHorde.seats]
 	M.hd.worth = 100.0
+	var nodip: String = ""
 	if c.size() > 6 and bool(c[6]):
 		if c.size() > 7 and String(c[7]) != "level":
+			var key9: String = "%s %s %s" % [String(c[7]), String(c[5]), str(off)]
+			if not _t37sites.has(key9):
+				_t37sites[key9] = _t37site(c)
+			nodip = String(_t37sites[key9].nodip)
+			var to: float = SimWrap.sdx(M.x, float(_t37sites[key9].x))
+			M.x = SimWrap.wrap(M.x + to)
+			S.fighters[0].x = SimWrap.wrap(S.fighters[0].x + to)
 			WorldCrater.dig(S, SimWrap.wrap(M.x + 1.5 * BHU), WorldCrater.powerupEnergy(4.0), M, "powerup")   # a dip where it's going
 		if c.size() > 7 and String(c[7]) in ["level", "slope", "dip"]:
 			var go9: float = float(SimHorde.data().knock.bh[String(c[5])]) * BHU
 			var best9: float = -INF
 			var at9: float = 0.0
 			var flat9: bool = String(c[7]) == "level"
-			for k in range(3001 if flat9 else 41):   # the nearest level ground, from the player's place to the slide's end, with no building on it; or, near there, the stretch that falls most (the dip's near side)
+			for k in range(3001 if flat9 else 0):   # the nearest level ground, from the player's place to the slide's end, with no building on it
 				var sh: float = 8.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
 				var h9: float = SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh), M.z)
 				if flat9:
@@ -7159,18 +7304,21 @@ func _t37case(c: Array, on: bool) -> Dictionary:
 					if even and DirWalls._firstIn(S, SimWrap.wrap(M.x + sh - float(off[0]) * BHU), h9, SimWrap.wrap(M.x + sh + go9 + BHU), h9, 0.0, M.z) > 1.0:
 						at9 = sh
 						break
-					continue
-				var low9: float = h9 - SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh + go9), M.z)
-				if low9 > best9:
-					best9 = low9
-					at9 = sh
+			if not flat9:   # or, in the crater, the stretch that falls most (the dip's near side)
+				var fall9: Array = _t37fall(S, M, go9)
+				at9 = float(fall9[0])
+				best9 = float(fall9[1])
+				var asks9: float = _t37asks(c, go9)
+				if nodip == "" and best9 < asks9:
+					nodip = "no dip here: at x %.0f the floor goes %.1f down along the line over the slide's %.1f units, and the row needs %.1f" % [SimWrap.wrap(M.x + at9), best9, go9, asks9]
+				print("  T37 stage, %s: x %.0f, the floor goes %.1f down over %.1f units (the row needs %.1f)" % [String(c[0]), SimWrap.wrap(M.x + at9), best9, go9, asks9])
 			M.x = SimWrap.wrap(M.x + at9)
 			S.fighters[0].x = SimWrap.wrap(S.fighters[0].x + at9)
 		M.y = SimFighter.floorFor(S, M, M.x, M.z)   # standing on the ground: the down slides it along it (Combat)
 		S.fighters[0].y = M.y + 2.0 * BHU if String(c[2]) == "s" else maxf(M.y, SimFighter.floorFor(S, S.fighters[0], S.fighters[0].x, S.fighters[0].z))
 	_aim(S, SimHorde.seats)
 	var r := {"knocked": false, "landed": false, "turn": 0.0, "dist": 0.0, "sink": INF, "moved": 0.0, "weight": "", "away": false, "flat": 0.0}
-	r.merge({"along": 0.0, "feet": 0.0, "fall": 0.0, "steps": 0, "dropped": false, "ahead": 0.0})
+	r.merge({"along": 0.0, "feet": 0.0, "fall": 0.0, "steps": 0, "dropped": false, "ahead": 0.0, "nodip": nodip})
 	var gx: float = M.x
 	var gy: float = M.y
 	var g0: float = M.y

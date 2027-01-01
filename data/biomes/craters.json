@@ -27,6 +27,7 @@
     "flatten": true,
     "flattenFade": 1.45,
     "flattenHeld": false,
+    "rimEase": false,
     "flattenSpare": 0.35,
     "cutOnly": false,
     "heapRecords": false,

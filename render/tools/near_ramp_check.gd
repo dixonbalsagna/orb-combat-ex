@@ -35,6 +35,7 @@ var places: int = PLACES
 var S: SimState
 var tg: RenderTileGround
 var _land_at: Array = []
+var _needed: float = 0.0          # the most any ground's land in front had to go down in "dug, together"
 var _own: Dictionary = {}         # a point of the line, by its number: its ground before any hit, and as it's dug
 
 
@@ -42,6 +43,8 @@ func _initialize() -> void:
 	as_before = OS.get_cmdline_user_args().has("--as-before")
 	share = RenderNearRamp.opens()
 	RenderNearRamp.open_anyway = OS.get_cmdline_user_args().has("--opens")
+	RenderNearRamp.late_step = OS.get_cmdline_user_args().has("--settleslate")   # (... row "dug, together" must fail)
+	RenderNearRamp.at_once = OS.get_cmdline_user_args().has("--settlesatonce")   # (with ramp_settles on: row "dug, with the cut" must fail)
 	RenderNearRamp.no_ahead = OS.get_cmdline_user_args().has("--no-ahead")
 	RenderNearRamp.third_reach = OS.get_cmdline_user_args().has("--third-reach")
 	RenderNearRamp.read_once = OS.get_cmdline_user_args().has("--read-once")
@@ -258,10 +261,45 @@ func _one(planet: int) -> bool:
 		low = maxf(low, _low_of(p[0], 2.0 * float(nd.side) * p[1] + 32.0) + _up(p[1]) - h)
 	_ok(off_by <= LINE_TOL and low <= LINE_TOL, "ramp: at %d places it's the lowest of the line's points to either side and the slope, within %.2f units (%.2f allowed); under the lowest ground twice as far out by %.2f at most" % [pts.size(), off_by, LINE_TOL, low])
 	# 5
+	if RenderNearRamp.settles:   # (known only once a match has been started: read before that, the row wanted no opening and took every floor for none)
+		share = 1.0
 	var before: Array = pts.map(func(p: Array) -> float: return _held(p[2]))
 	var on: Vector3 = _at(x, 0.0)
 	var deep: float = 50.0
+	var u1: float = _along(on)
+	var bare: Array = range(-12, 13).map(func(i: int) -> Vector2:   # the land drawn before the blow, and the line with what earlier blows dug there
+		var n: int = roundi(u1 / RenderNearRamp.STEP) + i
+		return Vector2(tg.surface_here(S, SimWrap.wrap(x + n * RenderNearRamp.STEP - u1), 0.0), tg.ramp.line.rows[RenderNearRamp.N * RenderNearRamp.ROWS + (n & (RenderNearRamp.N - 1))]))
 	WorldStore.add(S, on.x, on.y, on.z, 130.0, deep, 0.2, 1.0, 0, 0, float(S.T), 0)
+	var early: Array = [-1.0e9, 0, 0, -1.0e9, "", "", 0, 0.0]   # the most a point of the line was opened by over what's drawn cut there, places looked at, and the frame the crater's middle opened in
+	if RenderNearRamp.settles:
+		var fall: Array = [0.0, 0.0, 0.0]   # the most the land in front went down in one picture, the most it rose, and the most in all
+		var went: Array = [60.0, 120.0, 200.0, 300.0].map(func(z: float) -> Array: return [_at(x, z), _held(_at(x, z)), _held(_at(x, z))])
+		var way: Array = [0, 0, 1.0]   # the first picture with points on their way (RenderNearRamp._going), the most of them in one, and how far the bowl was open when they set off
+		var need: float = 0.0   # how far the land in front has to go down, by the match's own floor there and the opening's slope
+		for w in went:
+			need = maxf(need, w[1] - (_land(on) + WorldStore.heightDelta(S, on.x, on.y, on.z)) - float(nd.dig) * tg.chart(w[0]).y)
+		_needed = maxf(_needed, need)
+		for t in range(90):
+			_stand([x - 90.0, x + 90.0], 150.0, 1)
+			if not tg.ramp._going.is_empty():
+				if way[0] == 0:
+					way = [t + 1, 0, float(tg.ramp._going.values()[0][3])]
+				way[1] = maxi(way[1], tg.ramp._going.size())
+			_with_the_cut(x, on, early, bare)
+			for w in went:
+				var y: float = _held(w[0])
+				fall = [maxf(fall[0], w[2] - y), maxf(fall[1], y - w[2]), maxf(fall[2], w[1] - y)]
+				w[2] = y
+			if early[2] == 0 and _opened(_along(on)) > 0.5 * deep:
+				early[2] = t + 1
+			if early[2] > 0 and t > early[2] + 3 and tg.ramp._late.is_empty() and tg.ramp._going.is_empty():
+				break
+		_ok(way[1] > 0 and fall[2] >= 0.6 * minf(need, deep) and fall[0] <= 0.2 * deep and fall[1] <= 0.1, "dug, together: with a bowl %.0f deep the land in front went down %.1f in all (it had to by %.1f), at most %.1f in one picture (%.0f allowed), and rose by at most %.2f; %d points of the line went with the bowl, from picture %d on, when it was %.2f open" % [deep, fall[2], need, fall[0], 0.2 * deep, fall[1], way[1], way[0], way[2]])
+		print("     with the cut: %d of %d places and pictures left out at the edge of a cut (1 in 50 allowed), %.2f at most" % [early[6], early[1], early[7]])
+		print("     with the cut, by the row's sum: %s" % early[5])
+		print("     with the cut, as it stands: %s" % early[4])
+		_ok(early[1] > 100 and early[2] > 0 and early[0] <= FLOOR_TOL and early[6] * 50 <= early[1], "dug, with the cut: at %d places and pictures the line was let down by at most %.1f under the land drawn in the same picture, less what it lay under it there before the blow (%.0f allowed); it opened in picture %d after the blow" % [early[1], early[0], FLOOR_TOL, early[2]] + "; as it stands the line lay up to %.1f under the land drawn in the same picture" % early[3])
 	_again(2)
 	_own.clear()
 	var floor0: float = _low(_along(on), 0, true)   # as the line's points have it
@@ -272,6 +310,8 @@ func _one(planet: int) -> bool:
 	var raised: float = 0.0
 	var most: Array = [0.0, 0.0, 0.0]     # how far the hit let the ground down at most, and where
 	var stray: float = 0.0
+	var past_dig: float = -1.0e9          # how much more than the match itself has cut the line within a place's stretch the land there went down, at most
+	var cut_there: float = 0.0            # ... and how deep that is where it went down most
 	for i in range(pts.size()):
 		var h: float = _held(pts[i][2])
 		wrong = maxf(wrong, absf(h - _want(pts[i], true, false)))
@@ -282,6 +322,9 @@ func _one(planet: int) -> bool:
 		var by: float = minf(before[i], _land_at[i]) - minf(h, _land_at[i])
 		if by > most[0]:
 			most = [by, pts[i][0] - x, pts[i][1]]
+			cut_there = _cut_deep(pts[i])
+		if by > STILL_TOL:
+			past_dig = maxf(past_dig, by - _cut_deep(pts[i]))
 		if by > STILL_TOL and _depth(pts[i]) <= 0.0:
 			stray = maxf(stray, by)
 	var over: float = -1.0e9
@@ -292,9 +335,11 @@ func _one(planet: int) -> bool:
 	var lims: Dictionary = {"the crater's own depth": d0 >= 0.6 * deep, "held to the lowest ground and floor": wrong <= LINE_TOL, "let up beyond the crater": raised <= STILL_TOL,
 			"moved with no floor in its stretch": stray <= STILL_TOL, "over the look down to the floor": over <= FLOOR_TOL}
 	_ok(not lims.values().has(false), "dug: a crater %.0f deep on the line: each place is held to the lowest ground and the lowest floor the match has within its stretch, within %.2f units (%.2f allowed); let down by %.0f at most, %.0f along and %.0f in front; with no floor in its stretch, by %.2f; let up beyond the crater by %.2f (over it by %.0f); just in front of the crater at most %.1f over the look down to its floor as the points have it (%.0f allowed; the floor between them lies %.1f lower)" % [d0, wrong, LINE_TOL, most[0], most[1], most[2], stray, raised, lifted, over, FLOOR_TOL, floor0 - true0] + _broke(lims))
+	if RenderNearRamp.settles:
+		_ok(past_dig <= LINE_TOL, "dug, no deeper than the dig: where the land in front went down most, by %.1f, the match has cut the line %.1f deep (the crater is %.1f deep in its middle); nowhere did it go down more than the line is cut there by over %.2f units (%.2f allowed)" % [most[0], cut_there, d0, past_dig, LINE_TOL])
 	print("     digs on the line open the ground in front of it: %.2f of their depth by the data, %.2f in this run" % [share, RenderNearRamp.opens()])
-	var past: Array = _rule_before(x, deep) if share >= 1.0 else [OLD_SEEN]
-	if share >= 1.0:
+	var past: Array = _rule_before(x, deep) if share >= 1.0 and not RenderNearRamp.settles else [OLD_SEEN]
+	if share >= 1.0 and not RenderNearRamp.settles:
 		_ok(past[0] >= OLD_SEEN, "dug, the rule before (the deepest dig taken off the lowest ground): with the same crater where the line is steepest, %.0f along from here, %.0f up or down in 260, it would hold places %.0f lower than now (%.0f wanted), so the row above would see it" % [past[1], past[2], past[0], OLD_SEEN])
 	# 6
 	before = pts.map(func(p: Array) -> float: return _held(p[2]))
@@ -321,6 +366,7 @@ func _one(planet: int) -> bool:
 	for k in range(4):
 		full.update(S, tg.field, tg._pv, tg._hd, tg._sd, main.pane.cam_rig.half_width(1280.0), false)
 	var differ: Array = [0.0, 0, 0, 0.0, 0.0, 0.0, 0.0]   # the most, at which frame, places compared, the sum; then the most in pixels at 1920x1200, how many units that is, how far in front
+	var wet_edge: Array = [0, 0.0]         # places over the bar at a water's edge, left out of the most but not of the average, and how far apart
 	var undug: float = 0.0                 # ... the most with the hit's opening left out
 	var note: String = ""                  # ... and what the points under it read
 	fr.px = mid.x   # (the same line, its place given as the one it turns about)
@@ -352,6 +398,10 @@ func _one(planet: int) -> bool:
 				differ[4] = px
 				differ[5] = by
 				differ[6] = z3
+			if by > SAME_TOL.x and _water_edge(d3, full):   # (a real step: a flooded hole's water lies flat, the dry ground beside it is dug)
+				wet_edge[0] += 1
+				wet_edge[1] = maxf(wet_edge[1], by)
+				continue
 			if by > differ[0]:
 				differ[0] = by
 				differ[1] = k
@@ -380,7 +430,8 @@ func _one(planet: int) -> bool:
 			"the old line is still held": tg.ramp.held.size() >= 1}
 	_ok(not lims.values().has(false), "turn: 40 degrees about the fighters: of %d places the old line held and the new one has in front, none was let up (%.2f); the new line held some up to %.0f lower; its points within 640 units are within %.1f of the match's ground as the turn ends (within 1,920: %.1f) and %.1f a second later" % [let, up, sank, ended, wide, off] + _broke(lims))
 	print("     a frame of the ramp in the turn, on this machine: %.2f ms, %.2f at most; points read from the match in it and since %d" % [turn_us / 40000.0, turn_most / 1000.0, tg.ramp.reads - read0])
-	_ok(differ[0] <= SAME_TOL.x and differ[3] <= SAME_TOL.y * differ[2] and differ[2] >= LEAST, "same: over the turn's 40 frames, at %d places in front, the turning line's limit is within %.2f units (frame %d; %.3f on average; %.1f and %.1f allowed) of what it is with every point read in every frame; read from the tiles: %d points against %d" % [
+	print("     same: %d of %d places left out at a water's edge (1 in 100 allowed), %.2f units apart at most" % [wet_edge[0], differ[2], wet_edge[1]])
+	_ok(wet_edge[0] * 100 <= differ[2] and differ[0] <= SAME_TOL.x and differ[3] <= SAME_TOL.y * differ[2] and differ[2] >= LEAST, "same: over the turn's 40 frames, at %d places in front, the turning line's limit is within %.2f units (frame %d; %.3f on average; %.1f and %.1f allowed) of what it is with every point read in every frame; read from the tiles: %d points against %d" % [
 			differ[2], differ[0], differ[1], differ[3] / maxf(float(differ[2]), 1.0), SAME_TOL.x, SAME_TOL.y, tiles_got, full.tiles_read])
 	print("     same, as it's seen: %.1f pixels at most, where %.2f units lie %.0f in front (and nearer the lens than %.0f)" % [differ[4], differ[5], differ[6], main.pane.cam_rig.dist])
 	print("     same, with the hit's opening left out: %.2f units at most" % undug)
@@ -412,6 +463,44 @@ func _part(rp: RenderNearRamp, d: Vector3) -> Vector3:
 		const O: int = RenderNearRamp.ROWS
 		dg = lerpf(RenderNearRamp._row(l, r0, x), RenderNearRamp._row(l, r1, x), lv - float(r0)) - lerpf(RenderNearRamp._row(l, O + r0, x), RenderNearRamp._row(l, O + r1, x), lv - float(r0))
 	return Vector3(RenderNearRamp._limit(l, x, du, z, 0.0), dg, RenderNearRamp.share(dg, z))
+
+
+## What the ground at direction d is put together from, as the tiles have it and as the match has it, and how the newest blow stands.
+func _made_of(d: Vector3) -> String:
+	var h: float = tg.field.height_at(d)
+	var g: float = tg.field.dug_there()
+	var top: float = tg.field.top_there(d)
+	var v: Vector2 = RenderNearRamp._tiles(S, tg.field, PackedVector3Array([d]))[0]
+	var k: int = int(S.storeN) - 1
+	var lvl: int = RenderTileField.LEVELS - 1
+	while lvl >= 0 and not tg.field._layer.has(RenderTileField.key_at(d, lvl)):
+		lvl -= 1
+	return "[tiles (level %d): height %.2f, groove %.2f, water top %.2f, bowls %.2f; so ground %.2f, dug to %.2f. match: ground %.2f, all marks %.2f. newest of %d blows: kind %d, open %.2f, waiting %s, left out of the tiles %s, points going %d]" % [lvl, h, g, top, WorldStore.bowlsAt(S, d.x, d.y, d.z), v.x, v.x - v.y,
+			_land(d), WorldStore.heightDelta(S, d.x, d.y, d.z), k + 1, int(S.store[k * WorldStore.STRIDE]) if k >= 0 else -1, tg._mark_open(k) if k >= 0 else -1.0, tg.ramp._late.has(k), tg.field._hide_all.has(k), tg.ramp._going.size()]
+
+
+## Does the limit over d differ because the point that differs most lies between a wet and a dry reading, the edge of the water in a flooded hole?
+func _water_edge(d: Vector3, full: RenderNearRamp) -> bool:
+	var rp: RenderNearRamp = tg.ramp
+	var r: float = tg.field.R
+	var c: int = roundi((rp.line.place(tg._pv, r) + atan2(d.dot(tg._hd), d.dot(tg._pv)) * r) / RenderNearRamp.STEP)
+	var wide: int = ceili(2.0 * float(RenderNearRamp.numbers().side) * rp.why(d, tg._pv, tg._hd, tg._sd, r)[0] / RenderNearRamp.STEP) + 1
+	var at: int = c
+	var most: float = -1.0
+	for q in range(maxi(c - wide, rp.line.lo), mini(c + wide, rp.line.hi - 1) + 1):
+		var o: int = RenderNearRamp.N * RenderNearRamp.ROWS + (q & (RenderNearRamp.N - 1))
+		if absf(rp.line.rows[o] - full.line.rows[o]) > most:
+			most = absf(rp.line.rows[o] - full.line.rows[o])
+			at = q
+	for k in [at - 1, at, at + 1]:   # (every other point is halfway between its neighbours)
+		var n: int = k & (RenderNearRamp.N - 1)
+		if rp._kn[n] == k and rp._kt[n] == 2 and _wet(rp._ka[n]) != _wet(rp._kb[n]):
+			return true
+	return false
+
+
+func _wet(d: Vector3) -> bool:
+	return tg.field.height_at(d) >= 0.0 and tg.field.top_there(d) > -1.0e8
 
 
 ## Why the ramp and the line read whole in every frame differ over direction d, for the log: of the line's points its limit goes by, the one that lies furthest apart, how each has it, and the ground as the tiles have it
@@ -562,6 +651,8 @@ func _want(p: Array, is_dug: bool, old: bool) -> float:
 		return lim if old else lim + maxf(-dg - p[1], 0.0)
 	var dig: float = float(nd.dig)
 	var far: float = dg / dig
+	if RenderNearRamp.settles and not old:
+		return lim - maxf(dg + _up(p[1]) - dig * p[1], 0.0)
 	return lim - maxf(dg + (float(nd.slope) - dig) * minf(p[1], far) - float(nd.digBack) * maxf(p[1] - far, 0.0), 0.0)
 
 
@@ -603,6 +694,70 @@ func _depth(p: Array) -> float:
 	return _low(_along(p[2]), int(_stretch(p[1])[1]), true, true)
 
 
+## How far the ramp takes the line's point nearest to u for dug.
+func _opened(u: float) -> float:
+	var q: int = roundi(u / RenderNearRamp.STEP) & (RenderNearRamp.N - 1)
+	return tg.ramp.line.rows[q] - tg.ramp.line.rows[RenderNearRamp.N * RenderNearRamp.ROWS + q]
+
+
+## Is place u of the line (strip x) at an edge the finest tiles can't draw? They draw straight between points a step apart. Two things must hold: the line's height lies between the land drawn a step to either side in this
+## picture, and the match's own land bends there by as much as the two are apart. (The first alone holds on every even slope, where a tile draws the land as it is: a real fault would pass.) Returns [yes or no, the numbers].
+func _at_edge(x: float, u: float, now: float, drawn: float) -> Array:
+	var step: float = RenderTileField.edge() / float(RenderTileField.level_n(RenderTileField.LEVELS - 1)) / float(RenderTileField.CELLS)
+	var a: float = tg.surface_here(S, SimWrap.wrap(x - step), 0.0)
+	var b: float = tg.surface_here(S, SimWrap.wrap(x + step), 0.0)
+	var m: Array = [-1.0, -0.5, 0.0, 0.5, 1.0].map(func(q: float) -> float:
+		var d: Vector3 = tg.ramp.line.at(u + q * step, tg.field.R)
+		return _land(d) + WorldStore.heightDelta(S, d.x, d.y, d.z))
+	var bend: float = maxf(absf(0.5 * (m[0] + m[4]) - m[2]), absf(0.5 * (m[1] + m[3]) - m[2]))
+	var yes: bool = not is_nan(a) and not is_nan(b) and now >= minf(a, b) and now <= maxf(a, b) and bend >= absf(drawn - now)
+	return [yes, "; a step of %.1f to either side the land is drawn at %.2f and %.2f; the match's land from one to the other, by half steps: %s, a bend of %.2f: %s" % [step, a, b, " ".join(m.map(func(v: float) -> String: return "%.2f" % v)),
+			bend, "an edge" if yes else "no edge"]]
+
+
+## In the picture as it stands, round strip x (its direction on): how much further the line's points are opened than the ground drawn there is cut. into: [the most, how many places, -].
+## bare: the ground drawn at the same places before the blow, and the line there. How far the line lies under the land drawn in the same picture, less what it lay under it at that place before the blow, where it did. (Where
+## it lay over it, as on a hillside a tile cuts off, nothing is taken off: what each had gone down by was compared at first, and a line that came down onto the drawn land from above counted as ahead of it.)
+## into[3], into[4]: the furthest under it as it stands, and where; into[5]: where it's furthest by the row's own sum.
+func _with_the_cut(x: float, on: Vector3, into: Array, bare: Array) -> void:
+	var u0: float = _along(on)
+	for q in range(-12, 13):
+		var u: float = (roundf(u0 / RenderNearRamp.STEP) + q) * RenderNearRamp.STEP
+		var drawn: float = tg.surface_here(S, SimWrap.wrap(x + u - u0), 0.0)
+		var was: Vector2 = bare[q + 12]
+		if is_nan(drawn) or is_nan(was.x):
+			continue
+		var now: float = tg.ramp.line.rows[RenderNearRamp.N * RenderNearRamp.ROWS + (roundi(u / RenderNearRamp.STEP) & (RenderNearRamp.N - 1))]
+		var under: float = drawn - now
+		var ahead: float = under - maxf(was.x - was.y, 0.0)
+		var edge: Array = _at_edge(SimWrap.wrap(x + u - u0), u, now, drawn) if ahead > FLOOR_TOL or under > into[3] or ahead > into[0] else [false, ""]
+		if under > into[3] or ahead > into[0]:
+			var told: String = "%.0f units from the blow, picture %d: the line %.2f under the drawn land (%.2f and %.2f), just before the blow %.2f (%.2f and %.2f); here: %s" % [u - u0, into[1] / 25 + 1, under, now, drawn,
+					was.x - was.y, was.y, was.x, _made_of(tg.ramp.line.at(u, tg.field.R)) + edge[1]]
+			if under > into[3]:
+				into[4] = told
+			if ahead > into[0] and not (edge[0] and ahead > FLOOR_TOL):
+				into[5] = told
+		if edge[0] and ahead > FLOOR_TOL:   # (at the edge of a cut: counted, and not in the most)
+			into[6] += 1
+			into[7] = maxf(into[7], ahead)
+		else:
+			into[0] = maxf(into[0], ahead)
+		into[3] = maxf(into[3], under)
+		into[1] += 1
+
+
+## How deep the match's own marks cut the line at the deepest within place p's stretch, whatever share of it opens anything.
+func _cut_deep(p: Array) -> float:
+	var a: int = floori(_along(p[2]) / 32.0)
+	var reach: int = int(_stretch(p[1])[1])
+	var deep: float = 0.0
+	for k in range(a - reach, a + reach + 2):
+		var d: Vector3 = tg.ramp.line.at(float(k) * 32.0, tg.field.R)
+		deep = maxf(deep, -WorldStore.heightDelta(S, d.x, d.y, d.z))
+	return deep
+
+
 ## The line's lowest ground within w either side of x, place by place.
 func _low_of(x: float, w: float) -> float:
 	var lo: float = _land(_at(x, 0.0))
@@ -625,5 +780,7 @@ func _run() -> void:
 		if got >= places:
 			break
 	_ok(got >= places, "%d places stood at (%d wanted)" % [got, places])
+	if RenderNearRamp.settles:
+		_ok(_needed >= 30.0, "dug, together: on one ground at least the land in front had to go down by 30 or more (%.1f)" % _needed)
 	print("NEAR RAMP: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)

@@ -4,12 +4,16 @@ extends SceneTree
 ## after a quarter, and turns to the next one after the rest; player two never follows anybody, so what two loses more is what the chases cost the partner. Both play the same way with the
 ## chase off. The body is filled again every tick, so nobody goes down. Needs Orb's state (tools/orb-state.mjs).
 ##   godot --headless --path . --script res://sim/director/tools/pile_chase_count.gd [-- --alone --hard --planets=7,9 --size=big --old --seeds=1,2 --waves=3]
+## --forms=1,2,3,4: nothing but the speed limit (section 5): player one is held in each form at power 100 and plays until FORM_MIN chases have begun; it prints the fastest tick and how many
+## presses began no chase because of the limit alone (without it, the same press would have flown). Game Design's line is 1 in 8; it's printed and never red.
 ## Rows are judged on two planets and eight seeds at least; a part prints "read".
 
 const BH: float = 75.0
 const JUMP: float = 60.0
 const FAST: float = 100.0   # a flight whose longest step is over this many units is printed, for the film
 const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700009, 8800011]
+const FORM_MIN: int = 40   # chases a form
+var _form: int = 0   # --forms: the form player one is held in, 0 as the match has it
 var _alone: bool = false
 var _old: bool = false
 var _hard: bool = false   # --hard: the player's B is a tap or held to level 1, 2 or 3; else never past level 1
@@ -24,6 +28,7 @@ var _past: int = 0   # rows past their limit in a part that gives no verdict
 func _init() -> void:
 	var seeds: Array = SEEDS
 	var planets: Array = [7, 9]
+	var forms: Array = []
 	for a in OS.get_cmdline_user_args():
 		if a == "--hard":
 			_hard = true
@@ -39,6 +44,8 @@ func _init() -> void:
 			planets = Array(a.substr(10).split(",")).map(func(q): return int(q))
 		elif a.begins_with("--size="):
 			_size = a.substr(7)
+		elif a.begins_with("--forms="):
+			forms = Array(a.substr(8).split(",")).map(func(q): return int(q))
 		elif a.begins_with("--waves="):
 			_waves = int(a.substr(8))
 	var hd: Dictionary = SimHorde.data()
@@ -51,6 +58,14 @@ func _init() -> void:
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true
+	if not forms.is_empty():
+		DirPileChase.force = 1
+		for f in forms:
+			_forms(int(f), planets, seeds)
+		DirPileChase.force = -1
+		print("PILE CHASE COUNT: %d row(s) failed" % _bad)
+		quit(1 if _bad > 0 else 0)
+		return
 	if _jumps:
 		DirPileChase.force = 0
 		var J: Dictionary = _tally()
@@ -85,6 +100,27 @@ func _init() -> void:
 	print("PILE CHASE COUNT: %d row(s) say nothing yet and need more seeds" % _more)
 	print("PILE CHASE COUNT: %d row(s) failed" % _bad)
 	quit(1 if _bad > 0 else 0)
+
+
+func _forms(form: int, planets: Array, seeds: Array) -> void:
+	_form = form
+	var T: Dictionary = _tally()
+	for i in range(seeds.size()):
+		for p in planets:
+			if int(T.starts) < FORM_MIN:
+				_match(int(seeds[i]), int(p), 1 + i % 3, T)
+	_form = 0
+	var none: int = int(T.get("limited", 0))
+	var long_: int = int(T.ends.get("miss long", 0))
+	var lost: float = float(none + long_) / float(maxi(1, int(T.starts) + none))
+	var top: float = _at(T.step, 1.0) if not T.step.is_empty() else 0.0
+	_ok_form(int(T.starts) >= FORM_MIN and top <= float(T.get("most", 0.0)) + 0.5, "form %d, power 100, its own flat out %.1f units a tick: %d chases begun (%d at least), %d landed, the fastest tick %.1f (%.1f at most); presses that began none because of the limit alone: %d, chases over at %d ticks: %d; together %d of %d, %.1f in 100 (Game Design's line: 12.5%s)" % [form,
+		T.get("flat", 0.0), T.starts, FORM_MIN, T.catches, top, T.get("most", 0.0), none, int(DirPileChase.cfg().flight.heldTicks), long_, none + long_, int(T.starts) + none, 100.0 * lost, "; OVER IT, for Game Design" if lost > 0.125 else ""])
+
+
+func _ok_form(good: bool, what: String) -> void:
+	_bad += 0 if good else 1
+	print(("ok    " if good else "FAIL  ") + what)
 
 
 func _tally() -> Dictionary:
@@ -130,6 +166,11 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
 				lost[s] += (P.maxhp - P.hp) / P.maxhp
 			P.hp = P.maxhp
 			P.ki = maxf(P.ki, 60.0)
+			if _form > 0 and s == 0:
+				P.tier = float(_form)
+				P.power = 100.0
+				T.most = maxf(float(T.get("most", 0.0)), DirPileChase.most(S, P))
+				T.flat = maxf(float(T.get("flat", 0.0)), SimPower.flatFor(S, P) * SimConst.DT)
 			ins.append(_pad(S, s, pad[s], t))
 		var could: int = DirHorde.wouldPick(S, A)   # whom player one's press would hit, read before the step
 		if ins[0] != null and (ins[0].light or ins[0].heavy or ins[0].sig):
@@ -149,6 +190,10 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
 		var after = DirPileChase.mine(S, A)   # whom a chase could go after, read before the step (chase off: nobody)
 		var reach: bool = after != null and DirBands.dist(A, after) <= DirHorde.lungeReach(S)
 		var cant: bool = reach and int(pad[0].press) == now and DirPileChase.on(S) and DirPileChase.ticks(S, A, after) <= 0
+		if cant and _form > 0:
+			DirPileChase.freeForTests = true
+			T.limited = int(T.get("limited", 0)) + (1 if DirPileChase.ticks(S, A, after) > 0 else 0)
+			DirPileChase.freeForTests = false
 		var sentN: int = B.launchN if B != null else 0
 		var clock: float = S.T
 		var stood: Array = [_stand(S, 0), _stand(S, 1)] if _jumps else []
@@ -285,7 +330,7 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
 										T.get_or_add("late", []).append([int(fly.live), "planet %d, seed %d, tick %d: %d live ticks, ended: %s; its run %s" % [planet, sd, began, fly.live, how, "there to the end" if fly.shut < 0 else "gone from tick %d on, the blow then due on tick %d, its body %s" % [fly.shut, fly.due, "gone as well" if fly.gone else "still there"]]])
 									T.step.append(fly.step)
 									T.own.append(fly.own)
-									var twice: float = DirPileChase.most() + 1.0
+									var twice: float = DirPileChase.most(S, A) + 1.0
 									var line: Array = T.by.get(by.get(fly.body, "unknown"), [0, 0, 0.0])
 									T.by[by.get(fly.body, "unknown")] = [int(line[0]) + 1, int(line[1]) + (1 if float(fly.step) > twice else 0), maxf(float(line[2]), float(fly.step))]
 									if float(fly.step) > FAST:
