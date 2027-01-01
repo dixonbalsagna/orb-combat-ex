@@ -1,0 +1,64 @@
+diff --git a/render/tools/near_ramp_check.gd b/render/tools/near_ramp_check.gd
+index 4027dc8c04799b32fbde471483a873b135ae00ad..972d79d35972a1655b40574bed29b2885758d2c1 100644
+--- a/render/tools/near_ramp_check.gd
++++ b/render/tools/near_ramp_check.gd
+@@ -294,6 +294,7 @@ func _one(planet: int) -> bool:
+ 			if early[2] > 0 and t > early[2] + 3 and tg.ramp._late.is_empty() and tg.ramp._going.is_empty():
+ 				break
+ 		_ok(way[1] > 0 and fall[2] >= 0.6 * minf(need, deep) and fall[0] <= 0.2 * deep and fall[1] <= 0.1, "dug, together: with a bowl %.0f deep the land in front went down %.1f in all (it had to by %.1f), at most %.1f in one picture (%.0f allowed), and rose by at most %.2f; %d points of the line went with the bowl, from picture %d on, when it was %.2f open" % [deep, fall[2], need, fall[0], 0.2 * deep, fall[1], way[1], way[0], way[2]])
++		print("     with the cut, the worst place: " + str(early[3] if early.size() > 3 else "none"))
+ 		_ok(early[1] > 100 and early[2] > 0 and early[0] <= FLOOR_TOL, "dug, with the cut: at %d places and pictures the land in front was let down by at most %.1f more than the line beside it was drawn cut (%.0f allowed); it opened in picture %d after the blow" % [early[1], early[0], FLOOR_TOL, early[2]])
+ 	_again(2)
+ 	_own.clear()
+@@ -454,6 +455,17 @@ func _part(rp: RenderNearRamp, d: Vector3) -> Vector3:
+ 	return Vector3(RenderNearRamp._limit(l, x, du, z, 0.0), dg, RenderNearRamp.share(dg, z))
+ 
+ 
++## What the ground at direction d is put together from, as the tiles have it and as the match has it, and how the newest blow stands.
++func _made_of(d: Vector3) -> String:
++	var h: float = tg.field.height_at(d)
++	var g: float = tg.field.dug_there()
++	var top: float = tg.field.top_there(d)
++	var v: Vector2 = RenderNearRamp._tiles(S, tg.field, PackedVector3Array([d]))[0]
++	var k: int = int(S.storeN) - 1
++	return "[tiles: height %.2f, groove %.2f, water top %.2f, bowls %.2f; so ground %.2f, dug to %.2f. match: ground %.2f, all marks %.2f. newest of %d blows: kind %d, open %.2f, waiting %s, left out of the tiles %s, points going %d]" % [h, g, top, WorldStore.bowlsAt(S, d.x, d.y, d.z), v.x, v.x - v.y,
++			_land(d), WorldStore.heightDelta(S, d.x, d.y, d.z), k + 1, int(S.store[k * WorldStore.STRIDE]) if k >= 0 else -1, tg._mark_open(k) if k >= 0 else -1.0, tg.ramp._late.has(k), tg.field._hide_all.has(k), tg.ramp._going.size()]
++
++
+ ## Why the ramp and the line read whole in every frame differ over direction d, for the log: of the line's points its limit goes by, the one that lies furthest apart, how each has it, and the ground as the tiles have it
+ ## along the way that point goes between its two readings.
+ func _apart(d: Vector3, full: RenderNearRamp) -> String:
+@@ -480,6 +492,17 @@ func _apart(d: Vector3, full: RenderNearRamp) -> String:
+ 			at = q
+ 	var out: String = "%.0f units in front, held to %.1f and with every point read to %.1f; the lowest of the points about it %.1f (%.1f with the digs) and %.1f (%.1f); furthest apart point %d, %d from the camera's: %s and %s" % [mine[0], mine[1], all[1], low.x, low.y, low.z, low.w, at,
+ 			at - roundi(rp.line.place(tg._pv, r) / RenderNearRamp.STEP), str(has.call(rp.line, at)), str(has.call(full.line, at))]
++	for w in [["the turning line", rp.line], ["every point read", full.line]]:   # the point that sets the limit in each
++		var k0: int = c
++		for q in range(maxi(c - wide, rp.line.lo), mini(c + wide, rp.line.hi - 1) + 1):
++			if has.call(w[1], q).y < has.call(w[1], k0).y:
++				k0 = q
++		out += "; %s is lowest at point %d: %s, made of %s" % [w[0], k0, str(has.call(w[1], k0)), _made_of(rp.line.at(float(k0) * RenderNearRamp.STEP, r))]
++	var q0: int = at & (N_ - 1)
++	if rp._kn[q0] == at:
++		out += "; the reading before point %d, made now of %s" % [at, _made_of(rp._ka[q0])]
++		if rp._kt[q0] == 2:
++			out += " and the one after it of %s" % _made_of(rp._kb[q0])
+ 	var pa: Vector3 = _part(rp, d)
+ 	var pb: Vector3 = _part(full, d)
+ 	out += "; without the hit's opening held to %.2f and %.2f, the line dug %.2f and %.2f deep there, which opens it by %.2f and %.2f" % [pa.x, pb.x, pa.y, pb.y, pa.z, pb.z]
+@@ -661,7 +684,14 @@ func _with_the_cut(x: float, on: Vector3, into: Array, bare: Array) -> void:
+ 		var was: float = bare[q + 12]
+ 		if is_nan(drawn) or is_nan(was):
+ 			continue
+-		into[0] = maxf(into[0], _opened(u) - maxf(was - drawn, 0.0) if _opened(u) > 0.0 else 0.0)
++		var ahead: float = _opened(u) - maxf(was - drawn, 0.0) if _opened(u) > 0.0 else 0.0
++		if into.size() < 4:
++			into.append("")
++		if ahead > into[0]:
++			var n: int = roundi(u / RenderNearRamp.STEP) & (RenderNearRamp.N - 1)
++			var l: RenderNearRamp.Line = tg.ramp.line
++			into[3] = "%.0f units from the blow, picture %d: drawn land before %.2f, now %.2f; line before %.2f, now %.2f; here: %s" % [u - u0, into[1] / 25 + 1, was, drawn, l.rows[n], l.rows[RenderNearRamp.N * RenderNearRamp.ROWS + n], _made_of(l.at(u, tg.field.R))]
++		into[0] = maxf(into[0], ahead)
+ 		into[1] += 1
+ 
+ 
