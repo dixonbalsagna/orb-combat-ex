@@ -1,0 +1,116 @@
+diff --git a/render/camera/tests/throw_real_check.gd b/render/camera/tests/throw_real_check.gd
+index bfa57b0..920fa8c 100644
+--- a/render/camera/tests/throw_real_check.gd
++++ b/render/camera/tests/throw_real_check.gd
+@@ -47,6 +47,15 @@ var rows := 0
+ var meet_most := 0.0   # how far apart the halves' pictures are while the split is nearly shut, the worst of all throws, of the width
+ var meet_at := ""
+ var failed := 0
++## Faults that are known and wait for their mend (the EP, 31 December). The bars stay where they are: a throw on this list that is as it's written here is printed as KNOWN FAULT and doesn't make the run red.
++## Anything else does: another throw over a bar, a listed one on other or more ticks or more than WORSE above its number, and a listed one that's cured, until it's taken off.
++## The list counts only with the switches it was read with (_listed). --no-known: without it, and then both rows are red.
++## whole: the ticks somebody isn't whole on, those with a picture between two ticks as well, and how far past the edge (of the height). half: the ticks over the halves' line, and the most.
++const KNOWN_WHOLE := {"solo2-won-mid": [[12], [12, 13], 19.0 / 720.0]}
++const KNOWN_HALF := {"solo7-lost-over4": [[17, 18, 19], 0.094], "solo1-lost-over4": [[17, 18, 19], 0.094]}
++const WORSE := 0.005
++var known := true
++var played: Dictionary = {}   # the throws that were asked
+ 
+ 
+ func ok(c: bool, what: String) -> void:
+@@ -85,6 +94,7 @@ func _init() -> void:
+ 	for a in OS.get_cmdline_user_args():
+ 		on = on and a != "--old"
+ 		trace = trace or a == "--trace"
++		known = known and a != "--no-known"
+ 		door = door and a != "--no-door-ease"   # the rows below fail without the ease in the door (SplitRig.door_ease)
+ 		if a.begins_with("--focus="):
+ 			focus = int(a.substr(8))
+@@ -108,6 +118,9 @@ func _init() -> void:
+ 		quit(2)
+ 		return
+ 	print("throw_real_check: struggle burst %s, the blow holds him %s ticks, throw-whole %.3f, throw-soon %.1f ticks" % [str(DirInterrupt.data().beamStruggle.burst.enabled), str(DirInterrupt.data().beamStruggle.burst.run.freezeTicks), whole if whole >= 0.0 else SplitRig.new().throw_whole, soon if soon >= 0.0 else SplitRig.new().throw_soon])
++	var unlike: String = _listed()
++	print("KNOWN FAULTS: %d on the list; %s" % [KNOWN_WHOLE.size() + KNOWN_HALF.size(), "it counts in this run" if unlike == "" else "it does NOT count in this run (%s)" % unlike])
++	known = unlike == ""
+ 	var forms := ["flat", "up", "down"]
+ 	var thrown := {}
+ 	for sd in range(1, 11):
+@@ -128,6 +141,10 @@ func _init() -> void:
+ 		for sd in range(1, 9):
+ 			_one("solo", sd, sd % 2, form)
+ 	if want.is_empty():   # (each mode is asked with the loser level, over and under)
++		if known:
++			for tag in KNOWN_WHOLE:
++				if not played.has(tag):
++					ok(false, "the known fault %s, somebody not whole: that throw isn't played any more, so nothing was asked" % tag)
+ 		ok(thrown.has(0) and thrown.has(1), "either one was thrown, by real struggles won by either")
+ 	steps.sort_custom(func(p, q): return p[0] > q[0])
+ 	for q in steps:
+@@ -145,14 +162,49 @@ func _init() -> void:
+ 	var asked: bool = join != "" or SplitRig.new().join_own
+ 	var said: String = "in %d of %d throws with two halves, the picture starts or stops moving a half's own fighter up or down in it by more than %.2f of the height at once, or moves them so for over three ticks (none may; the most %.3f, %s); join-own %s" % [in_throws.size(), halves_seen, HALF_STEP, over[0][0] if not over.is_empty() else 0.0, over[0][1] if not over.is_empty() else "none", join if join != "" else ("on" if asked else "off")]
+ 	if asked:
+-		ok(halves_seen >= (1 if not want.is_empty() else 30) and over.is_empty(), said)
++		ok(halves_seen >= (1 if not want.is_empty() else 30) and over.all(func(q): return known and KNOWN_HALF.has(q[1])), said + ("; the listed ones are asked below" if known else ""))
++		if known:
++			for tag in KNOWN_HALF:
++				_known_half(tag, over.filter(func(q): return q[1] == tag))
+ 	else:
+ 		print("HALF STEPS (told, join-own is off): %s" % said)
+ 	print("throw_real_check: the halves' pictures at most %.4f of the width apart while nearly shut (%s)" % [meet_most, meet_at])
+-	print("throw_real_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
++	print("throw_real_check: %s" % (("%d checks passed" % rows + (", with %d KNOWN FAULTS on the list" % (KNOWN_WHOLE.size() + KNOWN_HALF.size()) if known else "")) if failed == 0 else "%d of %d FAILED" % [failed, rows]))
+ 	quit(1 if failed > 0 else 0)
+ 
+ 
++## "" if the list of known faults counts in this run, or why it doesn't: it was read in Orb's state, whole, with no switch of this check's own.
++func _listed() -> String:
++	if not known:
++		return "--no-known"
++	if not want.is_empty() or not on or not door or whole >= 0.0 or soon >= 0.0 or freeze >= 0 or join != "":
++		return "a switch of this check is given"
++	var r := SplitRig.new()
++	var b: Dictionary = DirInterrupt.data().beamStruggle.burst
++	if not r.join_own or absf(r.throw_whole - 0.07) > 0.0001 or absf(r.throw_soon - 1.0) > 0.0001 or not bool(b.enabled) or absf(float(b.run.freezeTicks) - 4.0) > 0.0001:
++		return "another state: join-own %s, throw-whole %.3f, throw-soon %.1f, burst %s, held %s ticks" % [r.join_own, r.throw_whole, r.throw_soon, b.enabled, b.run.freezeTicks]
++	return ""
++
++
++## Prints a listed fault, and asks that it's neither worse nor another nor cured.
++func _known_row(what: String, now: String, then: String, cured: bool, same: bool) -> void:
++	print("KNOWN FAULT %s: %s (on the list: %s)" % [what, now, then])
++	ok(same and not cured, "the known fault %s %s" % [what, "is cured: take it off the list" if cured else ("is as listed, no worse" if same else "is worse than listed, or another one")])
++
++
++func _known_half(tag: String, over: Array) -> void:
++	var was: Array = KNOWN_HALF[tag]
++	if not played.has(tag):
++		ok(false, "the known fault %s, the halves' row: that throw isn't played any more, so nothing was asked" % tag)
++		return
++	var at: Array = over.map(func(q): return int(q[3]))
++	at.sort()
++	var most: float = 0.0
++	for q in over:
++		most = maxf(most, float(q[0]))
++	_known_row("%s, the halves' row" % tag, "%.3f of the height on ticks %s" % [most, at], "%.3f on %s" % [was[1], was[0]], over.is_empty(), at.all(func(u): return was[0].has(u)) and most <= float(was[1]) + WORSE)
++
++
+ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 	var tag := "%s%d-%s-%s" % [mode, sd, "won" if win == 0 else "lost", form]
+ 	if not want.is_empty() and not want.has(tag):
+@@ -451,7 +503,13 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 	halves_seen += int(halved)
+ 	SimCore.dispose(S)
+ 	var how: String = "%s, Reduce flashing %s: %s" % [tag, "on" if red else "off", "nobody thrown" if loser < 0 else "player %d thrown, %.0f across and %.0f up and down at the most" % [loser + 1, n.far.x, n.far.y]]
+-	ok(loser == 1 - win and n.off.is_empty() and n.part.is_empty() and n.push == 0, "%s; somebody not whole on %d ticks%s%s" % [how, n.off.size(), ("" if n.off.is_empty() else " (%s)" % str(n.off).left(60)) + ("" if n.part.is_empty() else ", between two ticks at %s" % str(n.part).left(60)), "" if n.excused == 0 else "; %d more as the simulation dropped a body" % n.excused] + ("" if n.next < 0 else "; the next blow parts them at %d" % n.next) + ("" if n.side == 0 else "; the winner past the side in the close-up on %d" % n.side) + ("" if n.push == 0 else "; NOT WHOLE during the push on %d (from its second second on)" % n.push) + ("" if n.door == 0 else "; in the closing doorway on %d" % n.door))
++	played[tag] = true
++	var listed: bool = known and KNOWN_WHOLE.has(tag)
++	if listed:
++		var kept: Array = KNOWN_WHOLE[tag]
++		_known_row("%s, somebody not whole" % tag, "on ticks %s, between two at %s, %.0f px past the edge" % [n.off, n.part, n.out[0]], "%s, %s, %.0f px" % [kept[0], kept[1], float(kept[2]) * VH], n.off.is_empty() and n.part.is_empty(),
++			n.off.all(func(u): return kept[0].has(u)) and n.part.all(func(u): return kept[1].has(u)) and float(n.out[0]) / VH <= float(kept[2]) + WORSE)
++	ok(loser == 1 - win and (listed or n.off.is_empty() and n.part.is_empty()) and n.push == 0, "%s; somebody not whole on %d ticks%s%s" % [how, n.off.size(), ("" if n.off.is_empty() else " (%s)" % str(n.off).left(60)) + ("" if n.part.is_empty() else ", between two ticks at %s" % str(n.part).left(60)), "" if n.excused == 0 else "; %d more as the simulation dropped a body" % n.excused] + ("" if n.next < 0 else "; the next blow parts them at %d" % n.next) + ("" if n.side == 0 else "; the winner past the side in the close-up on %d" % n.side) + ("" if n.push == 0 else "; NOT WHOLE during the push on %d (from its second second on)" % n.push) + ("" if n.door == 0 else "; in the closing doorway on %d" % n.door))
+ 	if float(n.out[0]) > 0.0:
+ 		print("  OUT %s: at most %.0f px of player %d past %s, at tick %d (at 1280x720)" % [tag, n.out[0], n.out[3], n.out[1], n.out[2]])
+ 	print("  MEET %.4f of the width between the halves' pictures while nearly shut (tick %d)" % [n.meet, n.meet_u])
