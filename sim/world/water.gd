@@ -333,6 +333,18 @@ static func _fineBase(S: SimState, i: int) -> float:
 	return h
 
 
+## The planet's own water at column i (what the picture draws), read at the fine ground whatever far scope the caller is in.
+static func ownDepth(S: SimState, i: int, low: float) -> float:
+	var held: int = 0
+	while SimField._far > 0:
+		SimField.near()
+		held += 1
+	var d: float = SimField.nativeDepth(S, i, low)
+	for k in range(held):
+		SimField.far()
+	return d
+
+
 ## Terrain changed around column c0 (half width cols) and the lowest ground there is minG: keep the reservoir
 ## columns full, and open a flow window if any of it is below sea level.
 static func touched(S: SimState, c0: int, cols: int, minG: float) -> void:

@@ -252,6 +252,9 @@ static func refill(S: SimState, c0: int, cols: int) -> void:
 	var n: int = SimConst.NC
 	var dfm: PackedFloat32Array = WorldTerrain.lowD(S)
 	var fieldRivers: bool = WorldRivers.enabled() and WorldRivers.K_MAJ_N > 0 and S.planetGen >= 3 and S.frame != null   # a big river is a planet record: refilling its columns of the line it was planned on leaves phantom water when the line swings
+	# The list is by column of the line as it started. Once a field world's line has turned, a column stands for other ground, so
+	# the planet is asked: its own water where the column stands now, or none (waterFollows; data/fight/swing.json).
+	var follow: bool = S.waterFollowsOn and S.frame != null
 	for lk in lakes:
 		if fieldRivers and lk.size() > 4:
 			continue
@@ -259,7 +262,12 @@ static func refill(S: SimState, c0: int, cols: int) -> void:
 			var c: int = (c0 + k + n) % n
 			var off: int = (c - int(lk[0]) + n) % n
 			if off < int(lk[3]):
-				S.water[c] = maxf(0.0, float(lk[2]) - (WorldTerrain.baseAt(S, c) + dfm[c]))
+				var d: float = maxf(0.0, float(lk[2]) - (WorldTerrain.baseAt(S, c) + dfm[c]))
+				if follow and d > 0.0:
+					d = WorldWater.ownDepth(S, c, dfm[c])
+					if d <= 0.0:
+						continue
+				S.water[c] = d
 
 
 ## Put the water in S.water (after WorldWater.init has sized it): the depth from the valley floor to the lake's level. The surface (ground plus depth) is the flat level.

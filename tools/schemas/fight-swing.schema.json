@@ -42,6 +42,7 @@
     "schema": {
       "const": "fight.swing/1"
     },
+    "waterFollows": {"type": "boolean"},
     "standingLimit": {
       "type": "number",
       "minimum": 0,

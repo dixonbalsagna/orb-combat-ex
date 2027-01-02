@@ -2,6 +2,7 @@
   "_about": "The reasons and the ratchet of tools/check-scripts-table.mjs (A-CODE-04, 2026-11-14). `reasons`: a check or test script that is NOT run in CI or in the landing gate on purpose, with why (a soak, a measurement for one owner's park, a tool that needs a window): { 'path': 'reason' }. A script with no reason, not in CI and not in the gate is UNREVIEWED; `unreviewedMax` is the number of those allowed, and it only goes down as owners wire their scripts into a workflow or give a reason (the EP routes the question to each owner). A script that is run has no reason.",
   "unreviewedMax": 0,
   "reasons": {
+    "sim/core/tools/turned_water_check.gd": "Simulation's, for a switch that is off (data/fight/swing.json waterFollows; trial water_follows): two matches on a big planet with turns of the line; it gets its CI step in the commit that turns the row on",
     "sim/core/tools/start_wet_check.gd": "Simulation's, for a match whose start lies in water: planet 7 at the medium size, on the new planets, which are off (planet_change). Its first row is red without them. It goes into CI when they go on; until then it is run with them on GitHub.",
     "render/tools/line_count_check.gd": "Rendering's count of what the line in front of the fighters costs a beam (docs/rendering/pending/line-keep): whole matches on a big planet, too long for CI; run by hand on GitHub, with its controls",
     "sim/world/tools/ground_read_check.gd": "Performance's before-and-after read of the ground short cut (WorldRanges.belt), with its control; run by hand",
