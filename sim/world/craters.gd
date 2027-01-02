@@ -231,6 +231,23 @@ static func data() -> Dictionary:
 	return _d
 
 
+## A beam's groove by the firer's form (craters.json beamGroove): [depth factor, width factor], or empty with the block off.
+static func beamGroove(tier: int) -> Array:
+	var g: Dictionary = parsed().get("beamGroove", {})
+	if g.is_empty():
+		return []
+	var i: int = clampi(tier - 1, 0, 3)
+	return [float(g.depth[i]), float(g.width[i])]
+
+
+## How far in depth a beam's harm reaches, as a factor on its reach along the ground (craters.json beamDepth; 1 with the block off).
+static func beamDepthReach(tier: int) -> float:
+	var g: Dictionary = parsed().get("beamDepth", {})
+	if g.is_empty():
+		return 1.0
+	return maxf(0.01, float(g.reach[clampi(tier - 1, 0, 3)]))
+
+
 static func parsed() -> Dictionary:
 	if not _loaded:
 		_load()
@@ -356,6 +373,10 @@ static func _load() -> void:
 		G_SETTLE_G = bool(j.globe.get("settleGrooves", false))
 		G_DEEP = j.globe.get("deep", {})
 	_d = j
+	if j.get("beamGroove", {}).get("enabled", false) != true:   # off: the block is not in what is hashed, so a match plays and reads as before it
+		j.erase("beamGroove")
+	if j.get("beamDepth", {}).get("enabled", false) != true:
+		j.erase("beamDepth")
 	_parsed = j
 	K_ON = bool(j.enabled)
 	K_BUILT = bool(j.touchBuilt)

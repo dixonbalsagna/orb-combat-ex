@@ -389,6 +389,9 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 			out.append(b.stopAt)
 		if b.sv > 0.0:   # the beam in space: only on a trial beam, so a match without the trial hashes as before
 			_obj(out, b, BEAM_SPACE)
+		if b.touchX >= 0.0:   # beam_reach: only with the switch on
+			out.append(b.touchX)
+			out.append(b.touchZ)
 	for i in range(S.deform.size()):
 		out.append(S.deform[i])
 	if S.depthOn:   # T: the depth rows (their non-zero columns), only when depth is on, so a match without depth hashes as before

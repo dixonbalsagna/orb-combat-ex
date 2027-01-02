@@ -56,6 +56,29 @@
         "energy": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 1, "maximum": 100 } }
       }
     },
+    "beamGroove": {
+      "type": "object",
+      "description": "A beam's groove by the firer's form (WorldCraters.beamGroove). Optional: missing or off, the groove is as before.",
+      "required": ["enabled", "width", "depth"],
+      "additionalProperties": false,
+      "patternProperties": { "^_": { "type": "string" } },
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "width": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0.25, "maximum": 2 } },
+        "depth": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0.25, "maximum": 2 } }
+      }
+    },
+    "beamDepth": {
+      "type": "object",
+      "description": "How far in depth a beam's harm reaches (WorldCraters.beamDepthReach). Optional: missing or off, as before.",
+      "required": ["enabled", "reach"],
+      "additionalProperties": false,
+      "patternProperties": { "^_": { "type": "string" } },
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "reach": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0.25, "maximum": 4 } }
+      }
+    },
     "globe": {
       "type": "object",
       "description": "The planet store's rules for a mark (WorldCraters.globe*; docs/world/globe-step2.md). Optional: missing, the defaults are these numbers with repeats 0. Read whether or not the module is on.",

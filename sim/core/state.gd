@@ -852,6 +852,8 @@ class Beam:
 	var segCell: Dictionary = {}   # ... (stream-carve) the places it has carved, cells of SimBeamSeg.GRID: key -> the segment that carved it first, in the order carved
 	var segCarved: int = 0       # ... how many places
 	var segThru := PackedFloat64Array()   # ... its carry-on past the stop: the newest spent segment and when the carry-on began (SimBeamSeg.THRU)
+	var touchX: float = -1.0     # beam_reach: where it first touched an enemy; -1 while it hasn't, and always with the switch off
+	var touchZ: float = 0.0
 
 
 ## An energy blast in flight (sim/core/shots.gd). Timers are whole live ticks.
