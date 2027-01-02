@@ -1,0 +1,27 @@
+diff --git a/sim/director/tools/quick_tap_check.gd b/sim/director/tools/quick_tap_check.gd
+index e5094f4..68a6a69 100644
+--- a/sim/director/tools/quick_tap_check.gd
++++ b/sim/director/tools/quick_tap_check.gd
+@@ -421,9 +421,10 @@ func _two(marked: int, off: float) -> SimState:
+ 	var F = S.fighters[SimHorde.seats + 1]
+ 	F.hd.phase = 5
+ 	F.hd.worth = 500.0
+-	S.fighters[SimHorde.seats].hd.phase = 5
+-	DirHorde._break(S, S.fighters[0], S.fighters[SimHorde.seats], 1, 0)
+-	S.horde.mark[0] = SimHorde.seats + marked
++	var M = S.fighters[SimHorde.seats]
++	M.hd.phase = 5
++	DirHorde._break(S, S.fighters[0], M, 1, 0)
++	S.horde.mark[0] = S.fighters.find(M if marked == 0 else F)   # (the enemy, not its place: with the flight slots on, one that's broken open flies on in another slot, and its old place is empty)
+ 	DirHorde._ts(S.fighters[0], DirQuickTap.T_LAST, S.tick + 1)
+ 	return S
+ 
+@@ -449,7 +450,7 @@ func _lying(v: int, wait: int, side: float) -> Array:
+ 	A.y = SimFighter.floorFor(S, A, A.x, A.z)
+ 	A.face = -side
+ 	_still(A)
+-	S.horde.mark[0] = SimHorde.seats
++	S.horde.mark[0] = S.fighters.find(M)
+ 	if v == 1:
+ 		DirHorde._ts(A, DirQuickTap.T_LAST, S.tick + 1)
+ 	var r: Array = [lies, _watch(S, [[0, 3, "B", 0.0]], 60) if lies else []]

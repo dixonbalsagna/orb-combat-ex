@@ -1,0 +1,46 @@
+diff --git a/sim/director/tools/aimed_b_check.gd b/sim/director/tools/aimed_b_check.gd
+index ecaec19..ef1a408 100644
+--- a/sim/director/tools/aimed_b_check.gd
++++ b/sim/director/tools/aimed_b_check.gd
+@@ -98,8 +98,9 @@ func _blow(st: int, tier: int, power: float, at: Array, v: int, felled: int = 0,
+ 		A.y = SimFighter.floorFor(S, A, A.x, A.z)
+ 		M.x = SimWrap.wrap(A.x + BH)
+ 		M.y = SimFighter.floorFor(S, M, M.x, M.z)
+-	var r := {"lvl": -1, "v": 0.0, "deg": 0.0, "say": "", "up": false, "beam": 0.0, "broke": false, "after": -1}
++	var r := {"lvl": -1, "v": 0.0, "deg": 0.0, "say": "", "up": false, "beam": 0.0, "broke": false, "after": -1, "into": false}
+ 	var since: int = -1
++	var ration: int = DirHorde._tg(A, DirHorde.T_ROOF)
+ 	for t in range(int(HOLD[st]) + 80):
+ 		A.power = power
+ 		A.ki = 100.0
+@@ -129,6 +130,7 @@ func _blow(st: int, tier: int, power: float, at: Array, v: int, felled: int = 0,
+ 			if M.state == "juggled" and M.jug != null and M.jug.phase == SimJuggle.SLAM:   # (a slam drives the body itself: its juggle's own speed stays 0)
+ 				vx = M.vx
+ 				vy = M.vy
++			r.into = DirHorde._tg(A, DirHorde.T_ROOF) != ration   # (an aimed one with a house or a slope in its way is thrown into that: DirFinish.sendBroken)
+ 			r.v = SimDetMath.hypot(vx, vy)
+ 			r.deg = atan2(vy, absf(vx)) * 180.0 / SimMathx.PI
+ 			r.up = vy > 0.9 * r.v
+@@ -158,6 +160,7 @@ func _rules(on: bool) -> bool:
+ 
+ 
+ func _same() -> void:
++	var free: Dictionary = {1: 0, 2: 0, 3: 0, 4: 0}   # aimed sends that fly free, by form: the beam's speed is the limit of those alone. One thrown into a house or a slope has none (Game Design, rulings-2026-12-20 section 2a: it stays in the picture)
+ 	var slower: Dictionary = {1: 0, 2: 0, 3: 0, 4: 0}   # the switch off: aimed sends slower than the one at rest, by form
+ 	for c in [[1, 0.0], [1, 100.0], [2, 0.0], [2, 100.0], [3, 0.0], [3, 100.0], [4, 0.0], [4, 100.0]]:
+ 		for st in [1, 2, 3]:
+@@ -176,9 +179,11 @@ func _same() -> void:
+ 				var on: Dictionary = _blow(st, c[0], c[1], w[1], 1)
+ 				var off: Dictionary = _blow(st, c[0], c[1], w[1], 0)
+ 				slower[c[0]] += 1 if off.v < 0.999 * rest else 0
+-				ok(on.v >= 0.999 * rest and on.v >= 0.999 * off.v and absf(on.v / maxf(1.0, on.beam) - 1.0) < 0.01, "form %d, power %.0f, flash %d, %s: %.0f a second at %.0f degrees; the stick at rest %.0f at most (%s); a beam of that flash %.0f; off %.0f at %.0f degrees%s" % [
+-					c[0], c[1], st, w[0], on.v, on.deg, rest, ", ".join(picks), on.beam, off.v, off.deg, " (slower)" if off.v < 0.999 * rest else ""])
+-	ok(slower[3] >= 2 and slower[4] >= 6 and slower[1] == 0, "the control, the switch off: an aimed B is the slower one in %d cases at form 3 and %d at form 4 (some), %d at form 1 and %d at form 2" % [slower[3], slower[4], slower[1], slower[2]])
++				free[c[0]] += 0 if on.into else 1
++				ok(on.v >= 0.999 * rest and on.v >= 0.999 * off.v and (on.into or absf(on.v / maxf(1.0, on.beam) - 1.0) < 0.01), "form %d, power %.0f, flash %d, %s: %.0f a second at %.0f degrees; the stick at rest %.0f at most (%s); a beam of that flash %.0f%s; off %.0f at %.0f degrees%s" % [
++					c[0], c[1], st, w[0], on.v, on.deg, rest, ", ".join(picks), on.beam, " (thrown into something: no limit)" if on.into else "", off.v, off.deg, " (slower)" if off.v < 0.999 * rest else ""])
++	ok(free[1] + free[2] + free[3] + free[4] >= 24 and free[4] >= 4, "aimed sends that flew free, and so were held to the beam's speed: %d, %d, %d, %d by form (24 in all, 4 at form 4, or the rows above prove too little)" % [free[1], free[2], free[3], free[4]])
++	ok(slower[3] >= 2 and slower[4] >= 2 and slower[4] * 3 >= free[4] and slower[1] == 0, "the control, the switch off: an aimed B is the slower one in %d cases at form 3 and %d at form 4 (some), %d at form 1 and %d at form 2" % [slower[3], slower[4], slower[1], slower[2]])
+ 
+ 
+ ## What the page says stays.

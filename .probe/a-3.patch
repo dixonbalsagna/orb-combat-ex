@@ -1,0 +1,200 @@
+diff --git a/sim/director/tools/beam_press_count.gd b/sim/director/tools/beam_press_count.gd
+new file mode 100644
+index 0000000..40b2f42
+--- /dev/null
++++ b/sim/director/tools/beam_press_count.gd
+@@ -0,0 +1,194 @@
++extends SceneTree
++## After a beam broke somebody open, a press by today's rules (Executive Producer, 1 January 2027; docs/combat/after-a-beam-count.md, "Not counted"):
++##   godot --headless --path . --script res://sim/director/tools/beam_press_count.gd [-- --planets=7,4,5,9]
++## Whole Pile-On runs on the big planets, the beam's push and its touch on the ground on whatever the data says. A pad holds a beam at its mark to a flash and lets go. 18 or 24 ticks after the first one it
++## breaks open, with the left stick pushed toward that one for the last 3 ticks, it presses X, the beam still pouring or not. Counted: whom the blow goes at (that one, another broken one, a standing one,
++## nobody), and whether it lands on that one before they're down. Flashes 1 to 4, each form that has them, and apart: with a standing enemy near the player at the press (inside target.nearBh) and without.
++## A count: its own rows only ask that every press is accounted for and that there are enough of them.
++
++const PLAYS: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
++const BH: float = 75.0
++const TICKS: int = 3600
++const MOST: int = 90   # a blow that hasn't ended after so many ticks is given up
++
++var fails: int = 0
++var checks: int = 0
++var _aim: bool = false   # finish.breakAim in the tree's own data
++var _nearBh: float = 0.0
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	if not c:
++		fails += 1
++	print(("ok    " if c else "FAIL  ") + what)
++
++
++## The beam in space and the crowd's beams and charges, on for every row here whatever the data says (the rules they belong to have their own checks).
++func _rules(on: bool) -> bool:
++	DirBeamSpace.setForce(1 if on else -1)
++	DirBeamMove.setForce(1 if on else -1)
++	DirBeamAim.setForce(1 if on else -1)
++	DirHorde.setBeamsForce(1 if on else -1)
++	DirHorde.setChargeForce(1 if on else -1)
++	DirBeamMove.setStrikeForce(1 if on else -1)
++	DirFinish.force = 1 if on else -1   # (a charged B's aim and its send are the last hit's: horde.json juggle.finish)
++	SimHorde.data().juggle.finish["breakAim"] = on or _aim
++	DirHorde.setToughForce(1 if on else -1)   # (as Orb's copy has it: at a fodder's own worth of 3 today's beams beat everything they touch too)
++	return DirBeamSpace.on() and DirHorde.beamsOn() and DirHorde.chargeOn()
++
++
++func _flies(M) -> bool:
++	return not M.out and DirHorde.broken(M) and not DirHorde._onGround(M)
++
++
++## Is a standing enemy near the player, the broken one aside?
++func _near(S: SimState, A, B) -> bool:
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f != B and not f.out and f.hd != null and f.hd.kind != 0 and f.hd.phase >= 1 and f.hd.phase <= 5 and DirBands.dist(A, f) <= _nearBh * BH:
++			return true
++	return false
++
++
++## One planet, form and flash, the press `at` ticks after the break: [the presses, those the run's end cut off]. A press: {"whom": "it", "broken", "standing", "nobody", "refused", "no answer", or "down" (they were down
++## before it, so it isn't made), "gap": bh to them, "near", "pours": the beam still pours, "end": "land", "whiff", "air" or "none", "took": ticks from the press, "up": they were still flying as it landed}.
++func _cell(planet: int, tier: int, st: int, at: int) -> Array:
++	var su: Dictionary = PLAYS.duplicate(true)
++	su.merge({"horde": true, "intro": false, "planet": planet, "planetSize": "big", "touch": 2, "planetGen": 3, "aiLevel": "medium", "waves": 3, "juggle": true, "bodyHit": true}, true)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 21, {"p1": false, "p2": true}, su)
++	var A = S.fighters[0]
++	var hold: int = int(DirBeamMove.cfg().stageTicks[st - 1]) + 2
++	var t0: int = 30
++	var armed: bool = false   # the beam let go last has broken nobody yet
++	var job: Dictionary = {}
++	var got: Array = []
++	for t in range(TICKS):
++		A.hp = A.maxhp
++		A.ki = 100.0
++		A.power = 100.0
++		A.tier = tier
++		var M = S.fighters[S.horde.mark[0]]
++		var u: int = t - t0
++		var i := SimIntent.new()
++		i.mode = 0
++		var flew: bool = false   # the broken one still flies, before this tick
++		var now: bool = false   # the press is made on this tick
++		if not job.is_empty():
++			var B = job.body
++			var k: int = t - int(job.t)
++			flew = _flies(B)
++			if k >= at - 3 and k <= at + 2:
++				var dx: float = SimWrap.sdx(A.x, B.x)
++				var dy: float = B.y - A.y
++				var L: float = maxf(SimDetMath.hypot(dx, dy), 1.0)
++				i.mx = dx / L
++				i.my = dy / L
++			i.lightHeld = k >= at and k <= at + 2
++			if k == at:
++				job.gap = DirBands.dist(A, B) / BH
++				job.near = _near(S, A, B)
++				job.pours = SimBeamSeg.steers(S, A)
++				job.press = t
++				now = flew
++				i.light = now
++				i.lightHeld = now
++				if not now:
++					job.whom = "down"
++		elif u >= 0 and u <= hold:
++			armed = true
++			i.rsStart = u == 0
++			i.rsHeld = u < hold
++			i.rsRelease = u == hold
++			i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, M.x) >= 0.0 else SimStrikeRead.LEFT
++			i.rsMask = DirStick.RB
++			i.stanceMask |= DirStick.RB
++			i.rsAim = DirBeamSpace.sectorTo(S, A, M)
++		SimCore.step(S, [i, null, null, null, null])
++		var said: String = ""
++		for e in S.out.fx:
++			if e.type != "cue":
++				continue
++			if String(e.kind) == "horde_break" and String(e.cause) in ["beam", "signature"] and int(e.attacker) == 0 and int(e.stage) == st and armed:
++				armed = false
++				job = {"body": S.fighters[int(e.actor)], "t": t, "press": -1, "whom": "", "gap": 0.0, "near": false, "pours": false, "end": "none", "took": 0, "up": false}
++			elif int(e.actor) == 0 and String(e.kind) == "press_refused" and now:
++				said = "refused"
++			elif int(e.actor) == 0 and String(e.kind) == "horde_blow" and now and String(e.text) == "air":
++				said = "nobody"
++			elif int(e.actor) == 0 and String(e.kind) == "horde_blow" and not now and not job.is_empty() and String(job.whom) != "" and String(e.text) in ["land", "half", "whiff", "air"] and String(job.end) == "none":
++				job.end = "land" if String(e.text) == "half" else String(e.text)
++				job.took = t - int(job.press)
++				job.up = flew
++		if now:
++			if A.hd.at != 0:
++				var T = DirHorde._blowBody(S, A)
++				job.whom = "it" if T == job.body else ("broken" if DirHorde.broken(T) else "standing")
++			else:
++				job.whom = said if said != "" else "no answer"
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if not job.is_empty() and String(job.whom) != "":
++			if not String(job.whom) in ["it", "broken", "standing"] or String(job.end) != "none" or t - int(job.press) > MOST:
++				got.append(job)
++				job = {}
++		if job.is_empty() and u > hold + 2 and A.state == "free" and A.stunTicks <= 0 and not DirBeamMove.pending(A) and not S.beams.any(func(b): return b.A == A):
++			t0 = t + 12
++		if S.horde.over != 0:
++			break
++	SimCore.dispose(S)
++	return [got, 0 if job.is_empty() else 1]
++
++
++func _line(who: String, of: Array) -> String:
++	if of.is_empty():
++		return "  %s: none" % who
++	var c := {"it": 0, "broken": 0, "standing": 0, "nobody": 0, "refused": 0, "no answer": 0, "down": 0}
++	for q in of:
++		c[q.whom] += 1
++	var mine: Array = of.filter(func(q): return q.whom == "it")
++	var hit: Array = mine.filter(func(q): return q.end == "land" and q.up)
++	var took: Array = hit.map(func(q): return q.took)
++	took.sort()
++	var open: int = of.size() - int(c.down)
++	return "  %s: %d beams that broke somebody; %d down before the press; of %d presses %d at that one (%.0f in 100), %d at another broken one, %d at a standing one, %d at nobody, %d refused, %d no answer. At that one: %d land while they fly (%.0f in 100 of the presses)%s, %d land later, %d whiff or end in the air. %d of that one inside 15.6 bh at the press, %d presses while the beam pours" % [
++		who, of.size(), c.down, open, c["it"], 100.0 * c["it"] / maxf(1.0, open), c.broken, c.standing, c.nobody, c.refused, c["no answer"], hit.size(), 100.0 * hit.size() / maxf(1.0, open), "" if took.is_empty() else ", %d ticks after it (the middle one)" % took[took.size() / 2],
++		mine.filter(func(q): return q.end == "land" and not q.up).size(), mine.filter(func(q): return q.end != "land").size(), of.filter(func(q): return q.whom != "down" and q.gap <= 15.6).size(), of.filter(func(q): return q.whom != "down" and q.pours).size()]
++
++
++func _init() -> void:
++	_aim = bool(SimHorde.data().juggle.finish.get("breakAim", false))
++	_nearBh = float(DirHorde._tc().nearBh)
++	var planets: Array = [7, 4, 5, 9]
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",")).map(func(q): return int(q))
++	ok(_rules(true), "the crowd's beams are on for this count")
++	DirHorde.setPushForce(1)
++	DirHorde.setEndForce(1)
++	var lv: String = DirAI.level
++	print("big planets %s; beams.push on: %s; beams.endTouch on: %s; the chase after a last hit in this tree's data: %s; the swarm: %s; near is inside %.1f bh" % [str(planets), str(DirHorde.beamPushOn()), str(DirHorde._endForce == 1), str(DirPileChase.cfg().get("enabled", "not there")), str(SimHorde.data().get("swarm", {}).get("enabled", "not there")), _nearBh])
++	for st in range(1, 5):
++		for at in [18, 24]:
++			var all: Array = []
++			var cut: int = 0
++			for tier in ([1, 2, 4] if st < 4 else [2, 4]):   # (form 1 has three flashes)
++				var here: Array = []
++				for planet in planets:
++					var r: Array = _cell(planet, tier, st, at)
++					here.append_array(r[0])
++					cut += int(r[1])
++				print(_line("flash %d, form %d, a press at %d ticks" % [st, tier, at], here))
++				all.append_array(here)
++			print(_line("FLASH %d, a press at %d ticks, in all" % [st, at], all) + "; %d cut off by a run's end" % cut)
++			print(_line("    with a standing enemy near", all.filter(func(q): return q.whom != "down" and q.near)))
++			print(_line("    with nobody near", all.filter(func(q): return q.whom != "down" and not q.near)))
++			var lost: int = all.filter(func(q): return q.whom == "no answer").size()
++			ok(all.size() >= 40 and lost == 0, "flash %d, a press at %d ticks: %d beams that broke somebody (40, or the shares say nothing), %d presses without any answer (0)" % [st, at, all.size(), lost])
++	DirHorde.setPushForce(-1)
++	DirHorde.setEndForce(-1)
++	DirAI.level = lv
++	_rules(false)
++	print("BEAM PRESS COUNT: %d check(s), %d failed" % [checks, fails])
++	quit(1 if fails > 0 else 0)
