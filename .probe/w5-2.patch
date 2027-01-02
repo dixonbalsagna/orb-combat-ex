@@ -1,0 +1,148 @@
+diff --git a/render/camera/tests/seen_bh_read.gd b/render/camera/tests/seen_bh_read.gd
+index 3d00b5c..6c13b5b 100644
+--- a/render/camera/tests/seen_bh_read.gd
++++ b/render/camera/tests/seen_bh_read.gd
+@@ -8,6 +8,9 @@ extends SceneTree
+ ##   REACH rows  four times a second, without an enemy: would one standing so far off in that direction be whole in the picture? The distance that holds for each direction. Only printed.
+ ##   BOX rows    the same for every place in that box, its corners too, which no straight line from him reaches: how often all of it is in the picture, and a table by height and distance aside.
+ ## --seen=20 --box=20,20,20 is the control: it must find starts outside. --pace=swarm: lanes open 20 ticks after a blow, blows may land together, 10 ticks to settle (swarm-read's stand-in for the new Pile-On).
++## --two: the two boxes of 1 January 2027 (docs/camera/pending/seen-bh/RESULT-sb2-3.md): NEAR for one player or two close together, AWAY for two apart. It finds the distance between the players at which one
++## gives way to the other: RULE lines, one for each distance tried, with the wind-ups begun in the box that holds then and the misses among them; APART lines, how often the picture is split at each distance.
++## Wind-ups begun while the split opens or closes are in neither (the START line counts them). Every miss is printed, with the distance between the players and whether the enemy is whole in the partner's half. --apart=12 asks the bar at that one distance (one miss in BAR, rounded up).
+ ## Not asked: a body behind a hill, a house or the interface.
+ 
+ const LikeGame := preload("res://render/camera/tests/like_game.gd")
+@@ -25,6 +28,16 @@ const WAYS: Array = ["level", "45 up", "straight up", "45 down", "straight down"
+ const ASIDE: Array = [0.0, 2.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0]
+ const HIGH: Array = [8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 0.0, -1.0, -2.0, -3.0, -4.0]
+ 
++const NEAR: Array = [5.0, 3.2, 2.0]   # --two: aside, up, down, body heights
++const AWAY: Array = [3.0, 3.2, 2.0]
++const BAR := 200          # ... at most one miss in so many wind-ups begun inside the box that holds
++const TRY: Array = [0, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 30, 40, 1000]   # ... the distances between the players tried, body heights: from this one on they are apart (0: always, 1000: never)
++const STEP := 4.0         # ... the APART lines' steps
++
++var by_two: bool = false
++var apart: float = -1.0      # --apart: the distance whose row is a check
++var begun: Dictionary = {}   # camera -> a list: [aside, height, between the players (-1: alone), miss, whole in the partner's half]
++var drawn: Dictionary = {}   # camera -> step of the distance -> [moments, split, opening or closing]
+ var box: Array = [8.0, 5.0, 2.0]   # aside, up, down
+ var boxes: Dictionary = {}   # camera and place -> {n: moments asked, all: with the whole box in the picture, cells: height -> aside -> [asked, whole]}
+ var seeds: Array = []
+@@ -42,6 +55,11 @@ func _init() -> void:
+ 			play["seenBh"] = float(a.substr(7))
+ 		elif a.begins_with("--box="):
+ 			box = Array(a.substr(6).split(",", false)).map(func(v): return float(v))
++		elif a == "--two":
++			by_two = true
++		elif a.begins_with("--apart="):
++			by_two = true
++			apart = float(a.substr(8))
+ 		elif a.begins_with("--minutes="):
+ 			minutes = float(a.substr(10))
+ 		elif a == "--pace=swarm":
+@@ -70,8 +88,10 @@ func _init() -> void:
+ 		var c: Dictionary = tab[cam]
+ 		var fine: bool = int(c.box_out) == 0 and int(c.box_n) >= STARTS
+ 		bad += int(not fine)
+-		print("%s  BOX START %s: of %d wind-ups that began within %s (aside, up, down), %d with the enemy not whole in his picture" % ["ok   " if fine else "FAIL ", cam, c.box_n, str(box), c.box_out])
++		print("%s  BOX START %s: of %d wind-ups that began within %s (aside, up, down), %d with the enemy not whole in his picture" % ["     " if by_two else ("ok   " if fine else "FAIL "), cam, c.box_n, str(box), c.box_out])
+ 		print("       START %s: %d wind-ups began anywhere, %d with the enemy not whole in his picture (%d of them still not after 10 ticks, %d not once before the blow); the nearest of those %.1f body heights off, the farthest start %.1f; by place %s; past %s; by distance %s; with a body as wide as one lying down %d not whole; %d more began while the split opened or closed" % [cam, c.n, c.out, c.late, c.never, c.near if int(c.out) > 0 else 0.0, c.far, str(c.place), str(c.edge), str(c.dist), c.wide, c.turn])
++	if by_two:
++		bad = _rules()
+ 	for key in reach:
+ 		for way in WAYS:
+ 			if not reach[key].has(way):
+@@ -101,6 +121,43 @@ func _init() -> void:
+ 	quit(0 if bad == 0 and left.is_empty() and not tab.is_empty() else 1)
+ 
+ 
++## --two: what each distance tried gives, and how often the picture is split at each distance. Returns the checks failed: with --apart its row in every camera, else none but one that read too few.
++func _rules() -> int:
++	var bad: int = 0
++	for cam in tab:
++		var all: Array = begun.get(cam, [])
++		bad += int(apart < 0.0 and all.size() < STARTS)
++		for d in ([apart] if apart >= 0.0 else (TRY if String(cam).begins_with("two") else [1000])):
++			var got: Array = [0, 0, 0, 0]   # begun in the near box while it holds, misses there, and the same for the other
++			var half: int = 0               # ... misses that are whole in the partner's half
++			for b in all:
++				var away: bool = float(b[2]) >= float(d)
++				var x: Array = AWAY if away else NEAR
++				if float(b[0]) > float(x[0]) or float(b[1]) > float(x[1]) or float(b[1]) < -float(x[2]):
++					continue
++				got[2 * int(away)] += 1
++				got[2 * int(away) + 1] += int(b[3])
++				half += int(b[3] and b[4])
++			var fine: bool = got[1] <= ceili(float(got[0]) / BAR) and got[3] <= ceili(float(got[2]) / BAR) and got[0] + got[2] >= STARTS
++			if apart >= 0.0:
++				bad += int(not fine)
++			print("%s  RULE %s, apart from %.1f body heights: near box %s: %d begun, %d missed; apart box %s: %d begun, %d missed; of the missed %d whole in the partner's half" % [
++				("ok   " if fine else "FAIL ") if apart >= 0.0 else "     ", cam, float(d), str(NEAR), got[0], got[1], str(AWAY), got[2], got[3], half])
++		var steps: Array = drawn.get(cam, {}).keys()
++		steps.sort()
++		for k in steps:
++			var m: Array = drawn[cam][k]
++			print("      APART %s, %d to %d body heights between them: %d moments, split at %.1f%%, opening or closing at %.1f%%" % [cam, int(k * STEP), int((k + 1) * STEP), m[0], 100.0 * float(m[1]) / float(m[0]), 100.0 * float(m[2]) / float(m[0])])
++	return bad
++
++
++## How far apart the two players are, body heights; -1 when there's only one, or only one left in the match. One who is down still counts: the picture is still shared with them.
++static func _between(S: SimState, two: bool) -> float:
++	if not two or S.fighters[0].out or S.fighters[1].out:
++		return -1.0
++	return Vector2(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x), float(S.fighters[1].y) - float(S.fighters[0].y)).length() / DirBands.BH
++
++
+ func _match(sd: int, scene: String) -> void:
+ 	var two: bool = scene.begins_with("two")
+ 	var su: Dictionary = Calm.PLAYS.duplicate(true)
+@@ -166,6 +223,19 @@ func _match(sd: int, scene: String) -> void:
+ 						tab[c[0]].late += int(t - int(c[2][k]) > 10)
+ 						c[2].erase(k)
+ 			phase[k] = winds
++		if by_two and two and t % 15 == 0 and t > 120:
++			var far: float = _between(S, two)
++			if far >= 0.0:
++				for c in cams:
++					var fr: SplitFrame = c[1].current()
++					if not drawn.has(c[0]):
++						drawn[c[0]] = {}
++					var at: int = int(far / STEP)
++					if not drawn[c[0]].has(at):
++						drawn[c[0]][at] = [0, 0, 0]
++					drawn[c[0]][at][0] += 1
++					drawn[c[0]][at][1] += int(fr.sep >= 0.999 and fr.shows(0) and fr.shows(1))
++					drawn[c[0]][at][2] += int(_moves(fr))
+ 		if t % 15 == 0 and t > 120:
+ 			for s in range(2 if two else 1):
+ 				var P = S.fighters[s]
+@@ -201,11 +271,16 @@ func _start(c: Array, fr: SplitFrame, S: SimState, k: int, s: int, t: int) -> vo
+ 	var d: float = sqrt(dx * dx + dy * dy)
+ 	var past: Array = _past(fr, s, f.x, f.y, float(f.z))
+ 	var miss: bool = float(past[0]) > 0.5
++	var half: bool = miss and fr.shows(0) and fr.shows(1) and float(_past(fr, 1 - s, f.x, f.y, float(f.z))[0]) <= 0.5
++	var far: float = _between(S, not String(c[0]).begins_with("one"))
+ 	c[2].erase(k)
+ 	if _moves(fr):
+ 		o.turn += 1   # (the line is drawn, but both halves still show nearly the one view: counted apart)
+ 		return
+ 	o.n += 1
++	if not begun.has(c[0]):
++		begun[c[0]] = []
++	begun[c[0]].append([absf(dx), dy, far, miss, half])
+ 	if absf(dx) <= float(box[0]) and dy <= float(box[1]) and dy >= -float(box[2]):
+ 		o.box_n += 1
+ 		o.box_out += int(miss)
+@@ -224,8 +299,9 @@ func _start(c: Array, fr: SplitFrame, S: SimState, k: int, s: int, t: int) -> vo
+ 		o.near = minf(o.near, d)
+ 		o.edge[past[1]] = int(o.edge.get(past[1], 0)) + 1
+ 		c[2][k] = t
+-		if int(o.out) <= 12:
+-			print("  OUT seed %d tick %d, %s, %s: %.1f body heights off (%.1f across, %.1f up), %.0f px past %s; he himself %.0f px past the edge" % [int(S.game.seed), t, c[0], place, d, dx, dy, past[0], past[1], _past(fr, s, P.x, P.y, float(P.z))[0]])
++		if int(o.out) <= (200 if by_two else 12):
++			print("  OUT seed %d tick %d, %s, %s: %.1f body heights off (%.1f across, %.1f up), %.0f px past %s; he himself %.0f px past the edge; %s" % [int(S.game.seed), t, c[0], place, d, dx, dy, past[0], past[1], _past(fr, s, P.x, P.y, float(P.z))[0],
++				"alone" if far < 0.0 else ("the players %.1f apart, %s in the partner's half" % [far, "whole" if half else "not whole"] if fr.shows(0) and fr.shows(1) else "one view, the players %.1f apart" % far)])
+ 
+ 
+ func _reach(c: Array, fr: SplitFrame, S: SimState, s: int) -> void:

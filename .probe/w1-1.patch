@@ -1,0 +1,145 @@
+diff --git a/render/camera/tests/seen_bh_read.gd b/render/camera/tests/seen_bh_read.gd
+index 5a0f77e..3d00b5c 100644
+--- a/render/camera/tests/seen_bh_read.gd
++++ b/render/camera/tests/seen_bh_read.gd
+@@ -3,9 +3,11 @@ extends SceneTree
+ ##   godot --headless --path . --script res://render/camera/tests/seen_bh_read.gd -- --seeds=1000,1001 [--seen=20] [--pace=swarm] [--minutes=17]
+ ## Scenes, each seed: one player in the thick of it; one who keeps himself 12 body heights up; two who fight together; two who part and come back (the split). One player's match is watched by two cameras,
+ ## calm_brawl on and off; the game's own camera otherwise (like_game.gd), Reduce flashing on. His own picture is his half while two are drawn, else the one view.
+-##   START rows  every wind-up that begins: how far off, where, and whether the whole body was inside (1280x720, as the shaders draw it). One that begins while the split opens or closes is counted apart. The check: none outside, and at least STARTS read for each camera.
++##   START rows  every wind-up that begins: how far off, where, and whether the whole body was inside (1280x720, as the shaders draw it). One that begins while the split opens or closes is counted apart.
++##               The check: of those within --box of him (aside, up, down, body heights; Game Design's first values are 8, 5 and 2), none outside, and at least STARTS read for each camera.
+ ##   REACH rows  four times a second, without an enemy: would one standing so far off in that direction be whole in the picture? The distance that holds for each direction. Only printed.
+-## --seen=20 is the control: it must find starts outside. --pace=swarm: lanes open 20 ticks after a blow, blows may land together, 10 ticks to settle (swarm-read's stand-in for the new Pile-On).
++##   BOX rows    the same for every place in that box, its corners too, which no straight line from him reaches: how often all of it is in the picture, and a table by height and distance aside.
++## --seen=20 --box=20,20,20 is the control: it must find starts outside. --pace=swarm: lanes open 20 ticks after a blow, blows may land together, 10 ticks to settle (swarm-read's stand-in for the new Pile-On).
+ ## Not asked: a body behind a hill, a house or the interface.
+ 
+ const LikeGame := preload("res://render/camera/tests/like_game.gd")
+@@ -20,6 +22,11 @@ const LEANS := 37.0       # ... and of one leaning all the way over: a second co
+ const FAR: Array = [2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0, 16.0, 20.0]
+ const WAYS: Array = ["level", "45 up", "straight up", "45 down", "straight down", "2 below him"]
+ 
++const ASIDE: Array = [0.0, 2.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 12.0]
++const HIGH: Array = [8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 0.0, -1.0, -2.0, -3.0, -4.0]
++
++var box: Array = [8.0, 5.0, 2.0]   # aside, up, down
++var boxes: Dictionary = {}   # camera and place -> {n: moments asked, all: with the whole box in the picture, cells: height -> aside -> [asked, whole]}
+ var seeds: Array = []
+ var minutes: float = 17.0
+ var tab: Dictionary = {}     # camera -> the starts
+@@ -33,6 +40,8 @@ func _init() -> void:
+ 			seeds = Array(a.substr(8).split(",", false)).map(func(v): return int(v))
+ 		elif a.begins_with("--seen="):
+ 			play["seenBh"] = float(a.substr(7))
++		elif a.begins_with("--box="):
++			box = Array(a.substr(6).split(",", false)).map(func(v): return float(v))
+ 		elif a.begins_with("--minutes="):
+ 			minutes = float(a.substr(10))
+ 		elif a == "--pace=swarm":
+@@ -40,8 +49,8 @@ func _init() -> void:
+ 				play["gapTicks"][lv] = 20
+ 			play["spacingTicks"] = 0
+ 			play["settleTicks"] = 10
+-	if seeds.is_empty():
+-		print("seen_bh_read: FAILED to start: --seeds=1000,1001,...")
++	if seeds.is_empty() or box.size() != 3:
++		print("seen_bh_read: FAILED to start: --seeds=1000,1001,... and, if given, --box=<aside>,<up>,<down>")
+ 		quit(2)
+ 		return
+ 	print("seen_bh_read: a wind-up may start from %.1f body heights; pace %s, spacing %s, settle %s; rear %s; calmBrawl in the data %s" % [float(play["seenBh"]), str(play["gapTicks"]), str(play["spacingTicks"]), str(play["settleTicks"]), str(play["rear"]["enabled"]), str(CamPlaces.piece("calmBrawl"))])
+@@ -59,9 +68,10 @@ func _init() -> void:
+ 	var bad: int = 0
+ 	for cam in tab:
+ 		var c: Dictionary = tab[cam]
+-		var fine: bool = int(c.out) == 0 and int(c.n) >= STARTS
++		var fine: bool = int(c.box_out) == 0 and int(c.box_n) >= STARTS
+ 		bad += int(not fine)
+-		print("%s  START %s: %d wind-ups began, %d with the enemy not whole in his picture (%d of them still not after 10 ticks, %d not once before the blow); the nearest of those %.1f body heights off, the farthest start %.1f; by place %s; past %s; by distance %s; with a body as wide as one lying down %d not whole; %d more began while the split opened or closed" % ["ok   " if fine else "FAIL ", cam, c.n, c.out, c.late, c.never, c.near if int(c.out) > 0 else 0.0, c.far, str(c.place), str(c.edge), str(c.dist), c.wide, c.turn])
++		print("%s  BOX START %s: of %d wind-ups that began within %s (aside, up, down), %d with the enemy not whole in his picture" % ["ok   " if fine else "FAIL ", cam, c.box_n, str(box), c.box_out])
++		print("       START %s: %d wind-ups began anywhere, %d with the enemy not whole in his picture (%d of them still not after 10 ticks, %d not once before the blow); the nearest of those %.1f body heights off, the farthest start %.1f; by place %s; past %s; by distance %s; with a body as wide as one lying down %d not whole; %d more began while the split opened or closed" % [cam, c.n, c.out, c.late, c.never, c.near if int(c.out) > 0 else 0.0, c.far, str(c.place), str(c.edge), str(c.dist), c.wide, c.turn])
+ 	for key in reach:
+ 		for way in WAYS:
+ 			if not reach[key].has(way):
+@@ -78,6 +88,15 @@ func _init() -> void:
+ 					holds = FAR[j]
+ 				said.append("%d: %.1f%%" % [int(FAR[j]), 100.0 * float(row[j][1]) / float(row[j][0])])
+ 			print("REACH %s, %s: always whole up to %d body heights; whole at %s (%d asked at 2)" % [key, way, int(holds), ", ".join(said), row[0][0]])
++	for key in boxes:
++		var b: Dictionary = boxes[key]
++		print("BOX %s: all of %s (aside, up, down) whole in his picture at %.1f%% of %d moments" % [key, str(box), 100.0 * float(b.all) / maxf(float(b.n), 1.0), b.n])
++		for h in HIGH:
++			var said: Array = []
++			for w in ASIDE:
++				var cell: Array = b.cells.get("%d %d" % [int(h), int(w)], [0, 0])
++				said.append("-" if int(cell[0]) == 0 else "%.1f" % [100.0 * float(cell[1]) / float(cell[0])])
++			print("    %+d up, aside %s: whole %s %%" % [int(h), str(ASIDE.map(func(v): return int(v))), " ".join(said)])
+ 	print("seen_bh_read: %d of %d seeds played in %.1f minutes; NOT played: %s; %s" % [seeds.size() - left.size(), seeds.size(), float(Time.get_ticks_msec() - t0) / 60000.0, str(left), "passed" if bad == 0 and left.is_empty() else "FAILED"])
+ 	quit(0 if bad == 0 and left.is_empty() and not tab.is_empty() else 1)
+ 
+@@ -107,7 +126,7 @@ func _match(sd: int, scene: String) -> void:
+ 		var cam: String = scene if two else "%s, calm_brawl %s" % [scene, "on" if on else "off"]
+ 		cams.append([cam, r, {}])
+ 		if not tab.has(cam):
+-			tab[cam] = {"n": 0, "out": 0, "late": 0, "never": 0, "near": 1.0e9, "far": 0.0, "place": {}, "edge": {}, "dist": {}, "wide": 0, "turn": 0}
++			tab[cam] = {"n": 0, "out": 0, "late": 0, "never": 0, "near": 1.0e9, "far": 0.0, "place": {}, "edge": {}, "dist": {}, "wide": 0, "turn": 0, "box_n": 0, "box_out": 0}
+ 	var phase: Dictionary = {}   # place -> whether it was winding up last tick
+ 	var t: int = 0
+ 	while t < TICKS:
+@@ -154,6 +173,7 @@ func _match(sd: int, scene: String) -> void:
+ 					continue
+ 				for c in cams:
+ 					_reach(c, c[1].current(), S, s)
++					_box(c, c[1].current(), S, s)
+ 		t += 1
+ 	print("  MATCH seed %d, %s: %d ticks, %s" % [sd, scene, t, su["aiLevel"]])
+ 	SimCore.dispose(S)
+@@ -186,6 +206,9 @@ func _start(c: Array, fr: SplitFrame, S: SimState, k: int, s: int, t: int) -> vo
+ 		o.turn += 1   # (the line is drawn, but both halves still show nearly the one view: counted apart)
+ 		return
+ 	o.n += 1
++	if absf(dx) <= float(box[0]) and dy <= float(box[1]) and dy >= -float(box[2]):
++		o.box_n += 1
++		o.box_out += int(miss)
+ 	o.wide += int(float(_past(fr, s, f.x, f.y, float(f.z), LEANS)[0]) > 0.5)
+ 	o.far = maxf(o.far, d)
+ 	var at: String = ("above" if dy > absf(dx) else ("below" if dy < -absf(dx) else ("ahead" if dx * float(P.face) > 0.0 else "behind"))) + (" and 1.5 or more lower" if dy <= -1.5 and -dy <= absf(dx) else "")
+@@ -241,6 +264,38 @@ func _reach(c: Array, fr: SplitFrame, S: SimState, s: int) -> void:
+ 				reach[key][way][j][1] += int(_past(fr, s, x, y, float(P.z))[0] <= 0.5)
+ 
+ 
++## Every place of the table, and whether the whole of the box is in the picture at this moment. A place in the ground isn't asked: nobody stands there.
++func _box(c: Array, fr: SplitFrame, S: SimState, s: int) -> void:
++	if _moves(fr):
++		return
++	var P = S.fighters[s]
++	var key: String = "%s, %s" % [c[0], _view(fr, S, P)]
++	if not boxes.has(key):
++		boxes[key] = {"n": 0, "all": 0, "cells": {}}
++	var b: Dictionary = boxes[key]
++	var whole: bool = true
++	for w in ASIDE:
++		for side in ([1.0] if float(w) == 0.0 else [-1.0, 1.0]):
++			var x: float = SimWrap.wrap(float(P.x) + float(w) * float(side) * DirBands.BH)
++			var g: float = SimFighter.floorFor(S, P, x, P.z)
++			for h in HIGH + [(g - float(P.y)) / DirBands.BH]:   # (the last: standing on the ground there)
++				var y: float = float(P.y) + float(h) * DirBands.BH
++				if y < g - 0.5:
++					continue
++				var seen: bool = float(_past(fr, s, x, y, float(P.z))[0]) <= 0.5
++				if not seen and float(w) <= float(box[0]) and float(h) <= float(box[1]) and float(h) >= -float(box[2]):
++					whole = false
++				if not HIGH.has(h):
++					continue   # (the table has the set heights only)
++				var at: String = "%d %d" % [int(h), int(w)]
++				if not b.cells.has(at):
++					b.cells[at] = [0, 0]
++				b.cells[at][0] += 1
++				b.cells[at][1] += int(seen)
++	b.n += 1
++	b.all += int(whole)
++
++
+ ## How far a standing body at (x, y, z) is past the edge of seat s's own picture, or past the line between the halves: [px, which]. 0: whole in it.
+ static func _past(g: SplitFrame, s: int, x: float, y: float, z: float, half: float = HALF) -> Array:
+ 	var i: int = s if g.shows(s) else 1 - s
