@@ -1,0 +1,15 @@
+World: beam_groove, the burn says the narrower width too (the view reads width back from burn). On top of 1-groove.patch. NOT parsed, not run.
+diff --git a/sim/world/crater.gd b/sim/world/crater.gd
+index 40315df..ddb212e 100644
+--- a/sim/world/crater.gd
++++ b/sim/world/crater.gd
+@@ -662,6 +662,9 @@ static func _scorch(S: SimState, x: float, P: float, variant: String, cause, vk:
+ 	var hw: float = (SCORCH_HW0 + SCORCH_HW_P * P) * vk[1]
+ 	var depth: float = (SCORCH_D0 + SCORCH_D_P * P) * vk[0]
+ 	var inten: float = clampf(SCORCH_INT0 + SCORCH_INT_P * P, 0.0, 1.0)
++	var byW: Array = WorldCraters.beamGroove(int(cause.tier) if (cause != null and "tier" in cause) else int(round(P)))
++	if not byW.is_empty():   # the view reads a groove's width back from its burn (render/core/ground_field.gd groove_half): burn as the narrower beam would
++		inten = clampf(SCORCH_INT0 + SCORCH_INT_P * ((SCORCH_HW0 + SCORCH_HW_P * P) * float(byW[1]) - SCORCH_HW0) / SCORCH_HW_P, 0.0, 1.0)
+ 	var y0: float = WorldTerrain.groundY(S, x)
+ 	var stored: bool = false
+ 	if S.planetGen >= 3 and "store" in S:   # gen 3: the sample is also a record at a planet point (burn and groove); S.scorch below is written as ever and laid again from the store after a swing (WorldStore.layScorch); with a frame the groove is the store's, not S.deform's

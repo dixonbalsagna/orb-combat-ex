@@ -1,0 +1,166 @@
+World: beam_groove, a beam's groove smaller at the lower forms (switch beam_groove, off). Alone on 2dc39fbd1. NOT parsed, not run.
+diff --git a/data/biomes/craters.json b/data/biomes/craters.json
+index 7c13ad1..7b17ba3 100644
+--- a/data/biomes/craters.json
++++ b/data/biomes/craters.json
+@@ -50,6 +50,12 @@
+     "crust": { "radius": 0.9, "depth": 0.9, "rim": 0.8, "steep": 1.3, "glowTicks": 480, "cracks": "star_glowing", "ejecta": "crust_plates" },
+     "shingle": { "radius": 1.1, "depth": 0.8, "rim": 0.9, "steep": 0.7, "refill": 0.3, "refillTicks": 120, "fill": "waterNearSea", "seaCols": 30, "cracks": "none", "ejecta": "pebble_spray" }
+   },
++  "beamGroove": {
++    "_about": "The groove a beam cuts and the houses it undermines, by the firer's form 1 to 4, as factors on today's width and depth (Orb, 1 January 2027: the gouges look good but are a little too big, most at the lower forms). Form 4 is today's. Off: left out of what is hashed.",
++    "enabled": false,
++    "width": [0.7, 0.8, 0.9, 1.0],
++    "depth": [0.75, 0.85, 0.95, 1.0]
++  },
+   "struggleMeet": {
+     "enabled": false,
+     "_note": "Where a beam struggle does its damage: the meeting point (docs/world/struggle-meet.md; numbers from Game Design, docs/design/power-scale.md 'By stage, as data for World'; Legal RL-232, RL-242, RL-243, RL-246). Read by sim/world/struggle_meet.gd, apart from the module's switch. Off: nothing calls it and a match is as it was. energy: each beam brings its fighter's energy times its stage share (E(level) x stage / count); E_meet is the two added, times sigMul if either is a signature. fEnd: the share of E_meet dug by the ending (overwhelm and letGo are times the run's share of fullRunSec). The bowl is radius.k x sqrt(dug energy), its depth depthShare of it, dug once under the point by the special dig. heightReach: the energy is cut by 1 - height / (ofRadius x the radius before the cut), height the point's lowest above the ground in the last second; above the reach it is an air burst (no bowl). minE: under it a dent, so a scorch instead. perPulse: no digging while it runs. during: the ring at the point grows from ringFromBh to ringToBh body heights, at most one every ringMinGapSec, and the buildings inside it take the beam's damage. wave: the radius is the crater's (radiusOfCrater); fallReach: the share of the radius inside which a building falls, dent: the hit points a building takes from there to the lip, falling to nothing at the lip, keep: the share a building past the level cap is left at; glassHpShare: a tower within the radius before the height cut is taken to this share of its hit points (windows out, stage 1: keep it under stages.json hpAt[0]); bodyHeight: units. overwhelmCarve: the winner's beam carves from the point outward (Encounter's); carveAlongBeams false: the beams carve nothing from the moment their fronts meet (Encounter's).",
+diff --git a/sim/world/crater.gd b/sim/world/crater.gd
+index c91456b..40315df 100644
+--- a/sim/world/crater.gd
++++ b/sim/world/crater.gd
+@@ -634,6 +634,9 @@ static func deepen(S: SimState, x: float, cause, k: float, z: float = NAN) -> fl
+ ## vk is the variant's [depth factor, width factor]: its row's scorch in data/combat/sigvariants.json, which the
+ ## director passes; [1, 1] is the plain groove. variant is the name the scorch event carries.
+ static func scorch(S: SimState, x: float, P: float, variant: String, cause, z: float = NAN, vk: Array = [1.0, 1.0]) -> void:
++	var by: Array = WorldCraters.beamGroove(int(cause.tier) if (cause != null and "tier" in cause) else int(round(P)))   # the groove by the firer's form (craters.json beamGroove; off: empty)
++	if not by.is_empty():
++		vk = [float(vk[0]) * float(by[0]), float(vk[1]) * float(by[1])]
+ 	SimField.far()
+ 	_scorchRead(S, x, P, variant, cause, z, vk)
+ 	SimField.near()
+diff --git a/sim/world/craters.gd b/sim/world/craters.gd
+index 147d0dc..3ed5e96 100644
+--- a/sim/world/craters.gd
++++ b/sim/world/craters.gd
+@@ -231,6 +231,15 @@ static func data() -> Dictionary:
+ 	return _d
+ 
+ 
++## A beam's groove by the firer's form (craters.json beamGroove): [depth factor, width factor], or empty with the block off.
++static func beamGroove(tier: int) -> Array:
++	var g: Dictionary = parsed().get("beamGroove", {})
++	if g.is_empty():
++		return []
++	var i: int = clampi(tier - 1, 0, 3)
++	return [float(g.depth[i]), float(g.width[i])]
++
++
+ static func parsed() -> Dictionary:
+ 	if not _loaded:
+ 		_load()
+@@ -356,6 +365,8 @@ static func _load() -> void:
+ 		G_SETTLE_G = bool(j.globe.get("settleGrooves", false))
+ 		G_DEEP = j.globe.get("deep", {})
+ 	_d = j
++	if j.get("beamGroove", {}).get("enabled", false) != true:   # off: the block is not in what is hashed, so a match plays and reads as before it
++		j.erase("beamGroove")
+ 	_parsed = j
+ 	K_ON = bool(j.enabled)
+ 	K_BUILT = bool(j.touchBuilt)
+diff --git a/sim/world/tools/beam_groove_check.gd b/sim/world/tools/beam_groove_check.gd
+new file mode 100644
+index 0000000..c2f149f
+--- /dev/null
++++ b/sim/world/tools/beam_groove_check.gd
+@@ -0,0 +1,56 @@
++extends SceneTree
++## beam_groove (craters.json): a beam's groove by the firer's form. One match per reading on the default world; one scorch sample under a fighter of each
++## form, the drop of the ground at its middle and across it, with the block off and on. Form 4's factors are 1: on must equal off there (the control that
++## the factor is what changes the others). The last line is the verdict.
++##
++##   godot --headless --path . --script res://sim/world/tools/beam_groove_check.gd
++
++var failed: int = 0
++
++
++func _say(ok: bool, what: String) -> void:
++	if not ok:
++		failed += 1
++	print("%s %s" % ["ok  " if ok else "FAIL", what])
++
++
++## [depth at the middle, how wide the cut is, units] of one sample.
++func _cut(tier: int, block: Dictionary) -> Array:
++	var P: Dictionary = WorldCraters.parsed()
++	if block.is_empty():
++		P.erase("beamGroove")
++	else:
++		P["beamGroove"] = block
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 1, {}, {})
++	var x: float = float(S.fighters[0].x) + 3000.0
++	S.fighters[0].tier = tier
++	var before: Array = []
++	for i in range(-80, 81):
++		before.append(WorldTerrain.groundY(S, x + i * 16.0))
++	WorldCrater.scorch(S, x, float(tier), "", S.fighters[0])
++	var deep: float = 0.0
++	var wide: int = 0
++	for i in range(-80, 81):
++		var drop: float = before[i + 80] - WorldTerrain.groundY(S, x + i * 16.0)
++		if i == 0:
++			deep = drop
++		if drop > 1.0:
++			wide += 16
++	SimCore.dispose(S)
++	return [deep, wide]
++
++
++func _initialize() -> void:
++	var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/craters.json"))
++	var block: Dictionary = j.get("beamGroove", {}).duplicate(true)
++	block["enabled"] = true
++	print("beam groove check: the data file has it %s" % ("on" if WorldCraters.parsed().has("beamGroove") else "off"))
++	for tier in [1, 2, 3, 4]:
++		var off: Array = _cut(tier, {})
++		var on: Array = _cut(tier, block)
++		var same: bool = on[0] == off[0] and on[1] == off[1]
++		var small: bool = on[0] < off[0] and on[1] < off[1]
++		_say(off[0] > 0.0 and (same if tier == 4 else small), "form %d: depth %.1f to %.1f units, width %d to %d units" % [tier, off[0], on[0], off[1], on[1]])
++	print("BEAM GROOVE CHECK: %s (%d failed)" % ["PASS" if failed == 0 else "FAIL", failed])
++	quit(0 if failed == 0 else 1)
+diff --git a/tools/schemas/biomes-craters.schema.json b/tools/schemas/biomes-craters.schema.json
+index 6ba245e..661d7c9 100644
+--- a/tools/schemas/biomes-craters.schema.json
++++ b/tools/schemas/biomes-craters.schema.json
+@@ -56,6 +56,18 @@
+         "energy": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 1, "maximum": 100 } }
+       }
+     },
++    "beamGroove": {
++      "type": "object",
++      "description": "A beam's groove by the firer's form (WorldCraters.beamGroove). Optional: missing or off, the groove is as before.",
++      "required": ["enabled", "width", "depth"],
++      "additionalProperties": false,
++      "patternProperties": { "^_": { "type": "string" } },
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "width": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0.25, "maximum": 2 } },
++        "depth": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0.25, "maximum": 2 } }
++      }
++    },
+     "globe": {
+       "type": "object",
+       "description": "The planet store's rules for a mark (WorldCraters.globe*; docs/world/globe-step2.md). Optional: missing, the defaults are these numbers with repeats 0. Read whether or not the module is on.",
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..8c53ea5 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -365,6 +365,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "beam_groove",
++      "what": "A beam cuts a smaller groove at the lower forms.",
++      "owner": "World (docs/world/pending/beam-ground/)",
++      "file": "data/biomes/craters.json",
++      "path": ["beamGroove", "enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "streets_laid",
+       "what": "Streets stay in the towns: roads, kerbs and sidewalks are painted where the towns were built, so they no longer run along your heading over hills and fields after the course turns, no longer slide about during a turn, and a crater no longer seems to dig up a road.",

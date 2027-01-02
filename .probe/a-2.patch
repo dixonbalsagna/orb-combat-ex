@@ -1,0 +1,230 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 60e85f0..498af07 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -3459,6 +3459,7 @@ static func _strike(S: SimState, f) -> void:
+ 		SimFx.cue(S, f, "horde_pack", "miss", String(P.keys))   # judged on arrival (Game Design, rulings-2026-12-13.md section 5, 15 December): no unwarned blow lands from the rear third.
+ 		S.out.fx[S.out.fx.size() - 1].reason = "rear"   # It's thrown and misses, touching nothing, and the body hangs open as after any miss
+ 		return
++	var flies: bool = spoilsOn() and _tg(P, T_HOLD) != 0 and _breath(P) == _tg(P, T_HB)   # (spoils) a held press on its way to its target, and no hit on it yet
+ 	var guard: bool = P.act.guardSince >= 0
+ 	if guard and S.tick - P.act.guardSince <= blockTicks() and S.tick >= DirInterrupt.gi(P, DirInterrupt.PB_LOCK):   # the game's window for a blow and its lockout
+ 		SimFx.cue(S, P, "horde_pack", "blocked", String(f.keys))
+@@ -3481,12 +3482,14 @@ static func _strike(S: SimState, f) -> void:
+ 	var spoils: bool = spoilsOn() and not downs and not DirOpenHand.reaching(P) and not DirOpenHand.holding(P) and not DirOpenHand.opened(P)   # (a grab, its opening after a miss, and the blow that puts them down, are as ever)
+ 	if spoils and SimHorde.KINDS[f.hd.kind] in _c().spoils.small:
+ 		var charging: bool = _smallBlow(S, P)
+-		if _tg(P, T_HOLD) != 0:
++		if flies:
+ 			_ts(P, T_HB, _breath(P))   # (a held press on its way to its target flies on: _holdStep)
+ 		SimFx.cue(S, P, "horde_pack", "hit", String(f.keys))
+ 		if charging:
+ 			SimFx.cue(S, P, "horde_charge", "shrug", SimHorde.KINDS[f.hd.kind])
+ 		return   # a small blow: what the player is doing goes on
++	if spoilsOn() and _tg(P, T_HOLD) != 0:
++		_ts(P, T_HB, -1)   # a big one ends it, whatever lands with it (the hit mark is the time of the last hit, so a small blow's on the same tick would hide it)
+ 	var stays: Array = _bigBlow(S, P) if spoils else [false, false, false]   # a big one: what outlasts it
+ 	_heldEnd(S, P, "hit")   # section 2b: a hit on them ends the flurry at once (its blow on the way is spoiled below)
+ 	DirOpenHand.cut(S, P)   # ... and a grab's reach, or its hold: whoever they held falls
+diff --git a/sim/director/tools/spoils_check.gd b/sim/director/tools/spoils_check.gd
+index 02d13cd..0353368 100644
+--- a/sim/director/tools/spoils_check.gd
++++ b/sim/director/tools/spoils_check.gd
+@@ -1,9 +1,11 @@
+ extends SceneTree
+ ## What a pack blow spoils in Pile-On (docs/design/swarm.md section 3; horde.json spoils, off on main):
+-##   godot --headless --path . --script res://sim/director/tools/spoils_check.gd [-- --only=charges,letgo,taps,runs] [-- --ticks=2400]
++##   godot --headless --path . --script res://sim/director/tools/spoils_check.gd [-- --only=charges,crowd,flight,letgo,taps,runs] [-- --ticks=2400]
+ ## The staged rows put one pack blow at a time on a player who charges B, the right stick's strike or a beam, or taps, and read the tick of every flash, what was thrown and what it cost. Each
+ ## has its control: the switch off, which has to lose it. Then whole runs at big planets 7, 4, 5 and 9 on Easy, Easy with slower attacks and Medium, off and on, for section 5's two charge rows:
+ ## nothing ended by a small blow, and the second flash within 42 ticks of the press in 9 of 10 charges no big blow landed on.
++## Two questions of the Executive Producer's: three small enemies at once slow a charge and never stop it (crowd), and a small blow never shields a player from a big one's in the same few ticks
++## (crowd, and flight: a held press flying at its target).
+ ## A held X, the hold that aims the last hit and a grab have their rows where they live: held_check.gd stops, finish_check.gd cut, open_hand_check.gd hit.
+ 
+ const PLAYS: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
+@@ -46,7 +48,7 @@ func _init() -> void:
+ 	DirHorde.setChargeForce(1)
+ 	DirHorde.setHeldForce(1)
+ 	ok(DirBeamSpace.on() and DirBeamMove.on() and DirBeamMove.strikeOn() and DirHorde.beamsOn() and DirHorde.chargeOn() and DirHorde.heldOn(), "the crowd's beams and charges, the plain hold's flashes and the held X are on for this check")
+-	for r in [["charges", _charges], ["letgo", _letgo], ["taps", _taps], ["runs", _runs]]:
++	for r in [["charges", _charges], ["crowd", _crowd], ["flight", _flight], ["letgo", _letgo], ["taps", _taps], ["runs", _runs]]:
+ 		if only.is_empty() or only.has(r[0]):
+ 			print("-- " + r[0])
+ 			(r[1] as Callable).call()
+@@ -56,8 +58,8 @@ func _init() -> void:
+ 
+ # --------------------------------------------------------------------------------------------------------------------------- staging
+ 
+-## Seat 0 in the air, a bruiser 1 bh ahead that never swings and can't be worn down, and the one that hits, 9 bh off; the lanes shut and nobody else to come.
+-func _stage() -> SimState:
++## Seat 0 in the air, a bruiser 1 bh ahead that never swings and can't be worn down, and the one that hits, 9 bh off; the lanes shut and nobody else to come. bodies 3: another that hits beside it.
++func _stage(bodies: int = 2) -> SimState:
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, 21, {"p1": false, "p2": true}, PLAYS.duplicate(true))
+ 	for _t in range(40):
+@@ -87,7 +89,7 @@ func _stage() -> SimState:
+ 	for n in range(SimHorde.places):
+ 		var k: int = SimHorde.seats + n
+ 		var f = S.fighters[k]
+-		if n < 2:
++		if n < bodies:
+ 			SimHorde.fresh(S, k, String(SimHorde.packCfg(BRUISER).fighter), SimWrap.wrap(A.x + (1.0 if n == 0 else 9.0) * BH), A.y)
+ 			f.out = false
+ 			SimHorde.clearBody(f.hd)
+@@ -136,27 +138,32 @@ func _press(S: SimState, how: String, t: int, hold: int, M) -> SimIntent:
+ 
+ ## `how` pressed on tick 0 and held `hold` ticks, and the pack blows `hits` on the player, [tick, kind], each landing inside that tick's step as a real one does. flash: every change of the
+ ## flashes, [tick, flash]; thrown: what landed or was fired, by its flash (-1 nothing); landed and took: the blows on the player and the body they cost; kept: "shrug" said; hand: the blow was
+-## still to come as the first hit landed.
++## still to come as the first hit landed. Two hits on one tick are two enemies' blows, landing in the order they're given.
+ func _play(how: String, hold: int, hits: Array, brink: bool = false) -> Dictionary:
+-	var S := _stage()
++	var pair: bool = hits.any(func(h): return hits.filter(func(g): return int(g[0]) == int(h[0])).size() > 1)
++	var S := _stage(3 if pair else 2)
+ 	var A = S.fighters[0]
+ 	var M = S.fighters[SimHorde.seats]
+-	var N = S.fighters[SimHorde.seats + 1]
++	var by: Array = [S.fighters[SimHorde.seats + 1]] + ([S.fighters[SimHorde.seats + 2]] if pair else [])
+ 	var r := {"flash": [], "thrown": -1, "lost": false, "landed": 0, "took": 0.0, "kept": 0, "hand": false, "down": false}
+ 	for t in range(hold + 60):
+ 		A.ki = 100.0
+ 		A.hp = A.maxhp
+ 		A.brink = false
+-		for f in [M, N]:
++		for f in [M] + by:
+ 			f.hd.phase = 5
+ 			f.hd.t = S.tick + 1000000
+ 			f.hd.at = 0
+-		N.x = SimWrap.wrap(A.x + 9.0 * BH)
+-		N.y = A.y
++		for N in by:
++			N.x = SimWrap.wrap(A.x + 9.0 * BH)
++			N.y = A.y
++		var nth: int = 0
+ 		for h in hits:
+ 			if t == int(h[0]):
++				var N = by[nth]
++				nth += 1
+ 				A.brink = brink
+-				S.horde.mark[SimHorde.seats + 1] = 0
++				S.horde.mark[S.fighters.find(N)] = 0
+ 				N.hd.kind = int(h[1])
+ 				N.hd.phase = 3
+ 				N.hd.at = S.tick + 1
+@@ -244,6 +251,115 @@ func _charges() -> void:
+ 	DirHorde.setSpoilsForce(-1)
+ 
+ 
++## Three small enemies at once, each swinging every 12 ticks, so one lands every 4; and the worst any number of them can do. A charge goes back at most 6 ticks in 12, so it always climbs: with no
++## hits its flashes come 12, 28 and 46 ticks in, at worst 18, 46 and 76. Then a small blow with a big one: on the same tick, in either order, and 3 ticks before it. Never better than the big one alone.
++func _crowd() -> void:
++	var spoils: Dictionary = SimHorde.data().spoils
++	var every: int = int(spoils.everyTicks)
++	for how in [B, STICK, BEAM]:
++		DirHorde.setSpoilsForce(1)
++		var free: Dictionary = _play(how, 110, [])
++		var f: Array = free.flash.map(func(q): return int(q[0]))
++		ok(f.size() == 3 and f[1] - f[0] == 16 and f[2] - f[0] == 34 and free.thrown == 3, "%s held 110 ticks, nobody hits: the flashes at %s, thrown at %d (3)" % [how, str(free.flash), free.thrown])
++		if f.size() != 3:
++			continue
++		var f1: int = f[0]
++		var f2: int = f[1]
++		var three: Array = []
++		for n in range(26):
++			three.append([f1 - 9 + 4 * n, [FODDER, SPEEDSTER, FODDER][n % 3]])   # (from the charge's third tick)
++		var on: Dictionary = _play(how, 110, three)
++		var want: Array = [[f1 + 3, 1], [f1 + 25, 2], [f1 + 51, 3]]
++		ok(on.flash == want and on.thrown == 3 and not on.lost and on.landed == 26, "%s, three small enemies at once, a blow every 4 ticks: every flash still comes, later: %s (%s), thrown at %d (3), blows landed %d (26)" % [how, str(on.flash), str(want), on.thrown, on.landed])
++		DirHorde.setSpoilsForce(0)
++		var off: Dictionary = _play(how, 110, three)
++		ok(off.lost and off.flash.is_empty(), "... the control, the switch off: lost (%s), no flash (%s)" % [str(off.lost), str(off.flash)])
++		DirHorde.setSpoilsForce(1)
++		spoils["everyTicks"] = 1
++		var often: Dictionary = _play(how, 110, three)
++		spoils["everyTicks"] = every
++		ok(often.flash.is_empty() and often.landed == 26, "... the control, every blow setting it back (everyTicks 1): it never flashes (%s)" % str(often.flash))
++		var worst: Dictionary = _play(how, 110, [11, 27, 39, 57, 69].map(func(q): return [f1 - 12 + q, FODDER]))
++		want = [[f1 + 6, 1], [f1 + 34, 2], [f1 + 64, 3]]
++		ok(worst.flash == want and worst.thrown == 3, "... and small blows as badly timed as they can be: %s (%s)" % [str(worst.flash), str(want)])
++		for w in [["8 ticks after the first flash", f1 + 8], ["as the second flash shows", f2]]:
++			var alone: Dictionary = _play(how, 80, [[w[1], BRUISER]])
++			for v in [["a small one first on the same tick", [[w[1], FODDER], [w[1], BRUISER]]], ["a small one just after it on the same tick", [[w[1], BRUISER], [w[1], FODDER]]]]:
++				var both: Dictionary = _play(how, 80, v[1])
++				ok(both.flash == alone.flash and both.lost == alone.lost and both.thrown == alone.thrown and both.landed == 2 and both.took > alone.took,
++					"%s, a bruiser's blow %s, %s: as the bruiser's alone: %s (%s), lost %s (%s), thrown at %d (%d), and both hurt (%.2f, over %.2f)" % [how, w[0], v[0], str(both.flash), str(alone.flash), str(both.lost), str(alone.lost), both.thrown, alone.thrown, both.took, alone.took])
++			ok(alone.lost == (int(w[1]) == int(f1) + 8), "... alone it %s (lost %s)" % ["ends the charge" if int(w[1]) == int(f1) + 8 else "costs one flash", str(alone.lost)])
++		var near: Dictionary = _play(how, 80, [[f2 - 2, FODDER], [f2 + 1, BRUISER]])
++		ok(near.lost and near.thrown == -1, "%s, a small blow 3 ticks before a bruiser's that would have cost one flash: the charge is short of that flash now, and lost (%s)" % [how, str(near.lost)])
++	DirHorde.setSpoilsForce(-1)
++
++
++## A held X whose target is 28 bh off (the kept target's hold, interrupts.json target.hold; off on main): it flies there after hold.ticks. A small blow lets it go on, a big one ends it, and the two on
++## one tick end it too, in either order: before it has taken off, and on its way. (The hit mark is the time of the last hit, so two on a tick leave one mark: before the take-off nothing else tells.)
++func _flight() -> void:
++	var t: Dictionary = DirInterrupt.data().target
++	var was: Array = [t.enabled, t.hold.enabled]
++	t.enabled = true
++	t.hold.enabled = true
++	DirHorde.setHeldForce(0)   # (near or far, a held X is this hold's)
++	var n: int = int(t.hold.ticks)
++	var none: Array = _fly([], 4, n + 10)
++	ok(not none[0] and none[2], "a held X, its target 28 bh off, nobody hits: not flying at tick 4 (%s), flying at tick %d (%s)" % [str(none[0]), n + 10, str(none[2])])
++	for w in [["a small one", [FODDER], true], ["a bruiser's", [BRUISER], false], ["a small one, then a bruiser's on the same tick", [FODDER, BRUISER], false], ["a bruiser's, then a small one on the same tick", [BRUISER, FODDER], false]]:
++		for at in [4, n + 4]:
++			for v in [1, 0]:
++				DirHorde.setSpoilsForce(v)
++				var got: Array = _fly(w[1], at, n + 10)
++				var on: bool = bool(w[2]) and v == 1
++				ok(got[0] == (at > n) and got[1] == (w[1] as Array).size() and got[2] == on, "... hit by %s %s, the switch %s: blows landed %d, flying at tick %d %s (%s)" % [w[0], "on its way" if at > n else "before it takes off", "on" if v == 1 else "off", got[1], n + 10, str(got[2]), str(on)])
++	DirHorde.setHeldForce(1)
++	DirHorde.setSpoilsForce(-1)
++	t.enabled = was[0]
++	t.hold.enabled = was[1]
++
++
++## The blows of `kinds` on tick `at` of a held X, read on tick `to`: [flying as they come, blows landed, flying at the end].
++func _fly(kinds: Array, at: int, to: int) -> Array:
++	var S := _stage(3)
++	var A = S.fighters[0]
++	var M = S.fighters[SimHorde.seats]
++	var out: Array = [false, 0, false]
++	M.x = SimWrap.wrap(A.x + 28.0 * BH)
++	for t in range(to):
++		A.hp = A.maxhp
++		A.brink = false
++		M.hd.phase = 5
++		M.hd.t = S.tick + 1000000
++		M.hd.at = 0
++		for n in range(2):
++			var N = S.fighters[SimHorde.seats + 1 + n]
++			N.hd.phase = 5
++			N.hd.t = S.tick + 1000000
++			N.hd.at = 0
++			N.x = SimWrap.wrap(A.x - 12.0 * BH)   # (behind and far: the press never takes it for its target)
++			N.y = A.y
++			if t == at and n < kinds.size():
++				S.horde.mark[S.fighters.find(N)] = 0
++				N.hd.kind = int(kinds[n])
++				N.hd.phase = 3
++				N.hd.at = S.tick + 1
++				N.x = SimWrap.wrap(A.x + A.face * 0.6 * BH)
++		if t == at:
++			out[0] = DirHorde._tg(A, DirHorde.T_GO) == 1
++		var i := SimIntent.new()
++		i.mode = 0
++		i.light = t == 0
++		i.lightHeld = true
++		SimCore.step(S, [i, null, null, null, null])
++		for e in S.out.fx:
++			out[1] += 1 if e.type == "cue" and int(e.actor) == 0 and String(e.kind) == "horde_pack" and String(e.text) == "hit" else 0
++		S.out.fx.clear()
++		S.out.feed.clear()
++	out[2] = DirHorde._tg(A, DirHorde.T_GO) == 1
++	SimCore.dispose(S)
++	return out
++
++
+ ## Let go at the first flash and at the second, and hit 2 ticks later, before it lands or fires.
+ func _letgo() -> void:
+ 	for how in [B, STICK, BEAM]:
