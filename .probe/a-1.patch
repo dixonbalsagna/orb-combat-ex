@@ -1,0 +1,13 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..2595f51 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1499,6 +1499,7 @@
+       "to": true,
+       "needs": ["planet_change"]
+     },
+-    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true}
++    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true},
++    {"id": "pile_posts", "what": "In Pile-On a waiting enemy holds itself small, and one about to hit you throws a limb far out.", "owner": "Animation (docs/animation/pile-on-posts.md); Game Design (docs/design/swarm.md)", "file": "data/anim/horde.json", "path": ["posts", "enabled"], "from": false, "to": true}
+   ]
+ }
