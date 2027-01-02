@@ -1,0 +1,107 @@
+diff --git a/render/tools/one_pass_check.gd b/render/tools/one_pass_check.gd
+index 86a0ddfc8a85bb69f73dfb42d3e9af9390064e34..ba270c80ef319b507a8762669de0d2ee5248d9f9 100644
+--- a/render/tools/one_pass_check.gd
++++ b/render/tools/one_pass_check.gd
+@@ -48,6 +48,7 @@ func _run() -> void:
+ 	await process_frame
+ 	RenderTileField.one_pass = false
+ 	RenderTileStore.on = false
++	RenderTileField.mask2d = true   # as in every copy players get (places.json mask2d, row place_mask). Without it nearly the whole line counts as town, and no open land was found for the trench, the burn and the heap
+ 	for p in planets:
+ 		_one(int(p))
+ 	_ok(through == planets.size(), "%d of %d planets looked at to the end" % [through, planets.size()])
+@@ -121,6 +122,7 @@ func _arr(d: Vector3) -> Array:
+ func _blows(name_: String) -> Array:
+ 	var x0: float = RenderTileField.middle_x(S)
+ 	var at: Dictionary = {"dry": null, "sea": null, "town": null, "lake": null}
++	var spare = null
+ 	for c in range(0, SimConst.NC, 7):
+ 		var x: float = fposmod(x0 + float(c) * SimConst.COL, SimConst.W)
+ 		var d: Vector3 = fd.dir_at(x, 0.0, S.frame0)
+@@ -132,6 +134,11 @@ func _blows(name_: String) -> Array:
+ 			at.sea = d
+ 		elif at.dry == null and w == 0.0 and h > 100.0:
+ 			at.dry = d
++		elif spare == null and h > 100.0:
++			spare = d
++	if at.dry == null and spare != null:
++		print("     %s: no open land on the line, so the blows for it are laid in a town" % name_)
++		at.dry = spare
+ 	for rec in S.fieldRecs:
+ 		if str(rec.k) == "lake":
+ 			at.lake = Vector3(rec.c[0], rec.c[1], rec.c[2]).normalized()
+@@ -208,10 +215,12 @@ func _both(spots: Array, name_: String, marks: bool) -> void:
+ 	var took: Array = [0, 0]
+ 	var wets: int = 0
+ 	var first: String = ""
++	var made: Dictionary = {}           # by tile, the pass's notes and grooves
+ 	for k in keys:
+ 		_make(k, false)                 # (World's own lattice is worked out once: neither way pays for it)
+ 		var a: Array = _make(k, false)
+ 		var b: Array = _make(k, true)
++		made[k] = [b[2], b[3]]
+ 		took[0] += a[5]
+ 		took[1] += b[5]
+ 		wets += int(a[6] != b[6])
+@@ -242,7 +251,7 @@ func _both(spots: Array, name_: String, marks: bool) -> void:
+ 		fd._job_key = -1
+ 	print("     %s: %d tiles; %d points with water, %d dug, %d in rubble or a groove; %.1f ms a tile point by point, %.1f in one pass" % [name_, keys.size(), seen[0], seen[1], seen[2], took[0] / 1000.0 / keys.size(), took[1] / 1000.0 / keys.size()])
+ 	if marks:
+-		_ok(seen[1] > 0 and seen[2] > 0, "%s: the tiles do have the blows in them" % name_)
++		_held(made, name_)
+ 	_ok(n > 0 and off == [0, 0, 0, 0] and wets == 0, "%s, 1. same: of %d points %d differ in height, %d in water, %d in kind, %d in the note of what was dug; %.6f and %.6f units at most%s" % [name_, n, off[0], off[1], off[2], off[3], high, wet, "" if first == "" else "; the first: " + first])
+ 	_ok(bits == 0, "%s, 2. alone: %d points read by themselves differ from the pass's" % [name_, bits])
+ 	_ok(fd._layer.size() == held and stops > keys.size(), "%s: none of them went into the store on the way, and the pass was stopped and went on %d times" % [name_, stops])
+@@ -251,6 +260,52 @@ func _both(spots: Array, name_: String, marks: bool) -> void:
+ 	RenderTileField.read_all = false
+ 
+ 
++## Each mark of the match: where it is, how deep, and which of the tiles looked at hold it, by their points inside its reach that carry a note or a groove. Every kind of blow has to be in one.
++func _held(made: Dictionary, name_: String) -> void:
++	var marks: Array = []   # [kind, its two ends, reach, depth, by tile size: points inside, points with something in them]
++	var names: Dictionary = {WorldStore.KIND_CRATER: "crater", WorldStore.KIND_TRENCH: "trench", WorldStore.KIND_SCORCH: "burn", WorldStore.KIND_HEAP: "heap"}
++	var st: PackedFloat64Array = S.store
++	for i in range(int(S.storeN)):
++		var o: int = i * WorldStore.STRIDE
++		var kd: int = int(st[o])
++		var a := Vector3(st[o + 1], st[o + 2], st[o + 3])
++		var line: bool = kd == WorldStore.KIND_TRENCH
++		marks.append([str(names.get(kd, "kind %d" % kd)), a, Vector3(st[o + 4], st[o + 5], st[o + 6]) if line else a, float(st[o + 8]) if line else float(st[o + 4]), float(st[o + 7]) if line else float(st[o + 5]), {}])
++	for k in made:
++		var c: PackedByteArray = made[k][0]
++		var g: PackedFloat32Array = made[k][1]
++		var wide: int = 512 >> ((k >> 3) & 7)
++		for q in range(TEX * TEX):
++			var d: Vector3 = fd._point_dir(k, q % TEX - 1, q / TEX - 1)
++			for m in marks:
++				if d.dot(m[1]) < 0.99:
++					continue
++				var on: Vector3 = Geometry3D.get_closest_point_to_segment(d * fd.R, (m[1] as Vector3) * fd.R, (m[2] as Vector3) * fd.R) if m[1] != m[2] else (m[1] as Vector3) * fd.R
++				if on.distance_to(d * fd.R) >= float(m[3]):
++					continue
++				if not m[5].has(wide):
++					m[5][wide] = [0, 0, {}]
++				m[5][wide][0] += 1
++				m[5][wide][1] += int(c[q * 4 + 3] != 255 or g[q] != 0.0)
++				m[5][wide][2][k] = true
++	var shown: Dictionary = {}
++	for i in range(marks.size()):
++		var m: Array = marks[i]
++		var said: Array = []
++		for wide in m[5]:
++			said.append("%d units: %d tiles, %d points inside, %d with something" % [wide, m[5][wide][2].size(), m[5][wide][0], m[5][wide][1]])
++			shown[m[0]] = int(shown.get(m[0], 0)) + int(m[5][wide][1])
++		var mid: Vector3 = ((m[1] as Vector3) + (m[2] as Vector3)).normalized()
++		var zs: float = asin(clampf(mid.dot(fd._s0), -1.0, 1.0)) * fd.R
++		print("     mark %d, a %s at x %.0f, %.0f beside the line, %.0f wide from its middle, %.0f deep or high: %s" % [i, m[0], fposmod(float(S.frame0.x0) + atan2(mid.dot(fd._t0), mid.dot(fd._p0)) * fd.R, SimConst.W), zs, m[3], m[4], "; ".join(said) if not said.is_empty() else "in none of the tiles looked at"])
++	var want: Array = ["crater", "trench", "burn"]
++	if fd._heaps_now():
++		want.append("heap")
++	else:
++		print("     %s: this data draws no heaps, so none is asked for" % name_)
++	_ok(want.all(func(w: String) -> bool: return int(shown.get(w, 0)) > 0), "%s: the tiles do have the blows in them: points with something in them by kind %s" % [name_, shown])
++
++
+ func _stored(keys: Array, name_: String) -> void:
+ 	var asked: int = 0
+ 	var same: int = 0

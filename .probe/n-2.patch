@@ -1,0 +1,83 @@
+diff --git a/render/tools/one_pass_check.gd b/render/tools/one_pass_check.gd
+index b4f18f6d12f6d24c042dd0d2c02f23ef97cd2455..86a0ddfc8a85bb69f73dfb42d3e9af9390064e34 100644
+--- a/render/tools/one_pass_check.gd
++++ b/render/tools/one_pass_check.gd
+@@ -86,7 +86,7 @@ func _one(planet: int) -> void:
+ 		_ok(false, "%s: this game can't play it" % name_)
+ 		return
+ 	fd = tg.field
+-	_ok(_rest() and int(S.storeN) == 0, "%s (%s): the ground's work is done and there's no mark yet" % [name_, "World's new planets" if WorldStarts.setName() == "new-planet" else "today's planets"])
++	_ok(_rest(), "%s (%s): the ground's work is done; the match starts with %d mark(s), where the fighters landed" % [name_, "World's new planets" if WorldStarts.setName() == "new-planet" else "today's planets", int(S.storeN)])
+ 	var spots: Array = []
+ 	var x0: float = RenderTileField.middle_x(S)
+ 	for q in range(16):
+@@ -160,20 +160,39 @@ func _make(k: int, pass_: bool) -> Array:
+ 	RenderTileField.one_pass = pass_
+ 	RenderTileField.read_all = true
+ 	fd._start(k)
++	fd._job_h = _junk()   # (the last tile's points are still in them: one that's left out would pass for made)
++	fd._job_t = _junk()
++	fd._job_b = _junk()
++	var c := PackedByteArray()
++	c.resize(TEX * TEX * 4)
++	c.fill(77)
++	fd._job_c = c
+ 	var t0: int = Time.get_ticks_usec()
+ 	if pass_:
+-		while not fd._rows_once(Time.get_ticks_usec(), -1):
+-			pass
++		while not fd._rows_once(RenderTileField.clock_us(), -1):   # (the field's own clock, which counts work here and not time: by the real one it never stopped)
++			stops += 1
+ 	else:
+ 		while fd._job_at < fd._job_n:   # (with no time given it stops at every fourth point, the last one too: before the tile's stored)
+-			fd._fill_job(Time.get_ticks_usec(), -1)
++			fd._fill_job(RenderTileField.clock_us(), -1)
+ 	var us: int = Time.get_ticks_usec() - t0
+ 	var out: Array = [fd._job_h.duplicate(), fd._job_t.duplicate(), fd._job_c.duplicate(), fd._job_g.duplicate(), fd._job_b.duplicate(), us, fd._job_any_wet]
+ 	fd._job_key = -1
+ 	return out
+ 
+ 
++var stops: int = 0
++
++
++func _junk() -> PackedFloat32Array:
++	var a := PackedFloat32Array()
++	a.resize(TEX * TEX)
++	a.fill(NAN)
++	return a
++
++
+ func _both(spots: Array, name_: String, marks: bool) -> void:
++	stops = 0
++	var held: int = fd._layer.size()
+ 	var keys: Array = []
+ 	for d in spots:
+ 		for L in range(RenderTileField.LEVELS):
+@@ -205,7 +224,8 @@ func _both(spots: Array, name_: String, marks: bool) -> void:
+ 			var dw: float = absf(a[1][q] - b[1][q])
+ 			var ca: int = a[2][q * 4 + 3]
+ 			var cb: int = b[2][q * 4 + 3]
+-			var bad: Array = [not dh <= SLACK, not dw <= SLACK, (a[2][q * 4] & RenderTileField.KIND_BITS) != (b[2][q * 4] & RenderTileField.KIND_BITS), absi(ca - cb) > 1]
++			var all: bool = absf(a[0][q] - b[0][q]) <= SLACK and absf(a[3][q] - b[3][q]) <= SLACK and absf(a[4][q] - b[4][q]) <= SLACK   # (one that was never made is no number, and no more than SLACK off it)
++			var bad: Array = [not all, not dw <= SLACK, (a[2][q * 4] & RenderTileField.KIND_BITS) != (b[2][q * 4] & RenderTileField.KIND_BITS), absi(ca - cb) > 1]
+ 			high = maxf(high, dh)
+ 			wet = maxf(wet, dw)
+ 			for e in range(4):
+@@ -225,6 +245,7 @@ func _both(spots: Array, name_: String, marks: bool) -> void:
+ 		_ok(seen[1] > 0 and seen[2] > 0, "%s: the tiles do have the blows in them" % name_)
+ 	_ok(n > 0 and off == [0, 0, 0, 0] and wets == 0, "%s, 1. same: of %d points %d differ in height, %d in water, %d in kind, %d in the note of what was dug; %.6f and %.6f units at most%s" % [name_, n, off[0], off[1], off[2], off[3], high, wet, "" if first == "" else "; the first: " + first])
+ 	_ok(bits == 0, "%s, 2. alone: %d points read by themselves differ from the pass's" % [name_, bits])
++	_ok(fd._layer.size() == held and stops > keys.size(), "%s: none of them went into the store on the way, and the pass was stopped and went on %d times" % [name_, stops])
+ 	_stored(keys, name_)
+ 	RenderTileField.one_pass = false
+ 	RenderTileField.read_all = false
+@@ -242,7 +263,7 @@ func _stored(keys: Array, name_: String) -> void:
+ 		for step in range(2000):
+ 			if fd._job_key != k:
+ 				break
+-			fd._fill_job(Time.get_ticks_usec(), 200)
++			fd._fill_job(RenderTileField.clock_us(), 200)
+ 		fd._job_key = -1
+ 		if not fd.has(k):
+ 			continue
