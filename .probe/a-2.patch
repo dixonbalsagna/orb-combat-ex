@@ -1,0 +1,161 @@
+diff --git a/render/camera/tests/throw_top_read.gd b/render/camera/tests/throw_top_read.gd
+index e1a65b2..d177010 100644
+--- a/render/camera/tests/throw_top_read.gd
++++ b/render/camera/tests/throw_top_read.gd
+@@ -7,6 +7,8 @@ extends SceneTree
+ ## --proof: the sweep's own match instead (seed 3, pitch 49, the dash off as the sweep pins it), its own camera with the top off and on. Top off must show split_sweep's 0.0933 near 236.57 s (sweep1 F).
+ ## Pitch 49 is a debug key's, not a player's. A throw is one after a beam struggle, from throw-wide taking it to the tick it lets go. For each: the most the picture goes in a tick and changes its pace (widths, half the zoom's change counted in the step), and for how long,
+ ## on how many ticks at a stretch and by how many px a fighter isn't whole in the picture (1280x720, as the shaders draw them).
++## --parts: the level cameras only, and for each throw with a step over the line every tick near it or over it, taken apart (ROW lines): what the picture would have done without throw-wide's push (throw-wide's own one view is in that), the push,
++## what came after that, and the zoom's half. The PARTS lines count the ticks over the line by what put them there. With seed 12 among the seeds its throw at 356.37 s must show tt1's 0.1621 and 0.1316.
+ 
+ const LikeGame := preload("res://render/camera/tests/like_game.gd")
+ const VW := 1280.0
+@@ -20,6 +22,10 @@ var seeds: Array = []
+ var minutes: float = 17.0
+ var sums: Dictionary = {}
+ var proof: bool = false
++var parts: bool = false
++const NEAR := 0.07       # --parts: a tick from this step on gets a row ...
++const ROWS := 40         # ... this many a throw at most; how many were left out is printed
++var known: Dictionary = {}   # --parts: seed 12's throw, by camera
+ var same: bool = true   # --proof: the sweep's figure came out
+ 
+ 
+@@ -29,6 +35,8 @@ func _init() -> void:
+ 			seeds = Array(a.substr(8).split(",", false)).map(func(v): return int(v))
+ 		elif a.begins_with("--minutes="):
+ 			minutes = float(a.substr(10))
++		elif a == "--parts":
++			parts = true
+ 		elif a == "--proof":
+ 			proof = true
+ 			seeds = [3]
+@@ -53,6 +61,16 @@ func _init() -> void:
+ 		throws += int(s.n)
+ 		none += int(int(s.n) == 0)
+ 		print("ALL %s: %d throws, %d with a step over %.3f, %d with a change of pace over it; the most %.4f and %.4f; somebody not whole in %d throws, %d ticks in all, %d at a stretch, %.0f px at the most; held back on %d ticks; %d cuts" % [key, s.n, s.step, LINE, s.pace, s.most, s.turn, s.out, s.ticks, s.run, s.px, s.held, s.cuts])
++	if parts:
++		for key in sums:
++			var s: Dictionary = sums[key]
++			print("PARTS %s: %d pictures over the line (a tick with both halves over it counts twice): %d by the move alone, %d only with the zoom's half; %d had been over it without the push, %d not; on %d the push changed, on %d the top held a push back, in either half; the parts miss the whole by %.5f at most" % [key, s.p_n, s.p_move, s.p_n - s.p_move, s.p_base, s.p_n - s.p_base, s.p_push, s.p_held, s.p_off])
++		if 12 in seeds and not (12 in left):
++			for it in [["one player, pitch 0, top off", 0.1621], ["one player, pitch 0, top on", 0.1316], ["two people, pitch 0, top off", 0.1621], ["two people, pitch 0, top on", 0.1316]]:
++				var got: float = float(known.get(it[0], -1.0))
++				var right: bool = absf(got - float(it[1])) < 0.0002
++				same = same and right
++				print("KNOWN %s: seed 12, the throw at 356.37 s, %s: %.4f (tt1 had %.4f)" % ["ok" if right else "FAILED", it[0], got, it[1]])
+ 	print("throw_top_read: %d of %d matches played in %.1f minutes; NOT played: %s" % [seeds.size() - left.size(), seeds.size(), float(Time.get_ticks_msec() - t0) / 60000.0, str(left)])
+ 	quit(0 if left.is_empty() and throws > 0 and none == 0 and same else 1)
+ 
+@@ -85,10 +103,10 @@ func _match(sd: int) -> void:
+ 		for top in [false, true]:
+ 			cams.append(_cam("the sweep's own, pitch 49, top %s" % ["on" if top else "off"], -1, _rig(S, false, 49.0, top, true), top))
+ 	for who in ([] if proof else [0, 2]):
+-		for pitch in [0.0, 49.0]:
++		for pitch in ([0.0] if parts else [0.0, 49.0]):
+ 			for top in [false, true]:
+ 				cams.append(_cam("%s, pitch %d, top %s" % ["one player" if who == 0 else "two people", int(pitch), "on" if top else "off"], who, _rig(S, red, pitch, top, false), top))
+-	if not proof:
++	if not proof and not parts:
+ 		cams.append(_cam("two people, pitch 49, top off, the travel budget ON (not the game)", 2, _rig(S, red, 49.0, false, false, true), false))
+ 	var t: int = 0
+ 	while t < MOST and not (S.game.ko != null and S.game.koT > 3.0):
+@@ -120,20 +138,26 @@ func _match(sd: int) -> void:
+ 
+ func _cam(name_: String, who: int, r: SplitRig, top: bool) -> Dictionary:
+ 	if not sums.has(name_):
+-		sums[name_] = {"n": 0, "step": 0, "pace": 0, "most": 0.0, "turn": 0.0, "out": 0, "ticks": 0, "run": 0, "px": 0.0, "held": 0, "cuts": 0}
+-	return {"name": name_, "who": who, "rig": r, "top": top, "prev": null, "v": [null, null], "now": null, "most": [0.0, 0]}
++		sums[name_] = {"n": 0, "step": 0, "pace": 0, "most": 0.0, "turn": 0.0, "out": 0, "ticks": 0, "run": 0, "px": 0.0, "held": 0, "cuts": 0, "p_n": 0, "p_move": 0, "p_base": 0, "p_push": 0, "p_held": 0, "p_off": 0.0}
++	return {"held_was": 0, "was": [null, null], "name": name_, "who": who, "rig": r, "top": top, "prev": null, "v": [null, null], "now": null, "most": [0.0, 0]}
+ 
+ 
+ func _see(c: Dictionary, S: SimState, t: int) -> void:
+ 	var fr: SplitFrame = c.rig.current()
+ 	var on: bool = c.rig._tw_slot >= 0
+ 	if on and c.now == null:
+-		c.now = {"at": t, "step": 0.0, "step_t": 0, "over": 0, "turn": 0.0, "turn_t": 0, "cuts": 0, "out": [0, 0], "run": [0, 0], "long": [0, 0], "px": [0.0, 0.0], "where": ["", ""]}
++		c.now = {"at": t, "step": 0.0, "step_t": 0, "over": 0, "turn": 0.0, "turn_t": 0, "cuts": 0, "out": [0, 0], "run": [0, 0], "long": [0, 0], "px": [0.0, 0.0], "where": ["", ""], "rows": [], "left": 0}
+ 	var n = c.now   # (the tick it lets go is still asked: a push that's dropped then would show here)
+ 	var prev: SplitFrame = c.prev
+ 	var was: Array = c.v
+ 	c.v = [null, null]
+ 	var r: SplitRig = c.rig
++	var held: bool = int(r.tw_held) > int(c.held_was)
++	c.held_was = int(r.tw_held)
++	var last: Array = c.was   # (--parts: each half as the rig had it last tick: without the push, with it, and as drawn)
++	c.was = [null, null]
++	for i in range(2):
++		c.was[i] = [Vector2(r._tgt_prev[i].x, r._tgt_prev[i].y), Vector2(r._od[i].x, r._od[i].y), Vector2(float(fr.cam_x[i]), float(fr.cam_y[i]))]
+ 	if prev != null and not fr.cut and r._ov_kind == "" and not r.intro_active and not r.fold_active and r._lg_slot < 0 and not r._lg_rel:   # (as split_sweep.gd's _travel_scan)
+ 		for i in range(2):
+ 			if _share(fr, i) < 0.2 or _share(prev, i) < 0.2:
+@@ -146,6 +170,8 @@ func _see(c: Dictionary, S: SimState, t: int) -> void:
+ 			if n == null:
+ 				continue
+ 			n.over += int(step > LINE * 1.02)
++			if parts and step > NEAR:
++				_row(c, n, S, prev, fr, i, t, d, step, held, last[i])
+ 			if step > float(n.step):
+ 				n.step = step
+ 				n.step_t = t
+@@ -171,6 +197,43 @@ func _see(c: Dictionary, S: SimState, t: int) -> void:
+ 		_end(c, int(S.game.seed))
+ 
+ 
++## --parts: one tick of half i taken apart. prev and fr are what was drawn last tick and this one. The rig keeps where the picture would have gone without the push (_tgt_prev, which is that only
++## while the travel budget is off) and where the push left it (_od). The push is a shift on top of the picture's own way, so what it does in a tick is how much that shift changed; so for what came
++## after it. All in widths, x to the right and y up.
++func _row(c: Dictionary, n: Dictionary, S: SimState, prev: SplitFrame, fr: SplitFrame, i: int, t: int, d: Vector2, step: float, held: bool, last) -> void:
++	if last == null:
++		return   # (never: a step needs a tick before it)
++	var r: SplitRig = c.rig
++	var z: float = float(fr.cam_z[i])
++	var now: Array = c.was[i]
++	var own: Vector2 = _by(last[0], now[0], z)
++	var push: Vector2 = _by(now[0], now[1], z) - _by(last[0], last[1], z)
++	var after: Vector2 = _by(now[1], now[2], z) - _by(last[1], last[2], z)
++	var zoom: float = 0.5 * log(z / float(prev.cam_z[i]))
++	if step > LINE * 1.02:
++		var s: Dictionary = sums[c.name]
++		s.p_n += 1
++		s.p_move += int(d.length() > LINE * 1.02)
++		s.p_base += int((own + after).length() + absf(zoom) > LINE * 1.02)
++		s.p_push += int(push.length() > 0.001)
++		s.p_held += int(held)
++		s.p_off = maxf(s.p_off, (own + push + after).distance_to(d))
++	if n.rows.size() >= ROWS:
++		n.left += 1
++		return
++	var who: Array = []
++	for k in range(2):
++		var f = S.fighters[k]
++		who.append("player %d %s going (%.3f, %.3f)" % [k + 1, f.state, float(f.vx) * SplitRig.DT * z / VW, float(f.vy) * SplitRig.DT * z / VW])
++	n.rows.append("  ROW +%d half %d: %.4f = the move (%.4f, %.4f), and %.4f for the zoom going %s; its own (%.4f, %.4f), the push (%.4f, %.4f), after it (%.4f, %.4f); the top held a push back, in either half: %s; %s; %s; split %.2f, wanted %s; e %.2f; shot '%s' %.2f; chase %d; peak %.2f; reveal %.2f; throw-wide's one view %s; swing %.2f; zoom %.4f" % [
++		t - int(n.at), i + 1, step, d.x, d.y, absf(zoom), "in" if zoom > 0.0 else "out", own.x, own.y, push.x, push.y, after.x, after.y, "yes" if held else "no", who[0], who[1],
++		r.sep, "yes" if r.split_wanted else "no", r.e, r.solo_kind, r.solo_w, r.chase_slot, r._pk_mix, r.reveal_w, "on" if r._tw_t >= 0.0 else "over", r.swing_t, z])
++
++
++static func _by(from: Vector2, to: Vector2, z: float) -> Vector2:
++	return Vector2(SimWrap.sdx(from.x, to.x), to.y - from.y) * z / VW
++
++
+ ## How much of the screen half i has (split_sweep.gd's _share).
+ static func _share(fr: SplitFrame, i: int) -> float:
+ 	if not fr.shows(i):
+@@ -202,6 +265,14 @@ func _end(c: Dictionary, sd: int) -> void:
+ 	print("THROW seed %d, %s, from t=%.2f s: step %.4f at +%d (over the line on %d ticks), pace %.4f at +%d; player 1 not whole %d ticks (%d on end, %.0f px past %s), player 2 %d (%d, %.0f px past %s)" % [sd, c.name, float(n.at) / 60.0, n.step, n.step_t - n.at, n.over, n.turn, n.turn_t - n.at,
+ 		n.out[0], n.long[0], n.px[0], n.where[0] if n.where[0] != "" else "nothing", n.out[1], n.long[1], n.px[1], n.where[1] if n.where[1] != "" else "nothing"])
+ 
++	if parts and int(n.over) > 0:
++		for l in n.rows:
++			print(l)
++		if int(n.left) > 0:
++			print("  ROW: %d more ticks of this throw near the line or over it aren't printed" % n.left)
++	if parts and sd == 12 and absf(float(n.at) / 60.0 - 356.37) < 0.05:
++		known[c.name] = n.step
++
+ 
+ ## How far fighter f is past the edge of the picture, or past the line between the halves, in the half that has most of them: [px, which]. 0: whole in one of them.
+ func _past(g: SplitFrame, f) -> Array:

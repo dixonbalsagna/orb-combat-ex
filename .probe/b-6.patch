@@ -1,0 +1,138 @@
+diff --git a/render/camera/tests/jolt_count.gd b/render/camera/tests/jolt_count.gd
+index 115bc63..713a1b1 100644
+--- a/render/camera/tests/jolt_count.gd
++++ b/render/camera/tests/jolt_count.gd
+@@ -8,6 +8,9 @@ extends SceneTree
+ ## A picture is one half (or the one view) on one tick. It's over the line when it moves by more than 0.094 of the width, half the zoom's change counted in, as throw_top_read.gd has it. Pictures over the line less than
+ ## 12 ticks apart in the same half are ONE jolt; its kind and what the match was doing are those of its biggest step.
+ 
++## --mend: a third camera watches the same match with both mends on (cutAim and doorWhole; docs/camera/pending/jolt-mend), and then it IS a check. Red unless: today's camera (the control) runs on after a cut and
++## begins a door part way at least once each; the mended one never does either; and it has no more jolts, and none bigger, than today's.
++
+ const LikeGame := preload("res://render/camera/tests/like_game.gd")
+ const Top := preload("res://render/camera/tests/throw_top_read.gd")
+ const VW := 1280.0
+@@ -27,6 +30,7 @@ var minutes: float = 17.0
+ var sums: Dictionary = {}
+ var right: bool = true
+ var known: int = 0
++var mend: bool = false   # --mend
+ var why: float = 0.0     # --why: steps from here up are traced; 0: none
+ 
+ 
+@@ -36,6 +40,8 @@ func _init() -> void:
+ 			seeds = Array(a.substr(8).split(",", false)).map(func(v): return int(v))
+ 		elif a.begins_with("--minutes="):
+ 			minutes = float(a.substr(10))
++		elif a == "--mend":
++			mend = true
+ 		elif a.begins_with("--why="):
+ 			why = float(a.substr(6))
+ 	if seeds.is_empty():
+@@ -60,21 +66,52 @@ func _init() -> void:
+ 			var n: Array = s.n[k]
+ 			var of: int = int(n[0]) + int(n[1]) + int(n[2])
+ 			all += of
+-			print("KIND %s, today: %s: %d jolts, %.2f a minute; in %s %d, in %s %d, in %s %d; %d pictures, the most %.4f; %d jolts over 0.120; in %d the player went the same way at least 0.8 as fast" % [
++			print("KIND %s: %s: %d jolts, %.2f a minute; in %s %d, in %s %d, in %s %d; %d pictures, the most %.4f; %d jolts over 0.120; in %d the player went the same way at least 0.8 as fast" % [
+ 				who, KINDS[k], of, float(of) / mins, WHERE[0], n[0], WHERE[1], n[1], WHERE[2], n[2], s.pics[k], s.most[k], s.big[k], s.goes[k]])
+-		print("ALL %s, today: %d jolts in %.1f minutes of fight, %.2f a minute; a struggle's throw was on for %.1f of those minutes; %d ticks weren't asked (a cut, or a shot composed beforehand)" % [who, all, mins, float(all) / mins, float(s.thrown) / 3600.0, s.not_asked])
++		print("ALL %s: %d jolts in %.1f minutes of fight, %.2f a minute; a struggle's throw was on for %.1f of those minutes; %d ticks weren't asked (a cut, or a shot composed beforehand)" % [who, all, mins, float(all) / mins, float(s.thrown) / 3600.0, s.not_asked])
+ 	print("jolt_count: %d of %d matches played in %.1f minutes; NOT played: %s; tt2's tallies %s" % [seeds.size() - left.size(), seeds.size(), float(Time.get_ticks_msec() - t0) / 60000.0, str(left), "weren't asked" if known == 0 else ("came out again" if right else "did NOT come out")])
+-	quit(0 if left.is_empty() and right and known > 0 else 1)
++	var good: bool = _verdict() if mend else true
++	quit(0 if left.is_empty() and right and known > 0 and good else 1)
++
++
++## --mend: what has to hold, each line OK or FAIL.
++func _verdict() -> bool:
++	var good: bool = true
++	for who in ["one player", "two people"]:
++		var was: Dictionary = sums.get(who, {})
++		var now: Dictionary = sums.get(who + " MENDED", {})
++		if was.is_empty() or now.is_empty():
++			print("FAIL %s: nothing was counted" % who)
++			good = false
++			continue
++		var a: int = 0
++		var b: int = 0
++		for k in range(KINDS.size()):
++			a += int(was.n[k][0]) + int(was.n[k][1]) + int(was.n[k][2])
++			b += int(now.n[k][0]) + int(now.n[k][1]) + int(now.n[k][2])
++		for row in [
++			["control: today the picture runs on in the tick after a cut (%d times)" % was.after_cut, int(was.after_cut) > 0],
++			["control: today a door begins part way (%d of %d)" % [was.part_door, was.doors], int(was.part_door) > 0],
++			["mended, the picture never runs on after a cut (%d times)" % now.after_cut, int(now.after_cut) == 0],
++			["mended, no door begins part way (%d of %d)" % [now.part_door, now.doors], int(now.part_door) == 0 and int(now.doors) > 0],
++			["mended, no more jolts than today (%d, today %d)" % [b, a], b <= a],
++			["mended, the biggest is no bigger (%.4f, today %.4f)" % [now.most.max(), was.most.max()], float(now.most.max()) <= float(was.most.max()) + 0.0001],
++		]:
++			print("%s %s: %s" % ["OK" if row[1] else "FAIL", who, row[0]])
++			good = good and bool(row[1])
++	return good
+ 
+ 
+-func _cam(S: SimState, who: int, red: bool, today: bool) -> Dictionary:
++func _cam(S: SimState, who: int, red: bool, today: bool, mended: bool = false) -> Dictionary:
+ 	var r: SplitRig = LikeGame.rig(S, VW, VH, red)
+ 	r.travel_budget = false
+ 	r.pitch_deg = 0.0
+ 	r.tw_step = 0.0
+ 	r.throw_wide = not today
++	r.cut_aim = mended
++	r.door_whole = mended
+ 	r.reset(S, VW, VH)
+-	return {"who": who, "rig": r, "today": today, "prev": null, "was_on": false, "slam": false, "sep": 0.0, "open": [null, null], "past": [], "after": 0, "dumps": 0, "over": 0, "rows": [], "more": 0}
++	return {"mended": mended, "cut_at": -9, "door": 0.0, "who": who, "rig": r, "today": today, "prev": null, "was_on": false, "slam": false, "sep": 0.0, "open": [null, null], "past": [], "after": 0, "dumps": 0, "over": 0, "rows": [], "more": 0}
+ 
+ 
+ func _match(sd: int) -> void:
+@@ -84,12 +121,14 @@ func _match(sd: int) -> void:
+ 	S.dt = SplitRig.DT
+ 	var red: bool = sd % 2 == 0
+ 	var cams: Array = [_cam(S, 0, red, false), _cam(S, 0, red, true), _cam(S, 2, red, false), _cam(S, 2, red, true)]   # (each MARKS before its TODAY)
++	if mend:
++		cams = [cams[0], cams[1], _cam(S, 0, red, true, true), cams[2], cams[3], _cam(S, 2, red, true, true)]
+ 	for c in cams:
+ 		if c.today and not sums.has(_who(c)):
+ 			var n: Array = []
+ 			for _k in KINDS:
+ 				n.append([0, 0, 0])
+-			sums[_who(c)] = {"ticks": 0, "thrown": 0, "not_asked": 0, "n": n, "pics": _noughts(), "most": _noughts(), "big": _noughts(), "goes": _noughts()}
++			sums[_who(c)] = {"ticks": 0, "thrown": 0, "not_asked": 0, "n": n, "pics": _noughts(), "most": _noughts(), "big": _noughts(), "goes": _noughts(), "after_cut": 0, "part_door": 0, "doors": 0}
+ 	var at: Array = [Vector2(S.fighters[0].x, S.fighters[0].y), Vector2(S.fighters[1].x, S.fighters[1].y)]
+ 	var flown: Array = [-100000, -100000]   # one player, two people: the last tick somebody flew from a blow or lay there, a struggle's throw aside
+ 	var t: int = 0
+@@ -149,7 +188,7 @@ static func _noughts() -> Array:
+ 
+ 
+ static func _who(c: Dictionary) -> String:
+-	return "one player" if int(c.who) == 0 else "two people"
++	return ("one player" if int(c.who) == 0 else "two people") + (" MENDED" if c.mended else "")
+ 
+ 
+ ## --why: one line a tick of camera c, held back until a step of `why` or more, then printed with the eight before it and the five after it. It only reads.
+@@ -204,6 +243,14 @@ func _see(c: Dictionary, t: int, sd: int, went: Array, where: int) -> void:
+ 	c.prev = fr.duplicate()
+ 	c.slam = r._slam_slot >= 0 and r._slam_p > 0.0
+ 	c.sep = r.sep
++	var door: float = r._slam_p if r._slam_slot >= 0 else 0.0
++	var tick_p: float = SplitRig.DT / (CamParams.SLAM_TIME_REDUCED if r.reduced_motion else CamParams.SLAM_TIME)
++	if c.today and float(c.door) <= 0.0 and door > 0.0:
++		sums[_who(c)].doors += 1
++		sums[_who(c)].part_door += int(door > 2.5 * tick_p)
++	c.door = door
++	if fr.cut:
++		c.cut_at = t
+ 	if c.today and where == 0:
+ 		sums[_who(c)].thrown += 1
+ 	for i in range(2):
+@@ -222,6 +269,8 @@ func _see(c: Dictionary, t: int, sd: int, went: Array, where: int) -> void:
+ 		var step: float = move + 0.5 * absf(log(z / float(prev.cam_z[i])))
+ 		if step <= LINE:
+ 			continue
++		if c.today and t - int(c.cut_at) == 1:
++			sums[_who(c)].after_cut += 1
+ 		if not c.today:
+ 			c.over += int(where == 0)
+ 			continue
