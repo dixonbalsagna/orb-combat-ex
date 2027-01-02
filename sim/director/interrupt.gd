@@ -419,6 +419,8 @@ static func _takeOver(ex) -> void:
 ## The inputs of the tick, in the ruled order: perfect block, reversal, dodge-cancel, burst, the defender before the
 ## attacker. An input that comes after a takeover on the same tick is not charged.
 static func tick(S: SimState) -> void:
+	_bareAt = S.tick
+	_bare = 0
 	if S.game.ko != null or not on():
 		return
 	var ex = S.dirS.ex
@@ -436,11 +438,14 @@ static func tick(S: SimState) -> void:
 		if not _human(f):
 			continue
 		var cell: String = ""
+		var bare: bool = f.input.context and bareA(S, ex, f)
+		if bare:
+			_bare |= 1 << S.fighters.find(f)   # told to the grapple before a reversal below changes what there is to reverse
 		if f.input.special >= 1 and f.input.special <= 3:
 			cell = EMPTY_CELLS[f.input.special - 1]
-		elif f.input.context and not f.input.guard and f.act.mode != 1 and DirGrapple.press(S, f):
+		elif f.input.context and (not f.input.guard or bare) and f.act.mode != 1 and DirGrapple.press(S, f):
 			pass   # near, a grab; anywhere else, the taunt (docs/design/stick-lands.md)
-		elif f.input.context and not f.input.guard and f.act.mode != 1 and not DirGrapple.takesA(S, f):   # in a brawl, A is the grapple's
+		elif f.input.context and (not f.input.guard or bare) and f.act.mode != 1 and not DirGrapple.takesA(S, f):   # in a brawl, A is the grapple's
 			cell = "a"
 		if cell != "":
 			SimFx.cue(S, f, "press_ack", "empty", cell)
@@ -451,6 +456,14 @@ static func tick(S: SimState) -> void:
 	for f in fr:
 		if not taken and _human(f) and f.input.context and f.input.guard:
 			taken = reversal(S, ex, f)
+			# press.padAnswers: an A that does nothing here says why. Just after a block: the reversal can't be paid for, or is
+			# in its wait. With no reversal to make, a shot coming at one in a brawl or an exchange of his can't be deflected.
+			if not taken and DirBlast.padAnswers(f):
+				if _revOpen(S, ex, f):
+					if not _canReverse(S, ex, f):
+						DirExchange.refused(S, f, "cooling" if S.tick < gi(f, REV_READY) else "no_energy")
+				elif ex != null and (f == ex.A or f == ex.D) and DirBlast.incomingFor(S, f) != null:
+					DirExchange.refused(S, f, "locked")
 	for f in fr:
 		if not taken and _human(f) and f.input.dodge:
 			taken = dodgeCancel(S, ex, f)
@@ -460,6 +473,24 @@ static func tick(S: SimState) -> void:
 		var threatened: bool = ex != null and (f == ex.D or S.tick - gi(f, HIT_AT) <= int(data().burst.threatTicks))
 		if _canBurst(S, f) and SimAct.wantsBurst(f, f.input, threatened):
 			taken = burst(S, f)
+
+
+## press.padAnswers (DirBlast.padAnswers): whether a player's A on a held guard has nothing to do there, no block to
+## reverse and no shot coming to deflect. It is then a plain A. A block just taken is something to do even when the
+## reversal can't be paid for, or is still in its wait: that A says why, and never grabs.
+static func bareA(S: SimState, ex, f) -> bool:
+	if not DirBlast.padAnswers(f) or not f.input.guard or f.act.mode == 1:
+		return false
+	return not _revOpen(S, ex, f) and DirBlast.incomingFor(S, f) == null
+
+
+## bareA as this tick's interrupts read it, for the grapple's read of the same press inside a brawl (scratch, not state).
+static func bareNow(S: SimState, f) -> bool:
+	return _bareAt == S.tick and (_bare & (1 << S.fighters.find(f))) != 0
+
+
+static var _bareAt: int = -1
+static var _bare: int = 0
 
 
 const EMPTY_CELLS: Array = ["x", "y", "a"]   # the cells of `special` 1 to 3: RT with X, Y, A
@@ -643,10 +674,14 @@ static func _cost(S: SimState, f) -> float:
 
 
 static func _canReverse(S: SimState, ex, f) -> bool:
+	return _revOpen(S, ex, f) and S.tick >= gi(f, REV_READY) and f.ki >= _cost(S, f)
+
+
+## A block of his that the reversal could answer, paid for or not.
+static func _revOpen(S: SimState, ex, f) -> bool:
 	if ex == null or DirBrawl.doubling(ex) or (f != ex.D and not (DirBrawl.isBrawl(ex) and f == ex.A)) or not DirData.allows(ex, "reversal") or DirBury.diving(S, f):
 		return false
-	var c: Dictionary = data().reversal
-	return S.tick - gi(f, BLOCKED) <= int(c.afterBlockTicks) and S.tick >= gi(f, REV_READY) and f.ki >= _cost(S, f)
+	return S.tick - gi(f, BLOCKED) <= int(data().reversal.afterBlockTicks)
 
 
 ## The guard-cancel counter: the attacker's string ends, and after a short turn the defender's own heavy starts at once,

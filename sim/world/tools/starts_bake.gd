@@ -14,6 +14,11 @@ func _init() -> void:
 	var sizesOnly: bool = "--sizes-only" in args
 	WorldContact.errors()
 	WorldTrench.setOn(trench)
+	var newSet: bool = WorldStarts.setName() == "new-planet"
+	if ("--new" in args and not newSet) or (newSet and not (WorldDeep.on() and WorldRanges.isOn() and WorldFill.floodOn())):   # new planets asked for on a tree where the planet change is off
+		push_error("starts_bake: asked for new planets, but the planet change is off here: run node tools/orb-state.mjs . first")
+		quit(1)
+		return
 	var head: String = ""
 	if sizesOnly:
 		var B: Dictionary = WorldStarts.bakedData()
@@ -21,7 +26,7 @@ func _init() -> void:
 			push_error("starts_bake: --sizes-only needs a file read on today's ground data with the same trench; run a whole bake")
 			quit(1)
 			return
-		head = FileAccess.get_file_as_string(WorldStarts.BAKED)
+		head = FileAccess.get_file_as_string(WorldStarts.bakedPath())
 		var cut: int = head.find(",\n \"sizes\": {")
 		head = head.substr(0, cut) if cut >= 0 else head.strip_edges(false, true).trim_suffix("}").strip_edges(false, true)   # (up to the close of "starts")
 	else:
@@ -44,7 +49,7 @@ func _init() -> void:
 		if cols == SimConst.PLANET_NC_MEDIUM:
 			continue
 		var rows2: PackedStringArray = []
-		for p in drawn:
+		for p in (range(1, 13) if name == "big" and WorldStarts.setName() != "" else drawn):   # the changed planets have a first fight at big size on all twelve
 			var row2: String = _row(p, name)
 			if row2 == "":
 				return
@@ -57,7 +62,7 @@ func _init() -> void:
 	if "--dry" in args:
 		print(text)
 	else:
-		var f := FileAccess.open(WorldStarts.BAKED, FileAccess.WRITE)
+		var f := FileAccess.open(WorldStarts.bakedPath(), FileAccess.WRITE)
 		f.store_string(text)
 		f.close()
 	print("BAKE done")

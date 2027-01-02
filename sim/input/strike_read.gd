@@ -60,7 +60,7 @@ var _settle_now: int = 0               # the settle of the push in progress: 0 f
 var dwell: int
 var ladder: Array
 var beam_ladder: Array
-var toggle: bool = false               # strike_style "toggle": a push starts the charge, the NEXT push throws it
+var toggle: bool = false               # strike_style "toggle": a push starts the charge, the NEXT push throws it (switches.padAnswers: a quick flick still throws at once)
 var pre_at: float                      # the quick read: the pre-read begins at this rescaled deflection (before `on`)
 var pre_dir: int = NONE                # the quick read, for the pose only (never in the intent): the quadrant the stick is leaning to, before the request; NONE at rest
 var pre_depth: float = 0.0             # ... and how far toward `on` it has got, 0 to 1
@@ -210,7 +210,9 @@ func step(x: float, y: float, mask: int, tick: int, live: int, floor_tick: int =
 			var held: int = live - _start_live
 			level = mini(level_at(held, is_beam_layer(layer)), LEVEL_MAX)
 			if toggle:
-				if not down:
+				if not down and not _rest_seen and held < dwell and SimInputData.pad_answers_on():
+					_throw(tick, live)   # padAnswers: a push back at rest within the flick's time is the plain strike; kept out past it, the charge stays on
+				elif not down:
 					_rest_seen = true
 				elif _rest_seen and crossing:
 					_throw(tick, live)
@@ -289,7 +291,7 @@ func _try_start(x: float, y: float, tick: int, live: int, floor_tick: int) -> vo
 	phase = ACTIVE
 	_rest_seen = not down
 	level = 0
-	if not down and not toggle:
+	if not down and (not toggle or SimInputData.pad_answers_on()):
 		_throw(tick, live)   # a flick shorter than the settle: it starts and throws together
 
 

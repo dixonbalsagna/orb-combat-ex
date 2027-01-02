@@ -75,7 +75,7 @@ static func pick(row: Dictionary, in_fight: String) -> Dictionary:
 
 ## This player's value of a setting (player two has his own).
 static func value(o: Dictionary, id: String, slot: int):
-	if slot == 1 and o.has(id + "_p2"):
+	if SimInputData.pref_slot(slot) == 1 and o.has(id + "_p2"):
 		return o[id + "_p2"]
 	if o.has(id):
 		return o[id]
@@ -373,6 +373,15 @@ static func items(page: Dictionary, device: String, preset: String, slot: int, o
 				seen += 24 + str(list[i].get("text", "")).length()
 			if second >= 0 and not list[second].has("heading"):
 				list.insert(second, {"heading": " ", "col": 1, "table": true})
+		var part: int = int(page.get("part", 0))
+		if part > 0:   # a group cut into two pages: one half of its words each, under the group's own heading
+			list = list.filter(func(it): return int((it as Dictionary).get("col", 0)) == part - 1)
+			for it in list:
+				it["col"] = 0
+			if part == 2 and not list.is_empty():
+				if not (list[0] as Dictionary).has("heading"):
+					list.push_front({"col": 0, "table": true})
+				list[0]["heading"] = group_title(str(columns[0][0]))
 		out.append_array(list)
 	return out
 
@@ -427,5 +436,12 @@ static func own_pages(base: Array) -> Array:
 			for c in columns:
 				groups.append_array(c)
 			if _any(groups):
-				out.append({"id": "press%d" % n, "table": "groups", "columns": columns, "groups": groups, "title": "%s, %s" % [UiData.t("prompt.pad_page_every"), _fight_named()], "device_label": (pg as Dictionary).get("device_label", {}), "items": []})
+				var made: Dictionary = {"id": "press%d" % n, "table": "groups", "columns": columns, "groups": groups, "title": "%s, %s" % [UiData.t("prompt.pad_page_every"), _fight_named()], "device_label": (pg as Dictionary).get("device_label", {}), "items": []}
+				if crowd >= 1.4 and groups == ["blows"]:   # the longest group is taller than a 720p screen at the largest text: two pages, each one column the whole width
+					made.merge({"part": 1, "cols": 1}, true)
+					out.append(made)
+					n += 1
+					made = made.duplicate()
+					made.merge({"id": "press%d" % n, "part": 2}, true)
+				out.append(made)
 	return out

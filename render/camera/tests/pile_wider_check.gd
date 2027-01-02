@@ -1,19 +1,25 @@
 extends SceneTree
 ## pile-wider (docs/camera/pending/pile-wider): under Reduce flashing the whole Pile-On view stands a steady share further out, and nothing else about it
 ## changes: only the finished picture is widened, and the camera decides by its own. Two cameras watch the same fights, one with the share and one without.
-##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/pile_wider_check.gd -- [--share=0.05] [--old]
+##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/pile_wider_check.gd -- [--share=0.05] [--old] [--no-tilt]
 ## The share is the data's own (swing.json pileWider), or 0.2 where that is 0; --share asks for another.
+## --old-floor asks it with the size floor as it was until 28 December, never counting a player taller than straight on: the first row must fail in one fight at least (seed 3, two players, then).
 ## --old asks the same with the share at 0: the first row of every fight must fail. It needs Orb's state. Places are where the shaders draw a body (DrawnPlace).
+## --no-tilt plays the horizon row with the height tilt's most at 0 degrees: that row must fail.
 const PC = preload("res://render/camera/tests/pile_calm_check.gd")
 const CB = preload("res://render/camera/tests/calm_brawl_check.gd")
 const VW := 1280.0
 const VH := 720.0
 const FLOOR := 43.0      # px at 720p: nobody in the one view is drawn under this for the share's sake
 const HALF := 30         # ticks: half a second
-const HORIZON := 0.74    # on the small planet, 8 body heights up, the horizon stands no higher than this share of the height from the top (the EP, 2026-12-26)
+const HORIZON := 0.045   # on the small planet, 8 body heights up, the height tilt holds the horizon within this of its own number (SplitRig.ht_horizon), a share of the height: pile_calm_check's own limit ...
+const SAME := 0.015       # ... and the wider picture shows it this near where the picture without it does: more than the seven starts show with the tilt (0.0124, 31 December), less than they show without it (0.0197: the EP; 0.025 would have let the fault through)
+                         # tilt has to hold the horizon and not let it ride along. A player never sees the two side by side, only the way from one to the other: 18 px of 720 over the share's own 62 ticks at the most
 const JOLT := 0.094      # the most the picture's pace may change in a tick, widths
 var share := 0.2
 var old := false
+var old_floor := false
+var no_tilt := false
 var failed := 0
 var rows := 0
 
@@ -37,6 +43,7 @@ func _rig(S: SimState, w: float, reduced: bool) -> SplitRig:
 	r.flight_reveal = CamPlaces.piece("flightReveal")
 	r.flash_reduced = reduced
 	r.set("pile_wider", 0.0 if old else w)
+	r.set("pw_drawn", not old_floor)
 	r.test_human_slot = -2
 	r.reset(S, VW, VH)
 	return r
@@ -49,6 +56,8 @@ func _init() -> void:
 		if a.begins_with("--share="):
 			share = float(a.substr(8))
 		old = old or a == "--old"
+		old_floor = old_floor or a == "--old-floor"
+		no_tilt = no_tilt or a == "--no-tilt"
 	if not CamPlaces.piece("pileOnCalm"):
 		print("pile_wider_check: FAILED to start: it needs Orb's state (node tools/orb-state.mjs .): the calm Pile-On view is off in this data")
 		quit(2)
@@ -278,12 +287,63 @@ func _struggle() -> void:
 	SimCore.dispose(S)
 
 
-## The horizon on the small planet with the player 8 body heights up: drawn further out, everything stands nearer the middle, the horizon too.
+## The horizon's height in the picture as pile_calm_check's _tilt_horizon reads it (the highest ground drawn along three lines away from the camera), but along the same
+## three lines of the planet for both pictures: that one takes them 0.4 of the picture's width to either side, so the wider picture was asked about other ground, and a hill there counted as its doing.
+static func _line_up(S: SimState, fr: SplitFrame, places: Array) -> float:
+	var best: float = 1.0e9
+	var zmax: float = minf(RenderLook.FOG_FAR, SimField.R * acos(0.05))
+	for xs in places:
+		var g: float = maxf(WorldTerrain.groundY(S, xs), WorldWater.SEA_LEVEL)
+		var zd: float = 0.0
+		while zd < zmax:
+			var q = PC._tilt_pt(fr, xs, g, -zd)
+			if q != null and q.x >= 0.0 and q.x <= VW and q.y < best:
+				best = q.y
+			zd += 25.0 * (1.0 + zd / 4000.0)
+	return best / VH
+
+
+## The horizon on the small planet with the player 8 body heights up: the height tilt holds it, with the wider picture and without. (Until 28 December this row asked the wider picture to lift
+## it. It can't: docs/camera/pending/pile-wider-print/README.md.)
+## At every start the planet's list has (a match whose start lies in water moves on to the next, so any dry one can be where it is played); the worst is judged.
 func _horizon() -> void:
 	var su: Dictionary = WorldDefault.apply(PC.PLAYS.duplicate(true), 11762653, false)
 	su["planetSize"] = "small"
+	var starts: Array = []
+	var own: Dictionary = WorldStarts.baked(su)
+	if not own.is_empty():
+		starts.append(own.arena)
+		var at_own: Dictionary = su.duplicate(true)
+		at_own["arena"] = own.arena
+		starts.append_array(WorldStarts.after(at_own))
+	var held: float = 0.0
+	var dry := 0
+	var apart: Array = [-1.0, ""]
+	var off: Array = [-1.0, ""]
+	for k in range(starts.size()):
+		var g: Dictionary = _horizon_at(su, starts[k])
+		var said: String = "start %d of %d: %.3f of the height from the top, against %.3f without the share" % [k + 1, starts.size(), g.at[0], g.at[1]]
+		print("  HORIZON %s; tilted %.1f and %.1f degrees; the player on %.0f; %s" % [said, g.tilts[0], g.tilts[1], g.ground, "judged" if g.wet <= 0.0 else "in water (%.2f): a match moves on from it, not judged" % g.wet])
+		if g.wet > 0.0:
+			continue
+		dry += 1
+		held = g.held
+		if absf(g.at[0] - g.at[1]) > apart[0]:
+			apart = [absf(g.at[0] - g.at[1]), said]
+		var far: float = maxf(absf(g.at[0] - g.held), absf(g.at[1] - g.held))
+		if far > off[0]:
+			off = [far, said]
+	ok(dry >= 2 and apart[0] <= SAME and off[0] <= HORIZON, "the horizon on the small planet (%s), 8 body heights up, at %d dry starts of %d (2 at least): the two pictures at most %.4f apart (%.3f; %s), at most %.4f from the %.2f it's held at (%.3f; %s)" % [str(su.get("planet", "the seed's")), dry, starts.size(), apart[0], SAME, apart[1], off[0], held, HORIZON, off[1]])
+
+
+func _horizon_at(setup: Dictionary, start: Dictionary) -> Dictionary:
+	var su: Dictionary = setup.duplicate(true)
+	su["arena"] = start.duplicate(true)
+	var c0: String = String(su.arena.c[0])   # (a start the list doesn't know is never moved: the last bit of one figure, the same place)
+	su.arena.c[0] = c0.left(-1) + ("%x" % (c0.right(1).hex_to_int() ^ 1))
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 11762653, {"p1": false, "p2": true}, su)
+	var wet: float = SimCore.startWet(S)
 	for t in range(240):
 		SimCore.step(S, [null, null])
 		S.out.fx.clear()
@@ -292,11 +352,16 @@ func _horizon() -> void:
 	var x0: float = PC._tilt_flat(S, float(A.x))
 	var g0: float = WorldTerrain.groundY(S, x0)
 	var at: Array = []
+	var tilts: Array = []
+	var own: Array = []      # (as the row read it until 29 December, each picture along its own lines)
+	var frames: Array = []
+	var held: float = 0.0
 	for w in [share, 0.0]:
 		A.y = g0
 		var r: SplitRig = _rig(S, w, true)
 		r.height_tilt = true
-		r.ht_cap = CamParams.HT_CAP
+		r.ht_cap = 0.0 if no_tilt else CamParams.HT_CAP
+		held = r.ht_horizon
 		r.reset(S, VW, VH)
 		for t in range(1800):   # (up in steps of 2 body heights, 6 s each, as pile_calm_check's hover)
 			var y: float = g0 + 2.0 * CamParams.BODY_H * (float(maxi(t / 360 - 1, 0)) + (smoothstep(0.0, 150.0, float(t % 360)) if t >= 360 else 0.0))
@@ -306,9 +371,16 @@ func _horizon() -> void:
 			A.y = y
 			A.face = 1.0
 			r.step(S, VW, VH, [])
-		at.append(PC._tilt_horizon(S, r.current()))
-	ok(at[0] >= HORIZON and at[0] < at[1] + 0.001, "the horizon on the small planet, 8 body heights up: %.3f of the height from the top, against %.3f (no higher than %.2f)" % [at[0], at[1], HORIZON])
+		own.append(PC._tilt_horizon(S, r.current()))
+		frames.append(r.current().duplicate())
+		tilts.append(r.ht)
+	var places: Array = [-0.4, 0.0, 0.4].map(func(sx): return SimWrap.wrap(float(frames[1].cam_x[0]) + sx * VW / float(frames[1].cam_z[0])))   # (the picture without the share: the wider one shows them too)
+	for fr in frames:
+		at.append(_line_up(S, fr, places))
+	print("  each along its own lines: %.3f and %.3f; the ground on the shared lines %s, on the wider picture's own %s" % [own[0], own[1], str(places.map(func(x): return roundi(WorldTerrain.groundY(S, x)))), str([-0.4, 0.0, 0.4].map(func(sx): return roundi(WorldTerrain.groundY(S, SimWrap.wrap(float(frames[0].cam_x[0]) + sx * VW / float(frames[0].cam_z[0]))))))])
+	var out: Dictionary = {"at": at, "tilts": tilts, "held": held, "wet": wet, "ground": g0}
 	SimCore.dispose(S)
+	return out
 
 
 ## An enemy sent up is seen as long as without it, and gone within half a second no more often (calm_brawl_check's fights and player, the aimed finisher on).

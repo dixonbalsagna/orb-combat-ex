@@ -11,6 +11,7 @@ var hub: VfxHub
 var trail_view := VfxTrailView.new()
 var transform_view := VfxTransformView.new()
 var energy_view := VfxEnergyView.new()      # L3: a looked fighter's aura (look/energy_view.gd; empty with the switch off)
+var burst_view := VfxBurstView.new()        # a beam struggle's burst: its core (burst_view.gd)
 var collapse_view := VfxCollapseView.new()  # a fallen building's chunks and dust (collapse_view.gd)
 var dash_view := VfxDashView.new()          # the record a fast move leaves (dash_view.gd): copies of the body, tracers
 var rocks_view := VfxRocksView.new()
@@ -20,6 +21,7 @@ var plough_view = VfxPloughView.new() if VfxPlough.on() else null
 var crack_view := VfxCrackView.new()
 var hole_view := VfxHoleView.new()
 var shard_view := VfxShardView.new()
+var vapour_view: VfxVapourView = VfxVapourView.new() if VfxVapour.on() else null
 var stat_update_usec: int = 0      # time spent in update(), for the bench and the budget table
 var stat_update_n: int = 0
 var stat_update_max: int = 0
@@ -42,6 +44,8 @@ func _init() -> void:
 	add_child(energy_view)
 	dash_view.name = "Dash"
 	add_child(dash_view)
+	burst_view.name = "Burst"
+	add_child(burst_view)
 	collapse_view.name = "Collapse"
 	add_child(collapse_view)
 	add_child(rocks_view)
@@ -51,6 +55,8 @@ func _init() -> void:
 		add_child(lips_view)
 	if plough_view != null:
 		add_child(plough_view)
+	if vapour_view != null:
+		add_child(vapour_view)
 
 
 ## A new match (PaneWorld.build, after the planet has built): nothing kept between matches on the drawing side. The
@@ -66,6 +72,8 @@ func build(_S: SimState) -> void:
 		lips_view.clear()
 	if plough_view != null:
 		plough_view.clear()
+	if vapour_view != null:
+		vapour_view.clear()
 	trail_view.visible = true
 	var pw = get_parent()
 	if pw != null and pw.get("mats") != null and pw.get("planet") != null:
@@ -88,7 +96,7 @@ var _host: SimHost = null
 
 ## The height of the ground as this pane draws it (Rendering's ground_drawn), for what stands on the ground beside or under the line.
 func _floor(x: float, z: float) -> float:
-	return get_parent().ground_drawn(_host.S, x, z)
+	return VfxGround.height(_host.S, get_parent(), x, z)
 
 
 func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> void:
@@ -101,6 +109,7 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
 		rocks_view.visible = false
 		energy_view.visible = false
 		dash_view.visible = false
+		burst_view.visible = false
 		collapse_view.visible = false
 		crack_view.visible = false
 		hole_view.visible = false
@@ -123,6 +132,8 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
 	if pw != null and pw.get("cam_rig") != null:
 		trail_view.cam_dist = pw.cam_rig.dist   # the camera's distance to the fighter plane (position.z is not once the camera pitches)
 	trail_view.update(hub, host, a, cam_x, zoom, half_w)
+	burst_view.visible = true
+	burst_view.update(hub, cam_x, half_w, a)
 	collapse_view.visible = hub.collapse_on
 	if hub.collapse_on:
 		collapse_view.update(hub, cam_x, half_w)
@@ -132,6 +143,8 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
 		skid_view.update(hub.skid, host.S, cam_x, half_w, pw as PaneWorld)
 	if lips_view != null and hub.lips != null:
 		lips_view.update(hub.lips, host.S, cam_x, half_w, pw as PaneWorld)
+	if vapour_view != null and hub.vapour != null:
+		vapour_view.update(hub, cam_x, half_w, pw)
 	if plough_view != null and hub.plough != null:
 		plough_view.calm = hub.reduced_flashing
 		plough_view.update(hub.plough, host.S, cam_x, half_w, pw as PaneWorld, host, a)

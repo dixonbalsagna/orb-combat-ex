@@ -106,18 +106,23 @@ func _run(dev: String, script: Array, styles: Dictionary) -> Dictionary:
 	return {"packs": packs, "hash": h}
 
 
-## The first tick the two runs differ, or -1.
-func _first_diff(a: Array, b: Array) -> int:
+## brakeHeld (bit 53) is where the finger is on the brake's button, whatever else it is doing (docs/controls/brake-let-go.md): a toggled transform's
+## fingers leave LT early and a held one's stay, so the two runs differ there by design, and only there.
+const FINGER: int = 1 << 53
+
+
+## The first tick the two runs differ, or -1. `skip` is bits left out of the compare.
+func _first_diff(a: Array, b: Array, skip: int = 0) -> int:
 	for t in range(mini(a.size(), b.size())):
-		if a[t] != b[t]:
+		if (int(a[t]) & ~skip) != (int(b[t]) & ~skip):
 			return t
 	return -1
 
 
-func _same(dev: String, what: String, held: Array, toggled: Array, styles: Dictionary, anything_in_it: Callable) -> void:
+func _same(dev: String, what: String, held: Array, toggled: Array, styles: Dictionary, anything_in_it: Callable, skip: int = 0) -> void:
 	var r1: Dictionary = _run(dev, held, {})
 	var r2: Dictionary = _run(dev, toggled, styles)
-	var d: int = _first_diff(r1.packs, r2.packs)
+	var d: int = _first_diff(r1.packs, r2.packs, skip)
 	ok(d < 0, "%s [%s]: held and toggled give the same intent on all %d ticks (first difference: %s)" % [what, dev, TICKS, "none" if d < 0 else "tick %d, %x vs %x" % [d, r1.packs[d], r2.packs[d]]])
 	ok(r1.hash == r2.hash, "%s [%s]: ... and the same state hash (%s)" % [what, dev, r1.hash])
 	ok(anything_in_it.call(r1.packs), "%s [%s]: ... and the run is not empty (the held sequence does what it should)" % [what, dev])
@@ -191,6 +196,18 @@ func _power() -> void:
 
 
 ## The transform chord is the dodge and power controls together. Three ways to set the styles; held and toggled streams for sent and for cancelled.
+## With the skid's signals on: the finger on LT (or Space) is said for exactly as long as it is there, through a transform held or toggled.
+func _finger_row(dev: String, held: Array, toggled: Array) -> void:
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	var was: bool = bool(sw.get("skidSignals", false))
+	sw["skidSignals"] = true
+	SimInputData.timing["switches"] = sw
+	var a: int = _count_bit(_run(dev, held, {}).packs, 53)
+	var b: int = _count_bit(_run(dev, toggled, {"transform": "toggle"}).packs, 53)
+	sw["skidSignals"] = was
+	ok(a == 50 and b == 4, "transform chord [%s]: the finger on the brake's button is said while it is there (%d ticks held, %d toggled)" % [dev, a, b])
+
+
 func _transform_chord() -> void:
 	for dev in ["kb", "pad"]:
 		var a: String = "Space" if dev == "kb" else "lt"
@@ -199,18 +216,19 @@ func _transform_chord() -> void:
 		# Sent: both down inside the chord window, held past the half second.
 		var held: Array = [_ev(10, k, a, true), _ev(12, k, b, true), _ev(60, k, a, false), _ev(60, k, b, false)]
 		var tog: Array = [_ev(10, k, a, true), _ev(12, k, b, true), _ev(14, k, a, false), _ev(15, k, b, false)]   # both down at once for a moment, no more
-		_same(dev, "transform chord, sent", held, tog, {"transform": "toggle"}, func(p): return _count_bit(p, B_TRANSFORM) == 1)
+		_same(dev, "transform chord, sent", held, tog, {"transform": "toggle"}, func(p): return _count_bit(p, B_TRANSFORM) == 1, FINGER)
+		_finger_row(dev, held, tog)
 		# Cancelled: let go before the half second is up; the toggled cancel is one press of a chord control, which does nothing else.
 		var held_c: Array = [_ev(10, k, a, true), _ev(12, k, b, true), _ev(30, k, a, false), _ev(30, k, b, false)]
 		var tog_c: Array = tog + [_ev(30, k, a, true), _ev(31, k, a, false)]   # one press of a chord control cancels
-		_same(dev, "transform chord, cancelled", held_c, tog_c, {"transform": "toggle"}, func(p): return _count_bit(p, B_TRANSFORM) == 0 and _any_bit(p, B_DODGE) and _any_bit(p, B_POWER_PRESS))
+		_same(dev, "transform chord, cancelled", held_c, tog_c, {"transform": "toggle"}, func(p): return _count_bit(p, B_TRANSFORM) == 0 and _any_bit(p, B_DODGE) and _any_bit(p, B_POWER_PRESS), FINGER)
 		# All three toggled together: the stances the chord was made of go with the transform.
 		var held_all: Array = [_ev(10, k, a, true), _ev(12, k, b, true), _ev(60, k, a, false), _ev(60, k, b, false)]
 		var tog_all: Array = tog
 		var styles: Dictionary = {"dodge": "toggle", "power": "toggle", "transform": "toggle"}
 		var r1: Dictionary = _run(dev, held_all, {})
 		var r2: Dictionary = _run(dev, tog_all, styles)
-		ok(_first_diff(r1.packs, r2.packs) < 0 and r1.hash == r2.hash and _count_bit(r2.packs, B_TRANSFORM) == 1, "transform chord, dodge and power toggled too [%s]: sent once, the same intent and hash as holding (the toggled stances end with it)" % dev)
+		ok(_first_diff(r1.packs, r2.packs, FINGER) < 0 and r1.hash == r2.hash and _count_bit(r2.packs, B_TRANSFORM) == 1, "transform chord, dodge and power toggled too [%s]: sent once, the same intent and hash as holding (the toggled stances end with it)" % dev)
 		# After it is sent, nothing is left on: no power, no sprint.
 		ok(not _any_bit(r2.packs.slice(60), B_POWER) and not _any_bit(r2.packs.slice(60), B_SPRINT), "transform chord, all toggled [%s]: no stance is left on after it is sent" % dev)
 		# Dodge and power toggled, transform held: the chord is held for as long as both are on, and ends with the first stop press.

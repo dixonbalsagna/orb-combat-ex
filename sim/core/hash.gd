@@ -9,6 +9,7 @@ const FIGHTER: Array = ["name", "role", "col", "aura", "hair", "care", "dmgMul",
 	"canHide", "lockBackT", "exT", "dropT", "breathT", "heldMx", "heldMy"]
 ## Intent v2 (I1): the v2 fields in the record's order, then today's dash, charge and stance until I3, then the agency fields.
 const INTENT: Array = ["mx", "my", "guard", "guardPress", "dodge", "sprint", "power", "powerPress", "powerTap", "mode", "light", "heavy", "sig", "upgrade", "special", "context", "transform", "dash", "charge", "stance", "lightHeld", "heavyHeld", "taunt", "waited", "stanceMask", "contextHeld", "sigHeld"]
+const SKID_INTENT: Array = ["brakeHeld", "brakeLetGo"]   # read only while S.skidOn (the skid's two signals)
 const BUILDING: Array = ["x", "w", "h", "maxhp", "hp", "alive", "kind", "pop", "seed", "popAlive", "z", "d", "row", "fled", "floors", "fmask", "wear", "district", "shape", "landmark"]
 const SHOT: Array = ["id", "owner", "kind", "mode", "x", "y", "z", "vx", "vy", "tgt", "left", "total", "x0", "y0", "px", "py", "power", "dmg", "group", "deflected", "fresh", "dead", "passed", "ax", "ay", "arc", "lastB", "wild", "safe", "safeT", "arm", "fuse", "ground"]
 const TREE: Array = ["x", "h", "alive", "burn"]
@@ -216,8 +217,15 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		_obj(out, act, ["v2", "guardSince", "dodgeTick", "dodgeCool", "burstCool", "mode", "assist", "formReady", "burstFired", "breakIn", "flow"])
 		if S.brakeOn:   # the air brake: only when on, so a match without it hashes as before
 			_obj(out, f.brk, SimBrake.HASHED)
+		if S.skidOn:   # the skid's ways out: only when on, so a match without them hashes as before
+			_obj(out, f.skd, SimSkid.HASHED)
+			_obj(out, f.input, SKID_INTENT)
+			if S.takeOffOn or S.staminaOn:   # its step 2: only when a part of it is on, so step 1 hashes as before
+				_obj(out, f.skd, SimSkid.HASHED2)
 		if S.fleeOn:   # the flee rules and the wind: only when on, so a match without them hashes as before
 			_obj(out, f.fle, SimFlee.HASHED)
+		if S.staminaOn and not S.fleeOn:   # the skid's own stamina meter: only when it is the one in use
+			_obj(out, f.stm, SimFlee.METER)
 		if S.hordeOn:   # the horde: only when on, so a match without it hashes as before
 			_obj(out, f.hd, SimHorde.HASHED_BODY)
 			out.append(1.0 if f.out else 0.0)
@@ -226,6 +234,14 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 					_obj(out, f.jug, SimJuggle.HASHED)
 				else:
 					out.append(-1.0)
+		if S.pairOn:   # held pairs: only when on
+			if f.pr != null:
+				_obj(out, f.pr, SimPair.HASHED)
+			else:
+				out.append(-1.0)
+		if S.bodyHitOn:   # bodies hit bodies: only when on
+			out.append(float(f.hitBits))
+			out.append(float(f.hitLaunch))
 		if S.meetOn:   # the projectile meeting: only when on, so a match with it off hashes as before
 			out.append(float(f.meetRun))
 			if f.meetB >= 0:   # a face held (one contact is one meeting)
@@ -332,6 +348,11 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		_obj(out, S.swing, SimSwing.HASHED)
 		if S.wallsOn:
 			out.append(S.swing.nextMin)   # the walls' cut for a waiting swing: only with them on
+		if not S.swing.capWho.is_empty():   # a turn that holds players to a ground speed: only while one does, so every other match hashes as before
+			out.append(S.swing.capSpeed)
+			out.append(float(S.swing.capWho.size()))
+			for k in S.swing.capWho:
+				out.append(k)
 		out.append(float(S.storeN)); out.append(float(S.storeHash >> 32)); out.append(float(S.storeHash & 0xFFFFFFFF))   # World's planet store: its length and running hash (two lanes: a float64 holds neither whole)
 	out.append(float(S.trees.size()))
 	for i in range(S.trees.size()):
@@ -492,20 +513,22 @@ const FX_FIELDS: Dictionary = {
 	"region_stage": ["actor", "region", "stage"], "rally": ["actor", "region", "kind"], "limb_break": ["actor", "victim", "region"], "region_broken": ["actor", "region"], "brink_enter": ["actor"], "brink_exit": ["actor"], "brink_open": ["actor", "target", "kind", "text"], "brink_close": ["actor", "kind"],
 	"mood_band": ["kind", "amount", "n"], "act_change": ["n", "kind"], "style_label": ["actor", "kind", "text"], "crowd_state": ["kind"], "building_hit": ["actor", "x", "n", "b", "y", "z", "amount", "ratio", "outcome", "link", "spd", "keep", "ux", "uy", "kind", "w", "h", "owner", "victim"],
 	"kick": ["actor", "x", "y", "amount"], "coin_plant": ["actor", "x", "y"],
-	"tier_up": ["actor", "tier", "onGround"], "transform_ready": ["actor", "tier", "source"], "ricochet": ["actor", "kind", "text", "x", "y", "ux", "uy", "amount", "n"], "blast_cloud": ["actor", "x", "y", "amount", "n"], "flight": ["actor", "text", "kind", "amount", "n", "t"], "air_brake": ["actor", "text", "kind", "amount", "ux", "uy"], "form_hold": ["actor", "n", "dur", "amount"], "form_release": ["actor", "n", "amount", "dur", "k", "tier"], "form_step": ["actor", "k", "kind", "tier", "amount", "text", "source"], "transform": ["actor", "tier", "source", "dur", "version", "gather"], "beam_outcome": ["actor", "target", "kind"], "pause_start": ["kind", "actor", "version", "dur"], "pause_end": ["kind"], "knockback": ["victim", "attacker", "kind", "amount", "dur", "n", "x", "y", "z"], "exchange_end": ["actor", "kind"], "flow": ["actor", "n"],
+	"tier_up": ["actor", "tier", "onGround"], "transform_ready": ["actor", "tier", "source"], "ricochet": ["actor", "kind", "text", "x", "y", "ux", "uy", "amount", "n"], "blast_cloud": ["actor", "x", "y", "amount", "n"], "flight": ["actor", "text", "kind", "amount", "n", "t"], "air_brake": ["actor", "text", "kind", "amount", "ux", "uy"], "skid": ["actor", "text", "kind", "amount", "ux", "x", "y", "z", "n", "dur"], "form_hold": ["actor", "n", "dur", "amount"], "form_release": ["actor", "n", "amount", "dur", "k", "tier"], "form_step": ["actor", "k", "kind", "tier", "amount", "text", "source"], "transform": ["actor", "tier", "source", "dur", "version", "gather"], "beam_outcome": ["actor", "target", "kind"], "pause_start": ["kind", "actor", "version", "dur"], "pause_end": ["kind"], "knockback": ["victim", "attacker", "kind", "amount", "dur", "n", "x", "y", "z"], "exchange_end": ["actor", "kind"], "flow": ["actor", "n"],
 	"embed": ["actor", "x", "y", "z", "depth", "r", "energy", "dur", "n"], "shot_fire": ["actor", "kind", "id", "x", "y", "z", "target", "spd", "amount", "link", "ux", "uy"], "shot_hit": ["actor", "victim", "kind", "id", "x", "y", "z", "amount", "outcome", "link"],
 	"shot_clash": ["id", "b", "x", "y", "z", "amount"], "shot_deflect": ["id", "actor", "kind", "x", "y", "z", "x1", "y1", "dur"], "mine_trip": ["id", "actor", "kind", "x", "y", "z", "dur"], "shot_end": ["id", "kind", "x", "y", "z", "cause"], "last_stand_ready": ["actor", "dur"], "last_stand_end": ["actor", "kind"], "intro_start": ["dur", "delay", "kind", "actor", "n", "text"], "intro_beat": ["actor", "kind", "dur"], "intro_line": ["actor", "kind", "variant", "stance", "angle", "event", "p"], "intro_gesture": ["actor", "kind", "text"], "entrance_fall": ["actor", "x", "y", "z", "y1", "dur", "mode"], "entrance_land": ["actor", "x", "y", "z", "y1", "r"], "staredown_start": ["dur"], "clock_start": ["kind"], "hide_start": ["actor", "cover"], "found": ["actor"], "ko": ["winner", "loser"],
 	"decisive": ["winner", "loser", "kind"], "finisher_start": ["actor", "target", "dur"], "finisher_contest": ["target", "chance", "survived"],
 	"attack": ["actor", "target", "kind", "defStance", "template", "ambush"], "parry": ["actor", "target"], "chain_end": ["actor", "n"],
 	"ambush": ["actor", "target"], "lock_lost": ["actor", "target"], "launch_plan": ["actor", "target", "text", "chosen"],
 	"window_open": ["actor", "kind", "dur", "n"], "clash_draw": ["actor", "target"], "hazard_telegraph": ["actor", "source", "eta", "x"],
+	"body_hit": ["actor", "target", "x", "y", "z", "amount", "attacker", "kind"],
 	"searching": ["actor", "target", "x", "kind"], "danger": ["actor", "source", "eta"],
 	"launch": ["actor", "target", "amount", "face", "ux", "uy", "n"], "rush": ["actor", "target", "n"],
 	"drop_start": ["actor", "dur", "x", "y", "z"], "drop_land": ["actor", "x", "y", "z"], "drop_end": ["actor", "kind", "x", "y", "z"],
+	"wall_meet": ["actor", "x", "y", "z", "n", "amount"],
 	"left_ground": ["actor", "x", "y", "z", "spd", "n", "cause", "vx", "vy", "slope", "contacts", "dur"], "bounce": ["actor", "x", "y", "z", "spd", "n", "k", "keep", "vn", "vt", "surface", "sina", "slope", "contacts", "dur"],
 	"land": ["actor", "x", "y", "z", "spd", "n", "kind", "sina", "slope", "surface", "vn", "vt", "contacts", "dur"], "tumble_end": ["actor", "x", "y", "z", "spd", "n", "kind", "contacts", "dur"],
 	"journey_end": ["actor", "x", "y", "z", "spd", "n", "kind", "contacts", "lips", "nb", "dur"],
-	"arena_turn": ["n", "x", "amount", "k"], "water_fill": ["x", "y", "n", "r", "spd", "k", "amount", "dur", "cause"], "water_wave": ["x", "y", "n", "r", "spd", "amount", "dur"], "water_douse": ["x", "w", "n"], "interior_contact": ["actor", "x", "y", "z", "spd", "n", "b", "floor", "kind", "nx", "ny", "vn", "vt", "keep", "punch", "k", "stop"], "interior_end": ["actor", "x", "y", "z", "spd", "n", "b", "end", "contacts", "t"],
+	"arena_turn": ["n", "x", "amount", "k"], "water_fill": ["x", "y", "n", "r", "spd", "k", "amount", "dur", "cause"], "water_wave": ["x", "y", "n", "r", "spd", "amount", "dur"], "water_level": ["x", "y", "y1", "n", "r", "amount", "dur", "cause", "z"], "water_douse": ["x", "w", "n"], "interior_contact": ["actor", "x", "y", "z", "spd", "n", "b", "floor", "kind", "nx", "ny", "vn", "vt", "keep", "punch", "k", "stop"], "interior_end": ["actor", "x", "y", "z", "spd", "n", "b", "end", "contacts", "t"],
 	"swing_start": ["kind", "amount", "dur"], "swing_rest": ["kind", "dur"], "cue": ["actor", "kind", "text", "source"], "struggle_press": ["actor", "kind", "n"],
 }
 

@@ -3,7 +3,7 @@ extends SceneTree
 ## simulation.md section 11), on field worlds, in a one-on-one (Pile-On's ring has its own rows in horde_check, T17): the switch off asks nothing;
 ## a turn the score asks for brings its place onto the line; a plan's read of the end line leaves nothing behind; a match swings,
 ## twice the same, and at rest every building is where the line puts it; a landing's swing is at rest by its time; a rest rule
-## rests it. The whole fights run on both arms of the landmark swing (swing.json landmark.enabled): the ring as main plays it, off, and as
+## rests it; a player flying flat out by choice keeps their line. The whole fights run on both arms of the landmark swing (swing.json landmark.enabled): the ring as main plays it, off, and as
 ## Orb's builds play it, on, where nothing under 20 degrees swings. The landmark's own rows are swing_landmark_check's.
 ## It was swing_check until 2026-12-12; net/tools/swing_check.gd, the same name, is another script (two players over a line).
 ##   godot --headless --path . --script res://sim/director/tools/ring_check.gd
@@ -27,6 +27,9 @@ func _init() -> void:
 		DirSwing.setLmForce(lm)
 		_match(7)
 		_match(11)
+	DirSwing.setLmForce(1)
+	_flatOut()
+	_chased()
 	DirSwing.setLmForce(-1)
 	_restRule()
 	_restBy()
@@ -240,6 +243,191 @@ func _restRule() -> void:
 	_step(S, int(DirSwing.cfg().restOut) + 2)
 	_expect(not S.swing.active, "it's down in its ease")
 	SimCore.dispose(S)
+
+
+## Seat 0 flies flat out along the line with the stick held one way (`my`: a little up or down), the other body kept 5,000 units behind. How many of the ticks it was flat out.
+func _fly(S: SimState, n: int, my: float = 0.0, lt: bool = true) -> int:
+	var P = S.fighters[0]
+	var E = S.fighters[1]
+	var flat: int = 0
+	for _k in range(n):
+		var i := SimIntent.new()
+		i.mx = 1.0
+		i.my = my
+		i.dash = lt
+		P.hp = P.maxhp
+		P.ki = 100.0
+		SimCore.step(S, [i, SimIntent.new()])
+		S.out.fx.clear()
+		S.out.feed.clear()
+		E.x = SimWrap.wrap(P.x - 5000.0)
+		E.y = P.y
+		E.vx = 0.0
+		E.vy = 0.0
+		flat += 1 if P.state == "free" and absf(float(P.vx)) >= 0.9 * SimFighter.flightSpeed(S, P, true) else 0
+	return flat
+
+
+func _askFor(S: SimState, a: String) -> void:
+	if a == "a chase":
+		DirSwing.atChase(S, S.fighters[1], S.fighters[0])
+	else:
+		DirSwing.atPause(S, S.fighters[1])
+
+
+## A player's own flight (docs/world/ring-any-angle/game-design.md sections 13 and 18.2), with the landmark swing on, as Orb's builds play it: once a player has flown flat out
+## for a second with the stick held still and the other out of reach, no turn of the director's starts, and one that's running eases out; the turn between waves alone runs on.
+## Each ask that must be refused is made again from the same tick with LT let go, and has to be taken there: else the row says nothing.
+func _flatOut() -> void:
+	var asks: Array = ["a chase", "a form's pause"]
+	var spots: int = 0
+	var began: Dictionary = {}
+	var let: Dictionary = {}
+	var early: Dictionary = {}
+	for p in PLANETS:
+		var S := _start(p, false)
+		_step(S, 2)
+		var fresh = NetSnapshot.take(S)
+		var eased: bool = false   # the two running turns, once a planet
+		for k in range(3):
+			NetSnapshot.restore(S, fresh)
+			var P = S.fighters[0]
+			P.x = SimWrap.wrap(float(k) * SimConst.W / 3.0)
+			P.y = SimFighter.floorFor(S, P, P.x, P.z) + 1500.0
+			S.fighters[1].x = SimWrap.wrap(P.x - 5000.0)
+			_fly(S, 60)
+			if _fly(S, 75) < 75:
+				continue   # (something in the way here: the rule isn't in force, so nothing to ask)
+			spots += 1
+			var snap = NetSnapshot.take(S)
+			for a in asks:
+				var n0: int = S.swing.n
+				_askFor(S, a)
+				_fly(S, 2)
+				began[a] = int(began.get(a, 0)) + (1 if S.swing.n > n0 else 0)
+				NetSnapshot.restore(S, snap)
+				_fly(S, 1, 0.0, false)
+				_askFor(S, a)
+				_fly(S, 2, 0.0, false)
+				let[a] = int(let.get(a, 0)) + (1 if S.swing.n > n0 else 0)
+				NetSnapshot.restore(S, snap)
+				_fly(S, 30, 0.25)   # the stick moved half a second ago: not a flight by choice yet
+				_askFor(S, a)
+				_fly(S, 2, 0.25)
+				early[a] = int(early.get(a, 0)) + (1 if S.swing.n > n0 else 0)
+				NetSnapshot.restore(S, snap)
+			if not eased:
+				eased = true
+				_fly(S, 1, 0.25)   # the second starts again
+				SimSwing.ask(S, {"deg": 170.0, "cause": "chase"})
+				_fly(S, 45, 0.25)
+				var runs: bool = S.swing.active and not DirSwing._resting(S.swing)
+				_fly(S, 15 + int(DirSwing.cfg().restOut) + 3, 0.25)
+				_expect(runs and not S.swing.active, "planet %d: a running turn eases out once a flight is the player's own (at three quarters of a second it ran: %s; %d ticks later it runs: %s)" % [p, runs, 18 + int(DirSwing.cfg().restOut), S.swing.active])
+				NetSnapshot.restore(S, snap)
+				var walls: bool = S.wallsOn
+				S.wallsOn = false   # this row asks about the flight's rule alone: a building may stop any turn (rulings-2026-12-19.md section 5), and the next row asks about that
+				var r: Array = _between(S, 170.0, 90)
+				_expect(r[0] == RUNS, "planet %d: the turn between waves runs on through a flight of the player's own (%s)" % [p, _told(r)])
+				if p == PLANETS[0]:   # the reader itself: a turn that ends by its plan, and two that are cut
+					for c in [[25.0, "", DONE], [170.0, "rest", EASED], [170.0, "halt", CUT]]:
+						NetSnapshot.restore(S, snap)
+						S.wallsOn = false
+						r = _between(S, c[0], 90, c[1])
+						_expect(r[0] == c[2], "... a turn of %.0f degrees%s reads as: %s (%s)" % [c[0], "" if c[1] == "" else ", cut after 40 ticks (%s)" % c[1], c[2], _told(r)])
+				if walls:   # as the match has them: a building may stop it or have it refused, and nothing else may
+					NetSnapshot.restore(S, snap)
+					S.wallsOn = true
+					r = _between(S, 170.0, 90)
+					_expect(r[0] in [RUNS, DONE, HOUSE, NEAR], "planet %d: with the walls, only a building ends it before its time (%s)" % [p, _told(r)])
+				S.wallsOn = walls
+		SimCore.dispose(S)
+	_expect(spots >= 9, "a player flies flat out for over a second at %d of %d spots" % [spots, PLANETS.size() * 3])
+	for a in asks:
+		_expect(int(began.get(a, 0)) == 0, "%s's turn doesn't start under a player who has flown flat out for a second (%d of %d did)" % [a, int(began.get(a, 0)), spots])
+		_expect(int(let.get(a, 0)) >= 3, "... the same ask is taken as LT is let go (%d of %d)" % [int(let.get(a, 0)), spots])
+		_expect(int(early.get(a, 0)) >= 3, "... and half a second after the stick has moved (%d of %d)" % [int(early.get(a, 0)), spots])
+
+
+const RUNS: String = "still running"
+const DONE: String = "came to its planned end"
+const HOUSE: String = "stopped by a building"
+const NEAR: String = "not taken, a building is nearer than its least"
+const EASED: String = "eased out"
+const CUT: String = "cut short"
+
+
+## The turn between waves, asked now, with seat 0 flying flat out for up to n ticks: [what became of it, the ticks it ran, the degrees it turned, the degrees planned].
+## The degrees are added up tick by tick, because the core sets what's left to 0 whenever a turn stops, whatever stopped it. A building's stop is asked for just before the
+## tick, with the core's own test (SimSwing._wouldTrap). cut: after 40 ticks the turn is eased out ("rest") or stopped ("halt"), for the controls.
+func _between(S: SimState, deg: float, n: int, cut: String = "") -> Array:
+	if not DirSwing._take(S, "rest", S.fighters[0], {"id": -1, "s": 1.0, "kind": "open"}, {"deg": deg, "cause": "chase"}, "fighter"):
+		var clear: float = SimSwing.clearAngle(S, SimSwing._pivotFree(S), deg, 1.0) if S.wallsOn else deg
+		return [NEAR if clear < DirSwing.wallMin("rest") else "not taken", 0, 0.0, 0.0]
+	var sw = S.swing
+	var plan: float = float(sw.deg)
+	var turned: float = 0.0
+	for k in range(n):
+		var next: float = SimSwing.at(sw, sw.tau + 1.0) - SimSwing.at(sw, sw.tau)
+		var house: bool = S.wallsOn and SimSwing._wouldTrap(S, SimSwing._pivot(S), next * sw.way)
+		var left: float = absf(sw.left)
+		if k == 40 and cut == "rest":
+			SimSwing.rest(S, 10)
+		elif k == 40 and cut == "halt":
+			SimSwing.halt(S)
+		_fly(S, 1)
+		if not sw.active:
+			if house:
+				return [HOUSE, k + 1, turned, plan]
+			if left <= next + 0.01:
+				return [DONE, k + 1, turned + left, plan]
+			return [CUT, k + 1, turned, plan]
+		if DirSwing._resting(sw):
+			return [EASED, k + 1, turned, plan]
+		turned += left - absf(sw.left)
+	return [RUNS, n, turned, plan]
+
+
+func _told(r: Array) -> String:
+	return "%s; %d ticks, %.0f of %.0f degrees turned" % [r[0], r[1], r[2], r[3]]
+
+
+## The same in a real fight, nothing staged: a player who only flies away flat out, one way, and a computer that comes after them. The computer flying flat out over 3,000 units
+## behind asks for a turn every second (DirSwing._fleeTick), so on the code before this row they start.
+func _chased() -> void:
+	for p in [7, 11]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, p, {"p1": false, "p2": true}, _setup(p))
+		var P = S.fighters[0]
+		var own: int = 0       # ticks they've been flat out with the other out of reach, up to now
+		var held: int = 0      # ... ticks past their first second
+		var starts: int = 0
+		var others: int = 0
+		for _t in range(2400):
+			var i := SimIntent.new()
+			i.mx = 1.0
+			i.dash = true
+			P.hp = P.maxhp
+			P.ki = 100.0
+			var n0: int = S.swing.n
+			var live: bool = SimCore.step(S, [i, null])
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if not live:
+				continue
+			if S.swing.n > n0:
+				if own > 60:
+					starts += 1
+				else:
+					others += 1
+			var flat: bool = P.state == "free" and absf(float(P.vx)) >= 0.9 * SimFighter.flightSpeed(S, P, true) and absf(SimWrap.sdx(P.x, S.fighters[1].x)) > 3000.0
+			own = own + 1 if flat else 0
+			held += 1 if own > 60 else 0
+			if S.game.ko != null:
+				break
+		_expect(held >= 120, "planet %d: a player flies from the computer flat out, past their first second for %d ticks" % [p, held])
+		_expect(starts == 0, "planet %d: no turn starts in those ticks (%d did; %d at other times)" % [p, starts, others])
+		SimCore.dispose(S)
 
 
 ## A launch's ask, through a hit-stop, is at rest by its flight's time and has turned as far as that allowed. Also the guard: a

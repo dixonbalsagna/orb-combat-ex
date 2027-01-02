@@ -16,6 +16,15 @@
   "hit_wait_s": 0.12,
   "hit_push": 420
  },
+ "wall_pieces": {
+  "on": false,
+  "face_k": 0.75,
+  "piece_k": 0.84,
+  "min_lum": 0.08,
+  "slab_lit": 0.91,
+  "slab_shade": 0.45,
+  "slab_edge": 0.22
+ },
  "cap": {
   "falls": 8,
   "chunks": 360,
@@ -43,6 +52,16 @@
   "drag": 0.93,
   "front_r_max": 46,
   "front_z": -20
+ },
+ "into_hole": {
+    "_note": "A fall that knows the ground under it (docs/vfx/fall-into-hole.md). Off until Rendering's fall reads the same plan. falls: buildings throwing pieces at once (cap.falls is the number while it is off). ceiling: quads a blast may put up, two a piece or puff: the dust is shed first, down to dust_min puffs, then the smallest pieces. hole_min: a drop under the building of this much or more is a hole (world units, a fighter is 75): it does not wait for the ripple, its tiers break break_s apart and fall to the bottom. reach: how far from the blast a folded building is looked for.",
+    "on": false,
+    "falls": 32,
+    "ceiling": 540,
+    "dust_min": 40,
+    "hole_min": 75,
+    "break_s": 0.15,
+    "reach": 6000
  },
  "meet": {
   "enabled": true,

@@ -54,6 +54,7 @@ func _rows(S: SimState, deg: float) -> void:
 		worst = maxf(worst, d)
 		if d > 1.0:
 			off_place += 1
+			print("  (off its place: building %d, district %d, x %.1f, laid at %.1f z %.1f against %.1f z %.1f, width %.0f, floors %s, people %.0f)" % [i, b.district, b.x, float(at[0]), float(at[1]), float(b.g.x), float(b.g.z), b.w, str(b.get("floors")), float(b.pop)])
 		if float(b.pop) <= 0.0:
 			continue   # a far-plan building beyond the streets (no people): it stands outside the stretch, with no street of the table
 		lane += 1

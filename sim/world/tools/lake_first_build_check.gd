@@ -14,12 +14,19 @@ func ok(c: bool, what: String) -> void:
 		fails += 1
 
 
+var kind: String = ""   # what the last match was laid on, read back from it
+
+
+var on: int = 7   # the planet the rows are laid on
+
+
 func _recs(seed_: int, size: String) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planetSize": size})
+	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planet": on, "planetGen": 3, "planetSize": size})
 	var out: Array = []
 	for r in S.fieldRecs:
 		out.append(var_to_bytes(r))
+	kind = "planet %s, generation %d, %d cols" % [str(S.planetRing.get("seed", "none")), S.planetGen, S.planetNC]
 	SimCore.dispose(S)
 	return out
 
@@ -37,18 +44,30 @@ func _differ(a: Array, b: Array) -> Array:
 
 func _row(seed_: int, size: String) -> void:
 	WorldPlanet.forget()
+	WorldWaterRec.twinsNamed = 0
+	WorldWaterRec.twinsBlank = 0
 	var first: Array = _recs(seed_, size)
 	var second: Array = _recs(seed_, size)
 	var third: Array = _recs(seed_, size)
 	var d12: Array = _differ(first, second)
 	var d23: Array = _differ(second, third)
-	ok(first.size() > 0 and d12.is_empty() and d23.is_empty(), "%s, seed %d: the first build's %d records are the later builds' (records that differ, first against second %s; second against third %s)" % [size, seed_, first.size(), str(d12), str(d23)])
+	ok(WorldWaterRec.twinsBlank == 0 and first.size() > 0 and d12.is_empty() and d23.is_empty(), "%s, seed %d (%s): the first build's %d records are the later builds' (records that differ, first against second %s; second against third %s; edge twins named %d, handed on blank %d)" % [size, seed_, kind, first.size(), str(d12), str(d23), WorldWaterRec.twinsNamed, WorldWaterRec.twinsBlank])
 
 
 func _init() -> void:
 	var negative: bool = Array(OS.get_cmdline_user_args()).has("--negative-control")
 	WorldWaterRec.twinsUnfilled = negative
 	WorldFieldCache.enabledOverride = 0
+	WorldPin.newPlanet()   # the new planets, whatever the data says: today's kind lays no records here, and an empty case proves nothing
+	if negative:   # the control needs a place where the fault can show: the first planet whose lakes reach a cube edge with a node nothing else has read
+		for p in range(1, 13):
+			on = p
+			WorldPlanet.forget()
+			WorldWaterRec.twinsBlank = 0
+			_recs(4242, "small")
+			if WorldWaterRec.twinsBlank > 0:
+				break
+		print("  note  control on planet %d, %d blank twins found there" % [on, WorldWaterRec.twinsBlank])
 	for seed_ in [4242, 77, 999]:
 		_row(seed_, "small")
 	_row(4242, "medium")

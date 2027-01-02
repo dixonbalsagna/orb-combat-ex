@@ -23,13 +23,14 @@ static var ticks: int = 0   # swing ticks stepped, for tools; never a sim input
 static var sweepWhole: bool = false   # tests only: clearAngle tests every candidate on every step, as before 2026-12-21 (walls_check)
 static var sweepBlind: int = 0        # tests only: 1, a building's reach taken as nothing past its point (walls_check's negative control)
 static var sweepTests: int = 0        # for tools: the building tests clearAngle has asked for (its work); never a sim input
+static var pairOnly: bool = false      # tests only: _pair names the first two slots, as before any number of players (turn_any_number_check's negative control)
 
 
 static func data() -> Dictionary:
 	return SimField.data()
 
 
-## Start or replace the swing. deg: signed degrees to turn. cause: "launch", "chase", "form", "brawl" or "small". Optional rate: a peak in deg/s under the cause's. Optional blow: a small swing's cause is a blow. Optional pivotX: a
+## Start or replace the swing. Optional capWho (Fighter.keys) and capSpeed: the players whose ground it may not slide faster than that (capLimit). deg: signed degrees to turn. cause: "launch", "chase", "form", "brawl" or "small". Optional rate: a peak in deg/s under the cause's. Optional blow: a small swing's cause is a blow. Optional pivotX: a
 ## strip x held as one planet point until rest. Optional restBy: ticks from now by which it is at rest (the angle gives way, as a flight has only so much time). False if it can't run now: no field world, or a beam in the air.
 static func ask(S: SimState, a: Dictionary) -> bool:
 	if S.frame == null or S.swing == null or S.swing.motion == "off" or S.beams.size() > 0 or SimStage.halts(S) or float(a.get("deg", 0.0)) == 0.0 or SimRings.holds(S):   # (two rings: a rejoining ring takes only its own swing)
@@ -68,6 +69,8 @@ static func ask(S: SimState, a: Dictionary) -> bool:
 	sw.restT = S.tick + int(a.restBy) if a.has("restBy") else -1
 	sw.pivotHeld = a.has("pivotX")
 	sw.pivotX = float(a.get("pivotX", 0.0))
+	sw.capWho = PackedStringArray(a.get("capWho", PackedStringArray()))
+	sw.capSpeed = float(a.get("capSpeed", 0.0))
 	sw.age = 0
 	_plan(sw, absf(deg), cause, a.get("blow", false) == true, float(a.get("rate", 0.0)), r0)
 	if a.has("restBy") and sw.ticks > float(a.restBy):
@@ -232,15 +235,48 @@ static var _stF: Array = []
 static var _stV: Array = []
 
 
-## Game Design's pivot: a standing fighter if exactly one stands, the midpoint if both or neither; a swing with an arrival keeps its point until it rests.
-## The bodies a swing answers to: its pivot, its law, who stays on the floor as it turns, whose marks and poses it keeps.
+## Game Design's pivot: a standing fighter if exactly one stands, else the middle of them; a swing with an arrival keeps its point until it rests.
+## The bodies a swing answers to: its pivot, its law, who stays on the floor as it turns, whose marks and poses it keeps. Every player who is in: in a Pile-On every seat that is, however
+## many there are; in any other match the two it is between. (The name is older than the rule: nothing here may take it that there are two.)
 static func _pair(S: SimState) -> Array:
 	if S.stage != null:
 		return S.fighters if S.stage.split else SimStage.bodies(S)   # (two rings, split: the fight's own pair)
-	if S.hordeOn and S.fighters[0].out != S.fighters[1].out:
-		var f = S.fighters[1] if S.fighters[0].out else S.fighters[0]
-		return [f, f]   # Pile-On with one player: the empty seat is parked far away and is no body of the fight (Encounter's rest swing)
+	if S.hordeOn and not pairOnly:
+		var seats: Array = []
+		for f in S.fighters:
+			if not f.out and (f.hd == null or f.hd.kind == 0):   # (a seat, not a pack body; an empty one is parked far away and out, and no body of the fight)
+				seats.append(f)
+		if not seats.is_empty():
+			return seats
 	return [S.fighters[0], S.fighters[1]]
+
+
+## What the line is anchored and laid by: every player (_pair), but in a match of two fights the first two, the first fight's own, as before any number of players. That fight stays the
+## one-on-one of its seed to the bit while the two are apart, so its line has to re-anchor at the ticks and points a one-on-one's would: the ground's last bit hangs on where it last did.
+static func _anchorPair(S: SimState) -> Array:
+	var players: Array = _pair(S)
+	return players if S.stage == null else [players[0], players[1]]
+
+
+## The middle of the players: of one, their place; of two, half the shorter way between them; of more, the middle of the shortest stretch of the ring that holds them all, so the
+## list's order changes nothing.
+static func _middle(players: Array) -> float:
+	var a = players[0]
+	if players.size() < 3:
+		return SimWrap.wrap(a.x + SimWrap.sdx(a.x, players[players.size() - 1].x) * 0.5)
+	var xs: PackedFloat64Array = PackedFloat64Array()
+	for f in players:
+		xs.append(SimWrap.wrap(f.x))
+	xs.sort()
+	var n: int = xs.size()
+	var widest: float = -1.0
+	var after: int = 0
+	for i in range(n):
+		var gap: float = (xs[i + 1] - xs[i]) if i < n - 1 else (xs[0] + SimConst.W - xs[n - 1])
+		if gap > widest:
+			widest = gap
+			after = (i + 1) % n
+	return SimWrap.wrap(xs[after] + (SimConst.W - widest) * 0.5)
 
 
 static func _pivot(S: SimState) -> float:
@@ -254,19 +290,17 @@ static func _pivot(S: SimState) -> float:
 static func _pivotFree(S: SimState) -> float:
 	if S.stage != null and not S.stage.split:   # (two rings, split: the pivot is the fight's own pair's)
 		return SimStage.middle(S)
-	var pair: Array = _pair(S)
-	var a = pair[0]
-	var b = pair[1]
-	var ga: bool = _standing(S, a)
-	var gb: bool = _standing(S, b)
-	if ga and not gb:
-		return a.x
-	if gb and not ga:
-		return b.x
-	return SimWrap.wrap(a.x + SimWrap.sdx(a.x, b.x) * 0.5)
+	var players: Array = _pair(S)
+	var standers: int = 0
+	var stander: float = 0.0
+	for f in players:
+		if _standing(S, f):
+			standers += 1
+			stander = f.x
+	return stander if standers == 1 else _middle(players)
 
 
-## The rate in deg/s the sweep limits allow at this pivot: the limit over the distance, for each of the pair (the bodies past the pair don't slow it).
+## The rate in deg/s the sweep limits allow at this pivot: the limit over the distance, for each player (other bodies don't slow it), and the turn's own cap on the players it names.
 static func _limit(S: SimState, px: float) -> float:
 	var d: Dictionary = data()
 	if d.get("limitOff", false) == true:
@@ -276,6 +310,24 @@ static func _limit(S: SimState, px: float) -> float:
 		var r: float = absf(SimWrap.sdx(px, f.x))
 		if r > 1.0:
 			lim = minf(lim, (float(d.standingLimit) if _standing(S, f) else float(d.airborneLimit)) / r * 180.0 / SimMathx.PI)
+	if S.swing != null:
+		lim = minf(lim, capLimit(S, px, S.swing.capWho, S.swing.capSpeed))
+	return lim
+
+
+## The most a turn about px may run, degrees a second, with the ground under nobody named in `who` (Fighter.keys) sliding faster than `speed` units a second (Game Design section 18:
+## 1,000, under every player but the one it turns round). Each one's distance plus one tick of their flight, as the law reads before the fighters move. Any number of names; who belongs
+## on the list is the asker's business. No names, or no speed: no cap.
+static func capLimit(S: SimState, px: float, who: PackedStringArray, speed: float) -> float:
+	var lim: float = 1.0e9
+	if who.is_empty() or speed <= 0.0:
+		return lim
+	for f in S.fighters:
+		if f.out or not who.has(f.keys):
+			continue
+		var r: float = absf(SimWrap.sdx(px, f.x)) + absf(f.vx) * SimConst.DT
+		if r > 1.0:
+			lim = minf(lim, speed / r * 180.0 / SimMathx.PI)
 	return lim
 
 
@@ -399,6 +451,8 @@ static func _stop(S: SimState) -> void:
 	sw.rate = 0.0
 	sw.left = 0.0
 	sw.pivotHeld = false
+	sw.capWho = PackedStringArray()
+	sw.capSpeed = 0.0
 	sw.restT = -1
 	SimFx.swingEvent(S, "swing_rest", sw.cause, 0.0, sw.age)
 	_poses(S, S.bFirst == 0)
@@ -475,9 +529,20 @@ static func _layNear(S: SimState) -> void:
 	var r: int = int(d.layNearCols)
 	var side: int = 2 * r + 1
 	var nc: int = SimConst.NC
-	var pair: Array = _pair(S)
-	var a: int = int(floor(SimWrap.wrap(pair[0].x) / SimConst.COL))
-	var gap: int = int(SimWrap.sdx(pair[0].x, pair[1].x) / SimConst.COL)
+	var players: Array = _anchorPair(S)
+	if players.size() > 2:   # each one's own stretch in turn, by place so the list's order changes nothing
+		var cols: PackedInt32Array = PackedInt32Array()
+		for f in players:
+			cols.append(int(floor(SimWrap.wrap(f.x) / SimConst.COL)))
+		cols.sort()
+		var total: int = cols.size() * side
+		for q in range(int(d.layNearPerTick)):
+			var j: int = (sw.layN + q) % total
+			_layCol(S, posmod(cols[int(floor(float(j) / float(side)))] - r + j % side, nc))
+		sw.layN = (sw.layN + int(d.layNearPerTick)) % total
+		return
+	var a: int = int(floor(SimWrap.wrap(players[0].x) / SimConst.COL))
+	var gap: int = int(SimWrap.sdx(players[0].x, players[players.size() - 1].x) / SimConst.COL)
 	var one: bool = absi(gap) < side   # close enough to be one stretch
 	var span: int = absi(gap) + side if one else 2 * side
 	var k: int = sw.layN
@@ -526,9 +591,7 @@ static func _layBegin(S: SimState) -> void:
 		var kind: int = int(S.store[i * WorldStore.STRIDE])
 		if kind == WorldStore.KIND_CRACK or kind == WorldStore.KIND_SCORCH:
 			sw.layK = 0
-			var pair: Array = _pair(S)
-			var a = pair[0]
-			sw.layC = int(floor(SimWrap.wrap(a.x + SimWrap.sdx(a.x, pair[1].x) * 0.5) / SimConst.COL))
+			sw.layC = int(floor(_middle(_anchorPair(S)) / SimConst.COL))
 			return
 
 
@@ -587,9 +650,9 @@ static func _anchorAtRest(S: SimState) -> void:
 	if anchorBlind:
 		return
 	var fr = S.frame
-	var pair: Array = _pair(S)
-	var a = pair[0]
-	var m: float = SimWrap.wrap(a.x + SimWrap.sdx(a.x, pair[1].x) * 0.5)
+	var players: Array = _anchorPair(S)
+	var a = players[0]
+	var m: float = _middle(players)
 	if absf(SimWrap.sdx(fr.x0, a.x if anchorOld else m)) > SimConst.W * 0.125:
 		_applyTurn(fr, m, 0.0)
 

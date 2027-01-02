@@ -41,8 +41,11 @@
 //   set inside the app, which Windows' own zip tools would drop. Nobody here can run it, and the record says so.
 // THE FRIEND'S ONLINE COPY (2026-12-20, docs/tools/friend-copy-plan.md; Legal RL-424 to RL-427): --audience friend. A testers' package (the same refusals, lock, menu and words) with the switches of
 //   tools/friend-switches.json built in and read back, the music folders left out, the online privacy blocks in README.txt, for Windows (the default, 2026-12-20, RL-443), a Mac (--platform macos), Linux (--platform linux, Legal RL-453, RL-457: one steam-run-free line for NixOS, no file shipped) or several from one command (--platform both: a Windows zip and a Mac .tar.gz; --platform all: those and a Linux .tar.gz). Refused while the list's `online` is null.
+//   The online step (docs/tools/friend-online-step.md): the list's `online` row and the desktop presets that pack net/ (not net/tools/) are applied AFTER the routes check, which reads the tree without them; the
+//   add-on's library is copied beside the program on Windows and Linux (size and sha256 held to the unpacked zip's) and must be inside the app on a Mac, whose signature only a Mac can check.
 // Godot runs at below-normal priority and headless (no window). Node built-ins, git, tar and PowerShell only.
 import { spawn, spawnSync } from 'node:child_process';
+import { packLeaks } from './pack-leak.mjs';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir, constants as osConstants } from 'node:os';
@@ -52,7 +55,7 @@ import { fileURLToPath } from 'node:url';
 import { cleanPaths } from './record-paths.mjs';
 import { folderEntries, readTarGz, targz } from './lib/targz.mjs';
 import { linkTemplates } from './lib/userdata.mjs';
-import { ADDON_DLL, LICENCE_POINTER, WEBRTC_TEXTS, besideProblems, codeOfLine, musicInPack, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
+import { ADDON_DLL, ADDON_LIBS, LICENCE_POINTER, WEBRTC_TEXTS, besideProblems, codeOfLine, musicInPack, netPackProblems, packListHash, packPaths, presetsOf } from './desktop-package.mjs';
 import { APPROVALS, approvalProblems } from './store/itch-push.mjs';
 import { CHANNEL_FILE } from './desktop-package.mjs';
 import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
@@ -60,7 +63,7 @@ import { RECORD_FILE, changeList, findPrevious, switchSetOf, tableAt, tableLines
 import { userdataEnv } from './lib/userdata.mjs';
 import { offSwitches } from './off-switches.mjs';
 import { exportProblems, refusal, tempEnv } from './lib/export-guard.mjs';
-import { LIST_FILE as FRIEND_LIST, excludeMusic, loadFriend } from './friend.mjs';
+import { LIST_FILE as FRIEND_LIST, excludeMusic, loadFriend, netPresets } from './friend.mjs';
 import { addonInto } from './webrtc.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -211,6 +214,9 @@ export function onlineSourceProblems(files) {
         if (m[1].toLowerCase() === 'stun' && /^stun\.cloudflare\.com(:\d+)?$/i.test(m[2])) stun++;
         else out.push(`${rel}:${i + 1} names ${m[1]}:${m[2]}: only stun.cloudflare.com may be asked, and no relay (RL-509 (3))`);
       }
+      // no web server either, of ours or anybody's: the game asks the one STUN address and speaks to the other player, and nothing else (RL-583 G10). A scene's own node is not seen here
+      const web = rel.endsWith('.gd') ? /\b(HTTPRequest|HTTPClient|WebSocketPeer|WebSocketMultiplayerPeer)\b/.exec(code) : null;
+      if (web) out.push(`${rel}:${i + 1} uses ${web[1]}: no server is asked but stun.cloudflare.com (RL-583 G10)`);
       if (/\bUPNP\b/.test(code)) out.push(`${rel}:${i + 1} uses UPNP: no router is changed (RL-509 (3))`);
     });
   }
@@ -266,15 +272,8 @@ export function lanKit(readme, read) {
   return { files, problems };
 }
 
-/** What the pack's own file list says about net/: problems (empty when net/lan_link.gd is packed and nothing under net/tools/ is). Pure. */
-export function lanPackProblems(paths) {
-  const rel = paths.map((p) => p.replace(/^res:\/\//, ''));
-  const out = [];
-  if (!rel.some((p) => p.startsWith('net/lan_link.gd'))) out.push('net/lan_link.gd is not in the pack: the network code did not go in');
-  const tools = rel.filter((p) => p.startsWith('net/tools/'));
-  if (tools.length) out.push(`${tools.length} file(s) under net/tools/ are in the pack (${tools[0]})`);
-  return out;
-}
+/** What the pack's own file list says about net/ (tools/desktop-package.mjs netPackProblems, the one rule for every package that may hold it). */
+export const lanPackProblems = netPackProblems;
 
 /** The folder verify of a LAN build: it must fail on exactly the LAN differences (net/ packed; the note and the remover beside the game) and on nothing else. `output` is desktop-package verify's. Pure. */
 export function lanVerifyProblems(output) {
@@ -445,7 +444,7 @@ async function main() {
         if (trial.problems.length) throw new Error(trial.problems.join('; '));
         friendList = loadFriend(readFileSync(join(tree, FRIEND_LIST), 'utf8'), trial.rows);
         if (friendList.problems.length) throw new Error(friendList.problems.join('; '));
-        lines = applyRows(tree, friendList.rows);
+        lines = applyRows(tree, friendList.rows.filter((r) => r !== friendList.online));   // the online row waits for the routes check, which reads a tree with no network
       } catch (e) { step('the friend\'s switch list is set (scratch copy only)', false, e.message); }
       for (const l of lines) step(`FRIEND ${l} (scratch copy only)`, true);
       rec.push(`NOT EXACTLY MAIN: the ${friendList.rows.length} switches of ${FRIEND_LIST} in this commit (Legal RL-427) are built in, and the music folders are left out`);
@@ -482,6 +481,20 @@ async function main() {
     if (testers) { x = await node([pkgTool, 'testers', '--root', tree]); step('the testers\' menu: modes testers cannot use are hidden (scratch copy only)', x.code === 0, x.out.trim().split(/\r?\n/).pop()); }
     x = await node([pkgTool, 'version', '--root', tree]); step('version number into the export presets', x.code === 0, x.out.trim().split(/\r?\n/).pop());
     x = await node([pkgTool, 'routes', '--root', tree, testers ? '--testers' : '--no-testers']); step(`routes check (lock, bypass words, no net/, feedback target)${lan ? ', run before the LAN changes: after them this build packs net/ on purpose' : ''}`, x.code === 0, x.out.trim().split(/\r?\n/).pop().slice(0, 160));
+    // the friend's online step (docs/tools/friend-online-step.md), after the routes check as the LAN changes are: the online row, the presets that pack net/ (not net/tools/), the licenses page's line
+    const friendNet = friend && !!friendList.online;
+    if (friendNet) {
+      try {
+        for (const l of applyRows(tree, [friendList.online])) step(`FRIEND ONLINE ${l} (scratch copy only)`, true);
+        const presets = join(tree, 'export_presets.cfg');
+        writeFileSync(presets, netPresets(readFileSync(presets, 'utf8'), platforms.map((p) => PRESETS[p])));
+        step('FRIEND ONLINE: the desktop presets built here pack net/ but not net/tools/ (scratch copy only)', true);
+        const f = join(tree, 'ui', 'notices', 'third_party.json'); writeFileSync(f, licencePointer(readFileSync(f, 'utf8')));
+        step('FRIEND ONLINE: the in-game licenses page points to NOTICES.txt (scratch copy only)', true);
+      } catch (e) { step('FRIEND ONLINE: the switch, the presets and the licenses line are set (scratch copy only)', false, e.message); }
+      { const problems = onlineSourceProblems(packedSources(tree)); step('FRIEND ONLINE: the packed sources ask only stun.cloudflare.com, name no relay and use no UPnP', problems.length === 0, problems.join('; ').slice(0, 300)); }
+      rec.push('NOT EXACTLY MAIN (Online): the WebRTC add-on and net/ (not net/tools/) packed, Play online on: for the named people the copy is for, never a release or a link');
+    }
     if (lan) {
       try {
         for (const row of LAN_ROWS) {
@@ -606,6 +619,11 @@ async function main() {
         step(`${platform}: read from the built program's file list: no music file is in it`, music.length === 0, music.slice(0, 3).join(', '));
         { const lan = packedValue(bytes, 'lan_play'); step(`${platform}: lan_play is not on in the built program (the friend's copy has no home-network mode: Legal RL-339, RL-455; it reads ${lan === null ? 'absent' : lan})`, lan !== true); }
         // Legal RL-449 (5): the line a flash reading on a CI runner is held against (tools/first-run/friend-program-read.mjs packhash prints the same two lines for its own build; they must be equal)
+        if (friendNet) {
+          let packed = ['the pack was not read'];
+          try { packed = netPackProblems(packPaths(bytes)); } catch (e) { packed = [e.message]; }
+          step(`${platform}: read from the built program's file list: net/lan_link.gd is packed and nothing under net/tools/`, packed.length === 0, packed.join('; ').slice(0, 300));
+        }
         try { const ph = packListHash(bytes); for (const l of [`pack file list hash (${ph.count} files): ${ph.list}`, `pack content hash: ${ph.content}`]) { console.log(`     ${l}`); rec.push(`     ${platform}: ${l}`); } } catch (e) { step(`${platform}: the pack's file-list hash could not be made`, false, e.message); }
       }
       if (!mac) cpSync(bin, join(pkg, program));
@@ -618,6 +636,26 @@ async function main() {
         const on = packedValue(readFileSync(bin), 'online_play');
         step(`ONLINE: read from the built program: online_play is ${on === null ? 'absent' : on} (the link is already loaded by lan_play; the add-on makes Online show)`, on !== true);
       }
+      // the friend's online copy: the export puts the add-on's library beside the program (inside the app on a Mac), and the package step copied only the program
+      if (friendNet) {
+        const lib = ADDON_LIBS[platform];
+        if (mac) {
+          step('macos: the online add-on\'s library is inside the app', existsSync(join(pkg, lib)), lib);
+          const note = 'note macos: the app\'s signature was NOT checked here (only a Mac can): .github/workflows/mac-check.yml runs codesign --verify --deep on its own export';
+          console.log(note); rec.push(note);
+        } else {
+          const libs = readdirSync(exp).filter((f) => /\.(dll|so|dylib)$/i.test(f));
+          step(`${platform}: the export put the add-on's library beside the program, and no other`, libs.join() === lib, libs.join(', ') || 'no library');
+          if (libs.includes(lib)) cpSync(join(exp, lib), join(pkg, lib));
+          const from = join(tree, 'addons', 'webrtc_native', 'lib', lib), to = join(pkg, lib);
+          const same = existsSync(from) && existsSync(to) && statSync(to).size === statSync(from).size && sha256(to) === sha256(from);
+          step(`${platform}: that library is the pinned zip's, by size and sha256`, same, existsSync(to) ? `${lib} ${statSync(to).size} bytes, sha256 ${sha256(to)}` : `${lib} is not in the package folder`);
+        }
+      }
+      { let leaks;   // what no package may carry, friend's or Orb's (tools/pack-leak.mjs)
+        try { leaks = packLeaks(packPaths(readFileSync(bin)), pkg); } catch (e) { leaks = [e.message]; }
+        step(`${platform}: nothing under net/tools, .private, homework or docs is packed, and no text file holds an absolute path`, !leaks.length, leaks.slice(0, 5).join('; '));
+        if (leaks.length) continue; }   // no zip
       mkdirSync(out, { recursive: true });
       const archive = join(out, n.archive);
       rmSync(archive, { force: true });
@@ -639,7 +677,7 @@ async function main() {
         step(`${platform}: unpacked somewhere new with the system tar, the way a player does`, tx.status === 0, tx.status === 0 ? '' : String(tx.stderr).slice(0, 160));
       }
       { const beside = besideProblems(chk, n.folder); step(`${platform}: the archive holds the one folder and nothing beside it (RL-320)`, beside.length === 0, beside.join('; ').slice(0, 300)); }
-      x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...(friend ? ['--friend'] : []), ...(online.online ? ['--online'] : []), ...notice]);
+      x = await node([pkgTool, 'verify', '--platform', platform, '--dir', join(chk, n.folder), '--commit', sha, '--locked', testers ? '--testers' : '--no-testers', ...(friend ? ['--friend'] : []), ...(online.online ? ['--online'] : []), ...(friendNet ? ['--online'] : []), ...notice]);
       if (!lan) step(`${platform}: the folder verifies (files, magic bytes, embedded pck, notices, lock, ${testers ? "the testers' words and menu" : 'ORB-PRIVATE line'})`, x.code === 0, x.out.trim().split(/\r?\n/).pop().slice(0, 200));
       else { const wrong = lanVerifyProblems(x.out); step(`${platform}: the folder verify reports exactly the LAN differences (net/ packed; the note and the remover beside the game) and nothing else`, x.code !== 0 && wrong.length === 0, wrong.join(' | ').slice(0, 400)); }
 

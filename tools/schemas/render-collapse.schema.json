@@ -10,13 +10,17 @@
   "additionalProperties": false,
   "required": [
     "schema",
-    "enabled"
+    "enabled",
+    "footing"
   ],
   "properties": {
     "schema": {
       "const": "render.collapse/1"
     },
     "enabled": {
+      "type": "boolean"
+    },
+    "footing": {
       "type": "boolean"
     }
   }

@@ -1,0 +1,30 @@
+{
+  "schema": "director.thrower/1",
+  "_note": "The computer thrower (docs/combat/pending/thrower/README.md; docs/design/the-skid.md section 5, step 1): a match set up for it has player two throw player one along the ground, again and again, and player one has only LT. No match is set up for it unless its setup says \"thrower\". Combat's numbers.",
+  "tier": 3,
+  "planets": [6, 5, 9, 10, 11, 12, 8],
+  "readyTicks": 45,
+  "gapBh": 10,
+  "gapSlackBh": 1,
+  "hoverBh": 2,
+  "shoreBh": 4,
+  "stepBh": 6,
+  "settleTicks": 20,
+  "topTicks": 6,
+  "waitTicks": 30,
+  "comeTicks": 600,
+  "missTicks": 120,
+  "moveTicks": 120,
+  "tapEvery": 12,
+  "chase": {"_note": "A thrower set up to chase (the-skid.md step 2; sim/director/thrower_chase.gd): when the player takes off it flies after them flat out. forTicks: then it gives up. pressEvery: ticks between its presses of X, once nothing protects them any more. reachBh: how near it has to be to press", "forTicks": 120, "pressEvery": 12, "reachBh": 8},
+  "pick": {
+    "_note": "The fair line: World's own test for a first fight (data/biomes/starts.json first), on the ground as it is now, along each bearing round the player from the smallest turn up. The first that runs clear for enoughBh is taken (a tier 3 throw slides 27 to 47 bh); with none, the longest. columns: how much ground is read a tick.",
+    "fromBh": 4,
+    "enoughBh": 48,
+    "leastBh": 20,
+    "columns": 32,
+    "stepDeg": 15,
+    "mostDeg": 135,
+    "offBh": 4
+  }
+}

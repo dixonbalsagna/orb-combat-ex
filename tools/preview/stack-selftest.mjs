@@ -1,5 +1,6 @@
 // Self-test of tools/preview/stack.mjs: the manifest, the owners, applying parks in order, the first conflict by file and owner, what is missing, the switches, validate, the error attribution, the key and the change
 // report, and the whole run against a throwaway repository and a stand-in for Godot. Node built-ins and git only; no Godot, no browser.
+import '../git-env-clean.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

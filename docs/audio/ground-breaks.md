@@ -210,6 +210,23 @@ The two made before the shared list, both 45 body heights in 1.6 s:
 
 Recipes and settings: pending/ground-breaks/tear-recipes.json. `node docs/audio/pending/ground-breaks/tear-source.js` remakes the throw clip and prints its numbers. The two older clips were made by that file as first committed.
 
+**A rolling body** thuds and tears a small piece at each strike (the roll's start, then each half turn: VFX's rule, asked through my own `VfxPlough.RollStrikes`), softer the slower it is. Sand and snow get the thud only, water nothing. The scrape sits 6 dB lower while it rolls. Data `roll`; not listened to.
+
+### A slide on the feet
+
+A knock back that leaves the body standing made no sound of its own: the long skid on the feet played only a run of small punches (its friction wear), and the short carried one nothing. It now has a sound, **off** (`audio/data/tear_cues.json`, `feet.enabled`), with its own switch: it needs neither the step list nor the trench.
+
+| Moment | Sound |
+|---|---|
+| The heels bite | one low piece: a slab's on stone and road, a clod on soil, mud and sand, a tick on ice |
+| While moving | a heel scrape, gritty and low: one loop for hard ground, one for soft |
+| Every 1.6 body heights | a clod or a torn piece, as VFX's pairs (nothing on sand, snow or water) |
+| The stop of a fast one | one low thud |
+
+Sized by speed: louder and a little higher when fast, thinner as the body slows. Under 500 units a second nothing starts. At most two at once, and a player's own slide takes the place of a pack body's. Friction wear makes no punch while it is heard. Levels are first values; nobody has listened.
+
+The lying slide is the long tear above: it covers any body, two at a time. A player's own slide always gets one of the two: it takes a pack body's, which fades with no thud. A pack body with no place makes no punches from its friction wear, and one that gets a place late starts from where it is. The pack's free places go to the bodies nearest a player, and a slot the picture stands no slabs for has no cracks (VFX's `VfxPlough.slots`; the first four until that lands).
+
 ### Needed to build it
 
 - A small addition to the synth: a recipe marked as a **loop** (rendered flat and folded onto itself).

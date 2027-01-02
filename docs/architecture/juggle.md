@@ -57,6 +57,8 @@ Animation keeps 0.35 of rot for the pose in the air.
 
 At a send the core reads the arc's landing once: real ticks until it meets the ground, a roof under it or the water, at most 600. If that's under `hangTicks` (40), the arc's clock runs slower, at n / 40 of real pace, so it takes 40 ticks; but never below `paceFloor` (0.25) of real pace. So a send that would land in 20 ticks hangs 40, one that would land in 6 hangs 24, and one with 40 or more keeps real pace. The pace changes time, never the path: it lands where its arc lands. A rebound or a plain stop keeps the send's pace; a bounce's hop is a fresh hang.
 
+**A fast send is never slowed, with the body hit on** (Game Design, 27 December: `rulings-2026-12-20.md` section 2, "Into the pack"). A send whose own speed is `fullPaceFrom` (900) or more flies at its real pace, onto a roof or anywhere else: it's a projectile, so the speed you see is the speed that bowls. The row is beside `hangTicks` and is read only when `S.bodyHitOn`; with the body hit off, a match is as before to the bit. A juggle's own blows send at under 400 and are slowed as ever. A body hit redraws an arc at the pace it already had.
+
 That reading walks the arc a tick at a time. The roofs each step is tested against come from a short list, rebuilt every 32 steps (`_under`): the standing buildings the arc can be over in those steps. The height test is `standingAt`'s own, so the answer is the one testing every building near gives, to the bit (`juggle_check`, the forecast rows). Testing every building near at every step cost up to 17 ms a send in a town.
 
 ## When the hang is spent, and the landing's backstop

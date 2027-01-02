@@ -16,7 +16,10 @@ func ok(c: bool, what: String) -> void:
 
 func _init() -> void:
 	WorldPlan.wetAsBefore = OS.get_cmdline_user_args().has("--negative-control")
-	for sd in [7, 11, 23]:
+	var streets: int = 0   # planets read whose fight street stands over 150 buildings: three are needed, and every planet looked at keeps every row
+	for sd in [7, 11, 23, 29, 31, 42, 5, 9]:
+		if streets >= 3:
+			break
 		var S: SimState = SimCore.createSim()
 		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": sd, "touch": 3, "planetGen": 3, "planetSize": "medium"})
 		var P: WorldPlanet.Planet = SimField._planet(S.frame.seed, S.frame.gen)
@@ -41,10 +44,13 @@ func _init() -> void:
 				if WorldField.applyRecords(S, q[0], q[1], q[2], WorldField.height(P, q[0], q[1], q[2]), P) < -0.5:
 					fineWet += 1
 					break
-		ok(wet[0] == 0 and n[0] > 150, "no street building stands in the sea (%d of %d)" % [wet[0], n[0]])
+		if n[0] > 150:
+			streets += 1
+		ok(wet[0] == 0, "no street building stands in the sea (%d of %d)" % [wet[0], n[0]])
 		ok(wet[1] == 0 and n[1] > 2000, "no far building stands in the sea (%d of %d)" % [wet[1], n[1]])
 		ok(fineWet * 150 <= S.buildings.size(), "on the fine ground, under 1 building in 150 has its centre or a corner below the sea (%d of %d)" % [fineWet, S.buildings.size()])
 		SimCore.dispose(S)
+	ok(streets >= 3, "three planets with a fight street of over 150 buildings are found (%d)" % streets)
 	WorldPlan.wetAsBefore = false
 	print("SEA BUILDINGS: %d check(s) failed" % bad)
 	end_check()

@@ -1,17 +1,20 @@
 // Self-test of tools/desktop-package.mjs: the README and NOTICES text, the Reduce flashing lock edit and its guard, and the package check, on small synthetic packages (a real Windows, Linux or macOS
 // build is 80 to 170 MB; the check takes its size floor as an option here). No Godot, no network. CI runs it.
 //   node tools/desktop-package-selftest.mjs
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { cacheTree } from './lib/treecache.mjs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, chmodSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { scanRoutes } from './site-routes.mjs';
+import { wanted } from './webrtc.mjs';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { ADDON_DLL, LICENCE_POINTER, WEBRTC_MARK, activeNotice, PRIVATE_LINE, readmeText, noticesText, SEIZURE_WARNING, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, renderToolProblems, RENDER_TOOLS_KEPT, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
+import { NOTE_LINE, noteSource, noteText, ADDON_DLL, ADDON_DYLIB, ADDON_FRAMEWORK, ADDON_LIBS, ADDON_SO, netPackProblems, LICENCE_POINTER, WEBRTC_MARK, activeNotice, PRIVATE_LINE, readmeText, noticesText, SEIZURE_WARNING, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, renderToolProblems, RENDER_TOOLS_KEPT, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
 const here = import.meta.dirname;
+cacheTree(join(here, '..'));   // the real tree is read once; every mutation is laid over it (tools/lib/treecache.mjs)
 const lic = JSON.parse(readFileSync(join(here, 'site-licences.json'), 'utf8'));
 process.env.ORB_PACKAGE_NOTICE = 'site-interim-owner.json';   // the children below inherit it (see activeNotice)
 const notice = activeNotice();   // the owner notice by name: the self-test must not depend on whether the site is offline right now
@@ -352,6 +355,11 @@ try {
     const presetsOk = presetsOf(withNet).some((x) => x.name === 'macOS') ? withNet : `${withNet}${NL}[preset.9]${NL}${NL}name="macOS"${NL}platform="macOS"${NL}exclude_filter="net/*, prototype/*"${NL}`;
     const lockedFeatures = features.replace(/"lock_reduce_flashing"\s*:\s*false/, '"lock_reduce_flashing": true');
     const R = (o = {}) => routeProblems(repo, { presets: presetsOk, ...o, files: { 'ui/data/features.json': lockedFeatures, ...(o.files || {}) } });
+    {   // the held copy: what one caller does to what it was given does not reach the next
+      const dir = join(repo, 'ui', 'data'), file = join(dir, 'features.json'), before = readdirSync(dir).join(), first = readFileSync(file);
+      const mine = readdirSync(dir); mine.push('left-by-a-mutation'); mine.shift(); first.fill(0);
+      check('tree cache: a listing or a file changed by one mutation is unchanged for the next', readdirSync(dir).join() === before && readFileSync(file)[0] !== 0 && readFileSync(file).length === first.length);
+    }
     const base = R();
     check('routes: the real tree, locked, with net/ excluded and a macOS preset, has no problem', base.length === 0, JSON.stringify(base));
     {   // Legal RL-469 (b): the flashing notice is skipped by the capture path only (tools/, never packed); every packed write of notice_auto asks bypass_allowed()
@@ -538,9 +546,9 @@ try {
     check('routes: leaving out the whole folder is found for each file the game loads, and a new script in either folder is found until it is excluded', (() => {
       const whole = renderToolProblems(repo, 'x', ['render/tools/*', 'render/camera/tests/*']);
       const d = mkdtempSync(join(tmp, 'rt-'));
-      for (const f of [...RENDER_TOOLS_KEPT, 'render/tools/new_probe.gd', 'render/camera/tests/new_read.gd']) { mkdirSync(join(d, ...f.split('/').slice(0, -1)), { recursive: true }); writeFileSync(join(d, ...f.split('/')), 'extends Node'); }
+      for (const f of [...RENDER_TOOLS_KEPT, 'render/tools/new_reader.gd', 'render/tools/new_probe.gd', 'render/camera/tests/new_read.gd']) { mkdirSync(join(d, ...f.split('/').slice(0, -1)), { recursive: true }); writeFileSync(join(d, ...f.split('/')), 'extends Node'); }
       const fresh = renderToolProblems(d, 'x', presetsOf(realPresets).find((x) => x.name === 'Windows Desktop').exclude);
-      return whole.length === RENDER_TOOLS_KEPT.length && whole.every((m) => /which the game loads/.test(m)) && fresh.length === 1 && /packs render\/tools\/new_probe\.gd/.test(fresh[0]);
+      return whole.length === RENDER_TOOLS_KEPT.length && whole.every((m) => /which the game loads/.test(m)) && fresh.length === 1 && /packs render\/tools\/new_reader\.gd/.test(fresh[0]);
     })());
     check('routes: no macOS preset is found', R({ presets: realPresets.split('[preset.2]')[0] }).some((m) => /no "macOS" preset/.test(m)));
     check('routes: the command exits 1 on the repository as it stands (features.json is unlocked in the repository; the workflow locks its own checkout) and says why', (() => { const r = spawnSync(process.execPath, [join(here, 'desktop-package.mjs'), 'routes', '--root', repo], { encoding: 'utf8' }); return r.status === 1 && /lock_reduce_flashing is not true/.test(r.stderr); })());
@@ -651,6 +659,21 @@ try {
     check("friend: the permission page is the friend's: the computer or the Mac, a link not a key, and the testers' own page is not changed", (() => { const w = permissionText(winWords), m = permissionText(macWords); return w.includes('- play the build on your own computer;') && m.includes('- play the build on your own Mac;') && [w, m].every((p) => p.includes('your download link') && p.includes('Tell Orb through your private report channel.') && !/Steam Deck|key/.test(p)) && permissionText(t).includes('Steam Deck'); })());
     check("friend: the same words in a testers' package are the testers' own (runLines without a friend is the plain steps)", runLines('windows', null).length + FRIEND_WIN_LINES.length === runLines('windows', {}).length && runLines('macos', null).length + 1 === runLines('macos', {}).length);
     check('friend: a Mac run step that has moved is refused, not half changed', (() => { try { friendNotice({ ...filled, tester: [filled.tester[0], { ...filled.tester[1], p: 'other words' }, filled.tester[2]] }, 'windows'); return false; } catch (e) { return /exactly once/.test(e.message); } })());
+    for (const [p, w] of [['windows', winWords], ['macos', macWords], ['linux', friendNotice(filled, 'linux')]]) {
+      const d = mkdtempSync(join(tmpdir(), 'note-'));
+      const says = () => verifyDir(p, d, { notice: w, friend: true }).filter((x) => x.includes('NOTE.txt'));
+      check(`${p}: a friend package without the note is found`, says().some((x) => x.includes('missing')), '');
+      const src = readFileSync(new URL(`../${noteSource(p)}`, import.meta.url), 'utf8');
+      writeFileSync(join(d, 'NOTE.txt'), noteText(src));
+      check(`${p}: the note as packed passes, with the part for Orb left out`, says().length === 0 && !noteText(src).includes('For Orb'), JSON.stringify(says()));
+      writeFileSync(join(d, 'README.txt'), 'no pointer');
+      check(`${p}: a friend README that does not point to the note is found`, says().some((x) => x.includes('does not point')), '');
+      check(`${p}: the friend README as written points to the note`, readmeText(p, w, info).includes(NOTE_LINE), '');
+      rmSync(join(d, 'README.txt'));
+      writeFileSync(join(d, 'NOTE.txt'), src);
+      check(`${p}: the whole note file, Orb's questions included, is refused`, says().some((x) => x.includes('word for word')), '');
+      rmSync(d, { recursive: true, force: true });
+    }
     // the Linux copy's words (Legal RL-453, RL-457; docs/legal/friend-readme-words-linux.md and PW-7L in docs/legal/privacy-words.md): the code holds Legal's, word for word
     {
       const lx = friendNotice(filled, 'linux'), lr = readmeText('linux', lx, info), lp = permissionText(lx);
@@ -678,6 +701,36 @@ try {
     check('friend: a music file in the pack is refused, under either folder or as the imported copy of a cue', ['audio/music/placeholder/fight.wav', 'audio/music/tracks/menu.ogg', '.godot/imported/fight_intense.wav-0123456789abcdef.sample'].every((f) => has(T({ packed: [f] }), /ships no music/)) && !has(T({ packed: ['audio/sfx/hit.wav', '.godot/imported/hit_end.wav-0123.sample'] }), /music/));
     check("friend: the add-on's block is Legal's page word for word, and a NOTICES.txt without it is refused", (() => { const p = readFileSync(join(here, '..', 'docs', 'legal', 'webrtc-notices.md'), 'utf8').split(cr).join(''); const a = p.indexOf('## The block for NOTICES.txt'); const want = p.slice(a, p.indexOf(nl + '## ', a + 5)).split(nl).filter((l) => l.startsWith('>')).map((l) => l.replace(/^> ?/, '').split('**').join('')).join(nl).trim(); return want === WEBRTC_NOTICE && has(T({ notices: noticesText(lic, t.notices_header) }), /add-on's block/); })());
     check("friend: the command takes --friend only with --testers", spawnSync(process.execPath, [join(here, 'desktop-package.mjs'), 'text', '--platform', 'macos', '--out', join(tmp, 'friend-text'), '--build-info', join(tmp, 'bi.json'), '--friend'], { encoding: 'utf8' }).status === 1 && !existsSync(join(tmp, 'friend-text')));
+  }
+
+  // the friend's online copy with net/ and the add-on in it (docs/tools/friend-online-step.md, changes 3, 4 and 6)
+  {
+    const t = JSON.parse(readFileSync(join(here, TESTER_NOTICE), 'utf8'));
+    const filled = fillChannel({ ...t, draft: false }, 'the private test channel you were invited to');
+    const texts = readFileSync(join(here, 'webrtc-licenses.txt'), 'utf8').split('\r').join('');
+    const full = [WEBRTC_NOTICE, `${WEBRTC_MARK}\n\n${texts}`].join('\n\n');
+    const data = `res://net/lan_link.gd "testers_package": true "testers": false "dev_keys": false "online_play": true "lan_play": false ${LICENCE_POINTER}`;
+    const paths = ['net/lan_link.gd.remap', 'net/lan_link.gdc', 'addons/webrtc_native/webrtc_native.gdextension'];
+    const words = Object.fromEntries(['windows', 'linux', 'macos'].map((p) => [p, friendNotice(filled, p)]));
+    const build = (p, o = {}) => {
+      const over = { readme: o.readme ?? readmeText(p, words[p], info), notices: o.notices ?? noticesText(lic, t.notices_header, full), extra: o.extra ?? data, packed: o.paths ?? paths };
+      const d = p === 'macos' ? mac(over) : winLike(p, over);
+      writeFileSync(join(d, PERMISSION_FILE), permissionText(words[p]));
+      if (o.lib !== false) { mkdirSync(join(d, ADDON_LIBS[p], '..'), { recursive: true }); writeFileSync(join(d, ADDON_LIBS[p]), 'x'); }
+      return d;
+    };
+    const F = (p, o = {}, as = {}) => V(p, build(p, o), { testers: true, friend: true, online: true, locked: true, noticeObject: { ...t, draft: false }, ...as });
+    check('friend online: the libraries are the ones tools/webrtc.mjs unpacks as each platform\'s release library', wanted(['windows'], 'win32').includes(`lib/${ADDON_DLL}`) && wanted(['linux'], 'linux').includes(`lib/${ADDON_SO}`) && wanted(['macos'], 'darwin').includes(`lib/${ADDON_FRAMEWORK}/${ADDON_DYLIB}`));
+    for (const p of ['windows', 'linux', 'macos']) {
+      check(`friend online ${p}: a whole package with net/ and the add-on passes`, F(p).length === 0, JSON.stringify(F(p)));
+      check(`friend online ${p}: the library left out is refused`, has(F(p, { lib: false }), /the online add-on did not go in/) && has(F(p, { lib: false }), /online_play true and no online add-on/));
+      check(`friend online ${p}: a pack without net/lan_link.gd, or with anything under net/tools/, is refused`, has(F(p, { paths: ['addons/webrtc_native/webrtc_native.gdextension'] }), /net\/lan_link\.gd is not in the pack/) && has(F(p, { paths: [...paths, 'net/tools/trial.gdc'] }), /under net\/tools\/ are in the pack/));
+      check(`friend online ${p}: lan_play on, or the home-network paragraph in the README, is refused`, has(F(p, { extra: data.replace('"lan_play": false', '"lan_play": true') }), /no home-network mode/) && has(F(p, { readme: readmeText(p, words[p], info).replace(LOG_FILES, `${LOG_FILES}\n${NETWORK}`) }), /home-network paragraph/));
+      check(`friend online ${p}: without the add-on's license texts in full, or without the licenses page's line, is refused`, has(F(p, { notices: noticesText(lic, t.notices_header, WEBRTC_NOTICE) }), /full license texts/) && has(F(p, { extra: data.replace(LICENCE_POINTER, '') }), /licenses page does not point/));
+      check(`friend online ${p}: the same folder checked as a friend's copy that is not online is still refused, for net/ and for the add-on`, has(F(p, {}, { online: false }), /scripts from res:\/\/net\//) && has(F(p, {}, { online: false }), /online add-on goes only into/) && has(F(p, {}, { online: false }), /not in its manifest|not part of it/));
+      check(`friend online ${p}: it is the testers' words and never ORB-PRIVATE, or it is refused`, [{ testers: false }, { testers: undefined }, { private: true }, { friend: false }].every((as) => has(F(p, {}, as), /may be checked as an online build/)));
+    }
+    check('friend online: the net/ rule by itself', netPackProblems(['res://net/lan_link.gdc']).length === 0 && netPackProblems(['res://net/lan_link.gd']).length === 0 && netPackProblems(['res://ui/menu.gd']).length === 1 && netPackProblems([]).length === 1 && netPackProblems(['net/lan_link.gd', 'net/tools/x.gd']).length === 1);
   }
 
   // the command, end to end on a synthetic package

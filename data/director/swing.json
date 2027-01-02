@@ -78,6 +78,11 @@
     "enabled": true,
     "every": 60,
     "tallEvery": 30,
+    "tallMore": {
+      "enabled": false,
+      "fromFight": true,
+      "_note": "What stops a running brawl turn, looked at every tallEvery ticks. Off: any tall land in front (tall), also what stood there before it. On: only more of it than when the turn began (Game Design, game-design.md section 9: it rests rather than bring tall land round in front). fromFight: tall is measured from the ground under the fight, not from the sea; it counts only while this is on."
+    },
     "sec": 6.0,
     "reach": 6000.0,
     "shareCap": {

@@ -51,6 +51,7 @@ var main: Node
 var hide: Array = []
 var entrance: bool = false          # --entrance: a named scene opens as a player's match does (the brawls otherwise start with no entrance and no start of the game's own)
 var motion_reduced: bool = false   # --motion=reduced: the player's Reduced motion option on. Off otherwise, as the game ships: a run's mode (--modes) is Reduce flashing alone (Legal RL-541)
+var planet_size: String = ""       # --planet-size=big: the planet's size (World's sizes.json), as a player picks it on the setup page. The planet itself is the seed's, as it was. "" the game's own
 var destruction_asked: bool = false   # --destruction=on: shrapnel, dust and holes in a named scene. Otherwise a named scene has them as the game ships them (RL-541); the gate's worst cases keep them on
 var heldcam: int = -1            # --heldcam=T: from tick T the whole view stays: the camera and the planet frame the world is drawn in; the match and the ground go on
 var held_live_place: bool = false   # --held-live-place: the held view takes the live planet frame, as it did until 2026-12-26 and a send turned the ground under it (tools/flash/held-check.mjs's control)
@@ -143,6 +144,8 @@ func _initialize() -> void:
 			entrance = true
 		elif a.begins_with("--motion="):
 			motion_reduced = a.substr(9) == "reduced"
+		elif a.begins_with("--planet-size="):
+			planet_size = a.substr(14)
 		elif a.begins_with("--destruction="):
 			destruction_asked = a.substr(14) == "on"
 		elif a.begins_with("--seeds="):
@@ -270,6 +273,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	var picked: bool = main._mode_picked
 	if NAMED.has(sc) and NAMED[sc][2]:
 		main._mode_picked = true      # one on one by name
+	if planet_size != "":
+		main._size_picked = planet_size   # (New match's own way to keep the size picked at Start: main.gd, _planet_setup)
 	if entrance and setup == null:
 		# as a player gets it: the game's own setup, with the entrance and its own start, which a tool's main leaves out
 		if sc == "pilebrawl" or sc == "pilebeam":
@@ -282,7 +287,15 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	if motion_reduced:
 		main.ui_hud.opts["reduced_motion"] = true
 	RenderAnim.reduced_motion = bool(main.ui_hud.opts.get("reduced_motion", false))
+	if planet_size != "" and setup != null:
+		setup["planetSize"] = planet_size
 	main.start_match(seed, ai_set, setup)
+	if planet_size != "":   # say what is played, and end red when it isn't what was asked: a film of the wrong planet looks like the right one
+		var plays: String = WorldPlanetSize.nameOf(main.host.setup_used)
+		print("planet %d, %s asked, %s plays, %.0f units round" % [int(main.host.setup_used.get("planet", -1)), planet_size, plays, SimConst.W])
+		if plays != planet_size:
+			push_error("--planet-size=%s: this scene plays %s" % [planet_size, plays])
+			failed = true
 	var host: SimHost = main.host
 	# the clip's mode is UI's Reduce flashing as well: main.frame copies the option into the register and the look (the calm ground), and the option defaults to ON, so without this a "normal" clip was the calm look too
 	main.ui_hud.opts["reduce_flashing"] = reduced
@@ -367,7 +380,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	var fl = host.vfx.flashes
 	var sm: Dictionary = fl.summary()
 	return {
-		"planet": int(host.setup_used.get("planet", -1)),   # the world this run played: a native reading is set beside the web's only on the same one
+		"planet_size": String(host.setup_used.get("planetSize", "")), "planet": int(host.setup_used.get("planet", -1)),   # the world this run played: a native reading is set beside the web's only on the same one
 		"scenario": sc, "seed": seed, "slots": [str(host.S.fighters[0].id), str(host.S.fighters[1].id)], "reduced": reduced, "reduced_seen": reduced_seen, "reduce_flashing": rf_seen, "reduced_motion": motion_seen, "destruction": bool(host.vfx.destruction_enabled), "flash_calm": calm_seen, "ticks": host.ticks, "cap": sm["cap"],
 		"rows": fl.log_rows(), "asked": int(sm["granted"]) + int(sm["refused"]), "summary": sm, "events": events.duplicate(), "marks": marks.duplicate(true),
 		"proxy": {"body_hit": {"seconds": RenderLook.HIT_FLASH_S, "worst_per_fighter": [_worst_starts(body_starts[0]), _worst_starts(body_starts[1])], "worst_flashes_per_second": maxi(_worst_starts(body_starts[0]), _worst_starts(body_starts[1])), "starts": [body_starts[0].size(), body_starts[1].size()]}},

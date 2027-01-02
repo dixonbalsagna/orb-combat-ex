@@ -12,6 +12,15 @@ const BAR_SECS := 0.14
 const MIN_W := 1000.0
 const MIN_H := 600.0
 
+## The family of the pad this PC's hints name ("xbox", "ps", "switch", "deck" or "generic"), set by the HUD from the pad last pressed. A button's own letter is drawn only
+## on a pad we recognize as Xbox-layout and our neutral diamond otherwise (Legal RL-555), so with no pad known it is "generic".
+static var pad_family := "generic"
+
+
+## Whether that pad's own words are safe to write ("A", "B", "View"): only on one we recognize as Xbox-layout or a Deck (RL-555).
+static func pad_lettered() -> bool:
+	return pad_family == "xbox" or pad_family == "deck"
+
 
 ## A rectangle that is a real one: not negative in either direction. A plan for a window that is too small to lay out (the headless smoke's, the first frame's) can make a width or a height negative, and Godot answers
 ## `encloses` or `intersects` on such a Rect2 with an ERROR line on every frame; the plans ask these two instead, and a negative one simply does not fit.
@@ -114,17 +123,19 @@ static func hint_specs(device: String, id: String, style: String) -> Array:
 	var pad: bool = device != "kbd"
 	match id:
 		"accept":
-			return [UiGlyphs.spec_control("pad:south", "xbox", style)] if pad else [{"kind": "key", "label": "Enter"}]
+			return [UiGlyphs.spec_control("pad:south", pad_family, style)] if pad else [{"kind": "key", "label": "Enter"}]
 		"back":
-			return [UiGlyphs.spec_control("pad:east", "xbox", style)] if pad else [{"kind": "key", "label": "Esc"}]
+			return [UiGlyphs.spec_control("pad:east", pad_family, style)] if pad else [{"kind": "key", "label": "Esc"}]
 		"start":
-			return [UiGlyphs.spec_control("pad:start", "xbox", style)] if pad else [{"kind": "key", "label": "P"}]
+			return [UiGlyphs.spec_control("pad:start", pad_family, style)] if pad else [{"kind": "key", "label": "P"}]
+		"swap":
+			return [UiGlyphs.spec_control("pad:north", pad_family, style)] if pad else [{"kind": "key", "label": "Tab"}]
 		"move", "change":
 			return [{"kind": "dpad", "dir": "all", "label": ""}] if pad else [{"kind": "key", "label": "Arrows"}]
 		"letter":
 			return [{"kind": "dpad", "dir": "up", "label": ""}, {"kind": "dpad", "dir": "down", "label": ""}] if pad else [{"kind": "key", "label": "Up"}, {"kind": "key", "label": "Down"}]
 		"tabs":
-			return [UiGlyphs.spec_control("pad:lb", "xbox", style), UiGlyphs.spec_control("pad:rb", "xbox", style)] if pad else [{"kind": "key", "label": "Q"}, {"kind": "key", "label": "E"}]
+			return [UiGlyphs.spec_control("pad:lb", pad_family, style), UiGlyphs.spec_control("pad:rb", pad_family, style)] if pad else [{"kind": "key", "label": "Q"}, {"kind": "key", "label": "E"}]
 	return []
 
 

@@ -127,10 +127,19 @@ static func _horde_stage(S, i: int) -> int:
 
 
 ## Copy per-fighter state into the HUD. Call once per tick or per frame; it writes only to the HUD's models.
+## What LT does for a thrown player now (docs/design/the-skid.md §2): "open" it would dig, "dig" it is digging, "" nothing, outside a skid, before the waits are over, flat after a fall,
+## getting up or knocked out. A read.
+static func _skid_step(S, f) -> String:
+	if not S.skidOn or f.skd == null or f.hp <= 0.0 or not SimSkid.skidding(f) or not SimSkid.opened(f) or f.skd.fallT > 0 or f.skd.stopT > 0:
+		return ""
+	return "dig" if f.skd.dig else "open"
+
+
 static func patch(hud: UiHud, S, input_hub = null) -> void:
 	var move_names: Array = []
 	var launch_slot: int = _launch_at()
 	var brawl_on: bool = launch_slot >= 0 and DirBrawl.on()
+	var drilled: int = 0 if DirThrower.on(S) else -1   # the player of Combat's practice thrower: player one (the thrower is the last in the list)
 	var rest_total: float = _launcher_rest_total() if brawl_on else 0.0
 	for i in range(S.fighters.size()):
 		var f = S.fighters[i]
@@ -161,7 +170,8 @@ static func patch(hud: UiHud, S, input_hub = null) -> void:
 			if not same:
 				hud.hub.patch(i, lp)
 		hud.hub.patch(i, {
-			"name": str(f.id), "ai": f.ai != null, "stance": int(f.stance), "tier": tier, "momentum": into,
+			"name": str(f.id), "ai": f.ai != null or (drilled >= 0 and i != drilled),   # (the practice thrower has no sim AI; to the HUD he is the computer)
+			"skid": _skid_step(S, f), "frozen": S.dirS.stop > 0.0, "practice": i == drilled, "stance": int(f.stance), "tier": tier, "momentum": into,
 			"charge": float(f.ki), "hidden": bool(f.hidden), "charging": str(f.state) == "charging", "flung": str(f.state) == "launched", "floored": str(f.state) in ["down", "dropped", "juggled"],
 			"ego": ego, "aura": str(f.aura), "wear": wear,
 			# A form is ready while the sim says so (f.act.formReady, I2a): the prompt does not wait for, or depend on, the transform_ready event.
@@ -171,6 +181,7 @@ static func patch(hud: UiHud, S, input_hub = null) -> void:
 			"last_stand_left": float(f.lastStandLeft) / 60.0 if "lastStandLeft" in f else 0.0,   # the sim's own count of live ticks left (SimFighter.sigFree), 60 to the second
 			"stance_mask": int(f.input.stanceMask) if (f.input != null and "stanceMask" in f.input) else 0,   # the held stance buttons (the layout's resolved mask; the AI's is 0 until its stance slice)
 			"energy": int(f.act.mode) == 1 if "act" in f else false,   # the intent's mode: 1 while the mode control is held (or latched on a toggle)
+			"rs_held": bool(f.input.rsHeld) if (f.input != null and "rsHeld" in f.input) else false,   # full_sign
 			"form_free": S.dirS.ex == null and S.game.ko == null and (str(f.state) == "free" or str(f.state) == "charging"),
 		})
 	if S.hordeOn:

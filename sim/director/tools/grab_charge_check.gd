@@ -32,6 +32,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://sim/director/tools/grab_charge_check.gd [-- --matches=6 --ticks=3600] [-- --ci] [-- --trial]
 ## --ci is CI's size: the computer's three holds 100 tries on Easy (G7's own row) and 20 on Medium, the switch-off comparison not run,
 ## the computer matches as at full size; every row as at full size, its counts scaled.
+## The stages stand on open ground (_open): the first place from where a match starts with level, dry ground and no house near its line; --old-place leaves
+## them where the match starts, as before. Both places are printed first, with what the first A outside a brawl was answered there.
 ## Ends on the verdict line.
 
 var fails: int = 0
@@ -40,6 +42,8 @@ var mticks: int = 3600
 var trial: bool = false   # --trial: the data is in Orb's full state (tools/orb-state.mjs), so the switch is on in it; every row still sets the switch it is about
 var quick: bool = false   # --quick: skip the computer's rows and the matches
 var g7Tries: int = 100   # the computer's three holds on Medium (--ci: 20); Easy keeps 100, its G7 row being "fewer than 15 in 100"
+var oldPlace: bool = false   # --old-place: the stages where the match starts, whatever stands there
+var opens: Dictionary = {}   # a seed -> _open's place
 var g7Off: bool = true   # the switch-off comparison, printed beside it (--ci: not run)
 
 
@@ -62,6 +66,10 @@ func _stage(seed: int, gapBh: float, cpu: bool, level: String = "medium") -> Sim
 	for f in S.fighters:
 		f.hp = 100000.0
 		f.ki = 100.0
+	var at: Dictionary = {} if oldPlace else _open(S, seed)
+	if at.get("moved", false):
+		P.x = at.x
+		P.y = SimFighter.floorFor(S, P, P.x, P.z)
 	C.x = SimWrap.wrap(P.x + float(DirData.contact().offset) + gapBh * DirInterrupt.BH)
 	C.y = P.y
 	for _t in range(5):
@@ -71,6 +79,98 @@ func _stage(seed: int, gapBh: float, cpu: bool, level: String = "medium") -> Sim
 	if cpu:
 		C.ai = brain
 	return S
+
+
+## The houses standing on the fighters' line, as [from, to, top] from x: in units to the side, and the roof's height.
+func _onLine(S: SimState, x: float) -> Array:
+	var out: Array = []
+	for b in S.buildings:
+		if b.alive and SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+			var d: float = SimWrap.sdx(x, b.x)
+			out.append([d + SimBox.lo, d + SimBox.hi, WorldStructures.baseY(S, b) + WorldStructures.curH(b)])
+	return out
+
+
+## Open ground for a stage: from where the match starts, a column at a time to the right, the first place with no house on the line from 5 body heights behind the player to 40 ahead, dry all the way,
+## level within 0.3 body heights as far as 12 ahead and within 3 to the end. {"x", "moved", "tried"}; x stays the start's where there's none ("none").
+func _open(S: SimState, seed: int) -> Dictionary:
+	if opens.has(seed):
+		return opens[seed]
+	var bh: float = DirInterrupt.BH
+	var x0: float = S.fighters[0].x
+	var hs: Array = _onLine(S, x0)
+	var out: Dictionary = {"x": x0, "moved": false, "tried": 0, "none": true}
+	for k in range(SimConst.NC):
+		var dx: float = float(k) * SimConst.COL
+		var x: float = SimWrap.wrap(x0 + dx)
+		var g: float = WorldTerrain.groundY(S, x)
+		var good: bool = true
+		for h in hs:
+			for lap in [0.0, SimConst.W]:
+				if float(h[0]) + lap - dx < 40.0 * bh and float(h[1]) + lap - dx > -5.0 * bh:
+					good = false
+		var q: int = -5
+		while good and q <= 40:
+			var xq: float = SimWrap.wrap(x + float(q) * bh)
+			var gq: float = WorldTerrain.groundY(S, xq)
+			good = absf(gq - g) <= (0.3 if q <= 12 else 3.0) * bh and not WorldTerrain.seaAt(S, xq) and WorldWater.surfaceAt(S, xq) <= gq + 1.0
+			q += 1
+		if good:
+			out = {"x": x, "moved": k > 0, "tried": k + 1, "none": false}
+			break
+	opens[seed] = out
+	return out
+
+
+## Read only: a place's ground and houses, and what the first A outside a brawl (tick 2, side by side, as in _moment) was answered there, by the cues and the feed; then R7's heavy from 8 body heights. True when the A began a catch.
+func _place(what: String, old: bool) -> bool:
+	var was: bool = oldPlace
+	oldPlace = old
+	DirInterrupt.setGrabChargeForce(1)
+	var bh: float = DirInterrupt.BH
+	var S: SimState = _stage(11, 0.0, false)
+	var P = S.fighters[0]
+	var C = S.fighters[1]
+	var gs: Array = []
+	for q in range(-2, 13, 2):
+		gs.append(snappedf((WorldTerrain.groundY(S, SimWrap.wrap(P.x + float(q) * bh)) - P.y) / bh, 0.01))
+	var hs: Array = []
+	for h in _onLine(S, P.x):
+		if float(h[0]) < 20.0 * bh and float(h[1]) > -10.0 * bh:
+			hs.append([snappedf(float(h[0]) / bh, 0.1), snappedf(float(h[1]) / bh, 0.1), snappedf((float(h[2]) - P.y) / bh, 0.1)])
+	print("  place, %s: planet generation %d, %d columns, x %.0f; in body heights: the rival %.2f to the side and %.2f up, striking distance %.2f, past it %.2f (a grab reaches %.2f), in reach %s, band %d; states %s and %s, z %.0f and %.0f; the ground from 2 behind to 12 ahead, every 2, over the player's feet %s, water over them %.2f; houses on the line [from, to, roof] %s; walls %s, dash through %s" % [
+		what, S.planetGen, S.planetNC, P.x, SimWrap.sdx(P.x, C.x) / bh, (C.y - P.y) / bh, float(DirData.contact().offset) / bh, _gapBh(S), float(DirBrawl.cfg().give.get("lightReachBh", 0.6)), str(DirGrapple.inReach(P, C)), DirBands.band(P, C),
+		String(P.state), String(C.state), P.z, C.z, str(gs), (WorldWater.surfaceAt(S, P.x) - P.y) / bh, str(hs), str(S.wallsOn), str(S.dashThroughOn)])
+	var r := {}
+	_play(S, 30, func(t, _S2, _r2):
+		var i := SimIntent.new()
+		i.context = t == 2
+		return [i, SimIntent.new()], r)
+	SimCore.dispose(S)
+	var told: Array = []
+	for e in r.ev:
+		if String(e[1]) == "cue" and int(e[0]) >= 2 and told.size() < 8:
+			told.append("%d %s %s by %d" % [int(e[0]), String(e[2]), String(e[3]), int(e[4])])
+	var caught: bool = _has(r, "grapple_catch", "tell", 0)
+	print("  place, %s: the first A at tick 2 %s; cues %s; feed %s" % [what, "begins a catch" if caught else "begins no catch", str(told), str(r.feed.slice(0, 4))])
+	var h8: Dictionary = _range(8.0, 1, -1, 0)
+	print("  place, %s: the rival's heavy from 8 body heights: a brawl at %d, lands at %d; feed %s" % [what, int(h8.cBrawl), int(h8.cLand), String(h8.fs).substr(0, 420)])
+	DirInterrupt.setGrabChargeForce(-1)
+	oldPlace = was
+	return caught
+
+
+## Read only: rows of tools/trial-switches.json as the data files hold them.
+func _rowsNow(ids: Array) -> String:
+	var out: Array = []
+	var list = JSON.parse_string(FileAccess.get_file_as_string("res://tools/trial-switches.json"))
+	for row in list.rows:
+		if ids.has(row.id):
+			var v = JSON.parse_string(FileAccess.get_file_as_string("res://" + String(row.file)))
+			for k in row.path:
+				v = v.get(k) if v is Dictionary else null
+			out.append("%s %s" % [row.id, str(v)])
+	return ", ".join(out)
 
 
 func _gapBh(S: SimState) -> float:
@@ -858,14 +958,27 @@ func _handTick(how: String, at: int, hand: int, off: int) -> Dictionary:
 ## when they drift apart), "strike" (his flight strike X), "dodge" (LT, the stick away), "boost" (the boost, the stick away), "flat" (LT held as a pad sends it: the dodge, the boost and the dash), "burst", "" (he stays); he keeps the stick away. follow: the player flies at him from then on. What it landed, what he landed, how the player's wind-up ended, for how long
 ## he was open, and how far off the rival was at the release.
 ## tier: his own (at base the stick has two stages, so stage 3 is a higher tier's).
-func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: float = 1.0, follow: bool = false) -> Dictionary:
+## trace: each tick from the release on, as it ended, goes into r.trace (_chaseTick); it changes nothing.
+## brawl.chargeClose.lastStep in the data the grab charge plays by (docs/director/pending/charge-last-step); what it was.
+func _lastStep(on: bool) -> bool:
 	DirInterrupt.setGrabChargeForce(1)
+	var cc: Dictionary = DirBrawl.cfg().chargeClose
+	var was: bool = bool(cc.get("lastStep", false))
+	cc["lastStep"] = on
+	DirInterrupt.setGrabChargeForce(-1)
+	return was
+
+
+func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: float = 1.0, follow: bool = false, trace: bool = false, gcOn: int = 1) -> Dictionary:
+	DirInterrupt.setGrabChargeForce(gcOn)
 	var S: SimState = _stage(11, 0.0, false)
 	var P = S.fighters[0]
 	var C = S.fighters[1]
 	P.tier = tier
 	var r := {"gap": 0.0}
 	_play(S, rel + 90, func(t, S2, r2):
+		if trace and t > rel:
+			r2["trace"] = (r2.get("trace", []) as Array) + [_chaseTick(S2, t - 1)]
 		var toC: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
 		var i := SimIntent.new()
 		var j := SimIntent.new()
@@ -916,7 +1029,10 @@ func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: 
 	r["ends"] = []
 	r["why"] = ""
 	r["open"] = 0
+	r["miss"] = ""   # what the miss cue said: a blow that falls short in a brawl says it there, and its wind-up's end has no word
 	for e in r.ev:
+		if String(e[1]) == "cue" and String(e[2]) == "miss" and int(e[4]) == 0:
+			r["miss"] = "'%s' at %d, open %d ticks" % [String(e[3]), int(e[0]), int(e[8])]
 		if String(e[1]) == "damage" and int(e[5]) == 0 and int(e[6]) == 1 and String(e[2]) != "impact" and int(r.land) < 0 and int(e[0]) >= rel:
 			r["land"] = int(e[0])
 			r["dmg"] = float(e[7])
@@ -932,6 +1048,23 @@ func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: 
 	SimCore.dispose(S)
 	DirInterrupt.setGrabChargeForce(-1)
 	return r
+
+
+## One tick of a charge on its way, as it ended, for a row that went wrong: where the two stand (body units along the ring and up, the rival less the player), the floor under each less the player's own floor, the
+## fight they're in, and the blow's own numbers: the ticks to its contact, the reach it was given, and whether a last step still carries the player in.
+func _chaseTick(S: SimState, t: int) -> String:
+	var P = S.fighters[0]
+	var C = S.fighters[1]
+	var ex = DirBrawl.exOf(S)
+	var said: String = "tick %d: %.1f across, %.1f up (%.2f bh past striking distance); floor under the rival %.1f, the player %.1f over the floor; " % [t, absf(SimWrap.sdx(P.x, C.x)), C.y - P.y, _gapBh(S), WorldWater.floorAt(S, C.x) - WorldWater.floorAt(S, P.x), P.y - WorldWater.floorAt(S, P.x)]
+	said += "%s and %s, " % [String(P.state), String(C.state)]
+	if ex == null:
+		return said + ("on the way in, %d ticks left" % DirInterrupt.gi(P, DirInterrupt.APPR_LEFT) if DirBands.pending(P) else "no brawl")
+	said += "in a brawl"
+	if DirBrawl._g(P, DirBrawl.LINE) != 0:
+		var b = DirStick._beat(ex, P)
+		said += ", contact in %d, its reach %s bh" % [DirBrawl._g(P, DirBrawl.CONTACT) - DirBrawl._now(S), "%.2f" % float(b.args.get("stickReach", 0.0)) if b != null else "?"]
+	return said + (", a last step under way" if P.rush != null else "")
 
 
 func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and --quick: a few of them)
@@ -959,10 +1092,14 @@ func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and 
 		ok(float(bu.dmg) == 0.0 and one.call(bu, 2, "his burst"), "... his burst beats it, by name (%s)" % str(bu.ends))
 	# He paid to leave before it was let go: its reach is leftBh at either stage. Let go inside his dodge's protection, it's dodged; after it, and still in reach, it lands; past its reach, it says so.
 	var lb: float = float(DirBrawl.cfg().chargeClose.leftBh)
+	# A charge goes after a rival who left only with the grab charge on (grab_charge, off on main). On rising ground player one's then needs the last step too (charge_last_step), so these rows play with both.
+	var stepWas: bool = _lastStep(true)
+	print("      let go after he left: played with grabCharge on and chargeClose.lastStep on, set by the check (the data has them %s and %s)" % ["on" if DirInterrupt.grabChargeOn() else "off", "on" if stepWas else "off"])
 	for h in [["b", 38, "B at the first stage", 1.0], ["b", 60, "B at full", 1.0], ["stick", 40, "the stick at stage 2", 1.0], ["stick", 60, "the stick at stage 3", 4.0]]:
 		for way in ["dodge", "boost", "flat"]:
 			var said: Array = []
 			var bad: int = 0
+			var wrong: Array = []   # [d, how it ended] of each let-go gone wrong
 			for d in (range(1, 31) if all else [5, 10, 12, 16, 20, 30]):
 				var b: Dictionary = _chase(h[0], h[1], way, -d, 0.0, h[3])
 				if String(b.why) != "left" or (b.ends as Array).size() != 1:
@@ -976,9 +1113,15 @@ func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and 
 				if (d == 12 and way == "dodge" and got != "lands") or (d == 20 and got != "reach") or bool(b.left):
 					right = false
 				bad += 0 if right else 1
-				said.append("%d: %.1f bh %s%s" % [d, float(b.gap), got, "" if right else " WRONG"])
+				if not right:
+					wrong.append([d, "its wind-up ended %d ('%s') at %d; the miss cue: %s; %.1f damage" % [int(b.ends[0][1]), String(b.ends[0][2]), int(b.ends[0][0]), String(b.miss) if String(b.miss) != "" else "none", float(b.dmg)], int(b.ends[0][0])])
+				said.append("%d: %.1f bh %s%s" % [d, float(b.gap), got if got != "" else ("fell short, " + String(b.miss) if String(b.miss) != "" else "NO WORD"), "" if right else " WRONG"])
 			print("      %s let go 1 to 30 ticks after he left by a %s: %s" % [h[2], way, ", ".join(said)])
 			ok(bad == 0, "%s, let go 1 to 30 ticks after he left by a %s: dodged inside his dodge, then it lands while he's within %.1f bh, then reach (%d wrong)" % [h[2], way, lb, bad])
+			for w in wrong.slice(0, 3):   # (three at most: the same let-go again, tick by tick)
+				print("      %s, let go %d ticks after a %s: %s" % [h[2], int(w[0]), way, String(w[1])])
+				for line in _chase(h[0], h[1], way, -int(w[0]), 0.0, h[3], false, true).get("trace", []).slice(0, int(w[2]) - int(h[1]) + 2):
+					print("        " + String(line))
 		var fol: Dictionary = _chase(h[0], maxi(int(h[1]), 44), "dodge", -30, 0.0, h[3], true)
 		ok(one.call(fol, 4, "reach") and float(fol.gap) > lb, "%s, let go 30 ticks after he left by a tap, the player flying after him all the way: reach (%.1f bh; %s)" % [h[2], float(fol.gap), str(fol.ends)])
 	var flat: Array = _chase("b", 60, "flat", -40).gaps
@@ -993,6 +1136,14 @@ func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and 
 	for tp in [["b", 3, 2, "a tapped B"], ["stick", 20, 0, "the stick let go at stage 1"]]:
 		var tapped: Dictionary = _chase(tp[0], tp[1], "dodge", tp[2])
 		ok(float(tapped.dmg) == 0.0 and not (tapped.ends as Array).is_empty() and int(tapped.ends[0][1]) == 3 and String(tapped.ends[0][2]) == "brawl left", "%s, he leaves: lost with the brawl, as ever (%s)" % [tp[3], str(tapped.ends)])
+	_lastStep(false)
+	for way in ["dodge", "boost"]:
+		var b: Dictionary = _chase("stick", 40, way, -12)
+		var e: Array = b.ends[0] if (b.ends as Array).size() == 1 else [-1, -1, ""]
+		ok(int(e[1]) == 4 and String(b.miss).begins_with("'reach'") and float(b.dmg) == 0.0 and float(b.gap) <= lb and int(e[0]) - 28 >= SimAct.dodgeWindow, "... the control, lastStep off: the stick at stage 2, let go 12 ticks after a %s, falls short of a rival it should reach (%.2f bh of %.1f, %d ticks after he left; ended %s; the miss: %s)" % [way, float(b.gap), lb, int(e[0]) - 28, str(b.ends), String(b.miss)])
+	_lastStep(stepWas)
+	var asMain: Dictionary = _chase("stick", 40, "dodge", -12, 0.0, 1.0, false, false, 0)
+	print("      a figure, no row: the same let-go with grabCharge off, as on main: the brawl ended '%s', the wind-up %s, the miss '%s', %.1f damage" % [String(asMain.why), str(asMain.ends), String(asMain.miss), float(asMain.dmg)])
 
 
 ## Section 8: one charge held by `hand` to `rel` against the computer at `level`, its chance of an answer set to `chance`: "brawl" (in reach from the start), "planted" (from 8 bh), "carried" (in a brawl that ends at 30, 2.8 bh apart at the
@@ -1687,6 +1838,8 @@ func _init() -> void:
 			trial = true
 		elif a == "--quick":
 			quick = true
+		elif a == "--old-place":
+			oldPlace = true
 		elif a == "--ci":
 			g7Tries = 20
 			g7Off = false
@@ -1702,6 +1855,11 @@ func _init() -> void:
 	ok(bool(gc.get("enabled", true)) == trial, "the switch is %s (interrupts.json grabCharge.enabled)" % ("on in Orb's state" if trial else "off on main"))
 	ok(miss1.is_empty() and miss2.is_empty() and gc.get("set", {}).size() > 0 and aigc.get("set", {}).size() > 0, "every dotted path of both set blocks names a value that exists (missed: %s %s)" % [str(miss1), str(miss2)])
 	ok(int(on1[0]) == int(gc.set["grapple.clinch.max"]) and int(on1[1]) == int(gc.set["grapple.lockout"]) and int(on1[2]) == int(gc.set["grapple.noRegrab"]) and float(on1[3]) == float(gc.set["bands.lunge.speed"]) and bool(on1[4]) and int(off0[0]) != int(on1[0]), "on, the merge replaces them (clinch %s, lockout %s, noRegrab %s, lunge %s, hold-break bonus gone %s); off, the file's (%s)" % [str(on1[0]), str(on1[1]), str(on1[2]), str(on1[3]), str(on1[4]), str(off0)])
+	print("  switches that may answer an A: " + _rowsNow(["pad_answers", "lone_pad", "dash_through", "walls"]))
+	var caughtOld: bool = _place("where the match starts", true)
+	var caughtOpen: bool = _place("open ground", false)
+	print("  the first A outside a brawl begins a catch: where the match starts %s, on open ground %s (moved %s, after %d columns); the rows below stand %s" % [str(caughtOld), str(caughtOpen), str(opens[11].moved), int(opens[11].tried), "where the match starts" if oldPlace else "on open ground"])
+	ok(not bool(opens[11].none), "the stage: open ground was found (else these rows saw nothing they were made for)")
 	# --- G1
 	var bOut: Dictionary = _reach(1.5, true, 1)
 	var bOutOff: Dictionary = _reach(1.5, true, 0)
@@ -1943,7 +2101,7 @@ func _init() -> void:
 		var thrown: int = 0
 		for en in went.ends:
 			thrown += 1 if int(en[1]) == 1 else 0
-		var wind: bool = isB or bool(lh[1])   # (the stick's planted charge arrives as its request does, a light's press: it has no wind-up to end)
+		var wind: bool = isB or bool(lh[1]) or bool(DirExchange.pressCfg().get("padAnswers", false))   # (the stick's planted charge arrives as its request does, a light's press, with no wind-up to end; with press.padAnswers it arrives as a heavy, and has one)
 		ok(bool(went.ip) and float(went.hit) > 0.0 and thrown == (1 if wind else 0) and (went.ends as Array).size() == thrown, "%s, let go in reach of him: thrown, it lands %.1f, and nothing is called lost (%s)" % [who, float(went.hit), str(went.ends)])
 	var farR: Dictionary = _lose("b", false, "far")
 	ok((farR.ends as Array).size() == 1 and int(farR.ends[0][1]) == 1, "B let go full from past the middle band flies in as the far charge, and is thrown (%s)" % str(farR.ends))

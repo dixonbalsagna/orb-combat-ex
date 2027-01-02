@@ -38,7 +38,7 @@ static func fill(path: String, layout: String, slot: int = 0) -> String:
 
 ## The words for each token on a layout, for a player slot.
 static func tokens(layout: String, slot: int = 0) -> Dictionary:
-	var p: Dictionary = UiRemapModel.preset(keyboard_layout(layout, slot), slot)
+	var p: Dictionary = UiRemapModel.preset(keyboard_layout(layout, slot), SimInputData.pref_slot(slot))
 	var out := {}
 	for a in ACTIONS:
 		out[a] = _joined(_codes(p, a, ""), " + ")

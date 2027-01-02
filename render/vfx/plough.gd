@@ -49,6 +49,21 @@ const DEFAULTS: Dictionary = {
 	"cover_over": 0.5,                   # over this share of the touch's speed, debris may cover the sliding body (Orb, 22 December)
 	"cover_ticks": 15,                   # at most this long at a time
 	"clear_ticks": 30,                   # and then this long without
+	# Earth jetting back from the hands of a fighter digging in (a skid with LT down): per_s is pieces a second from each hand by tier;
+	# back_bh is how far behind the body a piece comes down, so a stream keeps its shape at any speed; the two streams run apart_bh apart
+	# in depth; light lifts their tone off the trench's; near_ground is how close a hand is
+	"hands": {"enabled": false, "per_s": [70, 85, 100, 115], "size_bh": [0.11, 0.21], "back_bh": [2.1, 2.7], "up_bh": [0.68, 0.76], "air_s": [0.22, 0.27], "spread_bh": 0.03, "apart_bh": 0.35, "near_low": 0.22, "near_short": 0.55, "light": 0.3, "linger_ticks": 4, "near_ground": 8},
+	# A knock back on the feet (docs/vfx/feet-slide.md). Sized by the slide's own force, not the thrower's tier: the mean of its speed's and its length's share of the two ranges gives a level
+	# between the two of `level`, read in the arrays above the way a tier is (2 is tier 2, 3 the film's).
+	"feet": {"enabled": false, "speed": [600.0, 1450.0], "length_bh": [3.5, 8.0], "level": [2.0, 3.0], "off_bh": 0.45, "half_bh": 0.7, "kick": 10, "slab_every_bh": 1.6, "slab_bh": [0.6, 1.0], "slab_flat": 0.3},
+	# The earth in every fighter slot, not only the first four (a Pile-On's third enemy and its felled bodies fly past them). At the cap the thrown pieces
+	# nearest the two players stay; a sliding body's pile is apart from the cap.
+	"every_slot": false,
+	"slide_in": false,      # a slide into water splashes (water.gd)
+	"pack_share": 0.5,      # a pack body's thrown earth, front pile and dust against a fighter's (with every_slot)
+	# A rolling body (tumbleT): no pile and no stream, a kick where it strikes the ground instead (RollStrikes below). turn: of a whole turn between strikes;
+	# speed: under the first no strike, at the second full force.
+	"roll": {"enabled": false, "turn": 0.5, "gap_ticks": 6, "speed": [150.0, 1400.0], "clods": [4, 12], "up_bh": [0.25, 0.9], "patch_bh": [0.45, 0.8], "patch_flat": 0.28, "dust": [1, 3]},
 }
 const AHEAD := 0
 const SIDE := 1
@@ -72,12 +87,16 @@ class Piece:
 	var side: Color
 	var y0: float = NAN              # the drawn ground where it leaves and lands, read once by the view
 	var y1: float = NAN
+	var read_tick: int = 0
+	var seen: int = 0          # VfxGround.serial when its height was last read
+	var late: bool = false     # its one late look is done
 	var lift: float = 0.0      # a lump of the pile at rest sits this far up the heap
 	var flat: float = 1.0      # its height against its width
 	var tip: float = 0.0       # how far it leans its grass to the camera, radians
 	var on_line: bool = false        # it comes down where the body has yet to go: the body takes it up again
 	var soft: PackedColorArray       # its side and top as drawn under Reduce flashing, worked out once by the view
 	var stone: bool = false           # a chip of rock or road: it is calmed further (keep_rock)
+	var jet: bool = false            # from a digging hand: short-lived, it shrinks away once down
 	var slot: int
 
 
@@ -112,6 +131,47 @@ class Run:
 	var covered: int = 0             # ticks it has been covered without a break
 	var clear: int = 0               # ticks left that it may not be
 	var cover_tick: int = -1
+	var feet: bool = false           # a knock back on the feet: sized by `level`, and it never covers him
+	var level: float = 2.0
+	var half: float = -1.0           # half the width it is thrown across, units (-1: the trench's)
+	var slab_d: float = 0.0          # units travelled since the last slab
+	var was_x: float = NAN
+	var share: float = 1.0           # a pack body's is less than a fighter's
+
+
+## When a rolling body strikes the ground. The match sends no event for it, only the roll's spin and angle, so this is the one rule picture and sound share: a
+## strike as the roll starts, then at each half turn of it (data `roll.turn`), no closer than `gap_ticks`. Keep one of your own and call step once a sim tick.
+## Reads the match, writes nothing.
+class RollStrikes:
+	var _turned: Dictionary = {}      # slot -> [rot on the last tick, turns since the last strike, tick of the last strike]
+
+	static func rolling(f) -> bool:
+		return f.state == "launched" and f.tumbleT >= 0 and f.slide > 0.0 and not f.slideFeet
+
+	## [{slot, x, z, speed (units a second), force (0 to 1, by speed), first (the roll has just started)}], mostly empty.
+	func step(S: SimState) -> Array:
+		var c: Dictionary = VfxPlough.cfg()["roll"]
+		var out: Array = []
+		for i in range(S.fighters.size()):
+			var f = S.fighters[i]
+			if not rolling(f):
+				_turned.erase(i)
+				continue
+			var first: bool = not _turned.has(i)
+			if first:
+				_turned[i] = [float(f.rot), 0.0, S.tick]
+			var was: Array = _turned[i]
+			was[1] += absf(wrapf(float(f.rot) - float(was[0]), -PI, PI)) / TAU
+			was[0] = float(f.rot)
+			var turned: bool = was[1] >= float(c["turn"]) and S.tick - int(was[2]) >= int(c["gap_ticks"])
+			if turned:
+				was[1] = minf(was[1] - float(c["turn"]), float(c["turn"]))
+				was[2] = S.tick
+			if not (first or turned) or float(f.slide) < float(c["speed"][0]):
+				continue
+			var force: float = clampf((float(f.slide) - float(c["speed"][0])) / maxf(float(c["speed"][1]) - float(c["speed"][0]), 1.0), 0.0, 1.0)
+			out.append({"slot": i, "x": f.x, "z": f.z, "speed": float(f.slide), "force": force, "first": first})
+		return out
 
 
 static var _cfg: Dictionary = {}
@@ -121,9 +181,15 @@ var runs: Array = [null, null, null, null]
 var ran: Array = [false, false, false, false]      # this journey has had the new earth: earth.gd's old clouds at its end stand aside (a new launch clears it)
 var _flying: Array = [false, false, false, false]
 var _idle: Array = [0, 0, 0, 0]                    # ticks neither launched nor down: the journey's last events come on the first, so it is kept through that one
+var _knock: Array = [null, null, null, null]       # the knock back in hand by slot (knock): {until, dist, rush: the end of its carry, or NAN}
+var rolls := RollStrikes.new()
 var tick: int = 0
 var made: int = 0                    # the tests
 var puffs: int = 0
+var jets_made: int = 0
+var _jet_acc: Dictionary = {}        # slot * 2 + hand -> the part of a piece owed
+var own_fight: bool = true           # the hub's: false for another fight's, whose poses Animation holds apart
+var hands_over: Callable = Callable()      # the tests: a body's hands on the ground, [[x, z], ...]
 var field = null                     # the planet's ground (set by the view), for a piece's biome
 var look_over: String = ""           # the tests: a ground class
 var seed_: int = 0
@@ -144,9 +210,105 @@ static func on() -> bool:
 	return bool(cfg().get("enabled", false))
 
 
-## Does this body plough? A thrown or launched one does; one pushed back on its feet doesn't.
+## A knock back on the feet throws earth too (data `feet.enabled`).
+static func feet_on() -> bool:
+	return on() and bool(cfg()["feet"].get("enabled", false))
+
+
+## A rolling body kicks up earth where it strikes (data `roll.enabled`).
+static func roll_on() -> bool:
+	return on() and bool(cfg()["roll"].get("enabled", false))
+
+
+## A slide into water splashes (data `slide_in`; water.gd).
+static func slide_in_on() -> bool:
+	return on() and bool(cfg()["slide_in"])
+
+
+## Earth in every fighter slot (data `every_slot`; skid.gd and lips.gd read it too).
+static func every_slot() -> bool:
+	return on() and bool(cfg()["every_slot"])
+
+
+## This body's thrown earth against a fighter's: a pack body's is less, with every slot served.
+static func share_of(f) -> float:
+	return float(cfg()["pack_share"]) if every_slot() and VfxSkid.is_pack(f) else 1.0
+
+
+## How many of the match's fighter slots get earth.
+static func slots(S: SimState) -> int:
+	return S.fighters.size() if every_slot() else mini(4, S.fighters.size())
+
+
+## The list cut to `cap`, keeping the pieces nearest the two players (by `key`, the piece's x), in their order; among the farthest the oldest go first.
+## Counted in bands of four fighter heights, so it costs one pass, not a sort.
+static func nearest(list: Array, cap: int, S: SimState, key: StringName) -> Array:
+	var over: int = list.size() - cap
+	if over <= 0:
+		return list
+	var players := PackedFloat64Array()
+	for k in range(mini(2, S.fighters.size())):      # the seats are the first slots in every mode
+		players.append(S.fighters[k].x)
+	var wide: float = VfxSkidSteps.BH * 4.0
+	var band := PackedInt32Array()
+	var count := PackedInt32Array()
+	band.resize(list.size())
+	count.resize(16)
+	for i in range(list.size()):
+		var x: float = list[i].get(key)
+		var away: float = INF
+		for px: float in players:
+			away = minf(away, absf(SimWrap.sdx(px, x)))
+		var d: int = mini(int(away / wide), 15)
+		band[i] = d
+		count[d] += 1
+	var cut: int = 15      # everything farther than this band goes, and `over` of this one
+	while cut > 0 and count[cut] < over:
+		over -= count[cut]
+		cut -= 1
+	var out: Array = []
+	for i in range(list.size()):
+		if band[i] > cut:
+			continue
+		if band[i] == cut and over > 0:
+			over -= 1
+			continue
+		out.append(list[i])
+	return out
+
+
+## Does this body plough? A thrown or launched one does; one pushed back on its feet only with feet_on.
 static func ploughs(f) -> bool:
-	return not f.slideFeet
+	return not f.slideFeet or feet_on()
+
+
+## An array by tier read at a level between tiers (1 is tier 1, 2.5 halfway from tier 2 to 3). A whole level is that tier's own number.
+static func _at(arr: Array, level: float) -> float:
+	var l: float = clampf(level - 1.0, 0.0, float(arr.size() - 1))
+	var a: int = int(floor(l))
+	var b: int = mini(a + 1, arr.size() - 1)
+	return lerpf(float(arr[a]), float(arr[b]), l - float(a))
+
+
+## The level of a feet slide of this speed (units a second) and length (units).
+static func force_level(speed: float, length: float) -> float:
+	var c: Dictionary = cfg()["feet"]
+	var v: float = clampf((speed - float(c["speed"][0])) / maxf(float(c["speed"][1]) - float(c["speed"][0]), 1.0), 0.0, 1.0)
+	var d: float = clampf((length / VfxSkidSteps.BH - float(c["length_bh"][0])) / maxf(float(c["length_bh"][1]) - float(c["length_bh"][0]), 0.1), 0.0, 1.0)
+	return lerpf(float(c["level"][0]), float(c["level"][1]), 0.5 * (v + d))
+
+
+## The sim's `knockback`: the short ones are carried along the ground with no slide of their own (kind slideShort, or bump where something stops it), the long ones skid on the feet (slideLong).
+func knock(S: SimState, e) -> void:
+	var i: int = int(e.victim)
+	if not feet_on() or i < 0 or i >= slots(S) or not ["slideShort", "slideLong", "bump"].has(String(e.kind)):
+		return
+	_grow(slots(S))
+	var f = S.fighters[i]
+	var carried: bool = String(e.kind) != "slideLong"
+	if carried and f.rush == null:
+		return
+	_knock[i] = {"until": int(e.n), "dist": float(e.amount), "rush": float(f.rush.end) if carried else NAN, "x": float(e.x), "ticks": maxi(int(e.n) - S.tick, 1)}
 
 
 func reset(seed: int) -> void:
@@ -156,9 +318,13 @@ func reset(seed: int) -> void:
 	seed_ = seed
 	pieces = []
 	runs = [null, null, null, null]
+	_knock = [null, null, null, null]
+	rolls = RollStrikes.new()
 	tick = 0
 	made = 0
 	puffs = 0
+	jets_made = 0
+	_jet_acc = {}
 	pin = VfxPin.new()
 
 
@@ -180,7 +346,10 @@ func step(S: SimState, debris = null) -> void:
 	keep(S)
 	tick += 1
 	var c: Dictionary = cfg()
-	for i in range(mini(4, S.fighters.size())):
+	var served: int = slots(S)
+	_grow(served)
+	var struck: Array = rolls.step(S) if roll_on() else []
+	for i in range(served):
 		var f = S.fighters[i]
 		var run: Run = runs[i]
 		var flying: bool = f.state == "launched"
@@ -190,7 +359,14 @@ func step(S: SimState, debris = null) -> void:
 		_idle[i] = 0 if flying or f.state == "down" else _idle[i] + 1
 		if _idle[i] > 1:
 			ran[i] = false
-		if (f.state != "launched" and f.state != "down") or not ploughs(f):
+		if roll_on() and RollStrikes.rolling(f):      # it rolls: what it had piled lies where it is, and the strikes below take over
+			if run != null:
+				_rest(run)
+			runs[i] = null
+			continue
+		if feet_on() and _feet(S, f, i, debris):
+			continue
+		if (f.state != "launched" and f.state != "down") or not ploughs(f) or f.slideFeet:
 			if run != null:
 				_rest(run)
 			runs[i] = null
@@ -210,6 +386,7 @@ func step(S: SimState, debris = null) -> void:
 			runs[i] = run
 		var tier: int = clampi(int(floor(f.launchTier + 0.001)), 1, 4)
 		var again: bool = run.v0 > 0.0 and not run.down
+		run.share = share_of(f)
 		run.down = true
 		ran[i] = true
 		run.v0 = maxf(run.v0, f.slide)
@@ -223,16 +400,191 @@ func step(S: SimState, debris = null) -> void:
 		if run.pile.is_empty():
 			run.born = tick
 			_heap(S, f, i, run, tier)
-		var rate: float = float(c["rate_per_s"][tier - 1]) * lerpf(float(c["rate_stop"]), 1.0, u)
+		var rate: float = float(c["rate_per_s"][tier - 1]) * lerpf(float(c["rate_stop"]), 1.0, u) * run.share
 		run.acc += rate / 60.0
 		if again:
 			run.acc += rate * float(c["burst"])
 		while run.acc >= 1.0:
 			run.acc -= 1.0
-			_throw(S, f, i, tier, u)
-		if debris != null and tick % int(c["dust_every"][tier - 1]) == 0:
-			_trail(S, f, run, tier, u, debris)
+			_throw(S, f, i, float(tier), u)
+		if debris != null and not (VfxVapour.dust_on() and i < 4) and tick % int(round(float(c["dust_every"][tier - 1]) / maxf(run.share, 0.05))) == 0:      # with the dust trail on (vapour.gd) the plough's own puffs stand aside
+			_trail(S, f, run, float(tier), u, debris)
+		if bool(c["hands"]["enabled"]) and digging(f):
+			_jets(S, f, i, tier, run.dir)
 	_drop_taken(S)
+	for s: Dictionary in struck:
+		if int(s["slot"]) < served:
+			_strike(S, S.fighters[int(s["slot"])], s, debris)
+	if every_slot():
+		pieces = nearest(pieces, int(c["cap"]), S, &"x1")
+
+
+## The per-slot lists, long enough for n fighters.
+func _grow(n: int) -> void:
+	while runs.size() < n:
+		runs.append(null)
+		ran.append(false)
+		_flying.append(false)
+		_idle.append(0)
+		_knock.append(null)
+
+
+## One tick of a knock back on the feet, when this fighter is in one. The long skid is the sim's slide (slideFeet); the short one is a carry, read from how far he moved since the last tick.
+func _feet(S: SimState, f, i: int, debris) -> bool:
+	var k = _knock[i]
+	var skid: bool = f.slideFeet and f.state == "launched"
+	var carry: bool = k != null and not is_nan(float(k["rush"])) and f.rush != null and absf(float(f.rush.end) - float(k["rush"])) < 0.001 and S.tick <= int(k["until"])
+	var run: Run = runs[i]
+	if not skid and not carry:
+		if run != null and run.feet:      # he has stopped: the pile lies where it is
+			_rest(run)
+			runs[i] = null
+		if k != null and (S.tick > int(k["until"]) + 30 or (not is_nan(float(k["rush"])) and not carry)):
+			_knock[i] = null
+		return false
+	if run == null or not run.feet:
+		if run != null:
+			_rest(run)
+		run = Run.new()
+		run.feet = true
+		runs[i] = run
+		run.was_x = float(k["x"]) if k != null else f.x
+	var moved: float = SimWrap.sdx(run.was_x, f.x)
+	run.was_x = f.x
+	var speed: float = float(f.slide) if skid else absf(moved) * 60.0
+	if speed <= 1.0:      # in the hop before the skid, or not yet moving
+		return true
+	var way: float = signf(f.vx) if skid and absf(f.vx) > 1.0 else signf(moved)
+	if way != 0.0:
+		run.dir = way
+	var c: Dictionary = cfg()
+	var fc: Dictionary = c["feet"]
+	var bh: float = VfxSkidSteps.BH
+	var first: bool = run.v0 <= 0.0
+	run.share = share_of(f)
+	run.v0 = maxf(run.v0, speed)
+	if first:
+		var length: float = float(k["dist"]) if k != null else VfxSkid.still_to_slide(S, f, run.dir)
+		run.level = force_level(float(k["dist"]) / (float(k["ticks"]) / 60.0) if carry else speed, length)
+		run.half = bh * float(fc["half_bh"])
+		run.born = tick
+	var u: float = clampf(speed / run.v0, 0.0, 1.0)
+	run.down = true
+	ran[i] = true
+	run.line = f.z
+	run.off = bh * float(fc["off_bh"])
+	run.front = SimWrap.wrap(f.x + run.dir * run.off)
+	run.high = bh * lerpf(_at(c["pile_stop_bh"], run.level), _at(c["pile_touch_bh"], run.level), u)
+	if run.pile.is_empty():
+		_heap(S, f, i, run, clampi(int(round(run.level)), 1, 4))
+	var rate: float = _at(c["rate_per_s"], run.level) * lerpf(float(c["rate_stop"]), 1.0, u) * run.share
+	run.acc += rate / 60.0
+	if first:
+		run.acc += float(fc["kick"]) * run.share      # the heels bite: a handful at once
+	while run.acc >= 1.0:
+		run.acc -= 1.0
+		_throw(S, f, i, run.level, u, speed, run.half)
+	run.slab_d += absf(moved)
+	if first or run.slab_d >= bh * float(fc["slab_every_bh"]):
+		run.slab_d = 0.0
+		_slabs(S, f, i, run)
+	if debris != null and not (VfxVapour.dust_on() and i < 4) and (first or tick % maxi(int(round(_at(c["dust_every"], run.level) / maxf(run.share, 0.05))), 1) == 0):
+		_trail(S, f, run, run.level, u, debris)
+	return true
+
+
+## A rolling body's strike: a kick of clods by its force, one short torn patch where it struck, a puff or two. No pile and no long slabs.
+func _strike(S: SimState, f, s: Dictionary, debris) -> void:
+	var g: Array = _ground_kind(S, f)
+	var kind: String = g[2]
+	if kind == "":
+		return
+	var c: Dictionary = cfg()
+	var rc: Dictionary = c["roll"]
+	var bh: float = VfxSkidSteps.BH
+	var slot: int = int(s["slot"])
+	var force: float = float(s["force"])
+	var dir: float = -1.0 if f.vx < 0.0 else 1.0
+	var share: float = share_of(f)
+	ran[slot] = true
+	var n: int = 0 if kind == "sand" else maxi(2, int(round(lerpf(float(rc["clods"][0]), float(rc["clods"][1]), force) * share)))
+	for k in range(n):
+		made += 1
+		var rng := SimRng.new(SimRng.deriveSeed(seed_ + made * 7919 + slot * 131071 + tick, "vfx.plough"))
+		var p := _new(slot)
+		var near: float = 1.0 if k % 2 == 0 else -1.0
+		p.up = bh * lerpf(float(rc["up_bh"][0]), float(rc["up_bh"][1]), force) * rng.range_(0.5, 1.0)
+		p.air = 2.0 * sqrt(2.0 * p.up / float(c["gravity"]))
+		p.size = bh * rng.range_(0.08, 0.2) * lerpf(0.8, 1.15, force)
+		p.x0 = SimWrap.wrap(f.x + dir * bh * rng.range_(-0.3, 0.3))
+		p.x1 = SimWrap.wrap(p.x0 + dir * (float(f.slide) * p.air * 0.5 + bh * rng.range_(-0.3, 0.9)))
+		p.z0 = f.z + near * bh * rng.range_(0.1, 0.5)
+		p.z1 = p.z0 + near * bh * rng.range_(0.2, 1.0)
+		p.stone = kind == "chip"
+		p.turf = kind == "clod" and rng.range_(0.0, 1.0) < float(c["turf_share"])
+		p.rot = rng.range_(-0.7, 0.7)
+		p.spin = near * PI * float(1 + int(rng.range_(0.0, 2.999))) / maxf(p.air, 0.05)
+		var cols: Array = _vary(rng, colours(rng, kind, g[1], p.turf))
+		p.top = cols[0]
+		p.side = cols[1]
+		_add(p)
+	if ["chip", "plate", "clod"].has(kind):      # the patch: torn up, turned over once, left where it struck
+		made += 1
+		var rng := SimRng.new(SimRng.deriveSeed(seed_ + made * 7919 + slot * 131071 + tick, "vfx.plough"))
+		var p := _new(slot)
+		p.up = bh * rng.range_(0.1, 0.25)
+		p.air = 2.0 * sqrt(2.0 * p.up / float(c["gravity"]))
+		p.size = bh * lerpf(float(rc["patch_bh"][0]), float(rc["patch_bh"][1]), force) * rng.range_(0.85, 1.15) * lerpf(0.75, 1.0, share)
+		p.flat = float(rc["patch_flat"])
+		p.x0 = SimWrap.wrap(f.x + dir * bh * rng.range_(-0.15, 0.15))
+		p.x1 = SimWrap.wrap(p.x0 + dir * bh * rng.range_(0.05, 0.25))
+		p.z0 = f.z + bh * rng.range_(-0.25, 0.25)
+		p.z1 = p.z0
+		p.stone = kind == "chip"
+		p.turf = kind == "clod"
+		p.rot = rng.range_(-0.5, 0.5)
+		p.spin = PI / maxf(p.air, 0.05)
+		var cols: Array = _vary(rng, colours(rng, kind, g[1], p.turf))
+		p.top = cols[0]
+		p.side = cols[1]
+		_add(p)
+	if debris == null:
+		return
+	for k in range(maxi(1, int(round(lerpf(float(rc["dust"][0]), float(rc["dust"][1]), force) * share)))):      # behind it, on its line: it covers nobody
+		puffs += 1
+		var rng := SimRng.new(SimRng.deriveSeed(seed_ + 90001 + puffs * 7919 + tick, "vfx.plough"))
+		var size: float = bh * _at(c["dust_bh"], lerpf(1.0, 3.0, force)) * rng.range_(0.7, 1.0)
+		var x: float = SimWrap.wrap(f.x - dir * bh * rng.range_(0.6, 1.4))
+		debris.dust_puff(VfxPalette.biome_key(x), x, WorldTerrain.groundY(S, x) + size * 0.35, f.z + rng.range_(-0.2, 0.3) * bh, -dir * rng.range_(10.0, 80.0), rng.range_(15.0, 45.0), size * 0.6, size * 1.2, float(c["dust_s"]) * rng.range_(0.6, 0.9), puffs % 3)
+
+
+## Two torn pieces lifted at the heels and laid tilted beside them, one each side: slabs off a road or rock, sods off turf. Sand and snow tear none.
+func _slabs(S: SimState, f, slot: int, run: Run) -> void:
+	var g: Array = _ground_kind(S, f)
+	if not ["chip", "plate", "clod"].has(g[2]):
+		return
+	var fc: Dictionary = cfg()["feet"]
+	var bh: float = VfxSkidSteps.BH
+	for side: float in [-1.0, 1.0]:
+		made += 1
+		var rng := SimRng.new(SimRng.deriveSeed(seed_ + made * 7919 + slot * 131071 + tick, "vfx.plough"))
+		var p := _new(slot)
+		p.up = bh * rng.range_(0.25, 0.5)
+		p.air = 2.0 * sqrt(2.0 * p.up / float(cfg()["gravity"]))
+		p.size = bh * rng.range_(float(fc["slab_bh"][0]), float(fc["slab_bh"][1]))
+		p.flat = float(fc["slab_flat"])
+		p.x0 = SimWrap.wrap(f.x + run.dir * bh * rng.range_(0.1, 0.5))
+		p.x1 = SimWrap.wrap(p.x0 + run.dir * bh * rng.range_(0.2, 0.7))
+		p.z0 = f.z + side * run.half * rng.range_(0.5, 0.8)
+		p.z1 = p.z0 + side * bh * rng.range_(0.2, 0.55)
+		p.stone = g[2] == "chip"
+		p.turf = g[2] == "clod"
+		p.rot = rng.range_(-0.5, 0.5)
+		p.spin = side * PI / maxf(p.air, 0.05)
+		var cols: Array = _vary(rng, colours(rng, g[2], g[1], p.turf))
+		p.top = cols[0]
+		p.side = cols[1]
+		_add(p)
 
 
 func _ground_kind(S: SimState, f) -> Array:
@@ -240,7 +592,12 @@ func _ground_kind(S: SimState, f) -> Array:
 	var id: int = RenderBiomeLook.id_of(WorldBiomes.biomeAt(f.x))
 	if field != null and field.field_world:
 		id = int(field.palette_at(field.dir_at(f.x, f.z, S.frame)))
-	return [cls, id, kind_of(cls, id)]
+	var kind: String = kind_of(cls, id)
+	# above the biome's rock line the ground is drawn as bare rock, whatever its palette says: chips, not turf
+	var biome: String = WorldBiomes.biomeAt(f.x)
+	if kind == "clod" and RenderBiomeLook.ROCK_ABOVE.has(biome) and WorldTerrain.groundY(S, f.x) > float(RenderBiomeLook.ROCK_ABOVE[biome]):
+		kind = "chip"
+	return [cls, id, kind]
 
 
 ## What the ground gives: turf and clods off soil and grass, chips where the rock shows and off roads, plates off ice, lumps off snow.
@@ -306,8 +663,8 @@ func _heap(S: SimState, f, slot: int, run: Run, tier: int) -> void:
 	if g[2] == "":
 		return
 	var bh: float = VfxSkidSteps.BH
-	var half: float = VfxSkid.half_width(f, g[0])
-	var n: int = int(cfg()["pile"][tier - 1])
+	var half: float = run.half if run.feet else VfxSkid.width_of(S, f, g[0])
+	var n: int = maxi(1, int(round(float(cfg()["pile"][tier - 1]) * run.share)))
 	var rng := SimRng.new(SimRng.deriveSeed(seed_ + 50021 + slot * 131071 + tick, "vfx.plough"))
 	var big: Array = cfg()["pile_size_bh"]
 	var small: Array = cfg()["crumb_bh"]
@@ -347,17 +704,18 @@ func _heap(S: SimState, f, slot: int, run: Run, tier: int) -> void:
 
 
 ## A long low trail hanging behind: puffs of the ground's dust along his line, well behind him, drifting back.
-func _trail(S: SimState, f, run: Run, tier: int, u: float, debris) -> void:
+func _trail(S: SimState, f, run: Run, level: float, u: float, debris) -> void:
 	var c: Dictionary = cfg()
 	var bh: float = VfxSkidSteps.BH
 	puffs += 1
 	var rng := SimRng.new(SimRng.deriveSeed(seed_ + 90001 + puffs * 7919 + tick, "vfx.plough"))
-	var size: float = bh * float(c["dust_bh"][tier - 1]) * lerpf(0.75, 1.0, u) * rng.range_(0.85, 1.15)
+	var size: float = bh * _at(c["dust_bh"], level) * lerpf(0.75, 1.0, u) * rng.range_(0.85, 1.15)
 	var x: float = SimWrap.wrap(f.x - run.dir * bh * rng.range_(1.2, 2.2))      # behind him, on his line: it covers nobody
 	debris.dust_puff(VfxPalette.biome_key(x), x, WorldTerrain.groundY(S, x) + size * 0.55, f.z + rng.range_(-0.2, 0.3) * bh, -run.dir * rng.range_(30.0, 110.0), rng.range_(8.0, 30.0), size * 0.8, size * 1.3, float(c["dust_s"]) * rng.range_(0.8, 1.1), puffs % 3)
 
 
-func _throw(S: SimState, f, slot: int, tier: int, u: float) -> void:
+## `level`: the tier, or a feet slide's force level. `speed`, `width`: a feet slide's own (-1: the slide's and the trench's).
+func _throw(S: SimState, f, slot: int, level: float, u: float, speed: float = -1.0, width: float = -1.0) -> void:
 	var c: Dictionary = cfg()
 	var g: Array = _ground_kind(S, f)
 	var kind: String = g[2]
@@ -368,17 +726,17 @@ func _throw(S: SimState, f, slot: int, tier: int, u: float) -> void:
 	var rng := SimRng.new(SimRng.deriveSeed(seed_ + made * 7919 + slot * 131071 + tick, "vfx.plough"))
 	var run: Run = runs[slot]
 	var dir: float = run.dir
-	var half: float = VfxSkid.half_width(f, g[0])
+	var half: float = width if width >= 0.0 else VfxSkid.width_of(S, f, g[0])
 	var share: Array = c["shares"]
 	var pick: float = rng.range_(0.0, float(share[0]) + float(share[1]) + float(share[2]))
 	var where: int = AHEAD if pick < float(share[0]) else (SIDE if pick < float(share[0]) + float(share[1]) else BEHIND)
-	var high_bh: float = float(c["ahead_bh" if where == AHEAD else "side_bh"][tier - 1])
+	var high_bh: float = _at(c["ahead_bh" if where == AHEAD else "side_bh"], level)
 	var p := _new(slot)
-	p.up = bh * lerpf(float(c["stop_bh"][tier - 1]), high_bh, u) * rng.range_(0.55, 1.0)
+	p.up = bh * lerpf(_at(c["stop_bh"], level), high_bh, u) * rng.range_(0.55, 1.0)
 	p.air = 2.0 * sqrt(2.0 * p.up / float(c["gravity"]))
 	p.size = bh * float(c["size_bh"][where]) * lerpf(float(c["size_stop"]), 1.0, u) * rng.range_(float(c["size_min"]), 1.0)
 	var near: float = 1.0 if rng.range_(0.0, 1.0) < 0.5 else -1.0      # the camera's side, or the far one
-	var run_on: float = f.slide * p.air * 0.9                           # about how far the body gets while it flies
+	var run_on: float = (speed if speed >= 0.0 else float(f.slide)) * p.air * 0.9                           # about how far the body gets while it flies
 	var start: float = 0.0
 	var go: float = 0.0
 	var z0: float = 0.0
@@ -427,7 +785,7 @@ func _new(slot: int) -> Piece:
 
 func _add(p: Piece) -> void:
 	pieces.append(p)
-	while pieces.size() > int(cfg()["cap"]):
+	while not every_slot() and pieces.size() > int(cfg()["cap"]):      # with every slot served the step trims, by nearness
 		pieces.pop_front()
 
 
@@ -484,13 +842,78 @@ func _lying(run: Run, h: Heap) -> Piece:
 func _drop_taken(S: SimState) -> void:
 	var keep: Array = []
 	for p: Piece in pieces:
+		if p.jet and float(tick - p.born) / 60.0 >= p.air + float(cfg()["hands"]["linger_ticks"]) / 60.0:
+			continue
 		if p.on_line and float(tick - p.born) / 60.0 >= p.air:
 			var f = S.fighters[p.slot]
 			var run: Run = runs[p.slot]
-			if f.state == "launched" and run != null and SimWrap.sdx(f.x, p.x1) * run.dir < END_BH * VfxSkidSteps.BH:
+			if run != null and (f.state == "launched" or run.feet) and SimWrap.sdx(f.x, p.x1) * run.dir < END_BH * VfxSkidSteps.BH:
 				continue
 		keep.append(p)
 	pieces = keep
+
+
+## Is this body digging its hands in (the skid's LT, Simulation's state; a match with no skid ways has none)?
+static func digging(f) -> bool:
+	var k = f.get("skd")
+	return k != null and k.dig and f.slide > 0.0
+
+
+## Where a digging body's hands are on the ground, as Animation draws them (docs/animation/pending/skid-dig-read): x and depth of each
+## hand near enough the ground. A broken arm is not placed, so it gives none.
+func hands(S: SimState, f) -> Array:
+	if hands_over.is_valid():
+		return hands_over.call(S, f)
+	if not own_fight:
+		return []
+	var a = RenderAnim.fighter(S, f)
+	var m: float = 1.0 if a.vface >= 0.0 else -1.0
+	var near: float = float(cfg()["hands"]["near_ground"])
+	var out: Array = []
+	for n: String in ["hand_r", "hand_l"]:
+		var p: Vector3 = a.socket(n)
+		var v: Vector2 = Vector2(m * p.x, p.y - FighterView.PIVOT_Y).rotated(-float(f.rot)) + Vector2(0.0, FighterView.PIVOT_Y)
+		var x: float = SimWrap.wrap(f.x + v.x)
+		if f.y + v.y - WorldTerrain.groundY(S, x, f.z) <= near:
+			out.append([x, f.z + clampf(p.z, -30.0, 30.0)])
+	return out
+
+
+## Two jets of earth from the hands, back along the slide and low. They come out of the plough's own pool and never push anything out of it.
+func _jets(S: SimState, f, slot: int, tier: int, dir: float) -> void:
+	var g: Array = _ground_kind(S, f)
+	if g[2] == "":
+		return
+	var at: Array = hands(S, f)
+	for h in range(at.size()):
+		var key: int = slot * 2 + h
+		var owed: float = float(_jet_acc.get(key, 0.0)) + float(cfg()["hands"]["per_s"][tier - 1]) / 60.0
+		while owed >= 1.0:
+			owed -= 1.0
+			_jet(f, slot, tier, dir, g, at[h], 1.0 if h == 0 else -1.0)
+		_jet_acc[key] = owed
+
+
+func _jet(f, slot: int, tier: int, dir: float, g: Array, hand: Array, side: float) -> void:
+	var c: Dictionary = cfg()["hands"]
+	var bh: float = VfxSkidSteps.BH
+	jets_made += 1
+	var rng := SimRng.new(SimRng.deriveSeed(seed_ + 70001 + jets_made * 7919 + slot * 131071 + tick, "vfx.plough"))
+	var p := _new(slot)
+	p.jet = true
+	p.size = bh * rng.range_(float(c["size_bh"][0]), float(c["size_bh"][1])) * (0.85 + 0.1 * float(tier))
+	p.up = bh * rng.range_(float(c["up_bh"][0]), float(c["up_bh"][1])) * (float(c["near_low"]) if side > 0.0 else 1.0)      # one skims, one arcs: two streams to the eye
+	p.air = rng.range_(float(c["air_s"][0]), float(c["air_s"][1]))
+	p.x0 = SimWrap.wrap(float(hand[0]) - dir * f.slide / 60.0 * rng.range_(0.0, 1.0))      # all along what the hand swept this tick
+	p.x1 = SimWrap.wrap(p.x0 + dir * (f.slide * p.air - bh * rng.range_(float(c["back_bh"][0]), float(c["back_bh"][1])) * (float(c["near_short"]) if side > 0.0 else 1.0)))      # it falls back from a body that goes on
+	p.z0 = float(hand[1]) + rng.range_(-4.0, 4.0)
+	p.z1 = p.z0 + bh * (side * float(c["apart_bh"]) + rng.range_(-float(c["spread_bh"]), float(c["spread_bh"])))      # the two streams part as they go
+	p.rot = rng.range_(-0.7, 0.7)
+	p.spin = (1.0 if rng.range_(0.0, 1.0) < 0.5 else -1.0) * TAU / maxf(p.air, 0.05)
+	var cols: Array = _vary(rng, colours(rng, g[2], g[1], false, 0.0))
+	p.top = (cols[0] as Color).lerp(Color("#fff4dc"), float(c["light"]))      # fresh and light, to stand off the trench and the lumps
+	p.side = (cols[1] as Color).lerp(Color("#fff4dc"), float(c["light"]) * 0.6)
+	_add(p)
 
 
 ## The pile's height a share of the way along the slide: the touch's, growing to the heap's.
@@ -504,7 +927,7 @@ func height(i: int, S: SimState, way: float) -> float:
 ## for longer than cover_ticks at a time, then clear_ticks without (docs/design/ground-that-breaks.md §1.9).
 func may_cover(i: int, S: SimState) -> bool:
 	var run: Run = runs[i] if i < runs.size() else null
-	if run == null or not run.down or run.clear > 0:
+	if run == null or run.feet or not run.down or run.clear > 0:
 		return false
 	return S.fighters[i].state == "launched" and S.fighters[i].slide > run.v0 * float(cfg()["cover_over"])
 

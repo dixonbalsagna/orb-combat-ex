@@ -51,6 +51,13 @@ var occlusion: int = OCCL_HOLE     # main sets it (a debug toggle)
 ## request (false: no cut-away, for a shot that wants the wall whole), radius_px (the hole's radius; 0 or absent:
 ## RenderLook's rule), only (a fighter slot: only his; absent or -1: both fighters').
 var cutaway: Dictionary = {}
+var follows: int = -1   # the slot of one body more that no house may hide: the finished enemy the picture has gone over to (RenderSeeThrough.slide, followed); -1: nobody
+var _also: Dictionary = {}     # ... the houses that hide it (_look_also),
+var _also_near: Array = []     # ... those that can,
+var _also_of: int = -1         # ... whose they are,
+var _also_at: int = -1         # ... the tick of the last look, and how many there were
+var _also_turn: int = 0
+var also_us: int = 0           # ... and what the last one cost, us (for a check to read)
 var focus_z: float = 0.0            # the depth of this pane's focus plane this frame (Camera's dolly: SplitFrame.focus_z, which main hands over when the frame carries it). 0: the fighter plane, as ever
 var near_lobbies: bool = false       # Camera's depth follow is on (main sets it each frame): a tower near the lens in the middle of the view opens its lobby whether or not the fight is behind it (_open_floors)
 var occluded: Array = []           # per fighter: a building stands between this pane's camera and him (for Camera)
@@ -109,6 +116,8 @@ var _earth_own: bool = false                # a throw began it, and he hasn't sl
 var _earth_thrown: float = 0.0              # how much of a throw there was at the last frame
 var _earth_mid: float = 0.2                 # that throw's tone
 var own: int = -1                          # in a split, the fighter this pane goes with (main.gd); -1: one view
+var slide_at := Vector3.ZERO              # how far the slide camera has moved this pane's camera from where it would stand without it, in the picture being drawn: x along the planet, y up, z out toward the viewer, in units (Camera sets it before render; zero: off or at rest). The fast-view calm leaves it out
+var _town_at := Vector3.ZERO              # ... in the last picture _town_run read
 var town_run := Vector2.ZERO               # 0 to 1, this frame: this pane's view moves fast past a town, behind the line and in front of it (_town_run)
 var _town_t: float = NAN                    # the match's time at the last frame seen, the places it noted and where they were in the picture
 var _town_pts: Array = []
@@ -128,6 +137,10 @@ var _sky_mat: ShaderMaterial
 var _sky_st: Dictionary = {}               # this pane's place in the dynamic sky (SkyDrive.pane)
 var sky_lead: PaneWorld = null             # in a split, the first pane (main.gd): this pane's sky leaves the lead's as the panes open and comes back to it as they join
 var sky_own: float = 1.0                   # how much of this pane's sky is its own: SplitFrame.sep's smootherstep (main.gd); 0 is the lead's sky to the bit
+var _stars_hour: float = SkyDrive.STAR_LOW   # stars high up: the hour's own strength, what ruin leaves of them, and how far the sky here has turned to space
+var _stars_thin: float = 1.0
+var _stars_space: float = 0.0
+var _stars_up: bool = false               # ... and whether the sky has them so
 var _sky_mixed: bool = false               # the sky was a blend with the lead's last frame (so the next frame sets its own colours again)
 var _wl_body: Array = []                   # the world's light on the fighters' bodies, [mul, add] (SkyDrive.world_at)
 var _wl_seen: Array = []                   # the world's light this pane last handed on (SkyDrive.world, shared by every pane)
@@ -323,6 +336,7 @@ func _throw_calm(S: SimState) -> float:
 ## also applies the world's changes.
 func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2, pitch: float = 0.0, roll: float = 0.0) -> void:
 	var S: SimState = host.S
+	var lap: int = RenderFrameParts.start()
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	view_cam_x = cam_x
 	cam_rig.frame(cam.y, cam.z, jitter, vp.y, pitch, focus_z)
@@ -363,10 +377,15 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	var sweep_late: bool = PlanetView.pane_sweep and planet.source != null and _tiles == null and RenderTileGround.on and planet.tile_field != null
 	if PlanetView.pane_sweep and not sweep_late:
 		_sweep(host, S, cam_x, vp)
+	lap = RenderFrameParts.lap("sky, camera, cues", lap)
 	planet.update(S, cam_x, host.impact.heat, host.impact.heat_changed)
+	lap = RenderFrameParts.lap("houses, trees, people", lap)
 	if _tiles != null and _tiles.field != planet.tile_field:
 		_tiles.drop()
 		_tiles = null
+		_sky_mat.set_shader_parameter("sky_lean", Vector2(0.0, 1.0))   # (air_above is the globe's: RenderTileGround.air_edge)
+		mats.set_sky("sky_lean", Vector2(0.0, 1.0))
+		mats.set_sky("air_thin", 0.0)
 	if RenderTileGround.on and planet.tile_field != null:
 		if _tiles == null:
 			_tiles = RenderTileGround.new(self, planet.tile_field)
@@ -375,6 +394,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 			_sweep(host, S, cam_x, vp)
 	else:
 		planet.cull_to(cam_rig, vis_plane)   # the split's culling: chunks wholly on this pane's hidden side are not drawn
+	lap = RenderFrameParts.lap("THE GROUND", lap)
 	if S.hordeOn:
 		_horde_carry(host, (float(host.ticks) + a) * SimConst.DT)   # first: a body carried is drawn by its own view in its new slot (after the falls before it)
 		_horde_fallen(host, a, cam_x, vp)   # first: a new fall's picture takes its slot's pose as last drawn, before the slot's view moves on
@@ -408,10 +428,12 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 			_tiles.unseen = false
 	if SimHost.draw_others:
 		_draw_others(host, a, cam_x, cam, vp)
+	lap = RenderFrameParts.lap("the bodies", lap)
 	_occlusion(S, cam_x, vp)
 	_lane_cues(host, a)
 	_pair_mark(host, a)
 	_sky_react(host, cam_x)
+	lap = RenderFrameParts.lap("see-through houses, lane marks", lap)
 	_drawing = self   # VFX's clear query is this pane's while its effects are drawn
 	vfx_layer.update(host, a, cam_x, cam.z, vp.x)
 	_drawing = null
@@ -420,6 +442,16 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	particles.widen = cam_rig.half_width(vp.x) / maxf(cam_rig.dist, 1.0) if S.depthOn else 0.0
 	ParticleView.owner_drawn_only = S.fallOn   # the fall flight: an away view (a carried or landed body's, where it was last drawn) owns no after-image
 	particles.update(host.fxv, host.impact, cam_x, cam.z, cam_rig.half_width(vp.x, RenderLook.Z_PARTICLES - focus_z), fighter_views)
+	RenderFrameParts.lap("effects, beams, particles", lap)
+
+
+## Stars high up (SkyDrive.stars_up): asked again when the hour or the height has moved. Off, nothing here touches the sky.
+func _stars(space: float) -> void:
+	_stars_space = space
+	if SkyDrive.high_on or _stars_up:
+		_stars_up = SkyDrive.high_on
+		_sky_mat.set_shader_parameter("star_low", SkyDrive.stars_up(_stars_hour, _stars_thin, space))
+		_sky_mat.set_shader_parameter("star_px", SkyDrive.HIGH_PX if _stars_up else Vector2.ZERO)
 
 
 ## The dynamic sky for this pane's camera (render/core/sky_drive.gd; docs/rendering/dynamic-sky.md): the four bands'
@@ -435,6 +467,7 @@ func _sky_drive(host: SimHost, a: float, cam_x: float) -> void:
 	var cols: Array = out.cols
 	var star_low: float = out.star_low
 	var sp: float = float(_sky_st.p)
+	_stars_thin = float(_sky_st.get("star_thin", 1.0))
 	var mixing: bool = not lead_st.is_empty() and sky_own < 1.0 and lead_st.has("cols")
 	if mixing:   # the lead's colours, blended toward this pane's own as the panes open; at sky_own 0 the lead's to the bit
 		cols = []
@@ -448,6 +481,8 @@ func _sky_drive(host: SimHost, a: float, cam_x: float) -> void:
 			mats.set_sky(SkyDrive.UNIFORMS[bi], cols[bi])
 		_sky_mat.set_shader_parameter("star_low", star_low)
 		_sky_mat.set_shader_parameter("star_turn", RenderLook.STAR_TURN * sp)
+		_stars_hour = star_low
+		_stars(_stars_space)
 	_sky_mixed = mixing
 	if host.sky.world != _wl_seen:   # the world's light, one for every pane (SkyDrive._light)
 		_wl_seen = host.sky.world
@@ -528,12 +563,15 @@ func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
 	var t: float = (float(host.ticks) + a) * SimConst.DT
 	var dt: float = t - _town_t
 	var lead: PaneWorld = sky_lead if sky_lead != self else null
+	var by: Vector3 = slide_at - _town_at if not is_nan(_town_t) else Vector3.ZERO   # the slide camera's own move since the last picture: a place moved by as much stands where the view without it would have it
+	var x_own: float = cam_x if slide_at.x == 0.0 else SimWrap.wrap(cam_x - slide_at.x)
+	_town_at = slide_at
 	var gone: int = host.ticks - int(_town_x[0])
 	if gone < 0 or gone > 6:
-		_town_x = [host.ticks, cam_x, 0.0, 0.0]
+		_town_x = [host.ticks, x_own, 0.0, 0.0]
 	elif gone > 0:
-		var far: float = absf(SimWrap.sdx(_town_x[1], cam_x)) / float(gone)
-		_town_x = [host.ticks, cam_x, far, maxf(far - float(_town_x[2]), 0.0)]
+		var far: float = absf(SimWrap.sdx(_town_x[1], x_own)) / float(gone)
+		_town_x = [host.ticks, x_own, far, maxf(far - float(_town_x[2]), 0.0)]
 	if is_nan(_town_t) or dt < 0.0 or dt > 0.1:
 		town_run = Vector2.ZERO   # a new match, a seek, or a pane that comes on
 		_town_rest = Vector2.ZERO
@@ -551,9 +589,9 @@ func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
 		var px := Vector2.ZERO
 		for i in range(_town_pts.size()):
 			var p: Vector3 = _town_pts[i]
-			px[i >> 1] = maxf(px[i >> 1], _pic(Vector3(SimWrap.sdx(cam_x, p.x), p.y, p.z)).distance_to(_town_pic[i]) / maxf(dt / SimConst.DT, 0.25))
+			px[i >> 1] = maxf(px[i >> 1], _pic(Vector3(SimWrap.sdx(cam_x, p.x) + by.x, p.y + by.y, p.z + by.z)).distance_to(_town_pic[i]) / maxf(dt / SimConst.DT, 0.25))
 		if px.x < RenderLook.CALM_FAST_CUT:
-			var way: float = SimWrap.sdx(_town_pts[0].x, cam_x)
+			var way: float = SimWrap.sdx(_town_pts[0].x, cam_x) - by.x
 			var f = host.S.fighters[own] if calm_ahead and own >= 0 else null
 			if f != null and f.state != "launched" and apart < 1.0:
 				f = host.S.fighters[1 - own]   # as the split opens the other half's view leaves too
@@ -769,6 +807,38 @@ static func _watched(S: SimState, n: int) -> Array:
 	return out
 
 
+## see-through: the houses that hide the body the picture has gone over to (follows). Looked at by itself, so the players' own houses are asked for and opened as they'd be without it, and in four turns, one a tick: first which
+## houses can be in the way, then a third of those each. So a house opens up to four ticks later than for a player, and one that no longer hides the body is let go of as late.
+func _look_also(S: SimState, c: Vector3, eye: Vector3, cam_x: float, aim: int) -> Dictionary:
+	if follows != _also_of:
+		_also = {}
+		_also_near = []
+		_also_turn = 0
+		_also_at = -1
+		_also_of = follows
+	if follows < 0 or S.tick == _also_at:
+		return _also
+	var us: int = Time.get_ticks_usec()
+	_also_at = S.tick
+	var turn: int = _also_turn % 4
+	_also_turn += 1
+	var pts: Array = _body_points(S, follows, c)
+	if turn == 0:
+		_also_near = planet.in_way(S, _tiles, eye, cam_x, pts)
+		for bi in _also.keys():
+			if not _also_near.has(bi):
+				_also.erase(bi)
+	else:
+		for q in range(turn - 1, _also_near.size(), 3):
+			var bi: int = _also_near[q]
+			if bi != aim and planet.covers(S, _tiles, eye, cam_x, bi, pts, RenderLook.OWN_NEAR):   # (the house it's thrown at stays whole)
+				_also[bi] = true
+			else:
+				_also.erase(bi)
+	also_us = Time.get_ticks_usec() - us
+	return _also
+
+
 ## Keep the fighters in view behind buildings, by this pane's method. Either way a building counts as in front of a
 ## fighter when it stands between this pane's camera and his chest, and the building a launched fighter is aimed at
 ## stays whole (its cut floors show him inside).
@@ -912,6 +982,10 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 						los_b[bi] = true
 						break
 		planet.occluders_bent(S, _tiles, eye, cam_x, push, RenderLook.STUB_MARGIN, Array(aim), los_b, false, near_b)
+		if (follows >= 0 or _also_of >= 0) and not them.has(follows):
+			var hides: Dictionary = _look_also(S, chest[follows] if follows >= 0 else Vector3.ZERO, eye, cam_x, aim[follows] if follows >= 0 else -1)
+			for bi in (hides if follows >= 0 and seen[follows] else {}):
+				los_b[bi] = true
 		for bi in los_b:
 			soft[bi] = 1.0
 	elif on and not deep and _tiles != null and RenderSeeThrough.acts(S):
@@ -1760,7 +1834,16 @@ func _roof_lift(S: SimState, i: int, y: float) -> float:
 	if at.is_empty() or float(at[1]) != float(f.launchN):
 		return 1.0
 	var g: float = WorldTerrain.groundY(S, float(f.x))
+	if RenderTileGround.stands:
+		return roof_share(float(at[0]) - g, y - g)
 	return clampf((float(at[0]) - y) / maxf(float(at[0]) - g, 1.0), 0.0, 1.0)
+
+
+## ... `over` units over the match's ground, of one who went into a roof `roof` units over it. With RenderTileGround.stands it's whole a while before the ground, as every body's lift is (TILE_LIFT_FROM): the match takes
+## some bodies away in the tick they hit, and the last pictures of them were up to 5.9 units short of it (29 December, two falls on planet 4). As before: whole at the ground itself.
+static func roof_share(roof: float, over: float) -> float:
+	var whole: float = minf(RenderLook.TILE_LIFT_FROM, maxf(0.25 * roof, minf(20.0, 0.5 * roof))) if RenderTileGround.stands else 0.0
+	return clampf((roof - over) / maxf(roof - whole, 1.0), 0.0, 1.0)
 
 
 ## Whether any of a lying body is on this pane's screen: its middle or either end, inside near (the screen, padded).
@@ -1951,6 +2034,7 @@ func _view_cues(c: Vector3, vp: Vector2) -> void:
 	for k in [["space", high], ["horizon", hz]]:
 		_sky_mat.set_shader_parameter(k[0], k[1])
 		mats.set_sky(k[0], k[1])
+	_stars(high)
 	var boost: float = clampf(RenderLook.CROWD_MIN_PX / (CrowdMesh.HEIGHT * RenderLook.CROWD_SCALE * c.z), 1.0, RenderLook.CROWD_BOOST_MAX)
 	# The shell's push directions are unit corner diagonals, so each axis moves 1/sqrt(3) of the width.
 	planet.set_crowd_view(boost, 1.732 * RenderLook.CROWD_OUTLINE_PX / (c.z * RenderLook.CROWD_SCALE))

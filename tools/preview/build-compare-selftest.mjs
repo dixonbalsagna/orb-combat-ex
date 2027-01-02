@@ -1,5 +1,6 @@
 // Self-test of tools/preview/build-compare.mjs (A-CODE-03 criterion 1): a tree against its commit, on a throwaway git repository. Node and git only.
 //   node tools/preview/build-compare-selftest.mjs
+import '../git-env-clean.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -7,7 +7,7 @@
   "toggles": {"guard": {"option": "guard_style", "is": "toggle", "hold": "press{stick}, then press again to stop", "release": "press again{stick}"}},
   "no_hold": {"signature": "charges_off"},
   "fights": {"duel": {"title": "One on one"}, "horde": {"title": "Pile-On"}, "practice": {"title": "Practice", "like": "duel"}, "menu": {"title": "Outside a fight"}},
-  "modes": {"solo": "duel", "versus": "duel", "couch_2v2": "duel", "horde": "horde", "practice": "practice", "custom_planet": "match", "lan": "match", "online": "match", "campaign": "match"},
+  "modes": {"solo": "duel", "versus": "duel", "couch_2v2": "duel", "horde": "horde", "practice": "practice", "skid_practice": "practice", "custom_planet": "match", "lan": "match", "online": "match", "campaign": "match"},
   "when": {"far": "From far off"},
   "groups": [{"id": "fly", "title": "Fly"}, {"id": "blows", "title": "Blows"}],
   "switches": {"far_taunt": {"file": "data/director/interrupts.json", "path": ["bands", "taunt", "enabled"]}, "later": {"built": false, "plan": "after", "what": "A thing that isn't built"}},

@@ -163,7 +163,7 @@ func _init() -> void:
 	var pick1: Dictionary = WorldRingPick.pick(PP7, claims.RIVAL, "close", 5, {"home": -1})
 	for r in range(2):
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 1, {}, {"planet": 7, "arena": WorldRingPick.arenaOf(pick1.spec), "intro": false, "horde": false})
+		SimCore.newMatch(S, 1, {}, {"planet": 7, "arena": WorldRingPick.arenaOf(pick1.spec), "intro": false, "horde": false})   # planet-gen: the pinned generation 1: the ring picker serves the campaign and runs, which the game does not start
 		for t in range(1200):
 			SimCore.step(S)
 		res.append("%d/%d/%s" % [S.base.size(), S.buildings.size(), str(SimHash.stateHash(S).gameplay)])
@@ -259,9 +259,20 @@ func _init() -> void:
 		fsteps += 1
 	ok(jf.spec.turned and bitsEq(jf.spec.c, fr3.c) and bitsEq(jf.spec.t, fr3.t) and fsteps >= 2 and jf.total == 13, "a stepped first ring (%d steps of 2, up to %d reads) is the one made at once, and the same twice" % [fsteps + 1, jf.total])
 	var S3 := SimCore.createSim()
-	SimCore.newMatch(S3, 1, {}, {"planet": 3, "touch": 3, "arena": WorldRingPick.arenaOf(fr3), "intro": false, "horde": false})
+	SimCore.newMatch(S3, 1, {}, {"planet": 3, "touch": 3, "arena": WorldRingPick.arenaOf(fr3), "intro": false, "horde": false})   # planet-gen: the pinned generation 1: the ring picker serves the campaign and runs, which the game does not start
 	for t in range(120):
 		SimCore.step(S3)
 	ok(S3.arenaCols == 1200 and S3.fighters.size() == 2, "the turned first ring plays: a match on its arena, 120 ticks")
+	# --- a pick on players' generation (3): picked from that planet, played twice on it. Last, so that no row above reads a generation 3 planet
+	WorldClimate.useGen(3)
+	var p3: Dictionary = WorldRingPick.pick(WorldPlanet.make(7), claims.RIVAL, "close", 5, {"home": -1})
+	var said: Array = []
+	for r in range(2):
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "planetGen": 3, "arena": WorldRingPick.arenaOf(p3.spec), "intro": false, "horde": false})
+		for t in range(600):
+			SimCore.step(S)
+		said.append("%d/%d/%s" % [S.arenaCols, S.buildings.size(), str(SimHash.stateHash(S).gameplay)])
+	ok(int(p3.spec.cols) == 1200 and said[0] == said[1] and said[0].begins_with("1200/"), "a ring picked on a generation 3 planet (%d columns) builds a match and plays the same twice (%s)" % [int(p3.spec.cols), said[0]])
 	print("RINGPICK: %d check(s) failed" % fails)
 	end_check()

@@ -293,6 +293,25 @@
           "type": "integer",
           "minimum": 0
         },
+        "tallMore": {
+          "type": "object",
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "fromFight": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled",
+            "fromFight"
+          ]
+        },
         "sec": {
           "type": "number",
           "minimum": 0

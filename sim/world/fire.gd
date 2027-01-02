@@ -173,7 +173,7 @@ static func _stepRead(S: SimState) -> void:
 	for i in burning:
 		var t = S.trees[i]
 		var col: int = int(floor(SimWrap.wrap(t.x) / COL)) % NC
-		if S.water[col] > K_QUENCH:
+		if (WorldWater.depthOf(S, col) if WorldFill.planetWater(S) else float(S.water[col])) > K_QUENCH:
 			t.burn = 0.0   # the water puts it out
 			continue
 		t.burn += 1.0 / float(K_TICKS)

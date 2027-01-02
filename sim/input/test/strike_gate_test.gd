@@ -633,10 +633,10 @@ func _cancel_and_toggle() -> void:
 	var evs2: Array = [[10, "rs", "", 1.0, 0.0], [30, "t", "lt", 1.0], [40, "rs", "", 0.0, 0.0]]
 	var its2: Array = _run(_pad(), evs2, 70)
 	ok(_first(its2, "rsCancel") == 30 and _first(its2, "dodge") == 30, "cancel: the dodge cancels it too, and starts on its own press tick")
-	# Toggle style: a push starts the charge, the next push throws it.
+	# Toggle style: a push starts the charge, the next push throws it. (Kept out past strike.dwell: with switches.padAnswers a quicker one throws at once.)
 	var l: SimLayout = _pad()
 	l.set_strike_style("toggle")
-	var its3: Array = _run(l, [[10, "rs", "", 1.0, 0.0], [14, "rs", "", 0.0, 0.0], [40, "rs", "", 1.0, 0.0], [43, "rs", "", 0.0, 0.0]], 70)
+	var its3: Array = _run(l, [[10, "rs", "", 1.0, 0.0], [28, "rs", "", 0.0, 0.0], [40, "rs", "", 1.0, 0.0], [43, "rs", "", 0.0, 0.0]], 70)
 	ok(_first(its3, "rsStart") == 12 and _first(its3, "rsRelease") == 40, "toggle: starts at 12, thrown by the next push at 40 (got %d, %d)" % [_first(its3, "rsStart"), _first(its3, "rsRelease")])
 	ok(its3[39].rsHeld and its3[39].rsLevel >= 1, "toggle: and the charge ran while the stick rested")
 

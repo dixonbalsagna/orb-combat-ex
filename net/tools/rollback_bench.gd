@@ -28,7 +28,7 @@ func _init() -> void:
 		elif a == "--quick":
 			configs = QUICK
 		elif a == "--planet":
-			setup = {"planet": 7, "touch": 3}
+			setup = {"planet": 7, "touch": 3, "planetGen": 3}
 	print("Orb Combat EX rollback bench   Godot %s   %s   %d cores   seed %d   %d ticks   setup %s" % [Engine.get_version_info().string, OS.get_processor_name(), OS.get_processor_count(), seed, ticks, str(setup)])
 	_baseline(seed, ticks, setup)
 	print("")

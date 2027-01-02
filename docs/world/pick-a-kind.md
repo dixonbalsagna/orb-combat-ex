@@ -4,7 +4,7 @@ World, 22 December 2026, on the Executive Producer's ask. For UI (the menu) and 
 
 ## Read at once: the first fight's start, worked out ahead
 
-The match does not search. `data/biomes/starts-baked.json` holds the answer for planets 1 to 12 at medium size, and for the planets the game can draw (`world.json`'s pool) at every other size offered, and `WorldStarts.baked(setup)` reads it in a few milliseconds, no ground read. The game asks it in one place (`render/core/main.gd`, `_start_part`), for the planet a match will play, so Start, New match, Play again and a network host all get the same arena, and it travels in the setup.
+The match does not search. `data/biomes/starts-baked.json` (for the planet change, `starts-baked-new-planet.json`: `starts.json` `set` picks the file and the hand picks with it) holds the answer for planets 1 to 12 at medium size, and for the planets the game can draw (`world.json`'s pool) at every other size offered, and `WorldStarts.baked(setup)` reads it in a few milliseconds, no ground read. The game asks it in one place (`render/core/main.gd`, `_start_part`), for the planet a match will play, so Start, New match, Play again and a network host all get the same arena, and it travels in the setup.
 
 It gives `{}`, and the match starts as today, when: the switch is off; the setup already names an arena; the planet is not in the file, or has no start there; it is another generation, or a dial is set; or the ground's data has changed since the bake (the file keeps a hash of it).
 
@@ -74,4 +74,4 @@ Folded range is where the range's own strength bends the beds (the bones' `range
 
 ## How long it takes
 
-No time on the twelve planets worked out ahead. Elsewhere, tens of seconds: 20 to 37 s in runs made while the development machine was busy, so **not a valid measurement**, and too long for a menu as it stands. It is spread over frames, but a single step has taken up to 0.18 s, a visible hitch. Show "Looking at the planet…" until `step` returns true. "Surprise me" and "Anywhere" can be chosen before that, and the start is worked out when Start is pressed, behind the loading the planet already has.
+No time wherever the planet is worked out ahead: planets 1 to 12 at medium size, and the drawn planets (`world.json`'s pool and its fixed planet) at every other size offered. Elsewhere, tens of seconds: 20 to 37 s in runs made while the development machine was busy, so **not a valid measurement**, and too long for a menu as it stands. It is spread over frames, but a single step has taken up to 0.18 s, a visible hitch. Show "Looking at the planet…" until `step` returns true. "Surprise me" and "Anywhere" can be chosen before that, and the start is worked out when Start is pressed, behind the loading the planet already has.

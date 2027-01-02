@@ -434,6 +434,11 @@ static func flood(S: SimState, cols: PackedInt32Array, source: String, seaCols: 
 
 
 static func _flood(S: SimState, cols: PackedInt32Array, source: String, seaCols: int) -> void:
+	if WorldFill.planetWater(S):   # the planet's own water: the groove's record holds what there is; only the marks are laid here, where it stands
+		for i in cols:
+			if WorldWater.depthOf(S, int(i)) >= WorldWater.MIN_DEPTH:
+				_put(S, int(i), FLOODED, 0)
+		return
 	var NC: int = SimConst.NC
 	var low: PackedFloat32Array = WorldTerrain.lowD(S)
 	for i in cols:

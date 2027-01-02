@@ -2551,6 +2551,42 @@
           "status": "posed"
         }
       ],
+      "brawl.last.up": [
+        {
+          "id": "strike.uppercut",
+          "status": "posed"
+        },
+        {
+          "id": "strike.su_elbow_heave",
+          "status": "posed"
+        }
+      ],
+      "brawl.last.across": [
+        {
+          "id": "strike.cross",
+          "status": "posed"
+        },
+        {
+          "id": "strike.shoulder_check",
+          "status": "posed"
+        }
+      ],
+      "brawl.last.down": [
+        {
+          "id": "strike.overhand",
+          "status": "posed"
+        },
+        {
+          "id": "strike.dropping_elbow",
+          "status": "posed"
+        }
+      ],
+      "brawl.last.past": [
+        {
+          "id": "strike.twin_spear",
+          "status": "posed"
+        }
+      ],
       "brawl.medium": [
         {
           "id": "strike.uppercut",
@@ -3903,6 +3939,42 @@
           "status": "posed"
         }
       ],
+      "brawl.last.up": [
+        {
+          "id": "strike.uppercut",
+          "status": "posed"
+        },
+        {
+          "id": "strike.rising_elbow",
+          "status": "posed"
+        }
+      ],
+      "brawl.last.across": [
+        {
+          "id": "strike.cross",
+          "status": "posed"
+        },
+        {
+          "id": "strike.cross_arm_ram",
+          "status": "posed"
+        }
+      ],
+      "brawl.last.down": [
+        {
+          "id": "strike.overhand",
+          "status": "posed"
+        },
+        {
+          "id": "strike.su_drive",
+          "status": "posed"
+        }
+      ],
+      "brawl.last.past": [
+        {
+          "id": "strike.twin_spear",
+          "status": "posed"
+        }
+      ],
       "brawl.medium": [
         {
           "id": "strike.rising_palm",
@@ -5250,6 +5322,42 @@
         },
         {
           "id": "strike.spinning_heel",
+          "status": "posed"
+        }
+      ],
+      "brawl.last.up": [
+        {
+          "id": "strike.uppercut",
+          "status": "posed"
+        },
+        {
+          "id": "strike.rising_knee",
+          "status": "posed"
+        }
+      ],
+      "brawl.last.across": [
+        {
+          "id": "strike.drop_kick",
+          "status": "posed"
+        },
+        {
+          "id": "strike.double_palm",
+          "status": "posed"
+        }
+      ],
+      "brawl.last.down": [
+        {
+          "id": "strike.overhand",
+          "status": "posed"
+        },
+        {
+          "id": "strike.dropping_elbow",
+          "status": "posed"
+        }
+      ],
+      "brawl.last.past": [
+        {
+          "id": "strike.spinning_elbow",
           "status": "posed"
         }
       ],

@@ -1,4 +1,5 @@
 // Self-test of tools/pin-child.mjs (Legal RL-209 (b)): the words-only child of a pin, on a throwaway git repo. Node built-ins and git only.
+import './git-env-clean.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

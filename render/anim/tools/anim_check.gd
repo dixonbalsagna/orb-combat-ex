@@ -47,10 +47,6 @@ func _initialize() -> void:
 				print("ANIM CHECK: --part=i/n wants 1 <= i <= n, got %s" % a.substr(7))
 				quit(2)
 				return
-	if set_name != "" and part_n != 0:
-		print("ANIM CHECK: --set and --part do not go together")
-		quit(2)
-		return
 	if OS.get_cmdline_user_args().has("--parts-selftest"):
 		_parts_selftest.call_deferred()
 		return
@@ -3792,6 +3788,85 @@ func _test_held_x_pile() -> void:
 	print("held X in Pile-On: %d blows, %d burst, set %.2f; mashed %s; broken body %d of %d picks drawn" % [hold.blows, hold.burst, hold.set, str(mash.styles), air.drawn, air.picks])
 
 
+## A pack body knocked off its feet (DirOffFeet: state "dropped", still phase 5, its time set to the whole fall) draws the fall with no reel over it; one struck and
+## standing still reels. The dropped body is read beside the same drop at a phase that cannot reel (2, in the crowd): the two must be the same pose.
+func _off_feet_run(phase: int, down: bool) -> Dictionary:
+	var S: SimState = _hz_start(12345)
+	for i in range(60):
+		main.frame(1.0 / 60.0)
+	var R = S.horde
+	R.rest = 0
+	R.up = 99
+	for i in range(R.lane.size()):
+		R.lane[i] = S.tick + 1000000
+	var A = S.fighters[0]
+	var k: int = SimHorde.seats
+	var M = S.fighters[k]
+	var top: float = -1.0e9
+	for j in range(-24, 25):
+		top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(A.x + float(j) * 100.0)))
+	A.y = top + 8.0 * DirBands.BH
+	for n in range(SimHorde.seats + 1, SimHorde.placeEnd()):
+		if not S.fighters[n].out:
+			DirHorde._away(S, n, "check")
+		S.fighters[n].hd.t = S.tick + 1000000
+	SimHorde.fresh(S, k, String(SimHorde.packCfg(1).fighter), SimWrap.wrap(A.x + 2.0 * DirBands.BH), A.y)
+	M.out = false
+	SimHorde.clearBody(M.hd)
+	M.hd.kind = 1
+	M.hd.worth = 99.0
+	M.hd.phase = 2
+	M.hd.t = S.tick + 1000000
+	M.face = -1.0
+	S.horde.mark[k] = 0
+	RenderAnim._fighters.clear()
+	for i in range(30):
+		main.frame(1.0 / 60.0)
+	var was: int = int(RenderAnim.fighter(S, M).debug.get("horde_reels", 0))
+	if down:
+		SimFighter.drop(S, M, 240, 600.0, 300.0)
+	M.hd.phase = phase
+	M.hd.t = S.tick + 240
+	for i in range(12):
+		M.hd.phase = phase   # (the sim's own turn-taking must not move it off the phase being read)
+		main.frame(1.0 / 60.0)
+	var af: AnimFighter = RenderAnim.fighter(S, M)
+	var res := {"q": af.q.duplicate(), "reels": int(af.debug.get("horde_reels", 0)) - was, "state": M.state, "face": af.vface, "face_after": af.vface}
+	# lying (no speed along the ground), the seat goes past it: its facing is held
+	A.x = SimWrap.wrap(M.x + 3.0 * DirBands.BH)
+	for i in range(8):
+		M.hd.phase = phase
+		M.vx = 0.0
+		main.frame(1.0 / 60.0)
+	res.face_after = af.vface
+	return res
+
+
+func _test_off_feet_no_reel() -> void:
+	var down: Dictionary = _off_feet_run(5, true)
+	var plain: Dictionary = _off_feet_run(2, true)
+	var stood: Dictionary = _off_feet_run(5, false)
+	var apart: float = 0.0
+	var reel: float = 0.0
+	var idle: Dictionary = _off_feet_run(2, false)
+	for i in range(AnimRig.N):
+		apart = maxf(apart, (down.q[i] as Quaternion).angle_to(plain.q[i]))
+		reel = maxf(reel, (stood.q[i] as Quaternion).angle_to(idle.q[i]))
+	var bad: Array = []
+	if String(down.state) != "dropped" or String(plain.state) != "dropped":
+		bad.append("the staged body is %s / %s, not dropped" % [down.state, plain.state])
+	if int(down.reels) != 0 or apart > 0.05:
+		bad.append("knocked off its feet: %d reels begun, %.2f rad from the fall with no reel" % [down.reels, apart])
+	if int(stood.reels) < 1 or reel < 0.2:
+		bad.append("struck and standing: %d reels begun, %.2f rad from standing" % [stood.reels, reel])
+	if float(down.face) != -1.0 or float(down.face_after) != float(down.face):
+		bad.append("lying, the seat past it: face %.0f before, %.0f after (held, toward where the blow came from)" % [down.face, down.face_after])
+	if float(stood.face_after) == float(stood.face):
+		bad.append("standing, the seat past it: it did not turn to it (face %.0f)" % stood.face_after)
+	_expect(bad.is_empty(), "a pack body knocked off its feet falls with no reel over it; one struck and standing still reels: %s" % str(bad))
+	print("off its feet: %.3f rad from the plain fall; a standing reel %.2f rad from standing" % [apart, reel])
+
+
 func _test_pile_charge() -> void:
 	AnimData.load_every_wave()
 	var was_p: bool = RenderAnim.horde_poses
@@ -4690,6 +4765,153 @@ func _struggle_probe(who: String, mid: float, ticks: int, end_at: int, off: bool
 	res["a"] = s0
 	res["d"] = s1
 	return res
+
+
+## The firing hand in a struggle that ends in a blast (Combat; beamStruggle.burst): out for as long as the beam pours, however old it is, and the winner's through the blow's freeze and
+## 12 ticks after. A stick still held from the struggle doesn't bring it down; a new press does, and so does a stick let go and moved again. The beam stays in the list through the freeze, a hair under its life,
+## as the sim leaves it. `does`: held, press or again (from live tick 3), or blast: a press on the blast's own tick, which lies in his input through the freeze and isn't a new one. `aim`: the beam's angle.
+func _hand_probe(who: String, off: bool, live: int, does: String, aim: float = 0.0) -> Dictionary:
+	RenderAnim.beam_hand = not off
+	DirBeam.burstForce = 1
+	var S: SimState = main.host.S
+	var af: AnimFighter = _beam_scene(S, who, aim, 9.0, 0.2)
+	var f0 = S.fighters[0]
+	var f1 = S.fighters[1]
+	var fresh: Vector3 = af.socket("hand_r")
+	var b = S.beams[0]
+	b.clashing = true
+	b.t = 3.0
+	var res := {"fired": 0.0, "won": [], "nan": 0}
+	var step := func(frozen: bool, evs: Array) -> void:
+		S.tick += 1
+		if not frozen:
+			S.T += 1.0 / 60.0
+		var te := SimState.FxEvent.new()
+		te.type = "tick"
+		te.dt = 0.0 if frozen else 1.0 / 60.0
+		te.frozen = frozen
+		RenderAnim.consume(S, evs + [te])
+		RenderAnim.solve(S, f0)
+	var c := SimState.Clash.new()
+	c.A = f0
+	c.D = f1
+	c.t0 = S.T
+	c.dur = 4.0
+	c.mid = 0.6
+	S.game.clash = c
+	for k in range(12):
+		step.call(false, [])
+	af = RenderAnim.solve(S, f0)
+	res.fired = af.socket("hand_r").distance_to(fresh)
+	S.game.clash = null
+	b.life = 4.0
+	b.t = 4.0 - 1.0e-14   # dur worth of ticks, summed: the beam outlives the struggle by the freeze
+	var i := SimIntent.new()
+	i.mx = 1.0       # the left stick still held from the struggle
+	f0.input = i
+	var e := SimState.FxEvent.new()
+	e.type = "cue"
+	e.kind = "beam_end"
+	e.text = "time"
+	e.source = "burst"
+	e.actor = 0.0
+	e.target = 1.0
+	for k in range(4 + live):
+		if does == "blast":
+			i.light = k < 4
+		if k == 4:
+			S.beams.clear()
+		if k >= 4 + 3 and does != "blast":
+			i.light = does == "press" and k == 4 + 3
+			i.mx = 0.0 if (does == "again" and k < 4 + 6) else 1.0
+		step.call(k < 4, [e] if k == 0 else [])
+		af = RenderAnim.solve(S, f0)
+		res.won.append(not af._won.is_empty())
+		for q in af.q:
+			res.nan += int(is_nan(q.x))
+		if k == 3:
+			res["freeze"] = af.socket("hand_r").distance_to(fresh)
+	f0.input = SimIntent.new()
+	DirBeam.burstForce = -1
+	RenderAnim.beam_hand = true
+	return res
+
+
+func _test_won_hand() -> void:
+	var follow_was: bool = RenderAnim.won_follow
+	var hand_was: bool = RenderAnim.beam_hand
+	RenderAnim.beam_hand = true
+	for follow in [true, false]:
+		for runs in [0, 30]:   # the blast (the beam ends there), and through (it runs on)
+			RenderAnim.won_follow = follow
+			_sm(7, {"p1": false, "p2": false})
+			var S: SimState = main.host.S
+			var f = S.fighters[0]
+			var af: AnimFighter = RenderAnim.fighter(S, f)
+			af._fired = {"pose": af._cast_id("fire"), "alpha": 0.0, "mixed": []}
+			af.on_beam_won(S)
+			f.state = "free"
+			f.rush = null
+			S.dirS.ex = null
+			f.input = null
+			var t0: float = S.T
+			var down: int = -1
+			var gone: int = -1
+			for n in range(80):
+				S.T = t0 + n * SimConst.DT
+				if n < runs:
+					af._won_beam(S)
+				af._won_layer(S, f)
+				if down < 0 and (af._won.is_empty() or float(af.debug.get("won_w", 1.0)) < 0.999):
+					down = n
+				if gone < 0 and (af._won.is_empty() or float(af.debug.get("won_w", 1.0)) < 0.01):
+					gone = n
+			var good: bool = down >= runs and down <= runs + 4 and gone >= 0 and gone <= runs + 8
+			if follow:
+				_expect(good, "a won struggle, beam running %d ticks on: the hand starts down at tick %d (within 4 of its end)" % [runs, down])
+			else:
+				_expect(not good, "control, the fixed count: beam running %d ticks on, the hand starts down at tick %d (outside)" % [runs, down])
+	var idle: AnimFighter = RenderAnim.fighter(main.host.S, main.host.S.fighters[0])
+	idle._won = {}
+	idle._won_beam(main.host.S)
+	_expect(idle._won.is_empty(), "a beam still running after the hand is down is let be")
+	RenderAnim.won_follow = follow_was
+	RenderAnim.beam_hand = hand_was
+
+
+func _test_beam_hand() -> void:
+	_test_won_hand()
+	AnimData.load_every_wave()
+	_sm(4, {"p1": false, "p2": false})
+	for i in range(10):
+		main.frame(1.0 / 60.0)
+	var bad: Array = []
+	var seen: Array = []
+	for who in ["PROTAGONIST", "RIVAL"]:
+		var held: Dictionary = _hand_probe(who, false, 26, "held")
+		var fw: bool = RenderAnim.won_follow
+		RenderAnim.won_follow = false
+		var old: Dictionary = _hand_probe(who, false, 26, "held")
+		RenderAnim.won_follow = fw
+		var off: Dictionary = _hand_probe(who, true, 26, "held")
+		var press: Dictionary = _hand_probe(who, false, 26, "press")
+		var again: Dictionary = _hand_probe(who, false, 26, "again")
+		var blast: Dictionary = _hand_probe(who, false, 26, "blast")
+		var tilt: Array = []
+		for aim in [0.785, -0.785]:
+			var r: Dictionary = _hand_probe(who, false, 26, "held", float(aim))
+			tilt.append(float(r.freeze))
+			if float(r.freeze) > 8.0:
+				bad.append("%s: aimed at %.0f degrees the hand moves %.1f units as the blast lands" % [who, rad_to_deg(float(aim)), r.freeze])
+		seen.append("%s: aimed up and down, %.1f and %.1f units in the freeze; a press on the blast's tick, up %d ticks" % [who, tilt[0], tilt[1], (blast.won as Array).count(true)])
+		var up := func(r: Dictionary) -> int: return (r.won as Array).count(true)
+		seen.append("%s: the hand %.1f units from where it fired at 3 s (without: %.1f), %.1f in the freeze (%.1f); up %d ticks held, %d pressed, %d let go and moved, %d without" % [who, held.fired, off.fired, held.freeze, off.freeze, up.call(held), up.call(press), up.call(again), up.call(off)])
+		if float(held.fired) > 6.0 or float(off.fired) < 12.0 or float(held.freeze) > 8.0 or float(off.freeze) < 12.0:
+			bad.append("%s: the hand isn't held out" % who)
+		if absi(int(up.call(held)) - 12) > 1 or absi(int(up.call(old)) - 24) > 1 or int(up.call(press)) != 7 or int(up.call(blast)) != int(up.call(held)) or int(up.call(again)) != 10 or int(up.call(off)) != 0 or int(held.nan) + int(press.nan) + int(again.nan) > 0:
+			bad.append("%s: up for %d held, %d pressed, %d moved again, %d pressed on the blast's tick and %d with it off" % [who, up.call(held), up.call(press), up.call(again), up.call(blast), up.call(off)])
+	_expect(bad.is_empty(), "beam hand: out while the beam pours, the winner's through the freeze and 8 ticks after (control, the fixed count: 12 after); a new press or a stick moved again ends it, a stick still held doesn't: %s (%s)" % [str(bad), " | ".join(seen)])
+	print("beam hand: %s" % " | ".join(seen))
 
 
 func _test_struggle() -> void:
@@ -6411,11 +6633,92 @@ func _sp_drawn(a: AnimFighter, f) -> Array:
 	return out
 
 
+## Every body that slides lying down (slide_all): the Protagonist performs it too, and with the switch off does not (the control); too slow at its touch to get up in, it braces with no try; a beaten pack body lies
+## flat and stays flat, fast or slow, with no try and no brace.
+func _test_slide_all() -> void:
+	var fast: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -3000.0})
+	var off: Dictionary = _sp_run({"on": true, "all": false, "who": 0, "vx": -3000.0})
+	var slow: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -1900.0})
+	var beat: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -3000.0, "hd_phase": 6})
+	var crawl: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -1200.0, "hd_phase": 6})
+	var said: String = "slide, every body: fast %s; switch off %s; slow %s; beaten %s; beaten and slow %s" % [str(fast.beats), str(off.beats), str(slow.beats), str(beat.beats), str(crawl.beats)]
+	_expect("flat" in fast.beats and "stand" in fast.beats and "claw" in fast.beats and off.beats.is_empty(), said)
+	_expect("flat" in slow.beats and "claw" in slow.beats and not ("stand" in slow.beats), said)
+	for b in [beat.beats, crawl.beats]:
+		_expect("flat" in b and not ("short" in b) and not ("sprawl" in b) and not ("stand" in b) and not ("claw" in b) and not ("stop" in b), said)
+	print(said)
+
+
+## A felled body that rolls (roll over): once over at most at the pace of the sim's spin, nothing with the switch off, and it comes to rest as it lay.
+func _test_slide_roll() -> void:
+	_sm(7, {"p1": false, "p2": false}, {"intro": false})
+	var S: SimState = main.host.S
+	var f = S.fighters[1]
+	var a: AnimFighter = RenderAnim.fighter(S, f)
+	var was: Array = [RenderAnim.roll_over, S.tick, f.state, f.tumbleT, f.slide, f.slideFeet, f.rot, f.hd]
+	f.hd = SimState.HordeBody.new()
+	f.hd.kind = 1
+	f.hd.phase = 6
+	a._hd_limp = 1.0
+	var got: Array = []
+	for on in [false, true]:
+		RenderAnim.roll_over = on
+		# three rolls at 0.3 radians a tick: past one turn; stopped past a quarter turn; stopped short of one. Each then lies still for 20 ticks.
+		for ticks in [30, 11, 5]:
+			a._ro_on = false
+			a._ro_ang = 0.0
+			f.state = "launched"
+			f.tumbleT = 0
+			f.slide = 600.0
+			f.slideFeet = false
+			var q0: Array = a.q.duplicate()
+			var seen: Array = []
+			for n in range(ticks):
+				S.tick += 1
+				f.rot = 0.3 * float(n)
+				a.q.assign(q0)
+				a._roll_layer(S, f)
+				seen.append(a._ro_ang)
+			f.state = "down"
+			f.tumbleT = -1
+			f.slide = 0.0
+			for n in range(20):
+				S.tick += 1
+				a.q.assign(q0)
+				a._roll_layer(S, f)
+			got.append([seen[mini(8, ticks - 1)], seen.max(), a._ro_ang])
+			a.q.assign(q0)
+	var said: String = "slide, roll over: off %s; on: past a turn %s, stopped past a quarter %s, short of one %s (radians: early, the most, at rest)" % [str(got.slice(0, 3)), str(got[3]), str(got[4]), str(got[5])]
+	var off_still: bool = float(got[0][1]) == 0.0 and float(got[1][1]) == 0.0 and float(got[2][1]) == 0.0
+	var over: bool = absf(float(got[3][0]) - 2.4) < 0.01 and absf(float(got[3][1]) - TAU) < 0.001 and absf(float(got[3][2]) - TAU) < 0.001
+	var finishes: bool = absf(float(got[4][1]) - 3.0) < 0.01 and absf(float(got[4][2]) - TAU) < 0.001
+	var rocks_back: bool = absf(float(got[5][1]) - 1.2) < 0.01 and absf(float(got[5][2])) < 0.001
+	_expect(off_still and over and finishes and rocks_back, said)
+	print(said)
+	RenderAnim.roll_over = was[0]
+	S.tick = was[1]
+	f.state = was[2]
+	f.tumbleT = was[3]
+	f.slide = was[4]
+	f.slideFeet = was[5]
+	f.rot = was[6]
+	f.hd = was[7]
+	a._hd_limp = 0.0
+	a._ro_on = false
+	a._ro_ang = 0.0
+
+
 func _sp_run(o: Dictionary) -> Dictionary:
+	# the skid's own ground, whatever the trial switches say: one clean slide (on the plain ground a skid hops its own furrow, as sim/core/tools/skid_check.gd notes)
+	var trench_was: bool = WorldTrench.on()
+	var cut_was: bool = WorldCraters.globeCutOnly()
+	WorldTrench.setOn(true)
+	WorldCraters.setCutOnly(true)
 	_sm(1, {"p1": false, "p2": false})
 	for i in range(10):
 		main.frame(DT)
 	var S: SimState = main.host.S
+	S.staminaOn = bool(o.get("stamina", false))   # the prices are on for a run only when it asks, whatever data/fight/skid.json says (a control must not breathe)
 	RenderAnim._fighters.clear()
 	var was_on: bool = RenderAnim.slide_proud
 	var was_brace: bool = RenderAnim.tumble_brace
@@ -6427,8 +6730,27 @@ func _sp_run(o: Dictionary) -> Dictionary:
 	var spun: float = 2.0
 	var trunk_was: float = 0.0
 	var trunk_beat: String = ""
+	var was_un: bool = RenderAnim.slide_untouched
+	RenderAnim.slide_untouched = bool(o.get("untouched", false))
+	var was_ladder: bool = RenderAnim.slide_ladder
+	RenderAnim.slide_ladder = o.has("skd")
+	var was_over: bool = RenderAnim.slide_tumble
+	var was_off: bool = RenderAnim.slide_takeoff
+	RenderAnim.slide_tumble = o.has("over") and not bool(o.get("dead", false))   # `dead`: staged the same, the switch off (a control)
+	RenderAnim.slide_takeoff = o.has("off") and not bool(o.get("dead", false))
+	var was_rungs: bool = RenderAnim.slide_rungs
+	RenderAnim.slide_rungs = bool(o.get("rungs", false))
+	var all_was: bool = RenderAnim.slide_all
+	RenderAnim.slide_all = bool(o.get("all", false))
 	var who: int = int(o.get("who", 1))
 	var f = S.fighters[who]
+	var hd_was = f.hd
+	if o.has("hd_phase"):   # staged as a pack body in that phase (6: beaten)
+		f.hd = SimState.HordeBody.new()
+		f.hd.kind = 1
+		f.hd.phase = int(o.hd_phase)
+	if S.staminaOn and f.stm == null:   # the match was made without the meter the sim reads once the prices are on
+		f.stm = SimFlee.newMeter()
 	var x0: float = 0.0
 	while x0 < float(SimConst.NC) * SimConst.COL:
 		var g: float = WorldTerrain.groundY(S, x0)
@@ -6455,7 +6777,7 @@ func _sp_run(o: Dictionary) -> Dictionary:
 	f.rot = 0.0
 	f.spin = 0.0
 	f.face = face
-	var res := {"beats": [], "at": {}, "viol": 0, "nan": 0, "slid": 0, "brace": 0, "q": [], "hang": 0.0, "jump": 0.0, "ride": [], "stop": [], "join": 0.0, "hang_beat": "", "swung": 0, "sunk": 1.0e9, "turned": 0.0, "turned_at": "", "judged": 0}
+	var res := {"beats": [], "at": {}, "viol": 0, "nan": 0, "slid": 0, "brace": 0, "q": [], "hang": 0.0, "jump": 0.0, "ride": [], "stop": [], "join": 0.0, "hang_beat": "", "swung": 0, "sunk": 1.0e9, "turned": 0.0, "turned_at": "", "judged": 0, "xs": [], "flat_was": null, "flat_n": 0, "still": 0, "sg": {}, "seen": [], "hands": [], "pts": []}
 	var was: Array = []
 	var was_beat: String = ""
 	var brace_under: float = float(AnimData.slide.claw_below)
@@ -6479,6 +6801,37 @@ func _sp_run(o: Dictionary) -> Dictionary:
 		if held > 0 and f.slide > 0.0:
 			f.slide = maxf(float(f.slide), 350.0)   # the ride is wanted on screen: this staged ground stops him just after the brace
 			held -= 1
+		if o.has("skd"):   # the sim's ways out, staged: {from tick: {open, fallT, stopT}}, a fall or a get-up counting down from where it starts
+			var st: Dictionary = {"open": false, "dig": false, "fallT": 0, "stopT": 0, "no": false}
+			for from in (o.skd as Dictionary):
+				if t >= int(from):
+					var row: Dictionary = o.skd[from]
+					st.open = bool(row.get("open", false))
+					st.dig = bool(row.get("dig", false))
+					st.openOff = bool(row.get("openOff", false))
+					st.tired = bool(row.get("tired", false))
+					st.fallT = maxi(int(row.get("fallT", 0)) - (t - int(from)), 0)
+					st.stopT = maxi(int(row.get("stopT", 0)) - (t - int(from)), 0)
+			if o.has("off") and t >= int(o.off):   # a take-off from that tick (tick 1 of the sim's table): offT on the ground, then flyT through the climb
+				var k: int = t - int(o.off) + 1
+				st.offT = maxi(4 - k, 0)
+				st.flyT = maxi(19 - k, 0) if k >= 4 else 0
+				if o.has("cut") and k > int(o.cut):   # something else has him: the sim's counts drop to nothing
+					st.offT = 0
+					st.flyT = 0
+			RenderAnim.fighter(S, f).skd_stage = st
+		if o.has("nothing") and t == int(o.nothing):
+			RenderAnim.fighter(S, f).on_let_go_nothing(S.tick + 1)
+		# a tumble and a take-off, staged: `over` and `off` are the tick each starts (the sim's fields stand in for these); a take-off lifts the staged body as §2 has it
+		if o.has("over"):
+			var al: int = int(o.over)
+			RenderAnim.fighter(S, f).over_stage = 0 if t < al else maxi(int(AnimData.slide.over_sim_ticks) - (t - al), 0)
+		if o.has("off"):   # and the staged body lifted as §2 has it
+			var gone: int = t - int(o.off)
+			if gone >= 3:
+				f.slide = 0.0
+				f.vy = float(o.get("climb", 0.0))
+				f.y = WorldWater.floorAt(S, f.x, f.z) + 150.0 * minf(float(gone - 3) / 9.0, 1.0)
 		main.frame(DT)
 		var a: AnimFighter = RenderAnim.fighter(S, f)
 		var b: String = String(a.debug.get("sp_beat", ""))
@@ -6519,6 +6872,31 @@ func _sp_run(o: Dictionary) -> Dictionary:
 			if low > res.hang:
 				res.hang = low
 				res.hang_beat = "%s, turned %.0f deg" % [b, rad_to_deg(float(f.rot))]
+		res.xs.append([f.x, f.y, f.slide, f.state])
+		res.seen.append([t, b, float(f.slide)])
+		if o.has("skd") and f.slide > 0.0 and f.state == "launched" and b != "":   # each hand's height over the ground he is drawn on
+			var gq: Array[Quaternion] = AnimPose.identity_q()
+			var gp := PackedVector3Array()
+			gp.resize(AnimRig.N)
+			AnimPose.fk(a.q, a.hips, gq, gp)
+			var hs: Array = []
+			for n in ["hand_r", "hand_l"]:
+				var v: Vector3 = gp[AnimRig.index[n]] + a.root_off
+				hs.append(v.y - a._ground_at(v.x))
+			var head: Vector3 = gp[AnimRig.index["head"]] + a.root_off
+			var apart: float = absf(gp[AnimRig.index["hand_r"]].x - gp[AnimRig.index["hand_l"]].x)
+			res.hands.append([t, hs[0], hs[1], head.y - a._ground_at(head.x), apart])
+		if b == "flat" and f.slide > 0.0:   # how still the flat shape is held: the head and the near forearm from one tick to the next
+			var pair: Array = [a.q[AnimRig.index["head"]], a.q[AnimRig.index["neck"]], a.q[AnimRig.index["forearm_r"]]]
+			if res.flat_was != null and t > 0:
+				var moved: float = 0.0
+				for i in range(pair.size()):
+					moved = maxf(moved, rad_to_deg((pair[i] as Quaternion).angle_to(res.flat_was[i])))
+				res.flat_n += 1
+				res.still += 1 if moved < 0.25 else 0
+			res.flat_was = pair
+		for kind in ["kick", "catch", "lift", "big"]:
+			res.sg[kind] = int(a.debug.get("sg_" + kind, 0))
 		was = now
 		was_beat = b
 		if b != "" and (res.beats.is_empty() or res.beats.back() != b):
@@ -6531,15 +6909,373 @@ func _sp_run(o: Dictionary) -> Dictionary:
 				res.nan += 1
 		res.brace = int(a.debug.get("tumble_brace", 0))
 		res.q.append(a.q.duplicate())
+		if o.has("over") or o.has("off") or o.has("pts"):   # every joint where it is drawn, over the ground under it, and the trunk's angle
+			var pts: Dictionary = {}
+			for j in ["head", "neck", "pelvis", "hand_r", "hand_l", "forearm_r", "forearm_l", "upper_arm_r", "upper_arm_l", "foot_r", "foot_l", "shin_r", "shin_l", "thigh_r", "thigh_l"]:
+				if not AnimRig.index.has(j):
+					continue
+				var p3: Vector3 = a.socket(j)
+				var v: Vector2 = Vector2((1.0 if a.vface >= 0.0 else -1.0) * p3.x, p3.y - FighterView.PIVOT_Y).rotated(-float(f.rot)) + Vector2(0.0, FighterView.PIVOT_Y)
+				pts[j] = Vector2(v.x, f.y + v.y - WorldWater.floorAt(S, f.x + v.x, f.z))
+			res.pts.append([t, pts, a.vface])
 		if b != "" and f.slide > 0.0:
 			if not res.at.has(b):
 				res.at[b] = float(f.slide)
+	WorldTrench.setOn(trench_was)
+	WorldCraters.setCutOnly(cut_was)
 	AnimData.slide.claw_below = brace_under
 	AnimData.slide.max_deg = tilt_cap
 	RenderAnim.slide_proud = was_on
 	RenderAnim.tumble_brace = was_brace
 	RenderAnim.reduced_motion = calm_was
+	RenderAnim.slide_untouched = was_un
+	RenderAnim.slide_ladder = was_ladder
+	RenderAnim.slide_tumble = was_over
+	RenderAnim.slide_takeoff = was_off
+	RenderAnim.slide_rungs = was_rungs
+	RenderAnim.slide_all = all_was
+	f.hd = hd_was
 	return res
+
+
+## The skid's ladder on Simulation's contract: flat until a let-go would work, hands down on the way to the knee, back down when it closes, the fall only on its event.
+func _test_slide_ladder() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var none: Dictionary = _sp_run({"on": true, "vx": -3000.0, "skd": {}})
+	var opened: int = -1
+	for row in none.seen:
+		if opened < 0 and String(row[1]) == "flat" and float(row[2]) > 0.0:
+			opened = int(row[0]) + 6
+	if opened < 0:
+		_expect(false, "the ladder: the staged throw never shows the flat shape %s" % str(none.beats))
+		return
+	var good: Dictionary = _sp_run({"on": true, "vx": -3000.0, "skd": {opened: {"open": true}, opened + 20: {"open": false}}})
+	var fall: Dictionary = _sp_run({"on": true, "vx": -3000.0, "skd": {opened: {"fallT": 20}}})
+	# digging in: both hands in the ground while it bites, over whatever he is doing; no hand near it otherwise
+	var dug: Dictionary = _sp_run({"on": true, "vx": -3000.0, "skd": {opened: {"dig": true}, opened + 8: {"dig": true, "open": true}, opened + 20: {}}})
+	var both: int = 0
+	var span: int = 0
+	for row in dug.hands:
+		if int(row[0]) >= opened + 4 and int(row[0]) < opened + 20:
+			span += 1
+			both += 1 if float(row[1]) <= 2.0 and float(row[2]) <= 2.0 else 0
+	# the dig is a shape of its own: hands apart, the head low while too fast to get up and well higher once a let-go would do it
+	var apart: int = 0
+	var low: Array = []
+	var high: Array = []
+	for row in dug.hands:
+		var at: int = int(row[0]) - opened
+		if at >= 4 and at < 20:
+			apart += 1 if float(row[4]) >= 10.0 else 0
+		if at >= 4 and at < 8:
+			low.append(float(row[3]))
+		if at >= 16 and at < 20:
+			high.append(float(row[3]))
+	var rise: float = 0.0
+	if not low.is_empty() and not high.is_empty():
+		rise = high.reduce(func(s, v): return s + v, 0.0) / high.size() - low.reduce(func(s, v): return s + v, 0.0) / low.size()
+	print("the dig: hands apart on %d of %d ticks, the head %.0f units higher once it is open" % [apart, span, rise])
+	if apart * 10 < span * 8:
+		bad.append("digging, the hands are apart on only %d of %d ticks" % [apart, span])
+	if rise < 8.0:
+		bad.append("the dig's head rises only %.0f units when a let-go opens" % rise)
+	var touching: int = 0
+	for row in none.hands + good.hands:
+		touching += 1 if float(row[1]) < 3.0 or float(row[2]) < 3.0 else 0
+	print("the ladder: nothing open %s; open then close %s; a wrong let-go %s; digging, both hands in on %d of %d ticks; not digging, a hand at the ground on %d of %d" % [str(none.beats), str(good.beats), str(fall.beats), both, span, touching, none.hands.size() + good.hands.size()])
+	if span < 8 or both * 10 < span * 8:
+		bad.append("digging, both hands are in the ground on only %d of %d ticks" % [both, span])
+	if touching * 20 > none.hands.size() + good.hands.size():
+		bad.append("not digging, a hand is at the ground on %d of %d ticks" % [touching, none.hands.size() + good.hands.size()])
+	for b in ["claw", "turn", "stand", "pitch"]:
+		if b in none.beats and none.seen.any(func(r): return String(r[1]) == b and float(r[2]) > 0.0):
+			bad.append("with nothing open it plays \"%s\" while sliding" % b)
+	if not ("claw" in good.beats):
+		bad.append("open does not take him to the knee")
+	if good.beats.find("claw") >= 0 and good.beats.find("flat", good.beats.find("claw")) < 0:
+		bad.append("close does not put him back down")
+	for b in ["stand", "pitch", "sprawl"]:
+		if b in good.beats:
+			bad.append("\"%s\" without a fall" % b)
+		if not (b in fall.beats):
+			bad.append("the fall never shows \"%s\"" % b)
+	# the fall is seen whole: down on the ground by 18 ticks after the let-go, early in a skid and late in one (docs/design/the-skid.md)
+	for from in [opened, opened + 14]:
+		var one: Dictionary = fall if from == opened else _sp_run({"on": true, "vx": -3000.0, "skd": {from: {"fallT": 20}}})
+		var down: int = -1
+		for row in one.seen:
+			if down < 0 and int(row[0]) >= from and String(row[1]) == "sprawl":
+				down = int(row[0]) - from
+		if down < 0 or down + int(AnimData.slide.blend_ticks) > 18:
+			bad.append("a fall from tick %d is not down by 18 ticks (the last shape starts at %d)" % [from, down])
+	var wave: Dictionary = _sp_run({"on": true, "vx": -3000.0, "skd": {}, "nothing": opened})
+	var moved: int = 0
+	var late: int = 0
+	var arm: int = AnimRig.index["upper_arm_r"]
+	for t in range(mini(wave.q.size(), none.q.size())):
+		if rad_to_deg((wave.q[t][arm] as Quaternion).angle_to(none.q[t][arm])) > 15.0:
+			if t - opened >= 0 and t - opened <= 8:
+				moved += 1
+			elif t - opened > 12:
+				late += 1
+	if moved < 3 or late > 0:
+		bad.append("a let-go that does nothing shows the hand on %d ticks, and %d long after" % [moved, late])
+	for res in [none, good, fall, wave, dug]:
+		if res.viol > 0 or res.nan > 0:
+			bad.append("%d joint violations, %d not-a-number" % [res.viol, res.nan])
+			break
+	if good.xs != none.xs or fall.xs != none.xs or wave.xs != none.xs or dug.xs != none.xs:
+		bad.append("the ladder moved the fighter in the sim")
+	_expect(bad.is_empty(), "the ladder (flat until open, hands on the way to the knee, down on close, the fall on its event only, the sim untouched) %s" % str(bad))
+
+
+## The skid nobody answers (docs/animation/skid-untouched.md): no try and no fall, the ground moves the body, and the sim is left alone.
+func _test_slide_ground() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var G: Dictionary = AnimData.slide.ground
+	var kick: float = float(G.kick)
+	var base: Dictionary = _sp_run({"on": true, "vx": -3000.0})
+	var un: Dictionary = _sp_run({"on": true, "untouched": true, "vx": -3000.0})
+	G.kick = 1.0   # every bend of this staged ground answered, big or small: that the three answers are drawn and stay in the joints' range
+	var catch_was: float = float(G.catch)
+	G.catch = 2.0
+	var all: Dictionary = _sp_run({"on": true, "untouched": true, "vx": -3000.0})
+	G.kick = kick
+	G.catch = catch_was
+	print("untouched skid: beats %s (with the try: %s); the flat shape still %d of %d ticks (%d of %d without); answers on this ground %s, with every bend answered %s" % [str(un.beats), str(base.beats), un.still, un.flat_n, base.still, base.flat_n, str(un.sg), str(all.sg)])
+	for b in ["turn", "stand", "pitch", "sprawl"]:
+		if b in un.beats:
+			bad.append("the untouched skid plays \"%s\"" % b)
+	for b in ["flat", "claw"]:
+		if not (b in un.beats):
+			bad.append("the untouched skid never shows \"%s\"" % b)
+	if not ("turn" in base.beats):
+		bad.append("control: with the switch off the try is gone too")
+	if un.flat_n < 12 or un.still * 4 > un.flat_n:
+		bad.append("the flat shape is still for %d of %d ticks" % [un.still, un.flat_n])
+	if int(all.sg.get("kick", 0)) < 1 or int(all.sg.get("big", 0)) != 1:
+		bad.append("no kick, or not exactly one big answer in the skid, with every bend answered: %s" % str(all.sg))
+	if int(base.sg.get("kick", 0)) + int(base.sg.get("catch", 0)) + int(base.sg.get("lift", 0)) + int(base.sg.get("big", 0)) != 0:
+		bad.append("control: the ground answered with the switch off")
+	for res in [un, all]:
+		if res.viol > 0 or res.nan > 0:
+			bad.append("%d joint limit breaks and %d bad numbers" % [res.viol, res.nan])
+		if str(res.xs) != str(base.xs):
+			bad.append("the sim's fighter moved differently with the switch on")
+	_expect(bad.is_empty(), "the skid nobody answers (no try or fall, the ground jolts him, the flat shape not held still, the sim untouched) %s" % str(bad))
+
+
+## The trunk's angle from the pelvis to the neck, degrees, at a staged tick.
+func _trunk(row: Array) -> float:
+	var d: Vector2 = (row[1].neck as Vector2) - (row[1].pelvis as Vector2)
+	return rad_to_deg(atan2(d.y, d.x))
+
+
+func _test_slide_tumble() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var C: Dictionary = AnimData.slide
+	var at: int = 6
+	var n: int = int(C.over_ticks)
+	var live: Dictionary = _sp_run({"on": true, "vx": -4500.0, "over": at, "skd": {}})
+	var dead: Dictionary = _sp_run({"on": true, "vx": -4500.0, "over": at, "skd": {}, "dead": true})
+	var turned: float = 0.0
+	var control: float = 0.0
+	var sunk: float = 0.0
+	var worst: String = ""
+	var near: int = 0
+	var seen: int = 0
+	for res in [live, dead]:   # over the head: the trunk has gone half round by the tick the legs come down
+		var sum: float = 0.0
+		for i in range(1, res.pts.size()):
+			var k: int = int(res.pts[i][0])
+			if k <= at or k > at + 13:
+				continue
+			sum += wrapf(_trunk(res.pts[i]) - _trunk(res.pts[i - 1]), -180.0, 180.0)
+		if res == live:
+			turned = sum
+		else:
+			control = sum
+	# off the boots: they land, the hips and head stay down, and it ends lying as it would have
+	var boots: float = 1.0e9
+	var head: float = -1.0e9
+	var off_end: float = 180.0
+	for i in range(live.pts.size()):
+		var k: int = int(live.pts[i][0]) - at
+		var pts: Dictionary = live.pts[i][1]
+		if k >= 15 and k <= 19:
+			boots = minf(boots, minf((pts.foot_r as Vector2).y, (pts.foot_l as Vector2).y))
+		if k >= 18 and k <= n:   # not standing: how far the head gets over the hips (an upright sit is 34 and more)
+			head = maxf(head, (pts.head as Vector2).y - (pts.pelvis as Vector2).y)
+		if k == n:
+			off_end = absf(wrapf(_trunk(live.pts[i]) - _trunk(dead.pts[i]), -180.0, 180.0))
+	# the lowest part over the ground, on the ticks where the staged ground does not bury the switch-off body by itself
+	var lowest := func(pts: Dictionary) -> Array:
+		var low: float = 1.0e9
+		var who: String = ""
+		for k in AnimFighter._SEAT:
+			if pts.has(k) and (pts[k] as Vector2).y - float(AnimFighter._SEAT[k]) < low:
+				low = (pts[k] as Vector2).y - float(AnimFighter._SEAT[k])
+				who = k
+		return [low, who]
+	for i in range(live.pts.size()):
+		var k: int = int(live.pts[i][0])
+		if k < at + 1 or k >= at + n or (lowest.call(dead.pts[i][1])[0] as float) < -8.0:
+			continue
+		var low: Array = lowest.call(live.pts[i][1])
+		if float(low[0]) < sunk:
+			sunk = float(low[0])
+			worst = "%s at tick %d" % [low[1], k]
+		seen += 1
+		near += 1 if float(low[0]) <= 18.0 else 0
+	print("the tumble: the trunk goes %.0f degrees over (%.0f with the switch off), the boots come to %.0f units, after them the head is at most %.0f over the hips, it ends %.0f degrees from the control; the lowest part is %.0f units under the ground at worst (%s) and within 18 of it on %d of %d judged ticks" % [turned, control, boots, head, off_end, -sunk, worst, near, seen])
+	if absf(absf(turned - control) - 180.0) > 40.0 or absf(control) > 90.0:
+		bad.append("not half over by the boots (%.0f, %.0f with the switch off)" % [turned, control])
+	if boots > 12.0:
+		bad.append("the boots never come down (%.0f)" % boots)
+	if head > 28.0:
+		bad.append("it stands up off the boots (the head %.0f over the hips)" % head)
+	if off_end > 30.0:
+		bad.append("it does not end lying as it would have (%.0f degrees off)" % off_end)
+	if sunk < -8.0:
+		bad.append("a part of the body goes %.0f units under the ground" % -sunk)
+	if seen < n * 2 / 3 or near * 10 < seen * 7:
+		bad.append("the body floats or too few ticks were judged: near the ground on %d of %d" % [near, seen])
+	if live.viol > 0 or live.nan > 0:
+		bad.append("%d joint limit breaks and %d bad numbers" % [live.viol, live.nan])
+	if str(live.xs) != str(dead.xs):
+		bad.append("the sim's fighter moved differently with the switch on")
+	_expect(bad.is_empty(), "the tumble partway (over the head, a second hit on the boots, round flat on to the back, the sim untouched) %s" % str(bad))
+
+
+## §4's other two states while LT has hold ("can take off": up on straight arms; "too tired": on their face), and the hard breath when stamina is paid.
+func _test_slide_rungs() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var at: int = 12
+	var runs: Dictionary = {}
+	for way in ["plain", "ready", "spent", "off"]:
+		var row: Dictionary = {"dig": true, "openOff": way == "ready" or way == "off", "tired": way == "spent"}
+		runs[way] = _sp_run({"on": true, "vx": -4500.0, "skd": {0: {"dig": true}, at: row}, "rungs": way != "off", "pts": true})
+	var up := {}
+	for way in runs:   # the trunk's angle off the ground, hips to neck, which is what the eye reads at the game's size
+		var sum: float = 0.0
+		var n_: int = 0
+		for r in runs[way].pts:
+			if int(r[0]) >= at + 4 and int(r[0]) < at + 14:
+				var d_: Vector2 = (r[1].neck as Vector2) - (r[1].pelvis as Vector2)
+				sum += rad_to_deg(atan2(d_.y, absf(d_.x)))
+				n_ += 1
+		up[way] = sum / maxi(n_, 1)
+		if n_ < 6:
+			bad.append("too few ticks of \"%s\" to judge (%d)" % [way, n_])
+	# the breath: the same get-up with the prices on and off
+	var free_: Dictionary = _sp_run({"on": true, "vx": -3000.0, "skd": {at: {"open": true}, at + 10: {"stopT": 12}}, "rungs": true, "pts": true})
+	var paid: Dictionary = _sp_run({"on": true, "vx": -3000.0, "skd": {at: {"open": true}, at + 10: {"stopT": 12}}, "rungs": true, "pts": true, "stamina": true})   # the match's own switch, as a real one has it
+	var neck: int = AnimRig.index["neck"]
+	var chest: int = AnimRig.index["spine_2"]
+	var breathed: float = 0.0
+	var after: float = 0.0
+	for i in range(mini(free_.q.size(), paid.q.size())):
+		var d: float = rad_to_deg(maxf((free_.q[i][neck] as Quaternion).angle_to(paid.q[i][neck]), (free_.q[i][chest] as Quaternion).angle_to(paid.q[i][chest])))
+		if i >= at + 10 and i < at + 50:
+			breathed = maxf(breathed, d)
+		elif i >= at + 55:
+			after = maxf(after, d)
+	var slump: float = 0.0   # and it goes the right way: the head ends up lower than on the free get-up
+	for i in range(mini(free_.pts.size(), paid.pts.size())):
+		var k: int = int(paid.pts[i][0]) - (at + 10)
+		if k >= 16 and k <= 32:
+			slump = minf(slump, (paid.pts[i][1].head as Vector2).y - (free_.pts[i][1].head as Vector2).y)
+	if slump > -3.0:
+		bad.append("the paid breath does not drop the head (%.0f units)" % slump)
+	print("the paid breath drops the head %.0f units" % -slump)
+	print("the states, the trunk off the ground: digging %.0f deg, can take off %.0f, too tired %.0f (switch off %.0f); the paid breath bends the body %.0f degrees at most and %.0f after it" % [up.plain, up.ready, up.spent, up.off, breathed, after])
+	if up.ready - up.spent < 35.0:
+		bad.append("can take off and too tired are only %.0f degrees apart" % (up.ready - up.spent))
+	if up.ready - up.plain < 12.0:
+		bad.append("can take off raises the trunk only %.0f degrees over the dig" % (up.ready - up.plain))
+	if up.plain - up.spent < 8.0:
+		bad.append("too tired lowers the trunk only %.0f degrees under the dig" % (up.plain - up.spent))
+	if absf(up.off - up.plain) > 2.0:
+		bad.append("control: with the switch off the states still show (%.0f, %.0f)" % [up.off, up.plain])
+	if breathed < 10.0 or after > 2.0:
+		bad.append("the paid breath: %.0f degrees at most, %.0f after it" % [breathed, after])
+	for way in runs:
+		if runs[way].viol > 0 or runs[way].nan > 0:
+			bad.append("\"%s\": %d joint limit breaks and %d bad numbers" % [way, runs[way].viol, runs[way].nan])
+		if str(runs[way].xs) != str(runs.off.xs):
+			bad.append("the sim's fighter moved differently in \"%s\"" % way)
+	_expect(bad.is_empty(), "the skid's two other states and the paid breath (chest up, on their face, the shoulders drop; off with the switch; the sim untouched) %s" % str(bad))
+
+
+func _test_slide_takeoff() -> void:
+	AnimData.load_every_wave()
+	var bad: Array = []
+	var at: int = 14
+	var live: Dictionary = _sp_run({"on": true, "vx": -3000.0, "off": at, "skd": {}})
+	var dead: Dictionary = _sp_run({"on": true, "vx": -3000.0, "off": at, "skd": {}, "dead": true})
+	var planted: float = 1.0e9
+	var long: float = 0.0
+	var differ: float = 0.0
+	for i in range(live.pts.size()):
+		var k: int = int(live.pts[i][0]) - at
+		var p: Dictionary = live.pts[i][1]
+		if k >= 1 and k <= 3:
+			planted = minf(planted, minf((p.foot_r as Vector2).y, (p.foot_l as Vector2).y))
+		if k >= 7 and k <= 12:
+			var foot: Vector2 = ((p.foot_r as Vector2) + (p.foot_l as Vector2)) * 0.5
+			long = maxf(long, foot.distance_to(p.head))
+		if k >= 2 and k <= 12:
+			differ = maxf(differ, ((p.head as Vector2) - (p.pelvis as Vector2)).distance_to((dead.pts[i][1].head as Vector2) - (dead.pts[i][1].pelvis as Vector2)))
+	print("the take-off: a boot %.0f units up at its lowest as it loads; %.0f units from head to boots on the way up; the body %.0f units from its shape with the switch off" % [planted, long, differ])
+	if planted > 10.0:
+		bad.append("it does not load on its boots (%.0f units up)" % planted)
+	if long < 48.0:
+		bad.append("on the way up it is not one long line (%.0f units from head to boots)" % long)
+	if differ < 10.0:
+		bad.append("control: it draws as with the switch off")
+	if live.viol > 0 or live.nan > 0:
+		bad.append("%d joint limit breaks and %d bad numbers" % [live.viol, live.nan])
+	if str(live.xs) != str(dead.xs):
+		bad.append("the sim's fighter moved differently with the switch on")
+	# a low take-off lies flatter than a steep one
+	var trunk: Dictionary = {}
+	for climb in [2000.0, -600.0]:
+		var res: Dictionary = _sp_run({"on": true, "vx": -3000.0, "off": at, "skd": {}, "climb": climb})
+		for row in res.pts:
+			if int(row[0]) == at + 10:
+				trunk[climb] = _trunk(row)
+		if res.viol > 0 or res.nan > 0:
+			bad.append("%d joint limit breaks and %d bad numbers climbing at %.0f" % [res.viol, res.nan, climb])
+	var flatter: float = absf(wrapf(float(trunk.get(-600.0, 0.0)) - float(trunk.get(2000.0, 0.0)), -180.0, 180.0))
+	# cut short on the ground and in the air: eased out, no joint jumping further in a tick than the take-off itself moves one
+	var jump := func(res: Dictionary, first: int, last: int) -> float:
+		var most: float = 0.0
+		for i in range(1, res.pts.size()):
+			var k: int = int(res.pts[i][0]) - at
+			if k < first or k > last:
+				continue
+			var a: Dictionary = res.pts[i - 1][1]
+			var b: Dictionary = res.pts[i][1]
+			for n in b:
+				most = maxf(most, ((b[n] as Vector2) - (b.pelvis as Vector2)).distance_to((a[n] as Vector2) - (a.pelvis as Vector2)))
+		return most
+	var whole: float = jump.call(live, 1, 16)
+	var cuts: Array = []
+	for cut in [2, 9]:   # measured from the tick it is cut
+		var res: Dictionary = _sp_run({"on": true, "vx": -3000.0, "off": at, "skd": {}, "cut": cut})
+		cuts.append(jump.call(res, cut, cut + 8))
+		if res.viol > 0 or res.nan > 0:
+			bad.append("%d joint limit breaks and %d bad numbers cut at tick %d" % [res.viol, res.nan, cut])
+	print("the take-off: the trunk lies %.0f degrees flatter on a low climb; the furthest a joint moves in a tick is %.1f units whole, %.1f and %.1f cut short on the ground and in the air" % [flatter, whole, cuts[0], cuts[1]])
+	if flatter < 10.0:
+		bad.append("a low take-off draws like a steep one (%.0f degrees apart)" % flatter)
+	if maxf(cuts[0], cuts[1]) > 22.0:
+		bad.append("cut short, it snaps (%.1f and %.1f units in a tick, %.1f whole)" % [cuts[0], cuts[1], whole])
+	_expect(bad.is_empty(), "the take-off from a skid (loads on its boots, then one long leaning line, the sim untouched) %s" % str(bad))
 
 
 func _test_slide_proud() -> void:
@@ -7360,6 +8096,16 @@ func _test_horde_carry() -> void:
 ## A flurry's half (docs/animation/flurry-half.md; GB-020's speed half): a light that counts half reels a body a little, and never as a whole light does. A bruiser held in front of the seat, lights `gap` ticks apart; `seq` says which are halves
 ## ("w" whole, "h" half). The sim does not send the half yet, so the animator is told as the cue tells it: on_half for the tick the blow lands.
 func _fh_run(seq: String, gap: int, calm: bool = false) -> Dictionary:
+	# staged with the pack's stand-clear stop off, whatever Orb's switches say (pile_stand_clear): the row's scene is its own, not where the pack
+	# is set to stand (stop on: another distance, and these two rows sit just past their bars)
+	var was_clear: bool = DirHorde.standClear()
+	DirHorde._c().play["standClear"] = false
+	var got: Dictionary = _fh_run_staged(seq, gap, calm)
+	DirHorde._c().play["standClear"] = was_clear
+	return got
+
+
+func _fh_run_staged(seq: String, gap: int, calm: bool = false) -> Dictionary:
 	RenderAnim.reduced_motion = calm
 	var S: SimState = _hz_start(7)
 	var P = S.fighters[0]
@@ -7499,21 +8245,41 @@ func _hz_fall(flight: bool, w: int, n: int, roof: bool = false, seed: int = 7) -
 	return out
 
 
-## Puts the seat four body heights over the nearest house a roof send could go into, 60 units short of it, so the body felled at its side is straight over the roof.
-func _hz_over_house(S: SimState, P) -> void:
-	var best = null
-	var bd: float = INF
-	for b in S.buildings:
-		if not WorldBrunt.roofTarget(b) or (S.frame != null and (b.z - P.z > WorldBrunt.BR_Z_FRONT or P.z - b.z > WorldBrunt.BR_Z_BACK)):
-			continue
-		var d: float = absf(SimWrap.sdx(P.x, b.x))
-		if d < bd:
-			bd = d
-			best = b
-	if best == null:
+## The place for a roof send, chosen before play: the director's t21 way (sim/director, _roofPlace), the first along the towns with three row-1
+## houses in the send's reach. It moves the seat to try each spot; the caller puts him back.
+func _hz_roof_place(S: SimState) -> Dictionary:
+	var A = S.fighters[0]
+	var x0: float = A.x
+	var hs: Array = []
+	for k in range(S.buildings.size()):
+		var b = S.buildings[k]
+		if WorldBrunt.roofTarget(b) and b.row == 1.0 and b.z <= WorldBrunt.BR_Z_FRONT and -b.z <= WorldBrunt.BR_Z_BACK:
+			var d: float = SimWrap.sdx(x0, b.x)
+			hs.append([d if d >= 0.0 else d + SimConst.W, k])
+	hs.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
+	var tried: int = 0
+	for h in hs:
+		var b = S.buildings[int(h[1])]
+		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+		for off in [0.0, 600.0, -600.0]:
+			var x: float = SimWrap.wrap(b.x + off)
+			var g: float = WorldTerrain.groundY(S, x)
+			tried += 1
+			if g > top + 3.0 * DirBands.BH or WorldTerrain.seaAt(S, x) or WorldWater.surfaceAt(S, x) > g + 1.0 or not WorldBrunt.startClearAt(S, x):
+				continue
+			A.x = x
+			A.y = top + 5.0 * DirBands.BH
+			var near: int = WorldBrunt.roofCandidates(S, A, A).filter(func(q): return S.buildings[int(q)].row == 1.0).size()
+			if near >= 3:
+				return {"ok": true, "x": x, "top": top, "said": "the place at %.0f, %.0f body heights along from today's start at %.0f: %d row-1 houses in the send's reach, the roof %.1f body heights over the ground there; %d spots tried" % [x, SimWrap.sdx(x0, x) / DirBands.BH, x0, near, (top - g) / DirBands.BH, tried]}
+	return {"ok": false, "x": x0, "top": 0.0, "said": "%d row-1 houses near the fight's plane, %d spots tried" % [hs.size(), tried]}
+
+
+func _hz_over_house(S: SimState, P, spot: Dictionary) -> void:
+	if not spot.ok:
 		return
-	P.x = SimWrap.wrap(best.x - 60.0)
-	P.y = WorldStructures.baseY(S, best) + WorldStructures.curH(best) + 4.0 * DirBands.BH
+	P.x = spot.x
+	P.y = float(spot.top) + 5.0 * DirBands.BH
 	P.vx = 0.0
 	P.vy = 0.0
 
@@ -7521,14 +8287,21 @@ func _hz_over_house(S: SimState, P) -> void:
 func _hz_fall_run(flight: bool, w: int, n: int, seed: int = 7, over_house: bool = false) -> Dictionary:
 	_sm(seed, {"p1": false, "p2": true}, {"horde": true, "hordeFlight": flight})
 	var S: SimState = main.host.S
-	var out: Dictionary = {"staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false, "tail": 0.0, "heads": [], "pick": "", "why": "", "limp": 0.0, "gone": false}
+	var out: Dictionary = {"struck": -1, "house": -1, "place": "", "staged": false, "held": 0, "peak_head": 0.0, "last_head": 999.0, "moved": false, "tail": 0.0, "heads": [], "pick": "", "why": "", "limp": 0.0, "gone": false, "down": 0.0, "down_n": 0, "down_k": -1, "raw": 0.0, "at": ""}
+	var spot: Dictionary = {"ok": false}
+	if over_house:
+		var at0: Vector2 = Vector2(S.fighters[0].x, S.fighters[0].y)
+		spot = _hz_roof_place(S)
+		S.fighters[0].x = at0.x
+		S.fighters[0].y = at0.y
+		out.place = String(spot.said)
 	var M = null
 	while main.host.ticks < 600 and M == null:
 		main.frame(1.0 / 60.0)
 		var G = S.fighters[2]
 		if G.hd.phase == 2 and not G.out and main.host.ticks > 150:
 			if over_house:
-				_hz_over_house(S, S.fighters[0])   # the planner offers a roof send only down into a house below, in reach
+				_hz_over_house(S, S.fighters[0], spot)   # the planner offers a roof send only down into a house below, in reach
 			G.x = SimWrap.wrap(S.fighters[0].x + 60.0)
 			G.y = S.fighters[0].y
 			DirHorde.roofWhyForTests = over_house
@@ -7542,8 +8315,20 @@ func _hz_fall_run(flight: bool, w: int, n: int, seed: int = 7, over_house: bool 
 	if M == null:
 		return out
 	out.staged = true
+	var hp0: Array = []
+	for b in S.buildings:
+		hp0.append(b.hp if b.alive else -1.0)
 	for k in range(n):
+		var px: float = M.x
 		main.frame(1.0 / 60.0)
+		if over_house and int(out.struck) < 0:   # a house takes the body: its hp drops with the body at its footprint (a plain landing also takes a sent body away)
+			for bi in WorldStructures.along(S, px, px, 600.0):
+				var b = S.buildings[bi]
+				var hn: float = b.hp if b.alive else -1.0
+				if hn < float(hp0[bi]) - 0.01 and minf(absf(SimWrap.sdx(b.x, px)), absf(SimWrap.sdx(b.x, M.x))) < b.w * 0.5 + 100.0:
+					out.struck = k
+					out.house = bi
+					break
 		var j: int = S.fighters.find(M)
 		if j < 0:
 			break
@@ -7555,6 +8340,20 @@ func _hz_fall_run(flight: bool, w: int, n: int, seed: int = 7, over_house: bool 
 		out.held += 1
 		var mm: Dictionary = _hz_marks(S, j)
 		out.last_head = float(mm.head.y)
+		var ta: AnimFighter = mm.af
+		if not M.out and float(ta.get("_hd_limp")) >= 0.999 and float(S.T) - float(ta.get("_hd_t0")) >= 12.0 / 60.0:   # fully limp, the blend over, still drawn
+			if int(out.down_k) < 0:
+				out.down_k = k
+			out.down_n += 1
+			# the pose's own head and hips: solve turns a low limp body against the view's spin (the view turns it back), so that turn comes off first
+			var phi: float = wrapf(float(M.rot), -PI, PI) * (-1.0 if ta.vface < 0.0 else 1.0) * float(ta.get("_hd_flat")) * float(ta.get("_hd_limp"))
+			var pv := Vector3(0.0, FighterView.PIVOT_Y, 0.0)
+			var own_h: Vector3 = pv + Quaternion(Vector3(0, 0, 1), -phi) * (Vector3(mm.head) - pv)
+			var own_p: Vector3 = pv + Quaternion(Vector3(0, 0, 1), -phi) * (Vector3(mm.pelvis) - pv)
+			if maxf(own_h.y, own_p.y) > float(out.down):
+				out.at = "tick %d head %.1f hips %.1f flat %.2f wall %s slide_beat %s roll %s finish %s state %s" % [k, own_h.y, own_p.y, float(ta.get("_hd_flat")), str(not (ta.get("_wb") as Dictionary).is_empty()), str(ta.get("_sp_beat")), str(ta.get("_ro_on")), str(ta.get("_fin_on")), M.state]
+			out.down = maxf(out.down, maxf(own_h.y, own_p.y))
+			out.raw = maxf(out.raw, float(mm.head.y))
 		if k >= 12:
 			out.limp = maxf(out.limp, float(mm.head.y))   # the pose itself (the body's own space, before the view turns it by the sim's rot)
 		# the head as drawn: the view spins a launched body about its middle by the sim's rot (FighterView), so it is read through that turn
@@ -8271,7 +9070,7 @@ func _fs_run(sx: float, sy: float, act: String = "", dist: float = 90.0, hold: i
 			var sh: Vector3 = ap[AnimRig.index["upper_arm_r"]]
 			var el: Vector3 = ap[AnimRig.index["forearm_r"]]
 			var hd: Vector3 = ap[AnimRig.index["hand_r"]]
-			rec.append({"said": af._fin_way, "fore": Vector2(hd.x - el.x, hd.y - el.y), "lowest": _fs_head_lowest(M), "elbow": el.y - hd.y, "drop": _fs_drop(A, M), "cover": _fs_cover(A, M) if DirFinish.holding(A) else 99.0, "arm": Vector2(hd.x - sh.x, hd.y - sh.y), "open": sh.distance_to(hd) / maxf(sh.distance_to(el) + el.distance_to(hd), 0.1), "heads": _fs_heads(A, M) if DirFinish.holding(A) else 99.0, "part": af._part, "limb": af._ci_limb, "swap": af._ci_side, "meet": float(bf.debug.get("meet", 0.0)), "gap": _fs_gap(A, M, af) if DirFinish.holding(A) else 0.0, "stop": DirFinish.holding(A), "held": DirFinish.held(M), "q": af.q.duplicate(), "way": af._fin_on, "w": float(af.debug.get("fin_w", 0.0)), "has": af.debug.has("fin"), "ci": af._ci_w,
+			rec.append({"said": af._fin_way, "fore": Vector2(hd.x - el.x, hd.y - el.y), "lowest": _fs_head_lowest(M), "elbow": el.y - hd.y, "drop": _fs_drop(A, M), "cover": _fs_cover(A, M) if DirFinish.holding(A) else 99.0, "arm": Vector2(hd.x - sh.x, hd.y - sh.y), "open": sh.distance_to(hd) / maxf(sh.distance_to(el) + el.distance_to(hd), 0.1), "heads": _fs_heads(A, M) if DirFinish.holding(A) else 99.0, "part": af._part, "limb": af._ci_limb, "swap": af._ci_side, "meet": float(bf.debug.get("meet", 0.0)), "gap": _fs_gap(A, M, af) if DirFinish.holding(A) else 0.0, "miss": _fs_gap(A, M, af, 40.0) if DirFinish.holding(A) else 99.0, "stop": DirFinish.holding(A), "held": DirFinish.held(M), "q": af.q.duplicate(), "way": af._fin_on, "w": float(af.debug.get("fin_w", 0.0)), "has": af.debug.has("fin"), "ci": af._ci_w,
 					"body": bf.q.duplicate(), "pose": String(bf.debug.get("juggle_pose", "")), "viol": AnimJoints.violations(af.q, "").size() + AnimJoints.violations(bf.q, "").size(), "off": _jg_off(af, String(AnimData.horde.finish.poses[af._fin_on])) if AnimData.horde.finish.poses.has(af._fin_on) else 99.0})
 	main.host.film_in = [null, null]
 	return rec
@@ -8306,7 +9105,7 @@ func _fs_drop(A, M) -> float:
 
 
 ## In the two views as they stand: how far the end of the striking fist or foot is from the middle of the nearest limb or trunk of the other body (sim units). Read off the drawn nodes, not the solve's own sums.
-func _fs_gap(A, M, af: AnimFighter) -> float:
+func _fs_gap(A, M, af: AnimFighter, away: float = 0.0) -> float:
 	var SS: SimState = main.host.S
 	var ia: int = SS.fighters.find(A)
 	var im: int = SS.fighters.find(M)
@@ -8318,22 +9117,36 @@ func _fs_gap(A, M, af: AnimFighter) -> float:
 	if af._ci_side and limb.contains("_"):
 		limb = limb.substr(0, limb.length() - 1) + ("l" if limb.ends_with("r") else "r")
 	var sk: Dictionary = AnimData.sockets.get("limbs", {}).get(limb.get_slice("_", 0), {})
-	if String(sk.get("mode", "")) != "ik":
-		return 0.0
 	var at := func(v, pt: Vector3) -> Vector2:
 		var w: Vector3 = v.anim_body.global_transform * pt
 		return Vector2(w.x, w.y)
 	var ap: PackedVector3Array = _fs_points(af)
-	var w0: Vector3 = ap[AnimRig.index[limb]]
-	var fore: Vector3 = ap[AnimRig.index[String(sk["chain"][1]) + "_" + limb.substr(limb.length() - 1)]]
-	var tip: Vector2 = at.call(sv, w0 + (w0 - fore).normalized() * float(sk.get("end_len", 6.0)) + af.root_off)
+	var tips: Array = []
+	if String(sk.get("mode", "")) == "ik":
+		var w0: Vector3 = ap[AnimRig.index[limb]]
+		var fore: Vector3 = ap[AnimRig.index[String(sk["chain"][1]) + "_" + limb.substr(limb.length() - 1)]]
+		tips.append(at.call(sv, w0 + (w0 - fore).normalized() * float(sk.get("end_len", 6.0)) + af.root_off))
+	elif limb.begins_with("elbow"):
+		# an elbow or forearm strike meets the body anywhere from the elbow to the hand, of either arm when the strike names both
+		var sides: Array = [limb.substr(limb.length() - 1)]
+		if String(AnimData.keysets.get(af._part, {}).get("limb2", "")).begins_with("elbow"):
+			sides = ["r", "l"]
+		for s in sides:
+			var e: Vector3 = ap[AnimRig.index["forearm_" + s]]
+			var h: Vector3 = ap[AnimRig.index["hand_" + s]]
+			for pt in [e, e.lerp(h, 0.5), h]:
+				tips.append(at.call(sv, pt + af.root_off))
+	else:
+		return 0.0
 	var bf: AnimFighter = RenderAnim.fighter(main.host.S, M)
 	var bp: PackedVector3Array = _fs_points(bf)
+	var off := Vector2(away * (1.0 if bv.anim_body.global_position.x >= sv.anim_body.global_position.x else -1.0), 0.0)   # (the body taken further from the striker: the measure's own miss case)
 	var best: float = 1.0e9
 	for part in AnimFighter.MEET_PARTS:
-		var p0: Vector2 = at.call(bv, bp[AnimRig.index[part[0]]] + bf.root_off)
-		var p1: Vector2 = at.call(bv, bp[AnimRig.index[part[1]]] + bf.root_off)
-		best = minf(best, tip.distance_to(Geometry2D.get_closest_point_to_segment(tip, p0, p1)))
+		var p0: Vector2 = at.call(bv, bp[AnimRig.index[part[0]]] + bf.root_off) + off
+		var p1: Vector2 = at.call(bv, bp[AnimRig.index[part[1]]] + bf.root_off) + off
+		for tip in tips:
+			best = minf(best, tip.distance_to(Geometry2D.get_closest_point_to_segment(tip, p0, p1)))
 	# the head is a ball above its joint, on no segment
 	var gq: Array[Quaternion] = []
 	gq.resize(AnimRig.N)
@@ -8342,7 +9155,18 @@ func _fs_gap(A, M, af: AnimFighter) -> float:
 	AnimPose.fk(bf.q, bf.hips, gq, gp)
 	var hi: int = AnimRig.index["head"]
 	var crown: Vector2 = at.call(bv, gp[hi] + gq[hi] * Vector3(0.0, 6.0, 0.0) + bf.root_off)
-	return minf(best, maxf(tip.distance_to(crown) - 2.0, 0.0))
+	for tip in tips:
+		best = minf(best, maxf(tip.distance_to(crown + off) - 2.0, 0.0))
+	return best
+
+
+## The arm a finisher's strike has: how far out it is at least at the blow (a straight arm, the overhand's bent drop, the two strikes that are bent by nature).
+func _fs_arm(part: String) -> float:
+	var bent: Dictionary = {"cross_arm_ram": 0.4, "rising_elbow": 0.55}
+	for k in bent:
+		if part.ends_with(k):
+			return float(bent[k])
+	return 0.5 if part.ends_with("overhand") else 0.75
 
 
 func _fs_points(a: AnimFighter) -> PackedVector3Array:
@@ -8411,6 +9235,45 @@ func _fs_turn(a: Array, b: Array) -> float:
 	for i in range(a.size()):
 		worst = maxf(worst, (a[i] as Quaternion).angle_to(b[i]))
 	return worst
+
+
+## The last hit's two strikes a way (finish.named): each is posed and thrown with the near arm, every strike Combat's pools name has one, and the named one is drawn only with the director's switch on.
+func _test_finish_named(main) -> void:
+	var F: Dictionary = AnimData.horde.finish
+	var pools: Dictionary = DirRecipe.rec().get("pools", {})
+	for id in F.named:
+		for nm in F.named[id]:
+			var r: Array = F.named[id][nm]
+			AnimData.ensure_wave(String(r[1]))
+			if r.size() > 2 and String(r[2]).begins_with("zq."):
+				AnimData.ensure_wave("pair3")
+			var ks = AnimData.keysets.get(String(r[0]))
+			var limb: String = String(ks.get("limb", "hand_r")) if ks != null else ""
+			_expect(limb in ["hand_r", "elbow_r", "shoulder_r"], "last strike: %s's %s is posed and thrown with the near arm (%s %s)" % [id, nm, r[0], limb])
+			for k in range(2, r.size()):
+				_expect(String(r[k]) == "" or AnimData.pose_exists(String(r[k])), "last strike: %s's %s names a pose that exists (%s)" % [id, nm, r[k]])
+		for way_k in ["up", "across", "down", "past"]:
+			for row in pools.get(String(id).to_lower(), {}).get("brawl.last." + way_k, []):
+				var want: String = String(row.id).trim_prefix("strike.")
+				_expect((F.named[id] as Dictionary).has(want), "last strike: %s has a row for %s, which Combat's brawl.last.%s names" % [id, want, way_k])
+	var who = main.host.S.fighters[0]
+	var af: AnimFighter = RenderAnim.fighter(main.host.S, who)
+	var cfg: Dictionary = DirFinish.cfg()
+	var had = cfg.get("ownLast")
+	for nm in F.named[String(who.id)]:
+		af._jg_press = "strike." + String(nm)
+		af.on_finish_press("up")
+		cfg["ownLast"] = false
+		var off: String = af._fin_piece(who, "up")
+		cfg["ownLast"] = true
+		var on: String = af._fin_piece(who, "up")
+		_expect(off == String(F.strikes[String(who.id)]["up"][0]) and on == String(F.named[String(who.id)][nm][0]), "last strike: %s is drawn only with the switch on (off %s, on %s)" % [nm, off, on])
+	if had == null:
+		cfg.erase("ownLast")
+	else:
+		cfg["ownLast"] = had
+	af._jg_press = ""
+	af.on_finish_press("")
 
 
 func _test_finish_stop() -> void:
@@ -8493,13 +9356,17 @@ func _test_finish_stop() -> void:
 		_expect(hits and body_moved <= 0.001, "finish stop: %s: the held body is in one hit frame (%s), still (%.4f radians)" % [row[0], str(poses.keys()), body_moved])
 		_expect(float(rec[leave].w) >= 0.0 and at2 <= 10.0 and float(rec[leave + 2].w) >= 0.99 and at12 <= 6.0 and float(rec[leave + 13].w) >= 0.99, "finish stop: %s: the %s shape within 2 ticks of the body leaving (%.1f units off; 10 allowed) and held (%.1f at tick 12)" % [row[0], way, at2, at12])
 		_expect(not rec[leave + 26].has, "finish stop: %s: eased away 26 ticks after it left" % row[0])
+	_test_finish_named(main)
 	for id in AnimData.horde.finish.strikes:
+		_expect((AnimData.horde.finish.strikes[id] as Dictionary).has("past") and AnimData.horde.finish.poses.has("past"), "finish stop: %s has a blow for the send back past the striker" % id)
 		for way_k in AnimData.horde.finish.strikes[id]:
 			var r: Array = AnimData.horde.finish.strikes[id][way_k]
 			AnimData.ensure_wave(String(r[1]))
+			if way_k == "past":
+				AnimData.ensure_wave("pair3")
 			var ks = AnimData.keysets.get(String(r[0]))
 			_expect(ks != null and String(ks.get("limb", "hand_r")) == "hand_r", "finish stop: %s's %s blow is a near-hand fist (%s)" % [id, way_k, r[0]])
-			if way_k == "downAway" or way_k == "spike":
+			if way_k == "downAway" or way_k == "spike" or way_k == "past":
 				_expect(r.size() > 3 and AnimData.pose_exists(String(r[2])) and AnimData.pose_exists(String(r[3])), "finish stop: %s's %s blow has its own held frame and its body's (%s)" % [id, way_k, str(r)])
 	for row in [["up", 0.0, 1.0], ["across", 1.0, 0.0], ["spike", 0.0, -1.0]]:
 		var rec: Array = _fs_run(float(row[1]), float(row[2]), "", 9.0 * 75.0, 60)
@@ -8512,8 +9379,8 @@ func _test_finish_stop() -> void:
 			continue
 		var r: Dictionary = rec[first + 3]
 		lines.append("full %s: %s gap %.1f arm %.2f heads %.1f cover %.1f" % [row[0], r.part, r.gap, r.open, r.heads, r.cover])
-		_expect(String(r.limb) == "hand_r" and float(r.open) >= (0.5 if String(r.part).ends_with("overhand") else 0.75) and float(r.gap) <= 6.0 and float(r.heads) >= 10.0 and float(r.cover) >= 8.0,
-				"finish stop: %s, full charge after a long lunge: its fist on the body, faces clear (%s, arm %.2f, gap %.1f, heads %.1f)" % [row[0], r.part, r.open, r.gap, r.heads])
+		_expect(String(r.limb) == String(AnimData.keysets.get(String(r.part), {}).get("limb", "hand_r")) and float(r.open) >= _fs_arm(String(r.part)) and float(r.gap) <= 6.0 and float(r.miss) > 6.0 and float(r.heads) >= 10.0 and float(r.cover) >= 8.0,
+				"finish stop: %s, full charge after a long lunge: its blow on the body, faces clear (%s, arm %.2f, gap %.1f, a miss reads %.1f, heads %.1f, cover %.1f)" % [row[0], r.part, r.open, r.gap, r.miss, r.heads, r.cover])
 	# the straight punch: the director is asked for its plain across line, tap and full charge
 	var toward: String = String(DirFinish.cfg().toward)
 	DirFinish.cfg().toward = "across"
@@ -8528,8 +9395,12 @@ func _test_finish_stop() -> void:
 			continue
 		var r: Dictionary = rec[first + 3]
 		lines.append("across %s: %s gap %.1f arm %.2f %s heads %.1f cover %.1f meet %.1f" % [row[0], r.part, r.gap, r.open, str(r.arm.snapped(Vector2(0.1, 0.1))), r.heads, r.cover, r.meet])
-		_expect(String(r.part) == String(AnimData.horde.finish.strikes[String(main.host.S.fighters[0].id)]["across"][0]) and float(r.open) >= 0.9 and r.arm.x >= 14.0 and absf(r.arm.y) <= 0.3 * r.arm.x and float(r.gap) <= 6.0 and float(r.heads) >= 17.0 and float(r.cover) >= 8.0,
-				"finish stop: across, %s: a straight fist on the body, faces clear (%s, arm %.2f and %.0f ahead, gap %.1f, heads %.1f)" % [row[0], r.part, r.open, r.arm.x, r.gap, r.heads])
+		var straight: bool = String(r.part) == String(AnimData.horde.finish.strikes[String(main.host.S.fighters[0].id)]["across"][0])
+		var ram: bool = String(r.part).ends_with("cross_arm_ram")   # (the director's other across blow, a bent arm)
+		var out: bool = float(r.open) >= 0.9 and r.arm.x >= 14.0 and absf(r.arm.y) <= 0.3 * r.arm.x and float(r.heads) >= 17.0
+		var bent: bool = float(r.open) >= _fs_arm(String(r.part)) and r.arm.x >= 8.0 and float(r.heads) >= 10.0
+		_expect(((straight and out) or (ram and bent)) and float(r.gap) <= 6.0 and float(r.miss) > 6.0 and float(r.cover) >= 8.0,
+				"finish stop: across, %s: the across blow on the body, faces clear (%s, arm %.2f and %.0f ahead, gap %.1f, a miss reads %.1f, heads %.1f, cover %.1f)" % [row[0], r.part, r.open, r.arm.x, r.gap, r.miss, r.heads, r.cover])
 	DirFinish.cfg().toward = toward
 	# what breaks the stop off, on its third tick
 	var broke: Array = []
@@ -9120,6 +9991,16 @@ func _test_grunt_shrug() -> void:
 ## scripted run of target changes made through the director's own `_setTarget` (so the cue horde_target is sent as the game sends it): a seat's target moves between pack bodies, one of them lifted 220 units, then to nobody. The same run
 ## is played with `RenderAnim.target_body` off as the control: the sim is the same in both (the cue is render only), so every difference between the two runs is this layer's.
 func _tg_run(body_on: bool, sim_on: bool, ticks: int) -> Dictionary:
+	# staged with the pack's stand-clear stop off, whatever Orb's switches say (pile_stand_clear): the row's scene is its own, not where the pack
+	# is set to stand (stop on: another distance, and these two rows sit just past their bars)
+	var was_clear: bool = DirHorde.standClear()
+	DirHorde._c().play["standClear"] = false
+	var got: Dictionary = _tg_run_staged(body_on, sim_on, ticks)
+	DirHorde._c().play["standClear"] = was_clear
+	return got
+
+
+func _tg_run_staged(body_on: bool, sim_on: bool, ticks: int) -> Dictionary:
 	var was_b: bool = RenderAnim.target_body
 	var was_s = DirInterrupt.data().get("target", {}).get("enabled", false)
 	RenderAnim.target_body = body_on
@@ -9611,13 +10492,30 @@ func _test_horde_poses() -> void:
 		# score among the sends, so it is tried on the next seed until the roof wins
 		var fr: Dictionary = {}
 		var tries: int = 0
-		for rs in [7, 11, 21, 39, 5, 9, 13, 17]:
+		var used_rs: int = 7
+		var got: Dictionary = {}   # the last roof send: searched on until the old wall layer also does harm on it
+		for rs in [7, 11, 21, 39, 5, 9, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]:
 			tries += 1
 			# 120 ticks: the flight and the house taking him
 			fr = _hz_fall(fl, 3, 120, true, rs)
-			if fr.staged and fr.pick == "ROOF SMASH":
+			if not (fr.staged and fr.pick == "ROOF SMASH"):
+				continue
+			got = fr
+			used_rs = rs
+			RenderAnim.wall_limp = false
+			var old: Dictionary = _hz_fall(fl, 3, 120, true, rs)
+			RenderAnim.wall_limp = true
+			print("horde poses: roof send, seed %d, %s; house %d struck at tick %d: head up to %.1f mended, %.1f with the wall layer as it was (%s)" % [rs, got.place, got.house, got.struck, got.down, old.down, "the layer moved him" if absf(float(old.down) - float(got.down)) > 0.05 else "the layer never touched him"])
+			if int(got.struck) >= 0 and int(old.struck) >= 0 and old.down_n > 0 and old.down > 16.0:
 				break
-		_expect(fr.staged and fr.pick == "ROOF SMASH" and fr.held >= 28 and fr.limp <= 16.0 and fr.peak_head > 30.0 and fr.gone and fr.moved == fl, "horde poses: a launched pack body sent over a roof (the send %s%s, on try %d of 8) stays limp (its own head no higher than %.1f, 16 or lower) and is turned by the arc (drawn head up to %.1f) for %d ticks (28 or more) until the house takes it (%s), fall flight %s (carried to a flight slot: %s)" % [fr.pick, "" if fr.why == "" else ", " + String(fr.why), tries, fr.limp, fr.peak_head, fr.held, str(fr.gone), "on" if fl else "off", str(fr.moved)])
+		if not got.is_empty():
+			fr = got
+		var roof: bool = fr.staged and fr.pick == "ROOF SMASH" and fr.gone and int(fr.struck) >= 0   # (no house struck: the row saw nothing)
+		_expect(roof and fr.down_n > 0 and fr.down <= 16.0 and fr.held >= 28 and fr.peak_head > 30.0 and fr.moved == fl, "horde poses: a pack body sent over a roof stays limp until the house takes it, head and hips%s: staged %s, send %s, house %s, up to %.1f (16 or lower; head before the turn comes off %.1f) over %d fully limp ticks (1 or more) from tick %d, held %d (28 or more), drawn head %.1f (over 30), flight slot %s (fall flight %s)" % ["" if roof else " (NO STAGE)", str(fr.staged), fr.pick, str(fr.gone), fr.down, fr.raw, fr.down_n, fr.down_k, fr.held, fr.peak_head, str(fr.moved), str(fl)])
+		RenderAnim.wall_limp = false   # the control: the wall layer as it was
+		var ctl: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
+		RenderAnim.wall_limp = true
+		_expect(int(ctl.struck) >= 0 and ctl.down_n > 0 and ctl.down > 16.0, "horde poses: control, with the wall layer as it was the same send fails that row; no seed that does means the row saw nothing (up to %.1f over %d fully limp ticks)" % [ctl.down, ctl.down_n])
 		var fs: Dictionary = _hz_fall(fl, 2, 10)
 		_expect(fs.staged and fs.held >= 4 and fs.last_head <= 40.0 and fs.moved == fl, "horde poses: a sent pack body (%d ticks in the fallen phase) is down to a head height of %.1f by its last tick (40 or lower), fall flight %s (carried to a flight slot: %s)" % [fs.held, fs.last_head, "on" if fl else "off", str(fs.moved)])
 	# a downed seat: limp and still down for as long as the phase holds, up again when the wave ends
@@ -12748,6 +13646,7 @@ const SECTIONS := [
 	"_test_secondary",
 	"_test_pop",
 	"_test_struggle",
+	"_test_beam_hand",
 	"_test_grip_feed",
 	"_test_grip_throw",
 	"_test_tow",
@@ -12776,8 +13675,16 @@ const SECTIONS := [
 	"_test_horde_juggle",
 	"_test_pile_charge",
 	"_test_held_x_pile",
+	"_test_off_feet_no_reel",
 	"_test_wall_body",
+	"_test_slide_all",
+	"_test_slide_roll",
 	"_test_slide_proud",
+	"_test_slide_tumble",
+	"_test_slide_takeoff",
+	"_test_slide_rungs",
+	"_test_slide_ground",
+	"_test_slide_ladder",
 	"_test_lead_in",
 	"_test_follow_through",
 	"_test_solve_carry",
@@ -12811,17 +13718,20 @@ const SECTIONS := [
 	"_test_stick_class",
 	"_test_beam_aim",
 	"_test_held",
+	"_test_new_ground",   # World's row on the new ground (the rest of the check is pinned to today's planet)
 	"_test_water_stance",   # last: it runs a match with the floor switched on, and what that leaves in the sim's statics is not undone
 	"_test_water_stance_globe",   # after it, for the same reason: it too leaves the floor as it found it
 ]
-## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
+## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (with --part=i/n, the i-th share of the set). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
-	"sp": ["_test_slide_proud"],
+	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
 	"tow": ["_test_tow"],
 	"heldx": ["_test_held_x_pile"],
+	"offfeet": ["_test_off_feet_no_reel"],
 	"fin": ["_test_finish_hold", "_test_finish_stop"],
 	"away": ["_test_away_bodies"],
+	"beam": ["_test_struggle", "_test_beam_hand", "_test_beam_aim"],
 	"rr": ["_test_rush_ring", "_test_rush_brace"],
 	"push": [
 		"_test_horde_poses",     # the pack's tells, falls and roof arc: Encounter's phases, World's roof and Simulation's flight slots all land here
@@ -12839,6 +13749,7 @@ const SETS := {
 		"_test_horde_juggle",    # the broken body's juggle, slam and guard, staged from Encounter's cues
 		"_test_pile_charge",     # the charged strike held in Pile-On, on the real sim
 		"_test_held_x_pile",      # Pile-On's held X drawn as one on one's burst, beside a mashed one: a few seconds
+		"_test_off_feet_no_reel",  # a pack body knocked off its feet draws the fall, not the reel: a few seconds
 		"_test_wall_body",       # a sent body at a building, on the sim's own meeting: Simulation's, World's and Encounter's events
 		"_test_charge_plant",    # the planted charge reads the ground; World's well broke it
 		"_test_intro_real",      # a real match's opening: World's planet and the game's own scene
@@ -12855,6 +13766,7 @@ const SETS := {
 		"_test_hand_tips", "_test_zip", "_test_beat_fields", "_test_tech_consistency", "_test_zip_slice",
 		"_test_flight_blows", "_test_pieces23", "_test_stick_class", "_test_beam_aim", "_test_held",
 		"_test_water_stance",
+		"_test_new_ground",      # World's row on the planet change's ground: a throw, a slam and a hit at a house, drawn
 		"_test_tow",              # the moving pair's hold: hands and spacing, level and tipped; a few seconds
 	],
 }
@@ -12873,7 +13785,7 @@ const SECONDS := {
 	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
 	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
 	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
-	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_held_x_pile": 20.0, "_test_wall_body": 30.0, "_test_slide_proud": 20.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
+	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_held_x_pile": 20.0, "_test_off_feet_no_reel": 20.0, "_test_wall_body": 30.0, "_test_slide_proud": 20.0, "_test_slide_ground": 15.0, "_test_slide_ladder": 12.0, "_test_slide_tumble": 8.0, "_test_slide_takeoff": 8.0, "_test_slide_rungs": 10.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_tow": 28.0, "_test_shake": 17.5,
@@ -13140,12 +14052,14 @@ func _parts_selftest() -> void:
 func _run() -> void:
 	await process_frame
 	AnimData.load_all()
+	WorldPin.oldPlanet()   # World's pin (EP, 27 December): this check's stages are at fixed places on today's planet; _test_new_ground is its row on the new ground
 	var all: Array = _sections()
 	var mine: Array = all if part_n == 0 else _partition(all, SECONDS, part_n)[part_i - 1]
 	if set_name != "":
-		mine = all.filter(func(nm): return SETS[set_name].has(nm))
-		if mine.size() != SETS[set_name].size():
-			fails.append("set %s names %d sections and %d are in this run (--seeds?)" % [set_name, SETS[set_name].size(), mine.size()])
+		var in_set: Array = all.filter(func(nm): return SETS[set_name].has(nm))
+		if in_set.size() != SETS[set_name].size():
+			fails.append("set %s names %d sections and %d are in this run (--seeds?)" % [set_name, SETS[set_name].size(), in_set.size()])
+		mine = in_set if part_n == 0 else _partition(in_set, SECONDS, part_n)[part_i - 1]   # --part: that share of the set
 	var first_match: int = SECTIONS.find("matches")
 	var in_matches: bool = false
 	var pinned: bool = false
@@ -13800,3 +14714,18 @@ func _test_rush_ring() -> void:
 	RenderAnim.rush_ring = was_r
 	RenderAnim.horde_strikes = was_s
 	RenderAnim.horde_poses = was_p
+
+
+## The new ground (World's planet change): the one row of this check that plays it. A throw, a slam and a hit at a house on planet 4, big, stepped and drawn by the game.
+func _test_new_ground() -> void:
+	var NG = load("res://sim/world/tools/new_ground.gd")
+	WorldPin.newPlanet()
+	_sm(7, {"p1": false, "p2": false}, NG.SETUP.duplicate())
+	var S: SimState = main.host.S
+	for kind in NG.KINDS:
+		var st: Dictionary = NG.send(S, kind)
+		for i in range(NG.TICKS):
+			main.frame(DT)
+		var why: String = NG.failed(S, st)
+		_expect(why == "", "new ground (planet 4, big): the %s is drawn and does its work (%s)" % [kind, why])
+	WorldPin.oldPlanet()

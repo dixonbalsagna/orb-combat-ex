@@ -70,6 +70,38 @@ else {
     { const r = go(engines.good, ['--headless', ...S, '--', '--path', 'x']); check('...and the game\'s own arguments after a later -- still pass', r.status === 0, `${r.status} ${r.stderr}`); }
     check('a limit that is not a number is refused before anything runs', (() => { const r = go(engines.good, ['--time-limit', 'abc', ...S]); return r.status === 2 && /REFUSED/.test(r.stderr) && !/GOOD RAN/.test(r.stdout); })());
 
+    // the copies warning (2026-12-27): counted behind a run, said at the next one, and no run waits for it
+    {
+      const pad = join(dir, 'pad');
+      const whole = (n) => { for (const m of ['docs', 'tools', 'render']) mkdirSync(join(pad, n, m), { recursive: true }); writeFileSync(join(pad, n, 'project.godot'), ''); };
+      for (const n of ['a', 'b', 'c', 'd', 'e']) whole(n);
+      const note = join(dir, 'q', 'copies-dddddddd.txt');
+      const env = { CI: '', GITHUB_ACTIONS: '', ORB_TURNSTILE: '0', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), CLAUDE_CODE_SESSION_ID: 'dddddddd-4444-4444-8444-dddddddddddd', ORB_SCRATCH: pad, ORB_WORK_ROOT: join(dir, 'work') };
+      const first = go(engines.good, S, { ...env, ORB_COPIES_DELAY_MS: '40000' });
+      check('copies: the run that starts a count does not wait for it (a count of 40 s, a run far under it), and passes', first.status === 0 && /GOOD RAN/.test(first.stdout) && first.secs < 30, `${first.status} in ${first.secs}s ${first.stderr}`);
+      rmSync(note, { force: true });
+      go(engines.good, S, env);
+      for (let i = 0; i < 120 && !(existsSync(note) && /TOO MANY/.test(readFileSync(note, 'utf8'))); i++) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+      const next = go(engines.good, S, env);
+      check('copies: the next run says so, and still runs', next.status === 0 && /GOOD RAN/.test(next.stdout) && /TOO MANY COPIES.*holds 5 whole copies/.test(next.stderr), `${next.status} ${next.stderr}`);
+      writeFileSync(note, '');
+      const quiet = go(engines.good, S, env);
+      check('copies: a fresh note with nothing in it says nothing (the control)', quiet.status === 0 && !/TOO MANY COPIES/.test(quiet.stderr), quiet.stderr);
+    }
+
+    // an import that has done its work and does not exit (2026-12-27): ended and counted as done; one that has not written its uid cache is left alone
+    {
+      const proj = join(dir, 'imp');
+      mkdirSync(join(proj, '.godot'), { recursive: true });
+      const uid = fwd(join(proj, '.godot', 'uid_cache.bin'));
+      const done = engine('importHang', `echo $$ > "${pidOf('importHang')}"\necho "IMPORT WORK"\necho x > "${uid}"\nexec sleep 300`);
+      const im = ['--path', fwd(proj), '--import'];
+      const h2 = go(done, im, { ORB_IMPORT_STILL: '5', CI: '', GITHUB_ACTIONS: '' });
+      check('an import that wrote its uid cache and then sits still is stopped, says so, and exits 0', h2.status === 0 && /IMPORT WORK/.test(h2.stdout) && /did not exit/.test(h2.stderr) && !alive('importHang'), `${h2.status} in ${h2.secs}s ${h2.stderr}`);
+      const old = go(engines.slowGood, im, { ORB_IMPORT_STILL: '2', CI: '', GITHUB_ACTIONS: '' });
+      check('...and one whose uid cache is from an earlier run is left to finish (the control)', old.status === 0 && /FINISHED/.test(old.stdout) && !/did not exit/.test(old.stderr), `${old.status} ${old.stdout}${old.stderr}`);
+    }
+
     // 3. the negative controls: a good run passes, with its output and its exit code
     const g = go(engines.good, S);
     check('a good run passes: exit 0, its output intact, no stop message', g.status === 0 && /GOOD RAN/.test(g.stdout) && /a warning/.test(g.stderr) && !/STOPPED/.test(g.stderr), `${g.status} ${g.stdout}${g.stderr}`);

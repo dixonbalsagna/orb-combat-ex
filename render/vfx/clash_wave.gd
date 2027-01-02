@@ -14,7 +14,7 @@ extends RefCounted
 const DEFAULTS: Dictionary = {
 	"grow_r0": 75.0, "grow_r1": 225.0, "ring_gap_s": 2.0, "ring_life_s": 1.2, "ring_alpha": 0.55, "ring_rise_s": 0.1, "skirt_puffs": 3.0,
 	"release_r": [1136.0, 1821.0, 2466.0, 3096.0], "height_reach": 1600.0, "air_k": 0.5,
-	"release_delay": 12.0, "rise_s": 0.3, "fall_s": 1.1, "second_k": 0.7, "release_alpha": 0.7, "thin_k": 0.6,
+	"release_delay": 0.0, "rise_s": 0.3, "fall_s": 1.1, "second_k": 0.7, "release_alpha": 0.7, "thin_k": 0.6,
 	"dug_ref": 400.0, "dug_min_k": 0.5, "dome_k": 0.35, "dome_max": 225.0, "dome_puffs": 14.0, "smoke_puffs": 4.0, "back": 60.0,
 }
 const F_END: Dictionary = {"win": 0.6, "break": 0.5, "draw": 1.0}
@@ -31,6 +31,7 @@ class Release:
 	var col: Color = Color.WHITE
 
 var releases: Array = []
+var one_ring: bool = false          # the next release draws one ring, not two: a struggle's burst is drawing the blast (RL-565)
 var made: Dictionary = {}            # counters by kind, for the tests
 var _ring_t: float = -100.0
 var last_z: float = 0.0              # the depth of the last growth ring, for the tests
@@ -86,6 +87,7 @@ static func release_radius(mean_tier: float, how: String) -> float:
 
 func reset() -> void:
 	releases.clear()
+	one_ring = false
 	made = {}
 	_ring_t = -100.0
 	_last_end_tick = -1000
@@ -203,7 +205,9 @@ func _release(S: SimState, r: Release, debris: VfxDebris, q: float, reduced: boo
 	var life: float = rise + p("fall_s")
 	debris.ring_tint(r.x, r.y + 6.0, r.z, r.R * 0.15, r.R, life, col, rise)
 	made["ring"] = int(made.get("ring", 0)) + 1
-	if not reduced and not thin:
+	var single: bool = one_ring
+	one_ring = false
+	if not reduced and not thin and not single:
 		var col2: Color = r.col
 		col2.a = p("release_alpha") * r.k * 0.6
 		debris.ring_tint(r.x, r.y + 6.0, r.z, r.R * 0.1, r.R * p("second_k"), life * 1.1, col2, rise)

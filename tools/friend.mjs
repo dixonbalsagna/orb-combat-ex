@@ -7,6 +7,15 @@ export const MUSIC_EXCLUDE = ['audio/music/placeholder/*', 'audio/music/tracks/*
 export const NEVER_IDS = ['music'];
 export const NEVER_KEYS = ['lock_reduce_flashing', 'reduce_flashing', 'capture_hook', 'dev_keys', 'testers_package', 'lan_play', 'online_play'];
 
+/** The one switch the list's "online" field may name (docs/tools/friend-online-step.md, change 1): Play online, false to true. Nothing else can be set through that field. */
+export const ONLINE_ROW = Object.freeze({ id: 'friend_online', what: 'Play online', file: 'ui/data/features.json', path: Object.freeze(['features', 'online_play']), from: false, to: true });
+/** Why `r` is not that switch, or null. Pure. */
+function onlineRowProblem(r) {
+  const same = r && typeof r === 'object' && !Array.isArray(r) && Object.keys(r).sort().join() === Object.keys(ONLINE_ROW).sort().join()
+    && typeof r.what === 'string' && r.id === ONLINE_ROW.id && r.file === ONLINE_ROW.file && JSON.stringify(r.path) === JSON.stringify(ONLINE_ROW.path) && r.from === ONLINE_ROW.from && r.to === ONLINE_ROW.to;
+  return same ? null : `"online" of ${LIST_FILE} is null or the one row ${ONLINE_ROW.id}: ${ONLINE_ROW.file} ${ONLINE_ROW.path.join('.')}, from false to true (id, what, file, path, from and to, nothing else)`;
+}
+
 /** What is wrong with the network switches as read out of a friend's built program: `lan` and `online` are true, false or null (absent); `netPacked`: the program holds res://net/. Pure. */
 export function friendNetProblems(lan, online, netPacked) {
   const out = [];
@@ -15,7 +24,7 @@ export function friendNetProblems(lan, online, netPacked) {
   return out;
 }
 
-/** The list read against the tree's trial rows: { rows (the chosen, in list order then extra), all (every trial row and the extra, for the read-back), online, problems }. Pure. */
+/** The list read against the tree's trial rows: { rows (the chosen, in list order then extra, then the online row), all (every trial row, the extra and the online row, for the read-back), online (that row, or null), problems }. Pure. */
 export function loadFriend(listText, trialRows) {
   const problems = [];
   let doc = null;
@@ -42,8 +51,39 @@ export function loadFriend(listText, trialRows) {
     if ((k.file || r.file) === 'audio/data/music.json') problems.push(`${r.id} sets the music: none ships`);
   }
   for (const r of chosen) for (const need of [].concat(r.needs || [])) if (!chosen.some((c) => c.id === need)) problems.push(`${r.id} needs ${need}, which the list does not name`);
-  const all = [...trialRows, ...extra.filter((r) => r && !byId.has(r.id))];
-  return { rows: problems.length ? [] : chosen, all, online: doc.online ?? null, problems };
+  // the online row last, and past the loop above on purpose: online_play is one of NEVER_KEYS, and this field is its only way in
+  let online = null;
+  if (doc.online !== null && doc.online !== undefined) {
+    const bad = onlineRowProblem(doc.online);
+    if (bad) problems.push(bad);
+    else if (byId.has(doc.online.id) || chosen.some((r) => r.id === doc.online.id)) problems.push(`${doc.online.id} is named twice`);
+    else { online = doc.online; chosen.push(online); }
+  }
+  const all = [...trialRows, ...extra.filter((r) => r && !byId.has(r.id)), ...(online ? [online] : [])];
+  return { rows: problems.length ? [] : chosen, all, online, problems };
+}
+
+/** What must still be left out of a desktop package that packs net/: the capture's net step and the test folders. */
+export const ONLINE_STAYS_OUT = ['render/tools/flash_capture_net.gd', 'render/camera/tests/*', 'sim/input/test/*'];
+/** export_presets.cfg's text with the desktop presets named packing net/ but not net/tools/ (the friend's online copy; scratch copy only): only the leading "net/*" of each one's exclude_filter changes.
+ *  Throws when a preset named does not start "net/*, " exactly once or would no longer leave out what stays out. Pure. */
+export function netPresets(text, presetNames) {
+  const lines = String(text).split('\n');
+  let name = null;
+  const done = [];
+  for (let i = 0; i < lines.length; i++) {
+    const n = /^name="(.*)"\s*$/.exec(lines[i]);
+    if (n) name = n[1];
+    const x = /^exclude_filter="net\/\*, (.*)"(\r?)$/.exec(lines[i]);
+    if (!x || !presetNames.includes(name)) continue;
+    const have = x[1].split(',').map((s) => s.trim());
+    if (have.includes('net/*')) throw new Error(`export_presets.cfg: the "${name}" preset names net/* twice`);
+    for (const out of ONLINE_STAYS_OUT) if (!have.includes(out)) throw new Error(`export_presets.cfg: the "${name}" preset does not leave out ${out}`);
+    lines[i] = `exclude_filter="net/tools/*, ${x[1]}"${x[2]}`;
+    done.push(name);
+  }
+  for (const p of presetNames) if (done.filter((d) => d === p).length !== 1) throw new Error(`export_presets.cfg: the "${p}" preset's exclude_filter does not start "net/*, " exactly once`);
+  return lines.join('\n');
 }
 
 /** export_presets.cfg's text with the music folders added to the exclude list of the presets named. Throws when a preset is not found with exactly one exclude_filter. */

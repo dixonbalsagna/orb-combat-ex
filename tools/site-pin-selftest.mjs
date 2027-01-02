@@ -2,6 +2,7 @@
 // later commit (which is why the pin exists) and holds against the pinned one, and the pin follows the record. The exporter is a stub that writes a Web build from the commit's own
 // files, so no Godot is needed. CI runs it.
 //   node tools/site-pin-selftest.mjs
+import './git-env-clean.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

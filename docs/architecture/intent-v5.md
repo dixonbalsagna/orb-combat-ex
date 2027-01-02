@@ -4,7 +4,7 @@ Owner: Simulation and Engine. 2026-10-23, paper only, on the EP's heads-up: Game
 
 ## Where the intent is today
 
-- **One packed integer a slot a tick** (`SimIntent.pack`, `sim/input/intent.gd`, version 4): 53 bits used of the 63 a non-negative 64-bit integer holds.
+- **One packed integer a slot a tick** (`SimIntent.pack`, `sim/input/intent.gd`, version 4): 54 bits used of the 63 a non-negative 64-bit integer holds (53 until the skid's `brakeHeld`, [skid-ways.md](skid-ways.md)).
 - **The replay** stores an entry `[tick, slot, low, high]` only where a slot's intent changed, the integer split into its low 32 bits and the bits above, so JSON's 53-bit limit never bites (`sim/core/replay.gd`). Another intent version is refused.
 - **The gameplay hash** takes each fighter's intent fields by name (`SimHash.INTENT`).
 - **The golden** stores its scripted replays as fields, not packed integers, so the packing is not in it.

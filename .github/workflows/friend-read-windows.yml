@@ -100,9 +100,13 @@ jobs:
           echo "GODOT=${RUNNER_TEMP}/godot-win/Godot_v${GODOT_VERSION}_win64_console.exe" >> "$GITHUB_ENV"
       - name: The friend's state of this checkout only (list, lock, testers' menu, no music), then what the friend build adds
         run: |
-          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
+          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}" --no-online
           node tools/desktop-package.mjs version --root "${GITHUB_WORKSPACE}"
           node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
+          # the online row and the presets that pack net/ (not net/tools/), after the routes check, as the friend build does (docs/tools/friend-online-step.md)
+          node tools/friend-state.mjs online "${GITHUB_WORKSPACE}"
+          # the pinned add-on (size and sha256 checked), so the program holds the same packed files as the friend's copy; nothing of it is uploaded, cached or released
+          node tools/webrtc.mjs unpack "${GITHUB_WORKSPACE}" --targets windows
       - name: DIAGNOSIS ONLY, the clock prints (this scratch copy's sim host, after every check of the friend's state; the program is then NOT the one a friend gets)
         if: ${{ inputs.diag == 'true' }}
         run: node tools/first-run/diag-clock.mjs "${GITHUB_WORKSPACE}"

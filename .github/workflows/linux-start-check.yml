@@ -67,9 +67,13 @@ jobs:
           linux-templates: 'true'
       - name: The friend's state of this checkout only (list, lock, testers' menu, no music), then what the friend build adds
         run: |
-          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
+          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}" --no-online
           node tools/desktop-package.mjs version --root "${GITHUB_WORKSPACE}"
           node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
+          # the online row and the presets that pack net/ (not net/tools/), after the routes check, as the friend build does (docs/tools/friend-online-step.md)
+          node tools/friend-state.mjs online "${GITHUB_WORKSPACE}"
+          # the pinned add-on (size and sha256 checked), so the program holds the same packed files as the friend's copy; nothing of it is uploaded, cached or released
+          node tools/webrtc.mjs unpack "${GITHUB_WORKSPACE}" --targets linux
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: Write build_info.json

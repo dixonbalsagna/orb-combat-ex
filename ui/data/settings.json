@@ -135,7 +135,7 @@
     "hint_keys": "Up and Down: choose.  Enter: change.  Left and Right: other layout.  Esc: back.",
     "hint_pad": "D-pad: choose.  A: change.  Left and right: other layout.  B: back.",
     "capture_key": "Press the key for {action}.  Esc cancels.",
-    "capture_pad": "Press the button for {action}.  Start cancels.",
+    "capture_pad": "Press the button for {action}.  The small button right of center cancels.",
     "capture_word": "Press...",
     "conflict": "{control} is already {other}. Swap them?",
     "reserved": "{control} is kept for the game. Pick another.",

@@ -44,18 +44,37 @@ export function wrongKeys(tree, rows) {
   return wrong;
 }
 
+/** The copy's own state: the ids a text file names (one a line, # comments and blank lines) and --lan's three; every other row off. { rows, off, problems }. */
+export function copyRows(tree, text) {
+  const all = stateRows(tree);
+  const none = (problem) => ({ rows: [], off: [], problems: [problem] });
+  if (all.problems.length) return { ...all, off: [] };
+  const ids = text.split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean);
+  if (!ids.length) return none('the copy\'s list names no switch');
+  let rows;
+  try { rows = choose(all.rows, [...new Set([...ids, ...LAN_ROWS.map((r) => r.id)])].join(',')); } catch (e) { return none(e.message); }
+  return { rows, off: all.rows.filter((r) => !rows.includes(r)), problems: [] };
+}
+
+/** Keys of rows the copy's list does not name that stand on all the same, as lines. A key a named row also sets is not one. */
+export function strayKeys(tree, off, rows) {
+  const at = (k) => `${k.file} ${k.path.join('.')}`;
+  const held = new Set(keysOf(rows).map(at));
+  return keysOf(off).filter((k) => !held.has(at(k)) && !wrongKeys(tree, [k]).length).map((k) => `${k.id}: ${at(k)} is ${JSON.stringify(k.to)}, and the copy's list does not name it`);
+}
+
 /** Sets the state in the tree (a scratch copy or a CI checkout) and reads it back. { log, wrong, keys }. Throws when a key is missing or holds neither value (applyRows). */
-export function setState(tree) {
-  const { rows, problems } = stateRows(tree);
+export function setState(tree, state = stateRows(tree)) {
+  const { rows, problems, off = [] } = state;
   if (problems.length) throw new Error(problems.join('; '));
   const log = [];
   for (const row of rows) {
     if (row.id === 'lan_play') { const f = join(tree, row.file); const r = lanFeature(readFileSync(f, 'utf8')); writeFileSync(f, r.text); log.push(`${row.id}: ${row.file} ${row.path.join('.')} ${r.did}`); } else log.push(...applyRows(tree, [row]));
   }
-  return { log, wrong: wrongKeys(tree, rows), keys: keysOf(rows).length };
+  return { log, wrong: [...wrongKeys(tree, rows), ...strayKeys(tree, off, rows)], keys: keysOf(rows).length };
 }
 
-function usage() { console.error('usage: node tools/orb-state.mjs <tree> [--check]   |   node tools/orb-state.mjs --self-test'); process.exit(2); }
+function usage() { console.error('usage: node tools/orb-state.mjs <tree> [--check] [--as-copy=<file>]   |   node tools/orb-state.mjs --self-test'); process.exit(2); }
 
 function main(argv, env) {
   if (argv.includes('--self-test')) return selfTest();
@@ -64,18 +83,24 @@ function main(argv, env) {
   const root = resolve(tree);
   const check = argv.includes('--check');
   if (!check && root === REPO && !(env.GITHUB_ACTIONS || env.CI)) { console.error('orb-state: refusing to edit this repo\'s own data on a PC; point it at a scratch copy'); return 2; }
-  const { rows, problems } = stateRows(root);
+  const list = argv.find((a) => a.startsWith('--as-copy='));
+  if (list && !existsSync(list.slice(10))) { console.error(`orb-state: the copy's list is not there: ${list.slice(10)}`); return 1; }
+  const state = list ? copyRows(root, readFileSync(list.slice(10), 'utf8')) : stateRows(root);
+  const { rows, problems, off = [] } = state;
+  const said = () => { if (list) console.log(`orb-state: as the copy: ${rows.length - LAN_ROWS.length} on, ${off.length} of the list's rows off`); };
   if (problems.length) { console.error(`orb-state: ${problems.join('; ')}`); return 1; }
   if (check) {
-    const wrong = wrongKeys(root, rows);
+    const wrong = [...wrongKeys(root, rows), ...strayKeys(root, off, rows)];
     for (const w of wrong) console.log(`WRONG ${w}`);
     console.log(`orb-state: ${keysOf(rows).length} keys of ${rows.length} rows (${rows.filter((r) => r.id.startsWith('lan_')).length} from --lan), ${wrong.length} not on`);
+    said();
     return wrong.length || !keysOf(rows).length ? 1 : 0;
   }
-  const r = setState(root);
+  const r = setState(root, state);
   for (const l of r.log) console.log(l);
   for (const w of r.wrong) console.log(`WRONG ${w}`);
   console.log(`orb-state: set and read back ${r.keys} keys of ${rows.length} rows, ${r.wrong.length} wrong`);
+  said();
   return r.wrong.length || !r.keys ? 1 : 0;
 }
 
@@ -111,6 +136,18 @@ function selfTest() {
       ok(wrongKeys(tree, rows).length === 1, `one key turned back (${k.id}) is found, and only it`);
       ok(quiet(() => main([tree, '--check'], {})) === 1, '--check fails with one key off');
     } else ok(false, 'no plain boolean key to turn back');
+    const copy = join(scratch, 'copy');
+    for (const f of files) { if (!existsSync(join(REPO, f))) continue; mkdirSync(dirname(join(copy, f)), { recursive: true }); cpSync(join(REPO, f), join(copy, f)); }
+    const one = list.find((x) => !(x.needs || []).length);
+    const needy = list.find((x) => (x.needs || []).length);
+    const file = join(scratch, 'list.txt');
+    const run = (text, ...more) => { writeFileSync(file, text); return quiet(() => main([copy, `--as-copy=${file}`, ...more], {})); };
+    ok(run(`# invented\n\n${one.id}  # one row\n`) === 0 && run(one.id, '--check') === 0, `--as-copy sets ${one.id} alone and checks it`);
+    ok(copyRows(copy, one.id).rows.length === 1 + LAN_ROWS.length && !strayKeys(copy, copyRows(copy, one.id).off, copyRows(copy, one.id).rows).length, 'no other row is on');
+    ok(run('no_such_switch', '--check') === 1, 'an unknown id is an error');
+    ok(!!needy && copyRows(copy, needy.id).problems.join().includes(`"${needy.needs[0]}"`), 'a missing need is an error that names it');
+    quiet(() => setState(copy));
+    ok(run(one.id, '--check') === 1, '--check with the list fails on the full state');
     ok(quiet(() => main([REPO], {})) === 2, 'this repo\'s own folder is refused outside CI');
   } finally { try { rmSync(scratch, { recursive: true, force: true }); } catch { /* left for the OS */ } }
   console.log(fails ? `orb-state self-test FAILED: ${fails} of ${n}` : `orb-state self-test ok: ${n} checks`);

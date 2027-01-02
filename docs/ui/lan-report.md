@@ -18,7 +18,7 @@ In a LAN match nobody can stop to write a report: the other person keeps playing
 - **One a second.** A held chord or a second press inside a second does not save twice.
 - **Never pauses and never writes the sim.** Not for a computer, not while a screen is open or a planet is loading, not with the switch off.
 - **Who.** A pad's report belongs to the player that pad drives (`pad_slot_fn`); the keyboard's to the first person.
-- **How a tester learns it.** The first two matches, six seconds in, the legend says "Press F9 to report a problem" (keyboard) or "Press View + RB to report a problem" (a pad). It does not repeat.
+- **How a tester learns it.** The first two matches, six seconds in, the legend says "Press F9 to report a problem" (keyboard) or "Press the small button left of center + the right shoulder button to report a problem" (a pad). It does not repeat.
 - **Without a LAN host** (the web page, a solo desktop build): the web page downloads the report file to the player's Downloads folder ("Report saved to your Downloads folder"); anything else says "This build can't save a report yet". It never says "saved" when nothing was.
 - **Note on the chord:** RB is also a fighting button (the beam's hold, a flick), so pressing RB for the chord reaches the fight as RB does. The report is saved at the second press; the fight does not stop.
 - **Switch:** `report_this` in ui/data/features.json (on).

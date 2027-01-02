@@ -15,6 +15,8 @@ extends SceneTree
 ##   and its calm tail is where it always was.
 ## Two beams that meet (BeamView.update): each goes on as lit as it was last drawn while the clash's own strength comes up, at one tick a
 ##   frame and at three; a beam that had already left its fighter's hands comes up from dark, never whole at once.
+## The beam that goes on through a struggle's loser (BeamView.runs_out, docs/rendering/pending/beam-runs-out): with it on, whole until its tail leaves the hand and no step of more than half
+##   its strength to its end, near and far, and drawn so; every other beam, and this one with it off, to the last digit as before.
 ##   godot --headless --path . --script res://render/tools/after_check.gd [-- --seed=7 --ticks=900]
 
 const DT: float = 1.0 / 60.0
@@ -166,6 +168,7 @@ func _run() -> void:
 			worst_px = maxf(worst_px, (now - last) * ppu * b.w * VfxBeamLook.body_k(b.A, VfxBeamLook.is_short(b)) * ppu)
 			last = now
 	_expect(worst_px <= RenderLook.BEAM_TAIL_PX * 1.001 and grows and calm_same, "a planet-crossing beam (32,058 units): its bright tail uncovers at most %.0f pixels a tick at any zoom (the cap is %.0f; it was %.0f in one tick at 0.85 pixels a unit), only ever moves away, and its calm tail is where it always was" % [worst_px, RenderLook.BEAM_TAIL_PX, 32058.0 / (b.life - 0.4) * DT * 0.85 * 60.0 * 1.3 * 0.85])
+	_runs_out()
 	# Two beams that meet.
 	S = host.S
 	var kept: Array = S.beams
@@ -208,6 +211,87 @@ func _run() -> void:
 	S.T = kept_T
 	print("after check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
 	quit(0 if fails == 0 else 1)
+
+
+## The strength of a beam tick by tick from age t0, s, to its end and one tick of nothing after it.
+func _by_tick(b, t0: float) -> Array:
+	var out: Array = []
+	b.t = t0
+	while b.t < b.life:
+		out.append(BeamView.strength(b.t, b.life, 0.0, BeamView.whole_s(b)))
+		b.t += DT
+	out.append(0.0)
+	return out
+
+
+func _step_of(ks: Array) -> float:
+	var most: float = 0.0
+	for i in range(1, ks.size()):
+		most = maxf(most, float(ks[i - 1]) - float(ks[i]))
+	return most
+
+
+func _runs_out() -> void:
+	var was: bool = BeamView.runs_out
+	# As Combat's 8-close fires it: 23 and a half ticks to live, near (0.47 s in all) and far (its front already old); and one of the shortest life the data allows.
+	for arm in [["near", 0.47 - 23.5 * DT, 0.47], ["far", 0.34, 0.34 + 23.5 * DT], ["the shortest life", 0.1, 0.401]]:
+		var b := SimState.Beam.new()
+		b.len = 900.0; b.w = 60.0; b.p = 1.0; b.hw = 40.0; b.life = float(arm[2])
+		BeamView.runs_out = false
+		var off: Array = _by_tick(b, float(arm[1]))
+		BeamView.runs_out = true
+		var on: Array = _by_tick(b, float(arm[1]))
+		var left: int = 0   # the ticks before its tail leaves the hand
+		b.t = float(arm[1])
+		while b.t < b.life and BeamView.tail_at(b) <= 0.0:
+			left += 1
+			b.t += DT
+		print("     the beam that goes on, %s: off %s" % [arm[0], str(off.map(func(k): return snappedf(k, 0.01)))])
+		print("     the beam that goes on, %s: on  %s; its tail leaves the hand at %d" % [arm[0], str(on.map(func(k): return snappedf(k, 0.01))), left])
+		if arm[0] != "the shortest life":
+			var lit: Array = range(left).filter(func(i): return float(arm[1]) + i * DT >= RenderLook.BEAM_RISE_S)
+			_expect(lit.size() > 0 and lit.all(func(i): return on[i] == 1.0), "the beam that goes on, %s: whole until its tail leaves the hand" % arm[0])
+			_expect(lit.any(func(i): return off[i] < 0.9), "... and the control, the switch off, is told apart: it falls before that")
+		_expect(_step_of(on) <= 0.5, "... and no tick takes more than half of its strength, to its end (%.2f at most)" % _step_of(on))
+	# Every other beam, and this one with the switch off, by the sum as it was.
+	var same: bool = true
+	var cases: int = 0
+	for kind in [[0.0, 0.0, false, true], [30.0, 40.0, false, true], [0.0, 40.0, true, true], [30.0, 40.0, true, true], [0.0, 40.0, false, false]]:
+		BeamView.runs_out = kind[3]
+		for life in [0.35, 0.47, 0.95, 1.6]:
+			var b := SimState.Beam.new()
+			b.sv = float(kind[0]); b.hw = float(kind[1]); b.clashing = kind[2]; b.life = life
+			for k in range(0, 100):
+				var t: float = float(k) * DT
+				var old: float = smoothstep(0.0, RenderLook.BEAM_RISE_S, t) * (1.0 if t < 0.3 else maxf(0.0, 1.0 - (t - 0.3) / (life - 0.3)))
+				same = same and BeamView.strength(t, life, 0.0, BeamView.whole_s(b)) == old and BeamView.strength(t, life) == old
+				cases += 1
+	_expect(same and cases == 2000, "every other beam, and this one with the switch off: to the last digit as before (%d ages)" % cases)
+	# On the picture.
+	var S: SimState = main.host.S
+	var kept: Array = S.beams
+	var kept_clash = S.game.clash
+	var kept_T: float = S.T
+	S.game.clash = null
+	var drawn: Array = []
+	for on in [false, true]:
+		BeamView.runs_out = on
+		var b := SimState.Beam.new()
+		b.A = S.fighters[0]; b.ox = S.fighters[0].x; b.oy = S.fighters[0].y + 38.0
+		b.ux = 1.0; b.len = 900.0; b.w = 60.0; b.p = 1.0; b.hw = 40.0; b.life = 0.47; b.col = str(S.fighters[0].aura)
+		S.beams = [b]
+		var ks: Array = []
+		for t in [0.29, 0.39]:
+			b.t = t
+			S.T += DT
+			main.pane.beams.update(S, S.fighters[0].x, 1.0)
+			ks.append(_lit_at(main.pane.beams, 0))
+		drawn.append(ks)
+	_expect(drawn[0][0] > 0.0 and drawn[0][1] < 0.7 * drawn[0][0] and drawn[1][0] == drawn[0][0] and is_equal_approx(drawn[1][1], drawn[1][0]), "it is drawn so: at 0.29 and 0.39 s %s with the switch off, %s with it on" % [str(drawn[0]), str(drawn[1])])
+	S.beams = kept
+	S.game.clash = kept_clash
+	S.T = kept_T
+	BeamView.runs_out = was
 
 
 ## The strength slot i of the beam view is drawn at: its body layer's own, 0 when the slot isn't drawn.

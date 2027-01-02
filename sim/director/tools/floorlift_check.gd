@@ -39,7 +39,7 @@ func _floor(on: bool, riseTicks: int = 10) -> void:
 
 func _match(p1: bool = false, p2: bool = false, sd: int = 1, modelOff: bool = false) -> SimState:
 	var S := SimCore.createSim()
-	var su: Dictionary = {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "v2": [true, true]}
+	var su: Dictionary = {"planet": planet, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "v2": [true, true], "horde": false}   # (the horde off by name: a match that doesn't say takes the data's, and in Orb's state that's a Pile-On)
 	if modelOff:
 		su["power"] = false
 	SimCore.newMatch(S, sd, {"p1": p1, "p2": p2}, su)
@@ -251,6 +251,8 @@ func _runMoves(riseTicks: int, show: bool) -> Dictionary:
 		var placed: float = low.y - y0   # a line that sets his height at once
 		if placed <= LIMIT + EPS or low.y > WorldWater.floorAt(S, low.x, low.z) + EPS:
 			placed = 0.0
+		elif low.y <= WorldTerrain.groundY(S, low.x, low.z) + EPS:
+			placed = 0.0   # the line moved the body along the bed to where it's higher: the solid ground carries it, as in _track (DirWater.held lets a line do no more)
 		var r: Dictionary = _track(S, 40)
 		r.lift = maxf(float(r.lift), placed)
 		r.over += 1 if placed > 0.0 else 0

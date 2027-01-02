@@ -276,6 +276,8 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary, 
 	var gap: float = maxf(pad * 0.4, 5.0)
 	var hint_key: String = "hint_pad" if (not touch and str(st.get("device", "kbd")) != "kbd") else "hint_keys"
 	var hint_text: String = "" if touch else str(d.get(hint_key, ""))
+	if hint_key == "hint_pad" and not UiRail.pad_lettered():
+		hint_text = "" if touch else UiData.t("prompt.settings_hint_pad_other")   # RL-555: a pad whose letters we do not know is told by where its buttons are
 	if st.has("hint_text"):
 		hint_text = "" if touch else str(st["hint_text"])
 	var status: String = str(st.get("status", ""))

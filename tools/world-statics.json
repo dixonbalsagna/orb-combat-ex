@@ -168,7 +168,17 @@
       "K_FLOOR": "data",
       "K_GAP": "data",
       "K_MAXN": "data",
-      "_refuse": "data"
+      "K_MAJ_N": "data",
+      "K_MAJ_APART": "data",
+      "K_MAJ_MARGIN": "data",
+      "K_MAJ_CRATERS": "data",
+      "K_MAJ_ICE": "data",
+      "_refuse": "data",
+      "_majRefuse": "data",
+      "K_MAJ_CLEAR": "data",
+      "_gridFor": "memo",
+      "_grid": "memo",
+      "_gridHalf": "memo"
     },
     "field": {
       "_d": "data",
@@ -211,6 +221,13 @@
       "reliefOff": "override",
       "linesOff": "override",
       "linesByCap": "memo"
+    },
+    "deep": {
+      "_loaded": "data",
+      "_errors": "data",
+      "_d": "data",
+      "_hash": "data",
+      "_on": "data"
     },
     "dials": {
       "_d": "data",
@@ -267,8 +284,23 @@
       "digCfgOverride": "override",
       "digNoTwins": "override",
       "digEdgeAliases": "override",
+      "goneLog": "counter",
+      "steepStand": "counter",
+      "steepGone": "counter",
+      "bankOverride": "override",
+      "floodOneByOne": "override",
+      "floodShort": "override",
+      "bandUs": "override",
+      "bandAudit": "override",
+      "bandOver": "override",
+      "bandMissing": "override",
+      "twinsNamed": "counter",
+      "twinsBlank": "counter",
       "twinsUnfilled": "override",
       "_twinMemo": "memo",
+      "_twinFor": "memo",
+      "twinMemoKept": "override",
+      "planStale": "override",
       "drainOverride": "override"
     },
     "settlements": {
@@ -285,6 +317,21 @@
       "_errors": "data",
       "_hash": "data",
       "K": "data"
+    },
+    "ranges": {
+      "_loaded": "data",
+      "_errors": "data",
+      "_hash": "data",
+      "_n": "data",
+      "_asked": "data",
+      "on": "data",
+      "plain": "data",
+      "cut": "data",
+      "secondOff": "override",
+      "raiseOff": "override",
+      "strongestFirst": "override",
+      "rule": "data",
+      "_rule": "data"
     },
     "lanes": {
       "_d": "data",

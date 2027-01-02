@@ -99,6 +99,7 @@ func _run() -> void:
 	_fine()
 	_events()
 	_steps()
+	_chips()
 	_water()
 	_sounds()
 	await _voices()
@@ -107,6 +108,36 @@ func _run() -> void:
 	SimCore.dispose(S)
 	print("\nworld check %s" % ("FAILED (%d)" % fails if fails > 0 else "passed"))
 	quit(1 if fails > 0 else 0)
+
+
+func _chips() -> void:
+	print("--- chips of rock under a slide")
+	var rock: float = -1.0
+	var earth: float = -1.0
+	for i in range(int(SimConst.NC)):
+		var x: float = float(i) * SimConst.COL
+		var g: float = WorldTerrain.groundY(S, x) + 5.0
+		if rock < 0.0 and cues.world._bare_rock(S, x, g):
+			rock = x
+		elif earth < 0.0 and not cues.world._bare_rock(S, x, g) and cues.world.surface_at(S, x, g) in ["grass", "sand"]:
+			earth = x
+	cues.reset(11)
+	var was: Dictionary = cues.world.cfg.chips.duplicate()
+	var got: Array = []
+	var t: int = 500000
+	for row in [[rock, true], [rock, true], [earth, true], [rock, false]]:      # a slide, a second slide, earth, switched off
+		cues.world.cfg.chips["enabled"] = row[1]
+		place(row[0])
+		var n: int = 0
+		for i in range(32):
+			S.fighters[0].slide = 0.0 if i < 2 else 200.0
+			S.fighters[1].slide = 0.0
+			n += tick(t, []).filter(func(c): return c.cls == "surf.chips").size()
+			t += 1
+		got.append(n)
+	S.fighters[0].slide = 0.0
+	cues.world.cfg["chips"] = was
+	ok(rock >= 0.0 and earth >= 0.0 and got == [1, 1, 0, 0], "chips ring once a slide over rock, never twice, not on earth, not switched off: %s (rock at %.0f, earth at %.0f)" % [str(got), rock, earth])
 
 
 func _parked() -> void:

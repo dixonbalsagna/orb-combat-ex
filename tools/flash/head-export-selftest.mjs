@@ -1,6 +1,7 @@
 // Self-test of tools/flash/head-export.mjs (the HEAD export check-clip.mjs --head uses): a throwaway repository, a revision unpacked into a new folder, the failures that must say why, and
 // no tar file left behind. No Godot, no network. CI runs it.
 //   node tools/flash/head-export-selftest.mjs
+import '../git-env-clean.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

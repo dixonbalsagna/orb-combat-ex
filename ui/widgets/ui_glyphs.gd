@@ -115,7 +115,7 @@ static func spec_control(control: String, family: String, style: String = "neutr
 		"start":
 			return {"kind": "pad", "label": "Start"}
 		"back":
-			return {"kind": "pad", "label": "Back"}
+			return {"kind": "pad", "label": "Small left"}   # "Back" and "View" are one maker's words each; where it sits holds for every pad (a drawn mark after the alpha)
 	return {"kind": "pad", "label": name.to_upper()}
 
 
@@ -159,7 +159,7 @@ static func bound(preset: String, action: String, slot: int = 0) -> bool:
 		return true
 	if action == "specials":
 		action = "special1"
-	var pr: Dictionary = UiRemapModel.preset(preset, slot)
+	var pr: Dictionary = UiRemapModel.preset(preset, SimInputData.pref_slot(slot))
 	if pr.is_empty():
 		return true   # not a layout id (the "today" scheme, a preview): nothing to filter by
 	var layer: String = "power" if action.begins_with("special") else ""
@@ -173,7 +173,7 @@ static func specs_for(action: String, family: String, slot: int, style: String =
 		var act: String = action
 		if action.begins_with("special") and action != "special":
 			layer = "power"
-		var specs: Array = binding_specs(UiRemapModel.preset(preset, slot), act, family, style, layer)
+		var specs: Array = binding_specs(UiRemapModel.preset(preset, SimInputData.pref_slot(slot)), act, family, style, layer)
 		if not specs.is_empty():
 			return specs
 	var sp: Dictionary = spec(action, family, slot, style)

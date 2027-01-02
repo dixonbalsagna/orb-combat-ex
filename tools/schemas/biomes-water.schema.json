@@ -266,7 +266,15 @@
         "minDug": { "type": "number", "exclusiveMinimum": 0 },
         "reach": { "type": "number", "exclusiveMinimum": 0 },
         "radii": { "type": "integer", "minimum": 1 },
-        "bearings": { "type": "integer", "minimum": 1, "maximum": 8 }
+        "bearings": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "groundWater": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "description": "Biomes whose table fills a hole with no way in (missing: every biome in table)." },
+        "seep": { "type": "object", "description": "Sand by the sea is a source of its own (missing: none).", "required": ["biomes", "within"], "additionalProperties": false, "properties": { "biomes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }, "within": { "type": "number", "minimum": 0 } } },
+        "wayStep": { "type": "number", "exclusiveMinimum": 0 },
+        "wayTol": { "type": "number", "minimum": 0 },
+        "lipSpacing": { "type": "number", "minimum": 0, "description": "A hole with more than this many units of rim to a point is read with twice the points and more of them again, up to 64 (0: every hole the same)." },
+        "lipBearings": { "type": "integer", "minimum": 8, "maximum": 128, "description": "Points round a hole its own lip is read at (missing: 32)." },
+        "lipFine": { "type": "integer", "minimum": 1, "maximum": 16, "description": "Of those, the lowest read again on the fine ground (missing: 6)." },
+        "riverStep": { "type": "number", "minimum": 0, "description": "A wet hole within a big river's banks stands at the river's surface there, rounded down to whole steps of this; 0: the smooth surface." }
       }
     },
     "floor": {
@@ -277,6 +285,7 @@
       "additionalProperties": false,
       "description": "The floor of a lake or the sea (Game Design rulings 2026-10-30).",
       "properties": {
+        "builtBed": { "type": "boolean" },
         "enabled": {
           "type": "boolean",
           "description": "A free fighter's floor in the ring's own water is its surface less his feet (by depth, on wade.below); a lake as deep as wade.below is sea. Off: the ground, and a lake is sea from 100 deep (hiding's leftover). Needs surface.enabled."

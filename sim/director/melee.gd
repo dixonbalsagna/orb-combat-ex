@@ -320,6 +320,8 @@ static func strike(S: SimState, ex, a, d, dmg: float, o = null) -> void:
 		return
 	if (a.state == "launched" or a.state == "down") and not DirData.contact().is_empty():
 		return   # a fighter in flight or down throws no blow (a blow scheduled before it was launched)
+	if d.state == "launched" and DirHands.off(S, d):
+		return   # a blow planned before it was sent finds it skidding: hands off
 	if dmg > 0.0 and not o.get("placed", false):   # a brawl's blow places its own attacker, a closing step at most (DirBrawl.contact)
 		_contact(S, a, d)
 	if d.state == "launched" or d.state == "down":

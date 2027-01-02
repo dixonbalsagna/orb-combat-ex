@@ -14,7 +14,8 @@ extends RefCounted
 ## end of every frame (view(), which the kit's SimHost calls). A change of the view, and S found holding another fight at the start of a tick, each get a line in the log, with the tick and why.
 ## On a LAN (docs/net/two-v-two-lan.md, Orb's first 2v2 together): a PC runs at most LAN_AHEAD ticks past what the other has confirmed, time sync's waits come a frame or two at a time, and a
 ## snapshot is taken every SAVE_EVERY predicted ticks. When the link closes, or nothing comes from the other PC for DROP_MS, its seat goes to the computer
-## (NetSession.dropSlot) and the match goes on; the title, the log and a banner in the game say so (the audit's F-10).
+## (NetSession.dropSlot) and the match goes on; the title, the log and a banner in the game say so (the audit's F-10). In a Pile-On the director empties
+## a computer's seat instead, so the fighter leaves the field (sim/director/horde.gd _seats), and the words say this player plays on alone.
 ## The match is saved (the EP's brief after Orb's lost seed-77 match): at "The match is over", on entering a pause, when the window closes (the kit)
 ## and on a report (report()), each PC writes lan-<commit8>-<main|old>-<yyyymmdd-hhmmss>-<reason>.json to "saved" beside the game (savedDir; a Mac: the data folder) (--lan-save=DIR for
 ## tests), in the shape of the page's black box:
@@ -27,20 +28,23 @@ const SEED: int = 77            # the kit's own match; a host offers its match (
 ## The energy model on for the LAN as the page has it (its setup word, sim/core/power.gd: the data stays off), with the page's launch travel of 1.5 (the stand-in's
 ## pre-play review, 2026-11-08: launches at top power outrun the camera at the data's 2.0), and the dash at any range ("dash": Simulation's power-dash, Game
 ## Design's overnight ruling (c); a sim without it ignores the word). Both PCs read the same setup, and the match key holds it.
-const SETUP: Dictionary = {"v2": [true, true], "assists": [[], []], "planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "travel": 1.5, "dash": true, "slip": true}   # every key the hub's own setup has, so a saved layout can't make two PCs differ
+const SETUP: Dictionary = {"v2": [true, true], "assists": [[], []], "planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "travel": 1.5, "dash": true, "slip": true, "horde": false}   # every key the hub's own setup has, so a saved layout can't make two PCs differ
 const AI: Dictionary = {"p1": false, "p2": false}
 const SETUP2X: Dictionary = {"v2": [true, true, true, true], "assists": [[], [], [], []], "planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "travel": 1.5, "dash": true, "slip": true, "fights": 2, "cross": true, "outside": true, "horde": false}   # --lan-2v2-together: hits across the two fights (sim/core/cross.gd) and Encounter's blows from outside (Simulation's per-setup key, S.stage.outside), a team against a team
 const SETUP2: Dictionary = {"v2": [true, true, true, true], "assists": [[], [], [], []], "planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "travel": 1.5, "dash": true, "slip": true, "fights": 2, "horde": false}   # --lan-2v2. Both two-fight setups name "horde": false: the horde has no two-fight form, and SimCore.newMatch reads a setup with no "horde" as the horde switch (data/fight/horde.json), so in a build with it on they would ask for one
 const AI2: Dictionary = {"p1": false, "p2": true, "p3": false, "p4": true}
 const SLOTS2: Array = [0, 2]   # the sim's slot each PC's player plays
 const FOREVER: int = 1 << 30
-const REMATCH_GIVE_UP_MS: float = 120000.0   # a rematch's joiner waits this long on its new handshake, past the 15 s of a first call: the host's next match can take far longer to build than its own, in one step with no frame in it
+const REMATCH_GIVE_UP_MS: float = 120000.0   # a rematch's joiner waits this long on its new handshake, and an online joiner once it is connected, past the 15 s of a first call: the host's match can take far longer to build than the joiner's own, in one step with no frame in it
 const REDIAL_MS: float = 3000.0   # a call with no answer yet starts again this often, so the two PCs can press Start in any order, however far apart
 const LAN_AHEAD: int = 8         # ticks a PC may run past what the other has confirmed (NetSession.maxAhead is 20). On a LAN, past 133 ms the other PC has stalled, not the link, and holding costs
                                  # less than re-running 20 ticks of two fights afterwards (measured: 45 ms against 19 for 8, this PC; the old PC 2.2 times that)
 const SYNC_MAX_WAIT: int = 2     # time sync's most frames in one wait (NetTimeSync.maxWait is 8): catching up is a skipped tick or two, not a hold
 const SYNC_EVERY: int = 10       # ... and how often it may decide (30)
 const SAVE_EVERY: int = 2        # a snapshot every second predicted tick (NetSession.saveEvery is 1): a re-run tick is its step and half a save
+const HOLD_PATH: String = "res://data/net/lan.json"   # holdSooner: a lower LAN_AHEAD on a near line (aheadFor)
+static var holdForce: int = -1   # the trial setup and checks only: holdSooner 1 on, 0 off, -1 the data's
+static var _hold = null          # the data's holdSooner block, once read
 const PARTNER_AT: float = 1.8    # his fight's KO clock when the camera's KO close-up has played (CamParams.WRECK_AT; the clock runs slowed through the KO's slow motion)...
 const PARTNER_TICKS: int = 2     # ... and a PC whose player is out shows his partner's fight this many sim ticks after the tick it first reads that (Camera). The kit sets partnerAt from CamParams
 const DROP_MS: float = 8000.0    # nothing from the other PC this long: it's gone (a paused one keeps sending; its worst hitch is a fraction of a second)
@@ -89,11 +93,15 @@ var adoptFn: Callable           # (seed, ai, setup) -> void: the game's own matc
 var auraFn: Callable            # () -> Dictionary: this PC's player's aura, cleaned (NetLanLink: UI's UiAura), sent in every hello of this link (NP-02)
 var auraCleanFn: Callable       # (Variant) -> Dictionary: makes whatever the friend sent a look that can be worn (UiAura.clean); without one, nothing they sent is used
 var buildProgressFn: Callable   # () -> float: how far the game's build of a match has got, 0 to 1, or -1 when it can't say (NetLanLink; the planet's load)
+var perfFn: Callable            # () -> Dictionary: the game's frame times for a saved file (docs/perf/report-frames-spec.md), copies of its arrays; {} when it keeps none (NetLanLink)
+var _atCounts: Vector2i = Vector2i.ZERO   # frameCounts' totals at its last call: ticks run again, ticks held back
 var buildingFn: Callable        # () -> bool: the game is still building the match adoptFn started (its planet loads over frames; NetLanLink). The match key and the world are
                                 # taken, and a rematch's link opened, once it says false; none: adoptFn builds at once
 var openFn: Callable            # (host: bool, addr: String) -> NetTransport, null if it can't open: a check's in-memory link (lan_cards_check); none: ENet on the port
 var mayPlayFn: Callable         # () -> bool: this PC shows the match with Reduce flashing on and locked (Legal RL-362; the game's, through NetLanLink).
                                 # While false no match starts: the handshake holds (NetHandshake.blocked). None: no gate (the checks' other rows)
+var assistsFn: Callable         # (hub slot) -> Variant: the automatic helps this PC's player plays with, names (a Simple layout's auto burst and auto special), or null when it can't say (NetLanLink)
+var pushFn: Callable            # (hub slot) -> Variant: how this PC's player pushes in a beam struggle, "face" or "stick", or null when it can't say (NetLanLink)
 static var rfBlind: bool = false   # tests only: the gate ignored (lan_check's control: a PC with Reduce flashing off must then start)
 var _adoptPending: bool = false # the host's match is being built here (UI's join_building)
 const LOST: String = "the link to the other PC was lost before the match began"   # the title's "Couldn't start: ..." (no code, no address: RL-338)
@@ -101,6 +109,9 @@ var lost: bool = false          # the link to the friend closed before the match
 var _rematchPending: bool = false   # the next match is being built here: no tick runs until it is, then its link opens (_rematchOpen)
 var _startOwed: bool = false      # a rematch's link is open and UI hasn't heard "starting" for it yet: it closes the match-over card on that
 static var rematchWaitOld: bool = false   # tests only: a joiner's 15 s runs from its first call through a rematch, as on 09f9b7992 (lan_check's and lan_cards_check's control)
+static var onlineWaitOld: bool = false   # tests only: online as before: a host still building says nothing, and the joiner gives up joinGiveUpMs after connecting (lan_cards_check's control)
+var _saidAt: float = -1.0       # an online host whose link isn't open yet: when it last said it is building (_sayBuilding)
+static var byeIsLeft: bool = false   # tests only: a friend who quits mid-match reads friend_left, so no line says it (lan_cards_check's control)
 static var againOnce: bool = false     # tests only: "again" is not said again once this PC has moved on (lan_check's and lan_cards_check's control)
 static var rematchMeasures: bool = false   # tests only: a rematch measures the link again (lan_check's control)
 static var adoptKeeps: bool = false   # tests only: a joiner that answers the offer but keeps its own match (lan_check's negative control: it must be refused)
@@ -136,6 +147,7 @@ static var quietBefore: bool = true   # tests only: false puts back the pause be
                                       # heard then counts and is kept into the match (the control: two PCs held at their cards wait on each other)
 var handOver: bool = true     # tests only: off for the negative control (a gone PC freezes the match)
 var droppedAt: int = -1        # the tick from which the computer plays the other PC's seat
+var _goneDown: bool = false  # this PC's Pile-On seat was not up when the other PC went, so the run ends
 var notices: int = 0           # banners shown about it
 var _droppedMs: float = -1.0
 var saveDir: String = ""       # --lan-save=DIR, else savedDir()
@@ -275,6 +287,7 @@ func tick(i: SimIntent) -> bool:
 		_say("Couldn't connect: " + failed)
 		_emitState(-1.0)
 		return false
+	logControls()
 	_gate()
 	var held: bool = freezeRule and net.session != null and _frozenPast(gameHost.S, net.session.delay)
 	var send: SimIntent = _heldOnly(i) if held else i
@@ -397,6 +410,7 @@ func moments() -> Array:
 ## What the session needs from here, set as it starts.
 func setUp(sess: NetSession) -> void:
 	sess.keepFn = NetMoments.keep   # each tick's moments, as the tick finally ran (moments)
+	_setSettings()   # before the first tick, and before anything is saved
 	if quietBefore:
 		net.remotePaused = false   # (NetHost starts the session, then calls this) a pause heard before this match began was the other PC's card, or the last match on this link
 	sess.presentOut = keepOut
@@ -410,13 +424,33 @@ func setUp(sess: NetSession) -> void:
 		net.bot = NetAiDriver.new(local, seed, sess)   # Tools' capture: this side's fighter is the game's AI, sent as presses
 
 
-## The LAN's session and time sync (LAN_AHEAD, SAVE_EVERY, SYNC_MAX_WAIT, SYNC_EVERY): neither changes what the sim does, only when a PC waits and what a rollback costs.
+## The LAN's session and time sync (LAN_AHEAD or aheadFor's lower one, SAVE_EVERY, SYNC_MAX_WAIT, SYNC_EVERY): neither changes what the sim does, only when a PC waits and what a rollback costs.
 static func tune(sess: NetSession, host: NetHost) -> void:
-	sess.maxAhead = LAN_AHEAD
+	sess.maxAhead = aheadFor(float(host.hs.mine.get("highMs", -1.0)) if host != null else -1.0)
 	sess.saveEvery = SAVE_EVERY
 	if host != null:
 		host.sync.maxWait = SYNC_MAX_WAIT
 		host.sync.every = SYNC_EVERY
+
+
+## The ticks a PC may run past what the other has confirmed, for the round trip it measured at connect (ms: the high one the input
+## wait is chosen from, NetDelay's highMs; below 0: none measured). LAN_AHEAD, or with data/net/lan.json holdSooner on, nearAhead on
+## a line of nearRttMs or less: a hitch on the other PC then costs a short hold in place of a long re-run. Each PC's own: no sim
+## state, not in the match key.
+static func aheadFor(highMs: float) -> int:
+	var d: Dictionary = holdSooner()
+	var on: bool = d.get("enabled", false) == true if holdForce < 0 else holdForce == 1
+	if on and highMs >= 0.0 and highMs <= float(d.get("nearRttMs", -1.0)):
+		return clampi(int(d.get("nearAhead", LAN_AHEAD)), 1, LAN_AHEAD)
+	return LAN_AHEAD
+
+
+## data/net/lan.json's holdSooner block, read once; {} when the file can't be read (then it is off).
+static func holdSooner() -> Dictionary:
+	if _hold == null:
+		var j = JSON.parse_string(FileAccess.get_file_as_string(HOLD_PATH)) if FileAccess.file_exists(HOLD_PATH) else null
+		_hold = j.holdSooner if j is Dictionary and j.get("holdSooner") is Dictionary else {}
+	return _hold
 
 
 const LIGHT_FPS: int = 30   # Performance's Light setup caps the frame at this (Engine.max_fps 30): a frame runs two ticks and a rollback lands in it
@@ -569,6 +603,69 @@ func shareMatch(host: bool) -> void:
 		net.hs.offer = NetOffer.of(seed, ai(), gameHost.setup_used)
 	elif adoptOffers:
 		net.hs.adopt = adoptMatch
+	if host or not adoptOffers:
+		_saySettings()   # a joiner that adopts says its own once the host's match is built: its seat is picked then
+
+
+func _saySettings() -> void:
+	net.hs.assists = cleanAssists(assistsFn.call(hubSlot)) if assistsFn.is_valid() else null
+	net.hs.push = cleanPush(pushFn.call(hubSlot)) if pushFn.is_valid() else null
+
+
+static func cleanPush(v):
+	return v if v is String and (v == "face" or v == "stick") else null
+
+
+## The names as a setup holds them, once each and in SimAct's order; null for anything else (another PC's word is never taken as it comes).
+static func cleanAssists(v):
+	if not (v is Array) or (v as Array).size() > SimAct.ASSISTS.size():
+		return null
+	var out: Array = []
+	for name in SimAct.ASSISTS:
+		if (v as Array).has(name):
+			out.append(name)
+	return out if out.size() == (v as Array).size() else null
+
+
+## What each player's own PC says of them, set on both PCs from the two hellos. The match's setup held the HOST PC's idea of both seats, so a
+## joiner's Simple layout lost its auto burst and auto special, and a joiner who pushes with the buttons was left on the stick. Each of the two
+## changes nothing when either hello said none. 2v2's pushes are left as they were: its two fights share one list by place.
+func _setSettings() -> void:
+	var mine = cleanAssists(net.hs.assists)
+	var theirs = cleanAssists(net.hs.theirAssists)
+	var myWay = cleanPush(net.hs.push)
+	var theirWay = cleanPush(net.hs.theirPush)
+	var helps: bool = mine != null and theirs != null
+	var pushes: bool = myWay != null and theirWay != null and not two
+	if not helps and not pushes:
+		return
+	var S: SimState = gameHost.S
+	var su: Dictionary = (gameHost.setup_used as Dictionary).duplicate(true)
+	var mySlot: int = localSlot()
+	var theirSlot: int = int(SLOTS2[1 - local]) if two else 1 - local
+	if helps:
+		var all: Array = su.get("assists", [])
+		for side in [[mySlot, mine], [theirSlot, theirs]]:
+			var slot: int = side[0]
+			while all.size() <= slot:
+				all.append([])
+			all[slot] = side[1]
+			var bits: int = 0
+			for name in side[1]:
+				bits |= 1 << SimAct.ASSISTS.find(name)
+			var f = S.fighters[slot] if S.stage == null else bodyAt(S, slot)
+			f.act.assist = bits
+		su["assists"] = all
+	if pushes:
+		var ways: Array = ["stick", "stick"]
+		ways[mySlot] = myWay
+		ways[theirSlot] = theirWay
+		if ways.has("face"):
+			su["pushMode"] = ways
+		else:
+			su.erase("pushMode")   # both on the stick: the setup names none, as on one PC
+		DirBeam.pushModes = DirBeam.pushModesOf(su)
+	gameHost.setup_used = su
 
 
 ## The friend's aura, as their hello carried it and made safe (UI's UiAura.clean: an unknown pattern is the fighter's own, an unknown colour the
@@ -603,6 +700,7 @@ func adoptMatch(o: Dictionary) -> String:
 			gameHost.setup_used = su
 	net.hs.matchKey = NetHandshake.keyOf(seed, ai(), gameHost.setup_used)
 	net.hs.world = NetWorld.digest(gameHost.S)
+	_saySettings()
 	return ""
 
 
@@ -615,6 +713,7 @@ func _adoptDone() -> void:
 		if net != null:
 			net.hs.matchKey = NetHandshake.keyOf(seed, ai(), gameHost.setup_used)
 			net.hs.world = NetWorld.digest(gameHost.S)
+			_saySettings()
 			net.hs.built()
 	if _rematchPending:
 		_rematchPending = false
@@ -662,7 +761,7 @@ func _report(now: float) -> void:
 	elif two and bodyAt(gameHost.S, NetSession.slotNow(gameHost.S, SLOTS2[local])).out:
 		_say("You're out. Your partner fights on")
 	elif droppedAt >= 0:
-		_say("The other PC has gone: the computer plays its fighter")
+		_say(goneWords(gameHost.S.hordeOn, _goneDown))
 	else:
 		_say("Connected, input wait %d ticks" % sess.delay)
 	if now - _logAt >= 10000.0 or (sess != null and sess.frame % 600 == 0 and sess.frame != _logTick):
@@ -694,7 +793,7 @@ func _log(_now: float) -> void:
 	if net != null and net.hs.worldDiff != "":   # the title says it plainly; the log says which part, and both PCs' worlds
 		line += "; the worlds differ: %s; this PC's %s, the other's %s" % [net.hs.worldDiff, NetWorld.line(net.hs.world), NetWorld.line(net.hs.theirWorld)]
 	if sess != null:
-		line += "; tick %d, delay %d, rollbacks %d, deepest %d, checks matched %d, ping %.1f ms, packets in %d out %d" % [sess.frame, sess.delay, sess.rollbacks, sess.maxDepth, sess.checksMatched, net.rttMs(), net.tr.pktIn, net.tr.pktOut]
+		line += "; tick %d, delay %d, rollbacks %d, deepest %d, checks matched %d, ping %.1f ms, packets in %d out %d, guess limit %d" % [sess.frame, sess.delay, sess.rollbacks, sess.maxDepth, sess.checksMatched, net.rttMs(), net.tr.pktIn, net.tr.pktOut, sess.maxAhead]
 		line += "; frames: worst %.0f ms, over 50 ms %d, over 100 ms %d, ticks dropped %d, most re-run in a frame %d, waits %d, stalls %d" % [float(_fr.get("worst", 0.0)), int(_fr.get("slow50", 0)), int(_fr.get("slow100", 0)), int(round(float(_fr.get("dropped", 0.0)))), int(_fr.get("most", 0)), net.waits - int(_fr.get("waits0", 0)), sess.stalls - int(_fr.get("stalls0", 0))]
 		if two:
 			line += "; view fight %d (%s), view changes %d, moved between ticks %d" % [viewFight, "his partner's" if viewFight >= 0 and viewFight != NetSession.slotNow(gameHost.S, SLOTS2[local]) / 2 else "his own", viewChanges, viewMoves]
@@ -734,16 +833,69 @@ func _note(msg: String) -> void:
 		f.close()
 
 
-## The other PC is gone (its link closed, or nothing from it for dropAfter): the computer plays its seat from frame + delay, and this
-## PC rolls nothing back (NetSession.dropSlot). Only once; a PC that comes back after it finds the match parted (OUT OF STEP).
+var _controlsSeen: String = ""   # logControls' last line
+
+
+## The LAN log's line on this PC's controls, written at the match's start and again whenever it changes: how many pads Godot lists, and what each of the hub's two
+## seats is on. A pad is named by its place in that list (1 is the first listed), never by its name: these logs come to us from friends.
+func logControls() -> void:
+	var hub = gameHost.get("hub")
+	if hub == null or not args.has("lan-log"):
+		return
+	var pads: Array = Input.get_connected_joypads()
+	var seats: Array = []
+	for s in range(2):
+		var what: String = "nothing"
+		if bool(hub.claimed[s]):
+			what = String(hub.slot_device[s])
+			if what == "pad":
+				var at: int = pads.find(int(hub.slot_pad[s]))
+				what = "pad %d" % (at + 1) if at >= 0 else "a pad no longer listed"
+		seats.append(what)
+	var line: String = "controls: %d pad(s) listed; this PC's seat %d is on %s; the other seat on %s" % [pads.size(), hubSlot + 1, seats[hubSlot], seats[1 - hubSlot]]
+	if line != _controlsSeen:
+		_controlsSeen = line
+		_note(line)
+
+
+## What happens to a gone PC's fighter, for the title and the log: in a Pile-On its seat empties (sim/director/horde.gd _seats), else the computer plays it.
+func _whoPlays() -> String:
+	return "you play on alone" if gameHost.S.hordeOn else "the computer plays its fighter"
+
+
+## Nobody up once the other seat is emptied: DirHorde ends the run then, so no words may say the player plays on.
+static func leftDown(S: SimState, me: int) -> bool:
+	return S.hordeOn and S.horde.over == 0 and (S.fighters[me].out or S.fighters[me].hd.phase == 7)
+
+
+## The "gone" state; "down" also before the drop is taken (a closed link is seen first).
+static func goneState(dropped: bool, wasDown: bool, S: SimState, me: int) -> Dictionary:
+	return {"state": "gone", "down": wasDown or (not dropped and leftDown(S, me))}
+
+
+static func goneWords(pile: bool, down: bool) -> String:
+	if down:
+		return "The connection dropped while you were down. The run is over."
+	return "The other PC has gone: %s" % ("you play on alone" if pile else "the computer plays its fighter")
+
+
+static func goneBanner(n: int, pile: bool, down: bool) -> String:
+	if n % 2 == 0 or down:
+		return "THE OTHER PC HAS GONE"
+	return "YOU PLAY ON ALONE" if pile else "THE COMPUTER PLAYS ITS FIGHTER"
+
+
+## The other PC is gone (its link closed, or nothing from it for dropAfter): the computer takes its seat from frame + delay (a Pile-On's director then
+## empties it), and this PC rolls nothing back (NetSession.dropSlot). Only once; a PC that comes back after it finds the match parted (OUT OF STEP).
 func _checkDrop(now: float) -> void:
 	if not handOver or droppedAt >= 0 or net.session == null:
 		return
 	if net.tr.isOpen() and not (net.heardAt >= 0.0 and now - net.heardAt > dropAfter) and not net.hs.bye:   # a friend who left mid-match is gone at once
 		return
+	_goneDown = leftDown(gameHost.S, 1 - net.remote)
 	droppedAt = net.session.dropSlot(net.remote)
 	_droppedMs = now
-	_note("the other PC has gone: the computer plays its fighter from tick %d" % droppedAt)
+	_note("the other PC has gone: %s from tick %d" % [_whoPlays(), droppedAt])
 
 
 ## The game's own notice of it, not only the window's title: a banner (the HUD shows the sim's banners), now and again for a while.
@@ -752,7 +904,7 @@ func _notice(now: float, S: SimState) -> void:
 	if droppedAt < 0 or now - _droppedMs > NOTICE_FOR or (_noticeMs >= 0.0 and now - _noticeMs < NOTICE_EVERY):
 		return
 	_noticeMs = now
-	SimFx.banner(S, "THE OTHER PC HAS GONE" if notices % 2 == 0 else "THE COMPUTER PLAYS ITS FIGHTER", "#ffd060", 2.2)
+	SimFx.banner(S, goneBanner(notices, S.hordeOn, _goneDown), "#ffd060", 2.2)
 	notices += 1
 
 
@@ -813,7 +965,8 @@ func netState(now: float) -> Dictionary:
 			var p: int = _pct(_buildProgress())
 			return {"state": "join_building", "progress": p} if p >= 0 else {"state": "join_building"}
 		if online != null and (hs.heardAt < 0.0 or (adoptOffers and not hs.adopted)):
-			return {"state": "online_connecting"}
+			# The host says it is still building: the card says the world is being built, with no percent (it would be the host's, and this PC's own build follows).
+			return {"state": "join_building"} if net.waitAt >= 0.0 else {"state": "online_connecting"}
 		if hs.heardAt < 0.0 or (adoptOffers and not hs.adopted):   # a PC that adopts has no match to warn about before the host's offer
 			return {"state": "join_calling", "code": joinCode} if joinCode != "" else {"state": "join_calling"}
 		if hs.hold:
@@ -821,10 +974,10 @@ func netState(now: float) -> Dictionary:
 		return {"state": "join_ready"}
 	if not sess.desync.is_empty():
 		return {"state": "out_of_step", "saved": desyncReport != ""}
-	if hs.bye:
-		return {"state": "friend_left"}
-	if droppedAt >= 0 or not net.tr.isOpen():
-		return {"state": "gone"}
+	if hs.bye and (SimCore.ended(gameHost.S) or byeIsLeft):
+		return {"state": "friend_left"}   # they went back to the menu from the result card, which says so
+	if droppedAt >= 0 or not net.tr.isOpen() or hs.bye:
+		return goneState(droppedAt >= 0, _goneDown, gameHost.S, 1 - net.remote)   # silent, closed, or quit mid-match: the match's line says so (docs/ui/lan-cards.md section 5)
 	if SimCore.ended(gameHost.S):   # the match-over card: who has pressed Play again, and, once either card has set something, the friend's fighter and the host's ground
 		var over: Dictionary = {"state": "over_waiting" if wantAgain else ("friend_wants_rematch" if hs.theirAgain >= rematches else "off")}
 		if not two and (_carded or nextPick != "" or nextGround != "" or _theirs("pick") != "" or _theirs("ground") != ""):
@@ -1037,9 +1190,23 @@ func poll(now: float) -> void:
 	_adoptDone()
 	_swap(now)
 	_listen()
+	_sayBuilding(now)
 	_discover(now)
 	_afterMatch(now)
 	_emitState(now)
+
+
+## Online, the host, connected and still building its match: says so once a second on the open connection, before its own link to it opens, and the joiner's card says the world
+## is being built. Not a handshake packet: a friend's ping sent after one would count the rest of the build as its round trip.
+func _sayBuilding(now: float) -> void:
+	if online == null or local != 0 or net != null or _cancelled or onlineWaitOld or not online.isOpen():
+		return
+	if not (buildingFn.is_valid() and bool(buildingFn.call())) or (_saidAt >= 0.0 and now - _saidAt < NetHandshake.BUILD_EVERY_MS):
+		return
+	var tr: NetTransport = online.transport()
+	if tr != null:
+		tr.send(now, {"wait": "build"})
+		_saidAt = now
 
 
 ## A hosting PC (UI's Host) opens its game link from the menus' frame once its match is built and the game's ticks go through this
@@ -1232,8 +1399,8 @@ func _saveOverNow() -> void:
 		save("over")
 
 
-## Back to menu (and the pause card's Main menu and Quit): say bye for a moment, then close. The other PC shows friend_left; mid-match
-## the computer takes this side there.
+## Back to menu (and the pause card's Main menu and Quit): say bye for a moment, then close. After a match the other PC shows friend_left;
+## mid-match it shows gone, and the computer takes this side there.
 func leave() -> void:
 	if cardsTold and _overFrames > 0:
 		_saveOverNow()      # left before the card came: the file is still kept
@@ -1335,6 +1502,7 @@ func _rematchOpen() -> void:
 	net.configure = conf
 	shareMatch(local == 0)
 	droppedAt = -1
+	_goneDown = false
 	_droppedMs = -1.0
 	desyncReport = ""
 	_savedOver = false
@@ -1344,7 +1512,20 @@ func _rematchOpen() -> void:
 	_noticeMs = -1.0
 	_lastTickAt = -1.0
 	marks = []
+	slowFrames = []   # each match's file holds its own slow frames, not the last one's
 	_note("rematch %d%s%s" % [rematches, ", the same start" if _sameStart else "", ", fighters swapped" if swapped else ""])
+
+
+## For the game's frame rows (docs/perf/report-frames-spec.md: tick, rerun, held), once a frame: the match's tick, and since the last call the past ticks run
+## again and the times a tick was held for the other PC. A value: nothing is made on the heap in play.
+func frameCounts() -> Vector3i:
+	if net == null or net.session == null:
+		return Vector3i(-1, 0, 0)
+	var rerun: int = net.session.resimTicks
+	var held: int = net.waits + net.session.stalls
+	var out := Vector3i(net.session.frame, maxi(0, rerun - _atCounts.x), maxi(0, held - _atCounts.y))   # a new match counts from nought again
+	_atCounts = Vector2i(rerun, held)
+	return out
 
 
 func holdForWarning() -> void:
@@ -1376,14 +1557,16 @@ func save_report() -> String:
 	return report("button", "")
 
 
-## A joiner that has heard nothing for joinGiveUpMs stops calling: "failed", "no_answer". On a rematch's link it waits REMATCH_GIVE_UP_MS.
+## A joiner that has heard nothing for joinGiveUpMs stops calling: "failed", "no_answer". On a rematch's link, and online, it waits REMATCH_GIVE_UP_MS: online the link opens when the two
+## games connect, which can be before the host has built its match. The wait counts from the last the host said it was building.
 func _giveUp(now: float) -> void:
 	if joinGiveUpMs <= 0.0 or local == 0 or net == null or net.session != null or net.hs.heardAt >= 0.0 or _noAnswer:
 		return
-	var limit: float = joinGiveUpMs if rematches == 0 or rematchWaitOld else maxf(joinGiveUpMs, REMATCH_GIVE_UP_MS)
+	var waitsLong: bool = (rematches > 0 and not rematchWaitOld) or (online != null and not onlineWaitOld)
+	var limit: float = maxf(joinGiveUpMs, REMATCH_GIVE_UP_MS) if waitsLong else joinGiveUpMs
 	if _openAt < 0.0:
 		_openAt = now
-	elif now - _openAt >= limit:
+	elif now - maxf(_openAt, net.waitAt) >= limit:
 		_noAnswer = true
 		net.close()
 
@@ -1403,19 +1586,20 @@ func report(tag: String = "", note: String = "") -> String:
 var _pressLog: Array = []
 var _pressTo: int = 0             # every tick below it is in the list
 var _pressLast: Array = []        # per player: [packed, second word] as last listed
-var _pressOf: NetSession = null   # the session the list is of (the next match starts a new one)
+var _pressOf: int = 0             # the instance id of the session the list is of (the next match starts a new one). The id, never the session: held here, it kept a dropped link alive
+                                  # for good wherever a hook on that session held the link, and the match's state with it
 var _head: Dictionary = {}        # the replay's header for that session, made once: making it at each save cost about 7 ms (the data's hash)
-var _headOf: NetSession = null
+var _headOf: int = 0              # ... and of the header
 
 func _header() -> Dictionary:
-	if net.session != _headOf:
-		_headOf = net.session
+	if net.session.get_instance_id() != _headOf:
+		_headOf = net.session.get_instance_id()
 		_head = SimReplay.header(seed, gameHost.setup_used, ai(), 0)
 	return _head
 
 func _listPresses(sess: NetSession, upto: int) -> void:
-	if sess != _pressOf:
-		_pressOf = sess
+	if sess.get_instance_id() != _pressOf:
+		_pressOf = sess.get_instance_id()
 		_pressLog = []
 		_pressTo = 0
 		_pressLast = []
@@ -1473,9 +1657,12 @@ func save(reason: String) -> String:
 		"tick": sess.frame,
 		"marks": marks.duplicate(true),
 		"frames": {"slow": slowFrames.duplicate(), "rollbacks": sess.rollbackLog.duplicate()},
-		"net": {"delay": sess.delay, "rollbacks": sess.rollbacks, "deepest": sess.maxDepth, "checksMatched": sess.checksMatched, "rttMs": net.rttMs(), "rejected": net.rejected, "droppedAt": droppedAt},
+		"net": {"delay": sess.delay, "ahead": sess.maxAhead, "rollbacks": sess.rollbacks, "deepest": sess.maxDepth, "checksMatched": sess.checksMatched, "rttMs": net.rttMs(), "rejected": net.rejected, "droppedAt": droppedAt},
 		"replay": rp,
 	}
+	var perf: Dictionary = perfFn.call() if perfFn.is_valid() else {}
+	if not perf.is_empty():
+		doc["perf"] = perf
 	var dir: String = saveDir if saveDir != "" else savedDir()
 	DirAccess.make_dir_recursive_absolute(dir)
 	var stamp: String = Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-")

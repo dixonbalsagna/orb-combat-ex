@@ -23,6 +23,10 @@ var _cyl: CylinderMesh
 var _ran: Dictionary = {}   # the struggle's two beams at its last frame, so that one ending early runs out instead of going in one tick (_run_out)
 ## The beam born of a clash takes over the clash's strength (RenderLook.BEAM_CLASH_CARRY; --nobeamcarry to compare).
 static var clash_carry: bool = RenderLook.BEAM_CLASH_CARRY
+## The beam that goes on through the loser of a struggle (beamStruggle.burst.through) runs out from the hand and doesn't fade first (data/render/beam-end.json; --beamrunsout, --nobeamrunsout).
+static var runs_out: bool = false
+const WHOLE_S: float = 0.3     # a beam is at full strength until this age, s,
+const TAIL_S: float = 0.4      # ... and its tail leaves the hand at this one
 var _carry: Dictionary = {}   # beam -> the clash's strength at the tick before it was born (it falls with the beam's own fall)
 var _seen: Dictionary = {}    # the beams at the last tick
 var _ck_last: float = 0.0     # the clash's strength at the last tick it was on, its two fighters, and that tick's sim time
@@ -112,11 +116,11 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 			_tail.erase(b)
 			continue      # a beam in space whose front met another's: the struggle's own two beams are drawn below, from the hands to the knot (the beam trial)
 		var bright: bool = bool(bt[2]) and (host == null or host.beam_flash(b))
-		var k: float = strength(b.t, b.life, 0.0 if bright else VfxBeamLook.calm_rise())
+		var k: float = strength(b.t, b.life, 0.0 if bright else VfxBeamLook.calm_rise(), whole_s(b))
 		if bright and _carry.has(b):
-			k = maxf(k, float(_carry[b]) * fall(b.t, b.life))   # the clash's strength carried on, falling as the beam falls (BEAM_CLASH_CARRY); a calm beam keeps its slow rise
+			k = maxf(k, float(_carry[b]) * fall(b.t, b.life, whole_s(b)))   # the clash's strength carried on, falling as the beam falls (BEAM_CLASH_CARRY); a calm beam keeps its slow rise
 		if calm and bool(bt[2]):
-			k = strength(b.t, b.life, VfxBeamLook.calm_beam("up_s")) * VfxBeamLook.calm_beam("strength")
+			k = strength(b.t, b.life, VfxBeamLook.calm_beam("up_s"), whole_s(b)) * VfxBeamLook.calm_beam("strength")
 		var long: float = 0.0
 		if calm and bool(bt[2]) and VfxBeamStream.on(b):
 			for pc in VfxBeamStream.drawn_pieces(b, float(b.stopAt)):
@@ -137,7 +141,7 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 	_flare.visible = c != null and clash_ok and not air
 	if c != null:
 		var p: float = clampf((S.T - c.t0) / c.dur, 0.0, 1.0)
-		var ck: float = clash_strength(S.T - c.t0, c.dur)
+		var ck: float = clash_strength(S.T - c.t0, c.dur, VfxClashView.fades(c))   # a struggle that ends in a blast keeps both beams at strength to its last tick (Combat)
 		# Two beams that meet are lit already: each goes on at the strength it was last drawn at while the clash's own comes up (they went dark for the rise and came back).
 		# Only a beam that still left its fighter's hands: one that had gone out from them comes up as before, never whole at once.
 		if _in_c != c:
@@ -178,13 +182,15 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 		if host != null and host.vfx.energy_heads_enabled:
 			_front.meet(c, Vector2(ax, c.A.y + 38.0), Vector2(ax + dx, c.D.y + 38.0), m, mz, S.T - c.t0, z, ck, ea, ed)
 		var mx: float = SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid)
-		_ran = {"S": S, "T": S.T, "ck": ck, "bright": clash_ok, "x": mx, "y": m.y, "z": mz, "sides": [
+		_ran = {"S": S, "T": S.T, "tick": S.tick, "ck": ck, "bright": clash_ok, "x": mx, "y": m.y, "z": mz, "sides": [
 			{"who": c.A, "hex": String(c.A.aura), "w": (26.0 + c.A.tier * 8.0) * wa, "half": ea, "x": c.A.x, "y": c.A.y + 38.0, "z": c.A.z},
 			{"who": c.D, "hex": String(c.D.aura), "w": (26.0 + c.D.tier * 8.0) * wd, "half": ed, "x": c.D.x, "y": c.D.y + 38.0, "z": c.D.z}]}
 		n += 2
 	elif air:
 		_clash.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, z, host)
 	if c == null:
+		if host != null and not _ran.is_empty() and host.vfx.burst.at_tick > int(_ran["tick"]):
+			_ran = {}      # it went off: the beams end in the blast, they are not drawn in to the point
 		n = _run_out(n, S, cam_x, z)
 	_front.finish(S.T)
 	for i in range(n, _pool.size()):
@@ -271,29 +277,48 @@ func _run_out(n: int, S: SimState, cam_x: float, z: float) -> int:
 ## change the analyser counts, and held on screen under a moving camera it read worse (ai seed 1, reduced: 2.5 as it
 ## is, 3.5 capped).
 static func tail_at(b, ppu: float = 0.0) -> float:
-	if b.t <= 0.4:
+	if b.t <= TAIL_S:
 		return 0.0
-	var own: float = clampf((b.t - 0.4) / (b.life - 0.4), 0.0, 1.0) * b.len
+	var own: float = clampf((b.t - TAIL_S) / (b.life - TAIL_S), 0.0, 1.0) * b.len
 	if ppu <= 0.0:
 		return own
 	var wide: float = VfxBeamWidth.edge_of(float(b.hw)) * 2.0 if VfxBeamWidth.on(b) else b.w * VfxBeamLook.body_k(b.A, VfxBeamLook.is_short(b))
 	var a_tick: float = RenderLook.BEAM_TAIL_PX / (wide * ppu * ppu)
-	return minf(own, (b.t - 0.4) / SimConst.DT * a_tick)
+	return minf(own, (b.t - TAIL_S) / SimConst.DT * a_tick)
+
+
+## data/render/beam-end.json's switch.
+static func runs_out_data() -> bool:
+	var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/render/beam-end.json"))
+	return d is Dictionary and d.get("throughRunsOut", false) == true
+
+
+## Is b the beam that goes on through the loser of a struggle? It alone has a width and no speed of its own (sim/director/beam.gd, _resolveStruggle).
+static func goes_through(b) -> bool:
+	return float(b.hw) > 0.0 and float(b.sv) <= 0.0 and not b.clashing
+
+
+## The age up to which beam b is at full strength, s. With runs_out the one that goes through a struggle's loser is whole until its tail leaves the hand; it keeps three ticks to fall in at least.
+static func whole_s(b) -> float:
+	if not runs_out or not goes_through(b):
+		return WHOLE_S
+	return maxf(WHOLE_S, minf(TAIL_S, float(b.life) - 3.0 * SimConst.DT))
 
 
 ## A beam's strength at age t of its life: one rise, a hold, one fall.
-static func strength(t: float, life: float, rise: float = 0.0) -> float:
-	return smoothstep(0.0, maxf(RenderLook.BEAM_RISE_S, rise), t) * fall(t, life)
+static func strength(t: float, life: float, rise: float = 0.0, whole: float = WHOLE_S) -> float:
+	return smoothstep(0.0, maxf(RenderLook.BEAM_RISE_S, rise), t) * fall(t, life, whole)
 
 
-## A beam's fall at age t of its life: whole until 0.3 s, then down to nothing at its end.
-static func fall(t: float, life: float) -> float:
-	return 1.0 if t < 0.3 else maxf(0.0, 1.0 - (t - 0.3) / (life - 0.3))
+## A beam's fall at age t of its life: whole until that age (whole_s), then down to nothing at its end.
+static func fall(t: float, life: float, whole: float = WHOLE_S) -> float:
+	return 1.0 if t < whole else maxf(0.0, 1.0 - (t - whole) / (life - whole))
 
 
 ## A clash's strength t seconds into its dur: up over CLASH_RISE_S, down over its last CLASH_FALL_S.
-static func clash_strength(t: float, dur: float) -> float:
-	return smoothstep(0.0, RenderLook.CLASH_RISE_S, t) * (1.0 - smoothstep(dur - RenderLook.CLASH_FALL_S, dur, t))
+## falls false: no fall, whole to its last tick.
+static func clash_strength(t: float, dur: float, falls: bool = true) -> float:
+	return smoothstep(0.0, RenderLook.CLASH_RISE_S, t) * ((1.0 - smoothstep(dur - RenderLook.CLASH_FALL_S, dur, t)) if falls else 1.0)
 
 
 ## Beam slots up to slot i: three layers each (a sheath, a body and a core), with their own materials.

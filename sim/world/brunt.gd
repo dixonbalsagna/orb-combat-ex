@@ -63,6 +63,7 @@ const MARK_THROWN: int = -4                # ... and one -4 on a player's throw 
 const MARK_SIZED: int = -1000              # ... and MARK_SIZED minus the plan's trench share in hundredths on a send that carries its own trench size (trench.json sized; WorldContact.trenchShare)
 const MARK_LANDED: int = -5                # ... and one -5 once that thrown body has had its first touch of the ground: a skip off water before it is not one (WorldContact)
 const MARK_ROOF: int = -3                  # ... and one -3 on a launch aimed down into a roof (the roof send)
+const MARK_DEEP: int = -7                  # ... and one -7 while a sent body sliding on a bed is slowed by the water (contact.json water.bed)
 const MARK_CAUGHT: int = -6               # ... and one -6 once a body has come off a house of the front row: for the rest of this send the reach meets only what it would go through
 const MARK_PASS: int = -500000             # ... and MARK_PASS minus a building's index on a flight that went through it with the projectile meeting on (S.meetOn): it is not met again
 const MARK_DOWN: int = -100000             # ... and MARK_DOWN minus how far from its first touch a thrown body last came down again (WorldContact, the deeper trench: its stretch starts there)

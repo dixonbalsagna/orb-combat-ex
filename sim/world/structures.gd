@@ -62,7 +62,169 @@ static func stagesErrors() -> Array:
 static func stagesHash() -> String:
 	if not _stLoaded:
 		_stLoad()
-	return _stHash
+	return _stHash + "+undermine:" + str(_umDrop) if _umOn else _stHash
+
+
+## ---- a small house whose ground is dug away (stages.json undermine; rulings-2026-12-22.md section 11) ----
+static var _umOn: bool = false
+static var _umDrop: float = 75.0   # units
+static var holeKept: bool = false   # set and cleared inside one call (world/contact.gd): a felled pack body's landing at tiers 1 and 2 breaks no house by its hole. Never carried over a tick.
+const UM_HALF: float = 600.0       # the widest a small house reaches from its middle
+const UM_AT: Array = [[0.0, 0.0], [-1.0, 0.0], [1.0, 0.0], [0.0, -1.0], [0.0, 1.0]]   # the middle and the four sides, in half widths and half depths
+
+
+static func underminedOn() -> bool:
+	if not _stLoaded:
+		_stLoad()
+	return _umOn
+
+
+## Tests only: the switch for this process. The file is untouched and the data hash follows the switch.
+static func setUndermine(on: bool) -> void:
+	if not _stLoaded:
+		_stLoad()
+	_umOn = on
+
+
+## The furthest the ground under building bi's middle or a side has been dug below what it was built on: the planet store's marks there and the strip's.
+## What the columns (or the depth rows) have taken at (x, z), read between columns and rows as WorldTerrain.groundY reads the ground: the nearest column and row alone miss a hole that lies
+## between two rows, 300 units apart, and a house stood over it.
+static func _digAt(S: SimState, x: float, z: float, rows: bool) -> float:
+	var c: float = SimWrap.wrap(x) / SimConst.COL
+	var f: float = c - floor(c)
+	var i: int = int(floor(c))
+	var j: int = (i + 1) % SimConst.NC
+	if not rows or z == 0.0:
+		return S.deform[i] + (S.deform[j] - S.deform[i]) * f
+	var t: float = clampf((z - WorldTerrain.ROW_Z0) / WorldTerrain.ROW_STEP, 0.0, float(WorldTerrain.ROWS - 1))
+	var k0: int = int(floor(t))
+	var fz: float = t - float(k0)
+	var k1: int = mini(k0 + 1, WorldTerrain.ROWS - 1)
+	var a0: PackedFloat32Array = WorldTerrain.rowArr(S, k0)
+	var d0: float = a0[i] + (a0[j] - a0[i]) * f
+	if fz != 0.0 and k1 != k0:
+		var a1: PackedFloat32Array = WorldTerrain.rowArr(S, k1)
+		d0 += (a1[i] + (a1[j] - a1[i]) * f - d0) * fz
+	return d0
+
+
+static func holeDrop(S: SimState, bi: int, b) -> float:
+	var planet: bool = S.planetGen >= 3 and "store" in S and S.frame != null and S.bDir.size() == S.buildings.size() * 3
+	var rows: bool = S.depthOn and not S.deformZ.is_empty()
+	var low: float = 0.0
+	for at in UM_AT:
+		var px: float = SimWrap.wrap(b.x + float(at[0]) * 0.5 * b.w)
+		var pz: float = b.z + float(at[1]) * 0.5 * b.d
+		var d: float = 0.0
+		if planet and int(S.storeN) > 0:
+			if float(at[0]) == 0.0 and float(at[1]) == 0.0:
+				d = WorldStore.heightDelta(S, S.bDir[bi * 3], S.bDir[bi * 3 + 1], S.bDir[bi * 3 + 2])
+			else:
+				SimField.placeAt(S, px, pz)
+				d = WorldStore.heightDelta(S, SimField.ox, SimField.oy, SimField.oz)
+		d += _digAt(S, px, pz, rows)
+		low = minf(low, d)
+	return -low
+
+
+## A dig has changed the ground within `reach` of strip x: every small house there whose ground is gone breaks now, with no wait and nothing left standing. Its people run first, as
+## in any fall. Landmarks, towers and buildings of five floors and more keep their own rules. Returns how many broke. All it changes is the usual state of a fall, so a rollback
+## stands the house up again.
+## The houses the fight's index leaves out, found once a tick and read by every undermining call of that tick (late beams make a dozen calls in one). The key is what their places come
+## from: the tick, the store, the swung frame and the walls. Not state: it only saves the pass.
+static var _frontKey: Array = []
+static var _frontList := PackedInt32Array()
+static var frontEach: bool = false   # tests only: a pass at every call, as before
+static var frontPasses: int = 0      # tests only
+
+
+static func _frontHouses(S: SimState) -> PackedInt32Array:
+	var key: Array = [S.get_instance_id(), S.tick, S.storeHash, S.buildings.size(), S.wallsOn, S.meetOn]
+	if S.frame != null:
+		var f = S.frame
+		key.append_array([f.x0, f.tx, f.ty, f.tz, f.px, f.py, f.pz])
+	if frontEach or key != _frontKey:
+		_frontKey = key
+		_frontList = PackedInt32Array()
+		frontPasses += 1
+		for bi in range(S.buildings.size()):
+			var o = S.buildings[bi]
+			if o.kind == "house" and not inBand(S, o.z, o.d, o.w):
+				_frontList.append(bi)
+	return _frontList
+
+
+static func undermined(S: SimState, x: float, reach: float, cause) -> int:
+	if not underminedOn() or holeKept or S.buildings.is_empty():
+		return 0
+	if cause != null and cause.hd != null and cause.hd.kind != 0 and WorldBrunt.sendTier(S, cause) <= 2:   # a pack body's own blast at tiers 1 and 2: the town keeps its houses
+		return 0
+	# Only a house the dig itself reaches can have lost ground to it. A dig's records lie at WorldCrater's point for its strip x, so a house whose nearest side is further than `reach` from that point's
+	# depth is skipped unread. (The dig's own depth is no bound: small holes add up.)
+	var fell: int = 0
+	var ask: Array = []
+	for bi in near(S, x, reach + UM_HALF):
+		ask.append(bi)
+	# And the houses the fight's index leaves out, those posed in front of the line (inBand): nothing may strike them, but their ground can still be dug away, and they stood over the hole.
+	for bi in _frontHouses(S):
+		var o = S.buildings[bi]
+		if o.alive and absf(SimWrap.sdx(x, o.x)) <= reach + UM_HALF:
+			ask.append(bi)
+	for bi in ask:
+		var b = S.buildings[bi]
+		if not b.alive or b.kind != "house" or b.landmark > 0 or not WorldBrunt.isHouse(b):
+			continue
+		if absf(SimWrap.sdx(x, b.x)) - 0.5 * b.w > reach:
+			continue
+		# (No cut by depth: it measured from the fight's line, not from the hole, so a row of houses behind the line was never asked. holeDrop reads the ground at the house's own depth.)
+		if holeDrop(S, bi, b) <= _umDrop:
+			continue
+		damageBuilding(S, b, b.hp, cause, "burst", x, 0.0)
+		fell += 1
+	return fell
+
+
+## The mouths of the holes made on this tick: the store's crater and scorch records stamped S.T, newest first, [x, y, z, radius] each. A beam records its groove and its strike before its blast, so at the
+## blast these are the beam's own hole. Read from state, so a rollback reads it the same. The look back is bounded (the heaps of houses that just fell lie between).
+static func _holesNow(S: SimState) -> PackedFloat64Array:
+	var a := PackedFloat64Array()
+	if not underminedOn() or S.planetGen < 3 or not ("store" in S) or S.frame == null:
+		return a
+	var k: int = int(S.storeN) - 1
+	var seen: int = 0
+	while k >= 0 and seen < 256:
+		var o: int = k * WorldStore.STRIDE
+		var kd: int = int(S.store[o])
+		if kd == WorldStore.KIND_CRATER or kd == WorldStore.KIND_SCORCH:
+			if S.store[o + (8 if kd == WorldStore.KIND_CRATER else 7)] != S.T:
+				break
+			a.append_array([S.store[o + 1], S.store[o + 2], S.store[o + 3], S.store[o + 4]])
+		k -= 1
+		seen += 1
+	return a
+
+
+## Is small house bi's middle or a side inside one of those mouths?
+static func _inMouth(S: SimState, holes: PackedFloat64Array, bi: int, b) -> bool:
+	if holes.is_empty() or b.kind != "house" or b.landmark > 0 or not WorldBrunt.isHouse(b) or S.bDir.size() != S.buildings.size() * 3:
+		return false
+	var R: float = WorldStore._R()
+	for at in UM_AT:
+		var qx: float = S.bDir[bi * 3]
+		var qy: float = S.bDir[bi * 3 + 1]
+		var qz: float = S.bDir[bi * 3 + 2]
+		if float(at[0]) != 0.0 or float(at[1]) != 0.0:
+			SimField.placeAt(S, SimWrap.wrap(b.x + float(at[0]) * 0.5 * b.w), b.z + float(at[1]) * 0.5 * b.d)
+			qx = SimField.ox
+			qy = SimField.oy
+			qz = SimField.oz
+		for i in range(0, holes.size(), 4):
+			var dx: float = (qx - holes[i]) * R
+			var dy: float = (qy - holes[i + 1]) * R
+			var dz_: float = (qz - holes[i + 2]) * R
+			if dx * dx + dy * dy + dz_ * dz_ < holes[i + 3] * holes[i + 3]:
+				return true
+	return false
 
 
 static func _stLoad() -> void:
@@ -80,9 +242,14 @@ static func _stLoad() -> void:
 	if not (hp is Array) or hp.size() != 3 or not (hp[0] > hp[1] and hp[1] > hp[2] and hp[2] > 0.0 and hp[0] < 1.0):
 		_stErrors.append("stages.json: hpAt is three numbers, strictly decreasing, in (0, 1)")
 		return
+	var um: Dictionary = j.get("undermine", {})
+	_umOn = bool(um.get("enabled", false))
+	_umDrop = float(um.get("dropBh", 1.0)) * BH
+	var kept: Dictionary = j.duplicate()
+	kept.erase("undermine")   # its part of the hash is added by stagesHash, only while on
 	var h := SimHash.Hasher.new()
 	h.text("biomes.stages")
-	FighterData._canon(h, j)
+	FighterData._canon(h, kept)
 	_stHash = h.hex()
 	_hpAt = [float(hp[0]), float(hp[1]), float(hp[2])]
 	_cutStage = clampi(int(j.get("cutFloorsStage", 2)), 1, 3)
@@ -815,6 +982,7 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 	var r: float = r0 * tf
 	var ringLevelled: int = 0
 	var zc: float = float(cause.z) if (S.depthOn and cause != null and "z" in cause) else 0.0
+	var holes: PackedFloat64Array = _holesNow(S) if capLeft >= 0 else PackedFloat64Array()
 	for bi in near(S, x, r):
 		var b = S.buildings[bi]
 		if not b.alive or WorldSettle.noTarget(b.landmark):   # RL-242: a landmark barred by c09 (school, hospital, place of worship) takes no area damage: out of every blast and fall, a data fact and nothing to see
@@ -841,7 +1009,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 			continue
 		var lost0: float = S.world.structuresLost
 		var inRing: bool = d > r0
-		var kp: float = keep if (capLeft >= 0 and levelled >= capLeft) else 0.0
+		var own: bool = _inMouth(S, holes, bi, b)   # a small house in the beam's own hole is outside its level limit: not held by it, not counted (rulings-2026-12-22.md section 11)
+		var kp: float = keep if (capLeft >= 0 and levelled >= capLeft and not own) else 0.0
 		if inRing and ringCap >= 0 and ringLevelled >= ringCap:
 			kp = RING_KEEP
 		var dd: float = dmg * (1.0 - SimMathx.jclamp(d / r, 0.0, 1.0) * 0.7)
@@ -850,7 +1019,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 			dd = minf(dd, b.hp - lv * b.maxhp)
 		damageBuilding(S, b, dd, cause, "implode", x, evt, false, kp)
 		if S.world.structuresLost > lost0:
-			levelled += 1
+			if not own:
+				levelled += 1
 			if inRing:
 				ringLevelled += 1
 	if S.world.fallFold > 0.0:

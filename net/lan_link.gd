@@ -229,6 +229,7 @@ func poll() -> void:
 		_startReq = []
 		_building = true
 		game.lan_start(r[0], r[1], r[2], lan.hubSlot)
+		lan.logControls()   # which pad was picked, before anything is pressed
 		_drops = _hostDrops()
 	if _building and not bool(game.lan_building()):
 		_building = false
@@ -294,10 +295,17 @@ func _newLan() -> NetLan:
 			onState.call(s)
 	l.adoptFn = func(sd: int, ai: Dictionary, su: Dictionary) -> void:
 		_startReq = [sd, ai.duplicate(true), su.duplicate(true)]   # started on the next poll, outside the game's tick
+	l.assistsFn = func(slot: int) -> Variant:   # this PC's player's Simple layout helps, as the input hub reads the seat's device (SimInputHub.setup)
+		var hub = game.host.get("hub")
+		return hub.setup()["assists"][slot] if hub != null and slot >= 0 and slot < 2 else null
+	l.pushFn = func(slot: int) -> Variant:   # player one's choice (the one player on this PC), for the device their seat holds (SimInputHub.push_mode_of)
+		var hub = game.host.get("hub")
+		return hub.push_mode_of(0, str(hub.slot_device[slot])) if hub != null and hub.has_method("push_mode_of") and slot >= 0 and slot < 2 else null
 	l.buildingFn = func() -> bool: return not _startReq.is_empty() or _building
 	l.auraFn = func() -> Dictionary: return _myAura()
 	l.auraCleanFn = func(d) -> Dictionary: return UiAura.clean(d)   # whatever the friend sent, never trusted (NP-02)
 	l.buildProgressFn = func() -> float: return float(game.lan_build_progress()) if game.has_method("lan_build_progress") else -1.0   # 0 to 1 while it builds (main.gd); -1 from a game that can't say
+	l.perfFn = func() -> Dictionary: return game.perf_block() if game.has_method("perf_block") else {}   # the report's frame times (main.gd)
 	l.mayPlayFn = func() -> bool: return bool(game.lan_reduced())
 	return l
 

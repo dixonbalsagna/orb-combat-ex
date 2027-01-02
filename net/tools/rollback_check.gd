@@ -46,6 +46,13 @@ extends SceneTree
 ## --negative-control each of four breaks must be caught by them: "owned alias" (a second fighter's act is the first's),
 ## "owned subclass" (an act of a subclass), "skip a field" (the generator leaves out a field of the act the live one has
 ## changed) and "in-place miss" (the restore leaves a fighter's x as the live fighter had it).
+## The event rows (--setup=pileon): a session's own rollbacks may or may not reach into the one tick an event fires on, so
+## each entry of EVENTS is staged, on every run of its ticks, and rolled back across on purpose with the session's own save
+## and restore (NetSnapshot): from EVENT_AFTER ticks past the event to EVENT_BACK ticks before it, once for each. Each re-run
+## must fire the event again, and every tick's feed, fx and full SimHash must be the straight run's. A row fails if the
+## straight run never fired the event, or if not every re-run crossed it. With --negative-control the restore keeps the fields
+## the entry names as they were after the event (a snapshot that missed the event's own mark), and a re-run must differ from
+## the straight run.
 ##
 ## --ai (docs/net/rollback.md section 12): each slot's input comes from the fighter AI (NetAiDriver), run on its own peer
 ## from that peer's present state (predictions included) to a KO. --ticks is then the cap (45000 by default) and a run
@@ -87,11 +94,11 @@ extends SceneTree
 const SETUPS: Dictionary = {
 	"default": {},
 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
-	"planet": {"planet": 7, "touch": 3},
-	"calm": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # the calm-moment turn: World's statics keyed by world
+	"planet": {"planet": 7, "touch": 3},   # planet-gen: the data's default ring world (gen 2); players' ground is --setup=field
+	"calm": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # the calm-moment turn: World's statics keyed by world. planet-gen: only a world with no line (gen 2) has this turn; players' gen 3 ground turns by the swing (swing_check.gd)
 	"depth": {"depth": true},   # fight lanes: depth physical (data/combat/depth.json's switch, on for this match)
-	"planet2": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false},   # a gen 2 ring, as QA plays them (qa/godot/qa_planet.gd)
-	"planet2depth": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "depth": true},
+	"planet2": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false},   # a gen 2 ring. planet-gen: the older ring's own state (fine biomes, lakes); players' ground is --setup=field
+	"planet2depth": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "depth": true},   # planet-gen: the same ring, with depth
 	"field": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false},   # a field world (sim/core/field.gd): its line and store, in the hash
 	"fights": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "fights": 2, "horde": false},   # two AI fights on one line (sim/core/stage.gd): the bots play the first; no horde, which has no two-fight form (as NetLan.SETUP2)
 	"lan": NetLan.SETUP,   # the LAN 1v1 exactly as the folder plays it (the energy model on, travel 1.5)
@@ -115,6 +122,19 @@ const READ_ONLY_SHARED: Array = ["S.planetRing[c] and S.epoch[c0]", "S.planetRin
 const SNAP_AT: int = 300    # the snapshot rows: the save's tick,
 const SNAP_OFF: int = 30    # ... the ticks of other play before the restore,
 const SNAP_ON: int = 120    # ... and the ticks of the first inputs after it
+## The event rows. name: the row's words; fx: the event that says it happened; stage: the function run before every run of every
+## tick, which sets the event up; place: the pack place the event must name as its target (counted from SimHorde.seats);
+## marks: the fighter fields the event leaves set, which the negative control's restore wrongly keeps.
+const EVENTS: Array = [
+	{"name": "a body hit", "fx": "body_hit", "stage": "_stageBodyHit", "place": 1, "marks": ["hitBits", "hitLaunch"]},
+]
+const EVENT_AT: int = 300              # the staging's first tick
+const EVENT_WITHIN: int = 30           # the event must fire this many ticks from EVENT_AT
+const EVENT_BACK: Array = [1, 4, 12]   # each rollback starts from this many ticks before the event's own
+const EVENT_AFTER: int = 8             # ... and the run goes this many ticks past it before rolling back
+const EVENT_SEND: float = 2500.0       # the staged body's speed, units a second
+## A rollback row on these profiles must roll back: inputs arrive late on them, and with every input on time the row only compares two straight runs (_noRollback).
+const MUST_ROLL: Array = ["p120", "p160", "p200", "p200c", "asym", "far"]
 const TURN_TAIL: int = 60   # AI mode: the full SimHash on every confirmed tick from a turn's decision to this many after its swap
 
 var failures: int = 0
@@ -129,6 +149,8 @@ var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.ta
 var wallsRolled: Array = [0, 0]   # --setup=trial or pileon, with the walls on: the sessions' rollbacks, and the ones that re-ran a tick with a body at a wall (NetTrial.Flights.walled)
 const WALLS_WORLD: Dictionary = {"planet": 7, "touch": 1, "planetGen": 3}   # --setup=walls: the world whose line crosses buildings (15 across it)
 var townStart: bool = false   # --setup=walls: the two start either side of the nearest building across the line (_townStart), before tick 0 on every run of it
+var townBuilding: int = -1     # ... the building picked (-1: none across the line that can be met side on)
+var townSaid: String = ""      # ... the last line printed about it (the start is run again by every re-run of tick 0)
 var wallsOn: bool = false     # the match's walls: the setup's "walls", or depth.json's
 var heapsRolled: Array = [0, 0]   # --setup=trial or pileon, with heaps as records on: the sessions' rollbacks, and the ones whose span laid a heap record (NetTrial.Flights.heaped)
 var flightsRolled: Array = [0, 0, 0]   # --setup=pileon: the sessions' rollbacks, the ones a flying body crossed and the ones that restored an eased entrance (NetTrial.Flights)
@@ -262,6 +284,11 @@ func _init() -> void:
 	if not setup.has("horde"):   # a one-on-one: a setup that names no "horde" is a Pile-On in Orb's state (sim/core/sim.gd reads data/fight/horde.json), and these test the duel (the Pile-On is --setup=pileon)
 		setup = setup.duplicate(true)
 		setup["horde"] = false
+	if pileOn:   # where the game itself starts on this planet (a planet and a touch alone are not it), for houses and roofs
+		var start: Dictionary = WorldStarts.baked(setup)
+		if start.has("arena"):
+			setup["arena"] = start.arena
+		print("Pile-On start: %s" % start.get("kind", "no baked place, planet and touch only"))
 	if setupName == "trial" or setupName == "walls" or pileOn:   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
 		var why: String = NetTrial.apply(true, pileOn)
 		if why != "":
@@ -270,6 +297,8 @@ func _init() -> void:
 			return
 		trialOn = true
 		NetBot.trial = true   # more A presses, so grabs happen (the bots don't read the state)
+		if setupName == "walls":
+			WorldPin.oldPlanet()   # on a new planet the sweep meets none of its buildings side on, so this setup stands on today's planet (after the trial's rows)
 		NetBot.brawler = pileOn   # in a Pile-On: near the start, with heavies, so roof sends happen
 		wallsOn = setup.get("walls", SimDepth.walls()) == true
 		if setupName == "walls" and wallsOn and not aiMode and turnAt < 0:
@@ -330,6 +359,8 @@ func _init() -> void:
 			var ref := _ref(seed, setup, ticks, d, hashEvery)
 			for who in _proposers():
 				var res := _session(seed, setup, ticks, d, hashEvery, NetLoopback.PROFILES[pname], ref, who)
+				if res.err == "" and pname in MUST_ROLL:
+					res.err = _noRollback(res)
 				sessions += 1
 				hashed += int(res.hashed)
 				var tag: String = "ok  " if res.err == "" else "FAIL"
@@ -342,6 +373,12 @@ func _init() -> void:
 		"ok  " if snapFound.is_empty() else "FAIL", SNAP_AT, SNAP_OFF, SNAP_ON, "" if snapFound.is_empty() else ": " + "; ".join(snapFound.slice(0, 6))])
 	if not snapFound.is_empty():
 		failures += 1
+	if pileOn:
+		for ev in EVENTS:
+			var row: Dictionary = _eventRow(seeds[0], setup, ev)
+			print("  %s %s across a rollback: %s" % ["ok  " if row.err == "" else "FAIL", ev.name, row.line if row.err == "" else row.err])
+			if row.err != "":
+				failures += 1
 	_worldCaches()
 	var objects1: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	print("objects alive before %d, after %d" % [objects0, objects1])
@@ -378,7 +415,7 @@ func _trialVerdict() -> int:
 			print("note  the fight laid %d heap record(s) in the straight runs, none inside any of %d rollbacks (no house felled by the check here): untested here" % [int(trialCount.get("heaps", 0)), heapsRolled[0]])
 	if wallsOn and townStart:   # the walls: a body at a face must be taken back with the snapshot and meet the face again
 		if int(trialCount.get("walled", 0)) == 0:
-			print("FAIL  --setup=walls tested no wall: the two started beside a building, but no body was ever at one")
+			print("FAIL  --setup=walls tested no wall: %s" % ("the two started beside a building, but no body was ever at one" if townBuilding >= 0 else "no building across the line to start beside, and no body was ever at a wall"))
 			return 1
 		if wallsRolled[0] > 0 and wallsRolled[1] == 0:
 			print("FAIL  --setup=walls had %d body-ticks at a wall in the straight runs, and none inside any of %d rollbacks" % [int(trialCount.get("walled", 0)), wallsRolled[0]])
@@ -400,6 +437,11 @@ func _proposers() -> Array:
 	return [takeSlot, 1 - takeSlot]
 
 
+## "" if the session rolled back at least once, else why its row is red.
+static func _noRollback(res: Dictionary) -> String:
+	return "" if int(res.rollbacks) > 0 else "nothing was ever rolled back: no input arrived late, so no rollback was tested"
+
+
 ## Each break must be caught on every profile that rolls back (lan never does, so it is skipped).
 func _negative(seeds: Array, setup: Dictionary, ticks: int, delay: int, hashEvery: int, profiles: Array) -> void:
 	var missed: int = 0
@@ -417,12 +459,26 @@ func _negative(seeds: Array, setup: Dictionary, ticks: int, delay: int, hashEver
 				sabotage = brk
 				var res := _session(seed, setup, ticks, d, hashEvery, NetLoopback.PROFILES[pname], ref)
 				if res.mispred == 0:
+					if pname in MUST_ROLL:   # ... but on a profile made for late inputs that is a failure
+						missed += 1
+						print("  MISSED %-10s %-6s  nothing was predicted wrong, so the break was never tried" % [brk, pname])
 					continue   # every input arrived in time: nothing was predicted wrong, so nothing to catch
 				print("  %s %-10s %-6s  delay %d  %s" % ["caught" if res.err != "" else "MISSED", brk, pname, d, res.err])
 				if res.err == "":
 					missed += 1
 				else:
 					caught += 1
+	# The control for "a rollback row must roll back": a link that delivers every input on time has to turn a row red.
+	sabotage = ""
+	var lanDelay: int = _delayFor(seeds[0], "", setup, "lan", delay)
+	if lanDelay >= 0:
+		var lanRef := _ref(seeds[0], setup, ticks, lanDelay, hashEvery)
+		var quiet := _noRollback(_session(seeds[0], setup, ticks, lanDelay, hashEvery, NetLoopback.PROFILES["lan"], lanRef))
+		print("  %s inputs on time (lan)  %s" % ["caught" if quiet != "" else "MISSED", quiet])
+		if quiet != "":
+			caught += 1
+		else:
+			missed += 1
 	for brk in ["owned alias", "owned subclass", "skip a field", "in-place miss"]:
 		var found: Array = _snapRows(seeds[0], setup, brk)
 		print("  %s snapshot rows, %s: %s" % ["caught" if not found.is_empty() else "MISSED", brk, found[0] if not found.is_empty() else "nothing found"])
@@ -430,6 +486,14 @@ func _negative(seeds: Array, setup: Dictionary, ticks: int, delay: int, hashEver
 			missed += 1
 		else:
 			caught += 1
+	if pileOn:
+		for ev in EVENTS:
+			var row: Dictionary = _eventRow(seeds[0], setup, ev, true)
+			print("  %s %s across a rollback, the restore keeping its marks: %d of %d re-runs differ%s" % ["caught" if row.differ > 0 else "MISSED", ev.name, row.differ, EVENT_BACK.size(), "" if row.err == "" else " (%s)" % row.err])
+			if row.differ > 0:
+				caught += 1
+			else:
+				missed += 1
 	print("%s  negative control: %d break(s) caught, %d missed" % ["PASS" if missed == 0 and caught > 0 else "FAIL", caught, missed])
 	quit(0 if missed == 0 and caught > 0 else 1)
 
@@ -675,6 +739,14 @@ func _session(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: i
 						if res.err == "" and (not sess.hasInput(slot, t) or sess.confirmedInput(slot, t) != int(ref.log[slot][t])):
 							res.err = "peer %d: confirmed input of slot %d at tick %d differs" % [k, slot, t]
 	res.turns = _turnLine(recs, [0, 1], PackedInt32Array())
+	# A forced turn that never swaps (a world with no calm turn, or a refused ask) leaves every row above green with nothing tested.
+	if turnAt >= 0 and sabotage == "" and res.err == "":
+		for one in recs:
+			var swaps: int = 0
+			for w in one.win:
+				swaps += 1 if w[2] else 0
+			if swaps == 0:
+				res.err = "no turn swapped on this world, so the run tested no turn"
 	if pileOn:
 		res.turns += "  a flying body crossed %d and %d rollbacks, %d and %d restored an eased entrance, %d and %d re-ran a finish's stop" % [flights[0].crossed, flights[1].crossed, flights[0].eased, flights[1].eased, flights[0].stopped, flights[1].stopped]
 		flightsRolled[0] += flights[0].rollbacks + flights[1].rollbacks
@@ -709,6 +781,8 @@ func _logMain(seeds: Array, setupName: String, setup: Dictionary, cap: int, dela
 			for who in _proposers():
 				var t0: int = Time.get_ticks_msec()
 				var res := _logSession(seed, setup, cap, d, hashEvery, pname, who)
+				if res.err == "" and pname in MUST_ROLL:
+					res.err = _noRollback(res)
 				sessions += 1
 				hashed += int(res.hashed)
 				digests += int(res.digests)
@@ -752,6 +826,9 @@ func _aiNegative(seeds: Array, setup: Dictionary, cap: int, delay: int, hashEver
 				sabotage = brk
 				var res := _logSession(seed, setup, cap, d, hashEvery, pname)
 				if brk != "impure" and res.mispred == 0:
+					if pname in MUST_ROLL:
+						missed += 1
+						print("  MISSED %-10s seed %d %-6s  nothing was predicted wrong, so the break was never tried" % [brk, seed, pname])
 					continue
 				print("  %s %-10s seed %d %-6s  delay %d  %s" % ["caught" if res.err != "" else "MISSED", brk, seed, pname, d, res.err])
 				if res.err == "":
@@ -759,6 +836,14 @@ func _aiNegative(seeds: Array, setup: Dictionary, cap: int, delay: int, hashEver
 				else:
 					caught += 1
 	sabotage = ""
+	var lanDelay: int = _delayFor(seeds[0], "", setup, "lan", delay)   # a link on time has to turn a row red
+	if lanDelay >= 0:
+		var quiet := _noRollback(_logSession(seeds[0], setup, cap, lanDelay, hashEvery, "lan"))
+		print("  %s inputs on time (lan)  %s" % ["caught" if quiet != "" else "MISSED", quiet])
+		if quiet != "":
+			caught += 1
+		else:
+			missed += 1
 	print("%s  AI negative control: %d break(s) caught, %d missed" % ["PASS" if missed == 0 and caught > 0 else "FAIL", caught, missed])
 	quit(0 if missed == 0 and caught > 0 else 1)
 
@@ -1047,16 +1132,25 @@ func _townStart(S: SimState, t: int) -> void:
 		if hit.hit and String(hit.face) != "top" and String(hit.face) != "bottom":
 			best = bi
 			bd = d
+	townBuilding = best
 	if best < 0:
+		_townSay("walls: no building across the line to start beside (none of %d standing is met side on by a sweep along the line at its foot); the two start where the match put them" % S.buildings.filter(func(b): return b.alive).size())
 		return
 	var B = S.buildings[best]
 	var off: float = SimBox.halfX(B) + 3.0 * rx
+	_townSay("walls: the two start either side of building %d, %.1f bh from the first fighter's place, its half width %.1f bh" % [best, bd / DirInterrupt.BH, SimBox.halfX(B) / DirInterrupt.BH])
 	for k in range(2):
 		var f = S.fighters[k]
 		f.x = SimWrap.wrap(B.x + (-off if k == 0 else off))
 		f.y = WorldTerrain.groundY(S, f.x)
 		f.vx = 0.0
 		f.vy = 0.0
+
+
+func _townSay(line: String) -> void:
+	if line != townSaid:
+		townSaid = line
+		print(line)
 
 
 ## With heaps as records on (--setup=trial or pileon): before tick fellAt and every FELL_EVERY ticks after it to fellEnd, on every run of those ticks,
@@ -1297,3 +1391,129 @@ func _snapStep(S: SimState, e: Array, inFights: bool) -> void:
 	SimCore.step(S, ins)
 	S.out.feed.clear()
 	S.out.fx.clear()
+
+
+## One event row. {err: what was wrong, "" when nothing; line: what was crossed; differ: the re-runs that were not the straight
+## run's (a tick's feed, fx or SimHash, or the event missing)}.
+## brk: the negative control's restore, which keeps ev.marks.
+func _eventRow(seed: int, setup: Dictionary, ev: Dictionary, brk: bool = false) -> Dictionary:
+	var out := {"err": "", "line": "", "differ": 0}
+	var target: int = SimHorde.seats + int(ev.place)
+	var R := SimCore.createSim()
+	SimCore.newMatch(R, seed, {"p1": false, "p2": false}, setup)
+	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+	var log: Array = []    # per tick [p0, w0, p1, w1]
+	var told: Array = []   # per tick [the feed and fx digest, the full SimHash]
+	var at: int = -1       # the event's tick
+	for t in range(EVENT_AT + EVENT_WITHIN + EVENT_AFTER):
+		var e: Array = []
+		for k in range(2):
+			e.append(bots[k].next())
+			e.append(bots[k].word)
+		log.append(e)
+		var r: Array = _eventStep(R, t, e, ev, target)
+		told.append([r[0], r[1]])
+		if at < 0 and r[2] and t >= EVENT_AT:
+			at = t
+	SimCore.dispose(R)
+	if at < 0 or at > EVENT_AT + EVENT_WITHIN:
+		out.err = "the staged event never fired in the straight run (%d ticks from tick %d)" % [EVENT_WITHIN, EVENT_AT]
+		return out
+	var froms: Array = []   # the ticks of the rollbacks that crossed it
+	for back in EVENT_BACK:
+		var from: int = at - int(back)
+		var to: int = at + EVENT_AFTER
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, seed, {"p1": false, "p2": false}, setup)
+		for t in range(from):
+			_eventStep(S, t, log[t], ev, target)
+		var pool := NetSnapshot.Pool.new()
+		var snap: NetSnapshot = NetSnapshot.take(S, pool)
+		var was: String = SimHash.stateHash(S).gameplay
+		var first: bool = false
+		for t in range(from, to):
+			var r: Array = _eventStep(S, t, log[t], ev, target)
+			first = first or (t == at and r[2])
+			if out.err == "" and (r[0] != told[t][0] or r[1] != told[t][1]):
+				out.err = "before any rollback, tick %d differs from the straight run" % t
+		var marks: Array = S.fighters.map(func(f): return (ev.marks as Array).map(func(n): return f.get(n)))
+		NetSnapshot.restore(S, snap, pool)
+		if brk:
+			for i in range(mini(marks.size(), S.fighters.size())):
+				for j in range((ev.marks as Array).size()):
+					S.fighters[i].set(ev.marks[j], marks[i][j])
+		elif out.err == "" and SimHash.stateHash(S).gameplay != was:
+			out.err = "the restore to tick %d does not give the state that was saved" % from
+		var again: bool = false
+		var off: bool = false
+		for t in range(from, to):
+			var r: Array = _eventStep(S, t, log[t], ev, target)
+			again = again or (t == at and r[2])
+			if r[0] != told[t][0] or r[1] != told[t][1]:
+				off = true
+				if out.err == "":
+					out.err = "re-run from tick %d: tick %d's %s differs from the straight run" % [from, t, "feed or fx" if r[0] != told[t][0] else "full SimHash"]
+		if first and again:
+			froms.append(str(from))
+		if off or (first and not again):
+			out.differ += 1
+		pool.put(snap)
+		pool.clear()
+		SimCore.dispose(S)
+	if out.err == "" and froms.size() != EVENT_BACK.size():
+		out.err = "%d of %d rollbacks crossed the event" % [froms.size(), EVENT_BACK.size()]
+	out.line = "it fires on tick %d; %d rollbacks from tick %d, to %s, each crossed it, feed, fx and the full SimHash as straight" % [at, froms.size(), at + EVENT_AFTER, ", ".join(froms)]
+	return out
+
+
+## One tick of an event row: the staging, the step, and [the feed and fx digest, the full SimHash, whether the event fired].
+func _eventStep(S: SimState, t: int, e: Array, ev: Dictionary, target: int) -> Array:
+	call(ev.stage, S, t)
+	SimCore.step(S, [NetSession.intentOf(int(e[0]), int(e[1])), NetSession.intentOf(int(e[2]), int(e[3]))])
+	var fired: bool = S.out.fx.any(func(x): return x.type == ev.fx and int(x.target) == target)
+	var dig: String = NetSession.outDigest(S)
+	S.out.feed.clear()
+	S.out.fx.clear()
+	return [dig, SimHash.stateHash(S).gameplay, fired]
+
+
+## A send into a standing body, in a Pile-On. Before tick EVENT_AT the first two places' bodies are taken off, a fresh one is
+## put beside the first player and broken, so it flies (DirHorde._break, as a blow's does); two ticks on it is sent on hard
+## and another is put 1.2 body heights ahead of it. The contact is the core's own (SimBodyHit), inside the tick.
+func _stageBodyHit(S: SimState, t: int) -> void:
+	var one: int = SimHorde.seats
+	if t == EVENT_AT:
+		for k in [one, one + 1]:
+			if not S.fighters[k].out:
+				DirHorde._away(S, k, "check")
+		var A = S.fighters[0]
+		_stageBody(S, one, A.x + 3.0 * DirBands.BH, A.z, 6.0)
+		DirHorde._break(S, A, S.fighters[one], 2, 0)
+	elif t == EVENT_AT + 2:
+		var M = null   # the one just broken (DirHorde._break marks its tick), in its place or gone on in a flight slot
+		for f in S.fighters:
+			if DirHorde.broken(f) and DirHorde._tg(f, DirHorde.T_JS) == EVENT_AT + 1:
+				M = f
+		if M == null:
+			return
+		SimJuggle.send(S, M, EVENT_SEND, 0.0, 0.0, {"by": S.fighters[0]})   # a hard send, level: the break's own is under the least speed a hit needs (data/fight/bodyhit.json "least")
+		if not S.fighters[one + 1].out:
+			DirHorde._away(S, one + 1, "check")
+		var T = _stageBody(S, one + 1, M.x + 1.2 * DirBands.BH, M.z, 0.0)
+		T.y = M.y
+
+
+## A fresh fodder body in pack place k, standing (phase 2) with toughness to spare, `up` body heights over the ground.
+func _stageBody(S: SimState, k: int, x: float, z: float, up: float):
+	SimHorde.fresh(S, k, String(SimHorde.packCfg(1).fighter), SimWrap.wrap(x), 0.0)
+	var f = S.fighters[k]
+	f.out = false
+	f.z = z
+	SimHorde.clearBody(f.hd)
+	f.hd.kind = 1
+	f.hd.worth = 99.0
+	f.hd.phase = 2
+	f.hd.t = S.tick + 40
+	f.y = SimFighter.floorFor(S, f, f.x, f.z) + up * DirBands.BH
+	S.horde.mark[k] = 0
+	return f

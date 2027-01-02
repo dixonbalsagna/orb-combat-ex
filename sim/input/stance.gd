@@ -57,14 +57,20 @@ static func _lowest(m: int) -> int:
 
 ## The air brake (docs/controls/brake-and-grapple.md): while a fighter is SENT (launched), the core reads `stanceMask` bit 8, the manoeuvre
 ## stance's hold, as the brake. LT held already sets it. On a Simple slot (pad or touch) there is no LT, so Guard held while sent sets it
-## instead: the defensive bit (1) becomes the manoeuvre bit (8). Parked behind `switches.airBrakeGuard` (off): with it off, or not sent, or
-## not a Simple slot, the mask is returned as it came.
-static func air_brake_mask(mask: int, sent: bool, simple: bool) -> int:
-	if not sent or not simple or (mask & DEFENSIVE) == 0:
+## instead: the defensive bit (1) becomes the manoeuvre bit (8) (`switches.airBrakeGuard`).
+## The charging stance does not take the brake away (`switches.airBrakeOverCharge`, docs/controls/brake-held.md): sent, with the brake's
+## button held (`held`, the stance buttons down, before the stance rules), a mask that RT took (CHARGING), or that a pending LT+RT chord
+## emptied (MARTIAL), is MANOEUVRE. A newer guard or energy press still wins, as everywhere. Not sent, the mask is returned as it came.
+static func air_brake_mask(mask: int, sent: bool, simple: bool, held: int = 0) -> int:
+	if not sent:
 		return mask
-	if not bool(SimInputData.t(["switches", "airBrakeGuard"], false)):
-		return mask
-	return (mask & ~DEFENSIVE) | MANOEUVRE
+	var guard_brakes: bool = simple and bool(SimInputData.t(["switches", "airBrakeGuard"], false))
+	if guard_brakes and (mask & DEFENSIVE) != 0:
+		return (mask & ~DEFENSIVE) | MANOEUVRE
+	if (mask == CHARGING or mask == MARTIAL) and bool(SimInputData.t(["switches", "airBrakeOverCharge"], false)):
+		if (held & MANOEUVRE) != 0 or (guard_brakes and (held & DEFENSIVE) != 0):
+			return MANOEUVRE
+	return mask
 
 
 ## The bit that went on last: `since` maps a bit to the tick it went on; the later tick wins and a tie goes to the higher bit.

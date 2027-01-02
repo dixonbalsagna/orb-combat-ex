@@ -73,6 +73,69 @@
    0.95
   ]
  ],
+ "roll": {
+  "_": "A rolling body: a thud and a small torn piece at each strike of VFX's rule (VfxPlough.RollStrikes), and the scrape lower while it rolls. thud_db and piece_db are added to the ground's own levels; force_db is how much quieter the weakest strike is. First values, not listened to.",
+  "bed_db": -6,
+  "thud_db": -4,
+  "force_db": 4,
+  "piece_db": -2,
+  "thud": {
+   "priority": 40,
+   "cls": "tear.roll",
+   "cap": 2,
+   "caption": "[body tumbles]"
+  }
+ },
+ "feet": {
+  "enabled": false,
+  "_": "A slide on the feet (audio/audio_tear.gd; docs/audio/ground-breaks.md §9). Its own switch, off until Orb has heard it. Speeds are units a second, distances units (75 is a body height). Levels and pitch follow the speed against full_speed. Under min_speed nothing starts; a knock back shorter than min_dist makes nothing. A piece comes up every piece_every units travelled; a slide that began at heap_min_u of full speed or more ends in a thud. ground: what each kind of ground gives ('' is nothing). First values, not listened to.",
+  "max": 2,
+  "min_speed": 500,
+  "min_dist": 112,
+  "full_speed": 1450,
+  "u_min": 0.25,
+  "u_max": 1.6,
+  "pitch_base": 0.78,
+  "pitch_per_u": 0.2,
+  "bed_db_per_log": 12,
+  "piece_db_per_log": 6,
+  "piece_every": 120,
+  "heap_min_u": 0.6,
+  "start_db": -30,
+  "ramp_ms": 60,
+  "update_every": 3,
+  "ttl_ms": 300,
+  "out_ms": 90,
+  "cross_ms": 100,
+  "duck_db": -6,
+  "duck_ticks": 9,
+  "bed": {
+   "priority": 30,
+   "cls": "tear.feet.bed",
+   "cap": 2,
+   "caption": "[feet scraping]"
+  },
+  "piece": {
+   "priority": 31,
+   "cls": "tear.feet.piece",
+   "cap": 2,
+   "caption": ""
+  },
+  "heap": {
+   "priority": 43,
+   "cls": "tear.feet.heap",
+   "cap": 2,
+   "caption": ""
+  },
+  "ground": {
+   "rock": {"bed": "tear.bed.feet.hard", "bed_db": -9, "bite": "tear.piece.flat", "bite_db": -5, "piece": "tear.piece.flat", "piece_db": -10, "heap": "tear.heap.rock", "heap_db": -13},
+   "paving": {"bed": "tear.bed.feet.hard", "bed_db": -9, "bite": "tear.piece.flat", "bite_db": -5, "piece": "tear.piece.flat", "piece_db": -10, "heap": "tear.heap.rock", "heap_db": -13},
+   "ice": {"bed": "tear.bed.feet.hard", "bed_db": -14, "bite": "tear.piece.ice", "bite_db": -9, "piece": "tear.piece.ice", "piece_db": -13, "heap": "", "heap_db": 0},
+   "soil": {"bed": "tear.bed.feet.soft", "bed_db": -8, "bite": "tear.piece.clod", "bite_db": -2, "piece": "tear.piece.clod", "piece_db": -7, "heap": "tear.heap.soft", "heap_db": -13},
+   "mud": {"bed": "tear.bed.feet.soft", "bed_db": -7, "bite": "tear.piece.clod", "bite_db": -1, "piece": "tear.piece.clod", "piece_db": -6, "heap": "tear.heap.soft", "heap_db": -13},
+   "sand": {"bed": "tear.bed.feet.soft", "bed_db": -8, "bite": "tear.piece.clod", "bite_db": -5, "piece": "", "piece_db": 0, "heap": "tear.heap.soft", "heap_db": -15}
+  }
+ },
  "looks": {
   "paving": "paving",
   "rock": "rock",
@@ -210,6 +273,30 @@
   }
  },
  "sounds": {
+  "tear.bed.feet.hard": {
+   "rate": 24000,
+   "seconds": 1.1,
+   "fold": 0.18,
+   "drive": 1.5,
+   "peak_db": -7,
+   "layers": [
+    {"type": "rumble", "lp": 420, "gain": 1, "wobble": 0.6, "wobble_hz": 13},
+    {"type": "rumble", "lp": 760, "gain": 0.25, "wobble": 0.9, "wobble_hz": 19},
+    {"type": "grains", "rate0": 40, "f": [130, 320], "t60": 0.035, "gain": 0.45}
+   ]
+  },
+  "tear.bed.feet.soft": {
+   "rate": 24000,
+   "seconds": 1.1,
+   "fold": 0.18,
+   "drive": 1.2,
+   "peak_db": -9,
+   "layers": [
+    {"type": "rumble", "lp": 330, "gain": 1, "wobble": 0.55, "wobble_hz": 11},
+    {"type": "rumble", "lp": 700, "gain": 0.22, "wobble": 0.8, "wobble_hz": 17},
+    {"type": "grains", "rate0": 18, "f": [110, 220], "t60": 0.07, "gain": 0.3}
+   ]
+  },
   "tear.piece.slab": {
    "rate": 24000,
    "variants": 3,

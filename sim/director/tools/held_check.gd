@@ -353,6 +353,15 @@ func _stops() -> void:
 		names[l[1]] = true
 	_ok(names.size() == 1 and r.lands.size() == 3, "stops: the juggle off, its enemy falls to the third blow and X still down touches nobody else (%d blows, on %d enemies)" % [r.lands.size(), names.size()])
 	S.jugOn = true
+	var o := _scene()
+	var last: Array = []
+	for n in [1, 0]:   # the blow of a flurry that goes on, and of one its own blow has just ended
+		DirHorde._ts(o.fighters[0], DirHorde.H_AT, 0)
+		DirHorde._ts(o.fighters[0], DirHorde.H_N, n)
+		o.fighters[0].input = _x(0, 0, 100)
+		DirHorde._heldLanded(o, o.fighters[0], o.fighters[SimHorde.seats], 1, true)
+		last.append(DirHorde._tg(o.fighters[0], DirHorde.H_AT) != 0)
+	_ok(last == [true, false], "stops: a blow that ends the flurry itself (the last of the run) starts nothing more as it lands (%s)" % str(last))
 
 
 ## Anything else pressed goes first, on its own tick: the flurry's blow on the way is called off, and X does nothing until pressed again.

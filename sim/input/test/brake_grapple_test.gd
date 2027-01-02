@@ -60,7 +60,7 @@ func _switches() -> void:
 	_no_sw()
 	ok(not bool(SimInputData.t(["switches", "airBrakeGuard"], false)) and not bool(SimInputData.t(["switches", "grappleReads"], false)), "switches: absent, both are off")
 	SimInputData.load_and_apply()
-	ok(SimInputData.t(["switches", "airBrakeGuard"], true) == false and SimInputData.t(["switches", "grappleReads"], true) == false, "switches: timing.json has both off")
+	ok(SimInputData.t(["switches", "airBrakeGuard"], false) == true and SimInputData.t(["switches", "airBrakeOverCharge"], false) == true and SimInputData.t(["switches", "grappleReads"], true) == false, "switches: timing.json has the brake's two on, the grapple's off")
 
 
 func _brake_pad() -> void:

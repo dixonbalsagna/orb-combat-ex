@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/biomes-ranges",
+  "title": "biomes.ranges/1",
+  "description": "data/biomes/ranges.json: mountain ranges as chains of peaks on planet generation 2's ground (WorldRanges; Research's BELTS, research/planet-gen/gen/game.mjs). Version field: schema. Policy: every key required, closed except keys starting with an underscore.",
+  "type": "object",
+  "required": [
+    "schema",
+    "_about",
+    "enabled",
+    "half",
+    "short",
+    "full",
+    "join",
+    "smooth",
+    "rangeH",
+    "apron",
+    "crestLo",
+    "knee",
+    "upCap",
+    "seg",
+    "sway",
+    "saddle",
+    "low",
+    "stray",
+    "stream",
+    "peakScale",
+    "peakOct",
+    "peakLo",
+    "peakW",
+    "roughScale",
+    "roughOct",
+    "sRough",
+    "giants",
+    "giantH",
+    "giantW",
+    "giantY",
+    "cross",
+    "uneven",
+    "swellLo",
+    "swellHi",
+    "breaks",
+    "spur",
+    "topFrom",
+    "topCap"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  },
+  "properties": {
+    "schema": {
+      "const": "biomes.ranges/1"
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Off: land.json's own ranges, and nothing else in this file is read."
+    },
+    "half": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "description": "A range's half-width: the sine of the angle from the edge."
+    },
+    "short": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "description": "The steep side's width as a share of the side with the foothills."
+    },
+    "full": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "description": "How much faster than land.json's minConv an edge closes for a range of full size."
+    },
+    "join": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "description": "... and to have its full say where ranges cross. Too small and the ground steps where an edge begins to close."
+    },
+    "smooth": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 20000,
+      "description": "The plateaus' steps are gone where a range lifts the ground this far, units."
+    },
+    "rangeH": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 20000,
+      "description": "The range's height before the height limit, units."
+    },
+    "apron": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "The foothills' share of it."
+    },
+    "crestLo": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "What the peaks noise leaves of a mountain where it cuts deepest."
+    },
+    "knee": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 20000,
+      "description": "Where the height limit begins, units."
+    },
+    "upCap": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 20000,
+      "description": "What it eases toward, over knee (the loader checks), units."
+    },
+    "seg": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "description": "The distance from peak to peak along the edge, radians: 64 of them are drawn, then they repeat."
+    },
+    "sway": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1.9,
+      "description": "How far a peak stands off the middle of its stretch."
+    },
+    "saddle": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "A pass's height, as a share of the highest peak's."
+    },
+    "low": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "The lowest peak's height, as a share of the highest's."
+    },
+    "stray": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.4,
+      "description": "How far a peak stands off the line, in shares of the range's width. Over 0.4 a range would be cut off at its outer edge."
+    },
+    "stream": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The seed stream of the peaks' draws; the next one says which plate has the foothills."
+    },
+    "peakScale": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 20000,
+      "description": "The peaks noise's scale, units."
+    },
+    "peakOct": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 6,
+      "description": "Its octaves."
+    },
+    "peakLo": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "The peaks noise's value where it cuts deepest."
+    },
+    "peakW": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "description": "How far above it the noise spares the mountain, eased."
+    },
+    "roughScale": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 40000,
+      "description": "The relief noise's scale, units."
+    },
+    "roughOct": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 6,
+      "description": "Its octaves."
+    },
+    "sRough": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Its seed; the peaks noise's is 7 more."
+    },
+    "giants": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 4,
+      "description": "How many of a planet's strongest peaks stand well above the rest, one to an edge at most."
+    },
+    "giantH": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 20000,
+      "description": "How far above the chain a giant rises, units, before the noises cut it. The height limit is not on it."
+    },
+    "giantW": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "description": "From its top to its foot along the range, radians."
+    },
+    "giantY": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "description": "No giant stands nearer a pole than this sine of the latitude."
+    },
+    "cross": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "World's own: where ranges cross, the share of what averaging took off that stands on top, over upCap."
+    },
+    "uneven": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.7,
+      "description": "World's own: peaks spaced unevenly along a range, a share of a segment."
+    },
+    "swellLo": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "World's own: the lowest share of its height a range runs at."
+    },
+    "swellHi": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "World's own: the highest."
+    },
+    "breaks": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.5,
+      "description": "World's own: under this share of the break noise a range is gone."
+    },
+    "spur": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.7,
+      "description": "World's own: how much shorter the shortest spurs are, a share."
+    },
+    "topFrom": {
+      "type": "number",
+      "minimum": 0,
+      "description": "World's own: over this a summit is pressed toward topCap; 0 never."
+    },
+    "topCap": {
+      "type": "number",
+      "minimum": 0,
+      "description": "World's own: the height a pressed summit approaches."
+    }
+  }
+}

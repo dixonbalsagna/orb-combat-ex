@@ -9,6 +9,8 @@ uniform vec4 sky_horizon : source_color;
 uniform vec4 space_col : source_color = vec4(0.01, 0.012, 0.035, 1.0);
 uniform float space = 0.0;
 uniform float horizon = 0.0;       // tan of the horizon's elevation seen from the camera (below eye level: negative)
+uniform vec2 sky_lean = vec2(0.0, 1.0);   // sine and cosine of how far "up" leans toward the lens (RenderTileGround.air_edge): straight up unless air_above is on and the view is high
+uniform float air_thin = 0.0;      // 1: the rows of houses lose their haze with `space` (air_above)
 uniform float sky_tan = 0.268;     // tan(fov / 2): half a screen height in tan units
 uniform float sky_lower_at = 0.12;
 uniform float sky_upper_at = 0.55;
@@ -57,9 +59,11 @@ float calm_near(float l, float t, float room) {
 	return l - d + d / (1.0 + d / room);
 }
 
-// The tan of the elevation of a direction from the camera, in world axes.
+// The tan of the elevation of a direction from the camera, in world axes; "up" is where the planet's middle is straight below the lens, when sky_lean says so. With no lean it's v.y and v.xz to the bit.
 float elevation(vec3 v) {
-	return v.y / max(0.0001, length(v.xz));
+	float up = v.y * sky_lean.y + v.z * sky_lean.x;
+	float off = v.z * sky_lean.y - v.y * sky_lean.x;
+	return up / max(0.0001, length(vec2(v.x, off)));
 }
 
 // Aerial haze for the ground and the water seen along `view` (from the camera, world axes), `depth` behind the fighter

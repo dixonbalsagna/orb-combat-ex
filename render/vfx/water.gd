@@ -12,6 +12,7 @@ const DEFAULTS: Dictionary = {
 	"plunge": {"height_per_speed": 0.25, "height_min": 300.0, "height_max": 3500.0, "streaks_base": 22, "streaks_per_scale": 18, "cone_deg": 26.0, "column_puffs_base": 6, "column_puffs_per_scale": 5, "rebound_delay": 0.28, "rebound_share": 0.45},
 	"beam": {"throw_chance": 0.3, "throws_per_tick": 4, "streaks_per_throw": 4, "power_gain": 0.35, "puff_every": 2, "forward_deg_min": 20.0, "forward_deg_max": 60.0},
 	"wake": {"min_speed": 2200.0, "max_height": 160.0, "streaks_per_tick": 2, "puff_every": 4},
+	"slide_in": {"above": 150.0},      # the splash where a sliding body runs into water (switch: plough.json slide_in): how high over the surface it may be
 	"caps": {"spray_alive": 260, "per_tick": 60},
 	"fill": {"lip_every": 2, "lip_streaks": 2, "lip_foam_min": 50.0, "lip_foam_max": 110.0, "start_streaks": 4, "rim_streaks": 8, "rim_foams": 3, "rim_reach": 70.0, "bore_streaks": 12, "bore_foams": 4, "seep_foams": 4, "max_fronts": 4},
 	"wave": {"streaks_per_pulse": 3, "foam_per_pulse": 1, "rim_streaks": 10, "rim_foams": 3, "max_waves": 3},
@@ -69,9 +70,21 @@ var beam_hits: int = 0
 var wakes: int = 0
 var _tick_n: int = 0             # spray spawned this tick (budget caps.per_tick)
 var _wake_t: int = 0
+var _in: Dictionary = {}            # slot -> [launched and sliding on the last tick, over water then]
+var slide_ins: int = 0
 var _beam_tick: int = -1
 var _beam_n: int = 0
 var _beam_throws: int = 0
+# The crater rims by place, so a fill's front looks only at the rims near it and not at every crater on record.
+const RIM_CELL: float = 512.0    # the width aimed at for one cell, in units (the cells divide the arena evenly)
+var _rim_src: Array = []         # the records the index was built from: the same objects, in the crater list's order
+var _rim_cells: Dictionary = {}  # cell -> Array of codes (a record's serial * 2, + 1 for the rim at x + r), ascending: the crater list's order
+var _rim_base: int = 0           # the serial of _rim_src[0]; serials count up, so nothing is renumbered when the oldest goes
+var _rim_n: int = 0              # cells round the arena
+var _rim_w: float = 0.0          # one cell's width
+var _rim_len: float = -1.0       # the arena length the index was built for (-1: none)
+var rim_builds: int = 0          # counters for the tests: full builds ...
+var rim_updates: int = 0         # ... and changes followed in place
 
 
 static func warm() -> void:
@@ -99,6 +112,8 @@ func reset() -> void:
 	plunges = 0
 	slaps = 0
 	_spd.clear()
+	_in.clear()
+	slide_ins = 0
 	beam_hits = 0
 	wakes = 0
 	_tick_n = 0
@@ -118,11 +133,38 @@ func reset() -> void:
 	douses = 0
 	steam_puffs = 0
 	_front_id = 0
+	_rim_src = []
+	_rim_cells.clear()
+	_rim_len = -1.0
+	_rim_base = 0
+	rim_builds = 0
+	rim_updates = 0
 
 
 ## Called once per tick before the events: the spawn budget starts again.
 func begin_tick() -> void:
 	_tick_n = 0
+
+
+## A body sliding along the ground that runs into water splashes where it goes in. The match slows it nowhere yet: this is the picture only. None where the
+## match's own splash or skim is on that spot this tick.
+func slide_in(S: SimState, events: Array) -> void:
+	if not VfxPlough.slide_in_on():
+		return
+	for i in range(S.fighters.size()):
+		var f = S.fighters[i]
+		var was: Array = _in.get(i, [false, false])
+		var surf: float = WorldWater.surfaceAt(S, f.x)
+		var wet: bool = surf != WorldWater.DRY
+		_in[i] = [f.state == "launched" and f.slide > 0.0, wet]
+		if not (was[0] and wet and not was[1] and f.state == "launched" and f.y - surf < p("slide_in", "above")):
+			continue
+		if events.any(func(e): return (e.type == "splash" or e.type == "skim") and absf(SimWrap.sdx(float(e.x), f.x)) < 400.0):
+			continue
+		slide_ins += 1
+		debris.z_shift = f.z
+		skim(S, f.x, surf, maxf(float(f.slide), absf(f.vx)), 1)
+		debris.z_shift = 0.0
 
 
 ## Size of an effect from speed and the power tier: 1 at the reference speed and tier 1.
@@ -450,20 +492,98 @@ func _lip(S: SimState, xf: float, side: float) -> void:
 		_foam(xf, y + 6.0, fx, fy, fs, fl)
 
 
-## Where a front crosses the rim of a crater: the water pours over it, a burst of spray and foam, once a rim.
+## Where a front crosses the rim of a crater: the water pours over it, a burst of spray and foam, once a rim. Only the rims the index holds near xf are looked at, in the crater list's order (the bursts draw
+## from one stream, so the order is part of the picture).
 func _rims(S: SimState, f: Front, xf: float, side: float) -> void:
 	var reach: float = p("fill", "rim_reach")
-	for c in S.craters:
+	_rim_index(S)
+	for code: int in _rims_near(xf, reach):
+		var c = _rim_src[(code >> 1) - _rim_base]
 		if absf(SimWrap.sdx(f.x0, c.x)) > f.r + float(c.r) + 200.0:
 			continue
-		for rs in [-1.0, 1.0]:
-			var rx: float = SimWrap.wrap(c.x + rs * float(c.r))
-			var key: int = int(round(rx))
-			if f.rims.has(key) or absf(SimWrap.sdx(xf, rx)) > reach:
-				continue
-			f.rims[key] = true
-			rim_bursts += 1
-			_burst(S, rx, side, int(p("fill", "rim_streaks")), int(p("fill", "rim_foams")))
+		var rs: float = 1.0 if (code & 1) == 1 else -1.0
+		var rx: float = SimWrap.wrap(c.x + rs * float(c.r))
+		var key: int = int(round(rx))
+		if f.rims.has(key) or absf(SimWrap.sdx(xf, rx)) > reach:
+			continue
+		f.rims[key] = true
+		rim_bursts += 1
+		_burst(S, rx, side, int(p("fill", "rim_streaks")), int(p("fill", "rim_foams")))
+
+
+## Bring the rim index up to the crater list. The tests are the engine's own comparisons of arrays, record by record as objects: unchanged, or records dropped off the front and appended (what a dig does, at the cap
+## and under it), followed in place; anything else (a record swapped or replaced, one gone from the middle, a whole other list, the other ring's line) is a full build. A record's x and r are set when it is dug
+## and never written again (WorldCrater), so the same records in the same order have the same rims. _rim_src holds the records, so a freed record's place cannot be taken by a new one unseen. Reads the sim only.
+func _rim_index(S: SimState) -> void:
+	if _rim_len == SimConst.W:
+		if S.craters == _rim_src:
+			return
+		if _rim_follow(S):
+			return
+	_rim_len = SimConst.W
+	_rim_src = S.craters.duplicate()
+	_rim_base = 0
+	_rim_n = maxi(int(SimConst.W / RIM_CELL), 1)
+	_rim_w = SimConst.W / float(_rim_n)
+	_rim_cells.clear()
+	rim_builds += 1
+	for i in range(_rim_src.size()):
+		_rim_put(_rim_src[i], i)
+
+
+## The usual change, in place: the list is the old one less some of its oldest, with some new ones on the end. False, with nothing touched, when it is not.
+func _rim_follow(S: SimState) -> bool:
+	if S.craters.is_empty():
+		return false
+	var gone: int = _rim_src.find(S.craters[0])
+	if gone < 0:
+		return false
+	var kept: int = _rim_src.size() - gone
+	if kept > S.craters.size() or S.craters.slice(0, kept) != _rim_src.slice(gone):
+		return false
+	for i in range(gone):
+		var c = _rim_src[i]
+		for k in range(2):
+			var a = _rim_cells.get(_rim_cell(c, k))
+			if a != null:
+				a.erase((_rim_base + i) * 2 + k)
+	_rim_base += gone
+	for i in range(kept, S.craters.size()):
+		_rim_put(S.craters[i], _rim_base + i)
+	_rim_src = S.craters.duplicate()
+	rim_updates += 1
+	return true
+
+
+## The cell of a record's rim: k 0 at x - r, 1 at x + r.
+func _rim_cell(c, k: int) -> int:
+	var rs: float = 1.0 if k == 1 else -1.0
+	var rx: float = SimWrap.wrap(c.x + rs * float(c.r))
+	return posmod(int(floor(rx / _rim_w)), _rim_n)
+
+
+## Both rims of a record into their cells. A serial is higher than every one there, so each cell stays ascending.
+func _rim_put(c, serial: int) -> void:
+	for k in range(2):
+		var cell: int = _rim_cell(c, k)
+		var a = _rim_cells.get(cell)
+		if a == null:
+			_rim_cells[cell] = [serial * 2 + k]
+		else:
+			a.append(serial * 2 + k)
+
+
+## The codes of every rim in a cell that reach of x touches (a unit over, for rounding), ascending. All that are within reach are among them, across the seam too.
+func _rims_near(x: float, reach: float) -> Array:
+	var lo: int = int(floor((x - reach - 1.0) / _rim_w))
+	var hi: int = int(floor((x + reach + 1.0) / _rim_w))
+	var out: Array = []
+	for k in range(mini(hi - lo + 1, _rim_n)):
+		var a = _rim_cells.get(posmod(lo + k, _rim_n))
+		if a != null:
+			out.append_array(a)
+	out.sort()
+	return out
 
 
 ## Where two fronts meet (one from each side of a basin): a bore splash, once for the pair.

@@ -337,6 +337,19 @@
           "additionalProperties": false,
           "properties": {"minBh": {"type": "integer", "minimum": 1, "maximum": 20}}
         },
+        "skid": {
+          "type": "object",
+          "description": "The dig's rumble (docs/controls/brake-let-go.md, switches.hapticSkid): the two levels, the two ticks (the practice room's other rumble), the length of each renewed pulse (ms), how often it is renewed (everyMs) and how long a one-off pulse is left to play first (afterPulseMs).",
+          "additionalProperties": false,
+          "properties": {
+            "heavy": {"type": "object", "additionalProperties": false, "properties": {"weak": {"type": "number", "minimum": 0, "maximum": 1}, "strong": {"type": "number", "minimum": 0, "maximum": 1}, "handheldMs": {"type": "integer", "minimum": 10, "maximum": 500}}},
+            "light": {"type": "object", "additionalProperties": false, "properties": {"weak": {"type": "number", "minimum": 0, "maximum": 1}, "strong": {"type": "number", "minimum": 0, "maximum": 1}, "handheldMs": {"type": "integer", "minimum": 10, "maximum": 500}}},
+            "ticks": {"type": "object", "additionalProperties": false, "properties": {"weak": {"type": "number", "minimum": 0, "maximum": 1}, "strong": {"type": "number", "minimum": 0, "maximum": 1}, "ms": {"type": "integer", "minimum": 20, "maximum": 200}, "gapMs": {"type": "integer", "minimum": 20, "maximum": 300}, "leadMs": {"type": "integer", "minimum": 0, "maximum": 300}}},
+            "ms": {"type": "integer", "minimum": 40, "maximum": 1000},
+            "everyMs": {"type": "integer", "minimum": 20, "maximum": 500},
+            "afterPulseMs": {"type": "integer", "minimum": 0, "maximum": 1000}
+          }
+        },
         "sharpBoost": {
           "type": "number",
           "minimum": 0,
@@ -989,6 +1002,17 @@
         "^_": true
       }
     },
+    "netSeat": {
+      "type": "object",
+      "description": "switches.netSeat's stick lines: a stick takes the seat as it goes from under stickRest to stickTake or past it.",
+      "additionalProperties": false,
+      "required": ["stickTake", "stickRest"],
+      "properties": {
+        "_note": {"type": "string"},
+        "stickTake": {"type": "number", "minimum": 0.2, "maximum": 1},
+        "stickRest": {"type": "number", "minimum": 0, "maximum": 0.5}
+      }
+    },
     "switches": {
       "type": "object",
       "description": "Parked behaviours (docs/controls/brake-and-grapple.md): each is off until its owner switches it on. Optional: absent is off.",
@@ -999,7 +1023,19 @@
         },
         "airBrakeGuard": {
           "type": "boolean",
-          "description": "While the host says a Simple slot's fighter is sent, Guard held sets stanceMask bit 8, the air brake's (off)."
+          "description": "While the host says a Simple slot's fighter is sent, Guard held sets stanceMask bit 8, the air brake's (docs/controls/brake-held.md)."
+        },
+        "skidSignals": {
+          "type": "boolean",
+          "description": "The skid's two signals (docs/controls/brake-let-go.md): brakeHeld while the finger is on the brake's button (LT, Space, Period; Guard on Simple and touch; or its toggle is on), and brakeLetGo for one tick when the player's own finger comes off a press made after they were thrown. Off."
+        },
+        "hapticSkid": {
+          "type": "boolean",
+          "description": "The dig's rumble (docs/controls/brake-let-go.md): heavy while digging, a light buzz once letting go would get the fighter up. Off."
+        },
+        "airBrakeOverCharge": {
+          "type": "boolean",
+          "description": "While a fighter is sent and the brake's button is held, RT (and a pending LT+RT chord) does not take stanceMask bit 8 away (docs/controls/brake-held.md)."
         },
         "grappleReads": {
           "type": "boolean",
@@ -1052,6 +1088,18 @@
         "flickKept": {
           "type": "boolean",
           "description": "Set together with the director's flickKeep (data/director/stick.json): the director holds a flick it cannot start yet, quietly, up to 90 ticks, so the hub waits strike.refuseTicksKept instead of strike.refuseTicks before it calls a stick request unanswered (docs/controls/flick-kept.md). Off: refuseTicks, as before."
+        },
+        "padAnswers": {
+          "type": "boolean",
+          "description": "The input half of the trial row pad_answers (data/director/interrupts.json press.padAnswers is the other): with the push-twice strike style, a right-stick push back at rest within strike.dwell is the plain strike; only a push kept out past it stays charged until the next push."
+        },
+        "lonePad": {
+          "type": "boolean",
+          "description": "One person against the computer: a pad pressed while nothing has pressed that person's fighter since the match started takes it over; otherwise it joins as player two, as before. Off: a late pad always joins as player two."
+        },
+        "netSeat": {
+          "type": "boolean",
+          "description": "A network match's one seat (SimInputHub.set_net_seat; the values in the netSeat block): whatever was last used on the PC drives its one fighter, and the other PC's takes no device of this one. Off: the host's choice at match start."
         },
         "dashHandover": {
           "type": "boolean",

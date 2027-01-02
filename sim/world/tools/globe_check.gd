@@ -69,7 +69,9 @@ func _init() -> void:
 
 ## The slots: a crater's record carries its numbers in the last four; a segment's too; they are folded into the hash.
 func _slots() -> void:
-	print("slots and hash")
+	var floodWas: bool = WorldFill.floodOn()
+	WorldFill.setFlood(false)   # these rows are about a dry record's slots and hash: with the planet's water on the spot may hold water by right
+	print("slots and hash (water.json flood off, set here)")
 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
 	var S := _mk()
 	ok(S.frame != null and S.planetGen == 3, "a gen 3 match has a frame (the planet store is the ground)")
@@ -96,6 +98,7 @@ func _slots() -> void:
 	WorldStore.add(D, q[0], q[1], q[2], 100.0, 10.0, 2.0, 1.0, 0, 0, 5.0, 0, 0)
 	ok(A.storeHash != D.storeHash, "the record it supersedes is folded into the hash")
 	ok(S.store.size() == WorldStore.STRIDE, "a record is 16 numbers")
+	WorldFill.setFlood(floodWas)
 
 
 ## No shafts: 20 hits on one spot, repeats off and on.
@@ -421,7 +424,7 @@ func _coast(S: SimState) -> Dictionary:
 	return {}
 
 
-func _inlandX(S: SimState, lo: float, hi: float = 1.0e9) -> float:
+func _inlandX(S: SimState, lo: float, hi: float = 1.0e9, marsh: bool = false) -> float:
 	# a point on the line whose ground is above lo with no sea or low ground within 3,000 units either way
 	var nc: float = float(SimConst.NC) * SimConst.COL
 	var P: WorldPlanet.Planet = WorldPlanet.make(int(S.planetRing.seed))
@@ -437,6 +440,9 @@ func _inlandX(S: SimState, lo: float, hi: float = 1.0e9) -> float:
 		for j in range(-12, 13):
 			if hs[(i + j + n) % n] < 6.0:
 				good = false
+		if good:   # a wet biome's ground water is a source (flood.table): inland with no source is ground with no table
+			SimField.pointAt(S, float(i) * step)
+			good = (float(WorldFill._at(S, [SimField.ox, SimField.oy, SimField.oz], 1)[2]) > WorldStore.DRY * 0.5) == marsh
 		if good:
 			return float(i) * step
 	return -1.0
@@ -446,12 +452,21 @@ func _inlandX(S: SimState, lo: float, hi: float = 1.0e9) -> float:
 func _water() -> void:
 	print("water where it could come from (B1)")
 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
+	var cut_was: bool = WorldCraters.G_CUT_ONLY
+	WorldCraters.setCutOnly(true)   # as Orb's copies have it: a crater only cuts, so the low side stays open (with it off the levelled floor raises a bank against the sea)
 	WorldFill.setFlood(false)
 	var S := _mk()
 	var c: Dictionary = _coast(S)
 	ok(not c.is_empty(), "a low coast is found on planet 7 (x %.0f, ground %.1f)" % [c.get("x", -1.0), c.get("h", 0.0)])
 	if c.is_empty():
 		return
+	# the hole is put where its own bowl reaches the water: _coast stands 600 back from the shore, and a bowl that stops short is dry by right
+	var probe := _mk()
+	_hit(probe, c.x, 30.0)
+	var bowl: float = probe.store[4]
+	SimCore.dispose(probe)
+	c.x = float(c.x) + 600.0 - 0.5 * bowl
+	print("      the hole: radius %.0f, %.0f back from the shore" % [bowl, 0.5 * bowl])
 	# off: no record holds water
 	var off = _hit(S, c.x, 30.0)
 	ok(off != null and S.store[WorldStore.O_WATER] == WorldStore.DRY, "with the switch off a coastal crater holds no water")
@@ -461,6 +476,7 @@ func _water() -> void:
 	var q: Array = _centre(C, 0)
 	var lv: float = C.store[WorldStore.O_WATER]
 	ok(coast != null and lv == 0.0, "with it on, a crater beside the sea holds water at the sea's level (%.1f)" % lv)
+	C.T += 10.0   # (the pool has risen)
 	var d: float = WorldFill.floodDepth(C, q[0], q[1], q[2], c.h - coast.depth)
 	ok(d > 0.0, "... and the pool is %.1f deep at its centre (ground %.1f under a level of 0)" % [d, c.h - coast.depth])
 	ok(WorldField.recordWater(C, q[0], q[1], q[2], c.h - coast.depth) >= d, "the world's water read (recordWater) sees it")
@@ -473,11 +489,25 @@ func _water() -> void:
 	WorldFill.setFlood(true)
 	ok(absf(ndOff - nd) < 1.0e-6 or ndOff > 0.0, "... and with the switch off the same hole at the coast reads as the sea, as it did (%.1f)" % ndOff)
 	# inland: no source, no water
-	var ix: float = _inlandX(C, 30.0, 95.0)
-	ok(ix >= 0.0, "an inland point is found (x %.0f)" % ix)
+	var ix: float = -1.0
+	var under: float = 0.0
+	for hi in [95.0, 105.0, 120.0, 140.0, 170.0, 300.0, 600.0, 1200.0, 2400.0, 1.0e9]:   # the lowest inland ground that will do, from under 95 upwards (the switch-off row below needs a hole that ends under the sea's level)
+		ix = _inlandX(C, 30.0, hi)
+		under = hi
+		if ix >= 0.0:
+			break
+	ok(ix >= 0.0, "an inland point is found (x %.0f, the ground under %.0f; no sea or low ground within 3,000, no water table)" % [ix, under])
 	if ix >= 0.0:
+		var E: float = 30.0   # deep enough to end under the sea's level: the switch-off row below needs it
+		for e_ in [30.0, 60.0, 120.0, 240.0, 480.0]:
+			E = e_
+			var Q := _mk()
+			_hit(Q, ix, E)
+			SimField._fresh(Q)
+			if SimField.col(Q, int(floor(SimWrap.wrap(ix) / SimConst.COL)) % SimConst.NC) < -6.0:
+				break
 		var I := _mk()
-		var inl = _hit(I, ix, 30.0)
+		var inl = _hit(I, ix, E)
 		var qi: Array = _centre(I, 0)
 		ok(inl != null and I.store[WorldStore.O_WATER] == WorldStore.DRY, "an inland crater with no source holds no water")
 		ok(WorldFill.floodDepth(I, qi[0], qi[1], qi[2], -50.0) == 0.0, "... and the flood reads nothing there")
@@ -486,11 +516,26 @@ func _water() -> void:
 		ok(SimField.nativeDepth(I, icol, 0.0) == 0.0, "... and the strip's native water there is none: no sea in an inland hole however deep (%.1f deep, floor %.1f)" % [inl.depth, SimField.col(I, icol)])
 		WorldFill.setFlood(false)
 		var I2 := _mk()
-		_hit(I2, ix, 30.0)
+		_hit(I2, ix, E)
 		SimField._fresh(I2)
 		var wasSea: float = SimField.nativeDepth(I2, icol, 0.0)
 		ok(wasSea > 0.0, "(with the switch off the same hole reads as the sea, %.1f deep: the sourceless water this removes)" % wasSea)
 		WorldFill.setFlood(true)
+	# inland in a marsh: its ground water is a source (the biome's table), and it stands no higher than the crater's lowest lip
+	var mx: float = _inlandX(C, 30.0, 1.0e9, true)
+	if mx < 0.0:
+		print("  (no marsh on this planet's line: the marsh row is not run)")
+	else:
+		var M := _mk()
+		var mr = _hit(M, mx, 30.0)
+		var mq: Array = _centre(M, 0)
+		var lip: float = INF
+		var b: Array = WorldGlobe.basis(mq)
+		for bi in range(WorldFill.K_FLOOD_BEARINGS):
+			lip = minf(lip, WorldFill._surface(WorldFill._at(M, WorldGlobe.pointAt(mq, b, bi, mr.r * WorldFill.K_LIP), 1)))
+		var mw: float = M.store[WorldStore.O_WATER]
+		var table: float = float(WorldFill._at(M, mq, 1)[2])
+		ok(mw == WorldStore.DRY or mw <= lip + 1.0e-6, "a marsh's hole at x %.0f holds no water above its lowest lip (water %s, lip %.1f, the ground water stands at %.1f: %s)" % [mx, "none" if mw == WorldStore.DRY else "%.1f" % mw, lip, table, "the lip holds it down" if table > lip else "under the lip here"])
 	# shallow holes look for no source
 	var Sh := _mk()
 	var shallow = WorldCrater.dig(Sh, c.x, 0.02, Sh.fighters[0], "impact")
@@ -498,6 +543,7 @@ func _water() -> void:
 	# a trench cut on from the coast fills along its length: each piece takes the level of the one it overlaps
 	var T := _mk()
 	var P: WorldPlanet.Planet = WorldPlanet.make(int(T.planetRing.seed))
+	_hit(T, c.x, 30.0)   # the crater beside the sea, which the sea gets into: the trench is cut on from it (water passes no bank: a trench that reaches no water holds the ground's)
 	var pts: Array = []
 	for i in range(4):
 		SimField.pointAt(T, c.x - 400.0 * float(i))
@@ -524,6 +570,7 @@ func _water() -> void:
 			wet += 1
 	ok(wet >= 1, "the coastal records hold water (%d)" % wet)
 	WorldFill.setFlood(false)
+	WorldCraters.setCutOnly(cut_was)
 
 
 ## Reads the columns round the blows at both levels, so the field's memos are filled.

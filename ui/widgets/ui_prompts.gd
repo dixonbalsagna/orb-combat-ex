@@ -50,7 +50,7 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Arr
 		return out
 	var style: String = str(o.get("glyph_style", "neutral"))
 	var preset: String = UiHints.preset_id(m, o)
-	var left: bool = m.left_side
+	var left: bool = bool(o.get("left", m.left_side))   # (the row can stand in the other column: it is laid from that column's edge)
 	var gap: float = maxf(6.0 * s, 4.0)
 	var grid: bool = touch and bool(o.get("touch_grid", false))
 	var h: float = minf(maxf(26.0 * s, 20.0), rect.size.y * 0.8)

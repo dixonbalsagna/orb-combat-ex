@@ -69,15 +69,12 @@
  },
  "control": {"group": "pile_on:near", "press": "X tap", "swallow": "west"},
  "differs": [
-  {"presses": ["A tap", "A held", "RT+A", "LT+A"], "at": ["near", "far"], "does": ["refused:horde_grab"], "why": "Pile-On has no grab yet; the press is refused with a knock and 'Not now' (controller-map.md, A).", "modes": ["pile_on"]},
+  {"presses": ["A tap", "A held", "LB+A", "RT+A", "LT+A"], "at": ["near", "far"], "does": ["refused:horde_grab"], "why": "Pile-On has no grab yet; the press is refused with a knock and 'Not now' (controller-map.md, A).", "modes": ["pile_on"]},
   {"presses": ["Right stick flick", "LB + right stick flick", "LT + right stick flick"], "modes": ["pile_on"], "at": ["far"], "does": ["medium"], "why": "A right stick flick is a medium blow in Pile-On (one on one: a medium close, a quick from far; controller-map.md, right stick)."},
-  {"presses": ["Right stick held"], "modes": ["pile_on"], "at": ["near", "far"], "does": ["big", "charge"], "why": "A held right stick charges to the big blow in Pile-On (controller-map.md)."},
-  {"presses": ["LT+B"], "modes": ["pile_on_p2"], "at": ["far"], "does": ["swing"], "why": "After LT's dodge the nearest body is further than a Pile-On blow flies, so B swings at the air."}
+  {"presses": ["Right stick held"], "modes": ["pile_on"], "at": ["near", "far"], "does": ["big", "charge"], "why": "A held right stick charges to the big blow in Pile-On (controller-map.md)."}
  ],
  "silent": [
-  {"presses": ["D-pad up", "D-pad left", "D-pad down", "D-pad right", "L3", "R3", "Back", "Back + D-pad left"], "modes": ["one_on_one", "two_players", "pile_on", "pile_on_p2"], "at": ["near", "far"], "why": "No fighting use on today's pad (controller-map.md, 'What each control does today'); L3's brace needs a flight to brace against."},
-  {"presses": ["LB+A"], "modes": ["one_on_one", "two_players", "pile_on", "pile_on_p2"], "at": ["near", "far"], "why": "Reversal and deflect: with nothing coming in there is nothing to counter (controller-map.md)."},
-  {"presses": ["RB+A"], "modes": ["one_on_one", "two_players", "pile_on", "pile_on_p2"], "at": ["near"], "why": "A mine is not laid within 3 body heights (controller-map.md)."}
+  {"presses": ["D-pad up", "D-pad left", "D-pad down", "D-pad right", "L3", "R3", "Back", "Back + D-pad left"], "modes": ["one_on_one", "two_players", "pile_on", "pile_on_p2"], "at": ["near", "far"], "why": "No fighting use on today's pad (controller-map.md, 'What each control does today'); L3's brace needs a flight to brace against."}
  ],
  "faults": [
  ]

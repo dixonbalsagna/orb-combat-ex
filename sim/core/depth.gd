@@ -16,6 +16,12 @@ static var _loaded: bool = false
 static var _hash: String = ""
 static var _errors: Array = []
 static var _on: bool = false
+static var _dash: bool = false      # "dashThrough".enabled: a high form's dash goes through houses (SimFighter.dashThrough)
+static var _fall: bool = false      # "fallWhenDown".enabled: a body down or sliding falls into a new hole
+static var _fallDrop: float = 0.5   # ... when the floor goes more than this many body heights in a tick
+static var dashFromTier: float = 4.0
+static var dashMinShare: float = 0.6
+static var dashDamageShare: float = 1.0
 static var _walls: bool = false     # ADR 0015's switch: the contact for every body, depth on or off (data "walls")
 static var cap: float = 0.0          # the most a drift in depth moves a fighter, units a second
 static var margin: float = 0.0       # his centre keeps this far from a standing building's face, units
@@ -63,6 +69,17 @@ static func _ensure() -> void:
 	if not (wl is bool):
 		_err("walls: must be true or false, got " + str(wl))
 	_walls = wl is bool and wl
+	var dt = j.get("dashThrough", {})
+	if not (dt is Dictionary):
+		_err("dashThrough: must be a block")
+		dt = {}
+	_dash = dt.get("enabled", false) == true
+	var fw: Dictionary = j.get("fallWhenDown", {})
+	_fall = fw.get("enabled", false) == true
+	_fallDrop = float(fw.get("minDrop", 0.5))
+	dashFromTier = float(dt.get("fromTier", 4))
+	dashMinShare = float(dt.get("minShare", 0.6))
+	dashDamageShare = float(dt.get("damageShare", 1.0))
 	cap = _num("maxBhPerSec", j.get("maxBhPerSec"), false) * BH
 	margin = _num("faceMarginBh", j.get("faceMarginBh"), true) * BH
 	var wo = j.get("wayOut", {})
@@ -119,6 +136,21 @@ static func enabled() -> bool:
 
 ## ADR 0015's switch ("walls"): buildings collide for every body, depth on or off. A match's setup may set its own
 ## ("walls": true or false). Off when the data names none.
+static func dashThrough() -> bool:
+	_ensure()
+	return _dash
+
+
+static func fallWhenDown() -> bool:
+	_ensure()
+	return _fall
+
+
+static func fallDrop() -> float:
+	_ensure()
+	return _fallDrop * BH
+
+
 static func walls() -> bool:
 	_ensure()
 	return _walls

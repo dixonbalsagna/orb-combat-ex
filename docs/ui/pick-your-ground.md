@@ -93,3 +93,26 @@ The sea floor is not offered: a fight starts on dry land.
 | How long the look at the planet takes on each size (World will write it in [pick-a-kind.md](../world/pick-a-kind.md)) | World |
 | The plain names of the kinds: "Rift" and "Old high ground" mean little to some. Art's pictures carry them | Narrative |
 | The order. After rock follows the plates; lava waits on the new plates (Game Design) | EP |
+
+## 6. The ice age for one spot (proposed 2026-12-23, not built)
+
+For [the throw on other grounds](../design/the-throw-on-other-grounds.md): the same spot, frozen.
+
+**Where:** the sheet's ninth place, bottom right, empty today. It is a switch, not a ninth tile: a plain button with no picture, because the eight tiles are kinds of ground and this is the age of the planet, on whichever of them is picked. No page gains a row, nothing moves, the d-pad reaches it like a tile, and A or a click flips it with the sheet still open.
+
+**What it says** (all new; cleared by Legal, RL-523). Legal's condition: "ice age" stays in sentence case, as a setting's label only; never "Ice Age" as the name of a mode, a stage or an event.
+
+| When | Words |
+| :--- | :--- |
+| The button | "Ice age: Off", "Ice age: On" |
+| Lit, and this spot has a frozen age | "The same place, frozen. A thrown fighter slides further." |
+| Lit, and it has none | "No ice age for this ground." |
+| The setup row and the "This match" card, on | "Medium, Folded range, ice age" |
+| The friend's card, on | "Starts on: Folded range, ice age" |
+
+**When it works:** only on a kind picked by hand whose spot World has proved fair both as it is and frozen. Anywhere else the button stays in its place, quiet. On "Surprise me" it is quiet too. Picking a ground with no frozen age turns it Off. Like the kind, it is kept while the game is open and never written down.
+
+**What it needs from others, so it is not a UI change alone:**
+
+- **World:** which spots have a frozen age (none is proved today), and the start as it is at Normal together with the Cold climate step. Today any dial step throws the worked-out start away, and `dials.json` is off, where every step reads as Normal. The two cold lines on Design's page come first.
+- **The hosts:** the match's setup carries the climate step, on one PC and between two.

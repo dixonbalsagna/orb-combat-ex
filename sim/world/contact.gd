@@ -31,6 +31,11 @@ static var K_SKIM_MAX: float = 6.0
 static var K_SKIM_LIFT: float = 0.65
 static var K_SKIM_KEEP: float = 0.85
 static var K_SINK: float = 200.0
+static var BED_ON: bool = false   # water.bed.enabled; sim/core/tools/bed_slide_check.gd turns it on for itself
+static var K_BED_DRAG: float = 0.0
+static var K_BED_IN: float = 0.0
+static var K_BED_OUT: float = 0.0
+static var K_BED_PRICE: float = 0.0
 static var K_MAXC: int = 8
 static var K_MAXC_POWER: int = 3   # contact.json power.maxContacts: the ground contacts a send may make under the power model (a skim keeps K_MAXC)
 static var K_MAXT: int = 240
@@ -117,6 +122,9 @@ class Body:
 	var rics: int = 0             # Simulation's ricochets in this send's row so far (SimRicochet.inRow): a glance's cap
 	var sized: bool = false       # the send carries its own trench size (trench.json sized): it slides to a stop, no roll and no bounce
 	var swallow: bool = false     # biomes W6: the launch is a MARSH SWALLOW (its first landing is a slam that embeds; the runtime's only)
+	var grip: float = 1.0         # the ground's friction on him, as a multiple: LT digging (sim/core/skid.gd); 1 with no dig
+	var deep: bool = false        # sliding in water deep enough to slow him (contact.json water.bed; kept as WorldBrunt.MARK_DEEP)
+	var stopT: int = 0            # ticks left of a get-up's even stop (sim/core/skid.gd); 0: not getting up
 
 
 # ===================================================================== data
@@ -142,22 +150,45 @@ static func enabled() -> bool:
 	return on
 
 
+## water.json's flood keys that only holes which hold water read (the planet change): left out of the hash while nothing reads them.
+const HOLE_KEYS: Array = ["wayStep", "wayTol", "riverStep", "groundWater", "seep", "lipBearings", "lipFine", "lipSpacing", "seaStands"]
+
+
 ## A hash of the data file's text, for the replay header's data hash.
 static func dataHash() -> String:
 	if not _loaded:
 		_load()
 	var h := SimHash.Hasher.new()
 	h.text("biomes.contact")
-	FighterData._canon(h, _parsed)   # the parsed data without the "_" notes, like the other loaders: a changed note keeps old replays
+	var c: Dictionary = _parsed
+	if not bool((c.get("leave", {}) as Dictionary).get("crestBack", false)):   # off: left out, the hash as it was
+		c = c.duplicate(true)
+		(c.get("leave", {}) as Dictionary).erase("crestBack")
+	if not bool((c.get("leave", {}) as Dictionary).get("throwBefore", false)):
+		(c.get("leave", {}) as Dictionary).erase("throwBefore")
+	if not bool((c.get("bounce", {}) as Dictionary).get("faceCap", false)):
+		(c.get("bounce", {}) as Dictionary).erase("faceCap")
+	if c.has("houseFallNoCrater") and not bool(c.houseFallNoCrater):   # off: left out, so a replay's header is as it was before the key
+		c = c.duplicate()
+		c.erase("houseFallNoCrater")
+	FighterData._canon(h, c)   # the parsed data without the "_" notes, like the other loaders: a changed note keeps old replays
 	if WorldFill.on():
 		h.text("biomes.water")
-		FighterData._canon(h, WorldFill.parsed())   # water v2's switch, on: a replay must know
+		var w: Dictionary = WorldFill.parsed()
+		if not WorldFill.floodOn() and not WorldRivers.enabled() and w.has("flood"):   # nothing reads these then: they move no replay's header
+			w = w.duplicate(true)
+			for k in HOLE_KEYS:
+				(w.flood as Dictionary).erase(k)
+		FighterData._canon(h, w)   # water v2's switch, on: a replay must know
 	if WorldFill.surfaceOn():
 		h.text("biomes.surface")
 		FighterData._canon(h, WorldFill.data().surface)   # the surfacing rule, on: a replay must know
 	if WorldFill.floorOn():
 		h.text("biomes.floor")
-		FighterData._canon(h, WorldFill.data().floor)   # the floor of a lake or the sea, on: a replay must know (and wade.below, which it reads)
+		var fl: Dictionary = (WorldFill.data().floor as Dictionary).duplicate()
+		if not bool(fl.get("builtBed", false)):
+			fl.erase("builtBed")   # off, it changes nothing a replay could see
+		FighterData._canon(h, fl)   # the floor of a lake or the sea, on: a replay must know (and wade.below, which it reads)
 		FighterData._canon(h, WorldFill.data().wade)
 	if WorldFire.on():
 		h.text("biomes.fire")
@@ -170,11 +201,22 @@ static func dataHash() -> String:
 		FighterData._canon(h, WorldTrench.data())   # the trench by force, on: a replay must know
 	if WorldCraters.on():
 		h.text("biomes.craters")
-		FighterData._canon(h, WorldCraters.parsed())   # a slam's crater by material, on: a replay must know
+		var cr: Dictionary = WorldCraters.parsed()
+		if cr.has("globe"):   # the held floor's two numbers are added below, on: off they move no replay's header
+			cr = cr.duplicate(true)
+			(cr.globe as Dictionary).erase("flattenHeld")
+		if not bool((cr.get("globe", {}) as Dictionary).get("rimEase", false)):   # off: left out
+			cr = cr.duplicate(true)
+			(cr.globe as Dictionary).erase("rimEase")
+			(cr.globe as Dictionary).erase("flattenSpare")
+		FighterData._canon(h, cr)   # a slam's crater by material, on: a replay must know
 	if WorldCraters.globeHeapRecords():
 		h.text("craters.globe.heapRecords")   # heaps as records: as cutOnly below
 	if WorldCraters.globeCutOnly():
 		h.text("craters.globe.cutOnly")   # craters that only cut (read whether or not the module is on): a replay made with it can't play without it
+	if WorldCraters.globeFlattenHeld():
+		h.text("craters.globe.flattenHeld")   # the level floor held to the repose slope: a replay made with it can't play without it
+		FighterData._canon(h, {"spare": WorldCraters.globeFlattenSpare()})
 	return h.hex()
 
 
@@ -215,6 +257,26 @@ static func _load() -> void:
 
 
 static var _slideWas: float = -1.0   # tumble.endBelow as the data had it before setSlideOut turned it on; -1: not turned on by it
+static var _bedWas: int = -1   # water.bed.enabled as the data had it before setBed turned it on (0 or 1); -1: not turned on by it
+
+
+## The sea bed's drag (water.bed.enabled) on or off in this process as in a build whose file says so (net/tools/trial.gd's
+## bed_slide): the parsed data, and so the header's hash, and the switch the slide reads. Off gives the file's own value back.
+static func setBed(on: bool) -> void:
+	if not _loaded:
+		_load()
+	if not _errors.is_empty() or not _d.water.has("bed"):
+		return
+	var now: bool = bool(_d.water.bed.get("enabled", false))
+	var v: bool = on
+	if on:
+		if _bedWas < 0:
+			_bedWas = int(now)
+	else:
+		v = _bedWas == 1 if _bedWas >= 0 else now
+		_bedWas = -1
+	_d.water.bed.enabled = v
+	BED_ON = v
 
 
 ## The slide-out switch (tumble.endBelow) on at `under` u/s in this process, as in a build whose file says so, or back to what the data had (the network checks'
@@ -247,6 +309,12 @@ static func _cache() -> void:
 	K_SKIM_LIFT = float(w.skimLift)
 	K_SKIM_KEEP = float(w.skimKeep)
 	K_SINK = float(w.sinkBelow)
+	var bed: Dictionary = w.get("bed", {})
+	BED_ON = bool(bed.get("enabled", false))
+	K_BED_DRAG = float(bed.get("drag", 0.0))
+	K_BED_IN = float(bed.get("in", 0.0))
+	K_BED_OUT = float(bed.get("out", 0.0))
+	K_BED_PRICE = float(bed.get("price", 0.0))
 	K_MAXC = int(D.journey.maxContacts)
 	K_MAXC_POWER = int(D.get("power", {}).get("maxContacts", 3))
 	K_MAXT = _ticks(float(D.journey.maxSeconds))
@@ -259,6 +327,8 @@ static func _cache() -> void:
 	K_STOP = float(D.leave.stop)
 	K_LIFT = float(D.leave.lipLift)
 	K_CLEAR = float(D.leave.clear)
+	K_CREST = bool(D.leave.get("crestBack", false))
+	K_THROWBEFORE = bool(D.leave.get("throwBefore", false))
 	K_RIMLIFT = float(D.leave.get("rimLift", 1.0))
 	K_SK2TU = float(D.bands.skidToTumble)
 	K_NOTHING = float(D.bands.nothingBelow)
@@ -267,6 +337,7 @@ static func _cache() -> void:
 	K_TUMBLEBELOW = float(D.bands.tumbleBelow)
 	K_HOPSPEED = float(D.bounce.hopSpeed)
 	K_HOPLIFT = float(D.bounce.hopLift)
+	K_FACECAP = bool(D.bounce.get("faceCap", false))
 	K_TKEEP = float(D.bounce.tangentKeep)
 	K_VKEEP = D.bounce.vertKeep
 	K_PERTIER = D.bounce.perTier
@@ -405,7 +476,7 @@ static func surfaceAt(S: SimState, x: float) -> String:
 ## Ruling 12's hand-over (one tick of a skid or tumble, after the step): when a skid begins its reference run is made once and ctrlT is the journey tick control returns at; at that tick the journey ends here if
 ## the body still has speed to skate. A tumble has no reference stop to hand over at.
 static func _skateCheck(S: SimState, f, b: Body) -> void:
-	if b.done:
+	if b.done or b.stopT > 0 or b.grip != 1.0:   # (a dig or a get-up is the fighter's own way out: the hand-over waits)
 		return
 	if int(f.ctrlT) == -1:
 		if b.mode == SKID and b.vN > 0.0:
@@ -527,6 +598,16 @@ static func _fcol(S: SimState, col: int) -> Array:
 	return out
 
 
+## Is x on built ground, a village's or a city's: the name, or "" for open ground. The one question for anyone after a street or a town underfoot: on a field world the line's biome (WorldBiomes.biomeAt) never says village or city,
+## the places' platforms do, and the paving is read from the same (surfaceAt gives "paving" here until the ground is dug). Reads only.
+static func townAt(S: SimState, x: float) -> String:
+	if S.frame != null:
+		var town: int = _townAt(S, _colOf(x))
+		return "" if town == 0 else String(WorldPlanetWorld.BIOME_NAME[town])
+	var b: String = WorldBiomes.biomeAt(x)
+	return b if b == "village" or b == "city" else ""
+
+
 ## The stored biome of a place's ground at a column of a field world: 8 (city) or 7 (village) where the column's planet point is inside a place's platform (its disc, dry ground), 0 elsewhere. What
 ## WorldPlanetWorld.settleBiomes stamps over a first ring's chords, as a pure function of the point and the records, so it follows the line and covers every place (docs/world/pending/contact-paving).
 static func _townAt(S: SimState, col: int) -> int:
@@ -617,6 +698,8 @@ static func _wrapRot(r: float) -> float:
 
 ## The airborne part of a tick: gravity, drag, the move, the water (entry, skim, sink). Appends events {"k": ...}.
 static func moveAir(S: SimState, b: Body, dt: float, ev: Array) -> void:
+	if b.deep and not _underWater(S, b):
+		b.deep = false   # out of the water: the next slide is slowed only from the full depth again
 	b.age += dt
 	if b.contacts > 0:
 		b.t += 1
@@ -629,11 +712,15 @@ static func moveAir(S: SimState, b: Body, dt: float, ev: Array) -> void:
 		if spc > capv and spc > 0.0:
 			b.vx *= capv / spc
 			b.vy *= capv / spc
+	var x0: float = b.x   # where this tick's move began
+	var y0: float = b.y
 	b.x = SimWrap.wrap(b.x + b.vx * dt)
 	b.y += b.vy * dt
 	spinStep(b, dt)
 	var wsurf: float = WorldWater.surfaceAt(S, b.x)
 	var inW: bool = b.y < wsurf
+	if inW and not b.wet and y0 < WorldWater.surfaceAt(S, x0) and WorldWater.surfaceAt(S, x0) - WorldTerrain.groundY(S, x0) >= WorldFill.K_WADE:   # (in water he could wade, a launch splashes and skims; by the depth, as wading() reads only the dug water)
+		b.wet = true   # already under before this move (it slid in along the bed, which marks nothing): no splash at the surface for it, and no skim from below
 	if inW and not b.wet:
 		b.wet = true
 		ev.append({"k": "enter", "x": b.x, "y": wsurf})
@@ -731,6 +818,10 @@ static func groundPhase(S: SimState, b: Body, ev: Array) -> void:
 	var g: float = WorldTerrain.groundY(S, b.x, b.z)
 	if b.y <= g:
 		_land(S, b, g, ev)
+		if K_FACECAP and b.thrown and b.vy > 0.0:   # a heavy body rides up a face, it does not spring off it
+			var face: float = _gslope(S, b.x, b.z) * signf(b.vx)
+			if face > 0.0:
+				b.vy = minf(b.vy, face * absf(b.vx))
 	if b.y > SimConst.CEILING:
 		b.y = SimConst.CEILING
 		b.vy = SimMathx.jmin(b.vy, 0.0)
@@ -898,8 +989,16 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
 const STAY_TICKS: int = 90
 
 
+static var stayGap: float = 0.0    # for checks only, not state: what the last _staysDown saw when it let a body go
+static var stayDeep: float = 0.0
+static var stayWhy: String = ""
+static var stayMode: int = 0
+
+
 static func _staysDown(S: SimState, b: Body, dt: float, vN2: float, vyT: float) -> bool:
 	if b.mode != SKID or b.E <= 0.0 or not WorldTrench.on() or not bool(WorldTrench.data().get("stayDown", false)):
+		stayWhy = "not held"
+		stayMode = b.mode
 		return false
 	var deep: float = WorldTrench.depth(b.E, b.vN / maxf(1.0, sqrt(b.E) * WorldTrench.SPEED_REF), lookAt(S, b.x))
 	var x: float = b.x
@@ -922,7 +1021,11 @@ static func _staysDown(S: SimState, b: Body, dt: float, vN2: float, vyT: float) 
 		if gap <= 0.0:
 			return true
 		if gap > deep:
+			stayGap = gap
+			stayDeep = deep
+			stayWhy = "over"
 			return false
+	stayWhy = "ticks out"
 	return false
 
 
@@ -949,12 +1052,50 @@ static func aroundY(S: SimState, x: float, z: float = 0.0) -> float:
 	return g - WorldStore.cratersAt(S, SimField.ox, SimField.oy, SimField.oz)
 
 
+static var K_CREST: bool = false   # contact.json leave.crestBack
+static var K_FACECAP: bool = false   # contact.json bounce.faceCap: a thrown body never leaves a rising face steeper than that face (off: the key left out)
+## the ground as it was before any trench: the slide's own piece is laid behind him every tick, and read as it lies it is a rise everywhere.
+static func _untrenched(S: SimState, x: float, z: float) -> float:
+	var xw: float = SimWrap.wrap(x)
+	var y: float = WorldTerrain.groundY(S, xw, z)
+	if int(S.storeN) == 0:
+		return y
+	SimField.pointAt(S, xw)
+	var qx: float = SimField.ox
+	var qy: float = SimField.oy
+	var qz: float = SimField.oz
+	return y + WorldStore.heightDeltaX(S, qx, qy, qz, -1, true, true) - WorldStore.heightDelta(S, qx, qy, qz)
+
+
+## leave.crestBack: the way up behind a break near x, 0 if there is none. A break keeps its change of slope looked at twice as wide;
+## a rounded top's change grows with the width. Under 0.15, single uneven columns stay noise. L: two of his steps.
+static func _breakUp(S, x: float, z: float, dir: float, L: float) -> float:
+	var best: float = 0.15
+	var at: float = 0.0
+	var up: float = 0.0
+	for k in range(-10, 13):   # every 8 units, a step behind him to a step and a half ahead
+		var c: float = x + dir * 8.0 * float(k)
+		var h: float = _untrenched(S, c, z)
+		var u: float = (h - _untrenched(S, c - dir * L, z)) / L
+		var ch: float = u - (_untrenched(S, c + dir * L, z) - h) / L
+		if ch > best:
+			best = ch
+			at = c
+			up = u
+	if up <= 0.0:
+		return 0.0
+	var wide: float = (2.0 * _untrenched(S, at, z) - _untrenched(S, at - 2.0 * L, z) - _untrenched(S, at + 2.0 * L, z)) / (2.0 * L)
+	return up if best > 0.8 * wide else 0.0
+
+
 static func _holeAt(S: SimState, x: float) -> float:
 	if S.planetGen < 3 or int(S.storeN) == 0:
 		return 0.0
 	SimField.pointAt(S, x)
 	return WorldStore.holeAt(S, SimField.ox, SimField.oy, SimField.oz)
 
+
+static var K_THROWBEFORE: bool = false   # contact.json leave.throwBefore: thrown from a hole the throw goes through, the aim reads the ground as it was at both its points (off: the key left out)
 
 ## The ground a throw's angle reads at x (DirLaunch.throwDir): where this throw would go through the hole there (by plow's table, at its full speed, as it
 ## touches down), the ground around the hole; in every other place, and for a hole too deep for it, the ground as it lies. D is the one thrown, `by` the thrower
@@ -963,6 +1104,10 @@ static func throwGround(S: SimState, D, x: float, by) -> float:
 	var g: float = WorldTerrain.groundY(S, x, D.z)
 	if not plowOn():
 		return g
+	if K_THROWBEFORE:
+		var h0: float = _holeAt(S, D.x)
+		if h0 > 0.0 and h0 <= float(WorldTrench.data().plow.holeShare) * WorldTrench.depth(WorldCrater.impactEnergy(SimPower.fullSpeed(by), by.tier, S), 1.0, lookAt(S, D.x)):
+			return aroundY(S, x, D.z)
 	var h: float = _holeAt(S, x)
 	if h <= 0.0:
 		return g
@@ -1003,6 +1148,25 @@ static func _lineY(S: SimState, b: Body, x: float, run: float, kind: int, speed:
 	return clampf(g, b.y - 0.5 * run, b.y + float(WorldTrench.data().plow.rise) * run + maxf(0.0, here - aroundY(S, b.x, b.z)))
 
 
+## The depth of the water at x over the ground as built (0: none there). The ground has none of the match's craters and trenches in it (WorldWater.builtCol), so nothing a
+## fight digs turns land into sea (docs/design/the-plunge.md §2). A hole made before the send isn't counted either: that is §6's reading, World's, which replaces this.
+static func bedDepth(S: SimState, x: float) -> float:
+	var L: float = WorldWater.floorLevel(S, x)
+	if L == WorldWater.NO_LEVEL:
+		return 0.0
+	var c: float = SimWrap.wrap(x) / SimConst.COL
+	var fi: float = floor(c)
+	var i: int = int(fi) % SimConst.NC
+	var g: float = WorldWater.builtCol(S, i)
+	return maxf(0.0, L - (g + (WorldWater.builtCol(S, (i + 1) % SimConst.NC) - g) * (c - fi)))
+
+
+## Is the body under the water's surface?
+static func _underWater(S: SimState, b: Body) -> bool:
+	var L: float = WorldWater.floorLevel(S, b.x)
+	return L != WorldWater.NO_LEVEL and b.y < L
+
+
 ## One tick of a skid or a tumble: braking by surface (times contact.json tumble.brakeMul in a tumble: under 1, so a roll carries further), the wall rule, the leave test, the end.
 static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	b.age += dt
@@ -1021,20 +1185,54 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	var sl: float = (WorldTerrain.groundY(S, b.x + dir * SimConst.COL, b.z) - b.y) / SimConst.COL
 	if plowing:
 		sl = (_lineY(S, b, SimWrap.wrap(b.x + dir * SimConst.COL), SimConst.COL, kind, vN) - b.y) / SimConst.COL
-	var a: float = WorldSlide.MU * _brake(S, b.x) + WorldSlide.KV * vN + WorldSlide.GRAV * sl
-	if b.mode == TUMBLE:
+	var fric: float = WorldSlide.MU * _brake(S, b.x) + WorldSlide.KV * vN
+	if b.grip != 1.0:   # LT digging (sim/core/skid.gd): the ground's friction, not the slope's pull
+		fric *= b.grip
+	var a: float = fric + WorldSlide.GRAV * sl
+	if b.mode == TUMBLE or (b.grip != 1.0 and vN < K_SK2TU):   # (a dig starts no roll, but multiplies what the ground would do: under a roll's speed, the roll's braking)
 		a *= K_TUMBRAKE
 	var vN2: float = maxf(0.0, vN - a * dt)
 	if K_GAINCAP > 0.0:
 		vN2 = minf(vN2, K_GAINCAP * b.v0)
+	var wet: float = 0.0   # what the water takes off the speed this tick: drag units a second for every body height travelled
+	if BED_ON:
+		# from in body heights of water over the bed, until it is under out
+		b.deep = _underWater(S, b) and bedDepth(S, b.x) >= (K_BED_OUT if b.deep else K_BED_IN) * SimDepth.BH
+		if b.deep and b.stopT <= 0:
+			wet = minf(vN2, K_BED_DRAG * vN * dt / SimDepth.BH)   # by the speed, as the design's sums (plunge.py): a flat launch's stretched travel is not counted
+			vN2 -= wet
+	var standing: bool = b.stopT > 0   # a get-up (sim/core/skid.gd): his speed falls evenly to nothing, boots on the ground
+	if standing:
+		if b.mode == TUMBLE:   # boots in: the roll is over (the runtime tells it: "stood")
+			ev.append({"k": "stood", "ticks": b.tumbleT})
+			b.mode = SKID
+			b.tumbleT = -1
+			b.spin = 0.0
+		vN2 = vN * float(b.stopT - 1) / float(b.stopT)
+		b.stopT -= 1
 	var dx: float = dir * (vN + vN2) * 0.5 * tv * dt
 	var x2: float = SimWrap.wrap(b.x + dx)
 	var y2: float = _lineY(S, b, x2, absf(dx), kind, vN) if plowing else WorldTerrain.groundY(S, x2, b.z)
 	var run: float = maxf(absf(dx), 1.0e-6)
+	# The ground under it taken away by somebody else's record (the ground 150 to each side went too; its own trench is narrow):
+	# it falls, keeping its speed along. A drop AHEAD stays the leave rule's.
+	var under: float = WorldTerrain.groundY(S, b.x, b.z)
+	if S.fallDownOn and not plowing and b.y - under > 0.5 and (b.vy < 0.0 or (b.y - under > SimDepth.fallDrop() and b.y - maxf(WorldTerrain.groundY(S, b.x, b.z - 150.0), WorldTerrain.groundY(S, b.x, b.z + 150.0)) > SimDepth.fallDrop())):
+		b.vy = minf(b.vy, 0.0) - SimFighter.DROP_GRAV * dt
+		if y2 <= b.y + SimDepth.fallDrop():
+			b.x = x2
+			under = WorldTerrain.groundY(S, b.x, b.z)
+		b.y = maxf(under, b.y + b.vy * dt)
+		if b.y <= under:
+			b.vy = 0.0
+		return
 	var rise: float = (y2 - b.y) / run
 	# ground that rises like a wall stops him with a stop-impact
-	if rise > K_WALL and vN2 > K_STOP:
+	if rise > K_WALL and vN2 > K_STOP and not (standing and y2 - b.y <= SimDepth.BH and WorldTerrain.groundY(S, SimWrap.wrap(x2 + dir * SimDepth.BH), b.z) - b.y <= SimDepth.BH):   # (a get-up's boots step over a bump, his own furrow's end among them; ground still climbing a body height further on is a wall)
 		b.done = true
+		if standing and vN2 < K_WALLHALT:
+			b.end = "up"   # (getting up against a slow wall: he's up)
+			return
 		if vN2 < K_WALLHALT and not b.feet:
 			b.end = "stop"   # a slow skid against a wall just halts: no stop-impact
 			return
@@ -1052,7 +1250,14 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	var yb: float = b.y + (vyT - 1000.0 * dt) * dt
 	# past the journey's caps (8 contacts or 4 s) he tumbles to a stop: no more leaving the ground
 	var capNow: bool = b.contacts >= _maxC(S) or b.t >= K_MAXT
-	if not capNow and not plowing and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR and not _staysDown(S, b, dt, vN2, vyT):
+	# leave.crestBack: the crest fell inside this step, so the slope ahead is already down: try the leave along the slope he came UP,
+	# taken over two steps (one uneven column is no ramp). Never for a hole or a ploughing body; no new cap.
+	if K_CREST and kind == 0 and not plowing and sl < -0.1 and absf(dx) > 1.0:
+		var up: float = _breakUp(S, b.x, b.z, dir, maxf(2.0 * absf(dx), 128.0))
+		if up > 0.1:
+			vyT = up * vN2 * K_LIFT
+			yb = b.y + (vyT - 1000.0 * dt) * dt
+	if (not standing or b.y - y2 > SimDepth.BH) and not capNow and not plowing and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR and not _staysDown(S, b, dt, vN2, vyT):
 		var cause: String = "crest"   # natural ground: a hill's or ridge's crest
 		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0 or _recordRubble(S, b.x) > 0.0:
 			cause = "heap"
@@ -1061,15 +1266,16 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 		elif -rise > 1.0:
 			cause = "cliff"
 		b.mode = AIR
+		b.stopT = 0   # a get-up ends if the ground is taken from under them
 		b.vx = dir * vN2 * tv
 		b.vy = vyT
 		b.vN = 0.0
 		b.tumbleT = -1
 		b.lips += 1
-		b.vLost = maxf(0.0, vN - vN2)
+		b.vLost = maxf(0.0, vN - vN2 - wet * (1.0 - K_BED_PRICE))
 		ev.append({"k": "left_ground", "cause": cause, "x": b.x, "y": b.y, "vx": b.vx, "vy": b.vy, "speed": SimDetMath.hypot(vN2, vyT), "slope": sprev})
 		return
-	b.vLost = maxf(0.0, vN - vN2)
+	b.vLost = maxf(0.0, vN - (maxf(vN2, K_STOP) if standing else vN2) - wet * (1.0 - K_BED_PRICE))   # the wear (the water's part at its own price); a get-up pays what a slide to its stop would: the last K_STOP is never paid
 	b.dxStep = dx
 	b.x = x2
 	b.y = y2
@@ -1077,10 +1283,20 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	b.vx = dir * vN2 * tv
 	b.vy = 0.0
 	b.slideD += absf(dx)
-	if b.mode == SKID and vN2 < K_SK2TU and not b.sized:
+	if standing:
+		if b.stopT == 0:
+			b.done = true
+			b.end = "up"
+		return
+	if b.mode == SKID and vN2 < K_SK2TU and b.grip == 1.0 and not b.sized:   # (a digging body never rolls)
 		b.mode = TUMBLE
 		b.tumbleT = 0
 		b.spin = _spinFor(b, dir * vN2)
+	elif b.mode == TUMBLE and b.grip != 1.0 and vN2 < K_SK2TU and not b.capped:   # LT dug in under a roll's speed: not shown rolling (Game Design), the roll's braking kept
+		ev.append({"k": "stood", "ticks": b.tumbleT})
+		b.mode = SKID
+		b.tumbleT = -1
+		b.spin = 0.0
 	var mayEnd: bool = vN2 < K_ENDBELOW or b.t >= K_MAXT + K_HOLDT
 	if b.mode == TUMBLE:
 		b.tumbleT += 1
@@ -1090,7 +1306,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	if vN2 <= K_STOP and not b.done:
 		b.done = true
 		b.end = "stop"
-	if not b.done and capNow and not b.capped and mayEnd:
+	if not b.done and capNow and not b.capped and mayEnd and (b.grip == 1.0 or b.t >= K_MAXT + K_HOLDT):   # (a dig takes the caps' tail only past both: a long slope could hold it for ever)
 		b.capped = true
 		b.mode = TUMBLE
 		b.tumbleT = maxi(maxi(b.tumbleT, 0), K_TUMT - K_TAILT)
@@ -1159,7 +1375,7 @@ static func journey(S: SimState, b: Body) -> Dictionary:
 			area.append({"x": b.x, "power": b.vN})
 	if b.mode == TUMBLE:
 		tumbled = true
-	return {"contacts": contacts, "end": {"x": b.x, "y": b.y, "t": float(b.t) * dt, "kind": b.end}, "n": b.contacts, "lips": b.lips,
+	return {"contacts": contacts, "end": {"x": b.x, "y": b.y, "t": float(b.t) * dt, "kind": "stop" if b.end == "up" else b.end}, "n": b.contacts, "lips": b.lips,
 		"bounces": int(b.bounces), "tumble": tumbled, "dist": absf(SimWrap.sdx(x0, b.x)), "area": area, "ticks": ticks}
 
 
@@ -1236,6 +1452,7 @@ static func toBody(S: SimState, f) -> Body:
 	b.vN = f.slide
 	b.dir = 1.0 if f.vx >= 0.0 else -1.0
 	b.thrown = f.splashed.has(WorldBrunt.MARK_THROWN)
+	b.deep = f.splashed.has(WorldBrunt.MARK_DEEP)
 	b.sized = trenchShare(f) > 0.0
 	b.bounces = f.bounces
 	b.contacts = f.jContacts
@@ -1259,6 +1476,8 @@ static func toBody(S: SimState, f) -> Body:
 	b.lips = f.jLips
 	b.rics = SimRicochet.inRow(f)
 	b.swallow = String(_hk.get("kind", "")) == "MARSH SWALLOW"
+	b.grip = SimSkid.grip(f)
+	b.stopT = f.skd.stopT if f.skd != null else 0
 	b.mode = AIR
 	if f.slide > 0.0:
 		b.mode = TUMBLE if f.tumbleT >= 0 else SKID
@@ -1266,6 +1485,11 @@ static func toBody(S: SimState, f) -> Body:
 
 
 static func fromBody(f, b: Body) -> void:
+	var at: int = f.splashed.find(WorldBrunt.MARK_DEEP)
+	if b.deep and at < 0:
+		f.splashed.append(WorldBrunt.MARK_DEEP)
+	elif not b.deep and at >= 0:
+		f.splashed.remove_at(at)
 	f.x = b.x
 	f.y = b.y
 	f.vx = b.vx
@@ -1283,11 +1507,29 @@ static func fromBody(f, b: Body) -> void:
 	f.hopped = b.hopped
 	f.slideD = b.slideD
 	f.jLips = b.lips
+	if f.skd != null:
+		f.skd.stopT = b.stopT
+
+
+static var CARRY: bool = true   # tools turn it off: the negative control of sim/core/tools/slide_check.gd
 
 
 ## Called from SimFighter.stepLaunched when S.contactOn: one tick of a launched fighter's flight, skid or tumble, with every
 ## side effect (craters, trenches, damage, dust, events). Replaces the old slide step and impact.
 static func stepFighter(S: SimState, f, dt: float) -> void:
+	WorldStructures.holeKept = _keepsHouses(S, f)
+	_stepFighter(S, f, dt)
+	WorldStructures.holeKept = false
+
+
+## A felled pack body's landing or roof send at tiers 1 and 2 breaks no house by the hole it digs (rulings-2026-12-22.md section 11, condition 1).
+static func _keepsHouses(S: SimState, f) -> bool:
+	if not S.hordeOn or f.hd == null or f.hd.kind == 0 or (f.hd.phase != 6 and f.hd.phase != 8):
+		return false
+	return WorldBrunt.sendTier(S, f.launchBy if f.launchBy != null else SimRoster.opp(S, f)) <= 2
+
+
+static func _stepFighter(S: SimState, f, dt: float) -> void:
 	if f.interior != null:
 		WorldInterior.step(S, f, dt)   # the chain inside a tower (world/interior.gd): the ground's contact waits for it
 		return
@@ -1297,6 +1539,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 	var ev: Array = _ev
 	ev.clear()
 	f.contactT = mini(f.contactT + 1, CONTACT_MAX)   # saturating ticks since the last contact (the early-recovery window)
+	var gx: float = f.x   # where the body is once it has moved, and the ground there before the move brings anything down
+	var g0: float = 0.0
 	if b.mode == AIR:
 		var ox: float = b.x
 		var oy: float = b.y
@@ -1312,6 +1556,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 		if not b.done and not (hitNow and f.aimB >= 0):
 			groundPhase(S, b, ev)
 		fromBody(f, b)
+		gx = f.x
+		g0 = WorldTerrain.groundY(S, gx, f.z)
 	else:
 		var xa: float = b.x
 		var ya: float = b.y
@@ -1321,12 +1567,19 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 		if not _hk.is_empty() and b.dxStep != 0.0:
 			_hookPath(S, f, by, b, xa, b.y)
 		fromBody(f, b)
+		gx = f.x
+		g0 = WorldTerrain.groundY(S, gx, f.z)
 		if b.dxStep != 0.0:
 			_skidEffects(S, f, by, b, xa)
 		if skateOn() or String(_hk.get("kind", "")) == "ICE SKID":   # ICE SKID: control at the rock stop, then the skate (biomes W6)
 			_skateCheck(S, f, b)
 	for e in ev:
 		_apply(S, f, by, b, e)
+	# What came down under the body in this tick (a house's rubble) carries it up with it, and it goes on along the top. Left under it, the leave
+	# test reads the gap to the ground ahead as a steep ramp and throws the body off the heap. A throw in its own notch keeps its depth.
+	var g1: float = WorldTerrain.groundY(S, gx, f.z)
+	if CARRY and g1 > g0 and f.y < g1 and f.x == gx:
+		f.y = minf(g1, f.y + g1 - g0)
 	if b.done:
 		_finish(S, f, by, b)
 	_hk = _NO_HOOK
@@ -1537,6 +1790,12 @@ static func _apply(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 			SimRicochet.told(S, f, "glance", String(e.surface), float(e.x), float(e.y))   # Simulation's: the row, the event
 	elif k == "stop":
 		pass
+	elif k == "stood":   # a get-up (sim/core/skid.gd) ended a roll
+		var te := SimFx.contactEvent(S, "tumble_end", f, f.x, f.y, b.vN)
+		te.kind = "recover"
+		te.contacts = f.jContacts
+		te.dur = float(maxi(int(e.ticks), 0))
+		te.n = _launchN(f)
 	elif k == "left_ground":
 		if _thrownCuts(S, f, b):   # the trench up to where it left the ground: the trailing cut had not reached there, and would find air later
 			var at_: float = maxf(0.0, SimWrap.sdx(f.slideX0, e.x) * b.dir)
@@ -1595,14 +1854,16 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 		if bool(e.get("dig", true)):
 			var sh: PackedFloat64Array = WorldCraters.shapeAt(S, f.x)   # the material's bowl (craters.json, off: empty, today's bowl); read before the dig changes the ground
 			var buriable: bool = WorldWater.burialOK(S, f.x)   # rulings 2026-10-30 row 11: a burial needs water under half of wade.below at his column; deeper, no embed (this one's included) and he comes up by the surfacing. Read before the dig: the hole is not yet refilled, so the water there reads as if the ground had not moved
-			var rc = WorldCrater.dig(S, f.x, E, by, "impact", f.vx / f.launchT / maxf(sp, 0.000001), vert, f.launchSpecial, f.z, sh)
-			var bowl = rc if rc != null else (WorldCrater.refusalBowl(S) if buryRefused else null)
+			# a last hit through a roof ends inside the house, at its depth: a bowl would open on the line, away from him, so none opens (and none buries him; contact.json houseFallNoCrater)
+			var inHouse: bool = first and bool(_d.get("houseFallNoCrater", false)) and f.splashed.has(WorldBrunt.MARK_ROOF) and f.splashed.has(WorldBrunt.MARK_HOUSE)
+			var rc = null if inHouse else WorldCrater.dig(S, f.x, E, by, "impact", f.vx / f.launchT / maxf(sp, 0.000001), vert, f.launchSpecial, f.z, sh)
+			var bowl = rc if rc != null else (WorldCrater.refusalBowl(S) if buryRefused and not inHouse else null)
 			if bowl != null:
 				reached = bowl.r
 			var sit: float = bowl.depth if bowl != null else 0.0   # how deep the bowl he sits in is: a dug crater's depth, or on a dented spot the whole bowl (WorldCrater.sitDepth), so a hard blow the cap left little to dig still buries
 			if bowl != null and buryRefused:
 				sit = maxf(sit, WorldCrater.sitDepth)   # a dig refused because the spot is already as dented as this blow can dig (the shaft cap, GW1c) still buries him, against the bowl that is there (vision.md: a hard impact buries): its depth is the relief, nothing is dug
-			var broke: bool = WorldCraters.after(S, rc, sh, f.z) if sh.size() > 0 else false   # a floe broken through is water, not a bowl to sit in
+			var broke: bool = WorldCraters.after(S, rc, sh, f.z) if sh.size() > 0 and not inHouse else false   # a floe broken through is water, not a bowl to sit in
 			var swallow: float = float(_hk.get("embed", 0.0)) if String(_hk.get("kind", "")) == "MARSH SWALLOW" else 0.0
 			if rc != null and first and not broke and buriable and swallow > 0.0:
 				_swallow(S, f, rc, sh, swallow)   # biomes W6: the marsh always embeds, the body that much deeper
@@ -1666,17 +1927,22 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
 			left += _grooveAt(S, f.x)
 			SimField.pointAt(S, f.x)
 			WorldStore.addTrench(S, at, at, left, maxf(75.0, left * 1.6), S.T, -1)
+			WorldStructures.undermined(S, f.x, 2.0 * maxf(75.0, left * 1.6), by)
 			f.y = WorldTerrain.groundY(S, f.x, f.z)
 	if b.end == "control":   # ruling 12: control returns here, the body skates on (the journey ends as a stop)
 		f.skateV = b.vN
 		f.skateDir = b.dir
 		f.skateTv = b.launchT
 		b.end = "stop"
+	var got: bool = b.end == "up"   # (sim/core/skid.gd: LT let go, the even stop run out)
+	var free: bool = f.skd != null and SimSkid.ended(S, f, b.end, b.dir)   # got up, or dug all the way: up, not down
+	if got:
+		b.end = "stop"   # to the ground, the record and journey_end it is a stop
 	var how: String = b.end
 	var E: float = f.slideE
 	if how != "water" and b.mode != AIR and _thrownCuts(S, f, b):
 		_thrownTail(S, f, by, b, SimWrap.sdx(f.slideX0, f.x) * b.dir)
-	if how == "wall":
+	if how == "wall" or (free and f.skd.flyT > 0):   # (a skid that ran out under a take-off leaves early: no heap, as a take-off leaves none)
 		pass
 	elif how in ["tumble", "stop"] and f.slideEvt != 0.0 and WorldTrench.on():
 		if not f.slideFeet:   # trench.json: the body lies against a heap on the planet; feet leave none
@@ -1715,8 +1981,8 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
 	f.ctrlT = -1
 	if how == "water":
 		return
-	f.state = "down"
-	f.stateT = (0.75 - WorldSlide.RECOVER) if slid else 0.0
+	f.state = "free" if free else "down"
+	f.stateT = 0.0 if free or not slid else 0.75 - WorldSlide.RECOVER
 	f.bounces = 0.0
 	f.launchBy = null
 	f.launchT = 1.0
@@ -1767,6 +2033,31 @@ static func recoilEnd(S: SimState, f) -> void:
 	f.vx = 0.0
 	f.vy = 0.0
 	brakeEnd(S, f, "recoil")
+
+
+## A take-off off a skid (sim/core/skid.gd, step 2; docs/design/the-skid.md section 2): the journey ends where the body
+## leaves the ground, as the brake's does (journey_end kind "takeoff"). What the slide has done is cut, paid and recorded as at
+## a skid's end; no heap is left, the earth going up with the body. SimSkid flies them from here at the speed it kept.
+static func takeOffEnd(S: SimState, f) -> void:
+	var by = f.launchBy
+	if by != null:
+		var b := toBody(S, f)
+		if b.mode != AIR and _thrownCuts(S, f, b):
+			_thrownTail(S, f, by, b, SimWrap.sdx(f.slideX0, f.x) * b.dir)
+		if f.slideAcc > 0.0:
+			_pay(S, f, by, f.slideAcc)
+			f.slideAcc = 0.0
+		if f.slideEvt != 0.0:
+			_record(S, f, by)
+	if f.tumbleT >= 0:   # a roll under the speed a let-go always works at: it ends as a recovery
+		var te := SimFx.contactEvent(S, "tumble_end", f, f.x, f.y, f.slide)
+		te.kind = "recover"
+		te.contacts = f.jContacts
+		te.dur = float(f.tumbleT)
+		te.n = _launchN(f)
+	brakeEnd(S, f, "takeoff")
+	if f.hp <= 0.0:
+		f.state = "down"
 
 
 static func _record(S: SimState, f, by) -> void:

@@ -71,6 +71,18 @@ class Plates extends RefCounted:
 	var vx := PackedFloat64Array()   # the drift: a vector along the ground at the centre, its length the speed
 	var vy := PackedFloat64Array()
 	var vz := PackedFloat64Array()
+	# WorldRanges.belt's, empty while ranges.json is off: what each two plates are to each other, the planet's giants, a scratch line, and the plates that matter near the last place read (its place, the squared distance it holds)
+	var pairs := PackedFloat64Array()
+	var waves := PackedFloat64Array()   # WorldRanges.belt's seeded draws, a row a stream a pair (WorldRanges._waveTable)
+	var giants := PackedFloat64Array()
+	var domes := PackedFloat64Array()   # under the giants' rule: a mountain of its own at each giant (WorldRanges)
+	var told: Dictionary = {}   # and what the rule chose, for tools
+	var dots := PackedFloat64Array()
+	var list := PackedInt32Array()
+	var lx: float = 0.0
+	var ly: float = 0.0
+	var lz: float = 0.0
+	var lr2: float = -1.0
 
 
 static func data() -> Dictionary:
@@ -88,7 +100,7 @@ static func dataErrors() -> Array:
 static func dataHash() -> String:
 	if not _loaded:
 		_load()
-	return _hash + ("/b" + WorldPlateB.dataHash() if K_B_ON else "")   # plates-b.json counts only while the switch is on
+	return _hash + ("/b" + WorldPlateB.dataHash() if K_B_ON else WorldRanges.tag())   # plates-b.json counts only while the switch is on, and ranges.json only while its own is
 
 
 ## The share of the stored planet's own range relief a gen 2 planet keeps.
@@ -144,6 +156,7 @@ static func _load() -> void:
 	if not _errors.is_empty():
 		return
 	_d = j
+	WorldRanges.dataErrors()   # reads ranges.json: shape() asks for its switch
 	_hash = str(text.hash())
 	K_KEEP = float(j.keep)
 	K_B_ON = bool(j.b.enabled)
@@ -437,7 +450,10 @@ static func strengthAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -
 		_load()
 	if K_B_ON:
 		return WorldPlateB.strengthAt(P, px, py, pz)
-	_terms(P, px, py, pz)
+	if WorldRanges.on != null:
+		WorldRanges.belt(P, px, py, pz)
+	else:
+		_terms(P, px, py, pz)
 	return PackedFloat64Array([minf(_rA, 1.0), minf(_rB, 1.0)])
 
 
@@ -445,10 +461,18 @@ static func strengthAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -
 static func shape(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: float) -> float:
 	if not _loaded:
 		_load()
-	_terms(P, px, py, pz)
 	var R: float = P.R
 	var s0: int = P.seed
-	if _rA > 0.0:
+	var ease: float = 1.0   # how much of the plateaus' steps stands here
+	var chains: bool = WorldRanges.on != null
+	if chains:   # ranges.json: chains of peaks in place of the ridged ranges, with no steps on them
+		var lift: float = WorldRanges.belt(P, px, py, pz)
+		if lift > 0.0:
+			h += lift * (K_R_SEA + (1.0 - K_R_SEA) * _ss((h + 600.0) / 900.0))
+			ease = 1.0 - _ss(lift / WorldRanges.on.smooth)
+	else:
+		_terms(P, px, py, pz)
+	if _rA > 0.0 and not chains:
 		var ridged: float = 1.0 - absf(2.0 * WorldPlanet._fbm(P.nm, R, px, py, pz, K_R_SCALE, K_R_OCT, s0 + K_R_SEED) - 1.0)
 		var wl: float = K_R_SEA + (1.0 - K_R_SEA) * _ss((h + 600.0) / 900.0)   # on land and shallows a whole range, over the deep sea only the share `sea` of it (island arcs, not new continents)
 		h += K_R_AMP * _rA * (K_R_LO + (1.0 - K_R_LO) * ridged) * wl
@@ -463,7 +487,7 @@ static func shape(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
 	var fadeIn: float = _ss((h - K_P_ABOVE) / K_P_FADE)
 	if fadeIn > 0.0:
 		var m: float = WorldPlanet._fbm(P.nm, R, px, py, pz, K_P_MSCALE, K_P_MOCT, s0 + K_P_MSEED)
-		var s: float = _ss((m - K_P_MLO) / (K_P_MHI - K_P_MLO)) * fadeIn
+		var s: float = _ss((m - K_P_MLO) / (K_P_MHI - K_P_MLO)) * fadeIn * ease
 		if s > 0.0:
 			var t: float = h / K_P_STEP
 			var f: float = floor(t)

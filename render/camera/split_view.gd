@@ -118,7 +118,16 @@ func attach(m) -> void:
 	main.split_rig.flash_ask = Callable(self, "ask_register")
 	main.split_rig.flash_cut = Callable(self, "ask_cut")
 	main.split_rig.flash_note = Callable(self, "note_register")
+	CamPlaces.tiles_source = Callable(self, "_land_drawn")
 	_on_resized()
+
+
+## The land and the water's top at a planet direction, from the tiles the panes draw, before the near ground is pressed (near-ground, SplitRig._ng_tick). NAN: no tiles.
+func _land_drawn(d: Vector3) -> float:
+	if main == null or main.panes.is_empty() or main.panes[0].planet == null or main.panes[0].planet.tile_field == null:
+		return NAN
+	var tf = main.panes[0].planet.tile_field
+	return maxf(tf.height_at(d), tf.water_top(d))
 
 
 ## Back to one view. Pane 0 stays in its SubViewport and is shown unmasked.

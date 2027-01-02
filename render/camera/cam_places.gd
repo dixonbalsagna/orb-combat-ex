@@ -10,8 +10,11 @@ extends RefCounted
 ## A check's frame, swing, biome and tall land, in place of the sim's (Callables).
 static var frame_source: Callable = Callable()
 static var swing_source: Callable = Callable()
+static var swing_next_source: Callable = Callable()
 static var biome_source: Callable = Callable()
 static var land_source: Callable = Callable()
+static var land_top_source: Callable = Callable()   # near-ground's land: (S, frame, x, z) -> height
+static var tiles_source: Callable = Callable()      # ... from the tiles as drawn: (planet direction) -> height, NAN for none (SplitView sets it)
 
 const _DATA: String = "res://data/camera/swing.json"
 static var _d = null
@@ -131,6 +134,20 @@ static func turned(f: PackedFloat64Array, a: float) -> PackedFloat64Array:
 	return PackedFloat64Array([f[0], f[1], f[2], c * f[3] + s * sv.x, c * f[4] + s * sv.y, c * f[5] + s * sv.z, f[6]])
 
 
+## The frame s seconds on, in a turn with to_go radians left at rate a second, round a point that moves along the line at v (the fighter it's under; 0: a spot).
+static func ahead(f: PackedFloat64Array, to_go: float, rate: float, v: float, s: float) -> PackedFloat64Array:
+	var n: int = maxi(1, ceili(s / 0.25))
+	var dt: float = s / float(n)
+	for _k in range(n):
+		var x: float = SimWrap.wrap(f[6] + v * dt)
+		var q: PackedFloat64Array = on_line(f, x)
+		q.append(x)
+		var a: float = signf(to_go) * minf(rate * dt, absf(to_go))
+		to_go -= a
+		f = turned(q, a)
+	return f
+
+
 ## How far the line turned from frame a to frame b, signed as `turned` turns: the angle between the two great circles' axes.
 static func turn_between(a: PackedFloat64Array, b: PackedFloat64Array) -> float:
 	var na: Vector3 = side(a)
@@ -146,7 +163,16 @@ static func swing_of(S: SimState) -> Dictionary:
 	var sw = S.get("swing")
 	if sw == null or not bool(sw.active):
 		return {}
-	return {"cause": String(sw.cause), "toGo": deg_to_rad(float(sw.left))}
+	return {"cause": String(sw.cause), "toGo": deg_to_rad(float(sw.left)), "rate": deg_to_rad(float(sw.rate))}
+
+
+
+## The turn a launch has asked for, known from the blow and started when the hit's pause ends: {deg (radians), x (its turning point on the line)}, {} without one.
+static func swing_next(S: SimState) -> Dictionary:
+	if swing_next_source.is_valid():
+		return swing_next_source.call(S)
+	var w: Dictionary = DirSwing.waiting(S)
+	return {} if w.is_empty() else {"deg": deg_to_rad(float(w.deg)), "x": float(w.pivotX)}
 
 
 ## Tall land round x within r (Game Design's fixed test, height only): the bake's heights on two rings of points, on the view's own line.
@@ -164,3 +190,38 @@ static func land_tall(S: SimState, x: float, r: float, tall: float) -> bool:
 			if F.heightOf(S.frame.seed, S.frame.gen, 0, F.ox, F.oy, F.oz) - base > tall:
 				return true
 	return false
+
+
+## The land or the water over it at x along the line and z toward the camera, on frame f: the tiles' as drawn, else the bake's (coarse, and the sea its only water).
+static func land_top(S: SimState, f: PackedFloat64Array, x: float, z: float) -> float:
+	if land_top_source.is_valid():
+		return land_top_source.call(S, f, x, z)
+	var q: PackedFloat64Array = on_line(f, x)
+	var sv: Vector3 = side(f)
+	var c: float = cos(z / radius())
+	var s: float = sin(z / radius())
+	var d := Vector3(q[0] * c + sv.x * s, q[1] * c + sv.y * s, q[2] * c + sv.z * s)
+	if tiles_source.is_valid():
+		var h: float = tiles_source.call(d)
+		if not is_nan(h):
+			return h
+	var F = _field()
+	if F == null or S.get("frame") == null:
+		return WorldTerrain.groundY(S, x)
+	return maxf(F.heightOf(S.frame.seed, S.frame.gen, 0, d.x, d.y, d.z), 0.0)
+
+
+## Whether a hit has dug the line's ground at x.
+static func dug_at(S: SimState, f: PackedFloat64Array, x: float) -> bool:
+	if S.frame == null or int(S.storeN) == 0:
+		return false
+	var q: PackedFloat64Array = on_line(f, x)
+	return WorldStore.heightDelta(S, q[0], q[1], q[2]) < -1.0
+
+
+## The line's ground at x as it was before any hit (World's: the field and its own records, no crater), between the two nearest columns.
+static func land_before(S: SimState, x: float) -> float:
+	var c: float = SimWrap.wrap(x) / SimConst.COL
+	var fi: float = floorf(c)
+	var i: int = int(fi) % SimConst.NC
+	return lerpf(WorldWater.builtCol(S, i), WorldWater.builtCol(S, (i + 1) % SimConst.NC), c - fi)

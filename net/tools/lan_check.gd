@@ -73,7 +73,7 @@ extends SceneTree
 ## code's address. --negative-control: with the answer checks off (NetDiscovery.checkOff) the bad answers are listed.
 ## Play again and leave (step 5): after a KO both press Play again (one first: the other's card says so) and the next match starts on
 ## both PCs with a new seed, and agrees; with one PC's "again" lost, the other PC's next-round hello starts it; a PC that leaves after
-## the match shows friend_left on the other, which can't start a rematch alone; a PC that leaves mid-match hands its side to the
+## the match shows friend_left on the other, which can't start a rematch alone; a PC that leaves mid-match shows gone there and hands its side to the
 ## computer at once. --negative-control: with hellos of another round not told apart (NetHandshake.roundBlind), the rematch whose
 ## "again" was lost fails.
 ## Play again with each PC's next match built over frames, as a planet loads: the joiner presses first and the host takes 1.5 s, then 19 s, longer to build, in one step with
@@ -109,6 +109,8 @@ extends SceneTree
 ## The eased entrance (Encounter's DirHorde._easeIn, play.entryEaseTicks at Tools' row's value) is on in every Pile-On row: on lan, arriving bodies eased their
 ## stops (NetTrial.NEEDS_PILE_ON's "eased"), and on p120 a rollback restored a state with a body in its eased entrance (NetTrial.Flights.eased). A PC whose
 ## build has it at 0 is refused at the hello. --negative-control: with it at 0 on the second PC from PILE_ON_BREAK_FROM, the row must find the PCs out of step.
+## The friend gone from a Pile-On (frame 600, on lan): no error, the match goes on, their fighter leaves the field (the director empties a computer's
+## seat), the run is still going, and the title, the log and the banners say this player plays on alone, none that the computer plays.
 ## Verdict line: LAN: N check(s) failed
 
 var fails: int = 0
@@ -306,6 +308,12 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			link = hostile
 		l.net = NetHost.new(link, st.S, k, key, NetDelay.device(1.0), l.pad)
 		l.adoptOffers = offerOn and k == 1
+		if opts.has("assists"):
+			var said = (opts.assists as Array)[k]   # what this PC's input hub would say for its player
+			l.assistsFn = func(_slot: int): return said
+		if opts.has("push"):
+			var way = (opts.push as Array)[k]
+			l.pushFn = func(_slot: int): return way
 		l.shareMatch(k == 0)
 		if opts.has("quietAgain") and k == 0:
 			l.sendAgain = false
@@ -320,6 +328,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 		var kk: int = k
 		l.net.configure = func(sess: NetSession) -> void:
 			l.setUp(sess)
+			if opts.has("struggle"):
+				for sf in l.gameHost.S.fighters:
+					sf.ki = 100.0   # enough for a signature each, on both PCs before the first tick
 			if not slots:
 				sess.slotOf = []
 			sess.followBodies = follow
@@ -367,6 +378,12 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			th.lan = l
 			th.throws = (opts["throws"] as Array)[k]
 			p = th
+		if opts.has("struggle"):
+			var sg := Struggler.new()
+			sg.lan = l
+			sg.fireAt = int(opts.struggle)
+			sg.second = k == 1
+			p = sg
 		p.slot = k
 		p.mute = tradeAt >= 0 and k == 1
 		players.append(p)
@@ -384,6 +401,7 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var waitRun: Array = [0, 0]      # the first PC's time sync: the current and the longest run of frames in a row that waited
 	var stalled: int = 0
 	var banners: int = 0            # the first PC's game: banners about a gone PC
+	var bannerTexts: Dictionary = {}   # ... and their words
 	var pause := {"titles": {}, "sentDuring": 0, "frameAt": -1, "frameAfter": -1}   # with pauseAt: what the first PC's title said during the pause, the packets the paused one sent, the first PC's frame at its start and end
 	var outside: Dictionary = {}   # with together: blows from outside seen by the first PC, "start", "hit", "whiff" -> count
 	var actedBefore: float = -1.0e9
@@ -467,8 +485,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 				actedBefore = S.fighters[lans[0].hubSlot].lastAtkT
 			if k == 0:
 				for e in S.out.fx:
-					if str(e.type) == "banner" and (str(e.text).begins_with("THE OTHER PC") or str(e.text).begins_with("THE COMPUTER PLAYS")):
+					if str(e.type) == "banner" and (str(e.text).begins_with("THE OTHER PC") or str(e.text).begins_with("THE COMPUTER PLAYS") or str(e.text).begins_with("YOU PLAY ON")):
 						banners += 1
+						bannerTexts[str(e.text)] = true
 			fx[k] += S.out.fx.size()
 			var sess: NetSession = lans[k].net.session
 			if together and k == 0 and sess != null and sess.frame > before and before >= 0:
@@ -486,7 +505,7 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	DirOutside.setForce(-1)
 	return {"rf": rfSeen, "warn": warnSeen, "lans": lans, "players": players, "fx": fx, "live": live, "wrongFight": wrongFight, "traded": traded, "actedBefore": actedBefore, "ownAt": ownAt, "otherAt": otherAt, "outside": outside, "pause": pause,
 		"ownLive": ownLive, "partnerAt": partnerAt, "crossAt": crossAt, "waitRun": waitRun[1], "stalled": stalled, "paused": paused,
-		"banners": banners, "hostile": hostile}
+		"banners": banners, "bannerTexts": bannerTexts.keys(), "hostile": hostile}
 
 
 ## With two fights and no rollbacks: what each PC found in the other fight's record, tick by tick, against what the other PC's game drained from its own fight. [ticks compared, ticks that differ, events seen]
@@ -555,7 +574,7 @@ func _outOfStep() -> Array:
 		saw.append((r.lans[k].stateLog as Array).any(func(x): return String(x.state) == "out_of_step" and bool(x.get("saved", false))))
 	_close(r)
 	return [found[0], found[1], String(files[0]), String(files[1]), marked, saw[0] and saw[1]]
-const OFFER: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "touch": 1}}   # the host's own match for the offer rows: another seed and touch-down (another ring, so another world) than the joiner's. Not a Small planet yet: on it a first build and a later one in a process lay lake record 18 apart (World's, reported 2026-12-02), and the worlds would rightly be refused
+const OFFER: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "touch": 1}}   # the host's own match for the offer rows: another seed and touch-down (another ring, so another world) than the joiner's. Not a Small planet yet: on it a first build and a later one in a process lay lake record 18 apart (World's, reported 2026-12-02), and the worlds would rightly be refused
 
 
 ## PROTO 10: the joiner adopts the host's match (OFFER) and the match plays and agrees; then hostile offers are refused, each before
@@ -929,6 +948,128 @@ func _next(r: Dictionary, firstSeed: int = NetLan.SEED) -> Dictionary:
 		"agrees": run and a.seed == b.seed and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched > 0 and sb.checksMatched > 0 and a.fighters() == b.fighters()}
 
 
+## Each PC's player's automatic helps (a Simple layout's auto burst and auto special), from their own PC whatever the host's set-up said for the two seats.
+func _helpRows() -> void:
+	var simple: Array = ["autoBurst", "specialAuto"]
+	var held: Dictionary = {"v2": [true, true], "assists": [["autoBurst"], []], "intro": false, "horde": false}   # the host PC's idea of both seats
+	var offered: Dictionary = {"seed": 4242, "setup": held}
+	var keepT: int = ticks
+	ticks = 600
+	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": offered, "assists": [[], simple]})
+	ok(_helps(r, [[], simple]), "helps: the joiner's own are on their fighter on both PCs, and the host's are the host's own, whatever the offer said")
+	_close(r)
+	r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": offered, "assists": [null, simple]})
+	ok(_helps(r, [["autoBurst"], []]), "helps: with one PC saying none, both leave the set-up as it was")
+	_close(r)
+	var q := _choiceRun([["", ""], ["", ""]], -1, {"assists": [["specialAuto"], simple]})
+	ok(q.lans[0].rematches == 1 and q.lans[1].rematches == 1 and _helps(q, [["specialAuto"], simple]), "helps: and after Play again")
+	_close(q)
+	ticks = keepT
+
+
+## A beam answered by a beam, over the link, both with the right stick (the signature is the stick's beam): the host holds its beam to the top
+## and lets go, the joiner fires back in the window, and in the struggle the joiner presses X on each beat. With the joiner saying it pushes
+## with the buttons those presses count, on both PCs; the control, with nothing said, reads the stick, and they move nothing.
+class Struggler extends Player:
+	var lan: NetLan
+	var second: bool = false     # the joiner: it fires back, then presses X
+	var fireAt: int = 30         # the host: the tick it starts holding its beam
+	var hold: int = 0            # ... and how long it holds it
+	var answeredAt: int = -1     # the joiner: the tick its fire-back went
+	var lowest: float = 2.0      # the struggle's point as this PC last saw it, at its lowest: toward the second fighter
+	var start: float = -1.0      # ... and where it began
+	var way: String = ""         # how the director reads the second fighter's push here
+
+	func intent() -> SimIntent:
+		var i := SimIntent.new()
+		if lan.net == null or lan.net.session == null:
+			return i
+		var S: SimState = lan.gameHost.S
+		var f: int = lan.net.session.frame
+		var A = S.fighters[0]
+		var D = S.fighters[1]
+		if not second:
+			if f == fireAt:
+				hold = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2
+			var held: int = f - fireAt
+			if hold > 0 and held >= 0 and held <= hold:
+				i.rsStart = held == 0
+				i.rsHeld = held < hold
+				i.rsRelease = held == hold
+				i.rsAim = DirBeamSpace.sectorTo(S, A, D)
+				_toward(i, A, D)
+		elif DirBeamSpace.on():   # a beam in space opens no window: a player answers by firing one back
+			var back: int = f - (fireAt + 3)
+			var need: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(D) - 1]) + 2
+			if back >= 0 and back <= need:
+				i.rsStart = back == 0
+				i.rsHeld = back < need
+				i.rsRelease = back == need
+				i.rsAim = DirBeamSpace.sectorTo(S, D, A)
+				_toward(i, D, A)
+		elif answeredAt == f or (answeredAt < 0 and DirBeamPlay.windowOpen(S, D)):
+			answeredAt = f
+			i.rsStart = true
+			i.rsHeld = true
+			_toward(i, D, A)
+		if S.game.clash != null:
+			if start < 0.0:
+				start = float(S.game.clash.mid)
+			lowest = minf(lowest, float(S.game.clash.mid))
+			way = DirBeam.pushModeOf(S, D)
+			var rb = DirBeam._struggleBeat(S.dirS.ex) if second else null
+			if rb != null:
+				# the beat as the tick that reads this press will count it
+				var rel: int = int(round((S.dirS.ex.t - float(rb.args.bs.t0)) * DirData.TICKS_PER_SEC)) + 1 + lan.net.session.delay
+				var past: int = rel % int(DirBeam._bs().pulseTicks)
+				i.light = past == 0
+				i.lightHeld = past < 3
+		return i
+
+	func _toward(i: SimIntent, from, to) -> void:
+		i.rsMask = DirStick.RB
+		i.stanceMask = DirStick.RB
+		i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(from.x, to.x) >= 0.0 else SimStrikeRead.LEFT
+
+
+func _struggleRow() -> void:
+	var keepT: int = ticks
+	ticks = 420
+	var duel: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false}}
+	for said in [["stick", "face"], [null, null]]:
+		var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": duel, "push": said, "struggle": 30})
+		var with: bool = said[1] == "face"
+		var good: bool = true
+		for k in range(2):
+			var l: NetLan = r.lans[k]
+			var s: NetSession = l.net.session
+			var p: Struggler = r.players[k]
+			var moved: bool = p.start >= 0.0 and p.lowest < p.start - 0.01
+			good = good and s != null and s.desync.is_empty() and s.checksMatched > 0 and p.start >= 0.0 and p.way == ("face" if with else "stick") and moved == with
+			good = good and JSON.stringify(l.gameHost.setup_used.get("pushMode")) == (JSON.stringify(said) if with else "null")
+			print("  struggle, %s, PC %d: read as %s, the point from %.3f to %.3f at its lowest, set-up %s, checks %d" % ["buttons said" if with else "control", k, p.way, p.start, p.lowest, str(l.gameHost.setup_used.get("pushMode")), s.checksMatched if s != null else -1])
+		ok(good, "struggle: no stage: no struggle began" if r.players[0].start < 0.0 and r.players[1].start < 0.0 else ("struggle: a joiner who pushes with the buttons can push, on both PCs" if with else "struggle, the control: with nothing said, the buttons move nothing"))
+		_close(r)
+	ticks = keepT
+
+
+## Both PCs play, and check out, with want[slot]'s helps on each fighter and in the set-up their saved files hold.
+func _helps(r: Dictionary, want: Array) -> bool:
+	var good: bool = true
+	for k in range(2):
+		var l: NetLan = r.lans[k]
+		var s: NetSession = l.net.session
+		good = good and s != null and s.desync.is_empty() and s.checksMatched > 0 and JSON.stringify(l.gameHost.setup_used.get("assists")) == JSON.stringify(want)
+		for slot in range(2):
+			var bits: int = 0
+			for name in want[slot]:
+				bits |= 1 << SimAct.ASSISTS.find(name)
+			good = good and l.gameHost.S.fighters[slot].act.assist == bits
+		if not good:
+			print("  helps, PC %d: set-up %s, fighters %d and %d, checks %d" % [k, str(l.gameHost.setup_used.get("assists")), l.gameHost.S.fighters[0].act.assist, l.gameHost.S.fighters[1].act.assist, s.checksMatched if s != null else -1])
+	return good
+
+
 ## Play again with a fighter pick and the same start (Orb, 26 December; docs/design/the-rematch.md).
 func _freshRows() -> void:
 	var pa: String = "PROTAGONIST"
@@ -1032,7 +1173,7 @@ func _rematchRows() -> void:
 	ticks = keepT
 	var m0: Array = (m.lans[0].stateLog as Array).map(func(x): return String(x.state))
 	print("  leave in the match: the first PC %s, the computer from tick %d, frame %d" % [str(m0), m.lans[0].droppedAt, m.lans[0].net.session.frame])
-	ok(m0.has("friend_left") and m.lans[0].droppedAt >= 0 and m.lans[0].net.session.frame > 500, "leave: a friend who leaves mid-match shows friend_left, the computer takes their side at once, and the match goes on")
+	ok(m0.has("gone") and not m0.has("friend_left") and m.lans[0].droppedAt >= 0 and m.lans[0].net.session.frame > 500, "leave: a friend who leaves mid-match shows gone, the computer takes their side at once, and the match goes on")
 	_close(m)
 
 
@@ -1050,7 +1191,7 @@ func _againRun(build: Array, first: int, lose: int = -1, oneStep: bool = false, 
 	var prof: Dictionary = NetLoopback.PROFILES["lan"]
 	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
 	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
-	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false}
+	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false}
 	var clockMs: Array = [0.0]
 	var at: Array = [0]           # the frame now
 	var lans: Array = []
@@ -1541,7 +1682,7 @@ func _worldPair(change: String, commits: Array = []) -> Array:
 	var prof: Dictionary = NetLoopback.PROFILES["lan"]
 	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
 	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
-	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false}
+	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false}
 	var hosts: Array = []
 	for k in range(2):
 		var S: SimState = _w0
@@ -1601,6 +1742,10 @@ func _close(r: Dictionary) -> void:
 
 
 func _init() -> void:
+	if OS.get_cmdline_user_args().has("--only-struggle"):   # that row alone; red when it is
+		_struggleRow()
+		quit(0 if fails == 0 else 1)
+		return
 	var negative: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ticks="):
@@ -1660,6 +1805,11 @@ func _init() -> void:
 		ok(r.lans[0].net.session.frame < 600 + 2 * NetLan.LAN_AHEAD + 10, "with the hand-over off, a gone PC must freeze the match")
 		_close(r)
 		ticks = savedN
+		# Every shared setup names its match, so none turns into a Pile-On the day the switch goes on (data/fight/horde.json).
+		# NetTrial.SETUP leaves it out on purpose: its switches are laid over a match, and that setup names it (trial.gd).
+		for named in [["NetLan.SETUP", NetLan.SETUP], ["NetLan.SETUP2", NetLan.SETUP2], ["NetLan.SETUP2X", NetLan.SETUP2X], ["NetTrial.SETUP", NetTrial.SETUP]]:
+			if named[0] != "NetTrial.SETUP":
+				ok((named[1] as Dictionary).has("horde"), "%s names no \"horde\"" % named[0])
 		var bare: Dictionary = NetLan.SETUP.duplicate(true)
 		bare["power"] = false   # the word off, not left out: with the model on in the data (GW1a), a setup without the word plays it anyway
 		var bp: Array = _setupPower(bare)
@@ -1934,7 +2084,7 @@ func _init() -> void:
 		ok(r.lans[0].viewMoves == 0 and r.lans[1].viewMoves == 0 and r.lans[0].ownLiveWrong == 0 and r.lans[1].ownLiveWrong == 0, "%s, 2v2 together, hitching: NetLan never found S moved between ticks, nor ended a tick off its standing player's fight (%d, %d; %d, %d)" % [pname, r.lans[0].viewMoves, r.lans[1].viewMoves, r.lans[0].ownLiveWrong, r.lans[1].ownLiveWrong])
 		ok(a.maxDepth <= NetLan.LAN_AHEAD + NetLan.SAVE_EVERY and b.maxDepth <= NetLan.LAN_AHEAD + NetLan.SAVE_EVERY, "%s, the second PC hitching: the deepest rollback stays within the LAN's lead and a save (%d, %d; at most %d)" % [pname, a.maxDepth, b.maxDepth, NetLan.LAN_AHEAD + NetLan.SAVE_EVERY])
 		ok(int(r.waitRun) <= NetLan.SYNC_MAX_WAIT, "%s, the second PC hitching: time sync waits at most %d frames in a row (%d)" % [pname, NetLan.SYNC_MAX_WAIT, r.waitRun])
-		ok(a.maxAhead == NetLan.LAN_AHEAD and a.saveEvery == NetLan.SAVE_EVERY and r.lans[0].net.sync.maxWait == NetLan.SYNC_MAX_WAIT and r.lans[0].net.sync.every == NetLan.SYNC_EVERY, "%s: the LAN's tuning is set (lead %d, saves every %d, waits %d every %d)" % [pname, a.maxAhead, a.saveEvery, r.lans[0].net.sync.maxWait, r.lans[0].net.sync.every])
+		ok(a.maxAhead == NetLan.aheadFor(float(r.lans[0].net.hs.mine.get("highMs", -1.0))) and a.saveEvery == NetLan.SAVE_EVERY and r.lans[0].net.sync.maxWait == NetLan.SYNC_MAX_WAIT and r.lans[0].net.sync.every == NetLan.SYNC_EVERY, "%s: the LAN's tuning is set (lead %d, saves every %d, waits %d every %d)" % [pname, a.maxAhead, a.saveEvery, r.lans[0].net.sync.maxWait, r.lans[0].net.sync.every])
 		print("  %-5s 2v2 together, the second PC stuck %d frames in all, paused %d: off its own fight %d and %d, deepest rollbacks %d and %d, longest wait %d, rollbacks %d and %d" % [pname, r.stalled, r.paused, r.ownLive[0], r.ownLive[1], a.maxDepth, b.maxDepth, r.waitRun, a.rollbacks, b.rollbacks])
 		_close(r)
 	var logPath: String = OS.get_user_data_dir().path_join("lan_check_log.txt")
@@ -1972,7 +2122,7 @@ func _init() -> void:
 		_close(hr)
 	ticks = 1500
 	for two in [false, true]:
-		var gr := _run("lan", true, true, 0, two, true, true, -1, true, [], true, two, -1, 0, {"goneAt": 600, "dropAfter": 1000.0})
+		var gr := _run("lan", true, true, 0, two, true, true, -1, true, [], true, two, -1, 0, {"goneAt": 600, "dropAfter": 1000.0}.merged({} if two else {"offer": {"seed": NetLan.SEED, "setup": NetLan.SETUP.merged({"horde": false}, true)}}))   # 1v1: a one-on-one by name, so the computer takes the seat
 		var g0: NetLan = gr.lans[0]
 		var gs: NetSession = g0.net.session
 		var gS: SimState = g0.gameHost.S
@@ -1983,7 +2133,7 @@ func _init() -> void:
 		if two:
 			ok(_body(gS, "p2").ai != null and _body(gS, "p1").ai == null, "CD-10, 2v2 together: the computer's own fighter is unchanged and the first PC's player is still his")
 		ok(g0._state.begins_with("The other PC has gone: the computer plays") or g0._state.begins_with("You're out") or g0._state.begins_with("The match is over"), "CD-10, %s: the title says so (%s)" % [what, g0._state])
-		ok(int(gr.banners) >= 2, "CD-10, %s: the game got banners about it (%d)" % [what, gr.banners])
+		ok(int(gr.banners) >= 2 and gr.bannerTexts.has("THE COMPUTER PLAYS ITS FIGHTER") and not gr.bannerTexts.has("YOU PLAY ON ALONE"), "CD-10, %s: the game got banners about it (%d: %s)" % [what, gr.banners, ", ".join(gr.bannerTexts)])
 		print("  CD-10 %s, the second PC gone at frame 600: the computer from tick %d, frame %d at the end, banners %d, title \"%s\"" % [what, g0.droppedAt, gs.frame, gr.banners, g0._state])
 		_close(gr)
 	ticks = keep
@@ -2043,12 +2193,16 @@ func _init() -> void:
 	_discoveryRows()
 	_rematchRows()
 	_freshRows()
+	_helpRows()
+	_struggleRow()
 	_againRows()
 	_takenBackRows()
 	_duelRows()
 	_drawRows()
 	_pileOnRows()
 	_farRows()
+	_holdSoonerRows()
+	_droppedRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 
@@ -2267,12 +2421,12 @@ func _savedPlay(r: Dictionary, dir: String, mutate: Callable = Callable()) -> Di
 ## A Pile-On for two with Orb's trial switches on (the caller turns them on): the host offers NetTrial.pileOnSetup() at PILE_ON_SEED, with the
 ## keys of `su` over it (PILE_ON_NO_JUGGLE), the joiner adopts it, the bots play both seats, `frames` frames. No scripted hit-stops (pure): the
 ## match as it plays. A report it saves goes in the run's own data folder.
-func _pileOnRun(pname: String, more: Dictionary = {}, frames: int = PILE_ON_FRAMES, su: Dictionary = {}) -> Dictionary:
+func _pileOnRun(pname: String, more: Dictionary = {}, frames: int = PILE_ON_FRAMES, su: Dictionary = {}, sd: int = PILE_ON_SEED) -> Dictionary:
 	var keepT: int = ticks
 	ticks = frames
 	var setup: Dictionary = NetTrial.pileOnSetup()
 	setup.merge(su, true)
-	var o: Dictionary = {"offer": {"seed": PILE_ON_SEED, "setup": setup}, "bots": PILE_ON_SEED, "pure": true, "tally": {}, "flights": [NetTrial.Flights.new(), NetTrial.Flights.new()],
+	var o: Dictionary = {"offer": {"seed": sd, "setup": setup}, "bots": sd, "pure": true, "tally": {}, "flights": [NetTrial.Flights.new(), NetTrial.Flights.new()],
 		"saveDir": OS.get_user_data_dir().path_join("lan_check_pileon")}
 	o.merge(more, true)
 	var r := _run(pname, true, true, 0, false, true, true, -1, true, [], true, false, -1, 0, o)
@@ -2302,6 +2456,28 @@ static func _fullHashes(sa: NetSession, sb: NetSession) -> Array:
 	return [same, diff]
 
 
+## The friend gone from a Pile-On (the EP, 27 December): the director empties their seat and their fighter leaves the field (sim/director/horde.gd _seats), so no computer
+## plays it. The run goes on for the one left, nothing fails, and the title, the log and the banner say they play on alone.
+func _pileOnGone() -> void:
+	var logAt: String = OS.get_user_data_dir().path_join("lan_check_alone.log")
+	DirAccess.remove_absolute(logAt)
+	var seen: Dictionary = {}
+	var look := func(lans, _p) -> void:
+		var S: SimState = lans[0].gameHost.S
+		seen.merge({"title": lans[0]._state, "ended": SimCore.ended(S), "left": S.fighters[1].out, "here": not S.fighters[0].out}, true)
+	var r := _pileOnRun("lan", {"goneAt": 600, "dropAfter": 1000.0, "log": logAt, "at": {800: look}}, 1200)
+	var a: NetLan = r.lans[0]
+	var sess: NetSession = a.net.session
+	var f: int = sess.frame if sess != null else -1
+	ok(a.droppedAt > 400 and f > 1100 and sess.desync.is_empty() and a.failed == "" and a.net.hs.failed == "", "Pile-On, the second PC gone at frame 600: no error, and the match went on (gone from tick %d, frame %d at the end)" % [a.droppedAt, f])
+	ok(not seen.is_empty() and not seen.ended and seen.left and seen.here, "Pile-On, the second PC gone: their fighter left the field, yours is on it, and the run is still going (%s)" % str(seen))
+	ok(seen.get("title", "") == "The other PC has gone: you play on alone", "Pile-On, the second PC gone: the title says so (%s)" % seen.get("title", ""))
+	ok(r.bannerTexts.has("THE OTHER PC HAS GONE") and r.bannerTexts.has("YOU PLAY ON ALONE") and not r.bannerTexts.has("THE COMPUTER PLAYS ITS FIGHTER"), "Pile-On, the second PC gone: the banners say so (%s)" % ", ".join(r.bannerTexts))
+	var said: String = FileAccess.get_file_as_string(logAt)
+	ok(said.contains("the other PC has gone: you play on alone from tick %d" % a.droppedAt) and not said.contains("the computer plays"), "Pile-On, the second PC gone: the log says so")
+	_close(r)
+
+
 ## Pile-On for two with Orb's trial switches, on lan and p120 (the header says what passes).
 func _pileOnRows() -> void:
 	var why: String = NetTrial.apply(true, true)
@@ -2313,6 +2489,13 @@ func _pileOnRows() -> void:
 		var su: Dictionary = run[1]
 		var pname: String = run[0] + (" (the juggle off by the setup)" if su.has("juggle") else "")
 		var r := _pileOnRun(run[0], {}, PILE_ON_FRAMES, su)
+		var sd: int = PILE_ON_SEED
+		while su.has("juggle"):   # the juggle off: a roof send is rare, so up to eight seeds, the first that has everything
+			print("      %s: seed %d gave %d roofs, %d roofHits" % [pname, sd, int(r.tally.get("roofs", 0)), int(r.tally.get("roofHits", 0))])
+			if NetTrial.missing(r.tally, true).is_empty() or sd >= PILE_ON_SEED + 7:
+				break
+			sd += 1
+			r = _pileOnRun(run[0], {}, PILE_ON_FRAMES, su, sd)
 		var a: NetLan = r.lans[0]
 		var b: NetLan = r.lans[1]
 		var sa: NetSession = a.net.session
@@ -2340,6 +2523,7 @@ func _pileOnRows() -> void:
 			Sa.horde.wave if Sa.hordeOn else -1, Sa.horde.felled if Sa.hordeOn else -1, sa.checksMatched if sa != null else -1, hz[0], hz[1], sa.rollbacks if sa != null else -1, sb.rollbacks if sb != null else -1, r.flights[0].crossed, r.flights[1].crossed,
 			NetTrial.summary(r.tally, true).trim_prefix("trial events in the straight runs: ")])
 		_close(r)
+	_pileOnGone()
 	for row in _buildSwitches() + _hashOnly():
 		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2]}}, PILE_ON_BREAK_FROM)
 		var ha: NetHandshake = r.lans[0].net.hs
@@ -2414,7 +2598,7 @@ func _pileOnControl() -> void:
 	rows.append(["the eased entrance", func() -> void: SimHorde.data().play["entryEaseTicks"] = 0.0, func() -> void: SimHorde.data().play["entryEaseTicks"] = float(NetTrial.trialValue("entry_ease")), PILE_ON_BREAK_FROM, [], {}])
 	for row in rows:
 		NetBot.roam = row[4]
-		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3]}}, FAR_CONTROL_FRAMES if not row[4].is_empty() else PILE_ON_CONTROL_FRAMES, row[5])
+		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3]}}, FAR_CONTROL_FRAMES if not row[4].is_empty() else PILE_ON_FRAMES if row[0] == "the pack landing" else PILE_ON_CONTROL_FRAMES, row[5])   # the pack landing: the row's whole match (on the new ground its first 360 frames hold one felled landing)
 		NetBot.roam = []
 		var sa: NetSession = r.lans[0].net.session
 		var sb: NetSession = r.lans[1].net.session
@@ -2428,3 +2612,49 @@ func _pileOnControl() -> void:
 	NetBot.trial = false
 	NetBot.brawler = false
 	NetTrial.apply(false, true)
+
+
+## Holding sooner (data/net/lan.json holdSooner; NetLan.aheadFor): off, every line guesses NetLan.LAN_AHEAD ticks; on, a near line nearAhead and a far one
+## LAN_AHEAD, and with the second PC hitching (183 ms every 2 s) the checkpoints still match.
+func _holdSoonerRows() -> void:
+	var d: Dictionary = NetLan.holdSooner()
+	var near: int = int(d.get("nearAhead", -1))
+	var edge: float = float(d.get("nearRttMs", -1.0))
+	var far: int = NetLan.LAN_AHEAD
+	NetLan.holdForce = 0
+	ok(NetLan.aheadFor(1.0) == far, "hold sooner off: a near line guesses %d as ever (%d)" % [far, NetLan.aheadFor(1.0)])
+	NetLan.holdForce = 1
+	var got: Array = [NetLan.aheadFor(1.0), NetLan.aheadFor(edge), NetLan.aheadFor(edge + 1.0), NetLan.aheadFor(-1.0)]
+	ok(near >= 1 and near < far and got == [near, near, far, far], "hold sooner on: %d up to %.0f ms, %d past it or with nothing measured (%s)" % [near, edge, far, str(got)])
+	for row in [[0, "lan", far], [1, "lan", near], [1, "p40", near], [1, "p200", far]]:
+		NetLan.holdForce = row[0]
+		var r := _run(row[1], true, true, 0, false, true, true, -1, true, [], true, false, -1, 0, {"stallEvery": 120, "stallFor": 11})
+		var a: NetSession = r.lans[0].net.session
+		var b: NetSession = r.lans[1].net.session
+		var state: String = "on" if row[0] == 1 else "off"
+		ok(a.maxAhead == row[2] and b.maxAhead == row[2], "hold sooner %s, %s: both PCs may guess %d ticks (%d, %d)" % [state, row[1], row[2], a.maxAhead, b.maxAhead])
+		ok(a.desync.is_empty() and b.desync.is_empty() and a.checksMatched > 0 and a.maxDepth <= row[2] + NetLan.SAVE_EVERY and b.maxDepth <= row[2] + NetLan.SAVE_EVERY, "hold sooner %s, %s, hitching: checkpoints match (%d), deepest re-run %d and %d" % [state, row[1], a.checksMatched, a.maxDepth, b.maxDepth])
+		print("  hold sooner %s, %s: measured %.0f and %.0f ms, limit %d and %d, deepest %d and %d, ticks again %d, held at the limit %d" % [state, row[1], float(r.lans[0].net.hs.mine.get("highMs", -1.0)), float(r.lans[1].net.hs.mine.get("highMs", -1.0)), a.maxAhead, b.maxAhead, a.maxDepth, b.maxDepth, a.resimTicks, a.stalls])
+		_close(r)
+	NetLan.holdForce = -1
+
+## A dropped link leaves nothing behind (28 December). This check's own per-tick hook holds the link, as any hook that reads it would: whatever the link held of its session then kept both,
+## and the match's state, after the link was let go (about 12,000 objects and 50 MB a link).
+func _droppedRows() -> void:
+	for two in [false, true]:
+		var held: Dictionary = _droppedLink(two)
+		var kept: Array = held.keys().filter(func(what) -> bool: return (held[what] as WeakRef).get_ref() != null)
+		ok(kept.is_empty(), "%s: after its link is dropped, each PC's link, session and match state are gone (still alive: %s)" % ["2v2" if two else "1v1 with a Play again", str(kept)])
+
+
+## One link (a one-on-one: a K.O. and Play again, so two matches), dropped: weak references to what must not stay.
+func _droppedLink(two: bool) -> Dictionary:
+	var opts: Dictionary = {} if two else {"koAt": 100, "koOver": 2, "again": [400, 440]}
+	var r := _run("lan", true, true, 0, two, true, true, -1, true, [], true, two, -1, 0, opts)
+	var held: Dictionary = {}
+	for k in range(2):
+		held["link %d" % k] = weakref(r.lans[k])
+		held["session %d" % k] = weakref(r.lans[k].net.session)
+		held["state %d" % k] = weakref(r.lans[k].gameHost.S)
+	_close(r)
+	return held

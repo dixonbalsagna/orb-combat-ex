@@ -525,7 +525,9 @@ static func _geomStep(S: SimState, E: Dictionary, pl: Dictionary, ep: Dictionary
 			ep["g2"] = 1
 		else:
 			ep["lakes"] = WorldLakes.onlyNew(WorldLakes.plan(ep.base, ep.chordsAll, ep.fcols, ep.cols), pl.wt)
-			if WorldRivers.enabled():   # window 14: the new ring's rivers, only where the ring is wholly new, cut into its prepared ground
+			if WorldRivers.majorOn(WorldPlanet.make(int(E.seed))):   # the big rivers: the same records the field reads, the new ring's ground shaped by them
+				ep["lakes"] = ep.lakes + WorldLakes.onlyNew(WorldWaterRec.majorStrip(WorldPlanet.make(int(E.seed)), sl.circ, ep.base, ep.lakes, pl.wt), pl.wt)
+			elif WorldRivers.enabled():   # window 14: the new ring's rivers, only where the ring is wholly new, cut into its prepared ground
 				var rsp: Dictionary = WorldPlanetWorld.specOf(sl.circ)
 				if not rsp.is_empty():
 					var rv: Array = WorldLakes.onlyNew(WorldRivers.plan(WorldPlanet.make(int(E.seed)), rsp, ep.base, ep.chordsAll, ep.fcols, ep.cols, ep.lakes), pl.wt)

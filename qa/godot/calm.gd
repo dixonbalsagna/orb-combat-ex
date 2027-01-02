@@ -54,7 +54,7 @@ func _init() -> void:
 		var t_match: int = Time.get_ticks_msec()
 		var capped := false
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, seed0 + m, {}, {"planet": 7, "touch": 3, "arena": {"cols": cols, "turn": true}})
+		SimCore.newMatch(S, seed0 + m, {}, {"planet": 7, "touch": 3, "arena": {"cols": cols, "turn": true}})   # planet-gen: a calm-turn probe; the calm turn is generation 2's only
 		if S.epoch != null:
 			r.epoch += 1
 		var askedAt := -1

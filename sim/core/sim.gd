@@ -47,6 +47,8 @@ static func dispose(S: SimState, keepWorld: bool = false) -> void:
 ## "names": [name, name] renames them (the mirror arms), "flip": true swaps the spawn sides. {} is the default match.
 ## Fight lanes: "depth": true makes depth physical for this match (S.depthOn).
 ## The air brake: "brake": true turns it on for this match (S.brakeOn).
+## The skid's ways out (sim/core/skid.gd): "skid": true turns them on for this match (S.skidOn).
+## ... its step 2, with them on: "takeOff": true the take-off (S.takeOffOn), "stamina": true the prices and their meter (S.staminaOn).
 ## The flee rules and the wind: "flee": true turns them on for this match (S.fleeOn).
 ## The beam stream: "beamSeg": true makes the beam in space a stream of segments for this match (S.beamSegOn).
 ## One energy model: "power" turns it on or off for this match (S.powerOn); "flatOut" tries another base for flat-out flight, in the data's range, and "travel" another
@@ -60,6 +62,46 @@ static func dispose(S: SimState, keepWorld: bool = false) -> void:
 ## once; "intro": false starts flat, as matches did before.
 ## I2a: "v2": [bool, bool] marks the slots whose intents are v2 (the stance follows the held fields), and "assists":
 ## [[names], [names]] the Simple layout's assists per slot (SimAct.ASSISTS).
+const DRY_TRIES: int = 8
+const WET: float = 0.5                 # water over this under a fighter's start is a lake
+static var plantWet: Array = []        # tests only: the depths startWet answers, in turn
+
+
+## The deepest water either of the first two starts in; 0 when both are dry. Reads only.
+static func startWet(S: SimState) -> float:
+	if not plantWet.is_empty():
+		return float(plantWet.pop_front())
+	var d: float = 0.0
+	for i in range(mini(2, S.fighters.size())):
+		d = maxf(d, WorldWater.depthAt(S, S.fighters[i].x))
+	return d if d > WET else 0.0
+
+
+## The job's last step. A start can lie in a lake (World picks it before the match's water is laid): with a fighter in water and
+## the arena one of the planet's baked ones, the same job lays the match again on the next in the pick's order (DRY_TRIES at
+## most), else on the shallowest seen. A dry start is only read. False: the job goes on.
+static func _dryStart(J: MatchJob) -> bool:
+	if J.last < 0:
+		var wet: float = startWet(J.S)
+		if J.at == 0:
+			J.asked = J.setup
+			if wet > 0.0:
+				J.more = WorldStarts.after(J.setup).slice(0, DRY_TRIES)
+		if wet < J.bestWet:
+			J.bestWet = wet
+			J.bestAt = J.at
+		if wet > 0.0 and J.at < J.more.size():
+			J.again(J.at + 1)
+			return false
+		if wet > 0.0 and J.bestAt != J.at:
+			J.last = J.bestAt
+			J.again(J.bestAt)
+			return false
+	J.S.startWet = J.bestWet      # over 0: no dry start was found, this is the shallowest
+	J.S.startMoved = J.bestAt     # how far along the pick's order the start was taken; 0 is the asked one
+	return true
+
+
 static func newMatch(S: SimState, seed: int, ai: Dictionary = {}, setup: Dictionary = {}) -> void:
 	var j := beginMatch(S, seed, ai, setup)
 	while not j.step():
@@ -107,6 +149,30 @@ class MatchJob extends RefCounted:
 	var pieces: int = 0
 	var done: bool = false
 	var refused: bool = false
+	var asked: Dictionary = {}    # the setup as asked (a replay keeps this one, and moves the same way)
+	var more: Array = []          # the baked arenas after it
+	var at: int = 0               # which is being laid; 0 is the asked one
+	var last: int = -1            # the shallowest, being laid again
+	var bestWet: float = INF
+	var bestAt: int = 0
+	var held: float = 0.0         # the loading bar's highest so far
+
+	func again(i: int) -> void:
+		at = i
+		setup = asked
+		if i > 0:
+			setup = asked.duplicate(true)
+			setup["arena"] = more[i - 1]
+		phase = 0
+		done = false
+		gj = null
+		pgj = null
+		hadPlanetWorld = false
+		worldSteps = 0
+		pieces = 0
+		planetCols = PackedByteArray()
+		fineCols = PackedByteArray()
+		gen = 0
 
 	## One piece; true when the match has started (or was refused).
 	func step() -> bool:
@@ -153,11 +219,18 @@ class MatchJob extends RefCounted:
 		planetCols = WorldBiomes.planetCols   # what this match's pieces have set, bound again at the next
 		fineCols = WorldBiomes.fineCols
 		gen = WorldClimate.curGen
-		return done
+		return done and SimCore._dryStart(self)
 
 	## How far the start is, 0 to 1, for a loading screen: the pieces done over an estimate of them all (the head, the
 	## ground's slices, the smoothing, a piece a settlement, the lanes, the rest, and the pieces after the world).
+	## Never runs backwards: while a moved start is laid again the bar holds where it got to.
 	func progress() -> float:
+		if done:
+			return 1.0
+		held = maxf(held, _progress())
+		return held
+
+	func _progress() -> float:
 		if done:
 			return 1.0
 		if pgj != null:   # a planet's world: the head's piece, then the world's own steps (90% of the bar), then the pieces after
@@ -191,6 +264,8 @@ static func _mHead(J: MatchJob) -> void:
 	# made, since with it on the buildings' index takes those across the fighters' line (WorldStructures.inBand)
 	S.wallsOn = setup.get("walls", SimDepth.walls()) == true   # ADR 0015, buildings collide: depth.json's "walls", or the setup's own for this match; before the world is made, since the buildings' index reads it (WorldStructures.inBand)
 	S.wayOverOn = S.wallsOn and setup.get("wayOver", SimDepth.wayOver()) == true   # the turn up a wall (SimFighter.wallTurn), only with the walls: depth.json's "wayOver", or the setup's
+	S.dashThroughOn = S.wallsOn and setup.get("dashThrough", SimDepth.dashThrough()) == true   # a high form's dash through houses (depth.json dashThrough)
+	S.fallDownOn = setup.get("fallWhenDown", SimDepth.fallWhenDown()) == true
 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
 	S.frame0 = null
 	S.swing = null
@@ -295,17 +370,25 @@ static func _mSetupsA(J: MatchJob) -> void:
 	S.depthOn = setup.get("depth", SimDepth.enabled()) == true   # fighters in depth: the data's switch (data/combat/depth.json), or the setup's own for this match
 	S.brakeOn = setup.get("brake", SimBrake.enabled()) == true   # the air brake: the data's switch (data/fight/brake.json), or the setup's own for this match
 	SimBrake.setup(S)   # each fighter's brake state while the brake is on
+	S.skidOn = setup.get("skid", SimSkid.enabled()) == true   # the skid's ways out: the data's switch (data/fight/skid.json), or the setup's own for this match
+	S.takeOffOn = SimSkid.takeOffFor(S, setup)   # ... step 2's parts, only with the ways on
+	S.staminaOn = SimSkid.staminaFor(S, setup)
+	SimSkid.setup(S)   # each fighter's skid state while they are on
 	S.fleeOn = setup.get("flee", SimFlee.enabled()) == true   # the flee rules and the wind: the data's switch (data/fight/vitals.json flee), or the setup's own for this match
 	SimFlee.setup(S)   # each fighter's wind while they are on
 	S.beamSegOn = setup.get("beamSeg", SimBeamSeg.defaultOn()) == true   # the beam stream: on with the beam trial, or by the data's switch (data/fight/beamseg.json), or the setup's own for this match
 	SimPower.setup(S, setup)   # one energy model: the data's switch (data/fight/power.json), or the setup's "power"; "flatOut" tries another base, "travel" another factor along the line
 	S.kickOn = setup.get("kick", SimKick.enabled()) == true   # the kick and the coin turn: the data's switch (data/fight/kick.json), or the setup's
+	S.walkOn = setup.get("walk", SimWalk.enabled()) == true   # the walk's climb limit: the data's switch (data/fight/walk.json), or the setup's own for this match
 	S.wellOn = setup.get("well", SimWell.enabled()) == true   # the gravity well: the data's switch (data/fight/well.json), or the setup's; "wellDraw" the draw's arm
 	SimWell.setup(S, setup)
 	SimKick.setup(S, setup)
 	S.hordeOn = setup.get("horde", SimHorde.enabled()) == true   # the horde: the data's switch (data/fight/horde.json), or the setup's
 	S.jugOn = SimJuggle.onFor(S, setup)   # the pack's juggle: horde.json juggle.enabled, or the setup's "juggle" (sim/core/juggle.gd)
 	S.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0   # GB-019's flight slots: horde.json flight.enabled, or the setup's "hordeFlight" (sim/core/horde.gd carry)
+	S.pairOn = setup.get("pair", SimPair.enabled()) == true   # two bodies held together: data/fight/pair.json's switch, or the setup's "pair" (sim/core/pair.gd)
+	SimPair.setup(S)
+	S.bodyHitOn = S.hordeOn and setup.get("bodyHit", SimBodyHit.enabled()) == true   # bodies hit bodies: data/fight/bodyhit.json's switch, or the setup's "bodyHit" (sim/core/bodyhit.gd)
 	J.phase = 4
 
 
@@ -354,6 +437,8 @@ static func _mEnd(J: MatchJob) -> void:
 	S.bindStructures()   # the world's buildings and trees: their per-tick fields into the state's arrays (snapshots share the records)
 	SimSwing.warmIndex(S)   # a field world: the swing index's cells, a loading screen's 15 ms rather than the first turn's
 	SimHorde.start(S, J.setup)   # the roof send's start: a horde match by World's town, before the first tick (World's roof.json switch, off), unless the ground was picked
+	if J.setup.has("thrower"):   # a match set up for the computer thrower (sim/director/thrower.gd): nothing else asks for one
+		SimDir.thrower(S, J.setup)
 	J.done = true
 
 
@@ -483,10 +568,17 @@ static func _fightTick(S: SimState, inputs, dtReal: float, dt: float) -> bool:
 		SimControl.control(S, S.fighters[k], inputs[k] if inputs != null and k < inputs.size() else null)
 	if S.wellOn:
 		SimWell.tick(S)   # the wells: each fighter's zone against the rival's well, and the draw, from the bodies as the tick began
+	if S.pairOn:
+		SimPair.prune(S)   # a hold another system broke since the pairs last flew is over before anyone moves (sim/core/pair.gd)
+	var bodies: Array = SimBodyHit.before(S) if S.bodyHitOn else []   # where each body is before it moves
 	for f in S.fighters:
 		if S.hordeOn and f.out:
 			continue   # the horde: an away body is not stepped (no power fills, no tier rises, no pause from an empty slot)
 		SimFighter.stepFighter(S, f, dt)
+	if S.pairOn:
+		SimPair.step(S, dt)   # held pairs fly from one point (sim/core/pair.gd); the director reads what they met this same tick
+	if S.bodyHitOn:
+		SimBodyHit.step(S, bodies, dt)   # bodies in flight meet bodies, in order of the time of touch (sim/core/bodyhit.gd)
 	DirExchange.dirUpdate(S, dt)
 	DirBeam.beamStep(S, dt)
 	SimShots.step(S, dt)   # energy blasts in flight: they move, trade, and meet fighters and the ground

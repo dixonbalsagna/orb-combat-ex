@@ -1,5 +1,6 @@
 // Self-test of tools/marketing/check-shot-list.mjs: a made-up project in a temporary folder (its own git repository for the archive's checksum), then each way the list can be wrong.
 //   node tools/marketing/check-shot-list-selftest.mjs
+import '../git-env-clean.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

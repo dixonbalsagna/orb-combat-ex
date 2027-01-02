@@ -62,12 +62,12 @@ export function takesTurn(godotArgs, env = process.env) {
   return env.ORB_TURNSTILE === '1' || godotArgs.includes('--program') || !exe || /godot/i.test(basename(exe));
 }
 /** The turn first, the lock second (2026-12-27): the run used to queue inside godot-run.sh while it held the one-window lock, so under a reservation another session's waiting window job kept the named
- *  one out, and both waited. Counted in the queue but never held back for places or memory (the lock already allows one window): only a reservation holds it. */
+ *  one out, and both waited. It waits for one of the places like any run (2026-12-28: a window run was a run over the limit), but never for memory; while it waits it holds no lock. */
 function waitTurn(godotArgs) {
   const i = godotArgs.findIndex((a) => a === '--script' || a === '-s');
   const what = i >= 0 ? String(godotArgs[i + 1]).split('/').pop() : 'a built program';
-  const kept = ['ORB_TURNSTILE_LIMIT', 'ORB_TURNSTILE_MIN_FREE_GB'].map((k) => [k, process.env[k]]);
-  process.env.ORB_TURNSTILE_LIMIT = '999'; process.env.ORB_TURNSTILE_MIN_FREE_GB = '0';
+  const kept = ['ORB_TURNSTILE_MIN_FREE_GB'].map((k) => [k, process.env[k]]);
+  process.env.ORB_TURNSTILE_MIN_FREE_GB = '0';
   try { holdPlace({ cls: 'gate', label: `${what} (window)` }); }   // the place is this process's until it ends; godot-run.sh sees it is held and does not queue again
   finally { for (const [k, v] of kept) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 }

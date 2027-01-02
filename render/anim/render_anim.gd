@@ -39,8 +39,17 @@ static var rd_oop: bool = true             # RG3: six more degrees of freedom ou
 static var air_brake: bool = true            # RG2: the sim's air brake braces a launched fighter against his velocity (an `air_brake` event; inert without one); --no-air-brake is the before
 static var chain_poses: bool = true          # RG4: World's interior contacts and its lodge play the ceiling's slam and rebound and the climb out (data/anim/chain.json); inert without those events; --no-chain-poses is the before
 static var wall_body: bool = true            # the body at a building: the curl, the slap, held in the wall and prying loose, the fold going through (data/anim/wall_body.json); inert without the projectile meeting (S.meetOn); --no-wall-body is the before
+static var won_follow: bool = true   # a won struggle: the hand stays while his beam runs, then eases down with a recoil (false: won_ticks, as before)
+static var wall_limp: bool = true   # a limp body takes no brace and no roof balance from the wall layer (off: as it was, for the check's control)
 static var tumble_brace: bool = false       # OFF: a skid that slows into a tumble braces too (no `land` event is sent there; the body reads f.tumbleT); --tumble-brace turns it on
 static var slide_proud: bool = false        # OFF: the proud fighter performs his slide, beat by beat by the speed he has left (data/anim/slide.json); --slide-proud turns it on
+static var roll_over: bool = false          # OFF: a felled body that rolls in the match is seen to roll over once (--roll-over; data/anim/slide.json roll)
+static var slide_all: bool = false          # OFF: the performed slide on every body that slides lying down, not the Anti-hero alone; a beaten pack body plays it without the try (--slide-all; slide_proud has to be on)
+static var slide_untouched: bool = false    # OFF: a skid nobody answers: no try and no fall, the ground jolts the shoulders, hips and boots, and a hop stays low; --slide-untouched turns it on (slide_proud has to be on)
+static var slide_tumble: bool = false       # OFF: a skid that goes over partway is turned over once (--slide-tumble; slide_proud has to be on)
+static var slide_takeoff: bool = false      # OFF: a take-off from a skid: the kick-off and the leaning rise (--slide-takeoff; slide_proud has to be on)
+static var slide_rungs: bool = false        # OFF: a skid's "can take off" and "too tired" states, and the hard breath when stamina is paid (--slide-rungs; slide_ladder has to be on)
+static var slide_ladder: bool = false       # OFF: in a match with the skid's ways out (f.skd), the postures follow its open, close, fall and get-up; --slide-ladder turns it on (slide_proud has to be on)
 static var grip_layer: bool = true            # the clinch's grip layer (docs/animation/clinch-sizing.md slice C2): the sim's hold read mixes the clinch poses in and puts each gripping hand on its region of the partner; inert without a read; --no-grip-layer is the before
 static var recoil_flips: bool = true          # recoil exits and ricochets (docs/combat/choreography-feel.md): Encounter's cue `recoil` turns the struck body over in an arc (back flip, handspring, back tuck, skip, ricochet); inert without the cue; --no-recoil-flips is the before
 static var stick_pre: bool = true             # the right stick's strike drawn before the request starts (Controls' hub.strike_pre(slot), published only with switches.quickRead): the host fills `strike_pre`; --no-stick-pre is the before
@@ -65,6 +74,7 @@ static var secondary_motion: bool = true      # follow-through of the head, uppe
 static var pop_juggle: bool = true            # the popped fighter's rise, hang, fall, slam, burst and landing drawn from Encounter's cue `pop` (data/anim/pop.json); --no-pop is the before
 static var air_recover: bool = true         # a launched body that gets control back in the air at speed catches itself (data/anim/locomotion.json `recover`); --no-air-recover is the before
 static var hit_variants: bool = true          # hit reactions with variety (data/anim/reactions.json): a variant by the blow's weight, direction and body part, never the last one twice, and a recovery; --no-hit-variants is the before
+static var beam_hand: bool = true            # in a struggle that ends in a blast (beamStruggle.burst) the firing hand stays out while the beam pours, and the winner's through the blast; --no-beam-hand is the before
 static var struggle_dig: bool = true         # the beam struggle's dig-in (S.game.clash.mid): the pushed-back fighter sinks, trembles and is dragged back along the ground, the winner leans in; --no-struggle-dig is the before
 static var grip_feed: bool = true            # the grip fed from the sim's grapple (DirGrapple.now and its cues) as five stages: the reach, the tie-up by grade, the pummel, the leader's set and the cave; inert with the grapple off; --no-grip-feed is the before
 static var shiver_by_weight: bool = true       # the struck body's shake follows the hit-stop's weight (2 ticks a little over half, 8 as before, 24 at 1.6) and a blow with no stop of its own (a mash's later blows) still shakes, small; --no-shiver-weight is the before
@@ -130,6 +140,13 @@ static func slide_switches(d: Dictionary) -> void:
 	var a: PackedStringArray = OS.get_cmdline_user_args()
 	slide_proud = slide_proud or a.has("--slide-proud") or (bool(d.get("enabled", false)) and not a.has("--no-slide-proud"))
 	tumble_brace = tumble_brace or a.has("--tumble-brace") or (bool(d.get("tumbleBrace", false)) and not a.has("--no-tumble-brace"))
+	roll_over = roll_over or a.has("--roll-over") or (bool(d.get("roll", {}).get("enabled", false)) and not a.has("--no-roll-over"))
+	slide_all = slide_all or a.has("--slide-all") or (bool(d.get("all", false)) and not a.has("--no-slide-all"))
+	slide_untouched = slide_untouched or a.has("--slide-untouched") or (bool(d.get("untouched", false)) and not a.has("--no-slide-untouched"))
+	slide_ladder = slide_ladder or a.has("--slide-ladder") or (bool(d.get("ladder", false)) and not a.has("--no-slide-ladder"))
+	slide_tumble = slide_tumble or a.has("--slide-tumble") or (bool(d.get("tumble", false)) and not a.has("--no-slide-tumble"))
+	slide_takeoff = slide_takeoff or a.has("--slide-takeoff") or (bool(d.get("takeoff", false)) and not a.has("--no-slide-takeoff"))
+	slide_rungs = slide_rungs or a.has("--slide-rungs") or (bool(d.get("rungs", false)) and not a.has("--no-slide-rungs"))
 
 
 ## Whether an overhaul layer runs: the master switch (--noragdoll), the quality level and the tools' own switches.
@@ -198,6 +215,10 @@ static func _read_args() -> void:
 			tumble_brace = true
 		elif a == "--slide-proud":
 			slide_proud = true
+		elif a == "--slide-untouched":
+			slide_untouched = true
+		elif a == "--slide-ladder":
+			slide_ladder = true
 		elif a == "--no-grip-layer":
 			grip_layer = false
 		elif a == "--no-recoil-flips":
@@ -206,6 +227,8 @@ static func _read_args() -> void:
 			stick_pre = false
 		elif a == "--no-beam-shove":
 			beam_shove = false
+		elif a == "--no-beam-hand":
+			beam_hand = false
 		elif a == "--no-horde-strikes":
 			horde_strikes = false
 		elif a == "--no-juggle-poses":
@@ -590,6 +613,11 @@ static func consume(S: SimState, events: Array) -> void:
 				var lg: int = int(_ev(e, "actor", -1))
 				if lg >= 0 and lg < S.fighters.size():
 					fighter(S, S.fighters[lg]).on_lodge(float(_ev(e, "hold", 0.6)), S.T)
+			"skid":
+				# the skid's ways out (docs/sim/pending/skid-ways/CONTRACT.md): the postures read f.skd; only a let-go that does nothing needs its event
+				var sa: int = int(_ev(e, "actor", -1))
+				if String(_ev(e, "text", "")) == "let_go" and not (String(_ev(e, "kind", "")) in ["up", "fall", "tumble", "takeoff"]) and sa >= 0 and sa < S.fighters.size():
+					fighter(S, S.fighters[sa]).on_let_go_nothing(int(e.tick))
 			"air_brake":
 				# the sim's brake in the air (text start or end, kind the reason, amount the speed at the start)
 				var ba: int = int(_ev(e, "actor", -1))
@@ -744,6 +772,8 @@ static func consume(S: SimState, events: Array) -> void:
 						fighter(S, S.fighters[who]).on_snap_miss(String(e.text), t_cue)
 					elif kd == "charge_in_place":
 						fighter(S, S.fighters[who]).on_charge_place(t_cue)
+					elif kd == "beam_end" and String(_ev(e, "source", "")) == "burst" and (String(e.text) == "time" or String(e.text) == "overwhelmed"):
+						fighter(S, S.fighters[who]).on_beam_won(S)   # the struggle went off on the other: the winner's hand stays out
 					elif kd == "beam_shove":
 						# a beam fired from up close throws the other fighter back to the stand-off over the rush's own time (no damage, no stun): the body digs in for as long as the slide lasts
 						var sr = S.fighters[who].rush

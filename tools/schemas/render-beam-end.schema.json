@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-beam-end",
+  "title": "render.beam-end/1",
+  "description": "data/render/beam-end.json: Rendering's switch for how the beam that goes on through the loser of a struggle ends (render/core/beam_view.gd; docs/rendering/pending/beam-runs-out). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+  "required": ["schema", "throughRunsOut"],
+  "properties": {
+    "schema": { "const": "render.beam-end/1" },
+    "throughRunsOut": { "type": "boolean" }
+  }
+}

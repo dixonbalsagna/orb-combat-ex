@@ -8,5 +8,10 @@
   ],
   "cutFloorsStage": 2,
   "leaveFrac": 0.1,
-  "coreCapShare": 0.5
+  "coreCapShare": 0.5,
+  "undermine": {
+    "_about": "A small house whose ground is dug away breaks with it (docs/design/rulings-2026-12-22.md section 11). enabled: on, a house under five floors (not a landmark) whose ground under its middle or a side is more than dropBh body heights below what it was built on falls on the tick of the dig, whatever its hit points; a beam's level limit does not count it. A felled pack body's landing or blast at tiers 1 and 2 breaks none. Folded into a replay's data hash only when on.",
+    "enabled": false,
+    "dropBh": 1.0
+  }
 }

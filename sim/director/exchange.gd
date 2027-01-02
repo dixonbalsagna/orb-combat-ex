@@ -72,6 +72,12 @@ static func _request(S: SimState, A, kind: String) -> void:
 	if DirZip.takes(S, A, kind):
 		return   # a zip: its start with LT held in the mid band, a zipper's own press, or his rival's answer where he stands
 	if DirBrawl.moveLocked(S, A) and (kind != "sig" or big) and A.act.mode != 1 and DirBands.band(A, SimRoster.opp(S, A)) != DirBands.CLOSE:
+		if DirBrawl.keeps(S, A):
+			if big:
+				DirBrawl.noteBig(A, S.tick)
+			if not SimAct.push(A, SimAct.HEAVY if big else KIND.find(kind), A.act.mode, 0, S.tick):
+				DirRefuse.burst(S, A, "queue_full")
+			return   # a skid they may yet pay their way out of: the press is kept for the tick of control
 		DirBrawl.moveRefused(S, A, kind)
 		return   # the first move is the rival's (the fourth round): sent by his blow, he can't start an approach yet. He can shoot, and strike in reach
 	if big:
@@ -81,6 +87,10 @@ static func _request(S: SimState, A, kind: String) -> void:
 	if not A.act.v2:
 		_start(S, A, kind)
 		return
+	if A.act.mode == 1 and kind != "sig" and DirBlast.on() and DirBrawl.keeps(S, A):
+		if not SimAct.push(A, KIND.find(kind), 1, 0, S.tick):
+			DirRefuse.burst(S, A, "queue_full")
+		return   # an energy press in a skid's dig, get-up or take-off: kept for the tick of control too (DirBlast.keptOut)
 	var m: float = A.input.mx * SimMathx.jsign(SimWrap.sdx(A.x, SimRoster.opp(S, A).x))
 	var entry: int = 1 if m > SimAct.awayDead else (-1 if m < -SimAct.awayDead else 0)   # toward, neutral or away (step 4 reads it)
 	if kind != "sig" and A.act.mode == 1 and DirBlast.press(S, A, KIND.find(kind)):
@@ -255,9 +265,10 @@ static func _queues(S: SimState) -> void:
 		var ex = S.dirS.ex
 		if not (ex != null and (ex.A == f or (ex.kind == "sig" and ex.D == f and ex.branch == ""))) and DirBands.who(S) < 0:
 			var n0: int = f.act.queue.size()
-			SimAct.expire(f, S.tick, QUEUE_LIFE)
+			SimAct.expire(f, S.tick, SimSkid.keepLife(S, f, QUEUE_LIFE))   # (a skid keeps the presses of its dig's end and its get-up for the tick of control; else QUEUE_LIFE)
 			if f.act.queue.size() < n0:
 				refused(S, f, "queue_expired")   # his request ran out before it could start
+		DirBlast.keptOut(S, f)
 	_drain(S)
 
 
@@ -281,6 +292,8 @@ static func _start(S: SimState, A, kind: String) -> int:
 	var fu: bool = kind != "sig" and (not engaging or planFu) and DirBury.followUp(S, A, D)
 	if DirBury.safe(S, D):
 		return WAIT
+	if kind != "sig" and DirHands.off(S, D):
+		return WAIT   # a body that skids with LT down, or is just up from it: the press waits (energy isn't held)
 	if opn == 0 and not fu and not ownBeam and DirPress.held(S, A):   # the cooldown, as it holds him (the stick beam fires on its release) (DirPress: a player's cap, and the opening skip)
 		return WAIT   # (a player's press is not held by the match's opening cooldown: no exchange yet, the opening beat is the intro's)
 	if A.stunTicks > 0 and DirInterrupt.on():
@@ -342,7 +355,7 @@ static func _start(S: SimState, A, kind: String) -> int:
 			DirBands.endTaunt(S, D, true)   # already in reach: the exchange itself is the answer
 		# A far press fires on its own tick (requestAttack): a taunt, an answer or a charge. A request that waited in the
 		# queue and comes up in the far band was pressed somewhere else, and is dropped.
-		if bd == DirBands.FAR and opn == 0 and A.act.v2 and DirBands.farOn():
+		if bd == DirBands.FAR and opn == 0 and A.act.v2 and DirBands.farOn() and not DirBrawl.keptOver(S, A, pt):
 			return DROPPED
 		if bd != DirBands.CLOSE:
 			DirBands.begin(S, A, D, KIND.find(kind), planEntry, pt, opn)
@@ -500,8 +513,8 @@ static func runBeat(S: SimState, ex, b) -> void:
 				who.lastAtkT = S.T
 		"strike":
 			if a.get("brawl", false):
-				if DirBrawl.sureWaits(S, ex, b):
-					return   # a sure blow still out of reach comes a tick later
+				if DirBrawl.sureWaits(S, ex, b) or DirBrawl.chargeWaits(S, ex, b):
+					return   # a sure blow still out of reach comes a tick later, and so does a charge whose last step alone fell short
 				DirBrawl.contact(S, ex, b)   # a brawl's blow: it lands, and its line, its string and its close follow
 				DirBrawl.carryOn(ex)   # the strike placed its attacker and stopped him: the pair's drift carries on
 				DirBrawl.afterBlow(S, ex, b)   # a press kept behind this blow is thrown as it lands
@@ -545,6 +558,8 @@ static func runBeat(S: SimState, ex, b) -> void:
 			DirBeam.opBeamImpact(S, ex, a)
 		"beamDodge":
 			DirBeam.opBeamDodge(S, ex, a)
+		"beamDodgeStep":
+			DirBeam.opBeamDodgeStep(ex, a)
 		"beamEscape":
 			DirBeam.opBeamEscape(S, ex, a)
 		"clashResolve":
@@ -756,6 +771,7 @@ static func dirUpdate(S: SimState, dt: float) -> void:
 	DirOutside.tick(S, dt)   # 2v2: a blow from outside lands on an opening, waits or whiffs
 	DirHorde.tick(S, dt)   # the horde: the run, the waves, the refills, the pack (sim/director/horde.gd)
 	DirWalls.tick(S)   # the walls (ADR 0015), last: the rushes arc over, and a body left inside a building is put out
+	DirPileChase.keep(S)   # ... and a chase the walls or the ground held up stays inside its own step (sim/director/pile_chase.gd)
 
 
 static func _update(S: SimState, dt: float) -> void:
@@ -789,6 +805,7 @@ static func _update(S: SimState, dt: float) -> void:
 	DirLaunch.tick(S)   # an upright slide that ends early against an obstacle: the bump
 	DirRecoil.tick(S)   # recoil flips: the window out of a knock-back, the flip, the landing and the counter-rush
 	DirWallKick.tick(S)   # the wall kick: a dodge tap just before a sent body meets a wall that holds arms it
+	DirHands.tick(S)   # hands off a skidding body: who is, since when, and until when
 	DirChase.tick(S)   # 7c: each chase is re-aimed, catches, or arrives at the landing
 	_setupLapse(S)   # the part of a set-up lapses with the brink
 	_queues(S)   # step 2: upgrades, expiry, and the next queued request once the director can take it
@@ -821,7 +838,7 @@ static func _update(S: SimState, dt: float) -> void:
 	DirBeam.clashTick(S, ex)   # the beam struggle: its pulses, the presses, its end
 	if ex.ext != null and S.T < ex.ext.until:
 		var A = ex.A
-		var inReach: bool = not (ex.D.state == "launched" and absf(SimWrap.sdx(A.x, ex.D.x)) > CHAIN_REACH)
+		var inReach: bool = not (ex.D.state == "launched" and absf(SimWrap.sdx(A.x, ex.D.x)) > CHAIN_REACH) and not DirHands.off(S, ex.D)   # (no link lands on a body that skids with LT down)
 		# The link: a v2 slot's next queued light or heavy request (pressed before or during the window: repeats queue a short
 		# combo, with no timed press); otherwise a press inside the window, as before.
 		var head: Array = SimAct.peek(A)

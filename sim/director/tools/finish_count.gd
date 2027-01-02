@@ -6,11 +6,20 @@ extends SceneTree
 ## verdict but the zeros. --quick=off and --stop=off play it without the quicker B and without the stop at the blow; --high=off without what brings
 ## a high fight back down.
 ## --alone: one player. The body lost to the pack is read for each enemy beaten and in the waves played to their end.
+## --waves=2,3,4: whole runs of that many waves, each length by itself, with the aimed finish on: the body each player loses over a run, in 100ths of a
+## whole body (rulings-2026-12-20.md section 2a, "Harder for two": 25 to 40 for two), and each wave's length. The body is filled again every tick, so
+## nobody goes down and the pack plays for two throughout. Needs play.hostWaves and toughByWave (Orb's state). --before: with the numbers of before
+## 27 December.
+## --circle: whole runs with the pack's circle kept clear of the player off, then on (play.clearCircle; section 2a, "However low they circle"), beside
+## Game Design's two rows: the body lost, and the last hits and breaks that go through a roof, of those with one in reach. From the place the game starts a
+## Pile-On, on --planets=4,5,7,9 at --size=big, --waves=3. A pad with nobody marked presses X there, as a player would.
 ##   godot --headless --path . --script res://sim/director/tools/finish_count.gd [-- --seeds=1,2 --ticks=5400 --only=on --quick=off --stop=off --high=off --alone]
 
 const BH: float = 75.0
 const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700009, 8800011]
 var _alone: bool = false
+var _circle: bool = false
+var _run: int = 0   # --waves: how many waves this run has (0: the data's own, for --ticks)
 const HABITS: Array = ["rest", "toward", "aims"]
 
 
@@ -18,6 +27,9 @@ func _init() -> void:
 	var seeds: Array = SEEDS
 	var ticks: int = 5400
 	var which: Array = [1, 0]
+	var runs: Array = []
+	var planets: Array = [4, 5, 7, 9]
+	var size: String = "big"
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="):
 			seeds = Array(a.substr(8).split(",")).map(func(q): return int(q))
@@ -27,6 +39,19 @@ func _init() -> void:
 			which = [1] if a.substr(7) == "on" else [0]
 		elif a == "--alone":
 			_alone = true
+		elif a == "--circle":
+			_circle = true
+		elif a.begins_with("--planets="):
+			planets = Array(a.substr(10).split(",")).map(func(q): return int(q))
+		elif a.begins_with("--size="):
+			size = a.substr(7)
+		elif a.begins_with("--waves="):
+			runs = Array(a.substr(8).split(",")).map(func(q): return int(q))
+		elif a == "--before":
+			var hd: Dictionary = SimHorde.data()
+			hd.pack.twoPlayers.damageByWaves = []
+			hd.toughByWave.twoMul = 1.25
+			hd.toughByWave.guard.fromWave = 3
 		elif a == "--quick=off":
 			DirFinish.cfg().landing.pressTicks = 0
 		elif a == "--stop=off":
@@ -36,11 +61,17 @@ func _init() -> void:
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true
+	if _circle:
+		quit(_circles(seeds, planets, size, 3 if runs.is_empty() else int(runs[0])))
+		return
+	if not runs.is_empty():
+		quit(_runs(seeds, runs))
+		return
 	print("the finish's landing: %s" % str(DirFinish.cfg().landing))
 	var bad: int = 0
 	for on_ in which:
 		DirFinish.force = on_
-		var T: Dictionary = {"ways": {}, "juggles": 0, "catches": 0, "finishes": 0, "again": 0, "late": 0, "longest": 0, "uncounted": 0, "into": 0, "arrived": 0, "other": 0, "low": [[], [], [], []], "waves": [], "houses": [0, 0], "three": 0, "runs": 0, "rest": [0, 0], "longRun": 0, "press": {"arm": [], "near": [], "far": []}, "end": {}, "stops": [0, 0], "high": [], "lost": 0.0, "waveLost": 0.0, "felled": 0, "hits": 0, "ticks": 0, "missed": [], "upToward": [], "first": [0, 0]}
+		var T: Dictionary = _tally()
 		for sd in seeds:
 			_match(int(sd), ticks, T)
 		print("== the aimed finish %s, %d matches of %d ticks, %s" % ["on" if on_ == 1 else "off", seeds.size(), ticks, "one pad, alone" if _alone else "two pads"])
@@ -91,9 +122,110 @@ func _init() -> void:
 	quit(1 if bad > 0 else 0)
 
 
-func _match(sd: int, ticks: int, T: Dictionary) -> void:
+func _tally() -> Dictionary:
+	return {"ways": {}, "juggles": 0, "catches": 0, "finishes": 0, "again": 0, "late": 0, "longest": 0, "uncounted": 0, "into": 0, "arrived": 0, "other": 0, "low": [[], [], [], []], "waves": [], "houses": [0, 0], "three": 0, "runs": 0, "rest": [0, 0], "longRun": 0, "press": {"arm": [], "near": [], "far": []}, "end": {}, "stops": [0, 0], "high": [], "lost": 0.0, "waveLost": 0.0, "felled": 0, "hits": 0, "ticks": 0, "missed": [], "upToward": [], "first": [0, 0]}
+
+
+## --waves: each length's runs, one line a run and one for them all. The exit code is 1 when the data's switches aren't Orb's.
+func _runs(seeds: Array, runs: Array) -> int:
+	var d: Dictionary = SimHorde.data()
+	print("run by run, %s, Medium: x%.2f to break for two, the pack's blows by the run's waves %s, bruisers guard from wave %d; hostWaves %s, toughByWave %s" % ["one pad, alone" if _alone else "two pads",
+		float(d.toughByWave.twoMul), str(d.pack.twoPlayers.damageByWaves), int(d.toughByWave.guard.fromWave), str(d.play.hostWaves), str(d.toughByWave.enabled)])
+	if not bool(d.play.hostWaves) or not bool(d.toughByWave.enabled):
+		print("FINISH COUNT: the data isn't Orb's state, so nothing is counted")
+		return 1
+	DirFinish.force = 1
+	for n in runs:
+		_run = int(n)
+		var each: Array = []
+		var by: Array = []
+		for w in range(_run):
+			by.append([])
+		for sd in seeds:
+			var T: Dictionary = _tally()
+			T["by"] = [0.0, 0.0]
+			_match(int(sd), 60000, T)
+			var part: PackedStringArray = []
+			for s in range(1 if _alone else 2):
+				each.append(100.0 * float(T.by[s]))
+				part.append("%.1f" % each[-1])
+			for w in range(mini(T.waves.size(), _run)):
+				by[w].append(int(T.waves[w]))
+			print("  %d waves, seed %d: body lost %s in 100; waves cleared %d%s, ticks %s; hits %d, enemies beaten %d" % [_run, int(sd), " and ".join(part), T.waves.size(), "" if int(T.over) == 1 else " (NOT TO ITS END: over %d)" % int(T.over), str(T.waves), int(T.hits), int(T.felled)])
+		each.sort()
+		var sum: float = 0.0
+		for q in each:
+			sum += q
+		print("== %d waves, %d runs: body lost by each player %.1f in 100 (least %.1f, middle %.1f, most %.1f); each wave's ticks, the mean: %s" % [_run, seeds.size(), sum / float(each.size()), each[0], each[each.size() / 2], each[-1],
+			str(by.map(func(q): return int(round(float(q.reduce(func(x, y): return x + y, 0)) / maxf(1.0, float(q.size()))))))])
+	DirFinish.force = -1
+	DirHorde.setChargeForce(-1)
+	DirBeamMove.setStrikeForce(-1)
+	print("FINISH COUNT: the runs are counted")
+	return 0
+
+
+## --circle: every seed on every planet, the switch off and then on.
+func _circles(seeds: Array, planets: Array, size: String, waves: int) -> int:
+	var play: Dictionary = SimHorde.data().play
+	if not bool(play.hostWaves) or not bool(SimHorde.data().toughByWave.enabled) or not WorldBrunt.roofOn():
+		print("CIRCLE COUNT: the data isn't Orb's state, so nothing is counted")
+		return 1
+	DirFinish.force = 1
+	_run = waves
+	var was: bool = play.get("clearCircle", false) == true
+	var sums: Dictionary = {}
+	var bad: int = 0
+	for on in [false, true]:
+		play["clearCircle"] = on
+		var lost: Array = []
+		var n: Array = [0, 0, 0, 0, 0]   # last hits and breaks sent, with a roof in reach, through a roof; waiting body-ticks, within 1 bh of a player
+		for p in planets:
+			var base: Dictionary = {"planet": int(p), "planetGen": 3, "planetSize": size}
+			var b: Dictionary = WorldStarts.baked(base)   # ({} for a planet World's list has no start for: the game starts it with no arena named, and so does this)
+			print("C| planet %d, %s: %s" % [int(p), size, "the start World's list names" if b.has("arena") else "no start in World's list, so three of its own by the match, as the game does"])
+			for i_ in range(seeds.size()):
+				var sd: int = int(seeds[i_])
+				var T: Dictionary = _tally()
+				T["by"] = [0.0, 0.0]
+				T["roof"] = [0, 0, 0]
+				T["wait"] = [0, 0]
+				_match(int(sd), 60000, T, base.merged({"arena": b.arena} if b.has("arena") else {"touch": 1 + i_ % 3}))
+				var mine: Array = []
+				for s in range(1 if _alone else 2):
+					mine.append(100.0 * float(T.by[s]))
+				lost.append_array(mine)
+				for i in range(3):
+					n[i] += int(T.roof[i])
+				n[3] += int(T.wait[0])
+				n[4] += int(T.wait[1])
+				bad += 0 if int(T.over) == 1 else 1
+				print("%s C| circle %s, planet %d, seed %d: body lost %s in 100; %d waves, ticks %s; last hits and breaks %d, a roof in reach %d, through one %d; waiting %d body-ticks, %d within 1 bh" % ["  ok  " if int(T.over) == 1 else "  FAIL", "clear" if on else "as it was",
+					int(p), int(sd), " and ".join(PackedStringArray(mine.map(func(q): return "%.1f" % q))), T.waves.size(), str(T.waves), T.roof[0], T.roof[1], T.roof[2], T.wait[0], T.wait[1]])
+		var m: float = lost.reduce(func(x, y): return x + y, 0.0) / maxf(1.0, float(lost.size()))
+		var v: float = lost.reduce(func(x, y): return x + (y - m) * (y - m), 0.0) / maxf(1.0, float(lost.size() - 1))
+		var share: float = 100.0 * float(n[2]) / maxf(1.0, float(n[1]))
+		sums[on] = [m, v / maxf(1.0, float(lost.size())), share, n]
+		print("C| == circle %s, %d bodies counted: lost %.1f in 100, spread %.1f; through a roof %.1f of 100 last hits and breaks with one in reach (%d of %d; %d in all); waiting within 1 bh %.2f in 100 body-ticks" % ["clear" if on else "as it was", lost.size(), m, sqrt(v), share, n[2], n[1], n[0],
+			100.0 * float(n[4]) / maxf(1.0, float(n[3]))])
+	play["clearCircle"] = was
+	var dl: float = float(sums[true][0]) - float(sums[false][0])
+	var dr: float = float(sums[true][2]) - float(sums[false][2])
+	var var_: float = 0.0   # the roofs' share by chance alone
+	for on in [false, true]:
+		var q: float = float(sums[on][2]) / 100.0
+		var_ += maxf(0.05, q * (1.0 - q)) / maxf(1.0, float(sums[on][3][1]))
+	var by: float = 100.0 * sqrt(var_)
+	var whole: bool = planets.size() >= 4 and seeds.size() >= 8   # a part of it is read, not judged: the parts are added up
+	print("%s C| RESULT body lost, clear against as it was: %+.1f in 100 (within 3); by chance alone it would be off by %.1f" % ["  read" if not whole else "  ok  " if absf(dl) <= 3.0 else "  FAIL", dl, sqrt(float(sums[true][1]) + float(sums[false][1]))])
+	print("%s C| RESULT last hits and breaks that go through a roof: %+.1f in 100 (within 5); by chance alone it would be off by %.1f%s" % ["  read" if not whole else "  ok  " if absf(dr) <= 5.0 and by <= 3.0 else "  FAIL", dr, by, "" if by <= 3.0 else ": too few with a roof in reach to say"])
+	print("CIRCLE COUNT: %d matches didn't start or end as they should" % bad)
+	return 0 if bad == 0 else 1
+
+
+func _match(sd: int, ticks: int, T: Dictionary, extra: Dictionary = {}) -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]})
+	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}.merged({"waves": _run, "aiLevel": "medium"} if _run > 0 else {}).merged(extra))
 	var houses: int = 0
 	for b in S.buildings:
 		houses += 1 if b.alive else 0
@@ -116,6 +248,8 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 				continue
 			ins.append(_pad(S, s, pad[s], t))
 			T.lost += maxf(0.0, P.maxhp - P.hp)   # (since it was filled, a tick ago)
+			if T.has("by"):
+				T.by[s] += maxf(0.0, P.maxhp - P.hp) / P.maxhp
 			T.hits += 1 if P.hp < P.maxhp - 0.001 else 0
 			T.ticks += 1
 			T.high.append(DirFinish.over(S, P) / BH)
@@ -123,6 +257,8 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 			P.ki = maxf(P.ki, 60.0)
 		var plan: Array = [DirHorde._tg(S.fighters[0], DirFinish.F_B), DirHorde._tg(S.fighters[1], DirFinish.F_B)]
 		SimCore.step(S, [ins[0], ins[1], null, null, null])
+		if T.has("roof"):
+			_readCircle(S, T)
 		for s in range(2):
 			if DirFinish.holding(S.fighters[s]) and stopOf[s] == 0:
 				stopOf[s] = DirHorde._tg(S.fighters[DirHorde._tg(S.fighters[s], DirFinish.F_HB) - 1], DirFinish.F_HE) - 1
@@ -200,6 +336,10 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 		S.out.feed.clear()
 	T.uncounted += live.keys().filter(func(f): return S.tick - int(live[f][0]) > int(DirFinish.cfg().downTicks) + 1).size()
 	T.felled += S.horde.felled
+	if _run > 0:
+		T["over"] = S.horde.over
+		if S.horde.over == 1:
+			T.waves.append(S.tick - wave0)   # (the last wave ends the run, with no rest after it)
 	for b in S.buildings:
 		T.houses[0] += 1 if b.alive else 0
 	SimCore.dispose(S)
@@ -253,6 +393,7 @@ func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
 	var k: int = S.horde.mark[s]
 	var M = S.fighters[k]
 	if M.out or M.hd.kind == 0:
+		i.light = _circle and S.horde.rest <= 0 and A.hd.at == 0 and t % 7 == s   # nobody marked while a wave is on: X, which looks on every side (the game marks somebody by itself only in front)
 		return i
 	var dx: float = SimWrap.sdx(A.x, M.x)
 	var dy: float = M.y - A.y
@@ -304,3 +445,23 @@ func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
 	i.mx = p.stick.x
 	i.my = p.stick.y
 	return i
+
+
+## --circle, once a tick: the last hits and breaks sent on it, those with a roof in reach and those sent through one, and the enemies waiting their turn.
+func _readCircle(S: SimState, T: Dictionary) -> void:
+	for e in S.out.fx:
+		if e.type != "launch_plan" or int(e.actor) >= SimHorde.seats or int(e.target) < SimHorde.seats:
+			continue   # (its line in the debug feed: every last hit and every break has one, a spike has none)
+		var took: bool = String(e.chosen) == "ROOF SMASH"
+		T.roof[0] += 1
+		T.roof[1] += 1 if took or not WorldBrunt.roofCandidates(S, S.fighters[int(e.target)], S.fighters[int(e.actor)]).is_empty() else 0
+		T.roof[2] += 1 if took else 0
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		var f = S.fighters[k]
+		if f.out or f.state != "free" or int(f.hd.phase) != 2:
+			continue
+		T.wait[0] += 1
+		for s in range(SimHorde.seats):
+			if not S.fighters[s].out and DirBands.dist(S.fighters[s], f) < BH:
+				T.wait[1] += 1
+				break

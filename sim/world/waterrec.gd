@@ -94,6 +94,255 @@ static func digCfg() -> Dictionary:
 		out[k] = digCfgOverride[k]
 	return out
 
+static var goneLog: Array = []       # tools: each lake of the plan under way that the bank rule let go, and why (cleared with the plan's first lake)
+static var steepStand: float = 0.0   # tools: the steepest shore the lowering made (rise over run) on a lake of the plan under way that stands
+static var steepGone: float = 0.0    # tools: and on one it let go
+static var bankOverride: int = -1   # tools: 0 a lake stands at its spill level as before, -1 as lakes.json's bank says
+
+
+## The bank rule's numbers (lakes.json bank; World, 28 December; EP), or {} where it is off. A lake stands no higher than the ground within bandBh of its water, to underBh. Where the lake the flood and the
+## dig made stands higher, its level comes down to that and its bed comes down by the same, so it keeps its shape and depth and only sits lower; the shore comes down with it, the whole fall beside the water
+## and nothing at fall / shoreSlope from it. It is let go where that would stand a wall over the water (rise over run above wallRise along more than wallShare of the shore, where there was none), where a big
+## river would be left hanging over it, or where the way out is at the sea.
+static func bankCfg() -> Dictionary:
+	var d = WorldLakes.data().get("bank", null)
+	if bankOverride == 0 or not (d is Dictionary) or not bool(d.get("on", false)):
+		return {}
+	return d
+
+
+## The highest level no higher than `top` at which no ground of the band stands more than tol under it. band: node -> [the level over which water stands within reach of it, its distance to that water];
+## wet: node -> the level over which the node is water itself. A node below the sea's level, or in `skip`, is water already and doesn't count.
+static func bankTop(F: WorldField.Field, top: float, band: Dictionary, wet: Dictionary, skip: Dictionary, tol: float) -> float:
+	var bad: Array = []   # [above, to]: the levels in (to, above] leave this node dry and low beside water
+	for n in band:
+		if skip.has(n):
+			continue
+		var h: float = F.h[n]
+		if h < WorldWater.SEA_LEVEL:
+			continue
+		var lo: float = maxf(h + tol, float(band[n][0]))
+		var hi: float = float(wet.get(n, 1.0e18))
+		if lo < hi and lo < top:
+			bad.append([hi, lo])
+	bad.sort_custom(func(a, b): return float(a[0]) > float(b[0]) or (float(a[0]) == float(b[0]) and float(a[1]) < float(b[1])))
+	var L: float = top
+	for iv in bad:
+		if L > float(iv[1]) and L <= float(iv[0]):
+			L = float(iv[1])
+	return L
+
+
+## The same nodes under their canonical numbers.
+static func canonSet(F: WorldField.Field, d: Dictionary) -> Dictionary:
+	var out: Dictionary = {}
+	for n in d:
+		out[_canon(F, int(n))] = true
+	return out
+
+
+## The ground within `reach` units (straight) of some water, in steps: from sources [[node, the level over which it is water], ...], lowest level first. out: node -> [the level of the lowest source
+## that reaches it, the distance to the nearest source found].
+class BandJob extends RefCounted:
+	const CH: int = 192   # nodes a step
+	var F: WorldField.Field
+	var sources: Array
+	var reach: float
+	var out: Dictionary = {}
+	var queue: Array = []
+	var head: int = 0
+	var k: int = 0
+	var at: Array = []
+	var lvl: float = 0.0
+	var R: float = 0.0
+	var from: Dictionary = {}   # one front: node -> the direction of the source it was reached from
+	const BOX := 800.0          # units: the boxes the water's shore nodes are sorted into for the settling
+	var boxes: Dictionary = {}
+	var order: Array = []       # the nodes to settle, then the ones taken in after
+	var at_k: int = -1          # -1: the front still runs
+	var turned: Dictionary = {}   # tried and out of reach
+
+	func _init(F_: WorldField.Field, sources_: Array, reach_: float) -> void:
+		F = F_
+		sources = sources_
+		reach = reach_
+		R = WorldWaterRec._R()
+
+	func _dir(idx: int) -> Array:
+		var s2: int = F.side * F.side
+		var f: int = idx / s2
+		var rem: int = idx - f * s2
+		var j: int = rem / F.side
+		return WorldField.dirOf(f, rem - j * F.side, j, F.N)
+
+	## All the sources at once: one front, each node keeping the nearest source it was reached from. The old way (floodOneByOne) flooded out again from every node of the
+	## water, most of the disc each time.
+	func _front() -> bool:
+		while k < sources.size():
+			var s0: int = WorldWaterRec._canon(F, int(sources[k][0]))
+			if not out.has(s0):
+				out[s0] = [float(sources[k][1]), 0.0]
+				from[s0] = _dir(s0)
+				queue.append(s0)
+			k += 1
+		var far: float = reach - (WorldWaterRec.shortBy(F) if WorldWaterRec.floodShort else 0.0)   # (tests only: the control)
+		var n: int = 0
+		while n < CH:
+			if head >= queue.size():
+				return _settleStep()
+			var cur: int = queue[head]
+			head += 1
+			n += 1
+			var src: Array = from[cur]
+			var level_: float = float(out[cur][0])
+			for ni in WorldWaterRec._nb4(F, cur):
+				var p: Array = _dir(ni)
+				var dx: float = p[0] - src[0]
+				var dy: float = p[1] - src[1]
+				var dz: float = p[2] - src[2]
+				var dist: float = sqrt(dx * dx + dy * dy + dz * dz) * R
+				if dist > far:
+					continue
+				if out.has(ni):
+					if float(out[ni][1]) <= dist + 0.5:
+						continue
+					out[ni] = [level_, dist]
+				else:
+					out[ni] = [level_, dist]
+				from[ni] = src
+				queue.append(ni)
+		return false
+
+	func step() -> bool:
+		var from_: int = Time.get_ticks_usec()   # det-ok: a clock for a check's cost line, never read by the match
+		var done: bool = _flood()
+		WorldWaterRec.bandUs += Time.get_ticks_usec() - from_   # det-ok: a clock for a check's cost line, never read by the match
+		if done and WorldWaterRec.bandAudit:
+			_audit()
+		return done
+
+	## Tests only: every node's distance against the true nearest source, and nodes inside the reach that the flood never took.
+	func _audit() -> void:
+		var at_: Array = sources.map(func(e): return _dir(WorldWaterRec._canon(F, int(e[0]))))
+		var near := func(idx: int) -> float:
+			var p: Array = _dir(idx)
+			var best: float = 1.0e18
+			for a in at_:
+				var dx: float = p[0] - a[0]
+				var dy: float = p[1] - a[1]
+				var dz: float = p[2] - a[2]
+				best = minf(best, dx * dx + dy * dy + dz * dz)
+			return sqrt(best) * R
+		var missed: Dictionary = {}
+		for idx in out.keys():
+			WorldWaterRec.bandOver = maxf(WorldWaterRec.bandOver, float(out[idx][1]) - near.call(idx))
+			for ni in WorldWaterRec._nb4(F, idx):
+				if not out.has(ni) and not missed.has(ni) and near.call(ni) <= reach:
+					missed[ni] = true
+		WorldWaterRec.bandMissing += missed.size()
+
+	## After the front: every node's distance to the nearest of the water's shore nodes, looked for in the boxes within the distance it already has, then any node
+	## within reach the front never took. Exact, and the same whatever order the front ran in.
+	func _settleStep() -> bool:
+		if at_k < 0:
+			var wet: Dictionary = {}
+			for e in sources:
+				wet[WorldWaterRec._canon(F, int(e[0]))] = true
+			for w in wet:
+				for ni in WorldWaterRec._nb4(F, w):
+					if not wet.has(ni):
+						var a: Array = _dir(w)
+						var b := _box(a)
+						if not boxes.has(b):
+							boxes[b] = []
+						boxes[b].append(a)
+						break
+			order = out.keys()
+			at_k = 0
+			return false
+		var n: int = 0
+		while n < CH:
+			if at_k >= order.size():
+				return true
+			var cur: int = order[at_k]
+			at_k += 1
+			n += 1
+			var d: float = float(out[cur][1])
+			if d > 0.0:
+				out[cur] = [out[cur][0], _nearest(_dir(cur), d)]
+			for ni in WorldWaterRec._nb4(F, cur):
+				if out.has(ni) or turned.has(ni):
+					continue
+				var dn: float = _nearest(_dir(ni), reach + 1.0)
+				if dn <= reach - (WorldWaterRec.shortBy(F) if WorldWaterRec.floodShort else 0.0):
+					out[ni] = [out[cur][0], dn]
+					order.append(ni)
+				else:
+					turned[ni] = true
+		return false
+
+	func _box(a: Array) -> Vector3i:
+		return Vector3i(floori(a[0] * R / BOX), floori(a[1] * R / BOX), floori(a[2] * R / BOX))
+
+	## The distance to the nearest shore node, or `within` when none is nearer.
+	func _nearest(p: Array, within: float) -> float:
+		var w: float = within / R
+		var best: float = w * w
+		var lo := _box([p[0] - w, p[1] - w, p[2] - w])
+		var hi := _box([p[0] + w, p[1] + w, p[2] + w])
+		for i in range(lo.x, hi.x + 1):
+			for j in range(lo.y, hi.y + 1):
+				for l in range(lo.z, hi.z + 1):
+					var near_ = boxes.get(Vector3i(i, j, l))
+					if near_ == null:
+						continue
+					for a in near_:
+						var dx: float = p[0] - a[0]
+						var dy: float = p[1] - a[1]
+						var dz: float = p[2] - a[2]
+						best = minf(best, dx * dx + dy * dy + dz * dz)
+		return sqrt(best) * R
+
+	func _flood() -> bool:
+		var n: int = 0
+		if not WorldWaterRec.floodOneByOne:
+			return _front()
+		while n < CH:
+			if head >= queue.size():
+				if k >= sources.size():
+					return true
+				var idx: int = WorldWaterRec._canon(F, int(sources[k][0]))
+				lvl = float(sources[k][1])
+				k += 1
+				if out.has(idx):
+					if float(out[idx][1]) <= 0.0:
+						continue
+					out[idx][1] = 0.0
+				else:
+					out[idx] = [lvl, 0.0]
+				at = _dir(idx)
+				queue = [idx]
+				head = 0
+			var cur: int = queue[head]
+			head += 1
+			n += 1
+			for ni in WorldWaterRec._nb4(F, cur):
+				var p: Array = _dir(ni)
+				var dx: float = p[0] - at[0]
+				var dy: float = p[1] - at[1]
+				var dz: float = p[2] - at[2]
+				var dist: float = sqrt(dx * dx + dy * dy + dz * dz) * R
+				if dist > reach:
+					continue
+				if out.has(ni):
+					if float(out[ni][1]) <= dist + 0.5:
+						continue
+					out[ni][1] = dist
+				else:
+					out[ni] = [lvl, dist]
+				queue.append(ni)
+		return false
+
 
 ## The other numbers of a node on an edge of the cube's faces: a point on an edge has one index on each face it touches (face, i, j), and a reader looks a cell's corners up by the face the point is on. The twins hold the same direction
 ## (to half a unit); none for a node inside its face. Found by stepping out of the face from the node and asking which face and node that lands on.
@@ -130,17 +379,42 @@ static func _twins(F: WorldField.Field, idx: int) -> Array:
 		if dx * dx + dy * dy + dz * dz > 0.25:
 			continue
 		# the twin is filled where it is found: the flood and the dig read its height by number (F.h), and a node nothing had read yet is blank (the first match a process laid had other lakes than every later one)
-		var tw: int = g * s2 + j2 * F.side + i2 if twinsUnfilled else WorldField.ensure(F, g, i2, j2)
+		var tw: int = g * s2 + j2 * F.side + i2
+		if not twinsUnfilled:
+			WorldField.ensure(F, g, i2, j2)
+		twinsNamed += 1
+		if F.b[tw] == WorldField.UNKNOWN:
+			twinsBlank += 1
 		if not out.has(tw):
 			out.append(tw)
 	return out
 
 
+static var twinsNamed: int = 0   # tests only: twins found, and how many of them were handed on still blank (lake_first_build_check)
+static var twinsBlank: int = 0
+static var floodOneByOne: bool = false   # tests only: the band flood as it was, one source at a time (lake_front_check)
+static var bandUs: int = 0           # tests only: time in the band floods, and what their audit found
+static var bandAudit: bool = false
+static var bandOver: float = 0.0
+static var bandMissing: int = 0
+static var floodShort: bool = false      # tests only: the one front stops a node early (lake_front_check's control)
+
+
+static func shortBy(F: WorldField.Field) -> float:
+	return float(SimConst.PLANET_NC) * SimConst.COL / 4.0 / float(F.N)
+
+
 static var twinsUnfilled: bool = false   # tests only: a twin node is named but not read from the field, as before (lake_first_build_check --negative-control)
-static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube); cleared by each lake
+static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube). Finding a twin also reads it into the field, so the memo must never outlive that field: cleared as each lake begins and when the field is another one
+static var _twinFor: int = 0            # the field the memo was filled from (its instance id)
+static var twinMemoKept: bool = false   # tests only: the memo outlives its lake and its field, as before (lake_twice_check --keep-memo)
+static var planStale: bool = false      # tests only: the ring's list of lakes is not told what became of them (lake_twice_check --stale-plan)
 
 
 static func _twinsOf(F: WorldField.Field, idx: int) -> Array:
+	if F.get_instance_id() != _twinFor and not twinMemoKept:
+		_twinMemo.clear()
+		_twinFor = F.get_instance_id()
 	if _twinMemo.has(idx):
 		return _twinMemo[idx]
 	var tw: Array = _twins(F, idx)
@@ -314,13 +588,13 @@ static var drainOverride: int = -1   # tests only: 0 never draws a lake down (la
 
 
 ## No building stands under a lake (GB-011). The lakes are planned before the places are laid, and the trim of plan.gd (lakeMax) reaches only the places laid on the planet, so once the buildings and their pads are in
-## the records, every spill lake that holds water over one (at its centre or the middle of a side of its footprint) is drawn down to that ground. Lowering a spill lake only takes water away (it stays closed), so one
+## the records, every spill lake that holds water over one (anywhere on its footprint: w along the match's line, d across it; the centre, the ends, the corners and half way along) is drawn down to that ground. Lowering a spill lake only takes water away (it stays closed), so one
 ## pass is enough. Returns how many lakes were drawn down. Nothing with plans.lakeSpill off.
-static func drainUnder(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array) -> int:
+static func drainUnder(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, line: Array = []) -> int:
 	if not drainOn():
 		return 0
 	var drawn: Dictionary = {}
-	drainStep(S, P, buildings, dirs, 0, mini(buildings.size(), dirs.size()), drawn)
+	drainStep(S, P, buildings, dirs, 0, mini(buildings.size(), dirs.size()), drawn, line)
 	return drawn.size()
 
 
@@ -330,12 +604,13 @@ static func drainOn() -> bool:
 
 
 ## drainUnder's loop over buildings k0 to k1 (exclusive), `drawn` the lakes drawn down so far (by id): the stepped start reads a chunk of buildings a step, the whole function all of them at once.
-static func drainStep(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, k0: int, k1: int, drawn: Dictionary) -> void:
+static func drainStep(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, k0: int, k1: int, drawn: Dictionary, line: Array = []) -> void:   # line: the normal of the match's line, [] with none
 	var R: float = _R()
 	var F: WorldField.Field = WorldField.of(P)
 	for k in range(k0, k1):
 		var q: Array = dirs[k]
 		var half: float = 0.5 * float(buildings[k].w)
+		var deep: float = 0.5 * float(buildings[k].d)
 		var up: Array = [0.0, 0.0, 1.0] if absf(q[2]) < 0.9 else [1.0, 0.0, 0.0]
 		var ex: float = q[1] * up[2] - q[2] * up[1]
 		var ey: float = q[2] * up[0] - q[0] * up[2]
@@ -344,12 +619,21 @@ static func drainStep(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, k
 		ex /= el
 		ey /= el
 		ez /= el
+		if not line.is_empty():   # the footprint lies along the match's line, as the building is drawn and met
+			var ax: float = line[1] * q[2] - line[2] * q[1]
+			var ay: float = line[2] * q[0] - line[0] * q[2]
+			var az: float = line[0] * q[1] - line[1] * q[0]
+			var al: float = sqrt(ax * ax + ay * ay + az * az)
+			if al >= 1.0e-9:
+				ex = ax / al
+				ey = ay / al
+				ez = az / al
 		var fx: float = q[1] * ez - q[2] * ey
 		var fy: float = q[2] * ex - q[0] * ez
 		var fz: float = q[0] * ey - q[1] * ex
-		for off in [[0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]]:
+		for off in [[0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0], [1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0], [0.5, 0.0], [-0.5, 0.0]]:
 			var a: float = float(off[0]) * half / R
-			var b: float = float(off[1]) * half / R
+			var b: float = float(off[1]) * deep / R
 			var px: float = q[0] + ex * a + fx * b
 			var py: float = q[1] + ey * a + fy * b
 			var pz: float = q[2] + ez * a + fz * b
@@ -377,6 +661,8 @@ static func riversNear(P: WorldPlanet.Planet, circ: Dictionary) -> Array:
 	var out: Array = []
 	if not WorldRivers.enabled():
 		return out
+	if WorldRivers.majorOn(P):   # the big rivers, whole: they are few, and the line turns
+		return majorRecords(P)
 	var F: WorldRivers.Flow = WorldRivers.flowOf(P)
 	if F == null or P.grid == null:
 		return out
@@ -403,6 +689,236 @@ static func riversNear(P: WorldPlanet.Planet, circ: Dictionary) -> Array:
 		var half: float = 0.5 * sqrt(dx * dx + dy * dy + dz * dz)
 		var wcols: int = clampi(int(round(WorldRivers.K_W0 + WorldRivers.K_W1 * sqrt(float(F.flow[i]) / WorldRivers.K_REF))), WorldRivers.K_MIN_COLS, WorldRivers.K_MAX_COLS)
 		out.append({"k": "river", "c": [mx, my, mz], "r": half + 0.5 * float(wcols) * SimConst.COL, "a": [F.px[i], F.py[i], F.pz[i]], "b": [F.px[rc], F.py[rc], F.pz[rc]], "flow": float(F.flow[i]), "w": float(wcols) * SimConst.COL})
+	return out
+
+
+const CREST: float = 96.0
+const BLEND: float = 128.0
+
+## The big rivers as records, one a section of a course (WorldRivers.majorsOf), planet-wide: the axis ends "a" and "b" with the water's level, width, depth and cut slope at each. "maj" marks them: the point of a
+## record nearest the middle of its channel shapes the ground (majorPick, majorShape), and the level is the course's own, never read from the ground.
+static func majorRecords(P: WorldPlanet.Planet) -> Array:
+	var courses: Array = WorldRivers.majorsOf(P)
+	if P.majorRecs != null and is_same(P.majorRecsOf, courses):   # made once a planet: the start search asks a line at a time. Nothing writes into a record
+		return P.majorRecs.duplicate()
+	var out: Array = []
+	var R: float = _R()
+	var pieces: int = int(WorldRivers.data().major.bendPieces)
+	for r in courses:
+		var xyz: PackedFloat64Array = r.xyz
+		var last: int = r.level.size() - 1
+		for k in range(last):
+			# a section that turns is laid as short pieces on a curve through the same points, so a bend is round; a straight one stays one piece
+			var parts: int = pieces if _bends(xyz, k, last) or _bends(xyz, k + 1, last) else 1
+			var from: Array = [xyz[3 * k], xyz[3 * k + 1], xyz[3 * k + 2]]
+			for j in range(parts):
+				var t0: float = float(j) / float(parts)
+				var t1: float = float(j + 1) / float(parts)
+				var to: Array = _curve(xyz, k, last, t1) if j < parts - 1 else [xyz[3 * k + 3], xyz[3 * k + 4], xyz[3 * k + 5]]
+				var ax: float = from[0]
+				var ay: float = from[1]
+				var az: float = from[2]
+				var bx: float = to[0]
+				var by: float = to[1]
+				var bz: float = to[2]
+				from = to
+				var mx: float = ax + bx
+				var my: float = ay + by
+				var mz: float = az + bz
+				var ml: float = sqrt(mx * mx + my * my + mz * mz)
+				var dx: float = (ax - bx) * R
+				var dy: float = (ay - by) * R
+				var dz: float = (az - bz) * R
+				var wa: float = SimMathx.jlerp(float(r.w[k]), float(r.w[k + 1]), t0)
+				var wb: float = SimMathx.jlerp(float(r.w[k]), float(r.w[k + 1]), t1)
+				var ba: float = SimMathx.jlerp(float(r.bank[k]), float(r.bank[k + 1]), t0)
+				var bb: float = SimMathx.jlerp(float(r.bank[k]), float(r.bank[k + 1]), t1)
+				var da: float = SimMathx.jlerp(float(r.d[k]), float(r.d[k + 1]), t0)
+				var db: float = SimMathx.jlerp(float(r.d[k]), float(r.d[k + 1]), t1)
+				var w: float = maxf(wa, wb)
+				var fa: float = SimMathx.jlerp(float(r.f[k]), float(r.f[k + 1]), t0)
+				var fb: float = SimMathx.jlerp(float(r.f[k]), float(r.f[k + 1]), t1)
+				out.append({"k": "river", "maj": true, "fa": fa, "fb": fb, "c": [mx / ml, my / ml, mz / ml], "r": 0.5 * sqrt(dx * dx + dy * dy + dz * dz) + 0.5 * w + CREST + maxf(ba, bb), "a": [ax, ay, az], "b": [bx, by, bz], "la": SimMathx.jlerp(float(r.level[k]), float(r.level[k + 1]), t0), "lb": SimMathx.jlerp(float(r.level[k]), float(r.level[k + 1]), t1), "wa": wa, "wb": wb, "da": da, "db": db, "ba": ba, "bb": bb, "w": w, "flow": db})
+	P.majorRecs = out
+	P.majorRecsOf = courses
+	return out.duplicate()
+
+
+## Does a course turn at its point k (by more than 8 degrees)? `last` is its last point.
+static func _bends(xyz: PackedFloat64Array, k: int, last: int) -> bool:
+	if k <= 0 or k >= last:
+		return false
+	var ux: float = xyz[3 * k] - xyz[3 * k - 3]
+	var uy: float = xyz[3 * k + 1] - xyz[3 * k - 2]
+	var uz: float = xyz[3 * k + 2] - xyz[3 * k - 1]
+	var vx: float = xyz[3 * k + 3] - xyz[3 * k]
+	var vy: float = xyz[3 * k + 4] - xyz[3 * k + 1]
+	var vz: float = xyz[3 * k + 5] - xyz[3 * k + 2]
+	var dot: float = ux * vx + uy * vy + uz * vz
+	return dot < 0.99 * sqrt((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz))
+
+
+## The point t of the way from a course's point k to the next, on the curve through the points either side (Catmull-Rom), a unit direction.
+static func _curve(xyz: PackedFloat64Array, k: int, last: int, t: float) -> Array:
+	var i0: int = maxi(0, k - 1)
+	var i3: int = mini(last, k + 2)
+	var out: Array = [0.0, 0.0, 0.0]
+	for c in range(3):
+		var p0: float = xyz[3 * i0 + c]
+		var p1: float = xyz[3 * k + c]
+		var p2: float = xyz[3 * k + 3 + c]
+		var p3: float = xyz[3 * i3 + c]
+		out[c] = 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t)
+	var l: float = sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2])
+	return [out[0] / l, out[1] / l, out[2] / l]
+
+
+## A big river's record at a unit direction: [the distance past the water's edge (below zero in the channel), the distance from the axis, the level, the depth, the half width, the cut slope's width] there, or []
+## beyond the slope.
+static func majorAt(rec: Dictionary, qx: float, qy: float, qz: float) -> Array:   # CREST: the flat top of a raised bank, between the water's edge and its fall
+	var a: Array = rec.a
+	var b: Array = rec.b
+	var ex: float = b[0] - a[0]
+	var ey: float = b[1] - a[1]
+	var ez: float = b[2] - a[2]
+	var e2: float = ex * ex + ey * ey + ez * ez
+	if e2 < 1.0e-18:
+		return []
+	var t: float = clampf(((qx - a[0]) * ex + (qy - a[1]) * ey + (qz - a[2]) * ez) / e2, 0.0, 1.0)
+	var R: float = _R()
+	var dx: float = (qx - (a[0] + ex * t)) * R
+	var dy: float = (qy - (a[1] + ey * t)) * R
+	var dz: float = (qz - (a[2] + ez * t)) * R
+	var d: float = sqrt(dx * dx + dy * dy + dz * dz)
+	var half: float = 0.5 * SimMathx.jlerp(float(rec.wa), float(rec.wb), t)
+	var bank: float = SimMathx.jlerp(float(rec.ba), float(rec.bb), t)
+	if d >= half + CREST + bank:
+		return []
+	return [d - half, d, SimMathx.jlerp(float(rec.la), float(rec.lb), t), SimMathx.jlerp(float(rec.da), float(rec.db), t), half, bank, SimMathx.jlerp(float(rec.fa), float(rec.fb), t)]
+
+
+## One reading from the readings of the records that reach a point: the one nearest the middle of its channel, eased into any other within BLEND of it, so two sections of a course meet at a joint or a bend without
+## a crease in the ground. [] for none.
+static func majorBlend(hits: Array) -> Array:
+	if hits.size() < 2:
+		return [] if hits.is_empty() else hits[0]
+	var least: float = float(hits[0][0])
+	var near_: float = float(hits[0][1])   # the distance from the course itself: the nearest section's, never an average (that would bead the water's edge)
+	for h in hits:
+		least = minf(least, float(h[0]))
+		near_ = minf(near_, float(h[1]))
+	var sum: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var total: float = 0.0
+	for h2 in hits:
+		var w: float = 1.0 - (float(h2[0]) - least) / BLEND
+		if w <= 0.0:
+			continue
+		w *= w
+		total += w
+		for k in range(2, 7):
+			sum[k] += w * float(h2[k])
+	for k2 in range(2, 7):
+		sum[k2] /= total
+	sum[1] = near_
+	sum[0] = float(sum[1]) - float(sum[4])
+	return sum
+
+
+## The blended reading of the big-river records among `recs` at a point, or [].
+static func majorPick(recs: Array, qx: float, qy: float, qz: float) -> Array:
+	var hits: Array = []
+	for rec in recs:
+		if rec.k == "river" and rec.has("maj"):
+			var hit: Array = majorAt(rec, qx, qy, qz)
+			if not hit.is_empty():
+				hits.append(hit)
+	return majorBlend(hits)
+
+
+## The channel's share of its depth at u (0 the axis, 1 the water's edge): flat in the middle, easing to the bank.
+static func majorProfile(u: float, fan: float = 0.0) -> float:
+	var flat: float = 0.4 * (1.0 - fan)   # a mouth's fan has less and less of a flat bed, and at 1 none: its sides are the whole width
+	if u <= flat:
+		return 1.0
+	var s: float = clampf((u - flat) / (1.0 - flat), 0.0, 1.0)
+	return 1.0 - s * s * (3.0 - 2.0 * s)
+
+
+## The ground in a big river from the ground `h` there: in the channel its own bed, whatever lay there (so no point of it is dry); beside it the bank stands over the water and eases back to the ground across the
+## cut slope, down into a hillside or up over a dip. At the sea (the ground under the shore's line, the level near the sea's) it only ever cuts: no bank is raised in the sea.
+static func majorShape(h: float, hit: Array) -> float:
+	var d: float = float(hit[1])
+	var level: float = float(hit[2])
+	var half: float = float(hit[4])
+	var sea: bool = h < WorldWater.SHORE_WET and (level < 75.0 or float(hit[6]) > 0.0)   # (in a mouth's fan the sea's floor is the sea's whatever the river's level: nothing is raised in it)
+	if d < half:
+		var bed: float = level - float(hit[3]) * majorProfile(d / half, float(hit[6]))
+		return minf(h, bed) if sea else bed
+	if sea:
+		return h
+	var edge: float = level + float(WorldRivers.data().major.freeboard) * minf(1.0, (d - half) / 64.0)
+	var t: float = clampf((d - half - (CREST if h < edge else 0.0)) / float(hit[5]), 0.0, 1.0)   # over a dip the bank has a flat top before it falls away
+	return edge + (h - edge) * t * t * (3.0 - 2.0 * t)
+
+
+## The strip's side of the big rivers, read from the same records as the field: the ground of the columns in a channel or its slopes is shaped as the field shapes it, and the wet runs are returned as lake entries
+## [first column, last column, level, count, flow]. A run is split where the level moves more than 20.
+static func majorStrip(P: WorldPlanet.Planet, circ: Dictionary, base: PackedFloat32Array, lakes: Array, wt := PackedFloat32Array()) -> Array:   # wt: a turned ring's weights; where it keeps the old ground (0) that ground is shaped already
+	var n: int = base.size()
+	var R: float = _R()
+	var stf: float = circ.get("st", 1.0)
+	var u: Array = circ.u
+	var v: Array = circ.v
+	var hits: Dictionary = {}   # column -> the readings of the records that reach it
+	for rec in majorRecords(P):
+		var c: Array = rec.c
+		if absf(WorldPlanet.lateral(P, circ, c[0], c[1], c[2])) > float(rec.r):
+			continue
+		var along: float = WorldPlanet.atan2f(c[0] * v[0] + c[1] * v[1] + c[2] * v[2], c[0] * u[0] + c[1] * u[1] + c[2] * u[2])
+		var mid: int = WorldPlanet.touchCol() + int(round(along * R * stf / SimConst.COL))
+		var span: int = int(ceil(float(rec.r) / SimConst.COL)) + 2
+		for k in range(-span, span + 1):
+			var i: int = posmod(mid + k, n)
+			var q: Array = WorldPlanet.columnPoint(P, circ, i)
+			var hit: Array = majorAt(rec, q[0], q[1], q[2])
+			if not hit.is_empty():
+				if not hits.has(i):
+					hits[i] = []
+				hits[i].append(hit)
+	var cols: Array = hits.keys()
+	cols.sort()
+	var out: Array = []
+	var first: int = -1
+	var last: int = -1
+	var level: float = 0.0
+	var flow: float = 0.0
+	for i in cols:
+		var hit: Array = majorBlend(hits[i])
+		if wt.is_empty() or wt[i] > 0.0:
+			base[i] = majorShape(base[i], hit)
+		var lv: float = float(hit[2])
+		if float(hit[0]) >= 0.0 or lv <= base[i] or lv <= 0.0:
+			continue
+		var inLake: bool = false
+		for lk in lakes:
+			if posmod(i - int(lk[0]), n) < int(lk[3]):
+				inLake = true
+				break
+		if inLake:
+			continue
+		if first >= 0 and i == last + 1 and absf(lv - level) <= 20.0:
+			last = i
+			level = minf(level, lv)
+			flow = maxf(flow, float(hit[3]))
+			continue
+		if first >= 0:
+			out.append([first, last, level, last - first + 1, flow])
+		first = i
+		last = i
+		level = lv
+		flow = float(hit[3])
+	if first >= 0:
+		out.append([first, last, level, last - first + 1, flow])
 	return out
 
 
@@ -457,6 +973,11 @@ static func _level(P: WorldPlanet.Planet, p: Array, t: Array) -> float:
 
 ## The bed of a river record at a point and the level there: [bed, level] or [] outside the channel.
 static func riverBed(P: WorldPlanet.Planet, rec: Dictionary, qx: float, qy: float, qz: float) -> Array:
+	if rec.has("maj"):
+		var hit: Array = majorAt(rec, qx, qy, qz)
+		if hit.is_empty() or float(hit[0]) >= 0.0:
+			return []
+		return [float(hit[2]) - float(hit[3]) * majorProfile(float(hit[1]) / float(hit[4]), float(hit[6])), float(hit[2])]
 	var ax: Array = _axis(rec, qx, qy, qz)
 	if ax.is_empty():
 		return []
@@ -801,7 +1322,8 @@ class DigJob extends RefCounted:
 			return true
 		match ph:
 			0:
-				WorldWaterRec._twinMemo.clear()
+				if not WorldWaterRec.twinMemoKept:
+					WorldWaterRec._twinMemo.clear()
 				best = WorldWaterRec._canon(F, best)
 				fpj = FootJob.new(F, best, planLevel, q, maxr, claimed)
 				ph = 1
@@ -1008,8 +1530,17 @@ class LakeJob extends RefCounted:
 	var far2: float = 0.0
 	var keys: Array = []
 	var ki: int = 0
+	var bank: Dictionary = {}       # bankCfg(), or {}
+	var bandJ = null                # a BandJob, while one runs
+	var held: Dictionary = {}       # node -> the level no later lake's shore is cut under (the banks of the lakes planned before), the plan's own
+	var L0: float = 0.0             # the level the flood and the dig gave: the lake before the bank rule
+	var fall: float = 0.0           # how far the bank rule brought it down: the bed comes down by the same
+	var band: Dictionary = {}       # the ground round the water (BandJob), held at this lake's level once it stands
+	var cut: Dictionary = {}        # the shore's cut ground (node -> height): goes into the record's dug, never claimed
+	var outcome: String = ""        # kept, lowered or none ("" with the rule off or no lake at the spill)
+	var steep: float = 0.0          # the steepest shore the lowering made here, rise over run (tools)
 
-	func _init(P_: WorldPlanet.Planet, F_: WorldField.Field, circ_: Dictionary, lk_: Array, base_: PackedFloat32Array, id_: int, claimed_: Dictionary) -> void:
+	func _init(P_: WorldPlanet.Planet, F_: WorldField.Field, circ_: Dictionary, lk_: Array, base_: PackedFloat32Array, id_: int, claimed_: Dictionary, held_: Dictionary = {}) -> void:
 		P = P_
 		F = F_
 		circ = circ_
@@ -1017,6 +1548,7 @@ class LakeJob extends RefCounted:
 		base = base_
 		id = id_
 		claimed = claimed_
+		held = held_
 
 	func finish() -> Dictionary:
 		while not step():
@@ -1039,6 +1571,7 @@ class LakeJob extends RefCounted:
 				if dj.step():
 					var dg: Dictionary = dj.result
 					dj = null
+					dug = {}
 					if not dg.is_empty():
 						level = float(dg.level)
 						var keep: Dictionary = {}
@@ -1046,12 +1579,163 @@ class LakeJob extends RefCounted:
 							keep[k2] = true
 						nodes = keep
 						dug = dg.dug
-					_claim()
+					_afterDig()
 			5:
 				_far()
+			6:
+				if bandJ.step():
+					_lower()
+			7:
+				if bandJ.step():
+					_shore()
 		return done
 
+	func _edge() -> float:
+		return WorldWaterRec._edgeLen(F, best, int(WorldWaterRec._nb4(F, best)[0]))
+
+	func _dirNode(n: int) -> Array:
+		var s2n: int = F.side * F.side
+		var f: int = n / s2n
+		var rem: int = n - f * s2n
+		var j: int = rem / F.side
+		return WorldField.dirOf(f, rem - j * F.side, j, F.N)
+
+	func _from() -> Array:
+		return nodes.keys().map(func(n): return [n, -1.0e18])
+
+	## The lake as the dig leaves it is the one the bank rule starts from: look at the ground round its water.
+	func _afterDig() -> void:
+		if bank.is_empty():
+			_claim()
+		else:
+			L0 = level
+			bandJ = BandJob.new(F, _from(), float(bank.bandBh) * WorldTerrain.BH + _edge())   # a node's spacing more: the waterline lies up to that far outside the outermost water node
+			ph = 6
+
+	## The level comes down to what the ground round the water holds, and the bed comes down with it.
+	func _lower() -> void:
+		var skip: Dictionary = claimed.duplicate()
+		skip.merge(WorldWaterRec.canonSet(F, nodes))
+		skip.merge(WorldWaterRec.canonSet(F, dug))
+		var to: float = WorldWaterRec.bankTop(F, level, bandJ.out, {}, skip, float(bank.underBh) * WorldTerrain.BH)
+		band = bandJ.out
+		bandJ = null
+		if to >= L0 - 0.5:
+			outcome = "kept"
+			_holdBank()
+			_claim()
+			return
+		fall = L0 - to
+		level = to
+		if level <= WorldWater.SEA_LEVEL + 1.0:
+			_letGo("its way out is at the sea")
+			return
+		var bed: Dictionary = {}
+		for n in nodes:
+			bed[n] = float(dug.get(n, F.h[n])) - fall
+		dug.merge(bed, true)
+		bandJ = BandJob.new(F, _from(), fall / float(bank.shoreSlope) + 2.0 * _edge())
+		ph = 7
+
+	## The shore comes down with the water: the whole fall at the first dry node, less further off, nothing at fall / shoreSlope; never under the new level, nor under an earlier lake's bank.
+	func _shore() -> void:
+		var water: Dictionary = WorldWaterRec.canonSet(F, nodes)
+		var edge: float = _edge()
+		var run: float = fall / float(bank.shoreSlope)
+		for n in bandJ.out:
+			if water.has(n) or claimed.has(n):
+				continue
+			var share: float = 1.0 - maxf(0.0, float(bandJ.out[n][1]) - edge) / run
+			if share <= 0.0:
+				continue
+			var h: float = float(dug.get(n, F.h[n]))
+			var to: float = maxf(maxf(level, h - fall * share), float(held.get(n, -1.0e18)))
+			if to < h:
+				cut[n] = to
+		bandJ = null
+		var why: String = _walls(water)
+		if why == "":
+			why = _river(water)
+		if why != "":
+			WorldWaterRec.steepGone = maxf(WorldWaterRec.steepGone, steep)
+			_letGo(why)
+			return
+		WorldWaterRec.steepStand = maxf(WorldWaterRec.steepStand, steep)
+		outcome = "lowered"
+		_holdBank()
+		_claim()
+
+	## A wall the lowering would make: shore standing over the water beside it more steeply than wallRise (1 is 45 degrees) where it did not before. "" while that is no more than wallShare of the shore.
+	func _walls(water: Dictionary) -> String:
+		var pairs: int = 0
+		var walls: int = 0
+		for wn in water:
+			for s in WorldWaterRec._nb4(F, int(wn)):
+				if water.has(s):
+					continue
+				pairs += 1
+				var span: float = WorldWaterRec._edgeLen(F, int(wn), int(s))
+				var most: float = span * float(bank.wallRise)
+				var was: float = float(dug.get(s, F.h[s]))
+				if was - L0 > most:
+					continue   # a wall already
+				var rise: float = float(cut.get(s, was)) - level
+				if rise > maxf(was - L0, 0.0) + 1.0:
+					steep = maxf(steep, rise / span)
+				if rise > most:
+					walls += 1
+		if float(walls) > float(bank.wallShare) * float(pairs):
+			return "a wall over the water along %d of %d of its shore" % [walls, pairs]
+		return ""
+
+	## A big river whose water reaches the lake, level with it or above its new level: lowered, the river's end would hang over it.
+	func _river(water: Dictionary) -> String:
+		if not WorldRivers.majorOn(P):
+			return ""
+		var R_: float = WorldWaterRec._R()
+		var near: Array = []
+		for rec in WorldWaterRec.majorRecords(P):
+			var c: Array = rec.c
+			var dx: float = c[0] - q[0]
+			var dy: float = c[1] - q[1]
+			var dz: float = c[2] - q[2]
+			if sqrt(dx * dx + dy * dy + dz * dz) * R_ < float(rec.r) + maxr:
+				near.append(rec)
+		if near.is_empty():
+			return ""
+		var edge: float = _edge()
+		var tol: float = float(bank.underBh) * WorldTerrain.BH
+		for wn in water:
+			var p: Array = _dirNode(int(wn))
+			for rec in near:
+				var hit: Array = WorldWaterRec.majorAt(rec, p[0], p[1], p[2])
+				if not hit.is_empty() and float(hit[0]) <= edge and float(hit[2]) > level + tol and float(hit[2]) <= L0 + WorldTerrain.BH:
+					return "a river meets it above its new level"
+		return ""
+
+	## The ground round a standing lake is held: no later lake's shore is cut under it.
+	func _holdBank() -> void:
+		var water: Dictionary = WorldWaterRec.canonSet(F, nodes)
+		var least: float = level - float(bank.underBh) * WorldTerrain.BH
+		for n in band:
+			if not water.has(n):
+				held[n] = maxf(float(held.get(n, -1.0e18)), least)
+
+	func _letGo(why: String) -> void:
+		outcome = "none"
+		WorldWaterRec.goneLog.append({"id": id, "why": why, "plan": planLevel, "L0": L0, "level": level, "nodes": nodes.size()})
+		nodes = {}
+		dug = {}
+		cut = {}
+		_claim()
+
 	func _setup() -> void:
+		if id == 0:
+			WorldWaterRec.goneLog.clear()
+			WorldWaterRec.steepStand = 0.0
+			WorldWaterRec.steepGone = 0.0
+		if not WorldWaterRec.twinMemoKept:   # the bank pass reads twins before the first dig clears them: nothing of the last lake or the last match is read
+			WorldWaterRec._twinMemo.clear()
 		nc = base.size()
 		first = int(lk[0])
 		w = int(lk[3])
@@ -1153,6 +1837,7 @@ class LakeJob extends RefCounted:
 			if float(mm[1]) < level:   # a node whose pass out of the seed is the level or more is not under water at it: the water would run off through it
 				nodes[int(mm[0])] = true
 		ph = 3
+		bank = WorldWaterRec.bankCfg()
 
 	func _stackStep() -> void:
 		var n: int = 0
@@ -1182,17 +1867,27 @@ class LakeJob extends RefCounted:
 			dj = DigJob.new(F, q, maxr, best, planLevel, level, claimed, dcfg)
 			ph = 4
 		else:
-			_claim()
+			_afterDig()
 
 	## The nodes this lake holds are claimed: a lake planned after it (a higher level) stops at its shore.
 	func _claim() -> void:
 		for idx in nodes:
 			claimed[idx] = true
+		if not bank.is_empty():
+			claimed.merge(WorldWaterRec.canonSet(F, nodes))
 		# the reach: the farthest node from the seed, and a cell for the shore
 		R = WorldWaterRec._R()
 		far2 = 0.0
 		for idx in dug:   # the dug nodes are held too, and inside the lake's reach
 			claimed[idx] = true
+		if outcome == "lowered":
+			dug.merge(cut, true)
+			var lowered: Array = cut.keys()
+			lowered.append_array(nodes.keys())
+			for n in lowered:
+				if dug.has(n):
+					for t in WorldWaterRec._twinsOf(F, int(n)):
+						dug[t] = dug[n]
 		keys = nodes.keys()
 		keys.append_array(dug.keys())
 		ki = 0
@@ -1217,5 +1912,7 @@ class LakeJob extends RefCounted:
 		var rec: Dictionary = {"k": "lake", "id": id, "c": q, "r": sqrt(far2) + 2.0 * float(F.N > 0) * (float(SimConst.PLANET_NC) * SimConst.COL / 4.0 / float(F.N)), "level": level, "nodes": nodes, "face": face, "tight": WorldWaterRec.spillOn()}
 		if not dug.is_empty():
 			rec["dug"] = dug
+		if outcome != "":
+			rec["bank"] = outcome   # for tools
 		result = rec
 		done = true

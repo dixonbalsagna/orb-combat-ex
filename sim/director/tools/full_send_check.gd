@@ -16,7 +16,7 @@ extends SceneTree
 ## the planet's ground answers a send at speed, so the arena's 'no crater' doesn't carry).
 
 var failed: int = 0
-const PLANET: Dictionary = {"planet": 7}   # the default world's planet, named (the rows above pin the arena)
+const PLANET: Dictionary = {"planet": 7, "touch": 3, "planetGen": 3}   # the default world's planet, named (the rows above pin the arena)
 
 
 ## World's clear opening (planet.json touchClear, on from window 8) moves where a planet's fight starts, so the planet row's place moves with it

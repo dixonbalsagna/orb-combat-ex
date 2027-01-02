@@ -1,0 +1,10 @@
+{
+  "_about": "Netcode's numbers for the link between two PCs that a build can switch (net/lan.gd). Each PC's own: no sim state, not in the match key.",
+  "schema": "net.lan/1",
+  "holdSooner": {
+    "_note": "When the other PC hitches, this one plays on, guessing its presses, and redoes the guessed ticks once they arrive. On: on a line whose round trip at connect is nearRttMs or less, it guesses at most nearAhead ticks past what it has, not 8 (NetLan.LAN_AHEAD), and holds the picture for the rest: in any hitch long enough to hold both, the hold is 3 ticks (50 ms) longer. Measured on the loopback: re-runs of 6 ticks or more 11 -> 1 (hitches of 100 ms) and 15 -> 0 (183 ms), with about the same frames held in all, the longest hold 3 -> 6 frames in the longer hitch (docs/net/pending/hold-sooner/).",
+    "enabled": false,
+    "nearRttMs": 120,
+    "nearAhead": 5
+  }
+}

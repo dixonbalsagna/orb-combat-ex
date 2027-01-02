@@ -415,7 +415,7 @@
             "inPlace": {
               "type": "object",
               "properties": {
-                "bands": {"type": "array", "items": {"enum": ["mid"]}},
+                "bands": {"type": "array", "items": {"enum": ["mid", "far"]}},
                 "holdPastCrouch": {"type": "boolean"},
                 "moveMul": {"type": "number", "minimum": 0, "maximum": 1},
                 "fullFlight": {"type": "object", "properties": {"reachBh": {"type": "number", "exclusiveMinimum": 0}, "maxTicks": {"type": "integer", "minimum": 1}}, "required": ["reachBh", "maxTicks"], "additionalProperties": false},
@@ -1055,6 +1055,10 @@
             "tappedHeavyWeak": {
               "type": "boolean",
               "description": "true: a tapped heavy blast ends a barrage with the weak ender."
+            },
+            "notInSkid": {
+              "type": "boolean",
+              "description": "true: shots that land on a skidding body, from its first touch until it has control, don't count toward a barrage, and the count starts again at the touch (the-skid.md section 3). Absent: false."
             }
           },
           "description": "A barrage closes (agency-pass.md section 16).",
@@ -2914,6 +2918,11 @@
               "minimum": 0,
               "description": "A fighter sent by a launch, a wall slam or a knock-back cannot start an approach until this many ticks after he is free (0: no lock)."
             },
+            "afterWayOut": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The same wait after a get-up or a take-off out of a skid, while the take-off is on (0: none)."
+            },
             "pursue": {
               "type": "boolean",
               "description": "While the first move is his, the launcher's press from the far band flies in, where a tap there opens a taunt."
@@ -3535,6 +3544,10 @@
             "maxTicks": {
               "type": "integer",
               "minimum": 1
+            },
+            "lastStep": {
+              "type": "boolean",
+              "description": "A charge let go whose last step alone falls short of the strike's reach takes one more tick, once."
             }
           }
         },
@@ -4671,6 +4684,167 @@
           },
           "additionalProperties": false
         },
+        "burst": {
+          "type": "object",
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "curve",
+            "throw",
+            "slide",
+            "way",
+            "run"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "A struggle that ends on time goes off at the point and throws them."
+            },
+            "curve": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 4,
+              "description": "The lead's power: under 1, a small lead already tells."
+            },
+            "throw": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tie",
+                "near"
+              ],
+              "properties": {
+                "tie": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "The share of an overwhelm's force at a tie, for both."
+                },
+                "near": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "... and for the loser with the point on him."
+                }
+              }
+            },
+            "slide": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tie",
+                "near"
+              ],
+              "properties": {
+                "tie": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "The winner's speed back on his feet with the least lead, units a second."
+                },
+                "near": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "... and with the point on the loser."
+                }
+              }
+            },
+            "through": {
+              "type": "object",
+              "description": "A push all the way: the winner's beam that goes on through the loser. life: the seconds it is lit, as a beam's own (its tail closes from 0.4 on).",
+              "additionalProperties": false,
+              "required": [
+                "life",
+                "ticks"
+              ],
+              "properties": {
+                "life": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.4
+                },
+                "ticks": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The ticks of the match it is lit after the ending's own, at any distance: it starts that much older, and a far one lives longer. 0: as old as its front is far, and life alone ends it."
+                }
+              }
+            },
+            "run": {
+              "type": "object",
+              "description": "From the last window's close to the blast: nothing pressed counts, and the point breaks through to the loser, or stands when even.",
+              "additionalProperties": false,
+              "required": [
+                "ticks",
+                "shortBh",
+                "ease",
+                "freezeTicks"
+              ],
+              "properties": {
+                "ticks": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30,
+                  "description": "How long it runs. 0: it goes off where it stands, on the tick after the window, with the old freeze."
+                },
+                "shortBh": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5,
+                  "description": "It stops this many body heights from the loser."
+                },
+                "ease": {
+                  "type": "number",
+                  "minimum": 0.25,
+                  "maximum": 4,
+                  "description": "1 an even pace; above 1 it gathers speed."
+                },
+                "freezeTicks": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 12,
+                  "description": "The blow's freeze after a run (Game Design: 4, 6 at most)."
+                }
+              }
+            },
+            "way": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "up",
+                "down",
+                "lowBh",
+                "lowUp"
+              ],
+              "properties": {
+                "up": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.99,
+                  "description": "The most a throw climbs for a unit of travel."
+                },
+                "down": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.99,
+                  "description": "The most it falls."
+                },
+                "lowBh": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Under this many body heights from the ground ..."
+                },
+                "lowUp": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.99,
+                  "description": "... it climbs at least this much."
+                }
+              }
+            }
+          }
+        },
         "pushMode": {
           "type": "object",
           "patternProperties": {
@@ -4712,6 +4886,106 @@
         "^_": true
       },
       "description": "The beam struggle (rule-of-cool.md section 2)."
+    },
+    "handsOff": {
+      "type": "object",
+      "description": "Hands off a skidding body that holds LT (sim/director/hands.gd): no blow, catch, grab or throw lands on it until it has been in control for fromControl ticks.",
+      "required": ["enabled", "fromControl", "letGoGap", "fallGap", "whileLT", "knockBacks", "ride"],
+      "properties": {
+        "_note": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "False: a chase catches a skidding body as before."
+        },
+        "fromControl": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Live ticks from the tick control comes back to the first that a blow may land."
+        },
+        "letGoGap": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Live ticks after a let-go that does nothing before a blow or a catch may land. 0: at once."
+        },
+        "fallGap": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The same after a let-go that ends in a fall."
+        },
+        "whileLT": {
+          "type": "boolean",
+          "description": "True: only while it holds LT, and then until fromControl. False: on every skid, whatever is pressed."
+        },
+        "knockBacks": {
+          "type": "boolean",
+          "description": "False: not the short skid on the feet after a knock-back."
+        },
+        "ride": {
+          "type": "object",
+          "description": "What a chaser does while it waits.",
+          "required": ["waitAtStop", "behindBh", "upBh", "fromSpeed", "nearBh", "close", "leastUnits", "stopUnits", "settleTicks", "aheadPace", "aheadLeast"],
+          "properties": {
+            "waitAtStop": {
+              "type": "boolean",
+              "description": "False: it rides with the body. True: it flies ahead to where the body will stop, and waits there."
+            },
+            "behindBh": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Its place while it rides: body heights behind the body."
+            },
+            "upBh": {
+              "type": "number",
+              "minimum": 0,
+              "description": "... and above it."
+            },
+            "fromSpeed": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Under this speed, in the slide's own units a second, it comes closer and lower."
+            },
+            "nearBh": {
+              "type": "number",
+              "minimum": 0,
+              "description": "It joins the body from this much further out than its place, body heights."
+            },
+            "close": {
+              "type": "number",
+              "minimum": 0,
+              "description": "The share of the way left to its place it closes each tick."
+            },
+            "leastUnits": {
+              "type": "number",
+              "minimum": 0,
+              "description": "... and the least it closes, units."
+            },
+            "stopUnits": {
+              "type": "number",
+              "minimum": 0,
+              "description": "This near its place it stands."
+            },
+            "settleTicks": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The most ticks it takes to come down beside a body that has stopped."
+            },
+            "aheadPace": {
+              "type": "number",
+              "minimum": 0,
+              "description": "waitAtStop: how fast it flies ahead, in the body's own speeds."
+            },
+            "aheadLeast": {
+              "type": "number",
+              "minimum": 0,
+              "description": "... and the least, units a tick."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "grapple": {
       "type": "object",
@@ -4905,6 +5179,17 @@
                 "worthMul": {"type": "number", "minimum": 0, "description": "The hold-break throw's worth, as a share of worth."}
               },
               "required": ["worthMul"],
+              "additionalProperties": false
+            },
+            "fly": {
+              "type": "object",
+              "description": "A throw up or down as a flight (Orb, December 2026: a thrown fighter is a real body with force). enabled: false, the thrown one is there in one tick. On: bhPerTick body heights a tick (1.0 is 75 units), locked on the way; the ground, a water's floor or a roof ends it, and the opening counts from there. The blow comes at the release, and into the ground as they strike. An attack pressed meanwhile is answered as they arrive. The beam dodge's way up goes at the same speed.",
+              "properties": {
+                "enabled": {"type": "boolean"},
+                "bhPerTick": {"type": "number", "exclusiveMinimum": 0, "description": "Body heights a tick."},
+                "cutUp": {"type": "number", "exclusiveMinimum": 0, "description": "Units a second, at most, for one thrown up whose exchange ends on the way (1500 is about 15 body heights)."}
+              },
+              "required": ["enabled", "bhPerTick", "cutUp"],
               "additionalProperties": false
             }
           },
@@ -5222,6 +5507,10 @@
         },
         "refusedCue": {
           "type": "boolean"
+        },
+        "padAnswers": {
+          "type": "boolean",
+          "description": "true: no context press of a player's is silent (sim/director/blast.gd, padAnswers). A mine is laid at any distance unless its own blast could catch the one laying it before it arms, and A on a held guard with nothing to reverse or deflect is a plain A."
         },
         "refusedBurstTicks": {
           "type": "integer",
@@ -5866,7 +6155,19 @@
         "placeSteps": {"type": "integer", "minimum": 0, "maximum": 180},
         "restEveryTicks": {"type": "integer", "minimum": 1},
         "sendLine": {"type": "number", "minimum": 0},
-        "riseBh": {"type": "number", "minimum": 0}
+        "riseBh": {"type": "number", "minimum": 0},
+        "overPace": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {"^_": {"type": "string"}},
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "stepBh": {"type": "number", "exclusiveMinimum": 0},
+            "mostTicks": {"type": "integer", "minimum": 1, "maximum": 60},
+            "pack": {"type": "boolean"}
+          },
+          "required": ["enabled", "stepBh", "mostTicks", "pack"]
+        }
       },
       "required": ["lookBh", "clearBh", "placeStepDeg", "placeSteps", "restEveryTicks", "sendLine"]
     }

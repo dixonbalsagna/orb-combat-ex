@@ -28,6 +28,7 @@
     "water"
   ],
   "properties": {
+    "chips": {"type": "object", "additionalProperties": false, "required": ["enabled", "sound", "gain_db", "pitch", "priority", "cls", "cap"], "description": "Chips of rock under a slide over bare rock: once a slide.", "properties": {"enabled": {"type": "boolean"}, "sound": {"type": "string"}, "gain_db": {"type": "number"}, "pitch": {"type": "number"}, "priority": {"type": "integer"}, "cls": {"type": "string"}, "cap": {"type": "integer", "minimum": 1}}},
     "schema": {
       "const": 1
     },

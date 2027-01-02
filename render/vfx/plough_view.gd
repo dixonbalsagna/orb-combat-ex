@@ -10,6 +10,7 @@ const LYING := Vector3(1.1, 0.15, 0.6)      # a sliding body's box: how wide, ho
 const COVERED := 1.0 / 3.0           # over this much of it hidden, he is covered
 const BEHIND := 40.0                 # where a piece over the limit goes: this far behind his line
 const PIECE_SHADE := 0.72            # the faces turned from the camera
+const PILE_ROOM := 300               # with every slot served, room past the thrown pieces' cap for the piles (30 lumps a sliding body at most), so none loses its pile
 
 const CLOD: Array = [Vector2(-0.52, -0.06), Vector2(-0.34, 0.32), Vector2(-0.04, 0.2), Vector2(0.18, 0.46), Vector2(0.5, 0.1), Vector2(0.24, -0.38), Vector2(-0.22, -0.34)]
 const SOD: Array = [Vector2(-0.52, -0.06), Vector2(-0.4, 0.2), Vector2(0.04, 0.24), Vector2(0.5, 0.12), Vector2(0.4, -0.1), Vector2(0.02, -0.26), Vector2(-0.3, -0.2)]
@@ -33,7 +34,7 @@ func _ready() -> void:
 		mm.use_colors = true
 		mm.use_custom_data = true
 		mm.mesh = pair[1]
-		mm.instance_count = int(VfxPlough.cfg()["cap"])
+		mm.instance_count = int(VfxPlough.cfg()["cap"]) + (PILE_ROOM if VfxPlough.every_slot() else 0)
 		mm.visible_instance_count = 0
 		at.multimesh = mm
 		at.material_override = m
@@ -82,11 +83,14 @@ static func _mesh(outline: Array, deep: float, rim: float) -> ArrayMesh:
 	return mesh
 
 
+var _pile_y: Dictionary = {}
+
+
 func _ground(S: SimState, x: float, z: float) -> float:
 	if ground_over.is_valid():
 		return ground_over.call(x, z)
 	if _pane != null and _pane.has_method("ground_drawn"):
-		return _pane.ground_drawn(S, x, z)
+		return VfxGround.height(S, _pane, x, z)
 	return WorldTerrain.groundY(S, x, z)
 
 
@@ -99,17 +103,47 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 	var list: Array = []          # [x, y, z, size, turf, basis, side, top]
 	var settle: Array = VfxPlough.cfg()["settle_ticks"]      # [every so many ticks while newly landed, for how long, every so many after]
 	var nth: int = 0
+	# a new piece reads two heights: at most 4 pieces a picture, the biggest first; y1 = INF marks one kept waiting
+	# one budget of heights a picture for this file: births first, then the pile, then re-reads
+	var left: int = 10
+	var piled: int = 0
+	for r in plough.runs:
+		if r != null:
+			piled += r.pile.size()
+	if piled == 0:
+		_pile_y.clear()
+	var fresh: Array = []
+	for q: VfxPlough.Piece in plough.pieces:
+		if is_nan(q.y0) and not (q.y1 == INF and plough.tick - q.born > 3) and absf(SimWrap.sdx(cam_x, plough.at(q).x)) <= half_w + 200.0:
+			fresh.append(q)
+	fresh.sort_custom(func(m, n): return m.size > n.size)
+	for j in fresh.size():
+		var q: VfxPlough.Piece = fresh[j]
+		if j < 4 and VfxGround.room(_pane, S.tick, 11):
+			left -= 2
+			q.y0 = _ground(S, q.x0, q.z0)
+			q.y1 = _ground(S, q.x1, q.z1)
+			q.read_tick = plough.tick
+			q.seen = VfxGround.serial
+		elif plough.tick - q.born <= 3:      # only a new throw is ever dropped: old ones are read when a picture has room
+			q.y1 = INF
 	for p: VfxPlough.Piece in plough.pieces:
 		nth += 1
 		var a: Dictionary = plough.at(p)
 		if absf(SimWrap.sdx(cam_x, a.x)) > half_w + 200.0:
 			continue
-		if is_nan(p.y0):      # read once: where it leaves the ground and where it lands
-			p.y0 = _ground(S, p.x0, p.z0)
+		if is_nan(p.y0):      # not read yet: shown a picture or two later, or (kept waiting too long) never
+			continue
+		elif a.k >= 1.0 and left > piled and VfxGround.room(_pane, S.tick, 12) and ((not p.late and plough.tick - p.born - p.air * 60.0 >= 60.0) or (plough.tick - p.read_tick >= (12 if plough.tick - p.born - p.air * 60.0 < 40.0 else 40) and VfxGround.touched(p.x1, p.seen))):      # lying: again only where a dig touched it, and one late look
+			p.late = p.late or plough.tick - p.born - p.air * 60.0 >= 60.0
+			p.read_tick = plough.tick
+			p.seen = VfxGround.serial
 			p.y1 = _ground(S, p.x1, p.z1)
-		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
-			p.y1 = _ground(S, p.x1, p.z1)
+			left -= 1
 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
+		if p.jet:      # down, a piece from a hand shrinks away
+			var over: float = float(plough.tick - p.born) - p.air * 60.0
+			turn = turn * Basis.from_scale(Vector3.ONE * clampf(1.0 - over / float(VfxPlough.cfg()["hands"]["linger_ticks"]), 0.0, 1.0))
 		list.append([a.x, lerpf(p.y0, p.y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat, p])
 	for i in range(plough.runs.size()):      # the pile rides at the front, jostling as it goes
 		var run = plough.runs[i]
@@ -118,7 +152,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 		var front: float = run.front
 		var line: float = run.line
 		var high: float = run.high
-		if host != null and pane != null and pane.has_method("plough_edge"):      # the ground's own open edge, in this frame
+		if i < 4 and host != null and pane != null and pane.has_method("plough_edge") and not run.feet:      # the ground's own open edge, in this frame (Rendering keeps it for the first four slots; a later slot's pile rides at its own front)
 			var e: Dictionary = pane.plough_edge(host, i, alpha)
 			if not e.is_empty():
 				run.edge = e.x           # and what is thrown ahead leaves from it too
@@ -136,7 +170,13 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 			var jig: float = sin(float(plough.tick) * 0.45 + float(k) * 2.1)
 			var turn := Basis(Vector3(1.0, 0.0, 0.0), h.tip) * Basis(Vector3(0.0, 0.0, 1.0), -run.dir * (0.25 + 0.3 * h.up) + 0.12 * jig) * Basis(Vector3(0.0, 1.0, 0.0), h.rot)
 			var rise: float = clampf(float(plough.tick - run.born + 1) / maxf(float(VfxPlough.cfg()["rise_ticks"]), 1.0), 0.0, 1.0)      # it comes up out of the ground
-			list.append([x, _ground(S, x, z) + high * h.up * rise * h.flat + h.size * (0.08 - 0.45 * (1.0 - rise) - 0.55 * (1.0 - h.flat)) + jig * bh * 0.03, z, h.size, h.turf, turn, h.side, h.top, h.flat, h])
+			# a lump with no budget this picture stands on its last height (a picture or two old); unread ones wait
+			if left > 0 and VfxGround.room(_pane, S.tick, 12) and (not _pile_y.has(h) or (k + plough.tick) % 2 == 0 or left >= piled):
+				_pile_y[h] = _ground(S, x, z)
+				left -= 1
+			if not _pile_y.has(h):
+				continue
+			list.append([x, float(_pile_y[h]) + high * h.up * rise * h.flat + h.size * (0.08 - 0.45 * (1.0 - rise) - 0.55 * (1.0 - h.flat)) + jig * bh * 0.03, z, h.size, h.turf, turn, h.side, h.top, h.flat, h])
 	_keep_readable(plough, S, list, cam_x)
 	var c: Dictionary = VfxPlough.cfg()["calm"]
 	var soften: bool = calm and bool(c["enabled"])
@@ -199,9 +239,11 @@ func _drawn_off(i: int, f, cam_x: float) -> float:
 ## Camera-side pieces over a fighter: they may hide up to a third of him, and more only while he may be covered. The rest pass behind.
 func _keep_readable(plough: VfxPlough, S: SimState, list: Array, cam_x: float = 0.0) -> void:
 	var bh: float = VfxSkidSteps.BH
-	for i in range(mini(4, S.fighters.size())):
+	for i in range(mini(plough.runs.size(), S.fighters.size())):
 		var f = S.fighters[i]
-		var lies: bool = f.state == "down" or (f.state == "launched" and f.slide > 0.0)
+		if i >= 4 and plough.runs[i] == null:
+			continue
+		var lies: bool = f.state == "down" or (f.state == "launched" and f.slide > 0.0 and not f.slideFeet)      # (on his feet he stands in it)
 		var w: float = (LYING.x if lies else BODY_W_BH) * bh
 		var tall: float = (LYING.z if lies else BODY_H_BH) * bh
 		var free: bool = plough.may_cover(i, S)

@@ -11,6 +11,8 @@ extends SceneTree
 ##     replay. The reports are written to --out. An injection the sim itself erases before the checkpoint (a fighter's
 ##     x that a landing or a snap overwrites: the divergent peer's full SimHash there equals the straight run's) has
 ##     nothing to detect and counts as healed; each injection must be detected in at least one run.
+##   - every event the sim sends goes through a tick's digest (NetSession.outDigest, what the net checks compare of a tick's
+##     feed and fx): its type has a row in SimHash.FX_FIELDS and each field the row names moves the digest (_events).
 ## --ai-timers plays P2 as the sim's own AI and instead injects a change to each of its timers on the tick before a
 ## checkpoint, so nothing else can differ yet: both peers must report a desync at that checkpoint, with the same report.
 ## With --negative-control the digest leaves out the timers (NetDesync.aiBlind) and every injection must be missed there.
@@ -34,7 +36,7 @@ extends SceneTree
 const SETUPS: Dictionary = {
 	"default": {},
 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
-	"planet": {"planet": 7, "touch": 3},
+	"planet": {"planet": 7, "touch": 3, "planetGen": 3},
 	"field": {"planet": 7, "touch": 1, "planetGen": 3, "intro": false},
 	"kick": {"kick": true},
 	"lan": NetLan.SETUP,   # the LAN 1v1 exactly as the folder plays it (the energy model on, travel 1.5)
@@ -134,6 +136,56 @@ func _coverage(seed: int, setup: Dictionary) -> Dictionary:
 		out.still.append("splashed")
 	f.splashed.remove_at(f.splashed.size() - 1)
 	SimCore.dispose(S)
+	return out
+
+
+## Every event the sim sends, one of each through NetSession.outDigest. A type with no row in SimHash.FX_FIELDS is a script error there and its event
+## drops out of the digest, so such a type is named and not sent through. The types: every literal name SimFx is given in the sim's sources, every row
+## of the table (a few are sent by a name held in a variable), and extra (the negative control's). Returns {types: how many, bad: what is wrong}.
+static func _events(extra: Array = []) -> Dictionary:
+	var sends := RegEx.create_from_string("(?:_ev|contactEvent|swingEvent)\\(S, \"([A-Za-z_0-9]+)\"")
+	var types: Dictionary = {}
+	for d in ["res://sim/core/", "res://sim/world/", "res://sim/director/"]:
+		for p in _scripts(d):
+			for m in sends.search_all(FileAccess.get_file_as_string(p)):
+				types[m.get_string(1)] = true
+	for t in SimHash.FX_FIELDS.keys() + extra:
+		types[t] = true
+	var S := SimCore.createSim()
+	var bad: Array = []
+	for t in types:
+		if not SimHash.FX_FIELDS.has(t):
+			bad.append("%s has no row in SimHash.FX_FIELDS" % t)
+			continue
+		var e := SimState.FxEvent.new()
+		e.type = t
+		S.out.fx.clear()
+		S.out.fx.append(e)
+		var base: String = NetSession.outDigest(S)
+		if base == "":
+			bad.append("%s gives no digest" % t)
+		for k in SimHash.FX_FIELDS[t]:
+			if not k in e:
+				bad.append("%s: an event has no field %s" % [t, k])
+				continue
+			var was = e.get(k)
+			e.set(k, _bumped(was))
+			if NetSession.outDigest(S) == base:
+				bad.append("%s: %s does not move the digest" % [t, k])
+			e.set(k, was)
+	S.out.fx.clear()
+	SimCore.dispose(S)
+	return {"types": types.size(), "bad": bad}
+
+
+## Every script under dir (ending in a slash).
+static func _scripts(dir: String) -> Array:
+	var out: Array = []
+	for n in DirAccess.get_files_at(dir):
+		if n.ends_with(".gd"):
+			out.append(dir + n)
+	for d in DirAccess.get_directories_at(dir):
+		out.append_array(_scripts(dir + d + "/"))
 	return out
 
 
@@ -378,6 +430,10 @@ func _init() -> void:
 	if negative:
 		_negative(seeds, setup, ticks, every, delay, profiles)
 		return
+	var ev := _events()
+	print("  %s events: %d types the sim sends, one of each through a tick's digest (NetSession.outDigest)%s" % ["ok  " if ev.bad.is_empty() else "FAIL", ev.types, "" if ev.bad.is_empty() else " (%s)" % "; ".join(PackedStringArray(ev.bad))])
+	if not ev.bad.is_empty() or int(ev.types) < 100:
+		failures += 1
 	if not setup.has("fights"):   # the stand-in's N-2: every fighter field SimHash reads moves the digest (one fight's fighters; the two-fight setups read the same function)
 		var cov := _coverage(seeds[0], setup)
 		print("  %s coverage: %d of %d fighter fields SimHash reads move the digest%s" % ["ok  " if cov.still.is_empty() else "FAIL", cov.moved, cov.n, "" if cov.still.is_empty() else " (not: %s)" % str(cov.still)])
@@ -495,6 +551,12 @@ func _negative(seeds: Array, setup: Dictionary, ticks: int, every: int, delay: i
 			else:
 				missed += 1
 	NetDesync.fdmgBlind = false
+	var none: Array = _events(["no_such_event"]).bad.filter(func(b): return String(b).begins_with("no_such_event "))   # a type with no row must be named
+	print("  %s a type the sim's table lacks  %s" % ["caught" if not none.is_empty() else "MISSED", "" if none.is_empty() else none[0]])
+	if not none.is_empty():
+		caught += 1
+	else:
+		missed += 1
 	_negativeEnd(caught, missed)
 
 

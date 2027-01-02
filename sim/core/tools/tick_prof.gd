@@ -122,7 +122,7 @@ func _init() -> void:
 		elif a.begins_with("--seed="):
 			seed = int(a.substr(7))
 		elif a == "--planet":
-			setup = {"planet": 7, "touch": 3}
+			setup = {"planet": 7, "touch": 3, "planetGen": 3}
 		elif a == "--gen2":
 			setup = {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false}
 		elif a == "--bots":

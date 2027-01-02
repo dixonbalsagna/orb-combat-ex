@@ -1,0 +1,8 @@
+{
+  "schema": "render.ground-borders/1",
+  "_about": "Where two kinds of ground meet on the tile ground (render/core/ground_borders.gd; docs/rendering/sand-triangles.md; docs/rendering/pending/shore-sand). Both off: the picture is the one before. Read by RenderGroundBorders at boot. Command words, for one run: --shore=<units> and --kindedge=<0, 1 or 2>; 0 turns either off whatever the data says.",
+  "_shore": "How far under the sea's level the sand carries on, in units (a body is 75 tall); Art's number is 75. Over that no ground takes the sea floor's color: a tile's point of sea floor beside a point of beach drew it far up the dry sand, in flat triangles up to four bodies high. Ground that lies deeper keeps its own color, a dry sea bed too. By the ground as it was before the fight: a hole dug in the sand stays sand to its floor. At most 240, where the open sea's one color starts. 0: off.",
+  "_edge": "How wide the flat band between two kinds of ground is, and how far its edge swings. 0: counted in the tile's points, so 14 units and 21 on the finest tiles (points 32 units apart) and 16 times that on the widest. 1: 14 and 21 units on every tile; on wide tiles the border then follows the squares between the points. 2: the same widths, and on all but the finest tiles the border runs across between the points instead of along their squares, for two more reads of the ground's kind a pixel there. On the finest tiles all three are the same picture.",
+  "shore": 0,
+  "edge": 0
+}

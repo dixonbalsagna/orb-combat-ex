@@ -138,10 +138,19 @@ void vertex() {
 	float dsize;
 	float fl_l;
 	float fl_d;
-	tile_node(MODEL_MATRIX, INSTANCE_CUSTOM, UV, dir, skirt, h, wet_n, ic, layer, dist, st, dsize, fl_l, fl_d);
+	if (tile_rims > 0.5) {
+		vec3 rn;
+		vec3 ru;
+		vec3 rw;
+		vec2 own;
+		int own_layer;
+		tile_point(MODEL_MATRIX, INSTANCE_CUSTOM, UV, rn, ru, rw, own, own_layer, dir, skirt, h, wet_n, ic, layer, dist, st, dsize, fl_l, fl_d);
+	} else {
+		tile_node(MODEL_MATRIX, INSTANCE_CUSTOM, UV, dir, skirt, h, wet_n, ic, layer, dist, st, dsize, fl_l, fl_d);
+	}
 	// The water's top: a lake's or a river's level at its node, else the sea's. Over dry land it lies under the ground, so the shoreline is
 	// where the land rises through it.
-	float surf = wet_n > 0.5 ? h + wet_n : 0.0;
+	float surf = abs(wet_n) > min(0.5, 0.5 * wet_step) ? h + wet_n : 0.0;
 	float z0 = asin(clamp(dot(dir, sd0), -1.0, 1.0)) * globe_r;
 	float xw = strip_x + atan(dot(dir, hd0), dot(dir, pv0)) * globe_r;
 	xw -= world_w * floor(xw / world_w);
@@ -156,10 +165,10 @@ void vertex() {
 		surf += max(water_drama(xw, z0).x, -0.6 * max(surf - h, 0.0));   // a ring (never below the floor)
 	}
 	float ground0 = cb_n > 0 ? h + tile_bowls(dir) : h;
-	float ground = tile_fore(ground0, p);   // a bowl below the water's top floods
+	float ground = tile_held(ground0, p, dir);   // a bowl below the water's top floods
 	v_ok = surf < fore_cam.y ? 1.0 : 0.0;   // a lens under the water's top doesn't draw the sheet: from below it's a flat wall across the frame
 	float surf0 = surf;
-	surf = tile_fore(surf, p);
+	surf = tile_held(surf, p, dir);
 	v_under = 0.0;
 	v_depth = surf - ground;
 	if (surf0 > ground0 + 0.5 && surf < surf0 - 0.5) {
@@ -173,6 +182,12 @@ void vertex() {
 	v_view = bw.xyz - INV_VIEW_MATRIX[3].xyz;
 	v_wz = bw.z;
 	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * bw);
+#ifdef RIM_READ
+	vec3 rim_bits;
+	POSITION = rim_pixel(bw.xyz, UV2, INSTANCE_ID, PROJECTION_MATRIX[1][1], rim_bits);
+	POINT_SIZE = 1.0;
+	v_bits = rim_bits;
+#endif
 }
 #else
 void vertex() {
@@ -253,6 +268,9 @@ void vertex() {
 #endif
 
 void fragment() {
+#ifdef RIM_READ
+	ALBEDO = v_bits;   // the reading (RenderGroundRead): a corner's own digits, a pixel a bit
+#else
 	if (v_wet < 0.5 || v_depth <= 0.0 || v_ok < 0.5) {
 		discard;
 	}
@@ -311,4 +329,5 @@ void fragment() {
 	float hs = max(hz.x, hz.y);
 	ALBEDO = mix(c, sky_horizon.rgb * haze_sea, hs);
 	ALPHA = mix(a, 1.0, hs);
+#endif
 }

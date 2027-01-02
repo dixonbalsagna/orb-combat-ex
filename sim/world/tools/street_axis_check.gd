@@ -149,11 +149,33 @@ func _init() -> void:
 			var e2: float = absf(float(r.alongSin) - _strip_sine(S.frame, q, lot.t, 1))
 			worst_err = maxf(worst_err, maxf(e1, e2))
 			tested += 1
-			if phi != 0.0 and absf(float(r.alongSin)) > 0.1:
-				seen_sign[phi] = (1 if float(r.alongSin) > 0.0 else -1)
+	# the sign, each street against itself: turned one way and then the other. (One sign for all streets was no rule: the line turns about one point, and a street a quarter of the planet or more
+	# from it reads the other way round.)
+	S.frame = _turned(fr0, 0.0)
+	var along: Array = []
+	for bi in range(n):
+		var r0: Dictionary = WorldStructures.streetAxis(S, bi)
+		if S.buildings[bi].alive and bool(r0.found) and absf(float(r0.alongSin)) < 0.02:
+			along.append(bi)
+	var one: Dictionary = {}
+	S.frame = _turned(fr0, 0.3)
+	for bi in along:
+		var r1: Dictionary = WorldStructures.streetAxis(S, bi)
+		if bool(r1.found) and absf(float(r1.alongSin)) > 0.1:
+			one[bi] = float(r1.alongSin)
+	S.frame = _turned(fr0, -0.7)
+	var pairs: int = 0
+	var same: int = 0
+	for bi in one:
+		var r2: Dictionary = WorldStructures.streetAxis(S, bi)
+		if bool(r2.found) and absf(float(r2.alongSin)) > 0.1:
+			pairs += 1
+			if float(r2.alongSin) * float(one[bi]) > 0.0:
+				same += 1
 	S.frame = fr0
 	ok(tested >= 100 and worst_err < 0.01, "turned by 0, 0.3, -0.7 and 1.2 rad the sines equal the strip reading of the street's own axes (%d reads, worst difference %.5f)" % [tested, worst_err])
-	ok(seen_sign.get(0.3, 0) == -seen_sign.get(-0.7, 0) and seen_sign.get(0.3, 0) != 0, "the sign follows the turn: a street turned one way reads positive, the other way negative (%s)" % str(seen_sign))
+	ok(pairs >= 10 and same == 0, "the sign follows the turn: each street reads one sign turned one way and the other turned the other (%d streets, %d the same)" % [pairs, same])
+
 	# a pure read
 	var h0: String = str(SimHash.stateHash(S).gameplay)
 	SimField.sx = 1.5

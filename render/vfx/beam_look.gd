@@ -77,6 +77,8 @@ static func key_of(f, short: bool = false) -> String:
 static func is_short(b) -> bool:
 	if b == null:
 		return false
+	if b.get("sv") != null and float(b.sv) == 0.0 and float(b.hw) > 0.0:
+		return false      # running on after a pushed-through struggle: it keeps the look it had there
 	var sf = b.get("short")
 	if sf != null:
 		return bool(sf)

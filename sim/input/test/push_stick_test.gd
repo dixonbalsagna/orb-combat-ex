@@ -7,6 +7,10 @@ extends SceneTree
 ##   D  the faces stay free, and a face press just before a flick does not delay it (no reverse lockout)
 ##   E  with no push word the stick does nothing in a struggle, as ruled for face mode; outside a struggle the push word means nothing
 ##   F  the hub: a stick-push struggle's flick is never a request left unanswered (no "no answer" refusal), a flick outside it still is
+##   H  in a face-button struggle X, Y and B each read as a push and A as letting go, through the hub and the director's reader; on Simple, Attack pushes and Guard lets go
+##   I  the setting into the match setup: nothing when both push with the stick; a layout with no strike control is "face" whatever the setting says
+##   J  a real struggle with a pad player on either side. Simple: Attack on the beat pushes and Guard lets go; with a setup that names no pushMode (as before), neither does.
+##      The ordinary layout with nothing set: a right-stick flick toward on the beat pushes
 ##   G  the six-rung beam ladder: the reader's rungs, the intent's level cut to 3, the pad's pulses at 12 / 28 / 46, a short list is refused
 ## From the repo root:
 ##   godot --headless --path . --script res://sim/input/test/push_stick_test.gd
@@ -37,6 +41,9 @@ func _init() -> void:
 	_d_faces()
 	_e_no_push()
 	_f_hub()
+	_h_face_mode()
+	_i_push_part()
+	_j_real_struggle()
 	_g_ladder()
 	print("push_stick_test: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -230,6 +237,214 @@ func _hub_flick(struggle: bool) -> Array:
 		refusals.append_array(hub.take_refusals())
 		hub.consumed()
 	return [refusals, edges, knocks]
+
+
+func _h_face_mode() -> void:
+	_h_presses("", {"west": "surge", "north": "surge", "east": "surge", "south": "letgo"})
+	_h_presses("simple-pad", {"west": "surge", "east": "letgo"})
+
+
+func _h_presses(preset: String, want: Dictionary) -> void:
+	for name in want:
+		var hub := SimInputHub.new()
+		if preset != "":
+			hub.set_pad_preset(preset, 0)
+		hub.set_humans(true, false)
+		hub.pad_button(7, "south", true)
+		hub.pad_button(7, "south", false)
+		hub.take_joins()
+		hub.set_humans(true, false)
+		var got: Array = []
+		var prev := SimIntent.new()
+		for t in range(40):
+			if t == 20:
+				hub.pad_button(7, name, true)
+			if t == 24:
+				hub.pad_button(7, name, false)
+			hub.set_struggle(0, true, false)
+			var i: SimIntent = hub.intent(0)
+			if t >= 15:
+				var r: String = str(SimPressRead.struggle_press(prev, i))
+				if r != "none" and r != "":
+					got.append(r)
+			SimIntent.applyIntent(prev, i)
+			hub.consumed()
+		ok(got.has(want[name]), "H: face mode %s, %s reads as %s (got %s)" % [preset, name, str(want[name]), str(got)])
+
+
+func _i_push_part() -> void:
+	var hub := SimInputHub.new()
+	ok(hub.push_part().is_empty() and hub.push_part(["pad", "kb"]).is_empty(), "I: both on the stick: the setup names no pushMode")
+	hub.set_push_mode("face", 1)
+	ok(hub.push_part() == {"pushMode": ["stick", "face"]}, "I: player two on the buttons (%s)" % str(hub.push_part()))
+	hub.set_push_mode("stick", 1)
+	hub.set_push_mode("face", 0)
+	ok(hub.push_part(["pad", "pad"]) == {"pushMode": ["face", "stick"]}, "I: player one on the buttons (%s)" % str(hub.push_part(["pad", "pad"])))
+	hub.set_push_mode("stick", 0)
+	hub.set_pad_preset("simple-pad", 0)
+	ok(hub.push_part(["pad", "pad"]) == {"pushMode": ["face", "stick"]}, "I: the Simple layout pushes with its buttons whatever the setting says (%s)" % str(hub.push_part(["pad", "pad"])))
+	ok(hub.push_mode_of(0, "kb") == "stick", "I: the same player on the keyboard has strike keys, and keeps the stick")
+	ok(hub.push_mode_of(1, "touch") == "face", "I: a touch layout has nothing to flick")
+
+
+# ---------------------------------------------------------------- J: a real struggle, the Simple layout and the ordinary one
+
+func _j_real_struggle() -> void:
+	DirBeamSpace.setForce(0)   # the travelling beam, as sim/director/tools/push_mode_check.gd forces it
+	var bs: Dictionary = DirBeam._bs()
+	var was_on = bs.get("enabled")
+	var pm: Dictionary = bs.pushMode
+	var was_pm = pm.get("enabled")
+	bs["enabled"] = true
+	pm["enabled"] = true
+	DirStick.setForce(1)
+	DirBeamPlay.setFrontForce(1)
+	for seat in [0, 1]:
+		var plain: Array = _pad_struggle(seat, true, true)
+		ok(plain[0] and int(plain[1]) >= 1, "J seat %d: on the ordinary pad layout with nothing set, a flick toward on the beat pushes (%d pushes; %s)" % [seat, int(plain[1]), plain[3]])
+		var now: Array = _pad_struggle(seat, true)
+		ok(now[0], "J seat %d: a signature answered by the stick's fire-back: a struggle" % seat)
+		ok(int(now[1]) >= 1, "J seat %d: on Simple, Attack on the beat pushes (%d pushes; %s)" % [seat, int(now[1]), now[3]])
+		var gone: Array = _pad_struggle(seat, true, false, true)
+		ok(gone[0] and gone[2], "J seat %d: on Simple, Guard lets go (%s)" % [seat, gone[3]])
+		var old: Array = _pad_struggle(seat, false)
+		var old_gone: Array = _pad_struggle(seat, false, false, true)
+		ok(old[0] and int(old[1]) == 0 and old_gone[0] and not old_gone[2], "J seat %d, control: with no pushMode in the setup a Simple player can neither push nor let go (%d pushes, let go %s; %s)" % [seat, int(old[1]), str(old_gone[2]), old_gone[3]])
+	DirBeamPlay.setFrontForce(-1)
+	DirStick.setForce(-1)
+	DirBeamSpace.setForce(-1)
+	bs["enabled"] = was_on
+	pm["enabled"] = was_pm
+
+
+## One match: a struggle reached with written intents, then the fighter in `seat` driven by their own pad through the hub: the Simple layout,
+## or with `ordinary` the default one, which pushes with the stick. `carried` puts the hub's pushMode into the setup, as the game does now; false
+## is the setup as it was. With `leave` they press Guard on the first pulse past the count-in and nothing else, so no push of their own can end the
+## struggle before it. [struggle, pushes past the count-in, let go, what happened]
+func _pad_struggle(seat: int, carried: bool, ordinary: bool = false, leave: bool = false) -> Array:
+	var hub := SimInputHub.new()
+	if not ordinary:
+		hub.set_pad_preset("simple-pad", seat)
+	hub.slot_device = ["pad", "pad"]
+	hub.slot_pad = [3, 4]
+	hub.claimed = [true, true]
+	hub.set_humans(true, true)
+	var S := SimCore.createSim()
+	var su: Dictionary = hub.setup()
+	su.merge({"intro": false, "horde": false}, true)
+	if carried:
+		su.merge(hub.push_part(["pad", "pad"]), true)
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, su)
+	for f in S.fighters:
+		f.ai = null
+		f.act.v2 = true
+		f.hp = 100000.0
+		f.ki = 100.0
+	S.fighters[1].x = SimWrap.wrap(S.fighters[0].x + 2400.0)
+	S.fighters[1].y = S.fighters[0].y
+	for _k in range(20):
+		_sim(S)
+	var started: bool = _to_struggle(S)
+	var pushes: int = 0
+	var let_go: bool = false
+	var pulses: int = 0
+	var press: String = ""
+	var held: int = 0
+	var dev: int = int(hub.slot_pad[seat])
+	var toward: float = 1.0 if SimWrap.sdx(S.fighters[seat].x, S.fighters[1 - seat].x) >= 0.0 else -1.0
+	if ordinary:
+		hub.pad_stick_right(dev, 0.0, 0.0)   # the pad is in hand, its stick at rest, before the first read
+	var seen: PackedStringArray = ["mid %.2f at the start" % (S.game.clash.mid if S.game.clash != null else -1.0)]
+	for _k in range(400):
+		if not started or S.game.clash == null:
+			seen.append("over at tick %d" % _k)
+			break
+		if press != "" and held == 0:
+			if press == "flick":
+				hub.pad_stick_right(dev, toward, 0.0)
+			else:
+				hub.pad_button(dev, press, true)
+		hub.set_struggle(seat, SimDir.inStruggle(S, S.fighters[seat]), DirBeam.pushModeOf(S, S.fighters[seat]) == "stick")
+		var mine: SimIntent = hub.intent(seat)
+		var inputs: Array = [SimIntent.new(), SimIntent.new()]
+		inputs[seat] = mine
+		var cues: Array = _sim(S, inputs[0], inputs[1])
+		if press == "east" and held == 0:
+			seen.append("Guard: intent press %s mode %d, fighter press %s stun %d, mid %.2f" % [str(mine.guardPress), mine.mode, str(S.fighters[seat].input.guardPress), S.fighters[seat].stunTicks, (S.game.clash.mid if S.game.clash != null else -1.0)])
+		hub.consumed()
+		if press != "":
+			held += 1
+			if held == (4 if press == "flick" else 2):   # the stick's read takes two ticks, so a flick stays out longer than a tap
+				if press == "flick":
+					hub.pad_stick_right(dev, 0.0, 0.0)
+				else:
+					hub.pad_button(dev, press, false)
+				press = ""
+				held = 0
+		for c in cues:
+			if c[0] == "beam_pulse":
+				pulses += 1
+				seen.append("pulse %d mid %.2f" % [pulses, (S.game.clash.mid if S.game.clash != null else -1.0)])
+				if ordinary:
+					press = "flick" if pulses <= 6 else ""   # two count-in flicks, then four that count
+				else:
+					if leave:
+						press = "east" if pulses == 3 else ""
+					else:
+						press = "west" if pulses <= 6 else ""   # two count-in presses, then four that count
+				held = 0
+			elif c[0] == "beam_surge" and c[1] == seat and c[2] != "countin":   # a press in the count-in moves nothing
+				pushes += 1
+		var beat = DirBeam._struggleBeat(S.dirS.ex) if S.dirS.ex != null else null
+		if beat != null and str(beat.args.bs.letGo) != "":
+			let_go = true
+	SimCore.dispose(S)
+	return [started, pushes, let_go, ", ".join(seen)]
+
+
+## One sim tick; the cues it sent, as [kind, actor, text].
+func _sim(S: SimState, a: SimIntent = null, b: SimIntent = null) -> Array:
+	SimCore.step(S, [a if a != null else SimIntent.new(), b if b != null else SimIntent.new()])
+	var out: Array = []
+	for e in S.out.fx:
+		if e.type == "cue":
+			out.append([String(e.kind), int(e.actor), String(e.text)])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	return out
+
+
+## The first fighter's signature, answered in its window by the second's stick fire-back (push_mode_check's way).
+func _to_struggle(S: SimState) -> bool:
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var hold: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2
+	for t in range(hold + 1):
+		var sg := SimIntent.new()
+		sg.rsStart = t == 0
+		sg.rsHeld = t < hold
+		sg.rsRelease = t == hold
+		sg.rsMask = DirStick.RB
+		sg.stanceMask = DirStick.RB
+		sg.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
+		sg.rsAim = DirBeamSpace.sectorTo(S, A, D)
+		_sim(S, sg)
+	for _k in range(240):
+		if DirBeamPlay.windowOpen(S, D):
+			break
+		_sim(S)
+	if not DirBeamPlay.windowOpen(S, D):
+		return false
+	var w := SimIntent.new()
+	w.rsStart = true
+	w.rsHeld = true
+	w.rsMask = DirStick.RB
+	w.stanceMask = DirStick.RB
+	w.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(D.x, A.x) >= 0.0 else SimStrikeRead.LEFT
+	_sim(S, null, w)
+	for _k in range(3):
+		_sim(S)
+	return S.game.clash != null and S.dirS.ex != null and DirBeam._struggleBeat(S.dirS.ex) != null
 
 
 func _g_ladder() -> void:

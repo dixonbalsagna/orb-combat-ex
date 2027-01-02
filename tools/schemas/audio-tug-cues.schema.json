@@ -422,6 +422,7 @@
         "cap"
       ],
       "properties": {
+        "overwhelmed/burst": {"type": "object", "additionalProperties": false, "required": ["fade_ms", "sound", "gain_db", "cap", "with", "under"], "properties": {"fade_ms": {"type": "number", "minimum": 0}, "sound": {"type": "string"}, "gain_db": {"type": "number"}, "cap": {"type": "integer", "minimum": 1}, "with": {"type": "object", "additionalProperties": false, "required": ["sound", "gain_db", "pitch"], "properties": {"sound": {"type": "string"}, "gain_db": {"type": "number"}, "pitch": {"type": "number"}}}, "under": {"type": "object", "additionalProperties": false, "required": ["sound", "gain_db", "pitch"], "properties": {"sound": {"type": "string"}, "gain_db": {"type": "number"}, "pitch": {"type": "number"}}}}},
         "overwhelmed": {
           "type": "object",
           "required": [

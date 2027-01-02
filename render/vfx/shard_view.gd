@@ -175,7 +175,7 @@ func update(hub: VfxHub, cam_x: float, zoom: float, half_w: float) -> void:
 			var rot_v: float = b.rot if not is_puff and not is_ring else 0.0
 			var cy_v: float = b.y
 			if b.kind == VfxDebris.CHUNK:
-				mode = float(b.mode)
+				mode = 2.0 if b.walled else float(b.mode)
 			elif b.kind == VfxDebris.RING and b.mode == 3:
 				mode = 3.0
 			elif b.kind == VfxDebris.FLAME:

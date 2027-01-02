@@ -555,6 +555,7 @@ func _guards() -> void:
 
 func _init() -> void:
 	SimInputData.load_and_apply()
+	WorldPin.oldPlanet()   # the rows stage bodies by hand over ground flat to 1 unit and test the juggle's arc, not the land (the new land had no such stretch): today's planet
 	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
 	_neg = neg
 	if neg:

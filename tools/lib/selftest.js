@@ -33,16 +33,16 @@ function walk(dir, base, out) {
 // { rel -> { text, value, lineOf, lint } } for the live data (minus fighters) plus the virtual fighters.
 function loadBase() {
   const base = new Map();
-  const add = (rel, text) => {
+  const add = (rel, text, from = rel) => {   // from: the file that was read, which for a stand-in is not rel
     const { parsed, findings } = core.lintText(rel, text);
-    base.set(rel, { text, parsed, lint: findings, value: parsed.ok ? parsed.value : undefined, lineOf: parsed.line });
+    base.set(rel, { from, text, parsed, lint: findings, value: parsed.ok ? parsed.value : undefined, lineOf: parsed.line });
   };
   for (const rel of core.discover([])) {
     if (VIRTUAL_DIRS.some((p) => rel.startsWith(p))) continue;
     add(rel, fs.readFileSync(path.join(core.repoRoot, rel), 'utf8'));
   }
   const vdir = path.join(fixtures, 'virtual');
-  for (const rel of walk(vdir, vdir, [])) add(rel, fs.readFileSync(path.join(vdir, rel), 'utf8'));
+  for (const rel of walk(vdir, vdir, [])) add(rel, fs.readFileSync(path.join(vdir, rel), 'utf8'), `tools/fixtures/virtual/${rel}`);
   return base;
 }
 
@@ -104,12 +104,14 @@ function analyze(base, mutations) {
     if (!b) throw new Error(`fixture file missing: ${m.file}`);
     touched.add(m.file);
     if (m.replace) {
-      if (!b.text.includes(m.replace[0])) throw new Error(`fixture text missing: ${m.replace[0]}`);
+      if (!b.text.includes(m.replace[0])) throw new Error(`fixture text missing: ${m.replace[0]} (looked in ${b.from})`);
       const { parsed, findings: lint } = core.lintText(m.file, b.text.replace(m.replace[0], m.replace[1]));
       findings.push(...lint.filter((f) => !b.lint.some((o) => o.rule === f.rule && o.pointer === f.pointer)));
       if (parsed.ok) docs.set(m.file, { value: parsed.value, lineOf: parsed.line });
     } else {
-      docs.set(m.file, { value: applyValueMutation(b.value, m), lineOf: b.lineOf });
+      let value;
+      try { value = applyValueMutation(b.value, m); } catch (e) { throw new Error(`${e.message} (looked in ${b.from})`); }
+      docs.set(m.file, { value, lineOf: b.lineOf });
     }
   }
   // fighters as data (tools/lib/shared.js): each fighter's wounds and ladder file is validated, and read by the cross-references, as laid over the shared file in data/fight/

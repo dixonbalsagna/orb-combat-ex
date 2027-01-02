@@ -82,6 +82,24 @@ static func press(S: SimState, A, weight: int) -> bool:
 	return true
 
 
+## The energy presses kept from a skid (DirBrawl.keeps), on the tick it gave control and before the queue is drained: the first
+## comes out as they stand, whichever way they came up. Bolts pressed after it follow it. A strike behind it would cancel it, so that's refused.
+static func keptOut(S: SimState, f) -> void:
+	if not S.takeOffOn or f.skd == null or f.skd.upTick < 0 or S.tick - f.skd.upTick > 1 or (f.state != "free" and f.state != "charging") or f.stunTicks > 0:
+		return
+	var shot: bool = false
+	while not SimAct.peek(f).is_empty():
+		var q: Array = SimAct.peek(f)
+		if int(q[1]) != 1 or int(q[0]) == SimAct.SIG or int(q[3]) > f.skd.upTick:
+			break
+		SimAct.pop(f)
+		press(S, f, int(q[0]))
+		shot = true
+	while shot and not SimAct.peek(f).is_empty():
+		SimAct.pop(f)
+		DirExchange.refused(S, f, "busy")
+
+
 ## The layout's hold edge with the energy family held, outside an exchange: the light he pressed becomes the heavy. A
 ## bolt still winding up turns into the charged shot's charge; if it has left, the charge starts now. True when the
 ## edge was a blast's and is spent here (a signature's edge is not).
@@ -106,6 +124,8 @@ static func upgrade(S: SimState, f, weight: int) -> bool:
 static func tick(S: SimState) -> void:
 	if not on():
 		return
+	if skidOn(S):
+		_skidTick(S)
 	for f in S.fighters:
 		_aiBlock(S, f)
 		var left: int = DirInterrupt.gi(f, DirInterrupt.BLAST_LEFT)
@@ -226,19 +246,36 @@ static func context(S: SimState, f) -> void:
 		return
 	var ex = S.dirS.ex
 	if ex != null and (ex.A == f or ex.D == f):
+		if padAnswers(f) and f.act.mode == 1 and not f.input.guard and minesOn():
+			DirExchange.refused(S, f, "close")   # locked with his rival: no mine, and the press says why
 		return
 	if f.input.guard:
 		_contextDeflect(S, f)
+	elif f.act.mode == 1 and DirOpenHand.handsFull(f):
+		DirExchange.refused(S, f, "busy")   # Pile-On's grab reaches, holds or has just missed: no mine from those hands
 	elif f.act.mode == 1:
 		layMine(S, f)
 
 
-## The context deflect (section 15.2): with guard held, the context press sets a deflect on the shot coming at him,
-## for deflect.context.ki and with no timing. It sends the shot off as a perfect block does, with none of its rewards.
-static func _contextDeflect(S: SimState, f) -> void:
-	var cd: Dictionary = data().get("deflect", {}).get("context", {})
-	if cd.is_empty() or f.state == "launched" or f.state == "down" or f.ki < float(cd.ki):
-		return
+## The switch press.padAnswers (Controls, 2026-12-26; off), for a player's fighter only: no context press is silent. A
+## mine is laid at any distance unless its own blast could catch him before it arms, and A on a held guard with nothing
+## to reverse or deflect is a plain A (DirInterrupt.bareA). The computer's presses are read as before.
+static func padAnswers(f) -> bool:
+	if f.ai != null:
+		return false
+	return bool(DirExchange.pressCfg().get("padAnswers", false)) if _padForce < 0 else _padForce == 1
+
+
+## A tool's force of press.padAnswers (net/tools/trial.gd): 1 on, 0 off, -1 the data's.
+static func setPadForce(v: int) -> void:
+	_padForce = v
+
+
+static var _padForce: int = -1
+
+
+## The soonest shot coming at f, or null.
+static func incomingFor(S: SimState, f):
 	var slot: int = S.fighters.find(f)
 	var best = null
 	for sh in S.shots:
@@ -246,7 +283,21 @@ static func _contextDeflect(S: SimState, f) -> void:
 			continue
 		if best == null or sh.left < best.left:
 			best = sh
+	return best
+
+
+## The context deflect (section 15.2): with guard held, the context press sets a deflect on the shot coming at him,
+## for deflect.context.ki and with no timing. It sends the shot off as a perfect block does, with none of its rewards.
+static func _contextDeflect(S: SimState, f) -> void:
+	var cd: Dictionary = data().get("deflect", {}).get("context", {})
+	if cd.is_empty() or f.state == "launched" or f.state == "down":
+		return
+	var best = incomingFor(S, f)
 	if best == null:
+		return
+	if f.ki < float(cd.ki):
+		if padAnswers(f):
+			DirExchange.refused(S, f, "no_energy")
 		return
 	var key: int = best.group if best.group != 0 else -best.id
 	if DirInterrupt.gi(f, DirInterrupt.CTX_SHOT) == key and DirInterrupt.gi(f, DirInterrupt.CTX_DEFL) == best.deflected:
@@ -260,18 +311,23 @@ static func _contextDeflect(S: SimState, f) -> void:
 ## The mine (section 15.5; interrupts.json blast.mine): laid where he is, hovering, or resting on the ground when he
 ## stands on it. It costs mine.ki. The core holds the cap, the gap between mines, the arming, the trigger, the blast
 ## and the chain (data/fight/shots.json, the kind's mine block). Inside shoveWithinBh of the rival the press is the
-## energy shove's, which is not built: nothing happens.
+## energy shove's, which is not built: nothing happens. With press.padAnswers a player's mine is laid at any distance,
+## and refused only where another mine's blast could set it off before it arms (_chainReaches).
 static func layMine(S: SimState, f) -> void:
 	if not minesOn() or (f.state != "free" and f.state != "charging") or DirBands.pending(f):
 		return
 	var m: Dictionary = data().mine
-	if DirBands.dist(f, SimRoster.opp(S, f)) <= float(m.shoveWithinBh) * DirInterrupt.BH:
+	var pad: bool = padAnswers(f)
+	if not pad and DirBands.dist(f, SimRoster.opp(S, f)) <= float(m.shoveWithinBh) * DirInterrupt.BH:
 		return
 	if f.ki < float(m.ki):
 		if f.ai == null:
 			SimFx.banner(S, "NEED " + SimMathx.jstr(float(m.ki)) + " KI", "#9fb4ff", 0.6)
 		return
 	var grounded: bool = f.y - WorldWater.floorAt(S, f.x) <= float(m.groundWithinBh) * DirInterrupt.BH
+	if pad and _chainReaches(S, f, String(m.kind), grounded):
+		DirExchange.refused(S, f, "close")
+		return
 	var sh = SimShots.fire(S, S.fighters.find(f), String(m.kind), {"ground": grounded})
 	if sh == null:
 		SimFx.cue(S, f, "mine_refused", "", "")   # the cap on live shots, or too near another mine: the press is spent
@@ -280,6 +336,22 @@ static func layMine(S: SimState, f) -> void:
 	DirInterrupt.si(f, DirInterrupt.BLAST_AT, S.tick)
 	SimFx.cue(S, f, "mine_lay", "", "")
 	SimEvents.feed(S, f.name + " LAYS A MINE", "on the ground" if grounded else "hovering")
+
+
+## Whether a mine laid here lies within another's chain radius: that one going off is the only thing that sets off a
+## mine not yet armed (SimShots.trip), so the only way its own blast could catch the one laying it before it arms.
+static func _chainReaches(S: SimState, f, kind: String, grounded: bool) -> bool:
+	for q in S.shots:
+		if q.mode != SimShots.MINE or q.dead:
+			continue
+		var md: Dictionary = SimShots.kinds[kind]
+		var y: float = WorldTerrain.groundY(S, f.x) + md.r if grounded else f.y + SimShots.chest
+		var dx: float = SimWrap.sdx(f.x, q.x)
+		var dy: float = q.y - y
+		var cr: float = md.mine.chainR
+		if dx * dx + dy * dy <= cr * cr and absf(q.z - f.z) <= cr:
+			return true
+	return false
 
 
 ## A mine's blast has reached f, who is not its owner (the core gives the owner his own share). It cannot be dodged
@@ -459,13 +531,48 @@ static func hit(S: SimState, sh, f) -> bool:
 	elif zo == "stop":
 		outcome = "stop"
 	var brink0: bool = f.brink
+	var skid0: bool = skidOn(S) and skids(f)   # (before the hit, which can stagger one that has just come up)
 	SimDamage.hit(S, null, by, f, dmg, {"kind": "blast", "weight": "heavy" if DirDriver.levelOf(by, sh) >= 0 else "medium", "ignoreStance": DirDriver.breaks(by, sh), "shot": sh.power, "stop": float(c.stopTicks) / DirData.TICKS_PER_SEC, "shake": 3.0 if sh.power < 2.0 else 7.0})
 	SimFx.shotHit(S, sh, f, outcome)
 	if outside:
 		return true
 	var knocked: bool = DirDriver.landed(S, sh, by, f, outcome, brink0) or _knock(S, sh, by, f, outcome, brink0)
-	_barrage(S, sh, by, f, outcome, brink0, knocked)
+	if not skid0:
+		_barrage(S, sh, by, f, outcome, brink0, knocked)
 	return true
+
+
+## Shots in a skid don't count toward a barrage (the-skid.md section 3, agency-pass.md section 16 rule 2; interrupts.json blast.barrage.notInSkid, false). From the first touch of a skid until the body
+## has control (the hops, a fall, the lying and the getting up), LT held or not, a shot does its full damage and isn't counted; and at the touch the shooter's count is emptied, so what landed on the way
+## down is forgotten too. A full charged shot's own knock is left as it is. Pile-On is left out.
+static var skidForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on
+
+
+static func skidOn(S: SimState) -> bool:
+	return not S.hordeOn and (skidForce == 1 if skidForce >= 0 else bool(data().get("barrage", {}).get("notInSkid", false)))
+
+
+## Is f in a skid, or not up again from one? Read only. (DirHorde.T_BS remembers the send that skidded, past the end of the slide.)
+static func skids(f) -> bool:
+	if f.state == "launched" and f.slideEvt != 0.0:
+		return true
+	return DirHorde._tg(f, DirHorde.T_BS) == f.launchN + 1 and not (f.stunTicks <= 0 and (f.state == "free" or f.state == "charging"))
+
+
+static func _skidTick(S: SimState) -> void:
+	for f in S.fighters:
+		var was: bool = DirHorde._tg(f, DirHorde.T_BS) == f.launchN + 1
+		if skids(f):
+			if was:
+				continue
+			DirHorde._ts(f, DirHorde.T_BS, f.launchN + 1)
+			for A in S.fighters:
+				if A != f and DirBrawl.rivalOf(S, A) == f:
+					for k in [DirInterrupt.BAR_1, DirInterrupt.BAR_2, DirInterrupt.BAR_3]:
+						if DirInterrupt.gi(A, k) != 0:
+							DirInterrupt.si(A, k, 0)
+		elif DirHorde._tg(f, DirHorde.T_BS) != 0:
+			DirHorde._ts(f, DirHorde.T_BS, 0)   # it has control, or it was sent again
 
 
 ## A barrage closes (agency-pass.md sections 16 and 21), as a blur does: when enderAfter of a fighter's shots, of any

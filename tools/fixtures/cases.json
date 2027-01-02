@@ -3868,6 +3868,22 @@
       }
     },
     {
+      "id": "fight-horde-two-damage-by-waves-below-one",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {
+            "/pack/twoPlayers/damageByWaves/2": 0.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/pack/twoPlayers/damageByWaves/2"
+      }
+    },
+    {
       "id": "fight-horde-flurry-worth-above-one",
       "schema": "fight-horde.schema.json",
       "mutate": [
@@ -284352,6 +284368,67 @@
       }
     },
     {
+      "id": "vfx-burst-valid",
+      "schema": "vfx-burst.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/version": 1
+          },
+          "file": "data/vfx/burst.json"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "vfx-burst-version-required",
+      "schema": "vfx-burst.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/version"
+          ],
+          "file": "data/vfx/burst.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "vfx-burst-unknown-key",
+      "schema": "vfx-burst.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/vfx/burst.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "vfx-burst-screen-too-big",
+      "schema": "vfx-burst.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/screen_h": 1.5
+          },
+          "file": "data/vfx/burst.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/screen_h"
+      }
+    },
+    {
       "id": "vfx-meteor-valid",
       "schema": "vfx-meteor.schema.json",
       "mutate": [
@@ -288233,6 +288310,12 @@
         "rule": "type",
         "pointer": "/wreck/throw"
       }
+    },
+    {
+      "id": "audio-tug-cues-burst-cap-missing",
+      "schema": "audio-tug-cues.schema.json",
+      "mutate": [{"file": "audio/data/tug_cues.json", "del": ["/end/overwhelmed~1burst/cap"]}],
+      "expect": {"rule": "required", "pointer": "/end/overwhelmed~1burst"}
     },
     {
       "id": "audio-tug-cues-valid",
@@ -298438,6 +298521,67 @@
       "expect": {
         "rule": "additionalProperties",
         "pointer": "/stray"
+      }
+    },
+    {
+      "id": "fight-pair-valid",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "set": {
+            "/schema": "fight.pair/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-pair-key-required-enabled",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-pair-gap-wide",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "set": {
+            "/gap": 400
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/gap"
+      }
+    },
+    {
+      "id": "fight-pair-ticks-zero",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "set": {
+            "/gapTicks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/gapTicks"
       }
     },
     {
@@ -316125,6 +316269,67 @@
       }
     },
     {
+      "id": "director-thrower-valid",
+      "schema": "director-thrower.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/thrower.json",
+          "set": {
+            "/tier": 2
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "director-thrower-key-required",
+      "schema": "director-thrower.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/thrower.json",
+          "del": [
+            "/pick"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "director-thrower-unknown-key",
+      "schema": "director-thrower.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/thrower.json",
+          "set": {
+            "/extra": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "director-thrower-tier-type",
+      "schema": "director-thrower.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/thrower.json",
+          "set": {
+            "/tier": "high"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/tier"
+      }
+    },
+    {
       "id": "director-rally-valid",
       "schema": "director-rally.schema.json",
       "mutate": [
@@ -319420,6 +319625,102 @@
       }
     },
     {
+      "id": "render-beam-end-required",
+      "schema": "render-beam-end.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/throughRunsOut"
+          ],
+          "file": "data/render/beam-end.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-beam-end-type",
+      "schema": "render-beam-end.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/throughRunsOut": 1
+          },
+          "file": "data/render/beam-end.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/throughRunsOut"
+      }
+    },
+    {
+      "id": "render-beam-end-extra",
+      "schema": "render-beam-end.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/allBeams": true
+          },
+          "file": "data/render/beam-end.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/allBeams"
+      }
+    },
+    {
+      "id": "render-sight-line-softline-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/softLine"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-sight-line-softline-number",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/softLine": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/softLine"
+      }
+    },
+    {
+      "id": "render-sight-line-softline-text",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/softLine": "on"
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/softLine"
+      }
+    },
+    {
       "id": "render-sight-line-swingline-required",
       "schema": "render-sight-line.schema.json",
       "mutate": [
@@ -319465,6 +319766,374 @@
       "expect": {
         "rule": "type",
         "pointer": "/swingLine"
+      }
+    },
+    {
+      "id": "render-sight-line-stars-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/stars"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-sight-line-stars-share-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/stars/share"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/stars"
+      }
+    },
+    {
+      "id": "render-sight-line-stars-on-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/stars/on": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/stars/on"
+      }
+    },
+    {
+      "id": "render-sight-line-stars-share-high",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/stars/share": 1.5
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/stars/share"
+      }
+    },
+    {
+      "id": "render-sight-line-air-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/air"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-sight-line-air-from-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/air/from"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/air"
+      }
+    },
+    {
+      "id": "render-sight-line-air-on-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/air/on": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/air/on"
+      }
+    },
+    {
+      "id": "render-sight-line-air-from-low",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/air/from": 20
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/air/from"
+      }
+    },
+    {
+      "id": "render-sight-line-air-to-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/air/to": "high"
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/air/to"
+      }
+    },
+    {
+      "id": "render-sight-line-air-unknown-key",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/air/extra": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/air/extra"
+      }
+    },
+    {
+      "id": "render-sight-line-endsonwater-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/endsOnWater": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/endsOnWater"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-opens-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/ramp/opens"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/ramp"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-opens-range",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/opens": 2
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/ramp/opens"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-settles-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/ramp/settles"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/ramp"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-settles-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/settles": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/ramp/settles"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-settles-unknown",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/settle": true
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/ramp/settle"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-slope-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/ramp/slope"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/ramp"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-unknown-key",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/steep": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/ramp/steep"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-side-range",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/side": 0
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/ramp/side"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-on-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/on": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/ramp/on"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-top-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/ramp/top"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/ramp"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-top-range",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/top": -1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/ramp/top"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-top-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/top": "0.9"
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/ramp/top"
       }
     },
     {
@@ -319660,6 +320329,38 @@
       }
     },
     {
+      "id": "render-collapse-footing-required",
+      "schema": "render-collapse.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/footing"
+          ],
+          "file": "data/render/collapse.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-collapse-footing-type",
+      "schema": "render-collapse.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/footing": 1
+          },
+          "file": "data/render/collapse.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/footing"
+      }
+    },
+    {
       "id": "render-see-through-required",
       "schema": "render-see-through.schema.json",
       "mutate": [
@@ -319705,6 +320406,54 @@
       "expect": {
         "rule": "type",
         "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "render-see-through-slide-body-required",
+      "schema": "render-see-through.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/slideBody"
+          ],
+          "file": "data/render/see-through.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-see-through-slide-body-number",
+      "schema": "render-see-through.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/slideBody": 1
+          },
+          "file": "data/render/see-through.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/slideBody"
+      }
+    },
+    {
+      "id": "render-see-through-slide-body-word",
+      "schema": "render-see-through.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/slideBody": "on"
+          },
+          "file": "data/render/see-through.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/slideBody"
       }
     },
     {
@@ -319849,6 +320598,150 @@
       "expect": {
         "rule": "minimum",
         "pointer": "/level"
+      }
+    },
+    {
+      "id": "render-plough-cut-first-not-bool",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/cutFirst": 1
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/cutFirst"
+      }
+    },
+    {
+      "id": "render-plough-cut-first-a-word",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/cutFirst": "on"
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/cutFirst"
+      }
+    },
+    {
+      "id": "render-plough-cut-first-required",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/cutFirst"
+          ],
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-plough-down-again-not-bool",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/downAgain": 1
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/downAgain"
+      }
+    },
+    {
+      "id": "render-plough-down-again-a-word",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/downAgain": "on"
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/downAgain"
+      }
+    },
+    {
+      "id": "render-plough-down-again-required",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/downAgain"
+          ],
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-plough-ground-ahead-not-bool",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/groundAhead": 1
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/groundAhead"
+      }
+    },
+    {
+      "id": "render-plough-ground-ahead-a-word",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/groundAhead": "on"
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/groundAhead"
+      }
+    },
+    {
+      "id": "render-plough-ground-ahead-required",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/groundAhead"
+          ],
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
       }
     },
     {
@@ -321293,6 +322186,11 @@
         "pointer": "/starts/0/arena/c"
       }
     },
+    {"id": "vfx-vapour-live-valid", "schema": "vfx-vapour.schema.json", "mutate": [{"file": "data/vfx/vapour.json", "set": {"/dust/cap": 64}}], "expect": null},
+    {"id": "vfx-vapour-enabled-not-bool", "schema": "vfx-vapour.schema.json", "mutate": [{"file": "data/vfx/vapour.json", "set": {"/dust/enabled": 1}}], "expect": {"rule": "type", "pointer": "/dust/enabled"}},
+    {"id": "vfx-vapour-too-many-puffs", "schema": "vfx-vapour.schema.json", "mutate": [{"file": "data/vfx/vapour.json", "set": {"/dust/cap": 4000}}], "expect": {"rule": "maximum", "pointer": "/dust/cap"}},
+    {"id": "vfx-vapour-calm-lift-bright", "schema": "vfx-vapour.schema.json", "mutate": [{"file": "data/vfx/vapour.json", "set": {"/steam/lift_calm": 0.4}}], "expect": {"rule": "maximum", "pointer": "/steam/lift_calm"}},
+    {"id": "vfx-vapour-no-steam", "schema": "vfx-vapour.schema.json", "mutate": [{"file": "data/vfx/vapour.json", "del": ["/steam"]}], "expect": {"rule": "required", "pointer": ""}},
     {"id": "vfx-plough-live-valid", "schema": "vfx-plough.schema.json", "mutate": [{"file": "data/vfx/plough.json", "set": {"/burst": 0.3}}], "expect": null},
     {"id": "vfx-plough-enabled-not-bool", "schema": "vfx-plough.schema.json", "mutate": [{"file": "data/vfx/plough.json", "set": {"/enabled": 1}}], "expect": {"rule": "type", "pointer": "/enabled"}},
     {"id": "vfx-plough-share-over-one", "schema": "vfx-plough.schema.json", "mutate": [{"file": "data/vfx/plough.json", "set": {"/turf_share": 1.5}}], "expect": {"rule": "maximum", "pointer": "/turf_share"}},
@@ -321332,7 +322230,1173 @@
     {"id": "combat-buttons-glance-long", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/glance/0/in/duel/0/text": "Quick blow. Quick blow. Quick blow. Quick blow. Quick blow. Quick blow. Quick blow. "}}], "expect": {"rule": "maxLength", "pointer": "/glance/0/in/duel/0/text"}},
     {"id": "combat-buttons-glance-no-toggle-words", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/glance/6/in/duel/0/text": "Hold to guard."}}], "expect": {"rule": "xref:buttons-toggle", "pointer": "/glance/6/in/duel/0"}},
     {"id": "combat-buttons-toggle-once", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/rows/1/in/duel/0/toggle_once": true}}], "expect": {"rule": "xref:buttons-toggle", "pointer": "/rows/1/in/duel/0/toggle_once"}},
-    {"id": "combat-buttons-not-toggled", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/rows/1/in/duel/0/not_toggled": ["guard"]}}], "expect": {"rule": "xref:buttons-toggle", "pointer": "/rows/1/in/duel/0/not_toggled"}}
+    {"id": "combat-buttons-not-toggled", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/rows/1/in/duel/0/not_toggled": ["guard"]}}], "expect": {"rule": "xref:buttons-toggle", "pointer": "/rows/1/in/duel/0/not_toggled"}},
+    {"id": "fight-skid-valid", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/schema": "fight.skid/1"}}], "expect": null},
+    {"id": "fight-skid-no-switch", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "del": ["/enabled"]}], "expect": {"rule": "required", "pointer": ""}},
+    {"id": "fight-skid-grip-under-one", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/ways/dig/grip": 0.5}}], "expect": {"rule": "minimum", "pointer": "/ways/dig/grip"}},
+    {"id": "fight-skid-stop-of-nothing", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/ways/getUp/stopTicks": 0}}], "expect": {"rule": "minimum", "pointer": "/ways/getUp/stopTicks"}},
+    {"id": "fight-skid-stray-key", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/ways/dig/stray": 1}}], "expect": {"rule": "additionalProperties", "pointer": "/ways/dig/stray"}},
+    {
+      "id": "net-lan-on",
+      "schema": "net-lan.schema.json",
+      "mutate": [
+        {
+          "file": "data/net/lan.json",
+          "set": {
+            "/holdSooner/enabled": true
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "net-lan-ahead-too-far",
+      "schema": "net-lan.schema.json",
+      "mutate": [
+        {
+          "file": "data/net/lan.json",
+          "set": {
+            "/holdSooner/nearAhead": 9
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/holdSooner/nearAhead"
+      }
+    },
+    {
+      "id": "net-lan-switch-not-boolean",
+      "schema": "net-lan.schema.json",
+      "mutate": [
+        {
+          "file": "data/net/lan.json",
+          "set": {
+            "/holdSooner/enabled": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/holdSooner/enabled"
+      }
+    },
+    {
+      "id": "net-lan-near-required",
+      "schema": "net-lan.schema.json",
+      "mutate": [
+        {
+          "file": "data/net/lan.json",
+          "del": [
+            "/holdSooner/nearRttMs"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/holdSooner"
+      }
+    },
+    {
+      "id": "fight-walk-valid",
+      "schema": "fight-walk.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/walk.json",
+          "set": {
+            "/schema": "fight.walk/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-walk-key-required-enabled",
+      "schema": "fight-walk.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/walk.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-walk-climb-not-positive",
+      "schema": "fight-walk.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/walk.json",
+          "set": {
+            "/maxClimb": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/maxClimb"
+      }
+    },
+    {
+      "id": "fight-walk-lift-over-one",
+      "schema": "fight-walk.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/walk.json",
+          "set": {
+            "/liftAbove": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/liftAbove"
+      }
+    },
+    {
+      "id": "ocean-enabled-not-boolean",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "ocean-slope-over-45",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/slope": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/slope"
+      }
+    },
+    {
+      "id": "ocean-min-cells-zero",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/minCells": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/minCells"
+      }
+    },
+    {
+      "id": "ocean-ramp-zero",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/rampBh": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/rampBh"
+      }
+    },
+    {
+      "id": "still-enabled-not-boolean",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/enabled": "on"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "still-least-three",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/least": 3
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/least"
+      }
+    },
+    {
+      "id": "still-delay-zero",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/delayTicks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/delayTicks"
+      }
+    },
+    {
+      "id": "still-max-cells-too-many",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/maxCells": 100000
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/maxCells"
+      }
+    },
+    {
+      "id": "ranges-on-ok",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/enabled": true
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "ranges-two-giants-ok",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/giants": 2
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "giants-switch-word",
+      "schema": "biomes-giants.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/giants.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "giants-rise-too-small",
+      "schema": "biomes-giants.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/giants.json",
+          "set": {
+            "/rise": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/rise"
+      }
+    },
+    {
+      "id": "giants-rise-too-tall",
+      "schema": "biomes-giants.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/giants.json",
+          "set": {
+            "/rise": 30000
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/rise"
+      }
+    },
+    {
+      "id": "ranges-switch-word",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/enabled": "rounded"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "ranges-join-zero",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/join": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/join"
+      }
+    },
+    {
+      "id": "ranges-stray-too-far",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/stray": 0.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/stray"
+      }
+    },
+    {
+      "id": "ranges-giants-half",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/giants": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/giants"
+      }
+    },
+    {
+      "id": "render-still-ground-start-second-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/startSecond": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/startSecond"
+      }
+    },
+    {
+      "id": "render-still-ground-start-second-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/startSecond": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/startSecond"
+      }
+    },
+    {
+      "id": "render-still-ground-start-second-no-null",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/startSecond": null
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/startSecond"
+      }
+    },
+    {
+      "id": "render-still-ground-rims-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/rims"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-unknown-key",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-still-ground-rims-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/rims": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/rims"
+      }
+    },
+    {
+      "id": "render-still-ground-kept-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/kept"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-kept-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/kept": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/kept"
+      }
+    },
+    {
+      "id": "render-still-ground-kept-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/kept": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/kept"
+      }
+    },
+    {
+      "id": "render-still-ground-queue-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/queue"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-queue-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/queue": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/queue"
+      }
+    },
+    {
+      "id": "render-still-ground-queue-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/queue": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/queue"
+      }
+    },
+    {
+      "id": "render-still-ground-door-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/door"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-door-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/door": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/door"
+      }
+    },
+    {
+      "id": "render-still-ground-door-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/door": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/door"
+      }
+    },
+    {
+      "id": "render-still-ground-floor-adds-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/floorAdds"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-floor-adds-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/floorAdds": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/floorAdds"
+      }
+    },
+    {
+      "id": "render-still-ground-floor-adds-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/floorAdds": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/floorAdds"
+      }
+    },
+    {
+      "id": "render-still-ground-heaps-quick-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/heapsQuick"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-heaps-quick-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/heapsQuick": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/heapsQuick"
+      }
+    },
+    {
+      "id": "render-still-ground-heaps-quick-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/heapsQuick": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/heapsQuick"
+      }
+    },
+    {
+      "id": "render-still-ground-copies-keep-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/copiesKeep"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-copies-keep-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/copiesKeep": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/copiesKeep"
+      }
+    },
+    {
+      "id": "render-still-ground-copies-keep-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/copiesKeep": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/copiesKeep"
+      }
+    },
+    {
+      "id": "render-still-ground-floor-points-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/floorPoints"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-floor-points-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/floorPoints": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/floorPoints"
+      }
+    },
+    {
+      "id": "render-still-ground-floor-points-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/floorPoints": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/floorPoints"
+      }
+    },
+    {
+      "id": "render-still-ground-wet-copies-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/wetCopies"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-wet-copies-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/wetCopies": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/wetCopies"
+      }
+    },
+    {
+      "id": "render-still-ground-wet-copies-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/wetCopies": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/wetCopies"
+      }
+    },
+    {
+      "id": "render-still-ground-grooves-keep-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/groovesKeep"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-grooves-keep-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/groovesKeep": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/groovesKeep"
+      }
+    },
+    {
+      "id": "render-still-ground-grooves-keep-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/groovesKeep": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/groovesKeep"
+      }
+    },
+    {
+      "id": "render-still-ground-bodies-stand-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/bodiesStand"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-bodies-stand-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/bodiesStand": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/bodiesStand"
+      }
+    },
+    {
+      "id": "render-still-ground-bodies-stand-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/bodiesStand": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/bodiesStand"
+      }
+    },
+    {
+      "id": "render-still-ground-burns-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/burns"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-burns-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/burns": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/burns"
+      }
+    },
+    {
+      "id": "render-still-ground-burns-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/burns": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/burns"
+      }
+    },
+    {
+      "id": "render-ground-borders-shore-required",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/shore"
+          ],
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-ground-borders-unknown-key",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/band": 14
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/band"
+      }
+    },
+    {
+      "id": "render-ground-borders-shore-range",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/shore": 300
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/shore"
+      }
+    },
+    {
+      "id": "render-ground-borders-shore-negative",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/shore": -75
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/shore"
+      }
+    },
+    {
+      "id": "render-ground-borders-edge-whole",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/edge": 1.5
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/edge"
+      }
+    },
+    {
+      "id": "render-ground-borders-edge-range",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/edge": 3
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/edge"
+      }
+    },
+    {
+      "id": "places-moved-mark-not-a-hash",
+      "schema": "biomes-places-moved.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/made/climate.json": "abc"
+          },
+          "file": "data/biomes/places-new-planet.json"
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/made/climate.json"
+      }
+    },
+    {
+      "id": "places-moved-town-short",
+      "schema": "biomes-places-moved.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/sizes/4800/1/0": [
+              0,
+              "3ff0000000000000",
+              "0000000000000000",
+              "0000000000000000"
+            ]
+          },
+          "file": "data/biomes/places-new-planet.json"
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/sizes/4800/1/0"
+      }
+    },
+    {
+      "id": "places-moved-no-radius",
+      "schema": "biomes-places-moved.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/sizes/4800/1/0/4": 0
+          },
+          "file": "data/biomes/places-new-planet.json"
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/sizes/4800/1/0/4"
+      }
+    }
   ],
   "text": [
     {

@@ -67,9 +67,9 @@
     }
   },
   "body_hit": {
-    "_": "A sent body hits another body (Simulation's event body_hit: actor the mover, target the struck, x, y, amount the closing speed; docs/architecture/body-hit-contact.md): one dull thud, louder and a little lower by the closing speed, `db_per_doubling` over `ref_speed` held between the two limits; under `silent_below` nothing. At most `max_per_tick` a tick, the fastest. Each later hit of one mover's flight is `later_db` quieter (to `later_db_min`) and `later_pitch` lower; a flight is over after `flight_ticks` without a hit. The struck body's own landing-kind damage on that tick makes no fist sound: this is its sound.",
-    "enabled": false,
-    "sound": "body.hit", "db": -3.0, "silent_below": 300,
+    "_": "A sent body hits another body (Simulation's event body_hit: actor the mover, target the struck, x, y, amount the closing speed; docs/architecture/body-hit-contact.md): one dull thud for every hit that counted (the sim sends no other), louder and a little lower by the closing speed, `db_per_doubling` over `ref_speed` held between the two limits; under `silent_below` nothing. At most `max_per_tick` a tick, the fastest. Each later hit of one mover's flight is `later_db` quieter (to `later_db_min`) and `later_pitch` lower; a flight is over after `flight_ticks` without a hit. The struck body's own landing-kind damage on that tick makes no fist sound: this is its sound. On here, and heard only where body hits are on (data/fight/bodyhit.json; trial row pile_body_hits): without that the sim sends no body_hit, so the row brings the thud with it and there is no second switch to forget.",
+    "enabled": true,
+    "sound": "body.hit", "db": -3.0, "silent_below": 0,
     "ref_speed": 1500.0, "db_per_doubling": 4.0, "speed_db_min": -8.0, "speed_db_max": 3.0,
     "pitch_per_doubling": -0.06, "pitch_min": 0.88, "pitch_max": 1.12,
     "max_per_tick": 2, "flight_ticks": 60, "later_db": -3.0, "later_db_min": -9.0, "later_pitch": 0.94,

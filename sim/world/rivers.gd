@@ -39,7 +39,13 @@ static var K_MARGIN: int = 10
 static var K_FLOOR: float = 5.0
 static var K_GAP: float = 3000.0
 static var K_MAXN: int = 12
+static var K_MAJ_N: int = 4
+static var K_MAJ_APART: float = 12000.0
+static var K_MAJ_MARGIN: float = 320.0
+static var K_MAJ_CRATERS: bool = true
+static var K_MAJ_ICE: bool = false
 static var _refuse := PackedByteArray()
+static var _majRefuse := PackedByteArray()
 
 
 static func data() -> Dictionary:
@@ -59,6 +65,87 @@ static func dataHash() -> String:
 	if not _loaded:
 		_load()
 	return _hash
+
+
+## ===================================================================== buildings by a big river
+## No building stands in a big river or on its bank (rivers.json major.clearBH: the dry ground kept from the water's edge, in body heights; no key: off). The course stays; the building is not laid.
+static var K_MAJ_CLEAR: float = -1.0
+static var _gridFor = null        # the courses the cells below were made from
+static var _grid: Dictionary = {}   # cell -> the courses' sections in it, [x, y, z, half width]
+static var _gridHalf: float = 0.0   # the widest half width of them
+const GRID_CELL: float = 3200.0
+
+
+static func clearOn(P: WorldPlanet.Planet) -> bool:
+	if not _loaded:
+		_load()
+	return K_MAJ_CLEAR >= 0.0 and majorOn(P)
+
+
+static func _index(P: WorldPlanet.Planet, list: Array) -> void:
+	_gridFor = list
+	_grid = {}
+	_gridHalf = 0.0
+	var k: float = P.R / GRID_CELL
+	for river in list:
+		var xyz: PackedFloat64Array = river.xyz
+		var W: PackedFloat32Array = river.w
+		for i in range(W.size()):
+			var x: float = xyz[3 * i]
+			var y: float = xyz[3 * i + 1]
+			var z: float = xyz[3 * i + 2]
+			var half: float = 0.5 * W[i]
+			var cell := Vector3i(int(floor(x * k)), int(floor(y * k)), int(floor(z * k)))
+			if not _grid.has(cell):
+				_grid[cell] = []
+			_grid[cell].append([x, y, z, half])
+			_gridHalf = maxf(_gridHalf, half)
+
+
+## Whether a footprint comes within the dry ground of a big river or its lake. q: its middle (a planet point); pa, pb: the planet points at the middle of one end and of one side.
+static func byMajor(P: WorldPlanet.Planet, q: Array, pa: Array, pb: Array) -> bool:
+	if not clearOn(P):
+		return false
+	var list: Array = majorsOf(P)
+	if not is_same(list, _gridFor):
+		_index(P, list)
+	if _grid.is_empty():
+		return false
+	var R: float = P.R
+	var a: Array = _flat(q, pa)
+	var b: Array = _flat(q, pb)
+	var hw: float = a[3] * R
+	var hd: float = b[3] * R
+	var far: int = int(ceil((hw + hd + _gridHalf + K_MAJ_CLEAR) / GRID_CELL))
+	var k: float = R / GRID_CELL
+	var cx: int = int(floor(q[0] * k))
+	var cy: int = int(floor(q[1] * k))
+	var cz: int = int(floor(q[2] * k))
+	for i in range(cx - far, cx + far + 1):
+		for j in range(cy - far, cy + far + 1):
+			for l in range(cz - far, cz + far + 1):
+				for s in _grid.get(Vector3i(i, j, l), []):
+					var ox: float = (s[0] - q[0]) * R
+					var oy: float = (s[1] - q[1]) * R
+					var oz: float = (s[2] - q[2]) * R
+					var du: float = maxf(absf(ox * a[0] + oy * a[1] + oz * a[2]) - hw, 0.0)
+					var dv: float = maxf(absf(ox * b[0] + oy * b[1] + oz * b[2]) - hd, 0.0)
+					var reach: float = s[3] + K_MAJ_CLEAR
+					if du * du + dv * dv < reach * reach:
+						return true
+	return false
+
+
+## The way from q to p along the ground at q: [x, y, z (of length 1), its length on the unit sphere].
+static func _flat(q: Array, p: Array) -> Array:
+	var d: float = (p[0] - q[0]) * q[0] + (p[1] - q[1]) * q[1] + (p[2] - q[2]) * q[2]
+	var x: float = p[0] - q[0] - d * q[0]
+	var y: float = p[1] - q[1] - d * q[1]
+	var z: float = p[2] - q[2] - d * q[2]
+	var n: float = sqrt(x * x + y * y + z * z)
+	if n < 1.0e-12:
+		return [0.0, 0.0, 0.0, 0.0]
+	return [x / n, y / n, z / n, n]
 
 
 ## Are the rivers on (rivers.json enabled)?
@@ -88,7 +175,7 @@ static func _load() -> void:
 	if not (j is Dictionary) or j.get("schema", "") != SCHEMA:
 		_errors.append("rivers.json: not a %s object" % SCHEMA)
 		return
-	for k in ["enabled", "rain", "flow", "span", "spacing", "refuse"]:
+	for k in ["enabled", "rain", "flow", "span", "spacing", "major", "refuse"]:
 		if not j.has(k):
 			_errors.append("rivers.json: %s is missing" % k)
 	if not _errors.is_empty():
@@ -107,8 +194,29 @@ static func _load() -> void:
 				found = true
 		if not found:
 			_errors.append("rivers.json: refuse names '%s', which is not a fine biome" % nm)
+	var majRef := PackedByteArray()
+	majRef.resize(maxi(fine.size(), 1))
+	for k2 in ["count", "craters", "bar", "barLow", "mouthLen", "mouthSpread", "fanLead", "fanDepth", "fanFull", "bendPieces", "bendMost", "minLen", "glacierT", "apart", "margin", "seaCells", "gridCut", "climbCost", "tries", "cut", "levee", "freeboard", "fall", "bankMax", "widthHead", "widthMouth", "depthHead", "depthMouth", "lakeLen", "lakeWidth", "lakeDepth", "basinRise", "basinReach", "basinWays", "bendHill", "bendFlat", "refuse", "ice"]:
+		if not (j.major is Dictionary and j.major.has(k2)):
+			_errors.append("rivers.json: major.%s is missing" % k2)
+	if _errors.is_empty():
+		for k3 in ["on", "length", "down", "step", "footW", "topW", "cap", "cirque", "foot", "bank", "drop", "rise", "side", "edge", "wave"]:
+			if not (j.major.ice is Dictionary and j.major.ice.has(k3)):
+				_errors.append("rivers.json: major.ice.%s is missing" % k3)
+	if _errors.is_empty():
+		for nm2 in j.major.refuse:
+			var found2: bool = false
+			for i in range(fine.size()):
+				if fine[i].name == nm2:
+					majRef[i] = 1
+					found2 = true
+			if not found2:
+				_errors.append("rivers.json: major.refuse names '%s', which is not a fine biome" % nm2)
+		if float(j.major.depthHead) > float(j.major.depthMouth) or float(j.major.widthHead) > float(j.major.widthMouth) or float(j.major.depthMouth) > 375.0 or float(j.major.lakeDepth) > 375.0:
+			_errors.append("rivers.json: major's widths and depths grow from head to mouth, and no depth passes 5 body heights (375)")
 	if not _errors.is_empty():
 		return
+	_majRefuse = majRef
 	_d = j
 	_hash = str(text.hash())
 	_refuse = ref
@@ -132,6 +240,14 @@ static func _load() -> void:
 	K_FLOOR = float(sp.floor)
 	K_GAP = float(j.spacing.gapUnits)
 	K_MAXN = int(j.spacing.maxPerRing)
+	var mj: Dictionary = j.major
+	K_MAJ_N = int(mj.count)
+	K_MAJ_APART = float(mj.apart)
+	K_MAJ_MARGIN = float(mj.margin)
+	K_MAJ_CRATERS = bool(mj.craters)
+	K_MAJ_ICE = bool(mj.ice.on)
+	K_MAJ_CLEAR = float(mj.get("clearBH", -1.0)) * 75.0
+	_gridFor = null
 
 
 # ===================================================================== the flow field
@@ -385,6 +501,31 @@ static func flowOf(P: WorldPlanet.Planet) -> Flow:
 	if P.flow == null:
 		P.flow = Flow.new(WorldClimate.gridOf(P))
 	return P.flow
+
+
+# ===================================================================== the big rivers (gen 3; chosen by count)
+
+## Are glaciers painted over the big rivers' sources (WorldGlacier)? Off with the rivers, or with rivers.json major.ice.on.
+static func iceLive() -> bool:
+	return enabled() and K_MAJ_N > 0 and K_MAJ_ICE
+
+
+## Whether this planet's rivers are the big ones chosen by count: rivers.json on, gen 3, major.count above 0.
+static func majorOn(P: WorldPlanet.Planet) -> bool:
+	return enabled() and P.gen >= 3 and K_MAJ_N > 0
+
+
+## The planet's big rivers (WorldCourse: routed from high ground to a sea, fitted to the ground, one falling level each): [{"cold", "xyz", "level", "w", "d", "bank", "head", "mouth", "cut", "levee"}], a point a
+## section from the source to the sea. Made with the planet (WorldPlanet.PlanetJob) and kept with it; made here when a tool's planet has none yet.
+static func majorsOf(P: WorldPlanet.Planet) -> Array:
+	if not _loaded:
+		_load()
+	if P.majors != null:
+		return P.majors
+	if P.gen < 3 or P.grid == null:
+		return []
+	P.majors = WorldCourse.plan(P)
+	return P.majors
 
 
 # ===================================================================== the ring's crossings

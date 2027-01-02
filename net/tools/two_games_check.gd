@@ -10,7 +10,10 @@ extends SceneTree
 ##     duel    against each other: Play again after a K.O., each PC pressing first
 ##     late    a Pile-On to its last wave over a link that makes both PCs rewind, then Play again
 ##     drop    one PC goes silent, or leaves by Main menu (each of the two PCs): what the other one gets
-##   -- --negative-control   one PC's state is nudged by hand; it passes only if both PCs then say they differ
+##     pads-none    no pad is listed when the match starts, and pads turn up afterwards: each PC's pad must move its own fighter
+##     pads-silent  a pad nobody touches is listed first: the pad used in the menus, and any other picked up later, must move the fighter
+##             (both pads cases need Controls' switches.netSeat on in the tree they run in; off, they fail, as the copy would)
+##   -- --negative-control  one PC's state is nudged by hand; it passes only if both PCs then say they differ
 ##   --profile=<name>        the link (NetLoopback.PROFILES), in place of the case's own
 ## It ends on "TWO GAMES: N check(s) failed" (tools/gate.mjs --verdict reads it). A case that stops half way fails.
 ##
@@ -21,7 +24,11 @@ extends SceneTree
 const HOST_AT := "192.168.1.20"   # stand-ins, as in lan_cards_check: nothing is sent to them
 const JOIN_AT := "192.168.1.7"
 const FULL_FOR: int = 90          # whole frames after a change
-const CASES: Dictionary = {"again": "p80j", "duel": "p80j", "late": "p80j", "drop": "lan", "control": "lan"}
+const CASES: Dictionary = {"again": "p80j", "duel": "p80j", "late": "p80j", "drop": "lan", "pads-none": "lan", "pads-silent": "lan", "pads-none-off": "lan", "pads-silent-off": "lan", "control": "lan"}
+# The pads cases' device numbers: listed first and never touched; used in the menus; picked up during the match.
+const SILENT: int = 11
+const MENU: int = 12
+const LATE: int = 13
 
 var clockMs: float = 1000.0
 var profile: String = ""
@@ -39,8 +46,15 @@ var ctl: Dictionary = {"keep": true, "weak": false, "endAt": 1 << 30, "koAt": 1 
 
 
 class Cut extends NetLinkTransport:
+	var tag: String = ""      # the PC it was watched on, and where its closing is noted (_watch)
+	var closes: Array = []
+
 	func isOpen() -> bool:
 		return true
+
+	func close() -> void:
+		closes.append(tag)
+		super.close()
 
 
 class PC:
@@ -103,6 +117,10 @@ func _go() -> void:
 			"duel": await _duel()
 			"late": await _late()
 			"drop": await _drop()
+			"pads-none": await _pads(false)
+			"pads-silent": await _pads(true)
+			"pads-none-off": await _padsOff(false)
+			"pads-silent-off": await _padsOff(true)
 			"control": await _control()
 		if not finished:
 			ok(false, "the case stopped before its end (%d checks ran)" % ran)
@@ -370,17 +388,17 @@ func ko_end(label: String) -> void:
 
 
 ## Play again: `first` presses, the other 45 frames later; halfPc runs at half speed until both are in the next match.
-func again(label: String, first: int, halfPc: int = -1) -> void:
+func again(label: String, first: int, halfPc: int = -1, choice: String = "again") -> void:
 	var F: PC = pc[first]
 	var O: PC = pc[1 - first]
 	var old: Array = [pc[0].link.lan.net, pc[1].link.lan.net]
 	if halfPc >= 0:
 		pc[halfPc].half = true
-	F.hud.pause_menu_choose("again")
+	F.hud.pause_menu_choose(choice)
 	changed()
 	await frames(45)
 	var said: String = "the presser's card says %s, the other's %s" % [F.hud.lan.over, O.hud.lan.over]
-	O.hud.pause_menu_choose("again")
+	O.hud.pause_menu_choose(choice)
 	changed()
 	var next := func(p: PC) -> bool: return p.link.lan != null and p.link.lan.net != old[p.index] and inMatch(p) and not p.hud.is_pause_menu_open()
 	await frames(7200, func() -> bool: return both(next))
@@ -436,7 +454,50 @@ func _duel() -> void:
 		await frames(400)
 		agree("the match after " + String(c[0]), 4)
 	ok(sess(h).rollbacks > 0 and sess(j).rollbacks > 0, "the link made both PCs rewind (%d and %d)" % [sess(h).rollbacks, sess(j).rollbacks])
+	# Leave, then host and join again in the same run, as two players did on 27 December: nothing may still hold either PC's last link, session or connection, and each connection is closed.
+	var closes: Array = []
+	var was: Dictionary = _watch(closes)
+	for p in pc:
+		p.bot = null
+		p.hud.show_pause_menu(false)
+		p.hud.pause_menu_choose("menu")
+		changed()
+		await frames(120)
+	for p in pc:
+		if p.link.lan != null:
+			p.link.leave()
+	await frames(300)
+	say("      after leaving, alive: %s; connections closed: %s" % [str(_alive(was)), str(closes)])
+	for p in pc:
+		p.hooked = null   # this check's own hold on the last session it hooked (_drive): what it keeps says nothing about the game
+	ok(_alive(was).is_empty(), "after both leave, the game holds neither PC's last link, session or connection (alive: %s)" % str(_alive(was)))
+	ok(closes.has("host") and closes.has("joiner"), "and each PC closed its connection (closed: %s)" % str(closes))
+	await frames(600)   # ten seconds more, for anything that lets go late
+	ok(_alive(was).is_empty(), "ten seconds later (alive: %s)" % str(_alive(was)))
+	for p in pc:
+		p.hud.show_start_menu(false)
+	_newLink()
+	if not await connect_up("against each other, again", "duel"):
+		return
+	ok(_alive(was).is_empty(), "and once they have joined again (alive: %s)" % str(_alive(was)))
 	finished = true
+
+
+## Weak references to each PC's link, session and connection, by name. Its own function, so that no local of a case holds one of them.
+func _watch(closes: Array) -> Dictionary:
+	var was: Dictionary = {}
+	for p in pc:
+		var tr = p.link.lan.net.tr
+		tr.tag = p.name
+		tr.closes = closes
+		was["%s's link" % p.name] = weakref(p.link.lan)
+		was["%s's session" % p.name] = weakref(sess(p))
+		was["%s's connection" % p.name] = weakref(tr)
+	return was
+
+
+func _alive(was: Dictionary) -> Array:
+	return was.keys().filter(func(what) -> bool: return (was[what] as WeakRef).get_ref() != null)
 
 
 func _late() -> void:
@@ -510,7 +571,7 @@ func _drop() -> void:
 		await frames(300)
 		var f1: int = sess(left).frame if sess(left) != null else -1
 		var hasAi: bool = sess(left) != null and not sess(left).aiFrom.is_empty()
-		var told: bool = seenLines.has("silent") and seenLines.has("gone") if how == "silent" else left.states.slice(at).has("friend_left")
+		var told: bool = seenLines.has("silent") and seenLines.has("gone") if how == "silent" else seenLines.has("gone") and left.states.slice(at).has("gone")
 		ok(told, "%s: the other PC is told (lines %s; states %s; after %d frames)" % [label, str(seenLines), str(left.states.slice(at)), frameNo - t0])
 		ok(f0 > 0 and f1 - f0 > 250 and hasAi, "%s: its match goes on, the computer in the empty seat (%d ticks in 300 frames)" % [label, f1 - f0])
 		ctl.keep = false
@@ -540,7 +601,182 @@ func _drop() -> void:
 	finished = true
 
 
+func _press(p: PC, dev: int, button: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = dev
+		e.button_index = button
+		e.pressed = down
+		p.main._input(e)
+
+
+func _stick(p: PC, dev: int, x: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = dev
+	e.axis = JOY_AXIS_LEFT_X
+	e.axis_value = x
+	p.main._input(e)
+
+
+## Start on `dev`: the pause menu opens, then the match goes on. It did even on the pad that moved nobody.
+func _pauses(p: PC, dev: int) -> bool:
+	_press(p, dev, JOY_BUTTON_START)
+	changed()
+	await frames(30)
+	var up: bool = p.hud.is_pause_menu_open()
+	p.hud.toggle_pause_menu()
+	changed()
+	await frames(60)
+	return up
+
+
+## Push `dev`'s left stick on p: true when p's fighter gets it on the OTHER PC. The link carries p's own seat and no other, so a
+## pad the hub gave the far seat never arrives. When nothing arrives it prints what did: the neutral word alone is what the dead
+## controller of 27 December left on record.
+func _arrives(p: PC, dev: int, x: float) -> bool:
+	var other: PC = pc[1 - p.index]
+	var from: int = sess(other).frame
+	_stick(p, dev, x)
+	changed()
+	await frames(90)
+	var slot: int = p.link.lan.hubSlot
+	var s: NetSession = sess(other)
+	var got: bool = false
+	var words: Dictionary = {}
+	for t in range(from, s.frame):
+		if s.hasInput(slot, t):
+			var w: int = s.confirmedInput(slot, t)
+			words[w] = true
+			got = got or absf(NetSession.intentOf(w).mx) > 0.5
+	if not got:
+		say("%s's push: the other PC had only these words from that seat: %s" % [p.name, str(words.keys())])
+	_stick(p, dev, 0.0)
+	await frames(60)
+	return got
+
+
+## Host and Join with the pads each PC lists set by hand (a: none at the start; b: a silent one first), then other pads press and push.
+## The first match of the run is a fresh start; the second mode is a later join in the same run.
+func _pads(silent: bool) -> void:
+	NetBot.brawler = false
+	var listed: Array = [[], []]
+	for k in range(2):
+		pc[k].main.pad_list = func() -> Array: return listed[k]
+	for mode in ["duel", "pile_on"]:
+		var label: String = "%s, %s" % ["a silent pad listed first" if silent else "no pad listed at the start", mode]
+		say("--- " + label)
+		_newLink()
+		for p in pc:   # the menus, with the pad in hand
+			listed[p.index].clear()
+			if silent:
+				listed[p.index].append_array([SILENT, MENU, LATE])
+			p.bot = null
+			if p.hud.is_howto_open():
+				p.hud.howto_action("close")
+			if not p.hud.is_start_menu_open():
+				p.hud.show_start_menu(false)
+			if silent:
+				_press(p, MENU, JOY_BUTTON_DPAD_UP)
+		await frames(10)
+		if not await connect_up(label, mode):
+			return
+		if not silent:
+			for k in range(2):
+				listed[k].append_array([MENU, LATE])
+		await frames(300)
+		for p in pc:
+			var who: String = "%s: the %s" % [label, p.name]
+			if silent:
+				ok(await _arrives(p, MENU, 1.0), "%s's pad from the menus moves their fighter, nothing pressed in the match" % who)
+			_press(p, MENU, JOY_BUTTON_A)
+			await frames(60)
+			ok(await _arrives(p, MENU, -1.0), "%s's pad moves their fighter after a press" % who)
+			ok(await _pauses(p, MENU), "%s's Start pauses the match" % who)
+			ok(await _arrives(p, LATE, 1.0), "%s's stick alone on another pad takes their seat" % who)
+			_press(p, LATE, JOY_BUTTON_A)
+			await frames(60)
+			ok(await _arrives(p, LATE, -1.0), "%s's other pad moves their fighter after a press on it" % who)
+			ok(await _arrives(p, MENU, 1.0), "%s's first pad takes it back" % who)
+		agree(label + ", after the pads", 8)
+		for p in pc:   # both leave by Main menu
+			if p.link.lan != null:
+				p.hud.show_pause_menu(false)
+				p.hud.pause_menu_choose("menu")
+				changed()
+				await frames(120)
+		for p in pc:
+			if p.link.lan != null:
+				p.link.leave()
+		await frames(300)
+		for p in pc:
+			p.hud.show_start_menu(false)
+		await frames(30)
+	finished = true
+
+
 ## One PC's state is changed by hand, once: both PCs must say they differ. Without this a check that compares nothing would pass.
+## The control for the two pads cases (the dead controller of 27 December): with the seat rule a match used before switches.netSeat, forced here whatever the data says, the joining PC's pad
+## must be dead. With no pad listed at the start its seat's record is then the two words the real match left, neutral and then neutral in physical mode; with a silent pad listed first, the
+## first word alone. Start still pauses. If the pad moves here, the two pads cases no longer show that the rule is what mends it.
+func _padsOff(silent: bool) -> void:
+	SimInputData.netSeatForce = 0
+	NetBot.brawler = false
+	var listed: Array = [[], []]
+	for k in range(2):
+		pc[k].main.pad_list = func() -> Array: return listed[k]
+	for nth in ["first", "second"]:
+		var label: String = "the old seat rule, the %s match, %s" % [nth, "a silent pad listed first" if silent else "no pad listed at the start"]
+		_newLink()
+		for q in pc:   # the menus, with the pad in hand, as in _pads
+			listed[q.index].clear()
+			q.bot = null
+			if silent:
+				listed[q.index].append_array([SILENT, MENU, LATE])
+			if q.hud.is_howto_open():
+				q.hud.howto_action("close")
+			if not q.hud.is_start_menu_open():
+				q.hud.show_start_menu(false)
+			if silent:
+				_press(q, MENU, JOY_BUTTON_DPAD_UP)
+		await frames(10)
+		if not await connect_up(label, "duel"):
+			return
+		if not silent:
+			for k in range(2):
+				listed[k].append_array([MENU, LATE])
+		await frames(300)
+		var p: PC = pc[1]
+		_press(p, MENU, JOY_BUTTON_A)
+		await frames(60)
+		var got: bool = await _arrives(p, MENU, -1.0)
+		ok(not got, "%s: the joiner's pad is dead after a press on it" % label)
+		var s: NetSession = sess(p)
+		var words: Array = []
+		for t in range(s.frame):
+			if s.hasInput(p.link.lan.hubSlot, t):
+				var w: int = s.confirmedInput(p.link.lan.hubSlot, t)
+				if words.is_empty() or words.back() != w:
+					words.append(w)
+		ok(words == ([32639] if silent else [32639, 98175]), "%s: the joiner's record holds %s" % [label, str(words)])
+		var paused: bool = await _pauses(p, MENU)
+		ok(paused, "%s: the joiner's Start pauses the match" % label)
+		# both leave by Main menu, as in _pads, so the second match starts in the same two games
+		for q in pc:
+			if q.link.lan != null:
+				q.hud.show_pause_menu(false)
+				q.hud.pause_menu_choose("menu")
+				changed()
+				await frames(120)
+		for q in pc:
+			if q.link.lan != null:
+				q.link.leave()
+		await frames(300)
+		for q in pc:
+			q.hud.show_start_menu(false)
+		await frames(30)
+	finished = true
+
+
 func _control() -> void:
 	var h: PC = pc[0]
 	var j: PC = pc[1]

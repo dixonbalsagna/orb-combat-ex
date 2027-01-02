@@ -63,6 +63,8 @@ var film_shake: bool = false         # ... and whether the picture still shakes 
 var flashcap: FlashCapture = null     # Tools' capture hook (--flashcap, on the web ?flashcap=1): the game is stepped from the page; null in normal play
 static var render_scale: float = 1.0      # the 3D render scale (_render_scale): lower on a phone
 var _build_queue: Array = []             # the boot's pane build still to run (_step_build): _match_built's steps
+const GroundSecond := preload("res://render/core/ground_second.gd")
+var _second: GroundSecond = null        # the second at the start: this match's
 var _build_phase: String = ""            # the loading screen's phase while they run (the sim's last)
 var _build_boot: bool = false             # ... the queue is the boot's first match (it compiles the panes' programs when done)
 var _build_total: int = 0                 # ... the steps queued, for build_share
@@ -197,6 +199,7 @@ func _ready() -> void:
 	ui_hud.flash_fn = _hud_flash
 	ui_hud.howto_opened.connect(_on_howto_opened)
 	ui_hud.howto_closed.connect(_on_howto_closed)
+	ui_hud.pc_last = _pc_last_used   # How to play goes by what was last used on this PC
 	ui_hud.feedback_opened.connect(func(_context): _hold_for_overlay())
 	ui_hud.feedback_closed.connect(_release_overlay)
 	ui_hud.feedback_fn = _feedback_context
@@ -239,6 +242,7 @@ func _ready() -> void:
 	ui_hud.menu_changed.connect(_on_menu_changed)
 	ui_hud.loading_back_requested.connect(_on_loading_back)
 	ui_hud.build_share_fn = build_share   # the loading bar moves on while the panes are built (UiLoading.overall)
+	UiModes.skid_ready = UiData.feature("skid_practice") and SimInputData.skid_signals_on() and not _skid_practice_setup(0).is_empty()   # the practice row, only where it starts and LT works on a thrown body
 	ui_hud.menu_started.connect(_on_menu_started)   # the start menu's Start, and the match-over card's Play again (docs/ui/start-menu.md)
 	ui_hud.planet_fn = _planet_played   # which planet the menu's choices make, for "Where the fight starts" (docs/ui/pick-your-ground.md)
 	ui_hud.quit_requested.connect(func(): get_tree().quit())   # "Close the game" answered yes on the start menu, the pause menu or the match-over card (docs/ui/menus-a1.md)
@@ -310,6 +314,7 @@ func _ready() -> void:
 	dev_keys = dev_keys_on() and not args.has("nodevkeys")   # the developer keys (G20 C15, M3): a dev run or a dev_keys build; --nodevkeys, ?nodevkeys=1 off
 	ui_hud.join_dev_keys = dev_keys   # the join words name T only where T works (GB-028)
 	RenderTileGround.near_floor = RenderLook.NEAR_FLOOR and not args.has("nonearfloor")   # the near ground's darkest step lifted; --nonearfloor, ?nonearfloor=1 as before
+	BeamView.runs_out = (BeamView.runs_out_data() or args.has("beamrunsout")) and not args.has("nobeamrunsout")   # the beam that goes on through a struggle's loser runs out, it doesn't fade first (data/render/beam-end.json)
 	BeamView.clash_carry = RenderLook.BEAM_CLASH_CARRY and not args.has("nobeamcarry")   # the beam born of a clash takes over its strength; --nobeamcarry, ?nobeamcarry=1 as before
 	RenderTileGround.fore_relief = RenderLook.FORE_RELIEF and not args.has("noforerelief")   # the near ground keeps its relief; --noforerelief, ?noforerelief=1 the old rule
 	RenderTileGround.water_edge = RenderLook.TILE_WATER_EDGE and not args.has("nowateredge")   # the water's tiles without a skirt; --nowateredge, ?nowateredge=1 as before
@@ -323,7 +328,31 @@ func _ready() -> void:
 	RenderTileGround.street_laid = (RenderLanes.data().get("laid", false) == true or args.has("streetlaid")) and not args.has("nostreetlaid")   # streets-laid (data/render/streets.json)
 	RenderTileField.mask2d = (RenderTileField.places_data().get("mask2d", false) == true or args.has("placemask")) and not args.has("noplacemask")   # the place mask on two axes (data/render/places.json)
 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
+	RenderTileGround.rims = (RenderTileGround.still_data().get("rims", false) == true or args.has("groundrims") or args.has("groundread")) and not args.has("nogroundrims")   # closed edges between the ground's tiles (data/render/still-ground.json)
+	RenderTileStore.on = RenderTileGround.rims and (RenderTileGround.still_data().get("kept", false) == true or args.has("groundkept")) and not args.has("nogroundkept")   # the planet's own points kept, with closed edges only (RenderTileStore)
+	RenderTileField.burn_now = (RenderTileGround.still_data().get("burns", false) == true or args.has("burnsnow")) and not args.has("burnwaits")   # a beam's burn in the ground in its own frame (data/render/still-ground.json)
+	GroundSecond.on = (RenderTileGround.still_data().get("startSecond", false) == true or args.has("startsecond")) and not args.has("nostartsecond")   # up to a second more of the load for the ground of the opening's picture (render/core/ground_second.gd)
+	RenderTileField.queue_on = (RenderTileGround.still_data().get("queue", false) == true or args.has("groundqueue")) and not args.has("nogroundqueue") and not RenderTileGround.rims   # what's missing of the ground is made by how much it shows, and before it's in the picture (data/render/still-ground.json queue)
+	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
+	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
+	RenderTileField.floor_at_points = (RenderTileGround.still_data().get("floorPoints", false) == true or args.has("floorpoints")) and not args.has("nofloorpoints")   # a new crater's level floor as the tiles will have it, from its first picture on
+	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+	RenderTileField.copies_wet = (RenderTileGround.still_data().get("wetCopies", false) == true or args.has("wetcopies")) and not args.has("nowetcopies")   # a ground tile with water in it is copied for a trench as a dry one is (data/render/still-ground.json wetCopies)
+	RenderTileField.wet_step = RenderTileField.WET_STEP_FINE if RenderTileField.copies_wet and RenderTileField.wet_deep else RenderTileField.WET_STEP
+	RenderTileField.copies_keep = (RenderTileGround.still_data().get("copiesKeep", false) == true or args.has("copieskeep")) and not args.has("nocopieskeep")   # a copied tile takes a new crater's floor at its own points (data/render/still-ground.json copiesKeep)
+	RenderTileField.grooves_keep = (RenderTileGround.still_data().get("groovesKeep", false) == true or args.has("grooveskeep")) and not args.has("nogrooveskeep")   # a heap leaves a copied tile's grooves as they are (data/render/still-ground.json groovesKeep)
+	RenderTileGround.stands = (RenderTileGround.still_data().get("bodiesStand", false) == true or args.has("bodiesstand")) and not args.has("nobodiesstand")   # a body lands on the ground that is drawn, on the line or beside it (data/render/still-ground.json bodiesStand)
+	RenderTileGround.soft_line = (RenderTileGround.sight_data().get("softLine", false) == true or args.has("softline")) and not args.has("nosoftline")   # the hold comes in over the first steps in front of the line (data/render/sight-line.json softLine)
 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
+	RenderNearRamp.settles = RenderNearRamp.settling(args)   # ... and a dig takes the land in front of it down with it (ramp settles)
+	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
+	var air: Dictionary = RenderTileGround.sight_data().get("air", {})
+	RenderTileGround.air_above = (air.get("on", false) == true or args.has("airabove")) and not args.has("noairabove")   # the band of air from high up (data/render/sight-line.json air)
+	RenderTileGround.air_span = Vector2(float(air.get("from", 60.0)), float(air.get("to", 120.0))) * 75.0
+	var stars: Dictionary = RenderTileGround.sight_data().get("stars", {})
+	SkyDrive.high_on = (stars.get("on", false) == true or args.has("starshigh")) and not args.has("nostarshigh")   # stars high up at any hour (data/render/sight-line.json stars)
+	SkyDrive.high_share = float(stars.get("share", 0.5))
 	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
 	if host != null:
@@ -332,11 +361,16 @@ func _ready() -> void:
 	RenderTileGround.gm_view = clampi(int(args.get("gmarkview", 0)), 0, 2)   # G0's developer look: 1 the place chart's cells, 2 the marks' reach
 	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or RenderGroundDepth.data().get("enabled", false) == true or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2 (data/render/ground-depth.json enabled: the ground_depth trial row)
 	RenderGroundDepth.on_b = (RenderGroundDepth.data().get("g2b", {}).get("enabled", false) == true or args.has("gdepthb")) and not args.has("nogdepthb")   # G2b, Art's cues 3 and 5 (data/render/ground-depth.json g2b)
+	RenderGroundBorders.choose(args)   # where two kinds of ground meet: no sea floor on a beach, and borders as wide on every tile (data/render/ground-borders.json; --shore=<units>, --kindedge=<0, 1 or 2>, ?shore= and ?kindedge= on a local page)
 	RenderCraterBands.on = (RenderCraterBands.data().get("enabled", false) == true or args.has("cbands")) and not args.has("nocbands")   # crater bands (data/render/crater-bands.json enabled: the crater_bands trial row; Art's crater-wall-bands.md)
 	var cw: String = VfxCollapse.word()
 	RenderSlideHeap.on = (RenderSlideHeap.data().get("enabled", false) == true or args.has("slideheap")) and not args.has("noslideheap")   # the heap a stopped body lies against (data/render/slide-heap.json enabled: the slide_heap trial row)
 	RenderPlough.on = (RenderPlough.data().get("enabled", false) == true or args.has("plough")) and not args.has("noplough")   # the body ploughs (data/render/plough.json enabled: the plough trial row)
+	RenderPlough.cut_first = (RenderPlough.data().get("cutFirst", false) == true or args.has("slidefirst")) and not args.has("slidewaits")   # the trench along a slide goes into the ground before any other groove that waits (data/render/plough.json cutFirst)
+	RenderPlough.down_again = (RenderPlough.data().get("downAgain", false) == true or args.has("downagain")) and not args.has("nodownagain")   # after a hop a body opens the ground from where he came down (data/render/plough.json downAgain)
+	RenderPlough.ground_ahead = (RenderPlough.data().get("groundAhead", false) == true or args.has("groundahead")) and not args.has("nogroundahead")   # the trench ahead by the ground he'll be on (data/render/plough.json groundAhead)
 	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
+	RenderCollapse.footing = (RenderCollapse.data().get("footing", false) == true or args.has("footing")) and not args.has("nofooting")   # the plain footing (data/render/collapse.json footing: the house_footing trial row)
 	if host != null:
 		host.vfx.collapse_on = RenderCollapse.on   # VFX's chunks and dust on the same schedule (render/vfx/collapse.gd)
 	RenderSeeThrough.near = RenderSeeThrough.data().get("nearHouses", false) == true   # ... its near_houses trial row
@@ -344,12 +378,17 @@ func _ready() -> void:
 	RenderSeeThrough.run = RenderSeeThrough.data().get("runCalm", false) == true   # ... and run_calm
 	RenderSeeThrough.own = RenderSeeThrough.data().get("ownOpening", false) == true   # ... and own_opening
 	RenderSeeThrough.trees = RenderSeeThrough.data().get("treesWhole", false) == true   # ... and trees_whole
+	RenderSeeThrough.slide = RenderSeeThrough.data().get("slideBody", false) == true   # ... and slide_house
 	RenderSeeThrough.on = (RenderSeeThrough.data().get("enabled", false) == true or args.has("seethrough")) and not args.has("noseethrough")   # see-through (data/render/see-through.json enabled: the see_through trial row)
 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare
 	host.stepped_start = not manual and not args.has("syncstart") and not args.has("flashcap")   # the match starts in pieces, the loading screen between them (docs/architecture/match-start.md); a tool's main starts it whole
-	start_match(int(args["seed"]) if args.has("seed") else fresh_seed())
+	if args.has("thrower"):   # the computer thrower's set-up (sim/director/thrower.gd), to try or to film: --thrower=6 on planet 6, --thrower=6,tap with X after each throw, --thrower=6,chase and it comes after a take-off too. Player one has only LT, and with chase the stick to take off
+		var who: PackedStringArray = str(args["thrower"]).split(",")
+		start_match(int(args["seed"]) if args.has("seed") else fresh_seed(), {"p1": false, "p2": false}, DirThrower.setupFor(int(who[0]) if int(who[0]) > 0 else int(DirThrower.data().planets[0]), who.has("tap"), who.has("chase")))
+	else:
+		start_match(int(args["seed"]) if args.has("seed") else fresh_seed())
 	if args.has("human"):
 		take_over()
 	if args.has("legacy-hud"):
@@ -456,6 +495,7 @@ func _view_events() -> void:
 func start_match(seed: int, ai: Dictionary = {}, setup = null) -> void:
 	_take_off_auras()
 	_build_queue.clear()   # a match started while the boot builds the panes (the notice's Start): those steps were the old match's
+	host.hub.set_net_seat(-1)   # Controls' one seat of a network match ends with it; lan_start opens it again below
 	var own: bool = not (setup is Dictionary)
 	var su: Dictionary = _match_setup(seed) if own else setup
 	if strip_ground and not su.has("planet") and not su.has("world"):
@@ -497,12 +537,13 @@ func _match_built_steps() -> Array:
 		steps.append(_mb_pane_hub.bind(p))
 		steps.append_array(p.build_steps(host.S))
 		steps.append(_mb_pane_flashes.bind(p))
-	steps.append_array([_mb_end, _mb_picture, _mb_opening, _mb_attach])
+	steps.append_array([_mb_end, _mb_picture, _mb_second, _mb_opening, _mb_attach])
 	return steps
 
 
 func _mb_begin() -> bool:
 	_match_ever = true
+	_second = GroundSecond.new()
 	if not manual and (args.has("nointro") or args.has("bench") or args.has("flashcap")):
 		print("match started (nointro, bench or flashcap run): %s" % ("a Pile-On" if host.S.hordeOn else "not a Pile-On"))
 	camera_roll.reset()
@@ -542,6 +583,11 @@ func _mb_picture() -> bool:
 	return true
 
 
+## The tiles that first picture asks for, for up to a second (off: none), before the buildings are stood on them.
+func _mb_second() -> bool:
+	return _second.step(all_panes(), host)
+
+
 ## The tile ground's buildings stood on it before the match's first frame (PlanetView.stand_opening), a share at a time,
 ## so that frame finds them standing and does not stand every one in view at once. The boot's load, in steps behind the
 ## loading screen, stands every building; a match built whole stands the first picture's alone (the rest as the sweep
@@ -578,6 +624,8 @@ func _match_setup(seed: int = 0) -> Dictionary:
 		plain.merge(_slots_part())
 		plain.merge(_ai_part())
 		if _mode_picked:
+			if host != null:   # a check that asks main for its setup without the scene has no host, so no saved setting (match_setup_check.gd)
+				plain.merge(host.hub.push_part(_dev_next))
 			plain.merge(_horde_part())
 			plain.merge(_waves_part())
 			plain.merge(_pace_part())
@@ -589,6 +637,7 @@ func _match_setup(seed: int = 0) -> Dictionary:
 	su.merge(_horde_part())
 	su.merge(_waves_part())
 	su.merge(_pace_part())
+	su.merge(host.hub.push_part(_dev_next))
 	if not strip_ground:   # (a tool pinned to the old strip ground plays no planet)
 		su.merge(_start_part(WorldDefault.apply(su, seed, true)))   # a New match names no planet: asked of the planet it will play
 	return su
@@ -606,6 +655,21 @@ func _start_part(setup: Dictionary) -> Dictionary:
 var _ai_level: String = ""
 var _horde: bool = false   # the start menu's mode is Horde (UI: cfg.mode "horde"): every match of the run carries "horde" in its setup (docs/ui/horde-ui.md); Simulation's switch decides whether the sim plays it
 var _size_picked: String = ""   # the menu's size row at the last Start (World's sizes.json): New match keeps it (_planet_setup); "" before any Start
+
+## What each player is about to play on, while the menu's Start builds its setup: the slots are claimed after the match is started. [] the slots' own.
+var _dev_next: Array = []
+
+
+## The same dealing as the claim at the end of _on_menu_started: the pads in order to whoever asked for one, else the keyboard.
+func _devices_of(cfg: Dictionary) -> Array:
+	var out: Array = []
+	var pads: int = Input.get_connected_joypads().size()
+	for k in ["p1", "p2"]:
+		var pad: bool = str(cfg.get(k, "kb")) == "pad" and pads > 0
+		pads -= 1 if pad else 0
+		out.append("pad" if pad else "kb")
+	return out
+
 
 var _mode_picked: bool = false   # a menu Start has named the mode: it holds in a bench, nointro or flashcap run too (_match_setup)
 
@@ -1111,7 +1175,9 @@ func frame(delta: float) -> void:
 	host.sky.snap_still = manual
 	host.sky.advance(host.S, (float(host.ticks) + host.acc / SimConst.DT) * SimConst.DT)
 	PaneWorld.flash_calm = host.vfx.reduced_motion or host.vfx.reduced_flashing   # the register's reduced mode: the grooves glow and char faintly
+	var lap: int = RenderFrameParts.start()
 	var n: int = host.advance(delta, vp.x, vp.y)
+	lap = RenderFrameParts.lap("THE MATCH'S PART", lap)
 	if args.has("preview"):
 		_publish_probe()
 	if args.has("flash-soak") and frames % 40 == 0 and not FlashSet.ids().is_empty():
@@ -1123,7 +1189,9 @@ func frame(delta: float) -> void:
 	ui_hud.refusals(host.hub.take_refusals())   # the presses the game let go of this frame (Controls' refusals), for UI's word at the edge (docs/ui/hud-spec.md section 85)
 	_view_events()
 	render_view(host.alpha())
+	lap = RenderFrameParts.start()
 	ui_hud.advance(0.0 if host.paused else delta)
+	RenderFrameParts.lap("the HUD's own frame", lap)
 	# Audio's warm-up takes its quiet budget while nothing is being played: the sim held, or a notice, a card, the start
 	# menu or the loading screen up (an AI match plays behind the first-start card, so the pause alone does not say it).
 	host.audio_cues.bank.warm_quiet = 1 if host.paused or ui_hud.is_notice_open() or ui_hud.is_howto_open() or ui_hud.is_start_menu_open() or ui_hud.is_loading() else 0
@@ -1178,6 +1246,7 @@ func render_view(a: float) -> void:
 				panes[i].cutaway = PaneWorld.request(cw[i] if cw is Array and i < cw.size() else ({"only": i} if two else {}), cl[i] if cl is Array and i < cl.size() else null)
 				panes[i].apart = smoothstep(0.0, 1.0, float(split_frame.sep)) if two else 0.0
 				panes[i].own = i if two else -1
+				panes[i].follows = RenderSeeThrough.followed(split_rig, host.S) if RenderSeeThrough.slide and RenderSeeThrough.own and i == 0 and not two else -1
 				panes[i].focus_z = float(fzs[i]) if fzs != null and i < fzs.size() else 0.0
 				panes[i].vis_plane = split_frame.visible_half_plane(i) if split_frame.has_method("visible_half_plane") else {}   # Camera's: the split's culling
 				panes[i].near_lobbies = bool(split_rig.get("depth_dolly")) if split_rig != null else false   # Camera's depth follow: its rule for a near tower goes with it
@@ -1185,7 +1254,9 @@ func render_view(a: float) -> void:
 					var sq: float = clampf(float(split_frame.sep), 0.0, 1.0)
 					panes[i].sky_lead = panes[0]
 					panes[i].sky_own = sq * sq * sq * (sq * (sq * 6.0 - 15.0) + 10.0)   # smootherstep, the panes' own blend (SplitFrame.sep)
-				panes[i].render(host, a, split_frame.cam_x[i], Vector3(0.0, split_frame.cam_y[i], split_frame.cam_z[i]), j, pitch, _roll(a))
+				if "slide_at" in panes[i]:   # Camera's: how far the slide camera has this pane's camera over, for the calm of a fast view to leave out
+					panes[i].slide_at = split_frame.slide_at(i) if split_frame.has_method("slide_at") else Vector3.ZERO
+				panes[i].render(host, a, split_frame.cam_x[i], Vector3(0.0, split_frame.cam_y[i], split_frame.cam_z[i]), j, split_frame.pitch_of(i) if fp != null else pitch, _roll(a))
 				if float(split_frame.cam_z[i]) > zmax:
 					zmax = float(split_frame.cam_z[i])
 					zfocus = panes[i].focus_z
@@ -1210,11 +1281,13 @@ func render_view(a: float) -> void:
 		_flash_scale(host.camera(a).z)
 	view_cam_x = pane.view_cam_x
 	host.impact.heat_changed = false
+	var lap: int = RenderFrameParts.start()
 	UiSimBridge.patch(ui_hud, S, host.hub)   # the hub is read for the armed stance's badge (UI's bridge writes nothing to it)
 	# UiHud draws nothing itself: its layers redraw when their own content changes (UI, docs/ui/pending/hud-cache/
 	# main-redraw.patch), so it is not asked to every frame. The greybox HUD redraws when what it draws changes
 	# (Performance's audit, hot spot 1): every tick in a match, as its corner line shows the tick, and not while a
 	# pause, a frozen tick or the demo's prompt holds it still.
+	RenderFrameParts.lap("the HUD's numbers", lap)
 	var hk: Array = hud.redraw_key()
 	if hk != _hud_key:
 		_hud_key = hk
@@ -1229,7 +1302,7 @@ func _on_drained(events: Array, lines: Array) -> void:
 	for e in events:
 		if String(e.type) == "arena_turn":
 			_arena_turn(e)
-	planet.consume(events, host.S.T)
+	planet.consume(events, host.S.T, host.S)
 	if roll_on:
 		camera_roll.consume(host.S, events, split_rig if compositor != null else null)   # the rig's story, once it has read the tick
 	RenderAnim.consume(host.S, events)
@@ -1242,6 +1315,10 @@ func _on_drained(events: Array, lines: Array) -> void:
 	if barks != null:
 		ui_hud.consume_all(barks.step(host.S, events))
 	_haptics_from_events(events)
+	for k in 2:   # the dig's rumble (Controls' SimHaptics.skid_frame; timing.json switches.hapticSkid, off)
+		var skid_plan: Dictionary = SimHaptics.skid_frame(k, host.S.tick, host.hub.rumble_target(k), bool(ui_hud.opts.get("haptics", true)), Time.get_ticks_msec(), int(_haptic_last_ms[k]), 1.0, host.S.fighters[k])
+		if not skid_plan.is_empty():
+			_play_haptic_step(skid_plan, skid_plan["steps"][0])
 	for r in host.hub.take_haptics():   # Controls: the strike charge's ladder rungs (timing.json switches.hapticLadder; empty while it is off)
 		_on_haptic(int(r["slot"]), String(r["kind"]), float(r["scale"]))
 	UiSimBridge.feed(ui_hud, lines)
@@ -1387,6 +1464,12 @@ func _sync_players() -> void:
 		ui_hud.set_slot_layout(s, host.hub.layout_of(s) if human and dev != "touch" else "")
 
 
+## What was last used on this PC, as UI's glyphs name it: "kbd", a pad's family, or "" for nothing yet.
+func _pc_last_used() -> String:
+	var u: Dictionary = host.hub.last_used()
+	return "" if u.is_empty() else ("kbd" if str(u["kind"]) == "kb" else pad_family(int(u["dev"])))
+
+
 ## A pad's family for UI's glyphs (xbox, ps, switch, deck or generic), from the name the system gives it.
 static func pad_family(device: int) -> String:
 	var n: String = Input.get_joy_name(device).to_lower()
@@ -1407,6 +1490,13 @@ func _hud_anchor(slot: int) -> Dictionary:
 		return {"pos": Vector2.ZERO, "h": 0.0, "visible": false}
 	if split_frame != null:
 		var a: float = host.alpha()
+		if slot >= 2:   # an enemy has no pane of its own: it is read in each half that is drawn
+			var halves: Array = []
+			for i in 2:
+				halves.append(split_frame.hud_anchor(i if split_frame.two_up() else 0, host.fighter_x(slot, a), host.fighter_pose(slot, a).y, host.fighter_z(slot, a)))
+			var first: Dictionary = (halves[0] as Dictionary).duplicate()
+			first["halves"] = halves
+			return first
 		var rec: Dictionary = split_frame.hud_anchor(slot, host.fighter_x(slot, a), host.fighter_pose(slot, a).y, host.fighter_z(slot, a))
 		# In a split each half draws the other fighter too: where they are in this one, for what must keep clear of both (UI's control list).
 		if slot < 2 and fighter_views.size() >= 2 and split_frame.two_up():
@@ -1484,6 +1574,8 @@ func _on_option_changed(key: String, value) -> void:
 		if host.hub.has_method("set_auto_target"):
 			host.hub.set_auto_target(bool(value), 1 if key.ends_with("_p2") else 0)
 	elif key == "pad_right_stick" or key == "pad_right_stick_p2":   # "Controller has a second stick": the pad that player holds (Controls' set_pad_has_right_stick; the mirror's auto reads it)
+		if host.hub.has_method("note_stick_option"):   # kept with no pad in hand too: a network match's one player takes player one's word
+			host.hub.note_stick_option(1 if key.ends_with("_p2") else 0, bool(value))
 		var rh_dev: int = int(host.hub.slot_pad[1 if key.ends_with("_p2") else 0])
 		if rh_dev >= 0 and host.hub.has_method("set_pad_has_right_stick"):
 			host.hub.set_pad_has_right_stick(rh_dev, bool(value))
@@ -1709,18 +1801,62 @@ func _on_pause_menu_closed(_reason: String) -> void:
 ## The start menu's Start (UI, docs/ui/start-menu.md): the choices become the match. `players` 1 is one human against the computer and 2 is two humans. Each human's device is
 ## claimed before the first press (a controller is the first connected pad, a second one the second; the keyboard otherwise), and two on the keyboard share it (Controls' shared
 ## layouts). Intros off starts from the intro's end state, as --nointro does. Nothing of the match exists until this runs.
+## UI's "Practice: getting out of a slide" (the list's row, shown while UiModes.skid_ready): Combat's thrower on one of its planets, player one on the device the menu gives, player two the thrower's.
+func _start_skid_practice(cfg: Dictionary) -> void:
+	var sd: int = _match_seed()
+	var su: Dictionary = _skid_practice_setup(sd)
+	if su.is_empty():
+		return
+	start_match(sd, {"p1": false, "p2": false}, su)
+	var pads: Array = Input.get_connected_joypads()
+	var pad: bool = str(cfg.get("p1", "kb")) == "pad" and not pads.is_empty()
+	if not (bool(cfg.get("keep_devices", false)) and bool(host.hub.claimed[0])):
+		host.hub.slot_device[0] = "pad" if pad else "kb"
+		host.hub.slot_pad[0] = int(pads[0]) if pad else -1
+	host.hub.slot_device[1] = "kb"
+	host.hub.slot_pad[1] = -1
+	host.hub.claimed[0] = true
+	host.hub.claimed[1] = false
+	started = true
+
+
+## The thrower's setup on one of its planets (the seed picks which is tried first), {} where none can be played: no throw along the ground, or no start to begin from (World's starts off or stale).
+static func _skid_practice_setup(sd: int) -> Dictionary:
+	var planets: Array = DirThrower.data().get("planets", [])
+	for i in range(planets.size()):
+		var su: Dictionary = DirThrower.setupFor(int(planets[posmod(sd + i, planets.size())]))
+		if not su.is_empty():
+			return su
+	return {}
+
+
 func _on_menu_started(cfg: Dictionary) -> void:
+	if str(cfg.get("mode", "")) == "skid_practice":
+		_start_skid_practice(cfg)
+		return
 	var two: bool = int(cfg.get("players", 1)) == 2
 	var ai := {"p1": false, "p2": not two}
-	var sd: int = _menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else _match_seed()   # the seed the planet was drawn from, when the menu has drawn one
+	var again: bool = bool(cfg.get("same_start", false)) and not host.setup_used.is_empty()   # the match-over card's rematch on fresh ground
+	var sd: int = host.seed if again else (_menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else _match_seed())   # the seed the planet was drawn from, when the menu has drawn one
 	_menu_seed = sd
-	_planet_next = planet_part(cfg)
-	_mark_pick(cfg)
+	_planet_next = {} if again else planet_part(cfg)
+	if not again:
+		_mark_pick(cfg)
 	_ai_level = str(cfg.get("ai_level", ""))
 	_take_mode(cfg)
 	_size_picked = str(cfg.get("planet_size", ""))
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
-	if bool(cfg.get("intros", true)):
+	_dev_next = [] if bool(cfg.get("keep_devices", false)) and bool(host.hub.claimed[0]) else _devices_of(cfg)
+	if again:
+		# The last start again: its seed and its whole setup (docs/design/the-rematch.md section 0: the same place made whole), with the fighters the card picked. The controls' own keys are read as they stand now.
+		var last: Dictionary = host.setup_used.duplicate(true)
+		for k in ["v2", "assists", "pushMode"]:
+			last.erase(k)
+		last.merge(host.hub.push_part(_dev_next))
+		last.merge(_slots_part(), true)
+		last["intro"] = host.intro_record(sd) if bool(cfg.get("intros", true)) else false
+		start_match(sd, ai, last)
+	elif bool(cfg.get("intros", true)):
 		start_match(sd, ai)
 	else:
 		var su := _planet_setup()
@@ -1729,9 +1865,11 @@ func _on_menu_started(cfg: Dictionary) -> void:
 		su.merge(_waves_part())
 		su.merge(_pace_part())
 		su.merge(_horde_part())
+		su.merge(host.hub.push_part(_dev_next))
 		start_match(sd, ai, su)
 	_planet_next = {}
 	_menu_seed = -1
+	_dev_next = []
 	var pads: Array = Input.get_connected_joypads()
 	var next_pad := 0
 	# Play again (GB-026): each player stays on the controller or keyboard they hold, rather than being dealt the pads again in plug order.
@@ -1764,6 +1902,9 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
 	su["intro"] = false
 	su["aiLevel"] = _ai_level
+	su.erase("pushMode")   # a network match has one player to a PC: the host's is player one's; the joiner's isn't sent to the host yet (hub.push_mode_of(0, ...) on their PC), so the second fighter keeps the stick
+	if host.hub.push_mode_of(0, "pad" if not pad_list.call().is_empty() else "kb") == "face":
+		su["pushMode"] = ["face", "stick"]
 	if str(cfg.get("start_kind", "")) != "" and su.has("arena"):
 		su["startKind"] = str(cfg["start_kind"])   # what the host picked, for the joining PC's card: a word only, the match reads setup.arena (net/offer.gd checks both)
 	su["horde"] = UiData.horde_on()   # no network card picks a mode yet: a build with Simulation's switch on plays the horde over the network (two seats), any other build a plain match (Netcode's horde-lan-pick)
@@ -1777,16 +1918,21 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	return {"seed": sd, "setup": su}
 
 
+## The pads a network start picks from. Godot gives a script no way to plug one in, so a check hands its own list here.
+var pad_list: Callable = Callable(Input, "get_connected_joypads")
+
+
 ## A network match from a setup (the host's, or the one this PC adopts from the host): this PC's player on the hub's `slot` (a joining
 ## PC plays the second fighter), the other slot left to the link. Its planet may load over frames (lan_building).
 func lan_start(seed: int, ai: Dictionary, setup: Dictionary, slot: int) -> void:
 	start_match(seed, ai, setup)
-	var pads: Array = Input.get_connected_joypads()
+	var pads: Array = pad_list.call()
 	for s in range(2):
 		var mine: bool = s == slot
 		host.hub.slot_device[s] = "pad" if mine and not pads.is_empty() else "kb"
 		host.hub.slot_pad[s] = int(pads[0]) if mine and not pads.is_empty() else -1
 		host.hub.claimed[s] = mine
+	host.hub.set_net_seat(slot, pads)   # Controls' one seat (switches.netSeat; off, this does nothing): the device last used drives this PC's fighter
 	split_rig.test_human_slot = slot   # this PC's player is the human for the camera; the other fighter is a person too, on the other PC
 	split_rig.net_seat = slot   # ... and the picture is that player's alone, never a split (Camera's net-seat; Orb's LAN notes, 2026-12-20)
 	started = true
@@ -1849,6 +1995,8 @@ func _input(e: InputEvent) -> void:
 	if touch != _touch_last:
 		_touch_last = touch
 		ui_hud.set_option("touch_ui", touch)
+	if not (e is InputEventKey and ui_hud.is_feedback_open()):
+		host.hub.note_input(e)   # Controls: what was last used, menus and loading screens included (it moves no seat)
 	if host.loading():
 		return   # a planet is loading: no match to press into
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
@@ -1896,6 +2044,9 @@ var _pad_stick_right: Dictionary = {}   # device -> the right stick (the strike 
 
 
 func _pad_event(e: InputEvent) -> void:
+	# Back alone: UI's button page, over a menu or not (Controls' hub.page_press; harmless until UI's call is here). Deferred, so the hub has the release first.
+	if e is InputEventJoypadButton and host.hub.page_press(e.device, SimInputNames.PAD_BUTTONS.get(e.button_index, ""), e.pressed) and ui_hud.has_method("buttons_page_toggle"):
+		ui_hud.call_deferred("buttons_page_toggle")
 	if ui_hud.is_overlay_open():
 		# A dropped controller is back and UI's pause card waits for its first press (ui_hud.pad_returned, job 14): that press goes to the hub, which gives the controller its slot, and then the card closes
 		# (pad_claimed), so nobody plays a moment against the computer. A pad that already holds a slot is the HUD's, as for any pause.
@@ -2140,7 +2291,7 @@ const WINDOWED_SIZE := Vector2i(1280, 720)
 ## UI's options for Controls' two charge settings: slot 0's, and with _p2 slot 1's.
 const CHARGE_OPTIONS: Array = ["latch_charge", "latch_charge_p2", "charges_off", "charges_off_p2"]
 ## UI's options for Controls' right-hand attacks (SimInputHub): each is slot 0's, and with _p2 slot 1's. They are listed in Settings only while timing.json switches.rightStick is on.
-const RIGHT_HAND_OPTIONS := {"hand_layout": "set_hand_layout", "dpad_mirror": "set_mirror", "strike_style": "set_strike_style", "brace_style": "set_brace_style", "target_tap": "set_tap_level"}
+const RIGHT_HAND_OPTIONS := {"hand_layout": "set_hand_layout", "dpad_mirror": "set_mirror", "strike_style": "set_strike_style", "brace_style": "set_brace_style", "target_tap": "set_tap_level", "struggle_push": "set_push_mode"}
 ## The hold-or-toggle options and the action each is for (Controls' SimInputHub.set_hold_style; docs/controls/hold-toggles.md); each has a _p2.
 const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge", "charge_style": "power", "transform_style": "transform"}
 ## The options a web page's URL may set (parse_args): off unless the URL names them. Those in LOCAL_ONLY_ARGS start
@@ -2148,8 +2299,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
 ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
 ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
 ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "groundrims", "nogroundrims", "groundkept", "nogroundkept", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "shore", "kindedge", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "groundrims", "nogroundrims", "groundkept", "nogroundkept", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "shore", "kindedge", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
 
 
 ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
@@ -2265,6 +2416,8 @@ func _finish() -> void:
 		if OS.has_feature("web"):
 			# For browser drivers (research/engine-spike/tools/bench-browser.mjs polls window.__benchResult).
 			JavaScriptBridge.eval("window.__benchResult = %s;" % JSON.stringify(res), true)
+	if args.has("groundread"):
+		await RenderGroundRead.run(self, args["groundread"])
 	if args.has("shot"):
 		await RenderingServer.frame_post_draw
 		var img: Image = get_viewport().get_texture().get_image()

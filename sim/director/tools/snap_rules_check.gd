@@ -45,6 +45,10 @@ func _init() -> void:
 	_escape()
 	_computer()
 	_carry()
+	_stickAway()
+	_steerTidy()
+	_bAway()
+	_farOpening()
 	DirInterrupt.setGrabChargeForce(-1)
 	print("SNAP RULES: %d check(s) failed" % failed)
 	quit(1 if failed > 0 else 0)
@@ -83,7 +87,7 @@ func _step(S: SimState, a, b) -> void:
 	SimCore.step(S, [a if a != null else SimIntent.new(), b if b != null else SimIntent.new()])
 	for e in S.out.fx:
 		if String(e.type) == "cue":
-			cues.append({"kind": String(e.kind), "text": String(e.text), "actor": int(e.actor), "amount": float(e.amount), "tick": S.tick})
+			cues.append({"kind": String(e.kind), "text": String(e.text), "source": String(e.source), "actor": int(e.actor), "amount": float(e.amount), "tick": S.tick})
 	for l in S.out.feed:
 		feed.append("%d %s: %s" % [S.tick, str(l.tag), str(l.sub)])
 	S.out.fx.clear()
@@ -470,3 +474,237 @@ func _carry() -> void:
 	var miss: Dictionary = _cue("snap_miss", 0)
 	ok(not miss.is_empty() and miss.text == "drift" and DirBands._sg(A, DirBands.SN_CT) == 0, "a drift miss keeps the brake: no carry (%s)" % str(miss.get("text", "caught")))
 	SimCore.dispose(S)
+
+
+## The right stick's intent: pushed out this tick (push), or nothing on it.
+func _rs(mx: float, push: bool) -> SimIntent:
+	var i := SimIntent.new()
+	i.mx = mx
+	i.rsStart = push
+	i.rsHeld = push
+	i.rsDir = SimStrikeRead.RIGHT
+	return i
+
+
+## press.padAnswers, the right stick with the left stick held away, inside the well and beyond it: a flick starts no flight
+## (he is never flown back toward the rival), taunts nobody and says "Steering away"; a hold charges where he stands, is thrown there if let go still steering away, and flies in
+## if let go with the stick back; in reach nothing changes (gravity-well-reading.md ruling 2). His facing is not read: a free
+## fighter faces his rival every tick (SimFighter), pressed or not, so the flight is what these can catch.
+func _stickAway() -> void:
+	DirBlast.setPadForce(1)
+	DirStick.setForce(1)
+	DirInterrupt.setGrabChargeForce(1)
+	for bh in [10.0, 25.0]:
+		var S0 := _pair(bh)
+		var A0 = S0.fighters[0]
+		for _t in range(5):
+			_step(S0, _in(false, -1.0), null)
+		cues.clear()
+		_step(S0, _rs(-1.0, true), null)
+		var let_go := _rs(-1.0, false)
+		let_go.rsRelease = true
+		_step(S0, let_go, null)
+		var went: bool = false
+		var back0: bool = false
+		var mark0: float = _apart(S0)
+		for _t in range(30):
+			went = went or DirBands.pending(A0) or A0.rush != null
+			back0 = back0 or _cameBack(S0, mark0)
+			_step(S0, _in(false, -1.0), null)
+		ok(not went and not back0 and _cue("taunt_start", 0).is_empty(), "padAnswers, %d bh: a flick while steering away starts no flight and no taunt, and he isn't flown back (flew %s, came back %s)" % [int(bh), str(went), str(back0)])
+		ok(String(_cue("stick_refused", 0).get("source", "")) == "steering", "... and says Steering away ('%s')" % String(_cue("stick_refused", 0).get("source", "")))
+		SimCore.dispose(S0)
+	var S := _pair(10.0)
+	var A = S.fighters[0]
+	for stays in [true, false]:
+		if not stays:
+			SimCore.dispose(S)
+			S = _pair(10.0)
+			A = S.fighters[0]
+		for _t in range(5):
+			_step(S, _in(false, -1.0), null)
+		cues.clear()
+		_step(S, _rs(-1.0, true), null)
+		ok(DirBrawl.inPlace(A) and not DirBands.pending(A), "padAnswers: a push while steering away charges where he stands from the push")
+		var out := _rs(-1.0, false)
+		out.rsHeld = true
+		var went: bool = false
+		var mark: float = _apart(S)
+		for _t in range(100):   # past the ticks a charge would go by itself at
+			_step(S, out, null)
+			went = went or DirBands.pending(A) or _cameBack(S, mark)
+		ok(not went and DirBrawl.inPlace(A) and _cue("stick_refused", 0).is_empty(), "... and it stays there while the stick is kept out, however long")
+		if stays:
+			var up := _rs(-1.0, false)
+			up.rsRelease = true
+			_step(S, up, null)
+			var flew: bool = false
+			for _t in range(20):
+				flew = flew or DirBands.pending(A) or A.rush != null or _cameBack(S, mark)
+				_step(S, _in(false, -1.0), null)
+			ok(not flew and String(_cue("charge_drop", 0).get("text", "")) == "reach", "... let go while still steering away, it's thrown where he stands, with no flight")
+		else:
+			var still := _rs(0.0, false)
+			still.rsHeld = true
+			_step(S, still, null)
+			_step(S, still, null)
+			ok(DirBands.pending(A), "... the left stick back with the right still out, it flies in, as a held Y does")
+	SimCore.dispose(S)
+	S = _pair(1.0)
+	for _t in range(5):
+		_step(S, _in(false, -1.0), null)
+	cues.clear()
+	_step(S, _rs(-1.0, true), null)
+	var tap := _rs(-1.0, false)
+	tap.rsRelease = true
+	_step(S, tap, null)
+	for _t in range(20):
+		_step(S, _in(false, -1.0), null)
+	ok(String(_cue("stick_refused", 0).get("source", "")) != "steering", "padAnswers: in reach a flick strikes while he gives ground")
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	DirStick.setForce(-1)
+	DirBlast.setPadForce(-1)
+
+## press.padAnswers, B held with the left stick held away inside the well: it waits where he stands, as a held Y does, and is
+## not dropped on the tick it starts (the line reads B's button, not Y's).
+func _bAway() -> void:
+	DirBlast.setPadForce(1)
+	DirInterrupt.setGrabChargeForce(1)
+	var hold: int = int(DirBands.data().charge.heavy.holdTicks)
+	var S := _pair(10.0)
+	var A = S.fighters[0]
+	_step(S, _in(false, -1.0), null)
+	var down := _in(false, -1.0)
+	down.sig = true
+	down.sigHeld = true
+	_step(S, down, null)
+	var still := _in(false, -1.0)
+	still.sigHeld = true
+	for _t in range(hold + 20):
+		_step(S, still, null)
+	ok((DirBands._sg(A, DirBands.SN_F) & DirBands.SNF_HOLD) != 0 and _cue("charge_feint", 0).is_empty(), "padAnswers: B held, the stick held away inside the well, waits where he stands")
+	var back := _in(false, 0.0)
+	back.sigHeld = true
+	_step(S, back, null)
+	ok(DirBands.pending(A) and (_req(A) & DirBands.CHARGE) != 0, "... the stick back at rest, B still down: it flies in")
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	DirBlast.setPadForce(-1)
+
+
+## press.padAnswers: a punish or a riposte the right stick sends from far gains no crouch (its opening is its own).
+func _farOpening() -> void:
+	DirBlast.setPadForce(1)
+	var S := _pair(25.0)
+	var A = S.fighters[0]
+	DirStick.asking = true
+	DirBands.begin(S, A, S.fighters[1], SimAct.HEAVY, 0, S.tick, DirInterrupt.OPEN_PLAIN)
+	DirStick.asking = false
+	ok(DirBands.pending(A) and DirInterrupt.gi(A, DirInterrupt.APPR_WIND) == 0, "padAnswers: a punish from far goes at once, no crouch (%d)" % DirInterrupt.gi(A, DirInterrupt.APPR_WIND))
+	SimCore.dispose(S)
+	DirBlast.setPadForce(-1)
+
+
+## press.padAnswers, the planted push's finer points: a flick across a hit-stop is still a flick; a far X beside the charge is
+## no taunt; and a rollback across the release throws the same.
+func _steerTidy() -> void:
+	DirBlast.setPadForce(1)
+	DirStick.setForce(1)
+	DirInterrupt.setGrabChargeForce(1)
+	var S := _steerPush()
+	S.dirS.stop = 0.5   # a hit-stop on the tick after the push, longer than the stick's dwell
+	for _t in range(40):
+		_step(S, _in(false, -1.0), null)
+	ok(String(_cue("stick_refused", 0).get("source", "")) == "steering", "padAnswers: a flick across a hit-stop still says Steering away ('%s')" % String(_cue("stick_refused", 0).get("source", "")))
+	SimCore.dispose(S)
+
+	S = _steerPush()
+	var A = S.fighters[0]
+	var out := _rs(-1.0, false)
+	out.rsHeld = true
+	for _t in range(20):
+		_step(S, out, null)
+	_bring(S, 10.0)
+	_step(S, out, null)
+	var in_well: bool = DirBands.heldAwayIn(S, A, S.fighters[1])   # the tap must take the in-well way in, where a taunt's mark is set
+	cues.clear()
+	var tap := _rs(-1.0, false)
+	tap.rsHeld = true
+	tap.light = true
+	tap.lightHeld = true
+	_step(S, tap, null)
+	ok(String(_cue("press_refused", 0).get("source", "")) == "charging" and _cue("taunt_start", 0).is_empty() and DirBrawl.inPlace(A), "padAnswers: X from far while the stick charges is no taunt, and says Charging")
+	ok(in_well and (DirBands._sg(A, DirBands.SN_F) & DirBands.SNF_AWAY) == 0, "... and leaves no taunt's mark for a later hold (in the well %s)" % str(in_well))
+
+	# a snapshot with the charge planted, its release, the restore and the same release again
+	var snap: NetSnapshot = NetSnapshot.take(S)
+	var first: Array = _steerRelease(S)
+	NetSnapshot.restore(S, snap)
+	var again: Array = _steerRelease(S)
+	ok(first[0] == "reach" and again[0] == first[0] and again[1] == first[1], "padAnswers: a rollback across the release throws it the same ('%s' then '%s')" % [first[0], again[0]])
+	SimCore.dispose(S)
+
+	# the rival brought into reach after 80 ticks, the right stick still out and the left still away: it never goes by itself
+	S = _steerPush()
+	A = S.fighters[0]
+	var kept := _rs(-1.0, false)
+	kept.rsHeld = true
+	for _t in range(80):
+		_step(S, kept, null)
+	for _t in range(10):
+		_bring(S, 1.0)
+		_step(S, kept, null)
+	var near: bool = DirBands.band(A, S.fighters[1]) == DirBands.CLOSE
+	ok(near and DirBrawl.inPlace(A) and not DirBands.pending(A) and _cue("charge_drop", 0).is_empty(), "padAnswers: the rival come into reach, the stick still out while steering away: nothing is thrown (in reach %s)" % str(near))
+	_bring(S, 1.0)
+	var lift := _rs(-1.0, false)
+	lift.rsRelease = true
+	_step(S, lift, null)
+	ok(not DirBrawl.inPlace(A), "... until it's let go")
+	SimCore.dispose(S)
+	DirInterrupt.setGrabChargeForce(-1)
+	DirStick.setForce(-1)
+	DirBlast.setPadForce(-1)
+
+
+## Puts the rival bh body heights off A, level with him and still.
+func _bring(S: SimState, bh: float) -> void:
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	D.x = SimWrap.wrap(A.x + bh * BH)
+	D.y = A.y
+	D.vx = 0.0
+	D.vy = 0.0
+
+
+## How far apart along the ground A and the rival are. A scripted flight moves him without setting his speed, so whether
+## he was flown back is read from this.
+func _apart(S: SimState) -> float:
+	return absf(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x))
+
+
+## Whether A is now over a body height nearer the rival than the mark.
+func _cameBack(S: SimState, mark: float) -> bool:
+	return _apart(S) < mark - BH
+
+
+## A match with A ten body heights off, steering away, and the right stick just pushed.
+func _steerPush() -> SimState:
+	var S := _pair(10.0)
+	for _t in range(5):
+		_step(S, _in(false, -1.0), null)
+	cues.clear()
+	_step(S, _rs(-1.0, true), null)
+	return S
+
+
+## Lets the right stick go, the left still away, and runs on: what the charge said, and the state after.
+func _steerRelease(S: SimState) -> Array:
+	cues.clear()
+	var up := _rs(-1.0, false)
+	up.rsRelease = true
+	_step(S, up, null)
+	for _t in range(20):
+		_step(S, _in(false, -1.0), null)
+	return [String(_cue("charge_drop", 0).get("text", "")), SimHash.stateHash(S)]

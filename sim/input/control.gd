@@ -14,6 +14,7 @@ static func control(S: SimState, f, intent) -> void:
 		DirAI.aiInput(S, f)
 	elif intent != null:
 		SimIntent.applyIntent(i, intent)
+	DirThrower.input(S, f, i)   # a match set up for the computer thrower: player one's LT and nothing else, and its own presses; any other match reads one empty slot
 	if f.stunTicks > 0:
 		SimDir.pressInStun(S, f, i)
 	SimWounds.gateIntent(f, i)   # S3a: stagger, daze and broken legs

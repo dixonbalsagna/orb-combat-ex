@@ -22,7 +22,7 @@ static func stage_edge(stage: int) -> float:
 
 ## Whether b is a beam of the trial: one that is a thing in space, with a hit of its own.
 static func on(b) -> bool:
-	return b != null and float(b.sv) > 0.0 and float(b.hw) > 0.0
+	return b != null and float(b.hw) > 0.0      # a beam running on through its loser has no speed of its own (sv 0)
 
 
 ## The half-width beam b is drawn at now (t: the sim's clock of its fight), or -1. A change while it is lit is reached within `edge.ease_ticks` ticks.

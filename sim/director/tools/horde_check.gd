@@ -22,7 +22,7 @@ extends SceneTree
 ## T36: bodies felled in the air, by every blow and blast, fall flight off and on, land or go away within 300 ticks (Orb's playtest item 15).
 ## T37 (rulings-2026-12-20.md section 3): a blow that doesn't fell knocks its body away along its line, by weight, at a rise of its own (a face button a
 ## little, the stick up or down), and it keeps its height through the reel; a shot knocks along its shooter's line; off, it stands still as before.
-## T38 (section 1): toughness by kind and wave (two players x twoMul, at most twice by wave), and a bruiser's guard from the third wave (a front blow half).
+## T38 (section 1): toughness by kind and wave (two players x twoMul, at most twice by wave), and a bruiser's guard from guard.fromWave, the second wave since 27 December (a front blow half).
 ## T39 (section 2, Combat's hard rule): the juggle's piece picker never throws one of the last two pieces a seat threw at a body, never comes up
 ## empty, and takes Animation's slam first; the four pools by fighter are shaped so it can't (juggle pools 3 or more, slam pools apart from them).
 ## T40 (section 2, the juggle on: S.jugOn): a spent toughness breaks the body (a light in the air sends it at the table's rise and speed, a light on
@@ -49,9 +49,11 @@ extends SceneTree
 ## fell is dropped, said, with no step. Each against auto-target on (the control).
 ## T42 (section 4, the host's waves): for each count 1 to 12, its waves' rows (a short run spread over the rows, its last the last row's mix;
 ## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
+## T50 (section 2a, "Harder for two"): with two players, both up, a pack blow's damage goes by the run's waves (pack.twoPlayers.damageByWaves), and
+## is the plain blow's from four waves up, for one player, and for a second blow on the very tick one goes down; a two-wave run's last bruisers guard.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47", "t48", "t49"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47", "t48", "t49", "t50"]
 
 var fails: int = 0
 var checks: int = 0
@@ -62,6 +64,8 @@ var t30Sum: Array = []      # -- --t30sum=<file>,<file>,<file>: the batch of all
 const T30_WIDE: int = 96        # the nightly's matches: seeds 1 to 96
 const T30_LATE_MOST: int = 8    # of the 96: the most matches that may have a rest swing still turning at the next wave. 4 on 2026-12-25 (seeds 24, 42, 74, 85), Encounter's to mend after the copy
 const T30_LATE: String = "not at rest 2 s before the wave"
+const T30_SIZE: Array = [45.0, 135.0]   # a rest turn's smallest and biggest size (Game Design), whatever the data says while a control runs
+const T30_TIGHT_MOST: int = 20   # over the night's 96: at most 1 rest in this many may go without a turn for want of room (the Executive Producer, 28 December)
 var t30Narrow: bool = false   # -- --t30-narrow: T30's negative control (rest sizes 45 to 60 only: its batch row must fail)
 
 
@@ -109,12 +113,18 @@ const PRE_FINISH: Array = ["t40", "t43", "t44", "t45", "t46", "t48", "t49"]
 var npOwn: Dictionary = {}
 
 
-## True when the body the fighter faced (k) is broken and past the leash: the hold's take turns to the nearest in the fight instead (DirHorde._holdStep).
-func _pastLeashBroken(S: SimState, s: int, k: int) -> bool:
+## True when the body the fighter faced (k) is broken and past the leash: the hold's take turns to the nearest in the fight instead (DirHorde._holdStep). Read as the take read it: a flight that
+## starts on this tick (started) has made its first step since, which can bring k back inside the leash (seed 5, tick 3983, 28 December).
+func _pastLeashBroken(S: SimState, s: int, k: int, started: bool) -> bool:
 	if k < 0 or k >= S.fighters.size():
 		return false
+	var A = S.fighters[s]
 	var M = S.fighters[k]
-	return DirHorde.broken(M) and DirBands.dist(S.fighters[s], M) > float(DirInterrupt.data().target.leashBh) * DirBands.BH
+	var lsh: float = float(DirInterrupt.data().target.leashBh) * DirBands.BH
+	var was: float = _gapAtLeash(S, A, M, started)
+	if DirHorde.broken(M) and was > lsh:
+		print("  T16 read: a hold's take with p%d broken and let go: %.2f bh off as it chose, %.2f after the flight's first step (the leash %.0f)" % [k, was / DirBands.BH, DirBands.dist(A, M) / DirBands.BH, lsh / DirBands.BH])
+	return DirHorde.broken(M) and was > lsh
 
 
 ## True when body k is broken and between its hit windows (DirHorde._gone): a press reads its seat as having no live target (DirHorde._live),
@@ -186,14 +196,33 @@ func _trialState() -> void:
 	var rows: Array = doc.rows if doc is Dictionary and doc.get("rows") is Array else []
 	var keys: int = 0
 	var wrong: Array = []
-	for row in rows:
-		for k in [row] + (row.get("more", []) as Array):
-			keys += 1
-			var at = JSON.parse_string(FileAccess.get_file_as_string("res://" + String(k.get("file", row.file))))
-			for part in k.path:
-				at = at.get(part) if at is Dictionary else null
-			if str(at) != str(k.to):
-				wrong.append("%s %s is %s" % [String(row.id), ".".join(PackedStringArray(k.path)), str(at)])
+	var mine: Array = []   # tools/copy-list.txt: the next copy's own rows (orb-state.mjs --as-copy); not there: every row
+	if FileAccess.file_exists("res://tools/copy-list.txt"):
+		for line in FileAccess.get_file_as_string("res://tools/copy-list.txt").split("\n"):
+			var id: String = line.get_slice("#", 0).strip_edges()
+			if id != "":
+				mine.append(id)
+	var held: Dictionary = {}
+	var left: int = 0
+	for listed in [true, false]:
+		for row in rows:
+			if (mine.is_empty() or mine.has(String(row.id))) != listed:
+				continue
+			left += 0 if listed else 1
+			for k in [row] + (row.get("more", []) as Array):
+				var key: String = "%s %s" % [String(k.get("file", row.file)), ".".join(PackedStringArray(k.path))]
+				var at = JSON.parse_string(FileAccess.get_file_as_string("res://" + String(k.get("file", row.file))))
+				for part in k.path:
+					at = at.get(part) if at is Dictionary else null
+				if listed:
+					held[key] = true
+					keys += 1
+					if str(at) != str(k.to):
+						wrong.append("%s %s is %s" % [String(row.id), key, str(at)])
+				elif str(at) == str(k.to) and not held.has(key):
+					wrong.append("%s %s is on, and the copy's list does not name it" % [String(row.id), key])
+	if not mine.is_empty():
+		print("   the copy's list: %d rows left out" % left)
 	ok(keys > 0 and wrong.is_empty() and SimHorde.enabled(), "--trial: every key of the trial list is on in the data (%d keys, %d not: %s), and Pile-On too (%s)" % [keys, wrong.size(), ", ".join(PackedStringArray(wrong)), str(SimHorde.enabled())])
 
 
@@ -638,6 +667,40 @@ func _t5() -> void:
 		if SimCore.ended(S2):
 			break
 	ok(S2.horde.over == 2 and SimCore.ended(S2), "alone, going down ends the run (over %d)" % S2.horde.over)
+	for stays in [0, 1]:
+		_t5leave(stays)
+
+
+## One player is down when the other's seat empties. Both ways of leaving reach the sim as SimCore.toggleAI before a tick: a pad taken out on one PC (the
+## host's toggle_ai), and a PC that drops out of an online match (NetSession._switch). Who stays may be either seat: online, each PC keeps its own.
+func _t5leave(stays: int) -> void:
+	var who: String = "seat %d stays, seat %d leaves" % [stays, 1 - stays]
+	for way in ["up", "down", "back"]:
+		var S := _horde(17, true, PLAYS)
+		var P = S.fighters[stays]
+		var Q = S.fighters[1 - stays]
+		_t7step(S, 30)
+		if way != "up":
+			DirHorde._down(S, P)
+		_t7step(S, 5)
+		ok(S.horde.over == 0 and P.hd.phase == (2 if way == "up" else 7), "%s: before it leaves the run is on (%s)" % [who, "both up" if way == "up" else "the one who stays is down"])
+		if way == "back":
+			SimCore.toggleAI(S, stays)   # the downed one leaves first: who's left is up, and plays on
+			_t7step(S, 5)
+			ok(P.out and S.horde.over == 0, "%s: the downed one gone too, the other plays on" % who)
+			SimCore.toggleAI(S, 1 - stays)
+			_t7step(S, 5)
+			SimCore.toggleAI(S, stays)   # ... then the other leaves, and the downed one comes back to a run with nobody up
+		else:
+			SimCore.toggleAI(S, 1 - stays)
+		S.out.fx.clear()
+		SimCore.step(S, [SimIntent.new() if S.fighters[0].ai == null else null, SimIntent.new() if S.fighters[1].ai == null else null, null, null, null])
+		var said: Array = S.out.fx.filter(func(e): return e.type == "cue" and String(e.kind) == "horde_over").map(func(e): return String(e.text))
+		if way == "up":
+			ok(Q.out and S.horde.over == 0 and said.is_empty(), "%s: the one who stays is up, and the run goes on" % who)
+		else:
+			ok(Q.out and S.horde.over == 2 and SimCore.ended(S) and said == ["down"], "%s, %s: the run ends on that tick as down, said once (over %d, %s)" % [who, "the one who stays is down" if way == "down" else "the downed one comes back alone", S.horde.over, str(said)])
+		SimCore.dispose(S)
 
 
 ## T6, a heavy's fall (Game Design's page section 1: "a heavy launches it for real, through buildings, by the launch that exists"; Encounter's
@@ -662,9 +725,6 @@ func _t6() -> void:
 	var went: int = 0
 	var struck: int = 0
 	var away: int = 0
-	var tipSends: int = 0   # with the tips on (section 2.1's note): building sends followed, the course tipped toward the building, and before its strike
-	var tipTurned: int = 0
-	var tipEarly: int = 0
 	var names: Dictionary = {}
 	var cas0: float = S.world.casualties
 	for k in range(40):
@@ -701,16 +761,9 @@ func _t6() -> void:
 		var b = S.buildings[bi]
 		var hp0: float = b.hp
 		went += 1
-		var tippedAt: int = -1
-		var struckAt: int = -1
 		for _t in range(900):
 			A.hp = A.maxhp   # (the check's: the seat stays up while the flight is followed)
 			SimCore.step(S, [SimIntent.new(), null, null, null, null])
-			for ev in S.out.fx:
-				if tippedAt < 0 and ev.type == "cue" and String(ev.kind) == "swing_place" and String(ev.source) == "tip" and String(ev.text) == "building":
-					tippedAt = S.tick
-			if struckAt < 0 and (b.hp < hp0 or not b.alive):
-				struckAt = S.tick
 			S.out.fx.clear()
 			S.out.feed.clear()
 			if M.out:
@@ -719,20 +772,102 @@ func _t6() -> void:
 			struck += 1
 		if M.out:
 			away += 1
-		if DirSwing.tipOn():
-			tipSends += 1
-			tipTurned += 1 if tippedAt >= 0 else 0
-			tipEarly += 1 if tippedAt >= 0 and (struckAt < 0 or tippedAt < struckAt) else 0
 		M = _inFight(S, 900)
 	print("      T6: %d falls over the town, chosen: %s" % [tried, str(names)])
 	ok(tried == 40 and planned == tried and knock == 0, "T6: a heavy's fall is planned by the launch planner, never the knock-back (%d of %d planned, %d knock-backs)" % [planned, tried, knock])
 	ok(offered > 0 and chosen > 0, "T6: a building in the blow's cone is offered (%d of %d places over the town) and taken (%d)" % [offered, tried, chosen])
 	ok(went > 0 and struck == went and away == went, "T6: sent at a building, the body goes through it (%d of %d struck) and goes away once it has landed (%d)" % [struck, went, away])
-	if DirSwing.tipOn():
-		ok(tipTurned > 0 and tipEarly == 0, "T6 with the tips on (section 2.1's note): the course tipped toward the building after %d of %d sends, at the landing, never before the strike (%d early)" % [tipTurned, tipSends, tipEarly])
 	ok(S.world.casualties == cas0 and cas0 == 0.0, "T6: nobody dies (bystander deaths %.0f)" % S.world.casualties)
 	ok(drew == 0, "T6: a heavy's fall draws nothing from the match's stream (%d of %d drew)" % [drew, tried])
 	SimCore.dispose(S)
+	if DirSwing.tipOn():
+		_t6tips()
+
+
+## T6 with the tips on (Game Design, rulings-2026-12-15.md section 2.1's note): a send at a building that stands tip.minDeg or more off the course tips the course toward it once the body has landed, never before the strike.
+## Every fall begins from the same quiet moment (a snapshot), so no earlier fall's tip is still turning or resting (tip.minSec). A send at a building on course already isn't meant to tip and isn't counted. Each send says what became of its tip.
+func _t6tips() -> void:
+	var S: SimState = _horde(5)
+	var M = _inFight(S, 600)
+	for _t in range(600):
+		if not S.swing.active:
+			break
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+	M = _inFight(S, 600)
+	if M == null or S.swing.active:
+		ok(false, "T6 with the tips on: saw nothing: no quiet moment with a pack body in the fight")
+		SimCore.dispose(S)
+		return
+	var k: int = S.fighters.find(M)
+	var snap = NetSnapshot.take(S)
+	var town: float = _town(S)
+	var least: float = float(SimHorde.data().tip.minDeg)
+	var falls: int = 0
+	var onCourse: int = 0
+	var meant: int = 0
+	var turned: int = 0
+	var early: int = 0
+	for at in range(320):
+		if meant >= 5:
+			break
+		NetSnapshot.restore(S, snap)
+		var A = S.fighters[0]
+		M = S.fighters[k]
+		var face: float = 1.0 if at % 2 == 0 else -1.0
+		var x: float = SimWrap.wrap(town + float((at / 4) - 40) * 41.0 * SimConst.WS)
+		_ready(S, A, M, x)
+		A.x = SimWrap.wrap(x - 60.0 * face)
+		A.face = face
+		if at % 4 >= 2:
+			M.y += 160.0
+			A.y = M.y
+		S.horde.up = 99   # (the check's: no fall here clears a wave)
+		S.horde.felled = at   # (the planner's draw is keyed on the run's falls)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		DirHorde._fell(S, A, M, 3)
+		falls += 1
+		var bi: int = -1
+		for ev in S.out.fx:
+			if ev.type == "launch_plan" and String(ev.chosen) == "BUILDING SMASH":
+				bi = int(String(ev.text).split("|")[0].split(" ")[1].split("#")[1])
+		if bi < 0:
+			continue
+		var off: float = absf(DirSwing._buildingTurn(S, A, bi))
+		if off < least:
+			onCourse += 1
+			continue
+		meant += 1
+		var b = S.buildings[bi]
+		var hp0: float = b.hp
+		var said: Array = []
+		var tip: int = -1
+		var struck: int = -1
+		var landed: int = -1
+		for t in range(960):
+			for l in S.out.feed:
+				if String(l.tag) == "SWING tip":
+					said.append(String(l.sub))
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if tip >= 0 or (landed >= 0 and t > landed + 60):
+				break
+			A.hp = A.maxhp
+			SimCore.step(S, [SimIntent.new(), null, null, null, null])
+			for ev in S.out.fx:
+				if tip < 0 and ev.type == "cue" and String(ev.kind) == "swing_place" and String(ev.source) == "tip" and String(ev.text) == "building":
+					tip = t
+			if struck < 0 and (b.hp < hp0 or not b.alive):
+				struck = t
+			if landed < 0 and M.out:
+				landed = t
+				if tip < 0:
+					said.append("(landed: rest rule '%s', turning %s, a tip waiting %s)" % [DirSwing.restRule(S), str(S.swing.active), str(DirHorde.tipWaiting(S))])
+		turned += 1 if tip >= 0 else 0
+		early += 1 if tip >= 0 and (struck < 0 or tip < struck) else 0
+		print("  T6 read: fall %d, building %d, %.1f degrees off: struck on tick %d, landed %d, tipped %d; said: %s" % [at, bi, off, struck, landed, tip, "; ".join(said)])
+	SimCore.dispose(S)
+	ok(meant >= 3 and turned == meant and early == 0, "T6 with the tips on (section 2.1's note): %sthe course tipped toward the building after %d of %d sends meant to (3 at least; %s degrees off or more), at the landing, never before the strike (%d early); %d more sends at a building on course already, %d falls in all" % ["saw nothing, or too little: " if meant < 3 else "", turned, meant, str(least), early, onCourse, falls])
 
 
 ## The first pack body in the fight, stepping an idle pad up to `ticks` ticks for one; null if none comes.
@@ -937,20 +1072,29 @@ func _t7leave() -> void:
 	for k in range(SimHorde.seats, S.fighters.size()):
 		S.horde.mark[k] = 0   # (the check's: whichever place refills next arrives at seat 1, the one with no body on it)
 	var E = null
-	for _t in range(3000):
+	var waited: int = 0
+	var fell: int = 0
+	while waited < 3000:
 		for k in range(SimHorde.seats, S.fighters.size()):
 			var f = S.fighters[k]
 			if not f.out and f.hd.phase == 1 and f.rush != null and f.rush.tgt == B:
 				E = f
 		if E != null:
 			break
+		var on0: int = 0
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+			on0 += 1 if not S.fighters[k].out and S.horde.mark[k] == 0 else 0
 		for k in range(SimHorde.seats, S.fighters.size()):
+			if S.horde.mark[k] == 0 and on0 < 2:
+				continue   # one stays on seat 0: a place arrives at the seat with fewer on it, so the next comes to seat 1 (with none on either it goes to seat 0, again and again)
 			if not S.fighters[k].out and S.fighters[k].hd.phase >= 2 and S.fighters[k].hd.phase <= 5:
+				fell += 1
 				S.horde.up = 99
 				DirHorde.fell(S, k)   # (the check's: bodies fall so places refill, until one arrives at seat 1)
 				break
 		_t7step(S, 1)
-	ok(E != null, "T7b: a place arriving at seat 1")
+		waited += 1
+	ok(E != null, "T7b: a place arriving at seat 1 (after %d ticks and %d falls; seat 1 %s, the wave has %d left to send)" % [waited, fell, "away" if B.out else "in, phase %d" % B.hd.phase, DirHorde._left(S.horde)])
 	if E != null:
 		var ey: float = E.y
 		var etop: float = E.y
@@ -1424,6 +1568,7 @@ func _t13() -> void:
 	_t13edgeC()
 	_t13between()
 	_t13rules()
+	_t13smash()
 
 
 ## S5, the shot at the wrong one: the target 4 bh behind, a body 6 bh in front, the stick toward it, RB with X. On: the bolt goes at the one
@@ -1886,6 +2031,57 @@ func _t13between() -> void:
 	ok(res[1][1] >= 0 and res[1][2], "T13 S13: the control: off, the shot flies at p%d, which isn't in the fight (%s)" % [res[1][1], str(res[1][2])])
 
 
+## A press while the target is a smash on its way, the stick down and nobody near: a swing at the air, the target kept, nothing said, and held on it flies
+## after nobody (rulings-2026-12-21 section 2, point 1: "another body in reach, or nothing"). As before 28 December it turned to the nearest body, 30 bh
+## off, which was the target from then on with no word (T14, seed 7). The broken body flies in a flight slot, as in Orb's state: left in its place
+## (main's data) it would be the nearest body itself, and the old turn turned to nobody else.
+func _t13smash() -> void:
+	var res: Array = []
+	for old in [false, true]:
+		_tOn(true)
+		_hOn(true)
+		var S := _stage([[2.0, 0.0, 1], [30.0, 0.0, 1]], 1.0, false, {"juggle": true, "hordeFlight": true})
+		_t40press(S, SimHorde.seats, 1)
+		var k: int = _t40body(S)
+		if k < 0:
+			res.append(["nobody broken"])
+			SimCore.dispose(S)
+			continue
+		var A = S.fighters[0]
+		var M = S.fighters[k]
+		_aim(S, k)
+		DirLaunch.doLaunch(S, A, M, {"name": "BUILDING SMASH", "ux": 0.8, "uy": 0.6}, 1500.0)
+		DirHorde._ts(M, DirHorde.T_JSP, M.flightHits + 1)
+		_press(S, SimIntent.new())
+		var flies: bool = DirHorde.hasTarget(A) and int(S.horde.mark[0]) == k and DirHorde._gone(M) and not DirHorde._keptBroken(S, A)
+		DirHorde.turnsForTests = old
+		var i := SimIntent.new()
+		i.mode = 0
+		i.light = true
+		i.lightHeld = true
+		i.my = -1.0
+		var ev: Array = _press(S, i)
+		var went: String = _went(S, ev)
+		var mark: int = int(S.horde.mark[0])
+		var said: int = _cues(ev, "horde_target").size()
+		var go: int = 0
+		i = SimIntent.new()
+		i.mode = 0
+		i.lightHeld = true
+		i.my = -1.0
+		for _t in range(int(DirInterrupt.data().target.hold.ticks) + 4):   # held on, the smash still flying
+			for c in _cues(_press(S, i), "horde_hold"):
+				go += 1 if c[0] == "go" else 0
+		DirHorde.turnsForTests = false
+		res.append([flies, went, mark == k, said, go, DirHorde.hasTarget(A)])
+		SimCore.dispose(S)
+	_hOn(false)
+	_tOn(false)
+	ok(res[0].size() == 6 and res[0][0] and res[0][1] == "air" and res[0][2] and res[0][3] == 0 and res[0][4] == 0,
+		"T13 a press while the target is a smash on its way, nobody near: a swing at the air, the target kept, nothing said, and held on it flies after nobody ([it was one, went, kept, said, flights, has a target] %s)" % str(res[0]))
+	ok(res[1].size() == 6 and res[1][0] and not res[1][2] and res[1][3] == 0, "T13 the control: before 28 December the nearest body, 30 bh off, became the target with no word (%s)" % str(res[1]))
+
+
 ## The rule's other rows (on): the near tie, the near step's "in front first", the leash, escape, a dodge, a pack blow landing.
 func _t13rules() -> void:
 	_tOn(true)
@@ -2053,7 +2249,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 	DirHorde.holdBlind = blind
 	_hp = [-1, -1]
 	var r := {"point": 0, "fall": 0, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "",
-			"hold": 0, "onYou": 0, "chaseTicks": 0, "chaseNoHold": 0, "notOwn": 0, "fellLate": 0, "wrongWay": 0, "tooFast": 0, "flights": 0, "startNear": 0, "holdsDue": 0, "nowhere": 0,
+			"hold": 0, "onYou": 0, "chaseTicks": 0, "chaseNoHold": 0, "notOwn": 0, "fellLate": 0, "wrongWay": 0, "tooFast": 0, "byGround": 0, "overHalf": 0, "flights": 0, "startNear": 0, "holdsDue": 0, "nowhere": 0,
 			"holdHits": 0, "lockTicks": 0, "arrivals": 0, "secondBlows": 0, "stops": {}, "firstHold": ""}
 	var su: Dictionary = PLAYS.duplicate(true)
 	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
@@ -2075,7 +2271,8 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 			var Mk = S.fighters[S.horde.mark[s]]
 			was.append([A.out, DirHorde.hasTarget(A), int(S.horde.mark[s]), A.hd.buf, DirHorde._tg(A, DirHorde.T_BLOW), DirHorde._tg(A, DirHorde.T_FLICK),
 					A.x, A.y, DirHorde._tg(A, DirHorde.T_GO), DirBands.dist(A, Mk), Mk.x, Mk.y, A.hd.taken, DirHorde._tg(A, DirHorde.T_HOLD),
-					DirFinish.holding(A) and DirHorde._tg(A, DirFinish.F_HK) & 1 != 0, DirHorde._tg(A, DirHorde.T_KBUF)])   # (14 and 15: a press kept in a finish's stop, and its direction)
+					DirFinish.holding(A) and DirHorde._tg(A, DirFinish.F_HK) & 13 != 0, DirHorde._tg(A, DirHorde.T_KBUF),
+					"phase %d, a set piece %d, open %d, being slammed %d" % [Mk.hd.phase if Mk.hd != null else -1, DirHorde._tg(Mk, DirHorde.T_JSP), DirHorde._tg(Mk, DirHorde.T_JOK), DirHorde._tg(Mk, DirHorde.T_JSB)]])   # (14 and 15: a press kept in a finish's stop, a blow (1) or a shot (4 and 8), and its direction)
 		for s in range(2):
 			S.fighters[s].hp = S.fighters[s].maxhp
 		var pre: Array = []   # every body where it stood before the step: a press's choice is made on those, and the tick's moves come after it
@@ -2140,7 +2337,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 					var gap: float = _gapAtLeash(S, A, S.fighters[cur], hold and int(w[8]) != 1)
 					fine = curHas and gap > lsh and (not hold or cur != w[2] or gap > float(w[9]) - 1.0)   # (with the hold on, only while the gap grows)
 				elif why == "hold":
-					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]) or _pastLeashBroken(S, s, w[2]))   # the hold's take: whom the fighter faced, after its ticks held
+					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]) or _pastLeashBroken(S, s, w[2], int(w[8]) != 1))   # the hold's take: whom the fighter faced, after its ticks held
 				if not fine:
 					bad = why
 					break
@@ -2155,7 +2352,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 				if bad == "silent":
 					r.silent += 1
 				if r.first == "":
-					r.first = "t %d seat %d (%s): %s p%d -> %s p%d, cues %s (pressed %s, stick %.2f %.2f)" % [t, s, bad, str(w[1]), w[2], str(has), mk, str(cs), str(pressed), i.mx, i.my]
+					r.first = "t %d seat %d (%s): %s p%d -> %s p%d, cues %s (pressed %s, stick %.2f %.2f); the one before: %s" % [t, s, bad, str(w[1]), w[2], str(has), mk, str(cs), str(pressed), i.mx, i.my, w[16]]
 		S.out.fx.clear()
 		S.out.feed.clear()
 	SimCore.dispose(S)
@@ -2212,8 +2409,19 @@ func _holdTally(S: SimState, s: int, t: int, i: SimIntent, w: Array, has: bool, 
 		if int(w[8]) == 1:
 			var dx: float = SimWrap.sdx(float(w[6]), A.x)
 			var dy: float = A.y - float(w[7])
-			if SimDetMath.hypot(dx, dy) > SimShots.flatOut(S, A) * float(DirInterrupt.data().target.hold.speedMul) * S.dt + 1.0e-6:
-				r.tooFast += 1
+			var most: float = SimShots.flatOut(S, A) * float(DirInterrupt.data().target.hold.speedMul) * S.dt + 1.0e-6
+			var fl: float = SimFighter.floorFor(S, A, A.x, A.z if S.depthOn else 0.0)
+			var stood: bool = absf(A.y - fl) <= 1.0e-6 and dy > 0.0   # the ground under the end of the step is what holds the flier up there, as in any flight: its climb isn't flown, so only the way across counts
+			if SimDetMath.hypot(dx, dy) > 0.5 * most and not stood:
+				r.overHalf += 1
+			if SimDetMath.hypot(dx, dy) > most:
+				var lifted: bool = stood and absf(dx) <= most
+				if lifted:
+					r.byGround += 1
+				else:
+					r.tooFast += 1
+				print("  T16 read: " + ("lifted by the ground" if lifted else "too fast") + ", the floor there %.3f, now at %.3f" % [fl, A.y] + ", t %d seat %d: %.1f across and %.1f up in a tick, flat out %.1f; from %.0f, %.0f, a house there before %s, now %s, state %s, a rush %s, the swing on %s" % [t, s, dx, dy, SimShots.flatOut(S, A) * S.dt, float(w[6]), float(w[7]),
+					str(DirWalls.inside(S, float(w[6]), float(w[7]), A.z) != null), str(DirWalls.inside(S, A.x, A.y, A.z) != null), A.state, str(A.rush != null), str(S.swing != null and S.swing.active)])
 			if int(w[2]) == ht and dx * SimWrap.sdx(float(w[6]), float(w[10])) + dy * (float(w[11]) - float(w[7])) < 0.0:
 				r.wrongWay += 1
 		else:
@@ -2357,6 +2565,10 @@ func _t14() -> void:
 	ok(on.unexplained == 0 and on.silent == 0 and on.point + on.fall > 0, "T14: 0 target changes from any other cause than pointing, a fall, the leash, escape, or a press that takes a target, and none unsaid, over 4 runs (pointed %d, fell %d, leash %d, escape %d; a press took one from nobody %d, the enemy on you with the target past reach %d; a kept press after a fall %d) %s" % [on.point, on.fall, on.leash, on.escape, on.press, on.pressFar, on.kept, on.first])
 	ok(on.airNear == 0, "T14: 0 fresh presses swing at the air with a body within 2 bh, the enemy on you coming first (on %d; off, the control's count, %d)" % [on.airNear, off.airNear])
 	ok(off.unexplained > 0, "T14: the control: the switch off (a pick at every press) changes target with nothing to explain it %d times (first: %s)" % [off.unexplained, off.first])
+	DirHorde.turnsForTests = true
+	var turned: Dictionary = _changes(7, true, 5000, true, 5)
+	DirHorde.turnsForTests = false
+	print("      seed 7 with the turn of before 28 December: %d said nothing (first: %s)" % [turned.silent, turned.first])   # (printed: it needs the juggle and the smashes on in the data)
 	if OS.get_cmdline_user_args().has("mash"):
 		_t14mash()   # (reported, not gated: run by hand with -- mash, as it is a long read)
 
@@ -2967,7 +3179,7 @@ func _t16once() -> void:
 		SimCore.dispose(S)
 	_hOn(false)
 	_tOn(false)
-	ok(res[0][0] == 1 and res[0][2], "T16 once: X held 70 ticks: one blow, the arrival's, and nothing more after it lands (%d started)" % res[0][0])
+	ok(res[0][0] == 1 and res[0][2], "T16 once: X held 70 ticks throws one blow of its own, the arrival's (%d started; with blow.held on, the flurry that follows it starts none: held_check has those)" % res[0][0])
 	ok(res[1][0] == 1 and res[1][1] == 2, "T16 once: a Simple layout's held button: the arrival throws the weight then held (weight %d: the medium, the Simple layouts' Heavy), and its later hold edge throws nothing (%d started)" % [res[1][1], res[1][0]])
 	ok(res[2][0] == 2, "T16 once, the control: a fresh Y after the arrival, X still held, is a new choice and throws (%d started)" % res[2][0])
 
@@ -3159,12 +3371,12 @@ func _t16runs() -> void:
 		print("  seed %d%s, wave %d, hold on, the release blind %s" % [c[0], " (two)" if c[1] else "", c[2], str(bb)])
 		b.chaseNoHold += int(bb.chaseNoHold)
 	ok(on.chaseNoHold == 0 and on.chaseTicks > 0 and b.chaseNoHold > 0, "T16 runs: 0 chase ticks without the attack held, over %d chase ticks in %d flights (the control, the release blind: %d)" % [on.chaseTicks, on.flights, b.chaseNoHold])
-	ok(on.notOwn == 0 and on.wrongWay == 0 and on.tooFast == 0, "T16 runs: every chase tick goes after the flier's own target, toward it, never faster than flat out (not its own %d, away %d, too fast %d; its target fell later in the same tick, after the step: %d)" % [on.notOwn, on.wrongWay, on.tooFast, on.fellLate])
+	ok(on.notOwn == 0 and on.wrongWay == 0 and on.tooFast == 0 and on.overHalf > 0, "T16 runs: every chase tick goes after the flier's own target, toward it, never faster than flat out (not its own %d, away %d, too fast %d, lifted past it by rising ground alone %d; its target fell later in the same tick, after the step: %d; the control, a limit of half that: too fast %d)" % [on.notOwn, on.wrongWay, on.tooFast, on.byGround, on.fellLate, on.overHalf])
 	ok(on.nowhere == 0 and on.holdsDue > 0, "T16 runs: 0 holds that go nowhere: each of %d presses that found nobody, held %d ticks with nothing ending it and a body in the fight, flies or lunges %s" % [on.holdsDue, int(DirInterrupt.data().target.hold.ticks), on.firstHold])
 	ok(on.unexplained == 0 and on.silent == 0, "T16 runs: 0 target changes unexplained or unsaid with the hold on (the hold's take %d, an enemy on him at the hold's tick %d, pointed %d, fell %d, the leash %d, escape %d, a press %d) %s" % [on.hold, on.onYou, on.point, on.fall, on.leash, on.escape, on.press + on.pressFar, on.first])
 	ok(on.startNear == 0, "T16 runs: every flight starts with nobody within tradeBh (%d flights; started with an enemy on him: %d)" % [on.flights, on.startNear])
 	ok(on.lockTicks == 0, "T16 runs: 0 flight ticks after a hit landed in a hold until the button is let go or pressed again (%d hits landed in a hold; flight ticks after: %d)" % [on.holdHits, on.lockTicks])
-	ok(on.secondBlows == 0 and on.arrivals > 0, "T16 runs: one hold, one blow: 0 blows after an arrival's while the button stays held with no new press (%d arrivals; second blows %d). Stops by cause: %s" % [on.arrivals, on.secondBlows, str(on.stops)])
+	ok(on.secondBlows == 0 and on.arrivals > 0, "T16 runs: one hold throws one blow: 0 more started after an arrival's while the button stays held with no new press, a held X's flurry not counted (%d arrivals; second blows %d). Stops by cause: %s" % [on.arrivals, on.secondBlows, str(on.stops)])
 
 
 ## T17: the ring in Pile-On. A pack body flying flat out never asks the flee swing (Game Design, pile-on-tuning.md section 3 rule 1; the EP's
@@ -3441,6 +3653,7 @@ func _t18() -> void:
 	# the no-offer read: DirHorde.roofWhyForTests reads a closed ration's fall too, and changes nothing (the run's hash the same with it on and off)
 	var hs: Array = []
 	var log: Array = []
+	var drift: Array = [[], [], [], []]   # at each fall, in body heights: the player from the starting spot, from the nearest house to the side, over that house's roof, and over the ground
 	for on in [false, true]:
 		DirHorde.roofWhyForTests = on
 		DirHorde.roofWhyLog = []
@@ -3449,9 +3662,16 @@ func _t18() -> void:
 		var S8 := SimCore.createSim()
 		SimCore.newMatch(S8, 33, {"p1": false, "p2": true}, su)
 		S8.horde.wave = 2
+		var x8: float = S8.fighters[0].x
 		for t in range(2400):
 			S8.fighters[0].hp = S8.fighters[0].maxhp
 			SimCore.step(S8, [_qmasher(S8, 0, t, 12, 1, "XXB"), null, null, null, null])
+			while on and drift[0].size() < DirHorde.roofWhyLog.size():
+				var h8: Array = _roofNear(S8, S8.fighters[0])
+				drift[0].append(int(round(absf(SimWrap.sdx(x8, S8.fighters[0].x)) / BHU)))
+				drift[1].append(h8[0])
+				drift[2].append(h8[1])
+				drift[3].append(int(round((S8.fighters[0].y - WorldTerrain.groundY(S8, S8.fighters[0].x)) / BHU)))
 			S8.out.fx.clear()
 			S8.out.feed.clear()
 		hs.append(str(SimHash.stateHash(S8).gameplay))
@@ -3465,6 +3685,7 @@ func _t18() -> void:
 		why[String(e[3])] = int(why.get(String(e[3]), 0)) + 1
 	var known: bool = why.keys().all(func(k): return ["no house in reach", "no house ahead", "outside the cone", "no arc plan", "offered", "ration closed"].has(k))
 	ok(hs[0] == hs[1] and log.size() > 0 and known, "T18 no-offer read: on, the run's hash is the one it has off (%s, %s); %d felling sends read: %s" % [hs[0], hs[1], log.size(), str(why)])
+	print("  T18 read: at each of those falls, in body heights: the player from the starting spot %s; from the nearest house to the side %s (it counts within %s); over that house's roof %s (it counts within %s); over the ground %s" % [str(drift[0]), str(drift[1]), str(WorldBrunt.roofCfg().capAsideBh), str(drift[2]), str(WorldBrunt.roofCfg().capBelowBh), str(drift[3])])
 	# off: nothing of it (a pack fall's ask with the switch off offers no roof)
 	WorldBrunt.setRoof(false)
 	var S4 := _stage([[1.5, 0.0, 1]], 1.0)
@@ -3481,6 +3702,11 @@ func _planText(S: SimState, M) -> String:
 		if String(e.type) == "launch_plan" and int(e.target) == S.fighters.find(M):
 			return String(e.text)
 	return ""
+
+const T19_SEEDS: Array = [39, 40, 41, 42, 43, 44]
+const T19_LIGHTS: int = 10   # set before the row was run (28 December): about a third of what the count saw in these six
+const T19_FEW: int = 5       # ... and for the rule as it was
+
 
 ## T19: GB-020, the grunt's shrug (Game Design's rulings 2026-12-11 section 2). A grunt winding up shrugs a light (and a shot counting as one): its
 ## swing holds, its blow comes on its tick, the hit counts toward its toughness, said horde_shrug. A medium, a heavy or a charged shot spoils it; a
@@ -3557,14 +3783,27 @@ func _t19() -> void:
 			shrugged = true
 	ok((M2.out or M2.hd.phase == 6) and not shrugged, "T19 a light that fells a winding bruiser (its last point) fells it, no shrug said (phase %d, out %s)" % [M2.hd.phase, str(M2.out)])
 	SimCore.dispose(S2)
-	# seeded: a masher of X from wave 3 (bruisers and speedsters in the pack): every light landing on a winding grunt leaves its swing whole
-	var res: Array = []
-	for old in [false, true]:
-		DirHorde.noShrugForTests = old
-		res.append(_shrugRun(39, 3000))
+	# seeded: a masher of X from wave 3 (bruisers and speedsters in the pack): every light landing on a winding grunt leaves its swing whole. Six matches
+	# of 3,000 ticks, since one alone can pass without a single such light (0 to 17 each, and 28 to 37 in the six, by the count of 28 December). The rule
+	# as it was: the same matches, until T19_FEW are spoiled.
+	var got: Array = [0, 0, 0]
+	for sd in T19_SEEDS:
+		var r: Array = _shrugRun(sd, 3000)
+		for q in range(3):
+			got[q] += r[q]
+	ok(got[0] >= T19_LIGHTS and got[1] == 0 and got[2] > 0, "T19 seeded: an X masher from wave 3, %d matches: %d lights on a winding grunt (%d or more wanted), %d spoiled its wind-up (QA's hard row: 0); %d shrugs said" % [T19_SEEDS.size(), got[0], T19_LIGHTS, got[1], got[2]])
+	var was: Array = [0, 0, 0]
+	var played: int = 0
+	DirHorde.noShrugForTests = true
+	for sd in T19_SEEDS:
+		if was[1] >= T19_FEW:
+			break
+		played += 1
+		var r: Array = _shrugRun(sd, 3000)
+		for q in range(3):
+			was[q] += r[q]
 	DirHorde.noShrugForTests = false
-	ok(res[0][0] > 0 and res[0][1] == 0 and res[0][2] > 0, "T19 seeded: an X masher from wave 3, %d lights on a winding grunt, %d spoiled its wind-up (QA's hard row: 0); %d shrugs said" % [res[0][0], res[0][1], res[0][2]])
-	ok(res[1][0] > 0 and res[1][1] > 0, "T19 seeded, the negative control (DirHorde.noShrugForTests, the rule as it was): %d lights on a winding grunt, %d spoiled" % [res[1][0], res[1][1]])
+	ok(was[1] >= T19_FEW, "T19 seeded, the negative control (DirHorde.noShrugForTests, the rule as it was), %d matches: %d lights on a winding grunt, %d spoiled (%d or more wanted)" % [played, was[0], was[1], T19_FEW])
 
 
 ## One seeded run for T19: X mashed every 8 ticks from wave 3. Returns [lights landing on a winding grunt, of them the ones that spoiled its
@@ -3810,8 +4049,20 @@ func _t21() -> void:
 	ok(not got.is_empty() and float(gl[0]) == 1.0 and float(gl[1]) <= float(rr.depthMax), "T21 staged: a felled fodder by the start town is sent into a row-%d house %.0f off the blow's line in depth, bent %.2f (tan; 20 degrees is %.2f, %s is %.2f): the allowance lets it in (%s)" % [int(gl[0]), float(gl[1]), float(gl[2]) / maxf(1.0, float(gl[3])), t20, str(rr.coneDeg), tMax, str(got.get("scene", []))])
 	ok(not got.is_empty() and offChosen != "" and (offChosen != "ROOF SMASH" or (offLast.size() == 4 and float(offLast[2]) <= t20 * float(offLast[3]) + 1e-6)), "T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose %s; roofWhy %s; house %s)" % [offChosen, offWhy, str(offLast)])
 	# seeded, World's pack landing on: every roof send within the bounds; the cone's refusals by row; the allowance off: none past 20 degrees
+	_roofStarts()
+	# the place: along the towns from today's start, the first with three row-1 houses in the send's reach (_roofPlace), found before anything is played; the player stays by it (_byTown), the same in both arms
 	var runs: Array = []
+	var su0: Dictionary = PLAYS.duplicate(true)
+	su0.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+	var S0 := SimCore.createSim()
+	SimCore.newMatch(S0, 33, {"p1": false, "p2": true}, su0)
+	var spot: Dictionary = _roofPlace(S0)
+	var where: String = "seed 33, planet 7, %s, generation %d, %s" % [WorldPlanetSize.nameOfCols(S0.planetNC), S0.planetGen, String(spot.said)]
+	print("  T21 read: " + where)
+	SimCore.dispose(S0)
 	for on in [true, false]:
+		if not spot.ok:
+			break
 		rr.enabled = on
 		WorldBrunt.setPackLand(true)
 		DirHorde.roofWhyForTests = true
@@ -3821,16 +4072,26 @@ func _t21() -> void:
 		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
 		var S3 := SimCore.createSim()
 		SimCore.newMatch(S3, 33, {"p1": false, "p2": true}, su)
+		var dx3: float = SimWrap.sdx(S3.fighters[0].x, float(spot.x))
+		for q in range(SimHorde.seats):   # the seats to the place, as SimHorde.start moves them to World's
+			var P = S3.fighters[q]
+			if not P.out:
+				P.x = SimWrap.wrap(P.x + dx3)
+				P.y = maxf(float(spot.top) + 5.0 * BHU, WorldTerrain.groundY(S3, P.x))
+				P.vx = 0.0
+				P.vy = 0.0
 		for t in range(5400):
 			S3.fighters[0].hp = S3.fighters[0].maxhp
-			SimCore.step(S3, [_qmasher(S3, 0, t, 12, 1, "XXB"), null, null, null, null])
+			SimCore.step(S3, [_byTown(S3, 0, t, float(spot.x), float(spot.top)), null, null, null, null])
 			S3.out.fx.clear()
 			S3.out.feed.clear()
 		SimCore.dispose(S3)
 		var sends: int = 0
 		var past: int = 0
 		var wide: int = 0
+		var whys: Dictionary = {}
 		for e in DirHorde.roofWhyLog:
+			whys[String(e[3])] = int(whys.get(String(e[3]), 0)) + 1
 			if String(e[4]) == "ROOF SMASH" and (e[5] as Array).size() == 4:
 				var h: Array = e[5]
 				sends += 1
@@ -3851,7 +4112,7 @@ func _t21() -> void:
 					bounds[1] += 1 if inB else 0
 				elif not inB:
 					bounds[2] += 1
-		runs.append([sends, past, wide, rows])
+		runs.append([sends, past, wide, rows, "%d falls asked %s" % [DirHorde.roofWhyLog.size(), str(whys)]])
 	rr.enabled = keepOn
 	WorldBrunt.setPackLand(false)
 	WorldBrunt.setRoof(false)
@@ -3860,8 +4121,87 @@ func _t21() -> void:
 	DirLaunch.roofConeLogOn = false
 	DirLaunch.roofConeLog = []
 	ok(bounds[0] > 0 and bounds[1] == bounds[0] and bounds[2] > 0, "T21 bounds: every house the allowance let in was within %s in depth and %s degrees (%d of %d, staged and seeded); %d past a bound turned away" % [str(rr.depthMax), str(rr.coneDeg), bounds[1], bounds[0], bounds[2]])
-	ok(runs[0][0] > 0 and runs[0][1] == 0, "T21 hard row: with pack landing on, %d roof sends, %d more than %s off in depth or bent more than %s degrees (0); %d of them bent past 20 degrees by the allowance; the cone's refusals by row %s" % [runs[0][0], runs[0][1], str(rr.depthMax), str(rr.coneDeg), runs[0][2], str(runs[0][3])])
-	ok(runs[1][2] == 0, "T21 hard row, the allowance off: %d roof sends, none bent more than 20 degrees (%d); the cone's refusals by row %s" % [runs[1][0], runs[1][2], str(runs[1][3])])
+	if not spot.ok:
+		ok(false, "T21 hard row: saw nothing: no place with three row-1 houses in a roof send's reach (%s)" % where)
+		return
+	ok(runs[0][0] >= 3 and runs[0][1] == 0, "T21 hard row: with pack landing on, the player by the town (%s), %s: %d roof sends (3 at least), %d more than %s off in depth or bent more than %s degrees (0); %d of them bent past 20 degrees by the allowance; the cone's refusals by row %s" % [where, runs[0][4], runs[0][0], runs[0][1], str(rr.depthMax), str(rr.coneDeg), runs[0][2], str(runs[0][3])])
+	ok(runs[1][2] == 0, "T21 hard row, the allowance off, the same start and player: %s: %d roof sends, none bent more than 20 degrees (%d); the cone's refusals by row %s" % [runs[1][4], runs[1][0], runs[1][2], str(runs[1][3])])
+
+
+## T21's player, by the town at x and its roofs at height top: more than 6 body heights to the side, over 8 above the roofs (in the air) or under 2, the stick flies back and nothing is pressed; within that, the masher as ever.
+func _byTown(S: SimState, s: int, t: int, hx: float, top: float) -> SimIntent:
+	var a = S.fighters[s]
+	var side: float = SimWrap.sdx(a.x, hx) / BHU
+	var over: float = (a.y - top) / BHU
+	var stands: bool = a.y <= WorldTerrain.groundY(S, a.x) + 10.0
+	if absf(side) <= 6.0 and over >= 2.0 and (over <= 8.0 or stands):
+		return _qmasher(S, s, t, 12, 1, "XXB")
+	var i := SimIntent.new()
+	i.mode = 0
+	i.mx = clampf(side / 2.0, -1.0, 1.0)
+	i.my = clampf((5.0 - over) / 2.0, -1.0, 1.0)
+	return i
+
+
+## T21's place: along the towns from where the first seat stands, the first clear, dry spot by a row-1 house with three row-1 houses in the send's own reach (WorldBrunt.roofCandidates) of a body 5 body heights over that house's roof.
+## {"ok", "x", "top": that roof's height, "said"}. Moves the first seat about: for a match that's thrown away.
+func _roofPlace(S: SimState) -> Dictionary:
+	var A = S.fighters[0]
+	var x0: float = A.x
+	var hs: Array = []
+	for k in range(S.buildings.size()):
+		var b = S.buildings[k]
+		if WorldBrunt.roofTarget(b) and b.row == 1.0 and b.z <= WorldBrunt.BR_Z_FRONT and -b.z <= WorldBrunt.BR_Z_BACK:
+			var d: float = SimWrap.sdx(x0, b.x)
+			hs.append([d if d >= 0.0 else d + SimConst.W, k])
+	hs.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
+	var tried: int = 0
+	for h in hs:
+		var b = S.buildings[int(h[1])]
+		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+		for off in [0.0, 600.0, -600.0]:
+			var x: float = SimWrap.wrap(b.x + off)
+			var g: float = WorldTerrain.groundY(S, x)
+			tried += 1
+			if g > top + 3.0 * BHU or WorldTerrain.seaAt(S, x) or WorldWater.surfaceAt(S, x) > g + 1.0 or not WorldBrunt.startClearAt(S, x):
+				continue
+			A.x = x
+			A.y = top + 5.0 * BHU
+			var near: int = WorldBrunt.roofCandidates(S, A, A).filter(func(q): return S.buildings[int(q)].row == 1.0).size()
+			if near >= 3:
+				return {"ok": true, "x": x, "top": top, "said": "the place at %.0f, %.0f body heights along from today's start at %.0f: %d row-1 houses in the send's reach, the roof %.1f body heights over the ground there; %d spots tried" % [x, SimWrap.sdx(x0, x) / BHU, x0, near, (top - g) / BHU, tried]}
+	return {"ok": false, "x": x0, "top": 0.0, "said": "%d row-1 houses near the fight's plane, %d spots tried" % [hs.size(), tried]}
+
+
+## Read only, for Game Design (29 December): where World starts a Pile-On, the houses its own rule counts there and the houses a roof send could take, by planet and size.
+func _roofStarts() -> void:
+	for size in ["medium", "big"]:
+		for planet in [7, 4, 5, 9]:
+			var su: Dictionary = PLAYS.duplicate(true)
+			su.merge({"horde": true, "intro": false, "planet": planet, "planetSize": size, "touch": 2, "planetGen": 3}, true)
+			var S := SimCore.createSim()
+			SimCore.newMatch(S, 33, {"p1": false, "p2": true}, su)
+			var A = S.fighters[0]
+			var p: Dictionary = WorldBrunt.roofStart(S, A.x)
+			var g: float = WorldTerrain.groundY(S, A.x)
+			var stands: float = (A.y - g) / BHU
+			A.y = g + float(WorldBrunt.roofCfg().startUpBh) * BHU
+			print("  roof starts: planet %d, %s (%d columns), generation %d, start at %.0f (World's pick %.0f, ok %s), the seat %.1f body heights up: World's rule counts %d houses, %d it could send to; the send's reach has %d, from %s up; the nearest house [to the side, below]: %s" % [planet, WorldPlanetSize.nameOfCols(S.planetNC), S.planetNC, S.planetGen, A.x, float(p.x), str(p.ok), stands, int(p.houses), int(p.sends),
+				WorldBrunt.roofCandidates(S, A, A).size(), str(WorldBrunt.roofCfg().startUpBh), str(_roofNear(S, A))])
+			SimCore.dispose(S)
+
+
+## The house a roof send could take that is nearest to f along the strip, as WorldBrunt.roofCandidates measures it: [body heights to its near wall, f's over its roof], or [-1, 0] with none on the planet.
+func _roofNear(S: SimState, f) -> Array:
+	var best: Array = [INF, 0.0]
+	for b in S.buildings:
+		if not WorldBrunt.roofTarget(b) or b.z - f.z > WorldBrunt.BR_Z_FRONT or f.z - b.z > WorldBrunt.BR_Z_BACK:
+			continue
+		var d: float = maxf(0.0, absf(SimWrap.sdx(f.x, b.x)) - WorldBrunt.widthX(b) * 0.5)
+		if d < float(best[0]):
+			best = [d, f.y - WorldStructures.baseY(S, b) - WorldStructures.curH(b)]
+	return [int(round(float(best[0]) / BHU)), int(round(float(best[1]) / BHU))] if float(best[0]) < INF else [-1, 0]
+
 
 ## T22: GB-023 (QA's re-read, 2026-12-11): a fall whose carry is refused because both of its seat's flight slots are busy is tried once more
 ## after the tick's landings, so a slot a flier frees that tick is used. Staged: both slots busy, a third fall refused, a flier lands, the retry
@@ -4841,6 +5181,7 @@ func _t28() -> void:
 		DirAI.level = lv
 		_t28seats(S, f)
 	SimCore.dispose(S)
+	_t28turns()
 	for two in [false, true]:
 		_t28run(true, two)
 	_t28run(false, false)
@@ -4869,6 +5210,7 @@ func _t30() -> void:
 	var all: Array = []
 	var free: Array = []   # the sizes of the rests that took no unshown landmark (section 8.1)
 	var took: Dictionary = {"unshown": 0, "shown": 0, "score": 0}
+	var rests: Array = [0, 0]   # of all the matches: rests, and those without a turn for want of room
 	var onS: Array = [0, 0, 0]   # cells, biomes, ticks: the off comparison's three seeds, on
 	var offS: Array = [0, 0, 0]
 	for sd in seeds:
@@ -4878,7 +5220,12 @@ func _t30() -> void:
 			onS = [int(onS[0]) + int(r.cells), int(onS[1]) + int(r.biomes), int(onS[2]) + int(r.len)]
 		var sizes: Array = []
 		var kinds: Array = []   # what each took: u an unshown landmark, s a shown one, t today's score
-		var once: bool = int(r.rests) > 0 and (r.perRest as Array).all(func(n): return int(n) == 1)
+		var tight: int = (r.noTurn as Array).filter(func(n): return _t30tight(n)).size()   # rests without a turn, and right so
+		var once: bool = int(r.rests) > 0 and (r.perRest as Array).all(func(n): return int(n) == 1 or int(n) == 0) and (r.perRest as Array).count(0) == tight
+		rests[0] += int(r.rests)
+		rests[1] += tight
+		for n in r.noTurn:
+			print("T30 seed %d, rest %d without a turn, %s: %s" % [sd, int(n.rest), "right" if _t30tight(n) else "NOT right", _t30said(n)])
 		for w in r.swings:
 			sizes.append(float(w[1]))
 			all.append(float(w[1]))
@@ -4901,7 +5248,7 @@ func _t30() -> void:
 				mine.append("%.6f" % float(w[1]))
 				if String(w[3]) != "unshown":
 					mineFree.append("%.6f" % float(w[1]))
-			print("T30SUM seed=%d all=%s free=%s late=%s" % [sd, ",".join(PackedStringArray(mine)), ",".join(PackedStringArray(mineFree)), ",".join(PackedStringArray(lateAt))])
+			print("T30SUM seed=%d all=%s free=%s late=%s rests=%d tight=%d" % [sd, ",".join(PackedStringArray(mine)), ",".join(PackedStringArray(mineFree)), ",".join(PackedStringArray(lateAt)), int(r.rests), tight])
 	if wide:   # a part of the 96: the batch is judged once, over all of them (--t30sum)
 		rc["minDeg"] = keptDeg[0]
 		rc["maxDeg"] = keptDeg[1]
@@ -4942,6 +5289,14 @@ func _t30() -> void:
 	# margin was their luck, not the swing's.
 	print("T30 read (not judged): the globe's 20-degree cells under the player %d on, %d off; biomes met %d on, %d off" % [int(onS[0]), int(offS[0]), int(onS[1]), int(offS[1])])
 	rc["enabled"] = true
+	print("T30 read (not judged): %d of %d rests without a turn for want of room (judged over the night's 96: at most 1 in %d)" % [rests[1], rests[0], T30_TIGHT_MOST])
+	# The control: the game is kept from every rest turn (its biggest size under its smallest), in a rest that has room for one. The row above must not let that through.
+	rc["maxDeg"] = float(T30_SIZE[0]) - 5.0
+	var barred: Dictionary = _t30run(7, {}, 1)
+	rc["maxDeg"] = keptDeg[1]
+	var none: Array = barred.noTurn
+	ok(barred.perRest == [0] and none.size() == 1 and int(none[0].asks) > 0 and not _t30tight(none[0]) and (none[0].other as Dictionary).has("there was room" if barred.walls else "the walls are off, so houses refuse nothing"),
+		"T30 the control: a rest without a turn, though there's room for one, isn't let through: %s" % ("no such rest" if none.is_empty() else _t30said(none[0])))
 	var still: Dictionary = _t30run(7, {"swing": "off"}, 1)
 	ok((still.swings as Array).is_empty() and int(still.rests) >= 1, "T30 swing motion \"off\": no rest swing in the first rest (%d)" % (still.swings as Array).size())
 	rc["enabled"] = keep
@@ -5019,6 +5374,7 @@ func _t30Sum(files: Array) -> void:
 	var free: Array = []
 	var late: Array = []
 	var twice: Array = []
+	var rests: Array = [0, 0]
 	for f in files:
 		for line in FileAccess.get_file_as_string(String(f)).split("\n"):
 			var s: String = line.strip_edges()
@@ -5032,6 +5388,8 @@ func _t30Sum(files: Array) -> void:
 				twice.append(sd)
 				continue
 			seen[sd] = true
+			rests[0] += int(kv.get("rests", 0))
+			rests[1] += int(kv.get("tight", 0))
 			for v in String(kv.all).split(",", false):
 				all.append(float(v))
 			for v in String(kv.free).split(",", false):
@@ -5046,6 +5404,7 @@ func _t30Sum(files: Array) -> void:
 		right += 1 if float(d) > 0.0 else 0
 	var share: float = float(right) / maxf(1.0, float(free.size()))
 	ok(free.size() > 0 and most * 2 <= free.size() and share <= 0.65 and share >= 0.35, "T30 the batch (section 8.1, over %d matches): %d swings; of the %d that took no unshown landmark at most %d in any 30 degrees, a share of %.1f%% (half, %d: the line) and %d%% one way" % [seen.size(), all.size(), free.size(), most, 100.0 * float(most) / maxf(1.0, float(free.size())), free.size() / 2, int(round(100.0 * share))])
+	ok(rests[0] > 0 and rests[1] * T30_TIGHT_MOST <= rests[0], "T30 rests without a turn for want of room: %d of %d (at most 1 in %d)" % [rests[1], rests[0], T30_TIGHT_MOST])
 	late.sort_custom(func(a, b): return a[0] < b[0])
 	for l in late:
 		print("T30 LATE seed %d (asked at tick:the wave at tick) %s" % [l[0], l[1]])
@@ -5082,15 +5441,17 @@ func _t30most(sz: Array) -> int:
 func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
 	var S: SimState = _horde(seed, false, more)
 	var P = S.fighters[0]
-	var r := {"rests": 0, "perRest": [], "swings": [], "bad": [], "biomes": 0, "len": 0, "views": [], "lens": []}
+	var r := {"rests": 0, "perRest": [], "swings": [], "bad": [], "biomes": 0, "len": 0, "views": [], "lens": [], "noTurn": []}
 	var rcs: Dictionary = SimHorde.data().rest.swing
 	var openLens = null
 	var seen: Dictionary = {}
 	var cells: Dictionary = {}
 	var restAt: int = -1
+	var no: Dictionary = {}   # this rest, while it has no turn (_t30ask)
 	var open = null
 	for t in range(40000):
 		P.hp = P.maxhp
+		var left: int = S.horde.rest   # (the rest's clock as this tick's ask reads it)
 		SimCore.step(S, [_hunter(S, 0, t, "xyb"), null, null, null, null])
 		if t % 60 == 0:
 			seen[SimField.biomeAt(S, P.x)] = true
@@ -5103,11 +5464,14 @@ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
 				r.rests += 1
 				r.perRest.append(0)
 				restAt = S.tick
+				no = {"rest": int(r.rests), "asks": 0, "tight": 0, "other": {}, "clear": [0.0, 0.0], "x": 0.0, "up": 0.0}
 			elif e.type == "cue" and String(e.kind) == "horde_wave" and restAt >= 0:
 				for w in r.swings:
 					if int(w[0]) >= restAt and (int(w[2]) < 0 or int(w[2]) > S.tick - 120):
 						r.bad.append(["not at rest 2 s before the wave", int(w[0]), int(w[2]), S.tick])
 				restAt = -1
+				if int(r.perRest[r.perRest.size() - 1]) == 0:
+					r.noTurn.append(no)
 				if int(r.rests) >= maxRests:
 					r["len"] = S.horde.t
 			elif e.type == "cue" and String(e.kind) == "swing_place" and String(e.source) == "rest":
@@ -5149,6 +5513,8 @@ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
 							ids.append(int(String(kk).substr(1)))
 					openLens["end"] = ids
 					openLens = null
+		if restAt >= 0 and left > 0 and int(r.perRest[r.perRest.size() - 1]) == 0:
+			_t30ask(S, left, no)
 		S.out.fx.clear()
 		S.out.feed.clear()
 		if S.horde.over != 0 or (int(r.rests) >= maxRests and restAt < 0 and int(r.len) > 0):
@@ -5162,8 +5528,63 @@ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
 			r.bad.append(["never came to rest", int(w[0])])
 	r["biomes"] = seen.size()
 	r["cells"] = cells.size()
+	r["walls"] = S.wallsOn
 	SimCore.dispose(S)
 	return r
+
+
+## One ask of a rest that has no turn yet, measured here and not taken from the game's word (the Executive Producer, 28 December: no turn is right only when neither side has room for the smallest
+## one). A tick on which the game doesn't ask, a body still flying, a turn still running or a beam out, and too little time left aren't settled asks. Whatever else stands in the way, room for a turn among it, is an "other".
+func _t30ask(S: SimState, left: int, no: Dictionary) -> void:
+	var gone: int = int(SimHorde.data().rest.ticks) - left   # how long the rest has run
+	if S.wallsOn and gone % maxi(1, int(DirWalls.cfg().get("restEveryTicks", 1))) != 0:
+		return
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var b = S.fighters[k]
+		if not b.out and (b.state == "launched" or b.rush != null):
+			return
+	if S.swing.active or S.beams.size() > 0:
+		return
+	var rcs: Dictionary = SimHorde.data().rest.swing
+	var kept = rcs.maxDeg
+	rcs["maxDeg"] = T30_SIZE[1]
+	var most: float = DirSwing.restMost(left)
+	rcs["maxDeg"] = kept
+	if most < float(T30_SIZE[0]):
+		return
+	var P = S.fighters[0]
+	no.asks += 1
+	var why: String = ""
+	if not S.wallsOn:
+		why = "the walls are off, so houses refuse nothing"
+	elif DirSwing.restRule(S) != "":
+		why = "a rule: " + DirSwing.restRule(S)
+	elif DirSwing._g(S, DirSwing.W_LAST) - 1 >= DirBrawl._now(S) - gone:
+		why = "another big turn ran in this rest"
+	elif DirSwing._pointSlow(S, 0):
+		why = "the player too fast to turn under"
+	else:
+		var a: float = SimSwing.clearAngle(S, P.x, float(T30_SIZE[1]), 1.0)
+		var b: float = SimSwing.clearAngle(S, P.x, float(T30_SIZE[1]), -1.0)
+		no.clear = [maxf(float(no.clear[0]), a), maxf(float(no.clear[1]), b)]
+		if maxf(a, b) >= float(T30_SIZE[0]):
+			why = "there was room"
+	no.x = P.x
+	no.up = (P.y - WorldTerrain.groundY(S, P.x)) / DirBands.BH
+	if why == "":
+		no.tight += 1
+	else:
+		no.other[why] = int(no.other.get(why, 0)) + 1
+
+
+## A rest without a turn is right: it asked at least once with everything settled, and neither side had room for the smallest turn at any of those asks.
+func _t30tight(no: Dictionary) -> bool:
+	return int(no.asks) > 0 and int(no.tight) == int(no.asks)
+
+
+func _t30said(no: Dictionary) -> String:
+	return "%d settled asks, neither side with room for %d degrees at %d of them%s; at most %d and %d degrees clear; the player %.0f along, %.1f bh over the ground" % [int(no.asks), int(T30_SIZE[0]), int(no.tight),
+		"" if (no.other as Dictionary).is_empty() else ", else %s" % str(no.other), int(no.clear[0]), int(no.clear[1]), float(no.x), float(no.up)]
 
 
 ## T29 (Game Design, rulings-2026-12-13.md section 5, 15 December): (1) the eight waves hold 357 bodies alone, for everyone; (2) judged on
@@ -5390,6 +5811,101 @@ func _t28gap(S: SimState, f) -> void:
 	r = _t28wind(S, f, 3.0, 0.0, held)
 	ok(r[0] and r[2] == "behind" and not held[0] and P.hd.ready > S.tick, "T28 gap: once it's over, the rear third swings again, warned")
 	P.hd.ready = 0
+
+
+## Whose turn it is from behind (rulings-2026-12-13.md section 5, 28 December): three bodies held behind a player who doesn't turn. The one that
+## has waited longest swings, then the next; with the same wait the lower slot. The control is the order as it was: the first one asked, every time.
+func _t28turns() -> void:
+	var lv: String = DirAI.level
+	var rc: Dictionary = SimHorde.data().play.rear
+	var on: bool = bool(rc.enabled)
+	rc["enabled"] = true
+	DirAI.level = "hard"   # (the shortest gap: three turns in the fewest ticks)
+	var a: Array = _t28three([100, 200, 300], true)
+	var b: Array = _t28three([100, 100, 100], true)
+	var c: Array = _t28three([100, 200, 300], false)
+	rc["enabled"] = on
+	DirAI.level = lv
+	ok(a[0] == [2, 1, 0], "T28 turns: three held behind a player who doesn't turn, the last place waiting longest: over three turns the longest wait swings first and all three swing (places %s; %s)" % [str(a[0]), a[1]])
+	ok(b[0] == [0, 1, 2], "T28 turns: three who have waited equally long swing in the order of their places (places %s; %s)" % [str(b[0]), b[1]])
+	ok(c[0] == [0, 0, 0], "T28 turns, the control: asked in the old order it's the same one every time (places %s; %s)" % [str(c[0]), c[1]])
+
+
+## Three pack bodies kept in the rear third of a seat that never turns, ready since `waits` ticks before the first turn (by place), until three
+## have wound up there. [the places that wound up, in order; what the run was]
+func _t28three(waits: Array, turns: bool) -> Array:
+	var S: SimState = _t7match()
+	var P = S.fighters[0]
+	var pack: Array = []
+	var waited: int = 0
+	while waited < 3000:
+		pack = []
+		for k in range(SimHorde.seats, SimHorde.seats + 3):
+			var q = S.fighters[k]
+			if not q.out and q.hd.phase >= 2 and q.hd.phase <= 5 and q.rush == null:
+				pack.append(q)
+		if pack.size() == 3:
+			break
+		_t7step(S, 1)
+		waited += 1
+	if pack.size() < 3:
+		var where: Array = []
+		for k in range(SimHorde.seats, SimHorde.seats + 3):
+			where.append("away" if S.fighters[k].out else "phase %d" % S.fighters[k].hd.phase)
+		SimCore.dispose(S)
+		return [[], "three were never in the fight at once in %d ticks: %s" % [waited, str(where)]]
+	for f in pack:   # by hand: free, in the fight, whatever they were at
+		var kind: int = f.hd.kind
+		var worth: float = f.hd.worth
+		if f.hd.phase == 3:
+			DirHorde._spoil(S, f)
+		SimHorde.clearBody(f.hd)
+		f.hd.kind = kind
+		f.hd.worth = worth
+		f.hd.phase = 2
+		f.state = "free"
+	DirHorde.turnForTests = turns
+	var x0: float = P.x
+	var y0: float = WorldTerrain.groundY(S, P.x, P.z) + 20.0 * BHU   # (high over the houses)
+	for i in range(3):
+		pack[i].hd.ready = S.tick - int(waits[i])
+	P.hd.ready = 0
+	for i in range(S.horde.lane.size()):
+		S.horde.lane[i] = 0
+	var who: Array = []
+	var gaps: Array = []
+	var t0: int = S.tick
+	var rear: int = 0
+	while who.size() < 3 and S.tick - t0 < 4 * int(SimHorde.data().play.rear.gapTicks["hard"]):
+		P.x = x0
+		P.y = y0
+		P.vx = 0.0
+		P.vy = 0.0
+		P.face = 1.0
+		var was: Array = []
+		for i in range(3):
+			var f = pack[i]
+			S.horde.mark[SimHorde.seats + i] = 0   # (all three after the one player, however two players share them)
+			was.append(f.hd.phase)
+			if f.hd.phase == 2:   # held: 3 body heights behind, one straight, one above, one below
+				var a: float = float(i - 1) * 30.0 * SimMathx.PI / 180.0
+				f.x = SimWrap.wrap(x0 - 3.0 * BHU * SimDetMath.cos(a))
+				f.y = y0 + 3.0 * BHU * SimDetMath.sin(a)
+				f.z = P.z
+				f.zT = P.zT
+				f.vx = 0.0
+				f.vy = 0.0
+		var gate: int = P.hd.ready
+		_t7step(S, 1)
+		for i in range(3):
+			if was[i] == 2 and pack[i].hd.phase == 3:
+				who.append(i)
+				gaps.append(S.tick - t0)
+				rear += 1 if P.hd.ready > gate else 0
+	DirHorde.turnForTests = true
+	var said: String = "three in the fight after %d ticks; wound up %s ticks in, %d of them from the rear third" % [waited, str(gaps), rear]
+	SimCore.dispose(S)
+	return [who if rear == who.size() else [], said]
 
 
 ## Each player has their own gap: a blow from seat 0's rear third holds the next there, and a body behind seat 1 swings at once, warned.
@@ -5647,6 +6163,12 @@ func _t31staged() -> void:
 		DirSwing._showSample(S)
 		ok(DirHorde.shown(S, int(st[1])), "T31 (section 7.2): the fight %.0f units inside a %s's edge, %.0f from its point (radius %.0f, closeD %.0f): shown at one sample" % [float(st[5]), String(st[2]), float(st[3]), float(st[4]), close])
 	# section 7.1: no unshown town or city in reach and no building send: no tip (the data's fallback none); the switch's "direction" would have tipped
+	WorldLandmarks.horizonOverride = 0   # the rows above marked some shown, and on the new planets that was every one the spot search could use: all unshown again
+	for L in WorldLandmarks.inView(S, DirSwing._frame(S, float(A.x)).M, 0.0):
+		if String(L.kind) == "city" or String(L.kind) == "town":
+			DirHorde._setBit(S, DirHorde.T_SHOWN, int(L.id), false)
+	WorldLandmarks.horizonOverride = -1
+	DirHorde.setLensLast(S, [])
 	var cs3: Array = _t31spot(S, A, float(tc.minDeg), float(tc.windowDeg))
 	if not cs3.is_empty():
 		A.x = float(cs3[0])
@@ -5661,8 +6183,8 @@ func _t31staged() -> void:
 	tc["fallback"] = "direction"
 	var rd: Dictionary = _t31tip(S, A, {}, 1000)
 	tc["fallback"] = fb1
-	ok(fb1 == "none" and not cs3.is_empty() and rn.cues.is_empty() and not bool(rn.asked) and (rd.cues.is_empty() or String(rd.cues[0][0]) == "direction"),
-		"T31 (section 7.1): the unshown towns and cities in reach marked shown (%s), no building send: the data's fallback %s, no tip (%s); with fallback direction, the direction score's best or nothing (%s)" % [str(marked), fb1, str(rn.cues), str(rd.cues)])
+	ok(fb1 == "none" and not cs3.is_empty() and not marked.is_empty() and rn.cues.is_empty() and not bool(rn.asked) and (rd.cues.is_empty() or String(rd.cues[0][0]) == "direction"),
+		"T31 (section 7.1): %sthe unshown towns and cities in reach marked shown (%s), no building send: the data's fallback %s, no tip (%s); with fallback direction, the direction score's best or nothing (%s)" % ["" if not cs3.is_empty() and not marked.is_empty() else "saw nothing: ", str(marked), fb1, str(rn.cues), str(rd.cues)])
 	SimCore.dispose(S)
 	# two players: a standing partner past the sweep limit refuses it
 	var S2: SimState = _horde(7, true, {"planetSize": "small", "aiLevel": "medium"})
@@ -5820,6 +6342,7 @@ func _t32keptStaged(S: SimState, A, city: Dictionary, lo: float) -> void:
 	for L in DirSwing.reach(S, DirSwing._frame(S, float(A.x)), maxf(0.0, float(A.y))):
 		DirHorde.setShown(S, int(L.id))
 	var side: int = 1 if float(city.turn) > 0.0 else -1
+	DirSwing.setLandForce(0)   # (the lens rule alone; with rest_land on, open land comes first: _t32open)
 	var kept: Dictionary = _t32after(S, A, lo, side)
 	DirSwing.lensBlindForTests = true
 	var score: Dictionary = _t32after(S, A, lo, side)
@@ -5829,9 +6352,36 @@ func _t32keptStaged(S: SimState, A, city: Dictionary, lo: float) -> void:
 	DirHorde.setShown(S, int(city.id))
 	ok(bool(kept.asked) and absf(float(kept.deg) - float(score.deg)) < 0.01 and absf(float(fresh.deg) - float(city.turn)) < 0.01,
 		"T32 (section 8.2): the city %d already shown, a %.0f-degree turn would keep it in the lens, the last rest %.0f that way: this rest turns %.1f, today's score's %.1f; unshown, it takes the city's %.1f (%.1f)" % [int(city.id), lo, lo * side, float(kept.deg), float(score.deg), float(city.turn), float(fresh.deg)])
+	_t32open(S, A, city, lo, side)
+	DirSwing.setLandForce(-1)
 
 
 ## A rest swing asked as _t32rest does (the lens on), after a last rest of `size` degrees to `side`, long since run.
+## With rest_land on (EP, 2026-12-31): open land comes first, a city second. The same unshown city, with staged land (DirSwing.landForTests): it's taken over flat land, and not from behind a hill.
+func _t32open(S: SimState, A, city: Dictionary, lo: float, side: int) -> void:
+	DirHorde._setBit(S, DirHorde.T_SHOWN, int(city.id), false)
+	var fr: Dictionary = DirSwing._frame(S, float(A.x))
+	var to: float = float(city.turn)
+	DirSwing.landForTests = func(_q): return 0.0
+	DirSwing.setLandForce(1)
+	var open: Dictionary = _t32after(S, A, lo, side)
+	var hill: Callable = func(q):
+		var M: Array = fr.M
+		var d: float = acos(clampf(float(q[0]) * M[0] + float(q[1]) * M[1] + float(q[2]) * M[2], -1.0, 1.0)) * SimField.R / DirBands.BH
+		return 12.0 * DirBands.BH if d > 3.0 and d < 10.0 and absf(DirSwing._wrap180(DirSwing._phi(q, fr) - to - 90.0)) < 30.0 else 0.0
+	DirSwing.landForTests = hill
+	DirSwing.setLandForce(1)   # (it also forgets the flat land)
+	var over: float = DirSwing.landOver(S, float(A.x), to)
+	var behind: Dictionary = _t32after(S, A, lo, side)
+	DirSwing.setLandForce(0)
+	var off: Dictionary = _t32after(S, A, lo, side)
+	DirSwing.landForTests = Callable()
+	DirHorde.setShown(S, int(city.id))
+	ok(bool(open.asked) and absf(float(open.deg) - to) < 0.01, "T32 (section 8.2), rest_land on, open land: the unshown city %d is taken (%.1f, its turn %.1f)" % [int(city.id), float(open.deg), to])
+	ok(over > 1.0 and bool(behind.asked) and absf(float(behind.deg) - to) > 1.0 and absf(float(off.deg) - to) < 0.01,
+		"T32 (section 8.2), rest_land on, a hill %.1f body heights over the line there: the city isn't taken (%.1f; control, rest_land off, %.1f)" % [over, float(behind.deg), float(off.deg)])
+
+
 func _t32after(S: SimState, A, size: float, side: int) -> Dictionary:
 	DirSwing.setLensForce(1)
 	S.swing.active = false
@@ -5933,6 +6483,8 @@ func _t33() -> void:
 		A = g3[1]
 		var id3: int = int(s3[1])
 		var picks: Array = DirSwing._lensPicks(S, A, float(A.x), float(rc.minDeg), float(rc.maxDeg))
+		DirSwing.landForTests = func(_q): return 0.0   # (open land all round: with rest_land on, a hill before the city would turn the swing elsewhere, cap or no cap)
+		DirSwing.setLandForce(-1)   # (forgets the land read so far)
 		var on3: Dictionary = _t32rest(S, A, 1)
 		tc["sightD"] = 0.0
 		var turn: float = NAN
@@ -5940,6 +6492,8 @@ func _t33() -> void:
 			if int(pk.id) == id3:
 				turn = float(pk.turn)
 		var off3: Dictionary = _t32rest(S, A, 1)
+		DirSwing.landForTests = Callable()
+		DirSwing.setLandForce(-1)
 		tc["sightD"] = cap
 		ok(not picks.any(func(pk): return int(pk.id) == id3) and absf(float(off3.deg) - turn) < 0.01 and absf(float(on3.deg) - turn) >= 0.01,
 			"T33: an unshown city %.0f units out isn't among the rest swing's picks (%s) and the swing turns %.1f deg; with the cap off it turns %.1f to it (its turn %.1f)" % [float(s3[2]), str(picks.map(func(pk): return [int(pk.id), String(pk.kind)])), float(on3.deg), float(off3.deg), turn])
@@ -6575,18 +7129,147 @@ func _t37() -> void:
 		["B, a heavy", [2.0, 0.0], "b", 0, float(kc.riseDeg), "heavy"], ["the stick up", [2.0, 2.0], "s", SimStrikeRead.UP, float(kc.stickDeg.up), "medium"],
 		["the stick down", [2.0, -2.0], "s", SimStrikeRead.DOWN, -float(kc.stickDeg.down), "medium"], ["the stick toward", [2.0, 0.0], "s", SimStrikeRead.RIGHT, 0.0, "medium"],
 		["a bolt", [4.0, 0.0], "bolt", 0, float(kc.riseDeg), "light"], ["the stick down on a standing body", [2.0, -2.0], "s", SimStrikeRead.DOWN, 0.0, "medium", true]]
+	var was: bool = bool(kc.alongGround)
+	kc["alongGround"] = true   # (its own switch, off in the data: every row here asks the rule itself, the controls turn it off)
 	for c in cases:
 		var r: Dictionary = _t37case(c, true)
 		var want: float = float(c[4])
 		var d: float = float(kc.bh[String(r.weight) if String(r.weight) != "" else String(c[5])]) * BHU   # (the weight it landed as: from the middle band the stick's is the light lunge on main)
-		if c.size() > 6 and bool(c[6]):   # standing: level along the ground the whole way, following it (its end on the floor there)
-			ok(bool(r.knocked) and bool(r.away) and absf(float(r.flat) - d) < 0.5 and bool(r.onFloor),
-				"T37 knock on, %s: landed as a %s, slid %.1f along the ground (the data's %.1f), away along the line (%s), its end on the floor there (%s)" % [String(c[0]), String(r.weight), float(r.flat), d, str(r.away), str(r.onFloor)])
+		if c.size() > 6 and bool(c[6]):   # standing: along the ground the whole way, its feet on the floor on every tick
+			ok(_t37follows(r, d), "T37 knock on, %s: %s" % [String(c[0]), _t37said(r, d)])
 			continue
 		ok(bool(r.knocked) and bool(r.away) and absf(float(r.turn) - want) < 0.5 and absf(float(r.dist) - d) < 0.5 and float(r.sink) > -1.0,
 			"T37 knock on, %s: landed as a %s, sent %.1f (the data's %.1f) away along the line (%s) at a rise of %.1f deg (want %.1f); through its reel it never sank below where it was knocked to (%.1f)" % [String(c[0]), String(r.weight), float(r.dist), d, str(r.away), float(r.turn), want, float(r.sink)])
+	var down: Array = ["the stick down on a standing body at a dip", [2.0, -2.0], "s", SimStrikeRead.DOWN, 0.0, "medium", true, "dip"]
+	var want9: float = float(kc.bh["medium"]) * BHU
+	DirHorde.setChargeForce(1)   # (these four are the medium's: with the charge off a flick from the middle band is the light lunge, stick.json lungeLight, and slides a light's length)
+	var dip: Dictionary = _t37case(down, true)
+	if _t37dug(dip, String(down[0])):
+		ok(String(dip.weight) == "medium" and _t37follows(dip, want9) and float(dip.fall) > 4.0, "T37 knock on, %s: %s" % [String(down[0]), _t37said(dip, want9)])
+	kc["alongGround"] = false
+	var was9: Dictionary = _t37case(down, true)
+	kc["alongGround"] = true
+	if _t37dug(was9, "the control at the dip"):
+		ok(String(was9.weight) == "medium" and bool(was9.knocked) and float(was9.feet) > 0.5, "T37, the control: at the same dip, straight and level as it was, its feet leave the floor (%s)" % _t37said(was9, want9))
+	down[0] = "the stick down on a standing body at an edge"
+	var edge: float = float(kc.edgeBh)
+	kc["edgeBh"] = maxf(0.001, 0.9 * float(dip.ahead) / BHU)   # (no ground made by a crater falls a whole body height within half a body's width: the same dip, with the number a little under the most it falls there)
+	var over9: Dictionary = _t37case(down, true)
+	kc["alongGround"] = false
+	var stays: Dictionary = _t37case(down, true)
+	kc["alongGround"] = true
+	kc["edgeBh"] = edge
+	DirHorde.setChargeForce(-1)
+	if _t37dug(over9, String(down[0])):
+		ok(String(over9.weight) == "medium" and bool(over9.knocked) and bool(over9.dropped) and float(over9.feet) < 0.5, "T37 knock on, %s (edgeBh %.3f for this row): it lets go and falls, its feet on the floor until then (%s)" % [String(down[0]), maxf(0.001, 0.9 * float(dip.ahead) / BHU), _t37said(over9, want9)])
+	if _t37dug(stays, "the control at the edge"):
+		ok(String(stays.weight) == "medium" and bool(stays.knocked) and not bool(stays.dropped), "T37, the control: at the same edge, as it was, it never lets go (%s)" % _t37said(stays, want9))
+	for q in [["X", "x", "light"], ["Y", "y", "medium"], ["B", "b", "heavy"]]:   # Game Design, 28 December: a face button slides a standing body too
+		for on in ["level", "slope"]:
+			var f9: Array = ["%s on a standing body, %s" % [String(q[0]), "level ground" if on == "level" else "a slope"], [2.0, 0.0], String(q[1]), 0, 0.0, String(q[2]), true, on]
+			kc["alongGround"] = true
+			var a9: Dictionary = _t37case(f9, true)
+			kc["alongGround"] = false
+			var b9: Dictionary = _t37case(f9, true)
+			kc["alongGround"] = true
+			var d9: float = float(kc.bh[String(a9.weight) if String(a9.weight) != "" else String(q[2])]) * BHU
+			if _t37dug(a9, String(f9[0])):
+				ok(_t37follows(a9, d9) and (float(a9.fall) < 1.5 if on == "level" else float(a9.fall) > 0.05 * d9), "T37 knock on, %s: %s" % [String(f9[0]), _t37said(a9, d9)])
+			if _t37dug(b9, "the control, " + String(f9[0])):
+				ok(bool(b9.knocked) and float(b9.feet) > 0.5, "T37, the control: %s with its 8 degrees back, its feet leave the floor (%s)" % [String(f9[0]), _t37said(b9, d9)])
+	var shot9: Dictionary = _t37case(["a bolt on a standing body", [4.0, 0.0], "bolt", 0, 0.0, "light", true, "level"], true)
+	ok(bool(shot9.knocked) and absf(float(shot9.turn) - float(kc.riseDeg)) < 0.5 and float(shot9.feet) > 0.5, "T37 knock on, a bolt on a standing body isn't one of these: it still rises, by %.1f deg (want %.1f; %s)" % [float(shot9.turn), float(kc.riseDeg), _t37said(shot9, float(kc.bh["light"]) * BHU)])
+	kc["alongGround"] = was
 	var off: Dictionary = _t37case(cases[0], false)
 	ok(not bool(off.knocked) and bool(off.landed) and absf(float(off.moved)) < 0.5, "T37 knock off (the control): the light lands, nothing is sent, it reels where it stood (moved %.2f through its reel)" % float(off.moved))
+
+
+## A dug row's own stage: red in its own words where the crater left nothing to slide down, and then the fight isn't judged. A row on ground that isn't dug always passes here.
+func _t37dug(r: Dictionary, name: String) -> bool:
+	if String(r.nodip) != "":
+		ok(false, "T37 the stage, %s: %s" % [name, String(r.nodip)])
+	return String(r.nodip) == ""
+
+
+var _t37sites: Dictionary = {}   # a dug row's place, tried out once: {x: the body's before the dig, nodip: why there is none}
+
+
+## Where a dug row plays: up to 8 places of level ground, each dug in a match of its own and its floor read, until one goes down as far as the row needs.
+func _t37site(c: Array) -> Dictionary:
+	var go: float = float(SimHorde.data().knock.bh[String(c[5])]) * BHU
+	var asks: float = _t37asks(c, go)
+	var tried: Array = []
+	var said: Array = []
+	var x: float = NAN
+	while tried.size() < 8:
+		var S: SimState = _stage([[float(c[1][0]), float(c[1][1]), 1]])
+		var M = S.fighters[SimHorde.seats]
+		if is_nan(x):
+			x = M.x
+		var to: float = _t37even(S, M, 160.0 + absf(float(c[1][0])) * BHU, 160.0 + go + SimDepth.rx, tried)   # (all it uses: 160 units of looking for the best stretch, the slide, half a body ahead)
+		if is_nan(to):
+			SimCore.dispose(S)
+			break
+		M.x = SimWrap.wrap(M.x + to)
+		x = M.x
+		tried.append(x)
+		var dug: bool = WorldCrater.dig(S, SimWrap.wrap(x + 1.5 * BHU), WorldCrater.powerupEnergy(4.0), M, "powerup") != null
+		var falls: float = float(_t37fall(S, M, go)[1])
+		said.append("x %.0f %s, %.1f down" % [x, "dug" if dug else "NOT dug (the dig was refused)", falls])
+		SimCore.dispose(S)
+		if falls >= asks:
+			print("  T37 stage, a %s for a %s: place %d is the one (the row needs %.1f): %s" % [String(c[7]), String(c[5]), tried.size(), asks, "; ".join(said)])
+			return {"x": x, "nodip": ""}
+	print("  T37 stage, a %s for a %s: none of %d places (the row needs %.1f): %s" % [String(c[7]), String(c[5]), tried.size(), asks, "; ".join(said)])
+	return {"x": x, "nodip": "no dip here: none of %d places tried goes down as far as the row needs (%.1f): %s" % [tried.size(), asks, "; ".join(said)]}
+
+
+## What a dug row needs its floor to fall over the slide: a tenth more than it asks of the slide itself.
+func _t37asks(c: Array, go: float) -> float:
+	return 1.1 * (4.0 if String(c[7]) == "dip" else 0.05 * go)
+
+
+## The stretch of go units within 160 of M that falls most along the line: [how far off, how much].
+func _t37fall(S: SimState, M, go: float) -> Array:
+	var best: Array = [0.0, -INF]
+	for k in range(41):
+		var sh: float = 8.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
+		var low: float = SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh), M.z) - SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh + go), M.z)
+		if low > float(best[1]):
+			best = [sh, low]
+	return best
+
+
+## How far along the line the nearest stretch is that a row can dig in: dry, no building on it, from back units behind M to ahead units before it no step over 1.5 units a column (32),
+## and its end no more than one such step higher than its start. Nowhere: the same with a tenth of a body height a column. NAN: none at all.
+func _t37even(S: SimState, M, back: float, ahead: float, tried: Array = []) -> float:
+	for tol in [1.5, 0.1 * BHU]:
+		for k in range(6001):
+			var sh: float = 8.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
+			var from: float = SimWrap.wrap(M.x + sh - back)
+			if tried.any(func(q): return absf(SimWrap.sdx(float(q), SimWrap.wrap(M.x + sh))) < 1500.0):   # (a crater's radius from one that was no good)
+				continue
+			var h0: float = SimFighter.floorFor(S, M, from, M.z)
+			var was: float = h0
+			var even: bool = true
+			var w: float = 0.0
+			while even and w <= back + ahead:
+				var x: float = SimWrap.wrap(from + w)
+				var h: float = SimFighter.floorFor(S, M, x, M.z)
+				even = absf(h - was) <= float(tol) and absf(h - WorldTerrain.groundY(S, x, M.z)) < 0.01
+				was = h
+				w += SimConst.COL
+			if even and was <= h0 + float(tol) and DirWalls._firstIn(S, from, h0, SimWrap.wrap(from + back + ahead), was, 0.0, M.z) > 1.0:
+				return sh
+	return NAN
+
+
+func _t37follows(r: Dictionary, d: float) -> bool:
+	return bool(r.knocked) and bool(r.away) and not bool(r.dropped) and int(r.steps) > 0 and float(r.feet) < 0.5 and absf(float(r.along) - d) < 0.5
+
+
+func _t37said(r: Dictionary, d: float) -> String:
+	return "landed as a %s, slid %.1f along the ground in %d ticks (the data's %.1f), away along the line (%s), its feet at most %.2f from the floor, the floor %.1f lower at the lowest, let go %s" % [String(r.weight), float(r.along), int(r.steps), d, str(r.away), float(r.feet), float(r.fall), str(r.dropped)]
 
 
 func _t37case(c: Array, on: bool) -> Dictionary:
@@ -6595,11 +7278,51 @@ func _t37case(c: Array, on: bool) -> Dictionary:
 	var S: SimState = _stage([[float(off[0]), float(off[1]), 1]])
 	var M = S.fighters[SimHorde.seats]
 	M.hd.worth = 100.0
+	var nodip: String = ""
 	if c.size() > 6 and bool(c[6]):
-		M.y = SimFighter.floorFor(S, M, M.x, M.z)   # standing on the ground: the down slides it level (Combat)
-		S.fighters[0].y = M.y + 2.0 * BHU
+		if c.size() > 7 and String(c[7]) != "level":
+			var key9: String = "%s %s %s" % [String(c[7]), String(c[5]), str(off)]
+			if not _t37sites.has(key9):
+				_t37sites[key9] = _t37site(c)
+			nodip = String(_t37sites[key9].nodip)
+			var to: float = SimWrap.sdx(M.x, float(_t37sites[key9].x))
+			M.x = SimWrap.wrap(M.x + to)
+			S.fighters[0].x = SimWrap.wrap(S.fighters[0].x + to)
+			WorldCrater.dig(S, SimWrap.wrap(M.x + 1.5 * BHU), WorldCrater.powerupEnergy(4.0), M, "powerup")   # a dip where it's going
+		if c.size() > 7 and String(c[7]) in ["level", "slope", "dip"]:
+			var go9: float = float(SimHorde.data().knock.bh[String(c[5])]) * BHU
+			var best9: float = -INF
+			var at9: float = 0.0
+			var flat9: bool = String(c[7]) == "level"
+			for k in range(3001 if flat9 else 0):   # the nearest level ground, from the player's place to the slide's end, with no building on it
+				var sh: float = 8.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
+				var h9: float = SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh), M.z)
+				if flat9:
+					var even: bool = absf(h9 - WorldTerrain.groundY(S, SimWrap.wrap(M.x + sh), M.z)) < 0.01   # (dry)
+					for w9 in [-float(off[0]) * BHU, -0.5 * float(off[0]) * BHU, 0.5 * go9, go9]:
+						even = even and absf(SimFighter.floorFor(S, M, SimWrap.wrap(M.x + sh + float(w9)), M.z) - h9) < 1.0
+					if even and DirWalls._firstIn(S, SimWrap.wrap(M.x + sh - float(off[0]) * BHU), h9, SimWrap.wrap(M.x + sh + go9 + BHU), h9, 0.0, M.z) > 1.0:
+						at9 = sh
+						break
+			if not flat9:   # or, in the crater, the stretch that falls most (the dip's near side)
+				var fall9: Array = _t37fall(S, M, go9)
+				at9 = float(fall9[0])
+				best9 = float(fall9[1])
+				var asks9: float = _t37asks(c, go9)
+				if nodip == "" and best9 < asks9:
+					nodip = "no dip here: at x %.0f the floor goes %.1f down along the line over the slide's %.1f units, and the row needs %.1f" % [SimWrap.wrap(M.x + at9), best9, go9, asks9]
+				print("  T37 stage, %s: x %.0f, the floor goes %.1f down over %.1f units (the row needs %.1f)" % [String(c[0]), SimWrap.wrap(M.x + at9), best9, go9, asks9])
+			M.x = SimWrap.wrap(M.x + at9)
+			S.fighters[0].x = SimWrap.wrap(S.fighters[0].x + at9)
+		M.y = SimFighter.floorFor(S, M, M.x, M.z)   # standing on the ground: the down slides it along it (Combat)
+		S.fighters[0].y = M.y + 2.0 * BHU if String(c[2]) == "s" else maxf(M.y, SimFighter.floorFor(S, S.fighters[0], S.fighters[0].x, S.fighters[0].z))
 	_aim(S, SimHorde.seats)
-	var r := {"knocked": false, "landed": false, "turn": 0.0, "dist": 0.0, "sink": INF, "moved": 0.0, "weight": "", "away": false, "flat": 0.0, "onFloor": false}
+	var r := {"knocked": false, "landed": false, "turn": 0.0, "dist": 0.0, "sink": INF, "moved": 0.0, "weight": "", "away": false, "flat": 0.0}
+	r.merge({"along": 0.0, "feet": 0.0, "fall": 0.0, "steps": 0, "dropped": false, "ahead": 0.0, "nodip": nodip})
+	var gx: float = M.x
+	var gy: float = M.y
+	var g0: float = M.y
+	var sliding: bool = false
 	var lx0: float = NAN
 	var ly0: float = NAN
 	var i := SimIntent.new()
@@ -6631,20 +7354,38 @@ func _t37case(c: Array, on: bool) -> Dictionary:
 		S.fighters[0].hp = S.fighters[0].maxhp
 		S.fighters[0].ki = 100.0
 		SimCore.step(S, [ii, null, null, null, null])
+		if sliding and M.state == "dropped":
+			r.dropped = true
+			sliding = false
+		if sliding:   # (it has moved: how far along the ground, and where its feet are)
+			var gone: float = SimDetMath.hypot(SimWrap.sdx(gx, M.x), M.y - gy)
+			r.along = float(r.along) + gone
+			r.steps = int(r.steps) + 1
+			var under: float = SimFighter.floorFor(S, M, M.x, M.z)
+			r.feet = maxf(float(r.feet), absf(M.y - under))
+			r.fall = maxf(float(r.fall), g0 - under)
+			if M.rush != null and absf(SimWrap.sdx(M.x, M.rush.px)) > 0.01:   # (it goes on from here: how much lower the ground half its width ahead is, what the edge asks)
+				r.ahead = maxf(float(r.ahead), under - SimFighter.floorFor(S, M, SimWrap.wrap(M.x + signf(SimWrap.sdx(gx, M.x)) * SimDepth.rx), M.z))
+			sliding = M.rush != null
+		elif int(r.steps) > 0 and not bool(r.dropped) and M.hd.phase == 5:   # it reels where the slide took it: its feet are still on the floor
+			r.feet = maxf(float(r.feet), absf(M.y - SimFighter.floorFor(S, M, M.x, M.z)))
+		gx = M.x
+		gy = M.y
 		for e in S.out.fx:
 			if e.type == "cue" and String(e.kind) == "horde_knock" and int(e.actor) == SimHorde.seats and not bool(r.knocked):
 				r.knocked = true
 				var lx: float = SimWrap.sdx(A.x, M.x)
 				var ly: float = M.y - A.y
-				var kx: float = SimWrap.sdx(M.x, M.rush.px)
-				var ky: float = M.rush.py - M.y
+				var go = M.rush   # (none: at an edge it has let go in the same tick)
+				var kx: float = SimWrap.sdx(M.x, go.px) if go != null else signf(lx)
+				var ky: float = go.py - M.y if go != null else 0.0
 				r.dist = sqrt(kx * kx + ky * ky)
 				r.turn = atan2(ky, absf(kx)) * 180.0 / PI   # its rise, from level
 				r.away = signf(kx) == signf(lx)   # away from the attacker, along the line
 				r.flat = absf(kx)
-				r.onFloor = absf(M.rush.py - SimFighter.floorFor(S, M, M.rush.px, M.z)) < 0.5
 				r.weight = String(e.text)
-				yk = M.rush.py
+				yk = go.py if go != null else M.y
+				sliding = c.size() > 6 and bool(c[6])
 			if e.type == "cue" and String(e.kind) == "horde_blow" and int(e.actor) == 0 and String(e.text) == "land":
 				r.landed = true
 			if e.type == "damage" and int(e.victim) == SimHorde.seats and not bool(r.landed):
@@ -6705,15 +7446,16 @@ func _t38() -> void:
 		arrived = arrived and absf(float(seen[j][1]) - float(t.worth[String(seen[j][0])]) * float(t.twoMul)) < 1.0e-9   # (two seats)
 	ok(arrived, "T38 the first wave, two seats, arrives at the table's first column x twoMul: %s" % str(seen.values()))
 	SimCore.dispose(H)
-	# the guard's rule (DirHorde._guardShare): a bruiser facing the blow's side, wave 3 on, not winding up, a blow not heavy
+	# the guard's rule (DirHorde._guardShare): a bruiser facing the blow's side, guard.fromWave on, not winding up, a blow not heavy
+	var gw: int = int(t.guard.fromWave)
 	var Sg: SimState = _stage([[2.0, 0.0, 2]])
 	var A = Sg.fighters[0]
 	var B = Sg.fighters[SimHorde.seats]
 	var rule: Array = []
 	var ay: float = A.y
-	for cs in [["from in front", 3, -1.0, false, 5, t.guard.share, 0.0], ["from behind", 3, 1.0, false, 5, 1.0, 0.0], ["a heavy from in front", 3, -1.0, true, 5, 1.0, 0.0],
-			["from in front in wave 2", 2, -1.0, false, 5, 1.0, 0.0], ["from in front, winding up", 3, -1.0, false, 3, 1.0, 0.0],
-			["from in front 50 deg above", 3, -1.0, false, 5, t.guard.share, 50.0], ["from in front 70 deg above", 3, -1.0, false, 5, 1.0, 70.0]]:
+	for cs in [["from in front", gw, -1.0, false, 5, t.guard.share, 0.0], ["from behind", gw, 1.0, false, 5, 1.0, 0.0], ["a heavy from in front", gw, -1.0, true, 5, 1.0, 0.0],
+			["from in front a wave before", gw - 1, -1.0, false, 5, 1.0, 0.0], ["from in front, winding up", gw, -1.0, false, 3, 1.0, 0.0],
+			["from in front 50 deg above", gw, -1.0, false, 5, t.guard.share, 50.0], ["from in front 70 deg above", gw, -1.0, false, 5, 1.0, 70.0]]:
 		Sg.horde.wave = int(cs[1])
 		B.face = float(cs[2])
 		B.hd.phase = int(cs[4])
@@ -6753,6 +7495,67 @@ func _t38() -> void:
 	SimCore.dispose(Sr)
 	DirHorde.setToughForce(-1)
 
+
+## T50: harder for two (Game Design, rulings-2026-12-20 section 2a, 27 December). Each run is staged at the same tick of the same match, so its
+## blows differ by the run's length alone.
+func _t50() -> void:
+	print("-- T50: harder for two: a short run's pack blows, and the guard in its last wave (rulings-2026-12-20 section 2a)")
+	var d: Dictionary = SimHorde.data()
+	var by: Array = d.pack.twoPlayers.damageByWaves
+	var was: bool = bool(d.play.hostWaves)
+	DirHorde.setToughForce(1)
+	d.play.hostWaves = false
+	var plain: Array = _t50blows(2, true)   # the host's waves off: the list's own eight, so the plain blow
+	d.play.hostWaves = true
+	var good: bool = float(plain[0]) > 0.0
+	var said: Array = []
+	for n in [1, 2, 3, 4, 5, 8, 12]:
+		var got: float = float(_t50blows(n, true)[0]) / maxf(float(plain[0]), 1.0e-9)
+		good = good and absf(got - (float(by[n - 1]) if n <= by.size() else 1.0)) < 1.0e-6
+		said.append("%d: x%.2f" % [n, got])
+	ok(good, "T50 two players, both up: a pack blow by the run's waves (the plain blow takes %.1f): %s" % [float(plain[0]), ", ".join(said)])
+	var one: Array = []
+	for n in [1, 2, 3, 4]:
+		one.append(float(_t50blows(n, false)[0]))
+	ok(float(one[0]) > 0.0 and one.all(func(q): return absf(float(q) - float(one[3])) < 1.0e-9), "T50 one player: the same blow whatever the run's waves: %s" % str(one))
+	var a: Array = _t50blows(2, true)
+	ok(absf(float(a[0]) - float(by[1]) * float(plain[0])) < 1.0e-6 and absf(float(a[1]) - float(plain[1])) < 1.0e-6 and int(a[3]) == 0,
+		"T50 a run of two waves: a blow takes %.1f, and the next one on the very tick the partner goes down %.1f (the plain run's %.1f), before the wave turns to one player's (lone %d)" % [a[0], a[1], plain[1], a[3]])
+	ok(absf(float(a[2]) - float(plain[2])) < 1.0e-6 and int(a[4]) == 1, "T50 ... and the tick after, with the wave one player's (lone %d): %.1f (the plain run's %.1f)" % [a[4], a[2], plain[2]])
+	var S: SimState = _stage([[2.0, 0.0, 2]], 1.0, true, {"waves": 2})
+	var up: Array = []
+	for wv in [1, 2]:
+		S.horde.wave = wv
+		up.append(DirHorde.guardUp(S, S.fighters[SimHorde.seats]))
+	ok(DirHorde.runCount(S) == 2 and up == [false, true], "T50 a run of %d waves: a bruiser's guard is up in wave 1 and 2: %s" % [DirHorde.runCount(S), str(up)])
+	SimCore.dispose(S)
+	d.play.hostWaves = was
+	DirHorde.setToughForce(-1)
+
+
+## Seat 0's body lost to three pack blows in a run of n waves: with everyone up; the partner down on that same tick; and a tick later. Then the
+## run's lone at the second and at the third.
+func _t50blows(n: int, two: bool) -> Array:
+	var S: SimState = _stage([[1.0, 0.0, 1], [1.0, 0.3, 1], [1.0, -0.3, 1]], 1.0, two, {"waves": n})
+	var P = S.fighters[0]
+	var out: Array = []
+	var lone: Array = []
+	for q in range(3):
+		var f = S.fighters[SimHorde.seats + q]
+		if q == 1 and two:
+			DirHorde._down(S, S.fighters[1])
+		if q == 2:
+			SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+		f.x = SimWrap.wrap(P.x + BHU)
+		f.y = P.y
+		f.face = -1.0
+		P.face = 1.0
+		P.hp = P.maxhp
+		lone.append(S.horde.lone)
+		DirHorde._strike(S, f)
+		out.append(P.maxhp - P.hp)
+	SimCore.dispose(S)
+	return out + [lone[1], lone[2]]
 
 
 ## T39: the juggle's piece picker (DirHorde.jugPiece) over Combat's four pools, for each fighter's pools.

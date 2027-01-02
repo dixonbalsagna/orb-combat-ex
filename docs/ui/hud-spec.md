@@ -495,6 +495,16 @@ Orb's friend: "I'm not sure what I'm supposed to do in the game... some kind of 
 2. **Controls.** The keys (P1's, and a line for P2's on a shared keyboard), the pad glyphs or the touch controls, for the **player's own device** (the first human fighter's `device`, the same neutral glyphs as the prompts). Fly, dash, light, heavy, signature, charge, special, transform, the four stances and pause.
 3. **Reading the fight.** The few HUD reads, each with a small picture: the wear ring, the wound cards, the brink ring, the closing ring (parry and chain), the finisher rings, the toll chip and the planet strip (which says it wraps).
 
+**At the largest text** (150%) a page taller than the card is cut into as many pages as it needs, column by column (`UiHowto._paged`): no line is dropped and none is made smaller. The page dots and Next count the pages as cut. The stances table and the licence texts are not cut; they tab and scroll.
+
+**Whose words** (`pad_help`). The card speaks to this PC's own seat (in a network match, not the friend's). The **last thing used** on this PC decides, as the input hub has it (a key, a pad's button or trigger, a stick going from rest), menus included; the host hands it over as `UiHud.pc_last`. With nothing pressed yet it goes by the seat, then by a pad that was used here before (`ui_prefs.json` `pad_family`) or is connected. **Y** (or **Tab**) turns the card over to the other kind, on the same page, until it is closed or the other device is used. With a pad in hand, its buttons are drawn beside Next, Back and close in place of the keyboard's hint line: letters only on a recognized pad. A line that names a move carries that move's pad buttons where its icon was (`pad_acts` in `howto.json` and `mode_pages.json`). The one function that asks what the player is using is `UiHud._pc_device`; with no host to ask (the check) it goes by the presses the HUD heard.
+
+**Pad marks in the menus** (RL-555). Every footer, hint and card button names the family of the pad last pressed (`UiRail.pad_family`, set by the HUD; kept or connected pad until then): a button's own letter only on a pad we recognize as Xbox-layout, our diamond on any other, and `generic` with no pad known. The Open caption names B, so another pad reads `prompt.hint_miss` (hit the lit button) instead. A teaching line in the legend draws its buttons beside its words, so the pad's button is there without the sentence naming it.
+
+**And in sentences.** A button's letter is written only for an Xbox-layout pad or a Deck (`UiRail.pad_lettered`); any other pad is told where the button is (the Settings and Remap hints, `prompt.settings_hint_pad_other` and `remap_hint_pad_other`). "View" is written for no pad: the report line says where its two buttons sit (Orb had asked which one "View" was; "RB" is one maker's label too). The beam struggle push help names its face buttons by place for every pad.
+
+The left middle button's chip reads **Small left** on every pad (a drawn mark after the alpha), and the remap wait line says the small button right of center cancels. On the setup page, a pad as the last thing pressed names the controller for the only player, as Start would move them to it (`_menu_pad_in_hand`).
+
 ![Page 1](img/howto-1.png)
 
 ![Page 2: a pad](img/howto-2.png)
@@ -1828,3 +1838,16 @@ Not changed: the rival's own pointer chips (they have their own holds), and the 
 ## 105. One set of words, and the page of every button (2026-12-26; the alpha brief, row 1)
 
 X, Y and B are **Quick, Medium and Big blow** wherever the game names them: the legend, How to play, the stances page, Remap and the Pile-On page. They are words only; action ids, bindings and play don't change. The page of every button is behind `features.pad_page` (off): the pause menu gets **Buttons** as its second entry (Back opens and closes it too), How to play's Controls page becomes one line a button, and pages of every press follow it, all printed from Combat's table. Behind `features.pad_letters` (off) a pad of the Xbox layout shows plain A, B, X and Y. It is described in [pad-page.md](pad-page.md).
+
+## 106. The match-over card's three choices (2026-12-27; the alpha brief, row 2)
+
+Behind `rematch_card` (off). The card offers **Rematch on fresh ground**, **Change fighter** and **New match**, then Back to menu and Send feedback. The rules, the two-PC card and the words are in [rematch-card.md](rematch-card.md).
+
+## 31b. A held right stick is full (2026-12-27; the EP, after QA found no sign of it on screen)
+
+Behind `full_sign` (off). The stage digit of charge stages (docs/ui/charge-stages.md) sits on the controls list, which is usually not up during a fight, so a player could not tell when the charge was full. The chip of section 31 now says it:
+- **When:** a person holds the right stick and the charge is at its top stage. It needs no free fighter. It goes the moment the stick is let go, or the charge is lost, spoiled or thrown.
+- **Where:** the same slot as TRANSFORM, with the same rim and pulse (steady with Reduce motion), and it takes the slot while it is up. It appears at once, not faded in: it says "now".
+- **What tells them apart:** the ring is already closed round one solid diamond (TRANSFORM has three rising chevrons and a ring that fills), and the words.
+- **Words:** FULL CHARGE, then "Let go to strike" or, with Energy held when the charge began, "Let go to fire". With the stick set to toggle: "Push again to ..." on a pad, "Press again to ..." on keys.
+- A held B is left as it was (its own ring and notch).

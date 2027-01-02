@@ -22,7 +22,8 @@
           "required": ["toughMul", "gapMul"],
           "properties": {
             "toughMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
-            "gapMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 }
+            "gapMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "damageByWaves": { "type": "array", "maxItems": 12, "items": { "type": "number", "minimum": 1, "maximum": 4 } }
           },
           "additionalProperties": false,
           "patternProperties": { "^_": true }
@@ -61,6 +62,11 @@
         "entryEaseTicks": { "type": "integer", "minimum": 0, "maximum": 60 },
         "leashBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
         "crowdBh": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "minItems": 2, "maxItems": 2 },
+        "clearCircle": { "type": "boolean" },
+        "standClear": { "type": "boolean" },
+        "standClearBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 1.4 },
+        "besideParts": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "minItems": 1, "maxItems": 6 },
+        "runTicks": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 120 }, "minItems": 2, "maxItems": 2 },
         "dodgeAgainTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
         "perfectReelTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
         "hostWaves": { "type": "boolean" },
@@ -290,6 +296,25 @@
             "sameSize": { "type": "number", "minimum": 0 },
             "sizeBand": { "type": "number", "minimum": 0, "maximum": 180 },
             "sameSide": { "type": "number", "minimum": 0 },
+            "land": {
+              "type": "object",
+              "description": "The rest swing looks at the land first (DirSwing._landPick): no angle that ends with generated ground over the sight line while a free one is left. angles: even ones each way beside today's. body, up, out, side, every: body heights (the lying body, the nominal lens's height and distance, how far to each side and how close the columns). at: shares of the way to the lens. Off on main.",
+              "required": ["enabled", "angles", "body", "up", "out", "side", "every", "at"],
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "angles": { "type": "integer", "minimum": 1, "maximum": 12 },
+                "body": { "type": "number", "exclusiveMinimum": 0 }, "up": { "type": "number", "exclusiveMinimum": 0 }, "out": { "type": "number", "exclusiveMinimum": 0 }, "side": { "type": "number", "exclusiveMinimum": 0 }, "every": { "type": "number", "exclusiveMinimum": 0 },
+                "at": { "type": "array", "minItems": 1, "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 } },
+                "near": {
+                  "type": "object",
+                  "description": "The closer look at a picked angle: the fine heights with the built ground. tries: angles looked at, 0 never. apart: degrees between them. side, every: body heights. samples: places along each sight line.",
+                  "required": ["tries", "apart", "side", "every", "samples"],
+                  "properties": { "tries": { "type": "integer", "minimum": 0, "maximum": 8 }, "apart": { "type": "number", "minimum": 0, "maximum": 180 }, "side": { "type": "number", "exclusiveMinimum": 0 }, "every": { "type": "number", "exclusiveMinimum": 0 }, "samples": { "type": "integer", "minimum": 1, "maximum": 64 } },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
+            },
             "lens": {
               "type": "object",
               "description": "The rest swing aims at the lens (rulings-2026-12-15.md section 4.1): among its sizes, the one that ends with the best landmark in view behind the fight. Off on main.",
@@ -326,6 +351,22 @@
         "showEvery": { "type": "integer", "minimum": 1, "maximum": 600 },
         "showRuns": { "enum": [1, 2] },
         "sightD": { "type": "number", "minimum": 0, "maximum": 40000, "description": "Pile-On's shown list, tips, rest swing lens and view read count only landmarks within this many units of the player (rulings-2026-12-15.md section 6.1: a cap until World's sight matched the picture). 0: no cap." }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "turnUnder": {
+      "type": "object",
+      "description": "Whom the planet turns round in Pile-On (ring-any-angle/game-design.md section 18; DirSwing._pointPick): the point stays under one player for the whole turn. Off on main.",
+      "required": ["enabled", "two", "leastRate", "heldTicks", "airTicks", "tie", "mostSlide"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "two": { "type": "boolean" },
+        "leastRate": { "type": "number", "minimum": 0 },
+        "heldTicks": { "type": "integer", "minimum": 1 },
+        "airTicks": { "type": "integer", "minimum": 0 },
+        "tie": { "type": "number", "minimum": 0 },
+        "mostSlide": { "type": "number", "exclusiveMinimum": 0 }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }
@@ -390,11 +431,12 @@
     "juggle": {
       "type": "object",
       "description": "Game Design's rulings-2026-12-20.md section 2, the core's side (sim/core/juggle.gd): the switch, and the broken body's hang, rebound and slam. Combat tunes the numbers; the director's keys join this block with their own grant.",
-      "required": ["enabled", "hangGrav", "hangTicks", "paceFloor", "reboundKeep", "slam", "send", "stickUpRiseDeg", "stickDownRiseDeg", "coneDeg", "popBh", "popRiseDeg", "plannerShare", "windowTicks", "rehitMul", "capBlows", "capTicks", "bounceBh", "ground"],
+      "required": ["enabled", "hangGrav", "hangTicks", "fullPaceFrom", "paceFloor", "reboundKeep", "slam", "send", "stickUpRiseDeg", "stickDownRiseDeg", "coneDeg", "popBh", "popRiseDeg", "plannerShare", "windowTicks", "rehitMul", "capBlows", "capTicks", "bounceBh", "ground"],
       "properties": {
         "enabled": { "type": "boolean" },
         "hangGrav": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
         "hangTicks": { "type": "integer", "minimum": 0, "maximum": 240 },
+        "fullPaceFrom": { "type": "number", "minimum": 0, "maximum": 6000, "description": "units a second: with the body hit on, a send whose own speed is this or more is never slowed by the hang; 0: every send is" },
         "paceFloor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
         "reboundKeep": { "type": "number", "minimum": 0, "maximum": 1 },
         "send": {
@@ -469,6 +511,10 @@
             },
             "downTicks": { "type": "integer", "minimum": 60, "maximum": 600 },
             "toward": { "enum": ["forward", "across", "pick"] },
+            "sendBack": { "type": "boolean" },
+            "breakAim": { "type": "boolean" },
+            "ownLast": { "type": "boolean" },
+            "upAgain": { "type": "boolean" },
             "stickPast": { "type": "number", "minimum": 0, "maximum": 1 },
             "straightDeg": {
               "type": "object",
@@ -501,15 +547,45 @@
             },
             "line": {
               "type": "object",
-              "required": ["across", "downAway", "low"],
+              "required": ["across", "downAway", "low", "past"],
               "properties": {
+                "past": { "type": "object", "required": ["lowClearBh"], "properties": { "lowClearBh": { "type": "number", "minimum": 0, "maximum": 100 } }, "additionalProperties": false },
+                "stick": {
+                  "type": "object",
+                  "required": ["enabled", "touchBh", "viewBh", "offDeg", "downDeg", "upDeg"],
+                  "properties": {
+                    "enabled": { "type": "boolean" }, "touchBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "viewBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+                    "blendBh": { "type": "number", "minimum": 0, "maximum": 100 }, "offDeg": { "type": "number", "minimum": 0, "maximum": 90 }, "downDeg": { "type": "number", "minimum": 0, "maximum": 90 }, "upDeg": { "type": "number", "minimum": 0, "maximum": 90 }
+                  },
+                  "additionalProperties": false
+                },
+                "slide": {
+                  "type": "object",
+                  "required": ["enabled", "set", "touchBh", "toDeg", "speed", "turnTicks", "sets"],
+                  "properties": {
+                    "enabled": { "type": "boolean" }, "set": { "enum": ["near", "film"] },
+                    "touchBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "toDeg": { "type": "number", "minimum": -90, "maximum": 0 }, "turnTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+                    "speed": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "minItems": 2, "maxItems": 2 },
+                    "sets": {
+                      "type": "object",
+                      "required": ["near", "film"],
+                      "additionalProperties": {
+                        "type": "object",
+                        "required": ["bh", "withinBh"],
+                        "properties": { "bh": { "type": "array", "items": { "type": "number", "minimum": 1, "maximum": 100 }, "minItems": 4, "maxItems": 4 }, "withinBh": { "type": "number", "minimum": 0, "maximum": 100 } },
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "additionalProperties": false
+                },
                 "across": { "type": "object", "required": ["touchBh", "fromDeg", "toDeg"], "properties": { "touchBh": { "type": "number", "minimum": 0, "maximum": 100 }, "fromDeg": { "type": "number", "minimum": -90, "maximum": 90 }, "toDeg": { "type": "number", "minimum": -90, "maximum": 90 } }, "additionalProperties": false },
                 "downAway": { "type": "array", "items": { "type": "number", "minimum": -90, "maximum": 90 }, "minItems": 2, "maxItems": 2 },
                 "low": {
                   "type": "object",
                   "required": ["underBh", "groundDeg", "slideBh", "speed"],
                   "properties": {
-                    "underBh": { "type": "number", "minimum": 0, "maximum": 100 }, "groundDeg": { "type": "number", "minimum": -90, "maximum": 90 },
+                    "underBh": { "type": "number", "minimum": 0, "maximum": 100 }, "pressBh": { "type": "number", "minimum": 0, "maximum": 100 }, "groundDeg": { "type": "number", "minimum": -90, "maximum": 90 },
                     "slideBh": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 100 }, "minItems": 4, "maxItems": 4 },
                     "speed": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "minItems": 4, "maxItems": 4 }
                   },
@@ -555,12 +631,69 @@
       "additionalProperties": false,
       "patternProperties": { "^_": true }
     },
+    "grab": {
+      "type": "object",
+      "description": "The grab in Pile-On (Game Design's docs/design/the-open-hand.md; sim/director/open_hand.gd, docs/director/open-hand-build.md).",
+      "required": ["enabled", "reachBh", "tellTicks", "holdTicks", "missTicks", "gap", "startSpeed", "toll", "send", "backShare", "cap", "lift", "upBh", "straightDeg"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "reachBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 16 },
+        "tellTicks": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "holdTicks": { "type": "integer", "minimum": 1, "maximum": 90 },
+        "waitTicks": { "type": "integer", "minimum": 1, "maximum": 300 },
+        "lowFrom": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0, "maximum": 6000 } },
+        "missTicks": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "gap": { "type": "number", "exclusiveMinimum": 0, "maximum": 150 },
+        "startSpeed": { "type": "number", "exclusiveMinimum": 0, "maximum": 3500 },
+        "toll": { "type": "number", "minimum": 0, "maximum": 50 },
+        "send": { "type": "number", "exclusiveMinimum": 0, "maximum": 3500 },
+        "backShare": { "type": "number", "minimum": 0, "maximum": 1 },
+        "cap": { "type": "number", "exclusiveMinimum": 0, "maximum": 6000 },
+        "lift": { "type": "number", "minimum": 0, "maximum": 1000 },
+        "upBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 16 },
+        "straightDeg": { "type": "number", "minimum": 0, "maximum": 45 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
     "beams": {
       "type": "object",
       "required": ["enabled", "worthPerStage"],
       "properties": {
         "enabled": { "type": "boolean" },
         "worthPerStage": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "chase": {
+      "type": "object",
+      "required": ["enabled", "catchTicks", "windowTicks", "nearBh", "coneDeg", "turnDeg", "heldAlone", "heldInCrowd", "owed", "owedTicks", "flight"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "catchTicks": { "type": "integer", "minimum": 0, "maximum": 60 },
+        "windowTicks": { "type": "integer", "minimum": 1, "maximum": 210 },
+        "nearBh": { "type": "number", "minimum": 0, "maximum": 8 },
+        "coneDeg": { "type": "number", "minimum": 1, "maximum": 90 },
+        "turnDeg": { "type": "number", "minimum": 1, "maximum": 180 },
+        "heldAlone": { "type": "boolean" },
+        "heldInCrowd": { "type": "boolean" },
+        "owed": { "type": "boolean" },
+        "owedTicks": { "type": "integer", "minimum": 1, "maximum": 600 },
+        "flight": {
+          "type": "object",
+          "required": ["speed", "mostSpeed", "minTicks", "maxTicks", "heldTicks", "ride"],
+          "properties": {
+            "speed": { "type": "number", "minimum": 500, "maximum": 20000 },
+            "mostSpeed": { "type": "number", "minimum": 500, "maximum": 20000 },
+            "minTicks": { "type": "integer", "minimum": 1, "maximum": 60 },
+            "maxTicks": { "type": "integer", "minimum": 1, "maximum": 120 },
+            "heldTicks": { "type": "integer", "minimum": 1, "maximum": 240 },
+            "ride": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }
@@ -593,13 +726,15 @@
     },
     "knock": {
       "type": "object",
-      "required": ["enabled", "bh", "ticks", "riseDeg", "stickDeg", "standBh"],
+      "required": ["enabled", "bh", "ticks", "riseDeg", "stickDeg", "standBh", "alongGround", "edgeBh"],
       "properties": {
         "enabled": { "type": "boolean" },
         "bh": { "$ref": "#/$defs/byWeight" },
         "ticks": { "$ref": "#/$defs/byWeightInt" },
         "riseDeg": { "type": "number", "minimum": 0, "maximum": 90 },
         "standBh": { "type": "number", "minimum": 0 },
+        "edgeBh": { "type": "number", "exclusiveMinimum": 0 },
+        "alongGround": { "type": "boolean" },
         "stickDeg": {
           "type": "object",
           "required": ["up", "down"],

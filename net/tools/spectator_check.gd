@@ -21,7 +21,7 @@ extends SceneTree
 const SETUPS: Dictionary = {
 	"default": {},
 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
-	"planet": {"planet": 7, "touch": 3},
+	"planet": {"planet": 7, "touch": 3, "planetGen": 3},
 }
 
 var failures: int = 0

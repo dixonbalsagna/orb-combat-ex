@@ -36,12 +36,15 @@
     "oneshotTicks": 90
   },
   "switches": {
-    "airBrakeGuard": false,
+    "airBrakeGuard": true,
+    "airBrakeOverCharge": true,
+    "skidSignals": false,
+    "hapticSkid": false,
     "grappleReads": false,
     "rightStick": true,
     "beamAim": true,
     "quickRead": true,
-    "fastSettle": false,
+    "fastSettle": true,
     "hapticLadder": true,
     "hapticIncoming": true,
     "hapticIncomingBeam": true,
@@ -65,7 +68,15 @@
     "targetActions": false,
     "targetClicks": false,
     "dpadTaunts": false,
-    "partnerView": false
+    "partnerView": false,
+    "padAnswers": false,
+    "netSeat": false,
+    "lonePad": false
+  },
+  "netSeat": {
+    "_note": "A network match's one seat (switches.netSeat). A stick takes the seat as it goes from rest (under stickRest) to stickTake or past it, so a stick that drifts takes it once and no more.",
+    "stickTake": 0.5,
+    "stickRest": 0.25
   },
   "target": {
     "_note": "The four target actions (switches.targetActions; docs/controls/target-actions.md). keepStickTicks: a press of a target action from a pad keeps the move stick's last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter).",
@@ -188,6 +199,14 @@
         }
       ],
       "gapMs": 200
+    },
+    "skid": {
+      "heavy": {"weak": 0.45, "strong": 0.7, "handheldMs": 220},
+      "light": {"weak": 0.25, "strong": 0.0, "handheldMs": 20},
+      "ticks": {"weak": 1.0, "strong": 0.6, "ms": 35, "gapMs": 70, "leadMs": 40},
+      "ms": 220,
+      "everyMs": 100,
+      "afterPulseMs": 150
     },
     "brake_ready": {
       "pad": [

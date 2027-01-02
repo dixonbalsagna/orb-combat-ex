@@ -409,6 +409,8 @@ var hand_shine: float = 0.0              # the striking hand's shine while a hel
 var hand_shine_limb: String = ""
 var tech_cue: float = -1.0               # the time of the last air tech (cue `tech`)
 var chase_state: String = ""             # "", start, blow, end: the chase's cue (cue `chase`), for the body and for VFX
+var _won_T: float = -1.0e9             # when he won it (kept after the note is gone, so the arm stays down)
+var _won: Dictionary = {}               # a struggle he has just won with its blast: the firing pose stays out {t0, tick, pose, alpha, rest: [left stick, right stick] seen at rest since} (_won_layer)
 var cast: Dictionary = {}                # the beam being cast now: {state: charge or fire, pose, w, bone} (the beam layer's own pose; `cast_origin()` is where it leaves); empty when none
 var chase_n: int = 0                     # the number of the chase's blow now (1 to 6, from the cue's `k`)
 var chase_tick: int = 0                  # the contact tick of the last `blow` or `arrive` (the cue's `n`, an absolute tick)
@@ -2766,35 +2768,127 @@ func _wb_turn(turn: float) -> void:
 	root_off = back * root_off + arm - back * arm
 
 
+## A felled body that rolls in the match is seen to roll (data/anim/slide.json roll): once over about its own length, at the pace of the sim's spin, so a strike of the earth and the sound at each half turn
+## lands on a body that is half way or all the way over. The arms lag behind, loose. Never a second turn and never end over end. Stopped part way: past a quarter turn it finishes the turn (a heavy body carries on), short of that it rocks back. At rest it lies as before.
+func _roll_layer(S: SimState, f) -> void:
+	var C: Dictionary = AnimData.slide.get("roll", {})
+	if C.is_empty() or not RenderAnim.roll_over or f.hd == null or _hd_limp <= 0.001:
+		_ro_on = false
+		_ro_ang = 0.0
+		return
+	var step: float = float(clampi(S.tick - _ro_tick, 0, 4))
+	_ro_tick = S.tick
+	var tumbling: bool = f.state == "launched" and f.tumbleT >= 0 and not f.slideFeet
+	if tumbling and (_ro_on or f.slide > 0.0):
+		if not _ro_on:
+			_ro_on = true
+			_ro_rot = float(f.rot)
+			_ro_ang = 0.0
+			_ro_dir = 1.0 if f.vx * vface > 0.0 else -1.0
+		_ro_ang = minf(_ro_ang + absf(wrapf(float(f.rot) - _ro_rot, -PI, PI)), TAU)
+		_ro_rot = float(f.rot)
+	else:
+		_ro_on = false
+		if _ro_ang > 0.0 and _ro_ang < TAU:
+			var to: float = TAU if _ro_ang >= 0.5 * PI else 0.0
+			_ro_ang = move_toward(_ro_ang, to, step * PI / maxf(float(C.settle_ticks), 1.0))
+	debug["roll_over"] = _ro_ang
+	if _ro_ang <= 0.001 or _ro_ang >= TAU - 0.001:
+		return
+	var gq: Array[Quaternion] = []
+	gq.resize(AnimRig.N)
+	var gp := PackedVector3Array()
+	gp.resize(AnimRig.N)
+	AnimPose.fk(q, hips, gq, gp)
+	var pel: int = AnimRig.index["pelvis"]
+	var axis: Vector3 = (gp[AnimRig.index["spine_2"]] - gp[pel]).normalized()
+	var turn := Quaternion(axis, _ro_dir * _ro_ang)
+	var lag := Quaternion(axis, -_ro_dir * float(C.arm) * sin(0.5 * _ro_ang))
+	for bone in ["upper_arm_l", "upper_arm_r"]:
+		var i: int = AnimRig.index[bone]
+		var pq: Quaternion = gq[AnimRig.parent[i]]
+		q[i] = pq.inverse() * lag * pq * q[i]
+	var pp: Quaternion = gq[AnimRig.parent[pel]] if AnimRig.parent[pel] >= 0 else Quaternion.IDENTITY
+	q[pel] = pp.inverse() * turn * pp * q[pel]
+	root_off.y += float(C.lift) * absf(sin(_ro_ang))   # shoulders and hips pass under it
+
+
 ## The performed slide (docs/animation/slide-performance.md): a fight the body is having with the ground. Beats go by the speed he has left, not the clock, and the failed try falls on a real
 ## crest of the ground under his leading heel. Only the pose differs: how far and how fast he slides, and when control returns, stay the sim's. Reads, never writes.
 func _slide_layer(S: SimState, f, dt: float) -> void:
 	var C: Dictionary = AnimData.slide
-	if C.is_empty() or not RenderAnim.slide_proud or not (C.who as Array).has(String(f.id)):
+	if C.is_empty() or not RenderAnim.slide_proud or not (RenderAnim.slide_all or (C.who as Array).has(String(f.id))):
 		_sp_beat = ""
 		_sp_was = false
 		_sp_w = 0.0
 		return
 	var m: float = -1.0 if vface < 0.0 else 1.0
-	var sliding: bool = f.state == "launched" and f.slide > 0.0 and not f.slideFeet and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
+	# every body (slide_all): a beaten pack body, or a downed seat, is limp, and still slides as one: over the limp pose, with no try to stand and no brace
+	var beaten: bool = RenderAnim.slide_all and f.hd != null and int(f.hd.phase) in [6, 7]
+	var limp_w: float = 0.0 if beaten else _hd_limp
+	var sliding: bool = f.state == "launched" and f.slide > 0.0 and not f.slideFeet and f.embedT <= 0 and limp_w <= 0.001 and S.game.ko == null
+	var sk: Variant = skd_stage if not skd_stage.is_empty() else f.get("skd")   # the skid's ways out (Simulation's state, never written here)
+	var lad: bool = RenderAnim.slide_ladder and sk != null and not bool(sk.get("no")) and not beaten
+	var open: bool = lad and bool(sk.get("open"))   # a let-go would get him up
+	var fall_t: int = int(sk.get("fallT")) if lad else 0
+	var stop_t: int = int(sk.get("stopT")) if lad else 0
+	# the take-off (the-skid.md §2): its own layer while the sim counts it (offT the ticks left on the ground, then flyT the ticks of the climb left)
+	var off_e: int = -1
+	if RenderAnim.slide_takeoff and sk != null:
+		var ot: int = int(sk.get("offT")) if sk.get("offT") != null else 0
+		var ft: int = int(sk.get("flyT")) if sk.get("flyT") != null else 0
+		if ot > 0:
+			off_e = int(C.off_ground) - ot
+		elif ft > 0:
+			off_e = int(C.off_ground) + int(C.off_climb) - ft
+	if off_e >= 0:
+		_off_e = off_e
+		_off_tick = S.tick
+		_off_layer(S, f, off_e, 1.0)
+		return
+	if _off_on:   # over, or cut short (knocked out, a wall, water, another blow): eased out of the last shape, never snapped
+		var back: int = S.tick - _off_tick
+		if back >= 0 and back < int(C.off_back):
+			_off_layer(S, f, _off_e, 1.0 - smoothstep(0.0, float(C.off_back), float(back)))
+			return
+		_off_on = false   # and the skid it came from is finished with
+		_sp_beat = ""
+		_sp_w = 0.0
+		_sp_was = false
+	# the tumble partway (§1). The sim (or a film) counts `over_sim_ticks`; the picture takes `over_ticks`, so that the boots get a hit of their own after the shoulders'. Latched at the knock.
+	var over_t: int = 0
+	if RenderAnim.slide_tumble:
+		var left: int = over_stage if over_stage >= 0 else (int(sk.get("tumbleT")) if sk != null and sk.get("tumbleT") != null else 0)
+		if left > _over_left:
+			_over_from = S.tick - (int(C.over_sim_ticks) - mini(left, int(C.over_sim_ticks)))
+		_over_left = left
+		if _over_from >= 0:
+			var gone_: int = S.tick - _over_from
+			if gone_ >= 0 and gone_ < int(C.over_ticks) and f.state == "launched":
+				over_t = int(C.over_ticks) - gone_
+			else:
+				_over_from = -1
+	_sp_fall0 = 0 if fall_t <= 0 else maxi(_sp_fall0, fall_t)
+	var un: bool = (RenderAnim.slide_untouched or lad) and not beaten   # the skid nobody answers: no try and no fall (those come with their own event), and the ground moves the body
 	if sliding and not _sp_was:   # once a journey: a hop off a crest or a second touch carries on from the beat he was in
 		_sp_dir = 1.0 if f.vx > 0.0 else -1.0
 		_sp_v0 = float(f.slide)
 		_sp_touch = maxf(_sp_touch, _sp_v0)
 		var backwards: bool = _sp_dir * m < 0.0   # he travels behind himself, boots toward the foe: the shapes are drawn for that
-		_sp_beat = ("short" if _sp_v0 < float(C.short_below) else "flat") if backwards else ""
+		_sp_beat = ("short" if _sp_v0 < float(C.short_below) and not beaten else "flat") if backwards else ""
 		_sp_prev = _sp_beat
 		_sp_u = 1.0
 		_sp_bt = S.T
 		_sp_x = f.x
 		_sp_gt = 0.0
 		_sp_snap = true   # the first touch is a blow from the ground: the shape is there on that frame
+		_sg_on = false   # a new journey: the ground is read afresh from here
 		_sp_mood = _mood_of(S, f)   # read once as the slide starts and held to its end (rulings-2026-12-22 section 1)
 	_sp_gap = 0.0 if sliding else _sp_gap + dt * 60.0
 	if f.state != "launched":
 		_sp_touch = 0.0
-	var air: bool = not sliding and f.state == "launched" and _sp_gap <= float(C.gap_ticks) and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
-	var lying: bool = f.state == "down" and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
+	var air: bool = not sliding and f.state == "launched" and _sp_gap <= float(C.air_beat_ticks if un else C.gap_ticks) and f.embedT <= 0 and limp_w <= 0.001 and S.game.ko == null
+	var lying: bool = f.state == "down" and f.embedT <= 0 and limp_w <= 0.001 and S.game.ko == null and not beaten   # (stopped, a beaten body goes back to lying limp)
 	_sp_was = sliding or (_sp_was and (air or lying))
 	var hold: bool = _sp_beat != "" and (sliding or air or lying)
 	var high: float = float(f.y) - WorldWater.floorAt(S, f.x, f.z)
@@ -2811,9 +2905,23 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 			_sp_gt += clampf(float(S.tick - _sp_tk), 0.0, 4.0)   # screen time: a hit-stop frame is one the eye has had too
 		var seen: bool = _sp_gt >= float(C.min_ticks)   # long enough on the ground to have been seen
 		var next: String = ""
+		var fallen: String = ""   # the failed stand, from its event alone: up, the feet taken, down on his hip, then flat for what is left of it
+		if fall_t > 0:
+			var gone: int = _sp_fall0 - fall_t
+			fallen = "stand" if gone < int(C.fall_up) else ("pitch" if gone < int(C.fall_over) else "sprawl")
 		match _sp_beat:
 			"flat":   # the first hop is where he twists round to get his boots under him
-				if (not grounded and seen) or (on and ploughing < float(C.turn_at) and _sp_gt >= float(C.flat_ticks)):
+				# (every body) the slide itself says whether there is a try: a beaten body never tries, and one too slow at its touch to get up in goes from flat to the brace
+				var no_try: bool = RenderAnim.slide_all and _sp_v0 < float(C.try_above)
+				if beaten:
+					pass   # it lies: every other shape raises the head of a body that is out cold
+				elif lad:   # hands down on the way to the knee, one movement, the tick he could get up
+					if open and sliding and fall_t <= 0:
+						next = "claw"
+				elif un or no_try:   # nothing is tried: he ploughs until the speed lets the brace work
+					if on and float(f.slide) < float(C.claw_below) and _sp_gt >= float(C.flat_ticks):
+						next = "claw"
+				elif (not grounded and seen) or (on and ploughing < float(C.turn_at) and _sp_gt >= float(C.flat_ticks)):
 					next = "turn"
 			"turn":
 				if on and ploughing >= float(C.turn_at):
@@ -2833,15 +2941,28 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 				if on and (slowed or age >= float(C.pitch_ticks)):
 					next = "claw" if float(f.slide) < float(C.claw_below) else "sprawl"
 			"sprawl":
-				if on and (seen or not was_on) and float(f.slide) < float(C.claw_below):
+				if on and (seen or not was_on) and float(f.slide) < float(C.claw_below) and not beaten:
 					next = "claw"
+			"claw" when lad and not open and sliding and stop_t <= 0:   # back down: the offer is gone
+				next = "flat"
+			"ride" when lad and not open and sliding and stop_t <= 0:
+				next = "flat"
 			"claw":   # the thing that stops him, late enough to be seen close (docs/camera/slide-framing.md); speeds, not shares, so every tier is the same there
 				if on and float(f.slide) < float(C.rise_below) and _sp_gt >= float(C.claw_ticks) and _sp_u >= 1.0:
 					next = "ride"
+		if over_t > 0:   # going over: the flat shape underneath, the turn laid on it below; nothing else starts
+			next = "flat" if _sp_beat != "flat" else ""
+		elif lad:
+			if fallen != "":
+				next = fallen if fallen != _sp_beat else ""
+			elif stop_t > 0:   # let go in time: the boots slam in
+				next = "stand" if _sp_beat != "stand" else ""
+			elif _sp_beat in ["stand", "pitch", "sprawl"]:
+				next = "claw" if open and sliding else "flat"   # up from a fall already slow enough: straight round to the knee, with no flat shape for a tick between
 		if next == "ride" and _sp_beat != "ride":
 			_sp_rv = float(C.rise_below)
 		if next != "" and (dt > 0.0 or (on and not was_on)):   # nothing moves on inside a hit-stop, but a touchdown that starts one brings its shape
-			var landing: bool = next == "stand" or (not was_on and (next == "claw" or next == "sprawl" or next == "flat"))   # a touchdown is a blow: the shape is there on that frame, and a hit-stop holds it
+			var landing: bool = next == "stand" or (not was_on and ((next == "claw" and not (lad and _sp_beat == "flat")) or next == "sprawl" or next == "flat"))   # a touchdown is a blow: the shape is there on that frame, and a hit-stop holds it
 			_sp_prev = _sp_beat
 			_sp_beat = next
 			_sp_bt = S.T
@@ -2861,11 +2982,16 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 			_sp_u = 0.0
 			_sp_gt = 0.0
 	_sp_tk = S.tick
-	var swing: bool = _sp_beat == "claw" and _sp_prev in ["pitch", "sprawl"]   # the legs come right round, from thrown past him to dug out ahead: twice the time, and over the ground, not through it
-	_sp_u = move_toward(_sp_u, 1.0, dt * 60.0 / float(C.swing_ticks if swing else C.blend_ticks))
+	var swing: bool = _sp_beat == "claw" and (_sp_prev in ["pitch", "sprawl"] or ((un or RenderAnim.slide_all) and _sp_prev == "flat"))   # the legs come right round, from thrown past him to dug out ahead: twice the time, and over the ground, not through it
+	var through: bool = lad and ((_sp_prev == "flat" and _sp_beat == "claw") or (_sp_prev == "claw" and _sp_beat == "flat"))   # to the knee and back, on the ladder's own times
+	var span: float = float(C.swing_ticks if swing else C.blend_ticks)
+	if through:
+		span = float(C.ladder_up if _sp_beat == "claw" else C.ladder_down)
+	_sp_u = move_toward(_sp_u, 1.0, dt * 60.0 / span)
 	var want: float = float(C.weight) * (0.6 if RenderAnim.reduced_motion else 1.0) if hold else 0.0
 	var touching: bool = grounded or _sp_hop <= float(C.hop_ticks)   # a one-tick bounce is still the ground: fading for it throws the body upright for a frame
-	if not (touching or (_sp_beat in ["turn", "pitch"] and _sp_hop <= float(C.air_beat_ticks))):
+	var low_hop: bool = un and _sp_beat in ["flat", "claw", "ride"] and _sp_hop <= float(C.air_beat_ticks)   # in a hop he stays as low as he was: nothing upright
+	if not (touching or low_hop or over_t > 0 or (_sp_beat in ["turn", "pitch"] and _sp_hop <= float(C.air_beat_ticks))):
 		want *= 1.0 - smoothstep(float(C.air_from), float(C.air_to), high)   # off the ground, the sim's own air shape (the twist and the throw of a hop are beats)
 	_sp_w = want if _sp_snap else move_toward(_sp_w, want, dt * 60.0 / float(C.blend_ticks))
 	var first: bool = _sp_snap
@@ -2878,6 +3004,13 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 		if not hold:
 			_sp_beat = ""
 		return
+	var digging: bool = lad and bool(sk.get("dig")) and hold and not lying and over_t <= 0   # the hands go in when the body is flat again
+	var held_lt: bool = lad and (sk.get("down") == true or sk.get("dig") == true)   # LT is on: the ground gives nothing big while it is
+	if _dig_w <= 0.001:
+		_dig_up = 1.0 if _sp_beat in ["claw", "ride", "stop"] else 0.0
+	_dig_w = move_toward(_dig_w, 1.0 if digging else 0.0, dt * 60.0 / float(C.dig_ticks))
+	_dig_up = move_toward(_dig_up, 1.0 if _sp_beat in ["claw", "ride", "stop"] else 0.0, dt * 60.0 / float(C.ladder_up))
+	_sg_calm = move_toward(_sg_calm, 1.0 if held_lt else 0.0, dt * 60.0 / float(C.dig_ticks))
 	var pa: AnimPose = _sp_shape(_sp_prev)
 	var pb: AnimPose = _sp_shape(_sp_beat)
 	if pa == null or pb == null:
@@ -2886,13 +3019,50 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 	var tmp: Array[Quaternion] = AnimPose.identity_q()
 	for i in range(AnimRig.N):
 		tmp[i] = pa.q[i].slerp(pb.q[i], k)
+	var hips_at: Vector3 = pa.hips.lerp(pb.hips, k)
+	var curl_at: Vector2 = pa.curl.lerp(pb.curl, k)
+	if _dig_w > 0.001:   # digging is its own shape, unlike any other on the ground: low while too fast to get up, chest up once a let-go would do it
+		var lo: AnimPose = _sp_shape("dig")
+		var up: AnimPose = _sp_shape("digup")
+		if lo != null and up != null:
+			var u: float = smoothstep(0.0, 1.0, _dig_up)
+			var d: float = smoothstep(0.0, 1.0, _dig_w)
+			for i in range(AnimRig.N):
+				tmp[i] = tmp[i].slerp(lo.q[i].slerp(up.q[i], u), d)
+			hips_at = hips_at.lerp(lo.hips.lerp(up.hips, u), d)
+			curl_at = curl_at.lerp(lo.curl.lerp(up.curl, u), d)
+	# §4's other two states, while LT has hold and they are still flat: a let-go with the stick up would take off (chest up, coiled), or they are too spent even to get up (on their face). No marker: the body says it.
+	var flat_now: bool = RenderAnim.slide_rungs and held_lt and _sp_beat == "flat" and sliding and fall_t <= 0 and stop_t <= 0 and over_t <= 0
+	var spent: bool = flat_now and sk.get("tired") == true
+	var ready: bool = flat_now and not spent and sk.get("openOff") == true
+	_rdy_w = move_toward(_rdy_w, 1.0 if ready else 0.0, dt * 60.0 / float(C.rung_ticks))
+	_spent_w = move_toward(_spent_w, 1.0 if spent else 0.0, dt * 60.0 / float(C.rung_ticks))
+	for rung in [[_rdy_w, "rdy"], [_spent_w, "trd"]]:
+		if float(rung[0]) <= 0.001:
+			continue
+		var dug: AnimPose = _sp_shape(String(rung[1]) + "_dig")
+		if dug == null:
+			continue
+		var rw: float = smoothstep(0.0, 1.0, float(rung[0]))
+		for i in range(AnimRig.N):
+			tmp[i] = tmp[i].slerp(dug.q[i], rw)
+		hips_at = hips_at.lerp(dug.hips, rw)
+		curl_at = curl_at.lerp(dug.curl, rw)
+	if over_t > 0:
+		var e: float = float(int(C.over_ticks) - mini(over_t, int(C.over_ticks)))
+		var mix: Array = _over_mix(C.over_keys, e)
+		if not mix.is_empty():
+			tmp = mix[0]
+			hips_at = mix[1]
+			curl_at = mix[2]
+		debug["sp_over"] = e
 	var limp: Dictionary = {}   # a broken arm still trails: the beat does not take it
 	if _arm_broken:
 		for n in ["upper_arm_", "forearm_", "hand_"]:
 			var bi: int = AnimRig.index[n + ("r" if _hang_right else "l")]
 			limp[bi] = q[bi]
 	var under: Quaternion = q[0]
-	_wb_lay(tmp, pa.hips.lerp(pb.hips, k), pa.curl.lerp(pb.curl, k), _sp_w, "slide")
+	_wb_lay(tmp, hips_at, curl_at, _sp_w, "slide")
 	_wb_lean.erase("slide")
 	# the beat has its own lean, so the root's turn (a flight's lean, a roll's) goes whole once the beat is in, by the short way round, and the shift that turned it about the body's middle goes with it. Carried
 	# at the layer's weight, a body that had rolled right round stayed tipped by what the weight leaves of a turn, and one that kept the shift hung in the air
@@ -2916,7 +3086,538 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 	var arm: Vector3 = Vector3(pel.x, 0.0, 0.0) - (AnimRig.rest_local[1] + hips)
 	q[1] = turn * q[1]
 	root_off = turn * root_off + arm - turn * arm
-	_wb_turn(wrapf(float(f.rot), -PI, PI) * full)   # the sim's roll is taken back out, as for a flat body; and after the lean, so the lean turns about the ground under him as he is drawn, not as the roll left the pose
+	if over_t > 0:
+		root_off.y -= _clearance() * full   # set down on its lowest part: it vaults over what is under it
+	if un and hold and not lying and over_t <= 0:
+		_sg_layer(S, f, dt, grounded, sliding, full, held_lt)
+	if lad and hold and not lying and over_t <= 0:
+		if _dig_w > 0.001:
+			_dig_hands(float(C.dig_deep), full)
+		elif sliding or _sp_hop > 0.0:
+			_hands_off_ground()
+		_lg_hand(S, full)
+	_wb_turn(wrapf(float(f.rot), -PI, PI) * full)   # the sim's roll is taken back out, as for a flat body; and last of all: the lean turns about the ground under him as he is drawn, and everything that sets a limb by the ground works before the body is turned
+
+
+## The breath (§2 and §4): one hard breath and the shoulders drop when stamina is paid (a take-off, a get-up, a fall begins, with the prices on), and quick heavy breathing while he is too spent.
+## Laid on top of whatever he is doing, spine, shoulders and head only.
+func _breath_layer(S: SimState, f) -> void:
+	if not RenderAnim.slide_rungs or AnimData.slide.is_empty():
+		return
+	var sk: Variant = skd_stage if not skd_stage.is_empty() else f.get("skd")
+	if sk == null:
+		return
+	var C: Dictionary = AnimData.slide
+	var ot: int = int(sk.get("offT")) if sk.get("offT") != null else 0
+	var st: int = int(sk.get("stopT")) if sk.get("stopT") != null else 0
+	var ft: int = int(sk.get("fallT")) if sk.get("fallT") != null else 0
+	if S.get("staminaOn") == true and (ot > _br_off or st > _br_stop or ft > _br_fall):
+		_br_from = S.tick
+	_br_off = ot
+	_br_stop = st
+	_br_fall = ft
+	var lift: float = 0.0    # degrees the chest is raised (negative: slumped)
+	var drop: float = 0.0    # degrees the shoulders and head fall forward
+	var e: int = S.tick - _br_from if _br_from >= 0 else -1
+	if e >= 0 and e < int(C.breath_ticks):
+		lift = _curve(C.breath_chest, float(e))
+		drop = _curve(C.breath_drop, float(e))
+	if _spent_w > 0.001:
+		lift += float(C.pant_deg) * sin(TAU * float(S.tick) / float(C.pant_ticks)) * _spent_w
+	if absf(lift) < 0.05 and absf(drop) < 0.05:
+		return
+	AnimPose.fk(q, hips, gq, gp)
+	var way: float = 1.0 if gp[AnimRig.index["neck"]].x - gp[AnimRig.index["pelvis"]].x >= -1.0 else -1.0   # which side the head lies: raising the chest turns that way
+	if absf(gp[AnimRig.index["neck"]].x - gp[AnimRig.index["pelvis"]].x) < 6.0:
+		way = 1.0    # upright, facing +x: breathing in is the chest back, and the drop is forward
+	var up := Vector3(0, 0, 1)
+	q[AnimRig.index["spine_1"]] = Quaternion(up, deg_to_rad(way * lift * 0.5)) * q[AnimRig.index["spine_1"]]
+	q[AnimRig.index["spine_2"]] = Quaternion(up, deg_to_rad(way * lift * 0.5)) * q[AnimRig.index["spine_2"]]
+	q[AnimRig.index["neck"]] = Quaternion(up, deg_to_rad(-way * drop)) * q[AnimRig.index["neck"]]
+	for n in ["clavicle_l", "clavicle_r"]:
+		if AnimRig.index.has(n):
+			q[AnimRig.index[n]] = Quaternion(up, deg_to_rad(-way * drop * 0.8)) * q[AnimRig.index[n]]
+
+
+## A turn or a shape as data: pairs of [tick, value] in order, read straight between them and held past the ends.
+func _curve(keys: Array, e: float) -> float:
+	for i in range(1, keys.size()):
+		if e <= float(keys[i][0]):
+			return lerpf(float(keys[i - 1][1]), float(keys[i][1]), clampf((e - float(keys[i - 1][0])) / maxf(float(keys[i][0]) - float(keys[i - 1][0]), 1.0), 0.0, 1.0))
+	return float(keys[keys.size() - 1][1])
+
+
+## The tumble at tick `e`: keys of [tick, shape, pitch, yaw, roll] (yaw and roll may be left off). A key is its shape with the whole body pitched over that far (0: drawn as it is seen), then turned
+## flat on the ground (yaw) with a roll about its own length. Over the head is pitch; off the boots it goes round on to the back by yaw and roll together, so it never stands up. Between two keys
+## the body turns the short way; into the boots it falls faster and faster. Returns [shape, hips, curl], or nothing if a shape isn't there.
+func _over_mix(keys: Array, e: float) -> Array:
+	var a: int = 0
+	while a < keys.size() - 2 and e > float(keys[a + 1][0]):
+		a += 1
+	var from: AnimPose = _sp_shape(String(keys[a][1]))
+	var to: AnimPose = _sp_shape(String(keys[a + 1][1]))
+	if from == null or to == null:
+		return []
+	var k: float = clampf((e - float(keys[a][0])) / maxf(float(keys[a + 1][0]) - float(keys[a][0]), 1.0), 0.0, 1.0)
+	if String(keys[a + 1][1]) == "tum_boots":
+		k *= k
+	var out: Array[Quaternion] = AnimPose.identity_q()
+	for i in range(AnimRig.N):
+		out[i] = from.q[i].slerp(to.q[i], k)
+	if keys[a].size() > 3 and keys[a + 1].size() > 3:   # both written as angles: turned by number, so the head stays on the flat the whole way round
+		var mid: Array = [0.0, "", lerpf(float(keys[a][2]), float(keys[a + 1][2]), k), lerpf(float(keys[a][3]), float(keys[a + 1][3]), k), lerpf(float(keys[a][4]), float(keys[a + 1][4]), k)]
+		var bent := AnimPose.new()
+		bent.q = out
+		out[1] = from.q[1].slerp(to.q[1], k)
+		out[1] = _over_attitude(mid, bent)
+	else:
+		out[1] = _over_attitude(keys[a], from).slerp(_over_attitude(keys[a + 1], to), k)
+	return [out, from.hips.lerp(to.hips, k), from.curl.lerp(to.curl, k)]
+
+
+func _over_attitude(key: Array, shape: AnimPose) -> Quaternion:
+	var yaw: float = float(key[3]) if key.size() > 3 else 0.0
+	var roll: float = float(key[4]) if key.size() > 4 else 0.0
+	return Quaternion(Vector3.UP, deg_to_rad(yaw)) * Quaternion(Vector3(0, 0, 1), deg_to_rad(float(key[2]))) * Quaternion(Vector3(1, 0, 0), deg_to_rad(roll)) * shape.q[1]
+
+
+## The two slide shapes either side of tick `e` in a list of [tick, shape name], and how far between them: [from, to, k], or nothing if a shape isn't there.
+func _shape_at(keys: Array, e: float) -> Array:
+	var a: int = 0
+	while a < keys.size() - 2 and e > float(keys[a + 1][0]):
+		a += 1
+	var from: AnimPose = _sp_shape(String(keys[a][1]))
+	var to: AnimPose = _sp_shape(String(keys[a + 1][1]))
+	if from == null or to == null:
+		return []
+	return [from, to, smoothstep(0.0, 1.0, (e - float(keys[a][0])) / maxf(float(keys[a + 1][0]) - float(keys[a][0]), 1.0))]
+
+
+## How far each part of the body reaches past its joint: what rests on the ground.
+const _SEAT: Dictionary = {"head": 8.0, "neck": 5.0, "pelvis": 7.0, "hand_r": 3.0, "hand_l": 3.0, "foot_r": 3.0, "foot_l": 3.0, "forearm_r": 3.0, "forearm_l": 3.0, "shin_r": 4.0, "shin_l": 4.0}
+
+
+## How far the drawn body's lowest part is over the ground it is on (negative: sunk).
+func _clearance() -> float:
+	AnimPose.fk(q, hips, gq, gp)
+	var low: float = 1.0e9
+	for n in _SEAT:
+		if AnimRig.index.has(n):
+			var p: Vector3 = gp[AnimRig.index[n]] + root_off
+			low = minf(low, p.y - _ground_at(p.x) - float(_SEAT[n]))
+	return low
+
+
+## The whole body turned about its own middle, head going back and down for a positive angle.
+func _turn_body(deg: float) -> void:
+	var back := Quaternion(Vector3(0, 0, 1), deg_to_rad(wrapf(deg, 0.0, 360.0)))
+	var mid: Vector3 = AnimRig.rest_local[1] + hips + root_off
+	var arm: Vector3 = Vector3(mid.x, mid.y, 0.0) - (AnimRig.rest_local[1] + hips)
+	q[1] = back * q[1]
+	root_off = back * root_off + arm - back * arm
+
+
+## The take-off (§2): off the ground on the 4th tick, 2 body heights up within 12, the way and the speed of the slide kept. A kick-off: sat down on the heels, both legs driven, the
+## body one long leaning line, then handed back to flight. The line leans with the path: flatter for a low take-off (the stick pushed down), more upright for a steep one. Only the pose:
+## the path is the sim's. `keep`: under 1 while it eases out.
+func _off_layer(S: SimState, f, tick: int, keep: float) -> void:
+	var C: Dictionary = AnimData.slide
+	var e: float = float(tick)
+	if not _off_on:
+		_off_on = true
+		_off_from = _sp_shape("rdy_dig" if _rdy_w > 0.5 else ("digup" if _dig_w > 0.5 else (_sp_beat if _sp_beat != "" else "flat")))
+		_off_tilt = _sp_tilt * _sp_w
+		_off_pitch = 0.0
+	var shape: Array = _shape_at(C.off_shape, e)
+	var load_at: float = float(C.off_shape[0][0])
+	if e < load_at and _off_from != null:
+		var first: AnimPose = _sp_shape(String(C.off_shape[0][1]))
+		shape = [_off_from, first, smoothstep(0.0, 1.0, e / maxf(load_at, 1.0))] if first != null else []
+	if shape.is_empty():
+		return
+	var tmp: Array[Quaternion] = AnimPose.identity_q()
+	for i in range(AnimRig.N):
+		tmp[i] = shape[0].q[i].slerp(shape[1].q[i], shape[2])
+	var fade: float = 1.0 - smoothstep(float(C.off_fade[0]), float(C.off_fade[1]), e)
+	var w: float = float(C.weight) * (0.6 if RenderAnim.reduced_motion else 1.0) * fade * keep
+	var under: Quaternion = q[0]
+	_wb_lay(tmp, shape[0].hips.lerp(shape[1].hips, shape[2]), shape[0].curl.lerp(shape[1].curl, shape[2]), w, "slide")
+	_wb_lean.erase("slide")
+	var full: float = clampf(w / maxf(float(C.weight), 0.01), 0.0, 1.0)
+	var back: Quaternion = under.inverse()
+	q[0] = under * Quaternion(Vector3(0, 0, 1), wrapf(2.0 * atan2(back.z, back.w), -PI, PI) * full)
+	root_off -= _lead_off * full
+	_sp_w = w
+	_sp_beat = "off"
+	_sp_was = false
+	_sp_tilt = _off_tilt * (1.0 - smoothstep(0.0, 4.0, e))   # the slope under him counts while he is on it
+	var on_ground: float = 1.0 - smoothstep(2.0, 4.0, e)
+	if on_ground > 0.001:
+		root_off.y -= _clearance() * on_ground * full
+	if e >= float(C.off_ground):
+		if keep >= 1.0:
+			var climb: float = rad_to_deg(atan2(float(f.vy), maxf(absf(float(f.vx)), 1.0)))
+			_off_pitch = lerpf(_off_pitch, clampf((float(C.off_ref_deg) - climb) * float(C.off_follow), -float(C.off_most_deg), float(C.off_most_deg)), 0.35)
+		_turn_body(_off_pitch * full)
+	_dig_w = 0.0
+	_wb_turn(wrapf(float(f.rot), -PI, PI) * full)
+	debug["sp_beat"] = "off"
+	debug["sp_off"] = e
+	debug["sp_w"] = w
+
+
+## The height of the ground under a point of the drawn body (model space), with the lean the slide layer has put him on.
+func _ground_at(x: float) -> float:
+	return tan(_sp_tilt * _sp_w) * x
+
+
+## Digging in: both arms straight down and apart, the hands in to the wrist and dragging, whatever the legs and the back are doing. The near hand trails, the far one reaches the
+## other way, so the two read as two from the side; a flat body's chest comes up enough for the arms to show.
+func _dig_hands(deep: float, full: float) -> void:
+	var w: float = smoothstep(0.0, 1.0, _dig_w) * clampf(full, 0.0, 1.0)
+	var arms: Array = ["r", "l"]
+	if _arm_broken:
+		arms.erase("r" if _hang_right else "l")
+	# the shape puts the hands on flat ground: here they are set into the ground that is really under them. First the body comes down as far as the shorter arm needs
+	var drop: float = 0.0
+	for n in arms:
+		AnimPose.fk(q, hips, gq, gp)
+		var from: Vector3 = gp[AnimRig.index["upper_arm_" + n]] + root_off
+		var at: Vector3 = gp[AnimRig.index["hand_" + n]] + root_off
+		var reach: float = (gp[AnimRig.index["forearm_" + n]] - gp[AnimRig.index["upper_arm_" + n]]).length() + (gp[AnimRig.index["hand_" + n]] - gp[AnimRig.index["forearm_" + n]]).length()
+		var dx: float = minf(absf(at.x - from.x), reach * 0.8)
+		drop = maxf(drop, from.y - (_ground_at(at.x) - deep) - sqrt(reach * reach - dx * dx))
+	root_off.y -= clampf(drop, 0.0, 30.0) * w
+	for n in arms:
+		AnimPose.fk(q, hips, gq, gp)
+		var from: Vector3 = gp[AnimRig.index["upper_arm_" + n]] + root_off
+		var at: Vector3 = gp[AnimRig.index["hand_" + n]] + root_off
+		var to := Vector3(at.x, _ground_at(at.x) - deep, at.z)
+		var short: float = clampf(((to - from).length() - (at - from).length()) / 4.0, 0.0, 1.0)
+		if short > 0.0:
+			q[AnimRig.index["forearm_" + n]] = q[AnimRig.index["forearm_" + n]].slerp(Quaternion.IDENTITY, short * w)
+		_sg_point("upper_arm_" + n, "hand_" + n, to - from, w)
+
+
+## Not digging: no hand touches the ground (a brace shape that plants one lifts it clear), so a hand in the ground can only mean the dig.
+func _hands_off_ground() -> void:
+	for n in ["r", "l"]:
+		AnimPose.fk(q, hips, gq, gp)
+		var at: Vector3 = gp[AnimRig.index["hand_" + n]] + root_off
+		var clear: float = at.y - _ground_at(at.x)
+		if clear >= 22.0:
+			continue
+		var from: Vector3 = gp[AnimRig.index["upper_arm_" + n]] + root_off
+		var u: Vector3 = at - from
+		var back: float = signf(u.x) if absf(u.x) > 1.0 else -signf(_sp_dir)
+		_sg_point("upper_arm_" + n, "hand_" + n, Vector3(back, 0.15, 0.35 if n == "r" else -0.35), clampf((22.0 - clear) / 8.0, 0.0, 1.0))
+
+
+## A let-go that does nothing (too fast, the one fall used, forgiven, mid-tumble: the sim's `skid` let_go). docs/design/the-skid.md: 6 ticks, long enough to see.
+func on_let_go_nothing(tick: int) -> void:
+	_lg_tick = tick
+	debug["sp_let_go_nothing"] = int(debug.get("sp_let_go_nothing", 0)) + 1
+
+
+## The near hand reaches for the ground and is flung back up: over by the sixth tick.
+func _lg_hand(S: SimState, full: float) -> void:
+	var age: float = float(S.tick - _lg_tick)
+	if age < 0.0 or age >= 6.0:
+		return
+	var tr: float = -_sp_dir * (-1.0 if vface < 0.0 else 1.0)
+	var out: float = _sg_env(age, [[0.0, 0.7], [1.0, 1.0], [2.5, 1.0], [3.0, 0.0]]) * full
+	var away: float = _sg_env(age, [[2.5, 0.0], [3.0, 1.0], [4.5, 1.0], [6.0, 0.0]]) * full
+	var near: String = "r"
+	if _arm_broken:
+		near = "l" if _hang_right else "r"   # the good arm makes the try
+	var side: float = 1.0 if near == "r" else -1.0
+	AnimPose.fk(q, hips, gq, gp)
+	var to: Vector3 = Vector3(-tr * 0.6, -0.8, 0.45 * side) if out > 0.0 else Vector3(tr * 0.3, 1.0, 0.7 * side)
+	var e: float = out if out > 0.0 else away
+	_sg_point("upper_arm_" + near, "forearm_" + near, to, e)
+	q[AnimRig.index["forearm_" + near]] = q[AnimRig.index["forearm_" + near]].slerp(Quaternion.IDENTITY, clampf(e, 0.0, 1.0))
+
+
+# ---- the skid nobody answers: the ground moves the body (docs/animation/skid-untouched.md) ----
+# The ground is read one body height at a time ahead of the body, before the trench is cut in it. Each place's knock is Game Design's: the speed times the sine of
+# how far the ground bends there. When the shoulders, the hips or the boots pass it, that part answers. Render only, no dice: the order is the ground's.
+
+func _sg_at(S: SimState, f, s: float) -> float:
+	return WorldWater.floorAt(S, SimWrap.wrap(_sg_x0 + _sp_dir * s), f.z)
+
+
+## Where a bone's joint is drawn, as a distance along the path (units from the journey's first touch).
+func _sg_dist(f, now: float, bone: int) -> float:
+	var v: Vector3 = gp[bone] + root_off
+	var side: float = -1.0 if vface < 0.0 else 1.0
+	var w: Vector2 = Vector2(side * v.x, v.y - FighterView.PIVOT_Y).rotated(-float(f.rot)) + Vector2(0.0, FighterView.PIVOT_Y)
+	return now + w.x * _sp_dir
+
+
+## Turn a bone, and all that hangs from it, about an axis of the body's own space (needs gq from an FK of the pose).
+func _sg_turn(name: String, r: Quaternion) -> void:
+	var i: int = AnimRig.index[name]
+	var up: int = AnimRig.parent[i]
+	var pg: Quaternion = gq[up] if up >= 0 else Quaternion.IDENTITY
+	q[i] = pg.inverse() * r * pg * q[i]
+
+
+## Turn a bone in the plane of the picture so that what hangs `toward` it goes up (positive) or down.
+func _sg_raise(name: String, end: String, deg: float) -> void:
+	var dx: float = gp[AnimRig.index[end]].x - gp[AnimRig.index[name]].x
+	_sg_turn(name, Quaternion(Vector3(0, 0, 1), deg_to_rad(deg) * (1.0 if dx >= 0.0 else -1.0)))
+
+
+## Turn a limb so that its first bone points along `to` (model space), by the share `e` (a negative share goes past, the whip).
+func _sg_point(name: String, end: String, to: Vector3, e: float) -> void:
+	var u: Vector3 = gp[AnimRig.index[end]] - gp[AnimRig.index[name]]
+	if u.length_squared() < 1.0:
+		return
+	u = u.normalized()
+	to = to.normalized()
+	var axis: Vector3 = u.cross(to)
+	if axis.length_squared() < 1.0e-6:
+		return
+	_sg_turn(name, Quaternion(axis.normalized(), u.angle_to(to) * e))
+
+
+## A share by age in ticks: [age, value] points, straight between, 0 outside.
+static func _sg_env(age: float, pts: Array) -> float:
+	if age < float(pts[0][0]) or age >= float(pts[pts.size() - 1][0]):
+		return 0.0
+	for i in range(1, pts.size()):
+		if age < float(pts[i][0]):
+			var a: Array = pts[i - 1]
+			var b: Array = pts[i]
+			return lerpf(float(a[1]), float(b[1]), (age - float(a[0])) / (float(b[0]) - float(a[0])))
+	return 0.0
+
+
+## The ground's fine grain: a fixed value from -1 to 1 by the place, smooth between places `cell` units apart.
+static func _sg_noise(at: float, lane: int) -> float:
+	var i: int = int(floor(at))
+	var u: float = at - float(i)
+	var a: float = float(((i * 374761393 + lane * 668265263) >> 7) & 1023) / 511.5 - 1.0
+	var b: float = float((((i + 1) * 374761393 + lane * 668265263) >> 7) & 1023) / 511.5 - 1.0
+	return lerpf(a, b, u * u * (3.0 - 2.0 * u))
+
+
+func _sg_layer(S: SimState, f, dt: float, grounded: bool, sliding: bool, full: float, held_lt: bool = false) -> void:
+	var G: Dictionary = AnimData.slide.get("ground", {})
+	if G.is_empty() or full <= 0.001:
+		return
+	var step: float = float(G.station)
+	if not _sg_on:
+		_sg_on = true
+		_sg_x0 = f.x
+		_sg_mark = 0.0
+		_sg_st = []
+		_sg_seen = PackedInt32Array([-1, -1, -1])
+		_sg_ev = [null, null, null]
+		_sg_roll = 0.0
+		_sg_air = 0.0
+		_sg_since = S.tick
+		_sg_pick(S, f, G)
+	var now: float = SimWrap.sdx(SimWrap.wrap(_sg_x0), SimWrap.wrap(float(f.x))) * _sp_dir
+	while _sg_mark <= now + step * float(G.ahead):   # ahead of the body: the trench is not cut there yet
+		var h0: float = _sg_at(S, f, _sg_mark - step)
+		var h1: float = _sg_at(S, f, _sg_mark)
+		var h2: float = _sg_at(S, f, _sg_mark + step)
+		# the bend here, and which end of him it would catch: an arm or a leg by the place itself, a broken arm always
+		var limb: int = 0 if _arm_broken or _sg_noise((_sg_x0 + _sp_dir * _sg_mark) / step, 7) >= 0.0 else 2
+		_sg_st.append(Vector3(_sg_mark, sin(atan((h2 - h1) / step) - atan((h1 - h0) / step)), limb))
+		_sg_mark += step
+	AnimPose.fk(q, hips, gq, gp)
+	var parts: Array = ["spine_2", "pelvis", "foot_r"]   # shoulders, hips, boots
+	var old: bool = S.tick - _sg_since >= int(G.from_ticks)   # the first touch reads first
+	var at_d: Array = [0.0, 0.0, 0.0]
+	for k in range(3):
+		at_d[k] = _sg_dist(f, now, AnimRig.index[parts[k]])
+	for k in range(3):
+		var d: float = at_d[k]
+		var behind: int = 0   # how many of the others are nearer the front: the answer runs down the body from the end that meets the ground first
+		for j in range(3):
+			if float(at_d[j]) > d or (float(at_d[j]) == d and j < k):
+				behind += 1
+		if _sg_seen[k] < 0:   # what is behind it at the start is behind it
+			var n: int = 0
+			while n < _sg_st.size() and (_sg_st[n] as Vector3).x <= d:
+				n += 1
+			_sg_seen[k] = n
+			continue
+		while _sg_seen[k] < _sg_st.size() and (_sg_st[_sg_seen[k]] as Vector3).x <= d:
+			var st: Vector3 = _sg_st[_sg_seen[k]]
+			var knock: float = float(f.slide) * st.y
+			_sg_seen[k] += 1
+			if not (old and grounded and sliding and absf(knock) >= float(G.kick)):
+				continue
+			# one big answer a skid, on its strongest bend (or the first strong one after, if he was off the ground there); every other bend is a small kick
+			var kind: String = "kick"
+			var index: int = _sg_seen[k] - 1
+			var picked: bool = knock * _sg_way > 0.0 and k == (int(st.z) if _sg_way > 0.0 else 1) and index >= _sg_big and (index == _sg_big or absf(knock) >= float(G.catch))
+			if not _sg_done and not held_lt and (picked or (k == int(st.z) and knock >= float(G.full))):   # a bend too big to ride out takes it, wherever the reading expected the strongest
+				kind = "big"
+				_sg_done = true
+			elif _arm_broken and k == 0 and knock > 0.0:
+				kind = "catch"
+			elif knock <= -float(G.catch) and k == 1:
+				kind = "lift"
+			var cur: Variant = _sg_ev[k]
+			if cur != null and S.tick < int(cur[0]) + int(cur[2]) and kind != "big" and (String(cur[3]) == "big" or absf(knock) <= absf(float(cur[1]))):
+				continue
+			_sg_ev[k] = [S.tick + behind * int(G.ripple_ticks), knock, int((G.big as Dictionary).ticks) if kind == "big" else int((G.ticks as Dictionary)[kind]), kind]
+			debug["sg_" + kind] = int(debug.get("sg_" + kind, 0)) + 1
+	var ease: float = 0.6 if RenderAnim.reduced_motion else 1.0
+	var tr: float = -_sp_dir * (-1.0 if vface < 0.0 else 1.0)   # the model-space x that trails him
+	var D: Dictionary = G.deg
+	var big_on: bool = false   # while the big one plays, nothing small muddies it
+	for k in range(3):
+		var be: Variant = _sg_ev[k]
+		if be != null and _sg_calm < 0.99 and String(be[3]) == "big" and S.tick >= int(be[0]) and S.tick < int(be[0]) + int(be[2]):
+			big_on = true
+	for k in range(3):
+		var ev: Variant = _sg_ev[k]
+		if ev == null or (big_on and String(ev[3]) != "big"):
+			continue
+		var age: float = float(S.tick - int(ev[0]))
+		if age < 0.0 or age >= float(ev[2]):
+			continue
+		var kind: String = ev[3]
+		var amp: float = lerpf(float(G.small), 1.0, clampf((absf(float(ev[1])) - float(G.kick)) / maxf(float(G.full) - float(G.kick), 1.0), 0.0, 1.0)) * full * ease * (1.0 - _sg_calm * (1.0 if kind == "catch" else 0.5))
+		var T: float = float(ev[2])
+		if kind == "big":
+			if _sg_calm < 0.99:
+				_sg_answer(G.big, k, float(ev[1]), age, T, tr, full * ease * (1.0 - _sg_calm))
+		elif kind == "kick":
+			var e: float = _sg_env(age, [[0.0, 0.5], [T * 0.33, 1.0], [T, 0.0]]) * amp
+			if k == 0:
+				_sg_raise("spine_1", "head", float(D.kick_chest) * e)
+				_sg_raise("neck", "head", float(D.kick_head) * e)
+			elif k == 1:
+				root_off.y += float(G.kick_lift) * e
+				_sg_raise("spine_1", "head", -float(D.kick_chest) * 0.5 * e)
+				_sg_raise("thigh_l", "foot_l", -float(D.kick_leg) * 0.4 * e)
+				_sg_raise("thigh_r", "foot_r", -float(D.kick_leg) * 0.4 * e)
+			else:
+				_sg_raise("thigh_r", "foot_r", float(D.kick_leg) * e)
+				_sg_raise("thigh_l", "foot_l", float(D.kick_leg) * 0.6 * e)
+		elif kind == "catch":   # the nearest limb stays behind, stretches out long, whips free
+			var e: float = _sg_env(age, [[0.0, 0.45], [T * 0.25, 1.0], [T * 0.6, 1.0], [T * 0.82, -0.3], [T, 0.0]]) * amp
+			var near: String = "r"   # the side the camera sees: a catch on the far limb was hidden behind him
+			if _arm_broken:
+				near = "r" if _hang_right else "l"
+			var side: float = 1.0 if near == "r" else -1.0
+			if k == 2:
+				_sg_point("thigh_r", "shin_r", Vector3(tr, -0.05, 0.12), e)
+				q[AnimRig.index["shin_r"]] = q[AnimRig.index["shin_r"]].slerp(Quaternion.IDENTITY, clampf(e, 0.0, 1.0))
+			else:
+				_sg_point("upper_arm_" + near, "forearm_" + near, Vector3(tr, 0.02, 0.3 * side), e)
+				q[AnimRig.index["forearm_" + near]] = q[AnimRig.index["forearm_" + near]].slerp(Quaternion.IDENTITY, clampf(e, 0.0, 1.0) * 0.9)
+				_sg_turn("spine_1", Quaternion(Vector3(1, 0, 0), deg_to_rad(float(D.catch_twist)) * side * e))
+				if k == 1:   # caught at the hips: they drag and the legs swing on
+					root_off.y += float(G.kick_lift) * maxf(e, 0.0)
+					_sg_raise("thigh_" + ("l" if near == "r" else "r"), "foot_" + ("l" if near == "r" else "r"), float(D.kick_leg) * e)
+		else:   # the lift: legs and hips leave the cut, then a slam back
+			var e: float = _sg_env(age, [[0.0, 0.35], [T * 0.3, 1.0], [T * 0.58, 1.0], [T * 0.75, -0.25], [T, 0.0]]) * amp
+			root_off.y += float(G.lift) * e
+			_sg_raise("spine_1", "head", -float(D.lift_chest) * e)
+			_sg_raise("thigh_l", "foot_l", float(D.lift_leg) * e)
+			_sg_raise("thigh_r", "foot_r", float(D.lift_leg) * 0.7 * e)
+			_sg_raise("upper_arm_l", "hand_l", float(D.lift_arm) * e)
+			_sg_raise("upper_arm_r", "hand_r", float(D.lift_arm) * e)
+	# the fine grain: head and hands shudder with the place, by what the ground is made of
+	if grounded and sliding:
+		var sp: float = smoothstep(float(G.grain_from), float(G.grain_full), float(f.slide))
+		var surf: String = WorldContact.surfaceAt(S, f.x)
+		var amp: float = float((G.grain as Dictionary).get(surf, 0.7)) * sp * full * (0.5 if RenderAnim.reduced_motion else 1.0)
+		var at: float = (_sg_x0 + _sp_dir * now) / float(G.grain_cell)
+		_sg_turn("neck", Quaternion(Vector3(0, 0, 1), deg_to_rad(float(D.grain_head)) * amp * _sg_noise(at, 1)))
+		_sg_turn("forearm_l", Quaternion(Vector3(0, 0, 1), deg_to_rad(float(D.grain_arm)) * amp * _sg_noise(at, 2)))
+		_sg_turn("forearm_r", Quaternion(Vector3(0, 0, 1), deg_to_rad(float(D.grain_arm)) * amp * _sg_noise(at, 3)))
+	# in a hop: low still, rolled to one side, the limbs trailing
+	_sg_roll = move_toward(_sg_roll, 0.0 if grounded or _sp_hop <= 1.0 else 1.0, dt * 60.0 / float(G.roll_ticks))
+	if _sg_roll <= 0.001:
+		_sg_air = 0.0
+	elif _sp_beat == "flat":
+		var H: Dictionary = G.drift   # the limbs go on drifting while he is off the ground: never one held shape
+		_sg_air = maxf(_sg_air, _sp_hop)
+		var dk: float = smoothstep(0.0, float(H.ticks), _sg_air)
+		var r: float = smoothstep(0.0, 1.0, _sg_roll) * full * ease
+		AnimPose.fk(q, hips, gq, gp)
+		_sg_point("upper_arm_l", "forearm_l", Vector3(tr, lerpf(-0.3, 0.9, dk), -0.45), (0.5 + 0.4 * dk) * r)
+		_sg_point("upper_arm_r", "forearm_r", Vector3(tr, lerpf(-0.3, -0.6, dk), lerpf(0.45, 0.9, dk)), (0.5 + 0.3 * dk) * r)
+		_sg_raise("thigh_l", "foot_l", (float(H.leg) * dk - float(D.lift_leg) * 0.5) * r)
+		_sg_raise("thigh_r", "foot_r", -float(H.leg) * 0.4 * dk * r)
+		_sg_raise("neck", "head", -float(H.head) * dk * r)
+		q[1] = Quaternion(Vector3(1, 0, 0), deg_to_rad(float(G.roll_deg) + float(H.roll) * dk) * r) * q[1]
+
+
+## The skid's strongest bend, read over the stretch he is likely to cover, before any of it is cut: where its one big answer goes. A rise into the body is preferred
+## (a limb can catch on it); a skid with only falls gets the lift there. With neither, the first strong bend he meets takes it.
+func _sg_pick(S: SimState, f, G: Dictionary) -> void:
+	var B: Dictionary = G.big
+	var step: float = float(G.station)
+	var v0: float = maxf(_sp_v0, 1.0)
+	var reach: float = v0 * v0 / (2.0 * float(B.decel))
+	var best_up: float = 0.0
+	var best_down: float = 0.0
+	var up: int = -1
+	var down: int = -1
+	for n in range(int(ceil(v0 * float(G.from_ticks) / 60.0 / step)), int(reach * float(B.reach) / step) + 1):
+		var at: float = float(n) * step
+		var h1: float = _sg_at(S, f, at)
+		var w: float = sin(atan((_sg_at(S, f, at + step) - h1) / step) - atan((h1 - _sg_at(S, f, at - step)) / step)) * v0 * sqrt(maxf(1.0 - at / reach, 0.0))
+		if w > best_up:
+			best_up = w
+			up = n
+		elif -w > best_down:
+			best_down = -w
+			down = n
+	_sg_done = false
+	_sg_way = 1.0
+	_sg_big = -1
+	if best_up >= float(G.kick):
+		_sg_big = up
+	elif best_down >= float(G.kick):
+		_sg_big = down
+		_sg_way = -1.0
+
+
+## The one big answer: snapped to in two ticks, held while it stretches, whipped past and settled. A limb caught up and behind, the whole body tipped about it and
+## dragged toward it, so it reads by the outline at fight distance. `knock` below 0 is the fall: the legs and hips leave the cut high, then slam.
+func _sg_answer(B: Dictionary, k: int, knock: float, age: float, T: float, tr: float, amp: float) -> void:
+	var e: float = _sg_env(age, [[0.0, 0.55], [2.0, 1.0], [T * 0.6, 1.1], [T * 0.75, -0.35], [T * 0.88, 0.15], [T, 0.0]]) * amp
+	var held: float = clampf(e, -1.0, 1.0)
+	AnimPose.fk(q, hips, gq, gp)
+	if knock < 0.0:
+		root_off.y += float(B.lift) * e
+		_sg_raise("thigh_l", "foot_l", float(B.leg) * e)
+		_sg_raise("thigh_r", "foot_r", float(B.leg) * 0.7 * e)
+		_sg_raise("upper_arm_l", "hand_l", float(B.arm) * e)
+		_sg_raise("upper_arm_r", "hand_r", float(B.arm) * 0.8 * e)
+		q[1] = Quaternion(Vector3(0, 0, 1), deg_to_rad(float(B.tip)) * tr * e) * q[1]
+		return
+	var near: String = "r"   # the side the camera sees
+	if _arm_broken and k == 0:
+		near = "r" if _hang_right else "l"
+	var far: String = "l" if near == "r" else "r"
+	var side: float = 1.0 if near == "r" else -1.0
+	if k == 2:   # a leg snags: it is left high and straight behind, the arms are thrown forward, the head end comes up
+		_sg_point("thigh_" + near, "shin_" + near, Vector3(tr, float(B.leg_up), 0.12 * side), held)
+		q[AnimRig.index["shin_" + near]] = q[AnimRig.index["shin_" + near]].slerp(Quaternion.IDENTITY, clampf(e, 0.0, 1.0))
+		_sg_raise("thigh_" + far, "foot_" + far, -float(B.leg) * 0.3 * e)
+		_sg_point("upper_arm_l", "forearm_l", Vector3(-tr, 0.6, -0.4), 0.6 * held)
+		_sg_point("upper_arm_r", "forearm_r", Vector3(-tr, 0.6, 0.4), 0.6 * held)
+	else:   # a hand catches: the arm is left stretched up and behind, the chest is wrenched round after it, the boots kick up
+		_sg_point("upper_arm_" + near, "forearm_" + near, Vector3(tr * 0.6, float(B.arm_up), 0.3 * side), held)
+		q[AnimRig.index["forearm_" + near]] = q[AnimRig.index["forearm_" + near]].slerp(Quaternion.IDENTITY, clampf(e, 0.0, 1.0))
+		_sg_turn("spine_1", Quaternion(Vector3(1, 0, 0), deg_to_rad(float(B.twist)) * side * e))
+		_sg_raise("thigh_" + near, "foot_" + near, float(B.leg) * 0.6 * e)
+		_sg_raise("thigh_" + far, "foot_" + far, float(B.leg) * 0.3 * e)
+		_sg_raise("neck", "head", float(B.head) * e)
+	root_off.y += float(B.drag_up) * absf(held)
+	root_off.x += float(B.drag) * tr * held
+	q[1] = Quaternion(Vector3(0, 0, 1), deg_to_rad(float(B.tip)) * (tr if k == 0 else -tr) * e) * q[1]
 
 
 ## A beat's shape. The ride is three, read by the speed left: fast, half and nearly spent.
@@ -3101,8 +3802,9 @@ func _wb_brace_layer(S: SimState, f, W: Dictionary, adv: float) -> void:
 				if hr.hit and String(hr.face) != "top" and String(hr.face) != "bottom":
 					want = clampf((1.0 - float(hr.t)) * 1.6, 0.0, 1.0)
 	_wb_brace = move_toward(_wb_brace, want, adv / 3.0) if free else 0.0   # a fresh meeting takes over from the curl at once; after one he went through, it eases like any other
-	if _wb_brace > 0.001:
-		var w: float = _wb_brace * float(B.get("weight", 0.85)) * (0.6 if RenderAnim.reduced_motion else 1.0)
+	var awake: float = 1.0 - _hd_limp if RenderAnim.wall_limp else 1.0   # a limp body neither braces for the house ahead nor keeps its balance off a roof
+	if _wb_brace * awake > 0.001:
+		var w: float = _wb_brace * awake * float(B.get("weight", 0.85)) * (0.6 if RenderAnim.reduced_motion else 1.0)
 		var id: String = String(W.get("poses", {}).get("brace", ""))
 		if AnimData.pose_exists(id):
 			var p: AnimPose = AnimData.pose(id)
@@ -3127,6 +3829,8 @@ func _wb_roof_layer(S: SimState, f, W: Dictionary, adv: float) -> void:
 	_wb_off_t += adv
 	var n: float = maxf(float(W.get("roof_off_ticks", 22)), 4.0)
 	var w: float = (1.0 - smoothstep(n * 0.55, n, _wb_off_t)) * smoothstep(0.0, 8.0, _wb_off_t + 1.0) * (0.6 if RenderAnim.reduced_motion else 1.0)
+	if RenderAnim.wall_limp:
+		w *= 1.0 - _hd_limp
 	debug["wall_roof"] = w
 	var id: String = String(W.get("poses", {}).get("roof_off", ""))
 	if AnimData.pose_exists(id) and f.state != "down":
@@ -3721,6 +4425,8 @@ func _reel_face(S: SimState, f) -> float:
 		return float(_jg.face)
 	if not RenderAnim.horde_poses or not S.hordeOn or f.hd == null or f.hd.kind == 0 or f.hd.phase != 5:
 		return 0.0
+	if f.state == "dropped" and absf(f.vx) < 1.0:
+		return vface   # knocked off its feet and lying where it landed: it doesn't turn over to follow a seat that passes it
 	var me: int = S.fighters.find(f)
 	if me < 0 or me >= S.horde.mark.size():
 		return 0.0
@@ -3774,7 +4480,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_prof = prof
 	# On twos: a snappy fighter with nothing happening (no exchange, cue, reaction or beam) solves every second tick and the
 	# bone writes are skipped on the others. A blow always solves, so no contact frame is missed.
-	if version > 0 and float(prof.get("solve_hz", 60.0)) < 59.0 and (S.tick & 1) == 1 and _jg.is_empty() and _fin_on == "" and not _fin_drawn and _idle(S, f):   # (a juggled body spins under its pose: solved every tick)
+	if version > 0 and float(prof.get("solve_hz", 60.0)) < 59.0 and (S.tick & 1) == 1 and _jg.is_empty() and _won.is_empty() and _fin_on == "" and not _fin_drawn and _idle(S, f):   # (a juggled body spins under its pose: solved every tick)
 		frame = RenderAnim._frame_key(S)
 		return
 	version += 1
@@ -4052,7 +4758,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 		root_off *= 1.0 - _hd_limp
 		# the view spins a launched body about its middle by the sim's rot, which goes on rolling while it slides: a flat pose spun there goes head first into the ground, legs up. In the air that tumble is right; on the ground
 		# it is taken back out of the pose (the same turn the other way about the same point, mirrored with the facing), eased in over a tenth of a second
-		var low: bool = f.slide > 0.0 or f.y - SimFighter.floorFor(S, f, f.x, 0.0) <= 10.0
+		var low: bool = f.slide > 0.0 or f.y - SimFighter.floorFor(S, f, f.x, 0.0) <= 10.0 or (_ro_on and f.state == "launched")   # (rolling over: its hops are not spun in the screen's plane either)
 		var turn: float = 0.0   # how much of the view's turn the pose takes back (radians)
 		if _jg.is_empty():
 			_hd_flat = move_toward(_hd_flat, 1.0 if low else 0.0, dt * 10.0)
@@ -4069,6 +4775,8 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 		_hd_flat = 0.0
 	_wall_layer(S, f)
 	_slide_layer(S, f, dt)
+	_breath_layer(S, f)
+	_roll_layer(S, f)
 	_finish_still(shv)
 	_finish_meet(S, f)
 	_tow_layer(S, f, dt)
@@ -6162,6 +6870,7 @@ func _height(S: SimState, f) -> float:
 # ------------------------------------------------------------------ the aimed finisher's follow-through (docs/animation/finish-hold.md; data/anim/horde.json "finish")
 var _fin_way: String = ""           # the way of the finishing blow in hand, said at its press; "" for any other blow
 var _fin_mark = null                # ... the body it was thrown at
+var _fin_named: String = ""         # ... and the strike the director named for it, when it picks between two (finish.ownLast)
 var _fin_on: String = ""            # the way whose follow-through is held, "" for none
 var _fin_drawn: bool = false       # the last solve drew it: the solve after it is dropped is not skipped
 var _fin_age: int = 0               # live ticks since the contact
@@ -6199,7 +6908,7 @@ func _fin_plan_deg(S: SimState, f) -> float:
 	var piece: int = DirHorde._tg(f, DirFinish.F_B)   # the house plus 1, -1 a mountainside, settled at the press
 	if M == null or piece == 0:
 		return 0.0
-	var r: int = DirFinish.row(int(f.hd.w), DirHorde._tg(f, DirHorde.T_KDIR), -1)
+	var r: int = DirFinish.pressRow(f)
 	var p: Dictionary = DirFinish._plan(S, f, M, DirFinish.INTO, false, piece, r, S.tick, DirFinish._hx(f, M))
 	if int(p.way) != DirFinish.INTO:
 		return 0.0   # nothing to fly into after all: the director calls it across, and it takes the straight ones
@@ -6225,6 +6934,7 @@ func fin_struck(way: String) -> String:
 
 func on_finish_press(way: String) -> void:
 	_fin_way = way
+	_fin_named = _jg_press.trim_prefix("strike.") if way != "" else ""
 	_fin_on = ""   # a new blow is the player acting: the hold is over at once
 	_fin_stop = false
 	_fin_quick = false
@@ -6304,10 +7014,21 @@ const MEET_MAX: float = 45.0   # the most the held body is moved to meet it (mod
 const MEET_DOWN: float = 20.0  # ... and the most of that downward (the body may be near the ground)
 const MEET_UP: float = 32.0    # ... or upward
 const MEET_OUT: float = 6.0    # ticks the move takes to go once the body has left
+const MEET_CLEAR: float = 12.0 # the struck trunk and legs are never drawn nearer than this to the middle of the striker's chest
+const MEET_FACES: float = 11.0 # ... nor its head nearer than this to the striker's
+const MEET_PUSH: float = 30.0  # ... pushed forward at most this far; when that does not get it clear it stays where the fist is
 var _meet := Vector2.ZERO
 var _meet_done: bool = false   # _meet_find ran to its end (the check reads it: a script error there stops it short)
 var _meet_set: bool = false
 var _meet_t: float = 0.0
+## The send back past the striker (data/anim/horde.json finish, the way "past"): his body goes past in about three ticks, faster than the move to his hands eases out, so it is drawn up over the striker's shoulder
+## for as long as it is close to him on the line. The lift follows the closeness, so no speed takes it through the chest. Picture only.
+const PAST_OVER: float = 88.0    # how high over the striker's feet the middle of the body goes (units: the shoulder, and half the body's own depth)
+const PAST_NEAR: float = 70.0    # whole inside half of this along the line, gone beyond it
+const PAST_IN: float = 3.0       # ticks the lift takes to come in, from the hands letting go
+const PAST_TICKS: float = 24.0   # after this the body is away whatever the distance says
+var _past_by = null              # the striker it goes past, and when it left the hands
+var _past_t: float = 0.0
 const MEET_PARTS: Array = [["pelvis", "spine_1"], ["spine_1", "spine_2"], ["spine_2", "neck"], ["neck", "head"], ["thigh_l", "shin_l"], ["shin_l", "foot_l"], ["thigh_r", "shin_r"], ["shin_r", "foot_r"]]
 
 
@@ -6316,6 +7037,7 @@ func _finish_meet(S: SimState, f) -> void:
 	var stopped: bool = not _jg.is_empty() and bool(_jg.get("held", false)) and f.hd != null and DirFinish.held(f)
 	if not stopped:
 		_meet_set = false
+		_past_lift(S, f)
 		if _meet == Vector2.ZERO:
 			return
 		var w: float = 1.0 - smoothstep(0.0, MEET_OUT * DT, S.T - _meet_t)
@@ -6325,6 +7047,8 @@ func _finish_meet(S: SimState, f) -> void:
 		_meet_put(f, _meet * w)
 		return
 	var a: AnimFighter = fin_holder
+	_past_by = a._fin_self if a != null and a._fin_on == "past" else null
+	_past_t = S.T
 	if not _meet_set:
 		if a == null or not a._fin_stop or a._fin_q.is_empty() or a._ci_limb == "" or a._fin_self == null:
 			return
@@ -6394,8 +7118,42 @@ func _meet_find(f, a: AnimFighter) -> Vector2:
 	var move: Vector2 = T2 + dir * maxf(float(r.get("surface", 6.5)) - MEET_IN, 0.0) - part
 	move.x = clampf(move.x, -MEET_MAX, MEET_MAX)
 	move.y = clampf(move.y, -MEET_DOWN, MEET_UP)
+	move.x += _meet_push(f, a, holder, agp, bgp, move)
 	_meet_done = true
 	return move
+
+
+## A strike whose end sits close to its own body (the elbow of a forearm ram) would bring the struck body inside the striker: how far forward to take it so it is not.
+func _meet_push(f, a: AnimFighter, holder, agp: PackedVector3Array, bgp: PackedVector3Array, move: Vector2) -> float:
+	var chest: Vector2 = _meet_screen(holder, a.vface, agp[AnimRig.index["spine_2"]] + a.root_off, holder)
+	var face: Vector2 = _meet_screen(holder, a.vface, agp[AnimRig.index["head"]] + a.root_off, holder)
+	var pts: Array = []
+	for part in MEET_PARTS:
+		pts.append([_meet_screen(f, vface, bgp[AnimRig.index[part[0]]] + root_off, holder) + move, _meet_screen(f, vface, bgp[AnimRig.index[part[1]]] + root_off, holder) + move])
+	var head: Vector2 = _meet_screen(f, vface, bgp[AnimRig.index["head"]] + root_off, holder) + move
+	var fwd := Vector2(1.0 if a.vface >= 0.0 else -1.0, 0.0)
+	for n in range(int(MEET_PUSH) + 1):
+		var by: Vector2 = fwd * float(n)
+		var clear: bool = (head + by).distance_to(face) >= MEET_FACES
+		for s in pts:
+			clear = clear and chest.distance_to(Geometry2D.get_closest_point_to_segment(chest, s[0] + by, s[1] + by)) >= MEET_CLEAR
+		if clear:
+			return fwd.x * float(n)
+	return 0.0
+
+
+func _past_lift(S: SimState, f) -> void:
+	if _past_by == null:
+		return
+	var age: float = (S.T - _past_t) / DT
+	if age > PAST_TICKS or age < 0.0:
+		_past_by = null
+		return
+	var near: float = 1.0 - smoothstep(0.5 * PAST_NEAR, PAST_NEAR, absf(SimWrap.sdx(float(_past_by.x), float(f.x))))
+	var lift: float = maxf(float(_past_by.y) + PAST_OVER - (float(f.y) + AnimRig.rest_local[1].y + hips.y + root_off.y), 0.0) * near * smoothstep(0.0, PAST_IN, age)
+	debug["past_lift"] = lift
+	if lift > 0.5:
+		_meet_put(f, Vector2(0.0, lift))
 
 
 ## A move on screen, taken back into the model's own offset: the view turns a launched body by its spin and draws it three-quarter on.
@@ -6421,14 +7179,26 @@ func _meet_turn(who) -> float:
 	return deg_to_rad(clampf(a, 0.0, 89.0))
 
 
-## The finisher's own blow for the way it is aimed (data/anim/horde.json finish.strikes): a fist, so the follow-through comes out of the same arm. "" for a fighter with no row.
+## The finisher's row: the named strike's (finish.named) when the director picks between two, else the way's (finish.strikes).
+func _fin_row(f, way: String) -> Array:
+	var C: Dictionary = AnimData.horde.get("finish", {})
+	if _fin_named != "" and bool(DirFinish.cfg().get("ownLast", false)):
+		var own: Array = C.get("named", {}).get(String(f.id), {}).get(_fin_named, [])
+		if own.size() > 1:
+			return own
+	var by: Dictionary = C.get("strikes", {}).get(String(f.id), {})
+	return by.get(way, by.get("across", []))
+
+
+## The finisher's own blow for the way it is aimed: thrown with the near arm, so the follow-through comes out of the same arm. "" for a fighter with no row.
 func _fin_piece(f, way: String) -> String:
-	var by: Dictionary = AnimData.horde.get("finish", {}).get("strikes", {}).get(String(f.id), {})
-	var row: Array = by.get(way, by.get("across", []))
+	var row: Array = _fin_row(f, way)
 	if row.size() < 2:
 		return ""
 	if not AnimData.keysets.has(String(row[0])):
 		AnimData.ensure_wave(String(row[1]))
+	if row.size() > 2 and String(row[2]).begins_with("zq."):
+		AnimData.ensure_wave("pair3")   # (the send back past the striker: the catch and the heave are the grapple's throw behind him, loaded at the press)
 	return String(row[0]) if AnimData.keysets.has(String(row[0])) else ""
 
 
@@ -6437,9 +7207,9 @@ func _finish_still(shv: Vector3) -> void:
 		_fin_q.clear()
 		return
 	if _fin_stop:
-		var row: Array = AnimData.horde.finish.get("strikes", {}).get(String(_fin_self.id), {}).get(_fin_on, [])
+		var row: Array = _fin_row(_fin_self, _fin_on)
 		if _fin_q.is_empty():
-			if row.size() > 2:   # (a straight punch has its own frame for the stop: the arm level at chest height, the hips in behind it)
+			if row.size() > 2 and String(row[2]) != "":   # (a straight punch has its own frame for the stop: the arm level at chest height, the hips in behind it)
 				_set_pose(AnimData.pose(String(row[2])))
 				_fin_curl = curl
 			_fin_q = q.duplicate()
@@ -6617,7 +7387,7 @@ func _juggle_layer(S: SimState, f, h, H: Dictionary, T: float) -> bool:
 		hitting = true
 		want = String(J.hits[_fin_hit][0])
 		if fin_holder != null and fin_holder._fin_self != null:
-			var hrow: Array = AnimData.horde.get("finish", {}).get("strikes", {}).get(String(fin_holder._fin_self.id), {}).get(fin_holder._fin_on, [])
+			var hrow: Array = fin_holder._fin_row(fin_holder._fin_self, fin_holder._fin_on)
 			if hrow.size() > 3:   # (the striker's row names this body's frame: folded round a straight punch, or driven head down under an overhand)
 				want = String(hrow[3])
 			_jg.carry = int(J.slam_ticks) if hrow.size() > 3 and (fin_holder._fin_on == "downAway" or fin_holder._fin_on == "spike") else 0   # (driven down: the body keeps that shape into its flight, as long as a slammed one does)
@@ -6953,9 +7723,47 @@ var _sp_hop: float = 0.0           # ticks off the ground
 var _sp_tk: int = 0
 var _sp_on: bool = false
 var _sp_mood: String = ""
+var _sg_on: bool = false             # the ground's answers in a skid (_sg_layer): the path's start, the next place to read, the places read,
+var _sg_x0: float = 0.0              # the last place each of shoulders, hips and boots has passed, and what each is doing
+var _sg_mark: float = 0.0
+var _sg_st: Array = []
+var _sg_seen := PackedInt32Array([-1, -1, -1])
+var _sg_ev: Array = [null, null, null]
+var _sg_since: int = 0
+var skd_stage: Dictionary = {}   # checks and films only: stands in for the sim's f.skd (open, fallT, stopT) until a match has its own
+var over_stage: int = -1   # checks and films only: ticks of a tumble left, standing in for the sim's (-1: read the sim's)
+var _over_from: int = -1   # the match tick the tumble's picture began, and the ticks left as last read
+var _over_left: int = 0
+var _rdy_w: float = 0.0    # §4's "can take off" and "too tired" shapes, 0 to 1
+var _spent_w: float = 0.0
+var _br_from: int = -1     # the tick the last hard breath began, and the counts it watches for a payment
+var _br_off: int = 0
+var _br_stop: int = 0
+var _br_fall: int = 0
+var _off_on: bool = false
+var _off_e: int = 0        # the take-off's last tick drawn, and the match tick it was: a take-off cut short eases out from there
+var _off_tick: int = 0
+var _off_pitch: float = 0.0
+var _off_from: AnimPose = null
+var _off_tilt: float = 0.0
+var _dig_w: float = 0.0   # how far the hands are into the ground (the sim's `dig`)
+var _dig_up: float = 0.0   # 0 the low digging shape, 1 the one with a knee under him
+var _sg_calm: float = 0.0   # how far the ground's big answers are held off (LT is on)
+var _lg_tick: int = -1000   # the tick of a let-go that did nothing: the hand that goes out and is knocked away
+var _sp_fall0: int = 0   # how long this fall was when it began
+var _sg_big: int = -1   # the station of this skid's one big answer (-1: the first strong bend met)
+var _sg_way: float = 1.0   # 1: the ground rises into the body there, a limb catches; -1: it falls away, the legs leave the cut
+var _sg_done: bool = false
+var _sg_air: float = 0.0   # the longest the hop he is in has lasted, for the limbs' drift
+var _sg_roll: float = 0.0
 var _hd_limp: float = 0.0          # how limp the body is (the fallen or the downed): its pose is laid on again after every later layer
 var _hd_limp_pose: AnimPose = null
 var _hd_flat: float = 0.0          # how far the view's launch spin is taken back out (1 on the ground, 0 tumbling in the air)
+var _ro_on: bool = false            # a felled body's roll over is counting (_roll_layer)
+var _ro_ang: float = 0.0            # ... how far over it is drawn (radians, one whole turn at most)
+var _ro_rot: float = 0.0            # ... the sim's rot as last read
+var _ro_dir: float = 1.0
+var _ro_tick: int = 0
 
 
 ## The horde's pictures on this body, read from its part in the run (f.hd; sim/director/horde.gd) and never written. Nothing happens with the horde switch off (S.hordeOn): the first line.
@@ -7028,7 +7836,12 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 		var ar: Dictionary = H.arrive
 		_horde_window(String(ar.pose), T - _hd_t0, float(ar.in_ticks) * DT, _hd_arr_end - _hd_t0 - float(ar.out_ticks) * DT, _hd_arr_end - _hd_t0, float(ar.weight))
 	# the reel: struck and still up. Every blow that does not fell begins one of its own (a light on a body already reeling too), the two poses in turn, so a string reads blow by blow. It snaps on the blow's own tick and eases out at the end
-	if h.phase == 5 and h.kind != 0:
+	if h.phase == 5 and h.kind != 0 and f.state == "dropped":
+		# knocked off its feet (DirOffFeet: in the air or lying, still phase 5): the fall draws it. A reel stretched over the fall's time would lie over it; what was playing ends
+		_hd_rt = int(h.t)
+		_hd_end = T
+		_nd_t0 = -1.0
+	elif h.phase == 5 and h.kind != 0:
 		var rl: Dictionary = H.reel
 		if int(h.t) != _hd_rt:
 			_hd_rt = int(h.t)
@@ -8139,12 +8952,20 @@ func _beam_layer(S: SimState, f, T: float) -> void:
 		cast = {"state": "charge", "pose": cid, "w": smoothstep(0.0, 0.35, p), "bone": _cast_bone()}
 		return
 	for b in S.beams:
-		if b.A == f and b.t < b.life:
-			var bwt: float = 1.0 - smoothstep(0.55, 0.95, b.t)
+		# 0.4: the beam's age when its tail leaves the hand (render/core/beam_view.gd:275-278, tail_at); move it there, move it here
+		if b.A == f and b.t < b.life and not (RenderAnim.won_follow and b.t > 0.4 and S.T - b.t <= _won_T and S.T - _won_T < 3.0):   # (the struggle's beams: born before the win)
+			var on_after: bool = RenderAnim.won_follow and not _won.is_empty() and not b.clashing   # (the beam that runs on after the blast)
+			if on_after:
+				_won_beam(S)
+			if b.clashing and S.game.clash == null and not _won.is_empty():
+				continue   # the struggle he won has gone off: its beam lies in the list through the freeze, a hair under its life, and the hand is _won_layer's now
+			var held: bool = RenderAnim.beam_hand and b.clashing and S.game.clash != null and DirBeam.burstOn() or on_after   # in a struggle that ends in a blast the hand stays out as long as the beam pours from it
+			var bwt: float = 1.0 if held else 1.0 - smoothstep(0.55, 0.95, b.t)
 			var fid: String = _cast_id("fire")
 			# the right stick's beam (docs/animation/stick-class.md): the snap-beam is a short beam (its own pose, which goes with the beam's short life), and the others are cast along the aim they were latched at:
 			# up and down at 45 degrees and behind him each have a pose of their own, mixed in by how near the beam's line is to theirs; what is left of the angle is the arms' turn, as before
 			var alpha: float = _aim_angle(S, f, b)
+			var mixed: Array = []   # the poses mixed over the plain one by the aim, [id, share]
 			if RenderAnim.beam_aim_poses:
 				var sid: String = _cast_aim_id("snap") if (b.get("snap") == true or b.life < SNAP_LIFE) else ""
 				if sid != "":
@@ -8166,13 +8987,74 @@ func _beam_layer(S: SimState, f, T: float) -> void:
 					if wb > 0.001:
 						_mix_pose(AnimData.pose(bk_id), bwt * wb)
 					alpha = (alpha - AIM_STEP * (wu - wd)) * (1.0 - wb)
+					mixed = [[up_id, wu], [dn_id, wd], [bk_id, wb]]
 				else:
 					alpha = 0.0   # a snap is thrown flat from the shoulder
 			else:
 				_mix_pose(AnimData.pose(fid), bwt)
 			_aim_arms(alpha, bwt)
 			cast = {"state": "fire", "pose": fid, "w": bwt, "bone": _cast_bone()}
+			_fired = {"pose": fid, "alpha": alpha, "mixed": mixed} if held else {}
 			return
+	_won_layer(S, f)
+
+
+var _fired: Dictionary = {}             # the pose and the aim of the struggle's beam as last drawn, for _won_layer
+
+## He won a struggle with its blast (the cue beam_end, source burst, text time; the actor): the hand that fired stays out through the freeze and won_ticks after, and comes down over
+## won_out_ticks (data/anim/struggle.json).
+func on_beam_won(S: SimState) -> void:
+	if not RenderAnim.beam_hand or _fired.is_empty():
+		return
+	_won = {"t0": S.T, "tick": S.tick, "pose": _fired.pose, "alpha": _fired.alpha, "mixed": _fired.mixed, "rest": [false, false]}
+	_won_T = S.T
+	debug["beam_won"] = int(debug.get("beam_won", 0)) + 1
+
+
+## A new press brings it down, or a stick let go and moved again; a stick he still holds from the struggle doesn't. So does anything that takes his body (a blow, a launch, an exchange).
+## A press lasts one tick, so he is solved on every tick while the hand is out (solve's on twos), not on every second one.
+func _won_layer(S: SimState, f) -> void:
+	if _won.is_empty():
+		return
+	var n: float = (S.T - float(_won.t0)) / SimConst.DT   # live ticks: the freeze doesn't count
+	var stay: float = float(AnimData.struggle.get("won_ticks", 0.0))
+	var out: float = maxf(float(AnimData.struggle.get("won_out_ticks", 0.0)), 1.0)
+	if RenderAnim.won_follow:   # (down 2 ticks after the last tick his beam ran; none after the blast: at once)
+		stay = float(_won.get("end", 0.0)) + 1.0
+		out = 7.0   # (down within 8 ticks, 4 pictures of a 30 a second film, of the beam's end)
+	var kept: bool = RenderAnim.won_follow and f.state == "locked"   # (the director may still hold him after the blast)
+	if n < -0.5 or n >= stay + out or (f.state != "free" and not kept) or f.rush != null or (not kept and S.dirS.ex != null and S.tick > int(_won.tick) and (S.dirS.ex.A == f or S.dirS.ex.D == f)):
+		_won = {}
+		return
+	var i = f.input
+	if i != null and n > 0.5:   # (from the first live tick: in the freeze nobody's input is read, and what lies there is the blast tick's own press)
+		var pressed: bool = i.light or i.heavy or i.sig or i.special != 0 or i.taunt != 0 or i.context or i.transform or i.guardPress or i.dodge or i.powerPress or i.rsStart
+		var moving: Array = [maxf(absf(i.mx), absf(i.my)) > 0.3, i.rsHeld]
+		for k in range(2):
+			if not moving[k]:
+				_won.rest[k] = true
+			elif _won.rest[k]:
+				pressed = true
+		if pressed:
+			_won = {}
+			return
+	var w: float = 1.0 - smoothstep(stay, stay + out, n)
+	_mix_pose(AnimData.pose(String(_won.pose)), w)
+	for m in _won.mixed:   # aimed up, down or behind him, as he fired
+		if float(m[1]) > 0.001:
+			_mix_pose(AnimData.pose(String(m[0])), w * float(m[1]))
+	_aim_arms(float(_won.alpha), w)
+	debug["won_w"] = w
+	var kick: float = sin(PI * clampf((n - stay) / 8.0, 0.0, 1.0)) if RenderAnim.won_follow else 0.0
+	if kick > 0.001:   # the recoil: the hand is thrown back toward the shoulder as it starts down
+		_mix_pose(AnimData.pose(_cast_id("charge")), 0.4 * kick)
+
+
+## A beam of his is still running after the struggle he won.
+func _won_beam(S: SimState) -> void:
+	if _won.is_empty():
+		return
+	_won["end"] = (S.T - float(_won.t0)) / SimConst.DT
 
 
 ## The fighter's own casting pose for a beam (data/anim/pair_live.json `roles.<fighter>.beam`: `charge` and `fire` pose ids, `bone` the firing hand): the generic closed-fist pair (beam.charge, beam.fire) when

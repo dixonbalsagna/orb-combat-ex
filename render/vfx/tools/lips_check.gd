@@ -10,6 +10,7 @@ func _run() -> void:
 	_lips_rows()
 	_turn_rows()
 	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
+	print("LIPS CHECK: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 
 
@@ -125,6 +126,8 @@ func _lips_rows() -> void:
 	f.vx = 2000.0
 	f.slide = 2000.0
 	full.step(S)
+	if not _slabs(full.pieces, "lips_rows"):
+		return
 	first = full.pieces[0]
 	_check(full.pieces.size() <= int(c["cap"]) and first.born > 0, "at most %d: the oldest go first" % int(c["cap"]))
 
@@ -185,6 +188,8 @@ func _carry_rows(S: SimState, held, view, mesh_of: Callable, fresh_view: Callabl
 	view.ground_over = func(_x, _z):
 		reads.n += 1
 		return 0.0
+	if not _slabs(held.pieces, "carry_rows"):
+		return
 	var cam: float = held.pieces[0].x
 	view.new_limit = 100000      # all at once, to compare
 	view.update(held, S, cam, 100000.0)
@@ -233,6 +238,8 @@ func _two_panes() -> void:
 	var S: SimState = RealThrow.run(3.0, func(at): lips.step(at))
 	for p in lips.pieces:
 		p.placed = true
+	if not _slabs(lips.pieces, "two_panes"):
+		return
 	for f in S.fighters:
 		f.x = SimWrap.wrap(lips.pieces[0].x + 60000.0)
 	var views: Array = []
@@ -266,8 +273,20 @@ func _dropped_rows() -> void:
 	var lips := VfxLips.new()
 	lips.reset(3)
 	var S: SimState = RealThrow.run(3.0, func(at): lips.step(at))
+	# the row needs more than 40 clods: more throws on soil World finds, into the same list, until there are
+	for more in 6:
+		if lips.pieces.size() > 40:
+			break
+		var soil: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(S, SimWrap.wrap(2250.0 * SimConst.PS + 4000.0 * float(more)))
+		if not bool(soil.get("ok", false)):
+			print("  no soil for another throw: %s" % str(soil.get("why", "")))
+			continue
+		S = RealThrow.run(3.0, func(at): lips.step(at), float(soil["x"]))
+		print("  another throw on soil at x %.0f: %d clods" % [float(soil["x"]), lips.pieces.size()])
 	for p in lips.pieces:
 		p.placed = true
+	if not _slabs(lips.pieces, "dropped_rows"):
+		return
 	for f in S.fighters:
 		f.x = SimWrap.wrap(lips.pieces[0].x + 60000.0)
 	var view := VfxLipsView.new()
@@ -308,8 +327,21 @@ func _every_row() -> void:
 	var lips := VfxLips.new()
 	lips.reset(3)
 	var S: SimState = RealThrow.run(4.0, func(at): lips.step(at))
+	# too few clods to say anything about their ages: more throws, each on soil World finds, into the same list
+	var want: int = VfxLipsView.AGAIN_PER_FRAME * VfxLipsView.REREAD
+	for k in 6:
+		if lips.pieces.size() > want:
+			break
+		var at: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(S, SimWrap.wrap(2250.0 * SimConst.PS + 4000.0 * float(k)))
+		if not bool(at.get("ok", false)):
+			print("  no soil for another throw: %s" % str(at.get("why", "")))
+			continue
+		S = RealThrow.run(4.0, func(t): lips.step(t), float(at["x"]))
+		print("  another throw on soil at x %.0f: %d clods" % [float(at["x"]), lips.pieces.size()])
 	for p in lips.pieces:
 		p.placed = true
+	if not _slabs(lips.pieces, "every_row"):
+		return
 	for f in S.fighters:      # nobody stands over them
 		f.x = SimWrap.wrap(lips.pieces[0].x + 60000.0)
 	var view := VfxLipsView.new()
@@ -324,6 +356,19 @@ func _every_row() -> void:
 		oldest = maxi(oldest, view._frame - int(e[2]))
 	var n: int = lips.pieces.size()
 	var round_: int = ceili(float(n) / float(view.AGAIN_PER_FRAME)) + view.REREAD
-	_check(n > view.AGAIN_PER_FRAME * view.REREAD and view._built.size() == n and oldest <= round_, "no clod is left unread: of %d, the longest is %d frames old (%d at most)" % [n, oldest, round_])
+	var need: int = view.AGAIN_PER_FRAME * view.REREAD
+	if n <= need:
+		_check(false, "no stage: %d clods laid, needs more than %d to say anything" % [n, need])
+	else:
+		_check(view._built.size() == n and oldest <= round_, "no clod is left unread: of %d, the longest is %d frames old (%d at most)" % [n, oldest, round_])
 	view.queue_free()
 	SimCore.dispose(S)
+
+
+## With no slabs the rows would index an empty list: say so in red instead. The count is printed either way.
+func _slabs(list: Array, where: String) -> bool:
+	print("  slabs for %s: %d" % [where, list.size()])
+	if list.is_empty():
+		_check(false, "saw nothing: 0 slabs for %s" % where)
+		return false
+	return true

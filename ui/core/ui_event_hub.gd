@@ -100,7 +100,7 @@ func _cap(text: String, secs: float) -> void:
 
 const TUG_END_HOLD := 1.0        # seconds the end of a struggle stays drawn
 const IN_BEAM_HOLD := 0.5        # seconds IN THE BEAM stays after the last tick inside: continuous through a beam, and never more than two changes a second
-const STRUGGLE_CUES: Array = ["beam_struggle", "beam_pulse", "beam_surge", "beam_stray", "beam_end"]   # the cues that belong to a beam struggle; every other beam_ cue is not one
+const STRUGGLE_CUES: Array = ["beam_struggle", "beam_pulse", "beam_surge", "beam_stray", "beam_close", "beam_end"]   # the cues that belong to a beam struggle; every other beam_ cue is not one
 var hint: Dictionary = {}        # the tutorial's hint line: {id, key, text, kind (hint, nudge, done), age}
 var beats: Dictionary = {}       # tutorial beat id to state (start, done, skipped)
 var keep_hints: bool = false     # accessibility: a hint stays up after its beat is done, until the next one
@@ -686,7 +686,7 @@ func set_damage(structures: int, craters: int) -> void:
 		damage_age = 0.0
 
 
-const _PATCH_KEYS: Array = ["horde_stage", "stance", "tier", "charge", "momentum", "ego", "hidden", "charging", "flung", "floored", "sig_cost", "name", "title", "ai", "chip_station", "device", "form_free", "form_cue_left", "last_stand_left", "energy", "recipe", "stance_armed", "launcher_ready", "launcher_rest_left", "launcher_rest_total"]
+const _PATCH_KEYS: Array = ["horde_stage", "stance", "tier", "charge", "momentum", "ego", "hidden", "charging", "flung", "floored", "skid", "practice", "frozen", "sig_cost", "name", "title", "ai", "chip_station", "device", "form_free", "form_cue_left", "last_stand_left", "energy", "recipe", "stance_armed", "launcher_ready", "launcher_rest_left", "launcher_rest_total", "rs_held"]
 
 
 func patch(actor: int, d: Dictionary) -> void:
@@ -896,6 +896,7 @@ func _on_press_ack(m: UiFighterModel, d: Dictionary) -> void:
 			_sig_state(m, "expired")
 		"sig_fired":
 			_sig_state(m, "fired")
+			m.rs_spent = true   # the beam left, struggle or not
 		"chase_no_ki", "chase_late":
 			_refusal(m, str(d.get("kind", "")))   # Encounter's press-wait: a chase press with no energy, or one that ran out
 		"refused", "energy", "held", "lapsed", "empty", "stunned":   # stunned: a press made in a stun, cleared by Encounter's press-wait; it shows as a refused press does
@@ -935,6 +936,8 @@ func _on_windup(m: UiFighterModel, d: Dictionary) -> void:
 			m.charge_dur = (dur_ticks / 60.0) if dur_ticks > 0.0 else UiStance.windup_ticks(cell) / 60.0
 			m.charge_on = true
 		"end":
+			if UiData.feature("full_sign"):
+				_stage_clear(m)   # a charge that was lost or thrown says so here; no stage cue follows it
 			var res: int = int(d.get("k", 0))
 			var c2: String = cell if ["x", "y", "a", "b"].has(cell) else m.charge_cell
 			m.charge_on = false
@@ -1075,6 +1078,8 @@ func _on_stage(m: UiFighterModel, d: Dictionary) -> void:
 	if k <= 0 or n <= 0:
 		_stage_clear(m)
 		return
+	if m.cstage == 0:
+		m.cstage_beam = m.stance_kind == UiStance.ENERGY
 	m.cstage = mini(k, n)
 	m.cstage_of = n
 	m.cstage_t = 0.0
@@ -1299,6 +1304,8 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 		"horde_charge":
 			if str(d.get("text", "")) == "start":
 				_on_pile_charge(actor)
+			elif UiData.feature("full_sign") and str(d.get("text", "")) in ["release", "spoiled"]:
+				_stage_clear(model(actor))
 		"horde_wave":
 			horde["wave"] = int(str(d.get("text", "0")))
 			_on_pile_beam_wave(int(horde["wave"]))
@@ -1523,6 +1530,11 @@ func _on_tug_cue(kind: String, d: Dictionary) -> void:
 			marks.append({"slot": int(d.get("actor", 0)), "kind": ("stray" if kind == "beam_stray" else ("sharp" if str(d.get("text", "")) == "sharp" else "surge")), "age": 0.0})
 			if marks.size() > 8:
 				marks.pop_front()
+		"beam_close":
+			for bm in models:
+				bm.beat_rows = []   # pushing has closed: nothing pressed counts from here to the blast, so nothing asks for a press (Combat)
+				bm.trial_push = ""
+			_cap("", 0.0)
 		"beam_end":
 			for bm in models:
 				bm.beat_rows = []
