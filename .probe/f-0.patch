@@ -1,0 +1,261 @@
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index df51b8fa18011a0758f0fdbb9857f404ea667166..bbdf5fec5b5dcef569126bc8709332c5699fefe6 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -1,6 +1,7 @@
+ {
+   "schema": "render.still-ground/1",
+   "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep. bodiesStand (docs/rendering/pending/off-the-line/README.md): a body stands on the ground drawn under him also when he lands beside the line, and never rises as he falls. The match is as it was. Page words: bodiesstand, nobodiesstand. townPaint (docs/rendering/pending/town-paint/README.md): ground in a village or a city is painted as World's own record of the place says, on every tile. Without it, tiles made once the match runs paint every village as a city. The match is as it was. Page words: townpaint, notownpaint. onePass (docs/rendering/pending/one-pass/README.md): a new ground tile is worked out in one pass, its lots, water, marks and place asked only where one reaches, and comes out the same; off, one point after another. Page words: onepass, noonepass.",
++  "menuAhead": false,
+   "rims": false,
+   "kept": false,
+   "burns": false,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 87fd640bf29c6a6d0b61b2ae784e8295278c9841..cc8053328c9414e37d2671552c004cf76be8adac 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "menu_ahead", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 0ab7a271182f2a68e26605a9feb85e5a4aefd337..4fa7b53852626222bf20fa7c0c8cec8624d491a4 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -53,6 +53,8 @@ const BOOT_FRAME_MS: float = 250.0
+ const BOOT_PER_MAX: int = 4
+ const BOOT_ACT_FAR: float = 600.0   # how far before each view's camera the start draws what a fight shows first (PaneWorld.ACTS): in the picture, and nearer than the houses
+ const LOAD_STEP_MS: float = 14.0   # a planet's load: slices run until this has gone in a frame, so the load uses the frame and doesn't pay a frame's overhead a slice (Performance, page-load-2026-10-31: 573 frames at 7 ms each). Where a slice stops changes no value
++const MENU_STEP_MS: float = 12.0   # the planet made ahead while the start menu is up, with menu_ahead: slices of MENU_STEP_UNITS until this has gone in a frame (SimHost.prefetch_step)
++const MENU_STEP_UNITS: int = 50    # ... about a millisecond each, so a frame ends close to its share
+ const BOOT_STEP_MS: float = 30.0   # the first match's build: steps run until this has gone in a frame (main.gd _step_build)
+ const BUILD_SLICE_MS: float = 20.0   # the stepped build: a match's first refresh of its buildings visits them for this long a step (planet_view.gd _bs_refresh)
+ const BOOT_WORDS: String = "Preparing the graphics"
+diff --git a/render/core/main.gd b/render/core/main.gd
+index cbdeb31a779def55be0452d7856046d96c114633..62bdf028e22ce4b4cac21485719fae5536001cff 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -333,6 +333,7 @@ func _ready() -> void:
+ 	RenderTileField.burn_now = (RenderTileGround.still_data().get("burns", false) == true or args.has("burnsnow")) and not args.has("burnwaits")   # a beam's burn in the ground in its own frame (data/render/still-ground.json)
+ 	GroundSecond.on = (RenderTileGround.still_data().get("startSecond", false) == true or args.has("startsecond")) and not args.has("nostartsecond")   # up to a second more of the load for the ground of the opening's picture (render/core/ground_second.gd)
+ 	RenderTileField.queue_on = (RenderTileGround.still_data().get("queue", false) == true or args.has("groundqueue")) and not args.has("nogroundqueue") and not RenderTileGround.rims   # what's missing of the ground is made by how much it shows, and before it's in the picture (data/render/still-ground.json queue)
++	SimHost.menu_ahead = (RenderTileGround.still_data().get("menuAhead", false) == true or args.has("menuahead")) and not args.has("nomenuahead")   # more of the planet is made while the start menu is up (data/render/still-ground.json menuAhead)
+ 	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
+ 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
+ 	RenderTileField.floor_at_points = (RenderTileGround.still_data().get("floorPoints", false) == true or args.has("floorpoints")) and not args.has("nofloorpoints")   # a new crater's level floor as the tiles will have it, from its first picture on
+@@ -1142,7 +1143,7 @@ func frame(delta: float) -> void:
+ 			return
+ 		boot = null
+ 	_crumb()
+-	host.prefetch_step()   # a planet the menu's choices name is made a slice a frame while the player decides
++	host.prefetch_step(ui_hud.is_start_menu_open())   # a planet the menu's choices name is made a slice a frame while the player decides
+ 	var vp: Vector2 = get_viewport().get_visible_rect().size
+ 	var t0: int = Time.get_ticks_usec()
+ 	_sync_split_options()
+diff --git a/render/core/sim_host.gd b/render/core/sim_host.gd
+index 9adbe787b2f31207498be33544c9b8fc4012c97c..0543cb31ed534040e98c4a2345b57af5792e1998 100644
+--- a/render/core/sim_host.gd
++++ b/render/core/sim_host.gd
+@@ -201,10 +201,23 @@ func prefetch(setup: Dictionary) -> void:
+ 	_pre_key = key
+ 
+ 
+-## One frame's slice of the planet made ahead (the same units a load spends).
+-func prefetch_step() -> void:
+-	if pre_job != null and pre_job.step(SimRun.planetUnitsPerRead):
+-		pre_job = null   # made: the match will find it
++static var menu_ahead: bool = false                   # the planet made ahead takes menu_ms of a frame while the start menu is up, not one slice (data/render/still-ground.json menuAhead)
++static var menu_ms: float = RenderLook.MENU_STEP_MS   # ... a check sets its own, so no clock decides a row
++
++
++## One frame's slice of the planet made ahead (the same units a load spends). menu: the start menu is up; with menu_ahead small slices then run until the frame's share has gone. The planet is the same
++## however it is stepped (sim/core/planet_load.gd). With the menu closed a match may be running, so it stays one slice.
++func prefetch_step(menu: bool = false) -> void:
++	if pre_job == null:
++		return
++	var wide: bool = menu_ahead and menu
++	var t0: int = Time.get_ticks_usec()
++	while true:
++		if pre_job.step(RenderLook.MENU_STEP_UNITS if wide else SimRun.planetUnitsPerRead):
++			pre_job = null   # made: the match will find it
++			return
++		if not wide or Time.get_ticks_usec() - t0 >= int(menu_ms * 1000.0):
++			return
+ 
+ 
+ var load_drops: int = 0   # builds cancel_load has dropped part-way: NetLanLink reads it, so a network match is never handed one
+diff --git a/render/tools/menu_ahead_check.gd b/render/tools/menu_ahead_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..2314df948106cc75d06dde50a11725fa52d16bd8
+--- /dev/null
++++ b/render/tools/menu_ahead_check.gd
+@@ -0,0 +1,61 @@
++extends SceneTree
++## The planet made ahead while the start menu is up (SimHost.prefetch_step; data/render/still-ground.json menuAhead; docs/rendering/pending/menu-ahead), headless. No clock decides a row: the frame's share is set to nothing or to
++## more than any planet takes.
++##   off    the switch off: a frame does one slice, menu or not, as before
++##   play   the switch on, the menu closed: one slice
++##   menu   the switch on, the menu up: slices until the share is spent: one small slice with no share, the whole planet with an endless one; and the match may then start at once
++##
++##   godot --headless --path . --script res://render/tools/menu_ahead_check.gd [-- --as-before]   (the control: the switch stays off, the menu rows must fail)
++
++const COLD: Dictionary = {"intro": false, "horde": false, "planet": 4243, "planetGen": 2, "arena": {"cols": 2400}}
++
++var fails: int = 0
++
++
++func _initialize() -> void:
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	fails += 0 if cond else 1
++
++
++## Four frames on a planet nobody has made: [the slices they took, the units those spent]. (The first slice can be the plates, which count no units.)
++func _frames(menu: bool) -> Array:
++	var h := SimHost.new()
++	h.prefetch(COLD)
++	for i in range(4):
++		h.prefetch_step(menu)
++	return [h.pre_job.frames, h.pre_job.spent] if h.pre_job != null else []
++
++
++## The same four slices of so many units, without the host.
++func _plain(units: int) -> Array:
++	var j: SimPlanetLoad.Job = SimPlanetLoad.beginFor(COLD)
++	for i in range(4):
++		j.step(units)
++	return [j.frames, j.spent]
++
++
++func _run() -> void:
++	SimPlanetLoad.strict = true
++	var on: bool = not OS.get_cmdline_user_args().has("--as-before")
++	var slice: Array = _plain(SimRun.planetUnitsPerRead)
++	var small: Array = _plain(RenderLook.MENU_STEP_UNITS)
++	_ok(int(slice[0]) == 4 and int(slice[1]) > int(small[1]) and int(small[1]) > 0, "four slices spend %d units, four small ones %d" % [slice[1], small[1]])
++	SimHost.menu_ms = 1.0e9
++	SimHost.menu_ahead = false
++	_ok(_frames(true) == slice and _frames(false) == slice, "off: a frame does one slice, with the menu up and without")
++	SimHost.menu_ahead = on
++	_ok(_frames(false) == slice, "play: with the menu closed a frame does one slice")
++	SimHost.menu_ms = 0.0
++	_ok(_frames(true) == small, "menu: with no share left a frame still does one small slice")
++	SimHost.menu_ms = 1.0e9
++	_ok(not SimPlanetLoad.mayStart(COLD), "nobody has made the planet yet")
++	var h := SimHost.new()
++	h.prefetch(COLD)
++	h.prefetch_step(true)
++	_ok(h.pre_job == null and SimPlanetLoad.mayStart(COLD), "menu: with an endless share one frame makes the planet whole, and a match on it may start")
++	print("menu_ahead_check: %d FAILED" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 50524b30948b3703697bc23d396fa021c014e3b3..66959d3e5b117be93115d605db2947d98016d9da 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -9,6 +9,7 @@
+     "render/tools/town_paint_far_check.gd": "Rendering's, for World's switch town_streets, which is off: eight matches on big planets, too long for CI; run by hand on GitHub, with its three controls. It goes into CI, on one planet, when the switch goes on.",
+     "render/tools/line_count_check.gd": "Rendering's count of what the line in front of the fighters costs a beam (docs/rendering/pending/line-keep): whole matches on a big planet, too long for CI; run by hand on GitHub, with its controls",
+     "sim/world/tools/ground_read_check.gd": "Performance's before-and-after read of the ground short cut (WorldRanges.belt), with its control; run by hand",
++    "render/tools/menu_ahead_check.gd": "Rendering's, for a switch that is off (data/render/still-ground.json menuAhead; docs/rendering/pending/menu-ahead): one cold planet, run by hand on GitHub with its control --as-before. It goes into CI when the switch goes on.",
+     "render/tools/slide_calm_check.gd": "Rendering's, for the slide camera (data/camera/swing.json slideHold), which is off: the fast-view calm leaves that camera's own move out. It goes into CI, with its control --counted, when the switch goes on.",
+     "render/tools/near_ramp_check.gd": "Rendering's, for a switch that is off (data/render/sight-line.json ramp). Its row same is still red in a turn of the planet; it goes into CI once that is settled. Until then it is run alone (docs/rendering/pending/near-ramp/README.md).",
+     "sim/director/tools/city_push_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 53a6a42b5797e095a3ca98f05879625cd5a9b6c7..2badd60ead530bdf724cedb8ec78863c52eea946 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -323146,6 +323146,54 @@
+         "pointer": "/wetCopies"
+       }
+     },
++    {
++      "id": "render-still-ground-menu-ahead-number",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/menuAhead": 12
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/menuAhead"
++      }
++    },
++    {
++      "id": "render-still-ground-menu-ahead-text",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/menuAhead": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/menuAhead"
++      }
++    },
++    {
++      "id": "render-still-ground-menu-ahead-null",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/menuAhead": null
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/menuAhead"
++      }
++    },
+     {
+       "id": "render-still-ground-town-paint-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index d2a391f20b7d553d98a42aeb885a5b4e3551e4f8..8d8d2cfc38c51352f7b742ebc708cc9b7eafc825 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -15,6 +15,7 @@
+     "queue": { "type": "boolean" },
+     "startSecond": { "type": "boolean", "description": "Up to a second more of the load for the ground of the opening's picture (render/core/ground_second.gd; docs/rendering/ground-at-the-start.md). Page words: startsecond, nostartsecond." },
+     "door": { "type": "boolean" },
++    "menuAhead": { "type": "boolean", "description": "While the start menu is up the planet is made ahead for RenderLook.MENU_STEP_MS of a frame, not one slice (render/core/sim_host.gd prefetch_step; docs/rendering/pending/menu-ahead). Page words: menuahead, nomenuahead." },
+     "floorAdds": { "type": "boolean" },
+     "floorPoints": { "type": "boolean" },
+     "heapsQuick": { "type": "boolean" },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 45229191f30052dee91231dca0b11a619227ef6f..92d9efa486e6b0b8084ce7d57e8a1edf0ca45249 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1677,6 +1677,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "menu_ahead",
++      "what": "While you are in the start menu, more of the planet is made ahead, so less is left to load after Start.",
++      "owner": "Rendering (docs/rendering/pending/menu-ahead)",
++      "file": "data/render/still-ground.json",
++      "path": ["menuAhead"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "town_paint",
+       "what": "The ground of a village keeps its color once the match has started. Before, pieces of it turned gray, one after the other, as finer ground came in.",
