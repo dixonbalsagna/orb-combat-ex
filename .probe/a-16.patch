@@ -1,0 +1,88 @@
+diff --git a/data/anim/agency.json b/data/anim/agency.json
+index 3280e72..477ce7a 100644
+--- a/data/anim/agency.json
++++ b/data/anim/agency.json
+@@ -85,5 +85,5 @@
+   ]
+  },
+  "beam_leap": {"_about": "A Pile-On chase begun out of a beam (cue horde_chase): the arms come down and the body turns into the leap over `ticks` (shorter when the blow is close). gather: the pose that swells and passes in the middle.",
+-  "enabled": false, "ticks": 11, "gather_w": 0.6, "gather": {"protagonist": "ak.x_p.set", "antihero": "ak.x_r.set"}}
++  "enabled": false, "ticks": 11, "gather_w": 0.45, "gather": {"protagonist": "ak.x_p.set", "antihero": "ak.x_r.set"}}
+ }
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 4394097..f33ed94 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -3879,8 +3879,7 @@ func _test_beam_leap() -> void:
+ 	for slot in [0, 1]:
+ 		var got: Array = []
+ 		for on in [false, true]:
+-			C.enabled = on
+-			got.append(_beam_leap_probe(slot))
++			got.append(_beam_leap_probe(slot, on))
+ 		var off: Dictionary = got[0]
+ 		var run: Dictionary = got[1]
+ 		var who: String = "P" if slot == 0 else "R"
+@@ -3891,7 +3890,7 @@ func _test_beam_leap() -> void:
+ 			if t >= 2 and t <= 8 and float(run.step[t]) < 0.5:
+ 				still += 1
+ 		var ends: float = _arm_deg(run.q[13], off.q[13])
+-		said.append("%s: first tick %.0f deg from the firing arms (today %.0f), largest step %.0f (today %.0f), still ticks %d, %.0f from the flight at tick 14" % [who, run.first, off.first, jump, float(off.step[0]), still, ends])
++		said.append("%s: first tick %.0f deg from the arms as drawn firing (today %.0f; those are %.0f from the pose file), largest step %.0f (today %.0f), still ticks %d, %.0f from the flight at tick 14" % [who, run.first, off.first, run.file, jump, float(off.step[0]), still, ends])
+ 		_expect(run.first <= 10.0 and off.first > 30.0, "beam leap %s: the first tick still holds the firing arms (%.0f deg) and today's does not (%.0f)" % [who, run.first, off.first])
+ 		_expect(jump <= 35.0, "beam leap %s: no tick turns an arm bone more than 35 degrees (%.0f)" % [who, jump])
+ 		_expect(still == 0, "beam leap %s: the arms keep moving from tick 3 to 9 (%d still ticks)" % [who, still])
+@@ -3909,8 +3908,9 @@ func _arm_deg(a: Array, b: Array) -> float:
+ 	return worst
+ 
+ 
+-## 14 ticks after a chase's start: the arms against the firing pose on the first, each tick's largest arm step, and the poses.
+-func _beam_leap_probe(slot: int) -> Dictionary:
++## 14 ticks after a chase's start: the arms against the arms as drawn firing on the first, each tick's largest arm step, and the poses. The body is first drawn firing through the whole pipeline (the
++## leap held at its start by a very long one), since the firing pose as a file is not what the body shows: both runs share that history.
++func _beam_leap_probe(slot: int, on: bool) -> Dictionary:
+ 	SimInputData.load_and_apply()
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false})
+@@ -3924,13 +3924,30 @@ func _beam_leap_probe(slot: int) -> Dictionary:
+ 			RenderAnim.solve(S, S.fighters[i])
+ 	var af: AnimFighter = RenderAnim.fighter(S, A)
+ 	var fire: AnimPose = AnimData.pose(af._cast_id("fire"))
++	var C: Dictionary = AnimData.agency.beam_leap
++	var ticks: int = int(C.ticks)
++	C.enabled = true
++	C.ticks = 1000
+ 	af._bm_q = fire.q.duplicate()
+ 	af._bm_hips = fire.hips
+ 	af._bm_curl = fire.curl
+ 	af._bm_T = S.T
++	af.on_pile_chase(S.T, 1002)
++	for t in range(6):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++		RenderAnim.consume(S, S.out.fx)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for i in range(S.fighters.size()):
++			RenderAnim.solve(S, S.fighters[i])
++	var held: Array = af.q.duplicate()
++	C.ticks = ticks
++	C.enabled = on
++	af._be = {}
++	af._bm_T = S.T
+ 	af.on_pile_chase(S.T, 24)
+-	var out: Dictionary = {"first": 0.0, "step": [], "q": []}
+-	var prev: Array = fire.q.duplicate()
++	var out: Dictionary = {"first": 0.0, "file": _arm_deg(held, fire.q), "step": [], "q": []}
++	var prev: Array = held.duplicate()
+ 	for t in range(14):
+ 		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+ 		RenderAnim.consume(S, S.out.fx)
+@@ -3939,7 +3956,7 @@ func _beam_leap_probe(slot: int) -> Dictionary:
+ 		for i in range(S.fighters.size()):
+ 			RenderAnim.solve(S, S.fighters[i])
+ 		if t == 0:
+-			out.first = _arm_deg(af.q, fire.q)
++			out.first = _arm_deg(af.q, held)
+ 		out.step.append(_arm_deg(af.q, prev))
+ 		prev = af.q.duplicate()
+ 		out.q.append(prev)

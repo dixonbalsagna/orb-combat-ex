@@ -1,0 +1,17 @@
+diff --git a/sim/input/hub.gd b/sim/input/hub.gd
+index 1d9ace9a5..49afd4d48 100644
+--- a/sim/input/hub.gd
++++ b/sim/input/hub.gd
+@@ -1101,6 +1101,12 @@ func on_events(events: Array, S: SimState = null, end_sure: bool = true) -> void
+ 		return
+ 	for s in range(2):
+ 		_guard_down[s] = DirHorde.guardDown(S, S.fighters[s]) or DirFinish.holding(S.fighters[s])
++		# The layout hears it at once: a press is acted on as it arrives, before the next tick is built.
++		if slot_device[s] == "pad":
++			if pads.has(slot_pad[s]):
++				pads[slot_pad[s]].guard_down = _guard_down[s]
++		elif slot_device[s] != "touch":
++			_kb_layout(s).guard_down = _guard_down[s]
+ 	if S.game.ko == null:
+ 		_ko_put = false
+ 	elif end_sure and not _ko_put:
