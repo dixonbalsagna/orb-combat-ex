@@ -1,0 +1,72 @@
+diff --git a/sim/core/tools/shot_water_depth_check.gd b/sim/core/tools/shot_water_depth_check.gd
+new file mode 100644
+index 0000000..4268771
+--- /dev/null
++++ b/sim/core/tools/shot_water_depth_check.gd
+@@ -0,0 +1,66 @@
++extends SceneTree
++## A shot is judged wet by the water at its own place. Made-up water in the line's columns over dry ground; a charged shot
++## fired down at depth z must not splash on it (sim/core/shots.gd asks WorldWater.surfaceAt(x), which knows no depth).
++const Z: float = 300.0
++var fails: int = 0
++
++
++func _ok(c: bool, what: String) -> void:
++	print(("ok    " if c else "FAIL  ") + what)
++	if not c:
++		fails += 1
++
++
++## A charged shot from 150 over the ground at (x, z), ahead and down: the splashes it makes before it is gone.
++func _splashes(S: SimState, x: float, z: float) -> int:
++	S.shots.clear()
++	S.out.fx.clear()
++	var sh = SimShots.fire(S, 0, "charged", {"x": x, "y": WorldTerrain.groundY(S, x, z) + 150.0, "z": z, "ux": 1.0, "uy": -0.5})
++	if sh == null:
++		return -1
++	var n: int = 0
++	for i in range(180):
++		SimCore.step(S)
++		for e in S.out.fx:
++			if e.type == "splash" and absf(SimWrap.sdx(x, e.x)) < 3000.0:
++				n += 1
++		S.out.fx.clear()
++		if S.shots.is_empty():
++			break
++	return n
++
++
++## True when the line and the row at Z are well above the sea and hold no water over the stretch the shot flies.
++func _dry(S: SimState, x: float) -> bool:
++	for k in range(-2, 13):
++		var at: float = SimWrap.wrap(x + float(k) * 100.0)
++		if WorldWater.depthAt(S, at) > 0.0 or WorldTerrain.groundY(S, at) < WorldWater.SEA_LEVEL + 300.0 or WorldTerrain.groundY(S, at, Z) < WorldWater.SEA_LEVEL + 300.0:
++			return false
++	return true
++
++
++func _init() -> void:
++	var S := SimState.new()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 5, "planetGen": 3, "planetSize": "big", "depth": true})
++	_ok(S.depthOn, "fighters in depth are on for this match (a shot can be off the line)")
++	var x: float = -1.0
++	for k in range(1, 140):
++		var at: float = SimWrap.wrap(S.fighters[0].x + float(k) * 500.0)
++		if absf(SimWrap.sdx(S.fighters[0].x, at)) > 4000.0 and absf(SimWrap.sdx(S.fighters[1].x, at)) > 4000.0 and _dry(S, at):
++			x = at
++			break
++	_ok(x >= 0.0, "a dry stretch was found (x %.0f)" % x)
++	if x >= 0.0:
++		_ok(_splashes(S, x, Z) == 0, "control: dry ground off the line, no water anywhere: no splash")
++		var top: float = maxf(WorldTerrain.groundY(S, x), WorldTerrain.groundY(S, x, Z)) + 250.0
++		var i0: int = int(floor(x / SimConst.COL))
++		for c in range(-60, 260):
++			var i: int = posmod(i0 + c, SimConst.NC)
++			S.water[i] = maxf(0.0, top - (WorldTerrain.baseAt(S, i) + WorldTerrain.lowD(S)[i]))
++		_ok(WorldWater.surfaceAt(S, x) > WorldTerrain.groundY(S, x, Z) + 150.0, "the planted water lies on the line over the shot's height")
++		var off: int = _splashes(S, x, Z)
++		_ok(off == 0, "case 3: off the line over dry ground where the line holds water: no splash (%d)" % off)
++		var on_: int = _splashes(S, x, 0.0)
++		_ok(on_ == 1, "case 4: the same shot on the line, into the line's water: one splash (%d)" % on_)
++	print("shot_water_depth_check: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
