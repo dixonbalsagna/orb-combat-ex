@@ -1,0 +1,278 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index bd051a8..a712cb8 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -22,6 +22,8 @@
+     "_cleanZoom": "off; clean-zoom (docs/camera/pending/second-match): a match opens at its own size instead of easing in from the size the last one ended at",
+     "slideHold": false,
+     "_slideHold": "off; slide-hold (docs/camera/pending/slide-hold): when a player finishes an enemy along the ground in a Pile-On, the picture goes over once, eased, so that the place where the enemy stops is in it with the player, stays a moment and goes back. No wider for it, and the player always stays in it.",
++    "slideGentle": false,
++    "_slideGentle": "off; slide-gentle (docs/camera/pending/slide-stays, 7), with slideHold only: the picture goes over for a slide only if it can be there in time at a calm pace, and sets off with the blow. Off, it goes for every stop within reach, in half a second if need be",
+     "slideStays": false,
+     "_slideStays": "off; slide-stays (docs/camera/pending/slide-stays), with slideHold only: when the player goes for somebody else, the picture stays over for the slide as long as the player, that enemy and anybody winding up at the player are whole in it. Off, it lets go at once",
+     "calmBrawl": false,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 87fd640..70d4926 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["slide_camera", "slide_gentle", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 9b1332e..e6762da 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -703,6 +703,12 @@ const SLD_SPARE: float = 0.25           # ... a stop counts as held with this ma
+ const SLD_ASIDE: float = 17.0          # ... a stop further than this many body heights to the side of a player, or SLD_DEEP under one, is left alone from the start: the picture stays with the players (the EP, 29 December)
+ const SLD_DEEP: float = 7.0
+ const SLD_CLOSE: float = 2.0           # ... an enemy this near a player keeps their room up and down before they wind up too: the shortest wind-up is 12 ticks, and the room comes slower than that
++const SLC_TOP: float = 12.0             # slide-gentle: the picture goes over at this many body heights a second at most, what it does without the move counted in ...
++const SLC_BACK: float = 5.5             # ... and comes home at this many
++const SLC_REST: float = 0.0             # ... seconds it rests after one
++const SLC_LEAST: float = 0.25           # ... a stop that needs it to go no further than this many body heights is left alone
++const SLC_THERE: float = 0.8            # ... this share of its time gets it nearly there (94 in 100 of the way; the room beside the body covers the rest)
++const SLC_WAY: int = 42                 # ... ticks from the leaving to the stop, for the guess a move begins on (the seven of the level 3 stretch: 23 to 46)
+ const SLD_OVER: float = 1.0            # ... a stop this many body heights further than the picture can hold is still gone for; past that the picture stays as it is
+ const CB_X0: float = 0.28             # calm-brawl: under Reduce flashing his still box across, this far from either side ...
+ const CB_Y0: float = 0.28             # ... and up to here ...
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 21d1db2..d23db35 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -1095,6 +1095,9 @@ func _as_new() -> void:
+ 	_sld_foe_v = Vector4.ZERO
+ 	_sld_at = Vector2.ZERO
+ 	_sld_at_t = -9
++	_slc_until = 0
++	_slc_rel = 0.0
++	_slc_rel_t = -9
+ 	_sld_was = {}
+ 	_sld_ev = []
+ 	_wb_now = Vector2.ZERO
+@@ -6249,11 +6252,24 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 			continue
+ 		var known: bool = false
+ 		for e in _sld:
++			if e.held and e.k == k:   # (slide-gentle: begun as they were struck; now they're off, and the walk ahead is asked at once)
++				e.held = false
++				e.at = at
++				e.since = CamParams.SLD_AGAIN
+ 			known = known or (e.k == k and e.at == at)
+ 		if not known:
+-			_sld.append({"k": k, "at": at, "b": null, "n": 0, "rest": 0, "since": 0, "ready": false, "no": false, "x": 0.0, "y": 0.0, "z": f.z, "to": Vector2.ZERO, "v": Vector2.ZERO, "go": 0.0, "dur": 1.0, "end": -1, "back": 0.0, "by": by % 8 - 1, "let": false, "stop": 0, "asked": Vector2.ZERO, "wide": 0.0, "low": PackedFloat64Array()})
++			_sld.append(_sld_new(k, at, by % 8 - 1, f.z))
++	if slide_gentle and one and slc_blow:
++		_slc_struck(S, by_me)
+ 	if _sld.is_empty():
+ 		_sld_was.clear()
++		if slide_gentle and _sld_by.length() > 1.0 and S.tick - _sld_at_t == 1:   # (the last of them is done and the picture, held back, isn't home yet)
++			_sld_by = _slc_slow(S, _sld_by, Vector2.ZERO, Vector4(1.0e9, 1.0e9, 1.0e9, 1.0e9), W, [], z, me[0])
++			_mx = SimWrap.wrap(_mx + _sld_by.x)
++			_my += _sld_by.y
++			_sld_at = Vector2(_mx, _my)
++			_sld_at_t = S.tick
++			return
+ 		_sld_by = Vector2.ZERO
+ 		return
+ 	var side := Vector2.ZERO    # the room wanted to the right and to the left, and up and down: the fourth powers' sum, so that a second slide joins in softly
+@@ -6314,13 +6330,21 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 					e.wide = may if sld_open_all else clampf(log(_sld_takes(gap, under, W0, H0, CamParams.SLD_SPARE * bh)), 0.0, may)
+ 				e.dur = float(clampi(e.stop - S.tick - CamParams.SLD_EARLY, CamParams.SLD_MOVE0, CamParams.SLD_MOVE1))
+ 				e.go = 1.0e-6
++				if slide_gentle and not _slc_fits(S, e, _slc_need(e, W, H, e0, e1)):
++					e.go = 0.0   # (it can't be there in time at a calm pace, or needn't go: asked again next tick)
++		if slide_gentle and e.go > 0.0 and e.told and not e.checked:   # (the walk's first answer, for one begun on a guess)
++			e.checked = true
++			e.cut = e.cut or not _slc_fits(S, e, _slc_need(e, W, H, e0, e1))
+ 		if e.end >= 0 and (e.no or e.go == 0.0) or e.back >= 1.0 and e.end >= 0:
++			if slide_gentle and e.go > 0.3:
++				_slc_until = S.tick + int(slc_rest * 60.0)
+ 			continue
+ 		stays.append(e)
+ 		if e.no or e.go == 0.0:
+ 			continue
+-		e.go = minf(e.go + 1.0 / e.dur, 1.0)
+-		if e.let:   # (the way over runs on under it, so the pace has no corner)
++		if not e.cut:
++			e.go = minf(e.go + 1.0 / e.dur, 1.0)
++		if e.let or e.cut:   # (the way over runs on under it, so the pace has no corner)
+ 			e.back = minf(e.back + 1.0 / CamParams.SLD_LET, 1.0)
+ 		elif e.end >= 0 and S.tick - e.end >= CamParams.SLD_STAY:
+ 			e.back = minf(e.back + 1.0 / CamParams.SLD_BACK, 1.0)
+@@ -6342,6 +6366,8 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 			var winds: Array = foes.filter(func(q): return q.hd.phase == 3)
+ 			if not winds.is_empty() and _cur != null:
+ 				_sld_by = _sld_hold(winds, _sld_by, all, z)
++	if slide_gentle:
++		_sld_by = _slc_slow(S, was, _sld_by, own, W, foes.filter(func(q): return q.hd.phase == 3), z, me[0])
+ 	_mx = SimWrap.wrap(_mx + _sld_by.x)
+ 	_my += _sld_by.y
+ 	_sld_at = Vector2(_mx, _my)
+@@ -6395,6 +6421,78 @@ static func _sld_fights(S: SimState, P, k: int) -> bool:
+ 	return to != null and to != S.fighters[k]
+ 
+ 
++## What the picture knows of one finished body.
++func _sld_new(k: int, at: int, by: int, z: float) -> Dictionary:
++	return {"k": k, "at": at, "b": null, "n": 0, "rest": 0, "since": 0, "ready": false, "no": false, "x": 0.0, "y": 0.0, "z": z, "to": Vector2.ZERO, "v": Vector2.ZERO, "go": 0.0, "dur": 1.0, "end": -1, "back": 0.0, "by": by, "let": false, "stop": 0, "asked": Vector2.ZERO, "wide": 0.0, "low": PackedFloat64Array(), "held": false, "told": false, "checked": false, "cut": false, "lost": 0}
++
++
++## slide-gentle: a body the blow still holds (8 to 14 ticks before it leaves) gets its slide begun, on a guess of where it stops: as far ahead of the striker as a long slide's rule has it (withinBh at most). The move has
++## hardly begun when the walk ahead gives the true answer, and ends there if that can't be reached calmly.
++func _slc_struck(S: SimState, by_me: Array) -> void:
++	if not DirFinish.slideOn():
++		return
++	var c: Dictionary = DirFinish.cfg().line.slide
++	var st: Dictionary = c.sets[String(c.set)]
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd == null or not DirFinish.sent(f) or not DirFinish.held(f) or _sld.any(func(e): return e.held and e.k == k):
++			continue
++		var by: int = DirHorde._tg(f, DirFinish.F_BY)
++		if not (by % 8 - 1) in by_me or by / 8 != DirFinish.ACROSS:
++			continue
++		var v: int = DirHorde._tg(f, DirFinish.F_HP)
++		var way: float = -1.0 if v & 512 != 0 else 1.0
++		var P = S.fighters[by % 8 - 1]
++		var far: float = maxf(SimWrap.sdx(P.x, f.x) * way, 0.0) / CamParams.BODY_H + float(c.touchBh) + float(st.bh[(v >> 1) & 3])
++		if float(st.withinBh) > 0.0:
++			far = minf(far, float(st.withinBh))
++		var e: Dictionary = _sld_new(k, -1, by % 8 - 1, f.z)
++		e.held = true
++		e.ready = true
++		e.x = SimWrap.wrap(P.x + way * far * CamParams.BODY_H)
++		e.y = WorldTerrain.groundY(S, e.x, f.z)
++		e.to = Vector2(e.x, e.y)
++		e.stop = maxi(DirHorde._tg(f, DirFinish.F_HE) - 1, S.tick) + CamParams.SLC_WAY
++		_sld.append(e)
++
++
++## ... how far the picture as it is without the move would have to go to have the stop told whole, units.
++func _slc_need(e: Dictionary, W: float, H: float, e0: float, e1: float) -> float:
++	var dx: float = SimWrap.sdx(_mx, e.to.x)
++	var edge: float = (0.5 - CamParams.SLD_AIR) * W - CamParams.SLD_LIES * CamParams.BODY_H
++	var gk: float = _gk(e)
++	var fy: float = CamParams.PLANE_Y + (_my - _gy({"x": e.to.x, "y": e.to.y, "z": e.z}, clampf(dx, -edge / gk, edge / gk))) / H
++	return maxf(absf(dx * gk) - edge, maxf((e0 - fy) * H, (fy - e1) * H))
++
++
++## ... and whether it goes: it has to, it isn't resting, and it's there as the stop must be seen at a pace of slc_top at most. Sets how long it takes.
++func _slc_fits(S: SimState, e: Dictionary, need: float) -> bool:
++	if need <= CamParams.SLC_LEAST * CamParams.BODY_H or S.tick < _slc_until:
++		return false
++	e.dur = maxf(1.875 * need / (slc_top * CamParams.BODY_H * DT), float(CamParams.SLD_MOVE0))   # (_smootherstep's fastest is 1.875 times its mean)
++	return (CamParams.SLC_THERE - e.go) * e.dur <= float(e.stop - S.tick - CamParams.SLD_EARLY)
++
++
++## ... the move `by` after `was` a tick ago, held to slc_top out and slc_back home; what the picture does without it against player P is counted in, sideways. A player stays whole, and so does anybody winding up at them
++## (SLD's own rule): for them alone it may go faster.
++func _slc_slow(S: SimState, was: Vector2, by: Vector2, own: Vector4, W: float, winds: Array, z: float, P) -> Vector2:
++	var rel: float = SimWrap.sdx(P.x, _mx)
++	var d0: float = rel - _slc_rel if _slc_rel_t == S.tick - 1 else 0.0
++	_slc_rel = rel
++	_slc_rel_t = S.tick
++	var to: Vector2 = by
++	for c in range(2):
++		var pace: float = (slc_top if absf(by[c]) > absf(was[c]) and by[c] * was[c] >= 0.0 else slc_back) * CamParams.BODY_H * DT
++		var d: float = d0 if c == 0 else 0.0
++		to[c] = was[c] + clampf(by[c] - was[c], minf(-pace - d, 0.0), maxf(pace - d, 0.0))
++	var more: float = (CamParams.SLD_ME - CamParams.SLD_AIR) * W - CamParams.SLD_LIES * CamParams.BODY_H
++	to.x = clampf(to.x, minf(-own.y - more, 0.0), maxf(own.x + more, 0.0))
++	to.y = clampf(to.y, minf(-own.w, 0.0), maxf(own.z, 0.0))
++	if to != by and not winds.is_empty() and _cur != null:
++		to = _sld_hold(winds, to, by, z)
++	return to
++
++
+ ## Whether one player is in the Pile-On. Somebody down and waiting to come back is still in it; a seat nobody has taken has the computer on it and is out.
+ static func _sld_one(S: SimState) -> bool:
+ 	var n: int = 0
+@@ -6429,6 +6527,13 @@ static func _sld_flies(f) -> bool:
+ ## Where slide e stops: the walk ahead, a share of it this tick; the place told eases to a new answer. Once the body is down, where it was last.
+ func _sld_walk(S: SimState, e: Dictionary) -> void:
+ 	var f = S.fighters[e.k]
++	if e.held:
++		if f.hd == null or f.out or not DirFinish.sent(f) or not DirFinish.held(f):
++			e.lost += 1
++			if e.lost > 2 and e.end < 0:   # (they never left)
++				e.end = S.tick
++				e.cut = true
++		return
+ 	if e.end < 0 and (not _sld_flies(f) or DirHorde._tg(f, DirFinish.F_AT) != e.at):
+ 		e.end = S.tick
+ 		e.b = null
+@@ -6465,6 +6570,7 @@ func _sld_walk(S: SimState, e: Dictionary) -> void:
+ 				e.stop = S.tick + e.rest
+ 				e.b = null
+ 				e.ready = true
++				e.told = true
+ 				if e.go == 0.0:   # (nothing has moved for it yet: the new answer as it is)
+ 					e.x = e.to.x
+ 					e.y = e.to.y
+@@ -7471,6 +7577,14 @@ var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
+ var slide_hold: bool = CamPlaces.piece("slideHold")   # slide-hold (CamParams.SH_*; data/camera/swing.json pieces, off): the picture goes over to where somebody a player sent along the ground stops: _sld_tick
+ var _sld: Array = []                      # ... the slides it knows, one a finished body, from the leaving until the picture is back
+ var slide_stays: bool = CamPlaces.piece("slideStays")   # slide-stays (docs/camera/pending/slide-stays; off), with slide_hold: it lets go for the player's next fight only once they, that enemy or one winding up at them isn't whole in the picture
++var slide_gentle: bool = CamPlaces.piece("slideGentle")   # slide-gentle (docs/camera/pending/slide-stays; off), with slide_hold: never faster than slc_top, begun with the blow, and not at all for a stop it can't reach so
++var slc_top: float = CamParams.SLC_TOP    # ... body heights a second going out (a tool tries others)
++var slc_back: float = CamParams.SLC_BACK  # ... and coming home
++var slc_rest: float = CamParams.SLC_REST  # ... seconds it rests after one
++var slc_blow: bool = true                 # ... begun with the blow (off: as the body leaves)
++var _slc_until: int = 0
++var _slc_rel: float = 0.0                 # ... how far the picture without the move was from the player a tick ago, and that tick
++var _slc_rel_t: int = -9
+ var sld_two: bool = false                 # ... with two players in the Pile-On as well (checks only: the EP, 2 January 2027, one player until two are counted)
+ var sld_lets: bool = true                 # ... and lets go when the player goes for somebody else (a check turns it off)
+ var sld_foes: bool = true                 # ... and leaves the enemies about to hit a player in the picture (a check turns it off)
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 9e2cdfd..aa810ca 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -52,7 +52,7 @@ const SETTINGS: Array = [
+ 	"launch_room_sides", "launch_room_wide", "calm_sweep", "pile_top_speed", "lunge_gentle", "pile_calm", "roof_look", "juggle_look", "jug_lead", "jug_lean_v", "wind_move",
+ 	"reveal_high", "pitch_ease", "focus_ease", "two_lead", "calm_panes", "pane_open_hold", "pane_up", "curve", "curve_one", "calm_two", "target_frame", "reduced_pan_cap",
+ 	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager",
+-	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole", "throw_soon", "join_own", "cut_aim", "door_whole", "slide_stays", "sld_two"
++	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole", "throw_soon", "join_own", "cut_aim", "door_whole", "slide_stays", "sld_two", "slide_gentle", "slc_top", "slc_back", "slc_rest", "slc_blow"
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 5bc565c..6a2e3d4 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -33,6 +33,7 @@
+         "cleanZoom": { "type": "boolean" },
+         "slideHold": { "type": "boolean" },
+         "slideStays": { "type": "boolean" },
++        "slideGentle": { "type": "boolean" },
+         "pileOnCalm": { "type": "boolean" },
+         "swingView": { "type": "boolean" },
+         "peakLaunch": { "type": "boolean" },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 4522919..0677164 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -569,6 +569,16 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "slide_gentle",
++      "what": "The picture goes over to a sliding enemy only when it can get there gently, and it sets off with your blow.",
++      "owner": "Camera (docs/camera/pending/slide-stays)",
++      "needs": ["slide_camera"],
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "slideGentle"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "slide_stays",
+       "what": "When you go straight for the next enemy, the picture stays with the one still sliding, as long as you and everybody you're fighting are whole in it.",
