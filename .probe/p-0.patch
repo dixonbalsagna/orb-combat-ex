@@ -1,0 +1,113 @@
+diff --git a/sim/core/tools/rush_pace_count.gd b/sim/core/tools/rush_pace_count.gd
+new file mode 100644
+index 0000000..5b86dca
+--- /dev/null
++++ b/sim/core/tools/rush_pace_count.gd
+@@ -0,0 +1,107 @@
++extends SceneTree
++## How often a rush steps far faster than it set out (Camera's jump, 2027-01-02): duels, then Pile-On with one idle player. A rush's
++## own first pace is the way to its target over its ticks at its first step. Counted: rushes with a step over 1.5 and over 3 times
++## that (and over 1 bh), the worst, and what had held them. Prints only.
++##   godot --headless --path . --script res://sim/core/tools/rush_pace_count.gd
++##   ... -- --over        the same with walls.overPace switched on (the way over a building already in the director)
++
++const SEEDS: Array = [5, 7, 11, 13]
++const TICKS: int = 18000
++const BH: float = 75.0
++
++
++func _pace(f) -> float:   # the way left over the ticks left
++	var r = f.rush
++	var tx: float = r.tgt.x + r.off if r.tgt != null else r.px
++	var ty: float = r.tgt.y if r.tgt != null else r.py
++	return Vector2(SimWrap.sdx(f.x, tx), ty - f.y).length() * SimConst.DT / maxf(r.end - tNow, SimConst.DT)
++
++
++var tNow: float = 0.0
++
++
++func _match(mode: String, seed: int, over: bool, sum: Dictionary) -> void:
++	var horde: bool = mode == "Pile-On"
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed, {"p1": not horde, "p2": true}, {"horde": horde, "intro": false, "planet": 7, "planetGen": 3, "planetSize": "big"})
++	if over:
++		DirWalls.cfg()["overPace"]["enabled"] = true
++	var n: int = S.fighters.size()
++	var was: Array = []
++	var now: Array = []
++	var at: Array = []
++	was.resize(n)
++	now.resize(n)
++	at.resize(n)
++	for t in range(TICKS):
++		tNow = S.T
++		for k in range(n):
++			var f = S.fighters[k]
++			at[k] = [f.x, f.y, f.rush, _pace(f) if f.rush != null else 0.0]
++		SimCore.step(S)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for k in range(n):
++			var f = S.fighters[k]
++			var x0: float = at[k][0]
++			var y0: float = at[k][1]
++			var rush = f.rush if f.rush != null else at[k][2]
++			if rush == null or f.out or f.state == "launched" or f.state == "juggled" or f.state == "down":
++				_close(sum, was, now, k)
++				continue
++			if was[k] != rush:
++				_close(sum, was, now, k)
++				was[k] = rush
++				var first: float = at[k][3] if at[k][2] == rush else Vector2(SimWrap.sdx(x0, f.x), f.y - y0).length()
++				now[k] = {"first": maxf(first, 1.0), "worst": 0.0, "bh": 0.0, "where": "", "held": {}}
++			var e: Dictionary = now[k]
++			var dx: float = SimWrap.sdx(x0, f.x)
++			var step: float = Vector2(dx, f.y - y0).length()
++			var way: float = signf(SimWrap.sdx(x0, rush.tgt.x if rush.tgt != null else rush.px))
++			if f.rush != null and absf(dx) < 0.1 * float(e.first) and absf(SimWrap.sdx(f.x, rush.tgt.x if rush.tgt != null else rush.px)) > 2.0 * BH:
++				var why: String = "a turn up a wall" if f.turnDir != 0 else ("a building's face" if DirWalls.inside(S, SimWrap.wrap(f.x + way * 1.5 * BH), y0, f.z) != null else ("climbing, no face just ahead" if f.y > y0 + 1.0 else "something else"))
++				e.held[why] = int(e.held.get(why, 0)) + 1
++			if step > BH and step / float(e.first) > float(e.worst):
++				e.worst = step / float(e.first)
++				e.bh = step / BH
++				e.where = "seed %d, t = %.2f, body %d" % [seed, S.T, k]
++			if f.rush == null:
++				_close(sum, was, now, k)
++	for k in range(n):
++		_close(sum, was, now, k)
++	SimCore.dispose(S)
++
++
++func _close(sum: Dictionary, was: Array, now: Array, k: int) -> void:
++	if was[k] == null:
++		return
++	var e: Dictionary = now[k]
++	was[k] = null
++	sum.rushes += 1
++	if float(e.worst) <= 1.5:
++		return
++	sum.over15 += 1
++	if float(e.worst) > 3.0:
++		sum.over3 += 1
++		var top: String = "not held"
++		var most: int = 0
++		for why in e.held:
++			if int(e.held[why]) > most:
++				most = int(e.held[why])
++				top = why
++		sum.held[top] = int(sum.held.get(top, 0)) + 1
++		if float(e.worst) > float(sum.worst):
++			sum.worst = e.worst
++			sum.where = "%s: %.1f bh in a tick, held %d ticks (%s)" % [e.where, e.bh, most, top]
++
++
++func _init() -> void:
++	var over: bool = "--over" in OS.get_cmdline_user_args()
++	for mode in ["duels", "Pile-On"]:
++		var sum: Dictionary = {"rushes": 0, "over15": 0, "over3": 0, "worst": 0.0, "where": "none", "held": {}}
++		for seed in SEEDS:
++			_match(mode, seed, over, sum)
++		print("%s, overPace %s: %d rushes; %d over 1.5 times their first pace, %d over 3 times" % [mode, "ON" if bool(DirWalls.cfg()["overPace"]["enabled"]) else "off", sum.rushes, sum.over15, sum.over3])
++		print("      over 3 times, by what held them longest: %s" % str(sum.held))
++		print("      the worst, %.1f times: %s" % [sum.worst, sum.where])
++	quit(0)
