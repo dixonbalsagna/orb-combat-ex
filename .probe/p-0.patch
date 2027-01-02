@@ -1,0 +1,77 @@
+diff --git a/sim/core/tools/slide_check.gd b/sim/core/tools/slide_check.gd
+index d63b248..f0e1c4d 100644
+--- a/sim/core/tools/slide_check.gd
++++ b/sim/core/tools/slide_check.gd
+@@ -43,6 +43,9 @@ func _sends() -> void:
+ 		if r.met > 0:
+ 			met += 1
+ 			ok(r.thrown == 0, "%s: rubble came up under it %d time(s), and it was neither thrown up nor stopped (%s)" % [row[0], r.met, r.said])
++	var h: Dictionary = _send({"house": true})
++	ok(h.met > 0 and h.thrown == 0 and h.under == 0, "a house on the line falls as he reaches it: its rubble comes up under him and he rides over it (met %d, thrown %d, under %d; %s)" % [h.met, h.thrown, h.under, h.said])
++	met += 1 if h.met > 0 else 0
+ 	ok(met > 0, "rubble came down under the slide in %d of %d sends (with none, the rows above prove nothing)" % [met, SENDS.size()])
+ 
+ 
+@@ -90,6 +93,38 @@ func _tick(S: SimState) -> void:
+ 
+ 
+ ## Animation's staging (docs/animation/pending/slide-every-body): a pack body felled by the sim's own fall, then placed and sent by hand.
++var _fall = null   # the staged house, until it falls
++
++
++## The row needs a house on the fighters' line, and the game may stand none there: so one is PUT there. The standing house
++## with the most room beside it and dry, near level ground toward where he comes from is moved to depth 0 (and on a field
++## world to the line's own planet point, where its heap record is laid). NOTHING STAGED only if no house has such ground.
++func _onLine(S: SimState):
++	var best = null
++	var room: float = 0.0
++	for b in S.buildings:
++		if not b.alive or WorldWater.depthAt(S, b.x) > 0.0 or WorldWater.depthAt(S, SimWrap.wrap(b.x + 500.0)) > 0.0 or WorldWater.depthAt(S, SimWrap.wrap(b.x + 1400.0)) > 0.0:
++			continue
++		if absf(WorldTerrain.groundY(S, SimWrap.wrap(b.x + 500.0)) - WorldTerrain.groundY(S, b.x)) > 60.0:
++			continue
++		var gap: float = INF
++		for o in S.buildings:
++			if o != b and o.alive:
++				gap = minf(gap, absf(SimWrap.sdx(b.x, o.x)) - SimBox.halfX(o))
++		if gap > room:
++			room = gap
++			best = b
++	if best == null:
++		return null
++	best.z = 0.0
++	if S.frame != null and 3 * best.idx + 2 < S.bDir.size():
++		SimField.pointAt(S, best.x)
++		S.bDir[3 * best.idx] = SimField.ox
++		S.bDir[3 * best.idx + 1] = SimField.oy
++		S.bDir[3 * best.idx + 2] = SimField.oz
++	return best
++
++
+ func _send(o: Dictionary) -> Dictionary:
+ 	var S: SimState = SimCore.createSim()
+ 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "hordeFlight": false})
+@@ -111,6 +146,12 @@ func _send(o: Dictionary) -> Dictionary:
+ 		if g0 > 40.0 and WorldWater.depthAt(S, x0) <= 0.0 and (absf(rise) > 50.0 and absf(rise) < 100.0 if o.has("slope") else absf(rise) < 20.0 and absf(WorldTerrain.groundY(S, x0 - 900.0) - g0) < 40.0):
+ 			break
+ 		x0 += 100.0
++	if o.has("house"):
++		_fall = _onLine(S)
++		if _fall == null:
++			SimCore.dispose(S)
++			return {"sliding": 0, "under": 0, "worst": 0.0, "met": 0, "thrown": 0, "said": "NOTHING STAGED: no standing house has dry, level ground beside it"}
++		x0 = SimWrap.wrap(_fall.x + 500.0)   # he is sent toward -x, into it
+ 	var P = S.fighters[0]
+ 	P.x = SimWrap.wrap(x0 + 900.0)
+ 	P.y = WorldTerrain.groundY(S, P.x)
+@@ -141,6 +182,10 @@ func _follow(S: SimState, G, ticks: int) -> Dictionary:
+ 			var i: int = posmod(c + k, SimConst.NC)
+ 			was[i] = WorldTerrain.groundY(S, float(i) * SimConst.COL, G.z)
+ 		var z: float = G.z
++		if _fall != null and absf(SimWrap.sdx(_fall.x, G.x)) < 250.0:   # it falls as he reaches it: the heap the game lays for it
++			_fall.alive = false
++			WorldStructures._heap(S, _fall)
++			_fall = null
+ 		_tick(S)
+ 		if G.state != "launched" and G.state != "down":
+ 			break

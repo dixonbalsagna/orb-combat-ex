@@ -1,0 +1,21 @@
+diff --git a/sim/director/tools/thrower_chase_check.gd b/sim/director/tools/thrower_chase_check.gd
+index 323e2a6..b8eee6d 100644
+--- a/sim/director/tools/thrower_chase_check.gd
++++ b/sim/director/tools/thrower_chase_check.gd
+@@ -28,8 +28,15 @@ func _init() -> void:
+ 	_expect(a.stick > 0 and a.stickLost == 0 and a.stray == 0, "the left stick is theirs while it's after them (%d ticks, %d lost), an attack never (%d)" % [a.stick, a.stickLost, a.stray])
+ 	_expect(a.windLow == 0 and a.throws >= 4, "stamina is full as each throw starts (%d of %d not)" % [a.windLow, a.throws])
+ 	var u: Dictionary = _all("off", "up")
++	var runs: int = planets.size()
++	for k in DirThrower.data().planets:   # two planets can give only 2 take-offs (a charged grab and the well slow the throws): gather more
++		if u.offs >= 3:
++			break
++		if not planets.has(int(k)):
++			_run(int(k), "off", "up", true, u)
++			runs += 1
+ 	_expect(u.offs >= 3 and u.hits.size() * 2 <= u.offs, "flat out and up they get away: hit in %d of %d" % [u.hits.size(), u.offs])
+-	_expect(u.longest <= int(c.forTicks) and u.again >= u.offs - planets.size(), "it gives up by %d ticks (the longest chase: %d), and the next throw comes (%d)" % [int(c.forTicks), u.longest, u.again])
++	_expect(u.longest <= int(c.forTicks) and u.again >= u.offs - runs, "it gives up by %d ticks (the longest chase: %d), and the next throw comes (%d)" % [int(c.forTicks), u.longest, u.again])
+ 	var g: Dictionary = _all("off", "guard")
+ 	var full: float = a.amounts.min() if not a.amounts.is_empty() else 0.0
+ 	_expect(g.offs >= 3 and not g.amounts.is_empty() and g.amounts.max() < 0.5 * full, "a guard takes most of it: %s against %s" % [str(g.amounts), str(a.amounts)])
