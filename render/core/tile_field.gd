@@ -361,9 +361,14 @@ var reads: int = 0
 ## has for the nearest place, the same whenever it's asked. Without them it is as it was.
 static var names_by_place: bool = true   # tests only: false asks the line's biome with the kept sizes too (tile_store_check --names-by-tick)
 var _town_of: Dictionary = {}            # by column
+## townPaint (data/render/still-ground.json): the record's name on every tile, kept sizes or not. Without it a village's ground made in the load is a village's, and each tile made once the match runs is a city's: with the
+## camera still, pieces of it turned grey as finer ground came in.
+static var town_paint: bool = false
+var _towns: Array = []                   # the places on World's records, [direction, radius, name], read once a match: there are thousands of other records, and a fine tile asks for some 28 columns
+var _towns_read: bool = false
 
 func _town_name(x: float) -> String:
-	if kept == null or not names_by_place:
+	if (kept == null and not (town_paint and field_world)) or not names_by_place:
 		var pn: String = WorldBiomes.biomeAt(x)
 		return pn if pn == "city" or pn == "village" else "city"
 	var c: int = int(x / SimConst.COL) % SimConst.NC
@@ -371,15 +376,18 @@ func _town_name(x: float) -> String:
 		return _town_of[c]
 	var at: float = ((float(c) + 0.5) * SimConst.COL - float(_S.frame0.x0)) / R
 	var d: Vector3 = _p0 * cos(at) + _t0 * sin(at)
+	if not _towns_read:
+		_towns_read = true
+		for rec in _S.fieldRecs:
+			if str(rec.k) == "platform":
+				_towns.append([Vector3(rec.px, rec.py, rec.pz), float(rec.r), "city" if int(P.kind[int(rec.id)]) == WorldPlanet.KIND_CITY else "village"])
 	var out: String = "city"
 	var least: float = INF
-	for rec in _S.fieldRecs:
-		if str(rec.k) != "platform":
-			continue
-		var off: float = (Vector3(rec.px, rec.py, rec.pz) - d).length() * R - float(rec.r)
+	for t in _towns:
+		var off: float = ((t[0] as Vector3) - d).length() * R - float(t[1])
 		if off < least:
 			least = off
-			out = "city" if int(P.kind[int(rec.id)]) == WorldPlanet.KIND_CITY else "village"
+			out = t[2]
 	_town_of[c] = out
 	return out
 
@@ -392,6 +400,8 @@ var cut_us: int = 0           # ... and what the digs cut in the frame they came
 ## Ready for the match in S: its planet, its ring (a Whole ring, the one great circle a strip can lie on), its places.
 func begin(S: SimState) -> void:
 	_town_of.clear()
+	_towns.clear()
+	_towns_read = false
 	LEVEL0 = level0_for(SimConst.PLANET_NC)   # the planet's size (World's planet-sizes): the match's columns are set before the view begins
 	_S = S
 	field_world = S.frame != null
@@ -1014,6 +1024,7 @@ func fill(budget_us: int) -> void:
 func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> void:
 	_job_key = k
 	_job_at = 0
+	_op_key = -1
 	_job_any_wet = false
 	_job_due = false
 	_job_dirty = PackedInt32Array()
@@ -1145,7 +1156,9 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 	var rw: int = _job_rect[2] - a0 + 1
 	if _job_quick and not _quick_rows(t0, budget_us):
 		return false
-	var beside: Array = _beside(f, L, i, j, n)
+	if one_pass and field_world and not _job_free and not _job_part and not _job_draft and _job_by == null and _job_at < _job_n and not _rows_once(t0, budget_us):
+		return false
+	var beside: Array = _beside(f, L, i, j, n) if _job_at < _job_n else []
 	while _job_at < _job_n:
 		var a: int = a0 + _job_at % rw
 		var b: int = b0 + _job_at / rw
@@ -1214,6 +1227,264 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 		return true
 	_store()
 	return true
+
+
+## ONE PASS (one_pass; data/render/still-ground.json onePass; words onepass, noonepass; docs/rendering/pending/one-pass). A whole new tile, a row of OP_BLOCK points at a time. What _field_node does for one point after
+## another, and gives the same: the heights by whole numbers from the cell of World's lattice a point lies in (its corners read once for a tile), and the lots, rivers, lakes, marks and the place's band asked only in
+## the blocks of OP_BLOCK by OP_BLOCK points that one of them can reach. Most of a tile's time was asking every point for what reaches none of it.
+static var one_pass: bool = false
+static var op_near: float = 1.0          # tests only: how much of a block's own width is looked round for what reaches it (one_pass_check --near: 0, and it must fail)
+const OP_BLOCK: int = 7
+const OP_RECORDS: int = 1
+const OP_WATER: int = 2
+const OP_MARKS: int = 4
+const OP_PLACE: int = 8
+var _op_key: int = -1                    # the tile the rest is for; -1: begin again (a tile put aside and taken up does too)
+var _op_block: int = -1                  # the block looked at last, and what can reach it
+var _op_marks: int = 0                   # ... and how many marks the match had then
+var _op_on: int = 0
+var _op_fine: bool = false               # finer than World's lattice: a point is a quarter of a cell from the next, or half
+var _op_qa := PackedInt32Array()         # the points' places on the face, in quarters of a cell, and their tangents
+var _op_qb := PackedInt32Array()
+var _op_ta := PackedFloat64Array()
+var _op_tb := PackedFloat64Array()
+var _op_recs: Array = []                 # the records that reach the tile: [middle, how far, is it water]
+var _op_cells: Dictionary = {}           # cells read for it (_cell)
+
+
+func _rows_once(t0: int, budget_us: int) -> bool:
+	if _op_key != _job_key:
+		_op_begin()
+	WorldField._turnSubs(_F)
+	while _job_at < _job_n:
+		_op_row(_job_key & 7, _job_at / (OP_BLOCK * OP_BLOCK), (_job_at / OP_BLOCK) % OP_BLOCK)
+		_job_at += OP_BLOCK
+		_job_reads += OP_BLOCK
+		reads += OP_BLOCK
+		spend(RenderLook.TILE_STEADY_PASS_US * OP_BLOCK)
+		if _job_at < _job_n and clock_us() - t0 > budget_us:
+			return false
+	_op_key = -1
+	return true
+
+
+func _op_begin() -> void:
+	_op_key = _job_key
+	_op_block = -1
+	_op_cells.clear()
+	_op_recs.clear()
+	var n: int = level_n((_job_key >> 3) & 7)
+	var i: int = (_job_key >> 6) & 511
+	var j: int = (_job_key >> 15) & 511
+	var n4: int = _F.N * 4
+	var step: int = n4 / (n * CELLS)
+	_op_fine = step < 4
+	_op_qa.resize(TEX)
+	_op_qb.resize(TEX)
+	_op_ta.resize(TEX)
+	_op_tb.resize(TEX)
+	for a in range(TEX):
+		_op_qa[a] = clampi((i * CELLS + a - 1) * step, 0, n4)
+		_op_qb[a] = clampi((j * CELLS + a - 1) * step, 0, n4)
+		_op_ta[a] = WorldField._tanq(2 * _op_qa[a] - n4, n4)
+		_op_tb[a] = WorldField._tanq(2 * _op_qb[a] - n4, n4)
+	if not _job_recs:
+		return
+	var mid: Vector3 = node_dir(_job_key & 7, n, i, j, CELLS / 2, CELLS / 2)
+	var wide: float = edge() / float(n)
+	var at: PackedVector3Array = _rec_at[0]   # (_recs_reach's own list, in the order of the records)
+	var by: PackedFloat32Array = _rec_at[1]
+	var sea: PackedByteArray = _rec_at[2]
+	for q in range(at.size()):
+		if (at[q] - mid).length() * R < by[q] + wide + OP_BANK:
+			_op_recs.append([at[q], maxf(by[q], float(_S.fieldRecs[q].r) + float(_S.fieldRecs[q].get("bs", 0.0))), sea[q] != 0])   # (bs: a lot's bank across its street, the longer one)
+
+
+## What can reach a block of the tile's points.
+func _op_reach(a0: int, b0: int) -> int:
+	var fc: Array = FACES[_job_key & 7]
+	var m: Vector3 = ((fc[0] as Vector3) + (fc[1] as Vector3) * _op_ta[a0 + OP_BLOCK / 2] + (fc[2] as Vector3) * _op_tb[b0 + OP_BLOCK / 2]).normalized()
+	var pad: float = edge() / float(level_n((_job_key >> 3) & 7) * CELLS) * float(OP_BLOCK) * 0.75 * op_near + 16.0 * op_near   # from its middle to past its farthest point
+	var on: int = 0
+	for e in _op_recs:
+		if ((e[0] as Vector3) - m).length() * R < float(e[1]) + pad + OP_SHORE * op_near:
+			on |= (OP_RECORDS | OP_WATER) if e[2] else OP_RECORDS
+	if int(_S.storeN) > 0 and (pad > OP_ASK_ALL or not _records_round(m, pad).is_empty()):
+		on |= OP_MARKS
+	if _job_band:
+		var zs: float = asin(clampf(m.dot(_s0), -1.0, 1.0)) * R
+		if absf(zs) - pad < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE and _place_near(float(_S.frame0.x0) + atan2(m.dot(_t0), m.dot(_p0)) * R, zs, pad):
+			on |= OP_PLACE
+	return on
+const OP_BANK: float = 800.0             # units: wider than any lot's bank, for the first look through the records
+const OP_ASK_ALL: float = 1500.0         # units: a block this wide takes longer to look round for marks than its points take to ask for themselves (the widest tiles)
+const OP_SHORE: float = 200.0            # units: how far past its circle a lake's own shore cells may lie (one of World's cells and its corner)
+
+
+## Does the mask have any place within pad of a spot on the laid line's frame? Its own cells, as place_at reads them.
+func _place_near(x: float, z: float, pad: float) -> bool:
+	if not mask2d or _p2.is_empty():
+		return true
+	var i0: int = int(floor((x - pad) / PLACE_CELL - 0.5))
+	var i1: int = int(floor((x + pad) / PLACE_CELL - 0.5)) + 1
+	var j0: int = clampi(int(floor((z - pad - _p2_z0) / PLACE_CELL - 0.5)), 0, _p2_nz - 1)
+	var j1: int = clampi(int(floor((z + pad - _p2_z0) / PLACE_CELL - 0.5)) + 1, 0, _p2_nz - 1)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			if _p2[j * _p2_nx + posmod(i, _p2_nx)] > 0.0:
+				return true
+	return false
+
+
+## A cell of World's lattice: its four corners' heights, and 0 plain, 1 with a refined cell beside it, 2 refined itself (WorldField.refinedByCorners).
+func _cell(f: int, i: int, j: int) -> PackedFloat64Array:
+	var nN: int = _F.N
+	var how: float = 0.0
+	if WorldField.cellRefined(_F, f, i, j):
+		how = 2.0
+	elif _F.refine and ((j > 0 and WorldField.cellRefined(_F, f, i, j - 1)) or (j < nN - 1 and WorldField.cellRefined(_F, f, i, j + 1)) or (i > 0 and WorldField.cellRefined(_F, f, i - 1, j)) or (i < nN - 1 and WorldField.cellRefined(_F, f, i + 1, j))):
+		how = 1.0
+	return PackedFloat64Array([_F.h[WorldField.ensure(_F, f, i, j)], _F.h[WorldField.ensure(_F, f, i + 1, j)], _F.h[WorldField.ensure(_F, f, i, j + 1)], _F.h[WorldField.ensure(_F, f, i + 1, j + 1)], how])
+
+
+## World's ground at a quarter point of cell (i, j): WorldField.sample's, u and v by whole numbers. Without the deep seas' bed.
+func _in_cell(c: PackedFloat64Array, f: int, i: int, j: int, qi: int, qj: int) -> float:
+	if c[4] > 1.5:
+		return _F.sh[WorldField._subKey(_F, f, qi, qj)]
+	var u: float = float(qi - i * 4) * 0.25
+	var v: float = float(qj - j * 4) * 0.25
+	var y: float = c[0] + (c[1] - c[0]) * u + (c[2] - c[0]) * v if u + v <= 1.0 else c[3] + (c[2] - c[3]) * (1.0 - u) + (c[1] - c[3]) * (1.0 - v)
+	return y + WorldField._edgeCorrections(_F, f, i, j, u, v) if c[4] > 0.5 else y
+
+
+## ... and of a point by itself (_field_node, with one_pass: a point read again comes out as the pass made it, to the bit).
+func _quarter_height(f: int, qi: int, qj: int, dp: Array) -> float:
+	WorldField._turnSubs(_F)
+	var i: int = mini(qi / 4, _F.N - 1)
+	var j: int = mini(qj / 4, _F.N - 1)
+	var y: float = _in_cell(_cell(f, i, j), f, i, j, qi, qj)
+	return WorldDeep.bedOnField(_F, dp[0], dp[1], dp[2], y) if y < 0.0 and _F.P.deepSea else y
+
+
+func _op_row(f: int, block: int, r: int) -> void:
+	var a0: int = (block % (TEX / OP_BLOCK)) * OP_BLOCK
+	var b0: int = block / (TEX / OP_BLOCK) * OP_BLOCK
+	if block != _op_block or int(_S.storeN) != _op_marks:
+		_op_block = block
+		_op_marks = int(_S.storeN)
+		_op_on = _op_reach(a0, b0)
+	var b: int = b0 + r
+	var nN: int = _F.N
+	var deep: bool = _F.P.deepSea
+	var flood: bool = WorldFill.floodOn() and int(_S.storeN) > 0
+	var qb: int = _op_qb[b]
+	var j: int = mini(qb / 4, nN - 1)
+	var row: int = f * _F.side * _F.side + mini((qb + 2) / 4, nN) * _F.side
+	var fc: Array = WorldField.FACES[f]
+	var nn: Array = fc[0]
+	var e1: Array = fc[1]
+	var e2: Array = fc[2]
+	var tb: float = _op_tb[b]
+	var cell := PackedFloat64Array()
+	var was_i: int = -1
+	var was_key: int = -1
+	var id: int = 0
+	for a in range(a0, a0 + OP_BLOCK):
+		var q: int = b * TEX + a
+		var qa: int = _op_qa[a]
+		var y: float
+		if _op_fine:
+			var i: int = mini(qa / 4, nN - 1)
+			if i != was_i:
+				was_i = i
+				var ck: int = j * nN + i
+				if not _op_cells.has(ck):
+					_op_cells[ck] = _cell(f, i, j)
+				cell = _op_cells[ck]
+			y = _in_cell(cell, f, i, j, qa, qb)
+		else:
+			y = _F.h[WorldField.ensure(_F, f, qa / 4, qb / 4)]
+		var idx: int = row + mini((qa + 2) / 4, nN)
+		if _F.b[idx] == WorldField.UNKNOWN:
+			WorldField.ensure(_F, f, mini((qa + 2) / 4, nN), mini((qb + 2) / 4, nN))
+		var key: int = int(_F.f[idx]) * 16 + int(_F.b[idx])
+		if key != was_key:
+			was_key = key
+			if not _pal_field.has(key):
+				var fi: int = int(_F.f[idx])
+				_pal_field[key] = RenderBiomeLook.id_of(WorldClimate.fineName(fi) if fi > 0 else str(WorldPlanetWorld.BIOME_NAME[clampi(int(_F.b[idx]), 0, WorldPlanetWorld.BIOME_NAME.size() - 1)]))
+			id = _pal_field[key]
+		var o: int = q * 4
+		if _op_on == 0 and not (deep and y < 0.0):
+			_job_h[q] = y
+			_job_b[q] = y
+			_job_t[q] = 0.0
+			_job_c[o] = id & KIND_BITS
+			_job_c[o + 1] = 0
+			_job_c[o + 2] = 0
+			_job_c[o + 3] = 255
+			if y < 0.0:
+				_job_any_wet = true
+			continue
+		var ta: float = _op_ta[a]
+		var x0: float = nn[0] + e1[0] * ta + e2[0] * tb
+		var y0: float = nn[1] + e1[1] * ta + e2[1] * tb
+		var z0: float = nn[2] + e1[2] * ta + e2[2] * tb
+		var l: float = 1.0 / sqrt(x0 * x0 + y0 * y0 + z0 * z0)
+		x0 *= l
+		y0 *= l
+		z0 *= l
+		if deep and y < 0.0:
+			y = WorldDeep.bedOnField(_F, x0, y0, z0, y)
+		if _op_on & OP_RECORDS:
+			y = WorldField.applyRecords(_S, x0, y0, z0, y)
+		var under: float = y   # (_field_node's: what the marks' flatten reads)
+		var place_w: float = 0.0
+		var px: float = 0.0
+		if _op_on & OP_PLACE:
+			var dv := Vector3(x0, y0, z0)
+			var zs: float = asin(clampf(dv.dot(_s0), -1.0, 1.0)) * R
+			var pz: float = absf(zs)
+			if pz < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE:
+				px = fposmod(float(_S.frame0.x0) + atan2(dv.dot(_t0), dv.dot(_p0)) * R, SimConst.W)
+				place_w = place_at(px, zs) * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, pz))
+				if place_w > 0.0 and not _has_pads:
+					var col: float = px / SimConst.COL
+					var pc: int = int(col) % SimConst.NC
+					y = lerpf(y, lerpf(float(_S.base[pc]), float(_S.base[(pc + 1) % SimConst.NC]), col - floor(col)), place_w)
+		_job_b[q] = y
+		var wet: float = 0.0
+		var bare: float = y
+		var bowl: float = 0.0
+		var rub: float = 0.0
+		var dug: float = 0.0
+		if _op_on & OP_MARKS and _job_marks:
+			var m: PackedFloat64Array = _marks_on([x0, y0, z0], y, under if _op_fine else NAN)
+			y = m[0]
+			bowl = m[1]
+			_job_g[q] = m[2]
+			dug = m[3]
+			rub = m[4]
+		if _op_on & OP_WATER and _job_lakes and (place_w < 0.5 or _has_pads):
+			wet = WorldField.recordWater(_S, x0, y0, z0, y, null, not WorldFill.floodOn())
+		if flood and _op_on & OP_MARKS:
+			wet = _hole_wet(x0, y0, z0, y, bare, bowl, wet)
+		var kind: int = id
+		if place_w > 0.5:
+			var pn: String = _town_name(px)
+			if not _pal.has(pn):
+				_pal[pn] = RenderBiomeLook.id_of(pn)
+			kind = _pal[pn]
+		_job_h[q] = y
+		_job_t[q] = wet
+		if wet != 0.0 or y < 0.0:
+			_job_any_wet = true
+		var wq: int = wet_code(wet)
+		_job_c[o] = kind
+		_job_c[o + 1] = wq & 255
+		_job_c[o + 2] = wq >> 8
+		_job_c[o + 3] = _mark_byte(rub, dug)
+		_fine_note(_job_c, q, dug)
 
 
 ## The four tiles beside the job's own on its face (right, left, below, above) whose points it may take, each as [heights, water, bytes, grooves, bare ground, the part changed since], [] for none;
@@ -1397,7 +1668,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		var qi: int = clampi((i * CELLS + a) * sub, 0, nN * 4)
 		var qj: int = clampi((j * CELLS + b) * sub, 0, nN * 4)
 		dp = WorldField.dirOf(f, qi, qj, nN * 4)
-		h = SimField.heightOf(int(_S.frame.seed), int(_S.frame.gen), 1, dp[0], dp[1], dp[2])
+		h = _quarter_height(f, qi, qj, dp) if one_pass else SimField.heightOf(int(_S.frame.seed), int(_S.frame.gen), 1, dp[0], dp[1], dp[2])
 		idx = WorldField.ensure(_F, f, mini((qi + 2) / 4, nN), mini((qj + 2) / 4, nN))
 	else:
 		# On the canonical nodes, every stride-th (medium, big and huge: levels 0 to 2 fall on them).
