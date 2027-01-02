@@ -126,6 +126,9 @@ func _blow(st: int, tier: int, power: float, at: Array, v: int, felled: int = 0,
 			since += 1
 			var vx: float = (M.vx / maxf(M.launchT, 1e-6)) if M.state == "launched" else (M.jug.vx if M.jug != null else 0.0)
 			var vy: float = M.vy if M.state == "launched" else (M.jug.vy if M.jug != null else 0.0)
+			if M.state == "juggled" and M.jug != null and M.jug.phase == SimJuggle.SLAM:   # (a slam drives the body itself: its juggle's own speed stays 0)
+				vx = M.vx
+				vy = M.vy
 			r.v = SimDetMath.hypot(vx, vy)
 			r.deg = atan2(vy, absf(vx)) * 180.0 / SimMathx.PI
 			r.up = vy > 0.9 * r.v

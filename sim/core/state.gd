@@ -90,6 +90,7 @@ var depthOn: bool = false             # fight lanes: depth is physical (the dire
 var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/fight/rings.json's switch, or the setup's "rings", in a match of two fights on a field world
 var wallsOn: bool = false             # ADR 0015, buildings collide: depth.json's "walls", or the setup's; the contact runs for every body, depth on or off
 var wayOverOn: bool = false           # ... and a flight or a dash turns up a wall (SimFighter.wallTurn): depth.json's "wayOver", or the setup's
+var rushOverOn: bool = false          # walls "rushOver" (data/combat/depth.json, or the setup's): a closing rush goes over the houses (Rush.over)
 var dashThroughOn: bool = false      # a high form's dash goes through houses (depth.json dashThrough, or the setup's "dashThrough")
 var startWet: float = 0.0   # water under the start taken (0: dry)
 var startMoved: int = 0     # baked starts passed over for water
@@ -1538,6 +1539,7 @@ class Rush:
 	var ly: float = 0.0      # its own height: where its steps put him with no floor under him, from its first step. On a field world the floor can hold him
 	                         # above it, and then he comes down no faster than its own step (SimFighter.stepRush; docs/sim/pending/rush-drop-cap). Hashed on a field world only
 	var loop: int = 0        # a loop round its target (SimFighter.loopRush): 1 over, -1 under; 0 for any other rush
+	var over: bool = false   # set by the walls step (S.rushOverOn): this rush goes over the roofs (SimFighter._overWay)
 	var lr: float = 0.0      # ... the circle's radius
 	var lm: float = 0.0      # ... its centre's height over the target's feet, where it ends
 	var lu: float = 0.0      # ... the share of the path that comes straight to the circle

@@ -50,7 +50,33 @@ static func streetBh(P: WorldPlanet.Planet, id: int) -> float:
 static func extra(P: WorldPlanet.Planet, id: int) -> float:
 	if not on() or WorldClimate.genNow() < 2:
 		return 0.0
-	return maxf(0.0, streetBh(P, id) - NARROW) * 75.0
+	var ex: float = maxf(0.0, streetBh(P, id) - NARROW) * 75.0
+	if ex <= 0.0 or int(P.kind[id]) != WorldPlanet.KIND_CITY:
+		return ex
+	# a city's wider streets push its strips apart, and the outer ones get shorter or no longer fit in it: the widening gives way until the strips hold
+	# stripKeep (town-room.json) of the length they have at today's streets
+	var least: float = float(data().stripKeep) * stripLen(P, id, 0.0)
+	for i in range(10, 0, -1):
+		if stripLen(P, id, ex * float(i) / 10.0) >= least:
+			return ex * float(i) / 10.0
+	return 0.0
+
+
+## The length of a city's strips at street width ex, in columns (plan.gd lays the same strips).
+static func stripLen(P: WorldPlanet.Planet, id: int, ex: float) -> float:
+	var pd: Dictionary = WorldField.data().get("plans", {})
+	var kmax: int = int(pd.get("bandsCity", 2))
+	var pitch: float = float(pd.get("pitchBH", 32.0)) * 75.0 + 3.0 * ex
+	var rr: float = float(P.rad[id])
+	var sum: float = 0.0
+	for kb in range(-kmax, kmax + 1):
+		var vk: float = float(kb) * pitch
+		if absf(vk) >= rr:
+			continue
+		var half: int = mini(int(sqrt(rr * rr - vk * vk) / SimConst.COL), SimConst.NC / 2 - 2)
+		if half >= 20:
+			sum += float(half)
+	return sum
 
 
 ## Where a plan's row moves, across, when its streets are ex units wider: the front street opens about its middle, each row behind stands

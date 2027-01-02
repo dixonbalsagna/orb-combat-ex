@@ -68,6 +68,14 @@
         "depth": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0.25, "maximum": 2 } }
       }
     },
+    "bodyDepth": {
+      "type": "object",
+      "description": "A thrown body's landing and skid reach into depth from the body only as far as along the street. Optional: missing or off, as before.",
+      "required": ["enabled"],
+      "additionalProperties": false,
+      "patternProperties": { "^_": { "type": "string" } },
+      "properties": { "enabled": { "type": "boolean" } }
+    },
     "beamDepth": {
       "type": "object",
       "description": "How far in depth a beam's harm reaches (WorldCraters.beamDepthReach). Optional: missing or off, as before.",

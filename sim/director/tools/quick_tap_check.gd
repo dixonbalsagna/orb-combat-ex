@@ -393,18 +393,25 @@ func _whom() -> void:
 	var same: bool = true
 	var lands: int = 0
 	var scenes: int = 0
-	for wait in [0, 4, 8, 16, 32]:
+	# (with the finish off a body lies 30 ticks and a B takes 31 to land, so none ever lands on one: counted apart. With it on, the press keeps the body)
+	var plain: int = 0
+	for q in [[0, 0], [0, 4], [0, 8], [0, 16], [0, 32], [1, 0], [1, 4], [1, 8], [1, 16], [1, 32]]:
+		var wait: int = q[1]
+		DirFinish.force = q[0]
 		for side in [-1.0, 1.0]:
 			var on: Array = _lying(1, wait, side)
 			var was: Array = _lying(0, wait, side)
-			print("  one lying on the ground for %d ticks, the player %.0f bh beside it: %s; the switch off %s" % [wait, side, str(on), str(was)])
+			print("  the finish %s, one lying on the ground for %d ticks, the player %.0f bh beside it: %s; the switch off %s" % ["on" if q[0] == 1 else "off", wait, side, str(on), str(was)])
 			if not on[0] and not was[0]:
 				continue   # (up, or beaten, by then)
 			scenes += 1
 			same = same and on == was
-			lands += 1 if was[1].size() > 0 and was[1][0][1] == "land" else 0
+			if was[1].size() > 0 and was[1][0][1] == "land":
+				lands += q[0]
+				plain += 1 - q[0]
 	ok(scenes >= 2 and same, "a tap at one lying on the ground, the stick at rest, %d scenes: the same as with the switch off" % scenes)
-	ok(lands >= 1, "... and today's B lands on one lying there in %d of them (1 at least, or the row above proves nothing)" % lands)
+	ok(lands >= 1, "... and with the finish on today's B lands on one lying there in %d of them (1 at least, or the row above proves nothing); with it off in %d" % [lands, plain])
+	DirFinish.force = -1
 	DirQuickTap.setForce(-1)
 
 

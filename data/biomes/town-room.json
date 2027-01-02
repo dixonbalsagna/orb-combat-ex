@@ -7,7 +7,8 @@
   "cityGapMul": 1.0,
   "frontMaxBh": 12.0,
   "frontLandmarkRow": 2,
-  "shortShare": 0.55,
+  "shortShare": 0.6,
+  "stripKeep": 0.75,
   "rearDepth": 0.5,
   "looks": [
     { "name": "pale and open", "gapBh": { "city": 2.25, "town": 2.0 }, "blockMul": 1.2, "parkShare": 0.0, "streetBh": [8.75, 8.75] },

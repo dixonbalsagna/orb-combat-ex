@@ -160,7 +160,7 @@ static func step(S: SimState, f, dt: float) -> void:
 		if idx <= SAMPLE_MAX:
 			SimFx.slideDust(S, f.x, y2, vN, hw * 2.0, "paved" if pav else "ground", idx)
 		SimFx.debris(S, f.x, y2 + 4.0, 3 if pav else 2, "#8f8b84" if pav else "#6d6a66", 500.0)
-		WorldStructures.damageArea(S, f.x, y2 + 5.0, hw * 2.0, (0.22 + 0.12 * by.tier) * PATH_AREA * vN, by, false, f.slideEvt)
+		WorldStructures.bodyArea(S, f.x, y2 + 5.0, hw * 2.0, (0.22 + 0.12 * by.tier) * PATH_AREA * vN, by, f.slideEvt, f.z)
 		if f.slideAcc > 0.0:
 			SimDamage.hurt(S, f, f.slideAcc, by)
 			f.slideAcc = 0.0

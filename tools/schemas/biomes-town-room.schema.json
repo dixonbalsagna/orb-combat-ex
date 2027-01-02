@@ -4,7 +4,7 @@
   "title": "biomes.town-room/1",
   "description": "data/biomes/town-room.json: room between buildings and the towns' three looks (WorldTownRoom). Policy: every key required, closed except notes.",
   "type": "object",
-  "required": ["schema", "_about", "enabled", "look", "gapFloorBh", "cityGapMul", "frontMaxBh", "frontLandmarkRow", "rearDepth", "shortShare", "looks"],
+  "required": ["schema", "_about", "enabled", "look", "gapFloorBh", "cityGapMul", "frontMaxBh", "frontLandmarkRow", "rearDepth", "shortShare", "stripKeep", "looks"],
   "additionalProperties": false,
   "patternProperties": { "^_": true },
   "properties": {
@@ -17,6 +17,7 @@
     "frontMaxBh": { "type": "number", "minimum": 4, "maximum": 80 },
     "frontLandmarkRow": { "type": "integer", "minimum": 2, "maximum": 3 },
     "shortShare": { "type": "number", "minimum": 0, "maximum": 1 },
+    "stripKeep": { "type": "number", "minimum": 0, "maximum": 1 },
     "rearDepth": { "type": "number", "minimum": 0.25, "maximum": 1 },
     "looks": {
       "type": "array", "minItems": 3, "maxItems": 3,

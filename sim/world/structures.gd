@@ -1020,12 +1020,29 @@ static var _spare: int = -1   # the house this launch holed (WorldBrunt.holedBy)
 
 
 ## damageArea for a landing of f sent by `by`: as any landing, or with buildings held back by the pack's rule (and always without the house his own roof send holed). bowl: the radius of the bowl (or the trench's half width) it made.
+static var _round: bool = false   # set for one call by bodyArea: the blow's circle reaches into depth as far as along the street, and no farther
+
+
+## craters.json bodyDepth: a thrown body's landing and skid take only what they pass near, not everything far behind it.
+static func bodyDepthOn() -> bool:
+	var P: Dictionary = WorldCraters.parsed()
+	return P.has("bodyDepth") and bool(P.bodyDepth.get("enabled", false))
+
+
+## damageArea for a thrown body's own blow at depth z (the body's). With bodyDepth off it is the plain call.
+static func bodyArea(S: SimState, x: float, y: float, r0: float, dmg: float, by, evt: float, z: float) -> int:
+	_round = bodyDepthOn()
+	var n: int = damageArea(S, x, y, r0, dmg, by, false, evt, -1, 0.0, -1.0, "area", z if _round else NAN)
+	_round = false
+	return n
+
+
 static func packArea(S: SimState, f, by, x: float, y: float, r0: float, dmg: float, bowl: float, evt: float = 0.0) -> void:
 	_scope = WorldBrunt.packScope(S, f, by)
 	_bowlR = bowl
 	_bowlZ = f.z
 	_spare = WorldBrunt.holedBy(f)
-	damageArea(S, x, y, r0, dmg, by, false, evt)
+	bodyArea(S, x, y, r0, dmg, by, evt, f.z)
 	_scope = 0
 	_spare = -1
 
@@ -1070,7 +1087,7 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 			continue
 		if not is_nan(zAt) and not S.depthOn:   # with depth on a beam has no depth of its own yet (oz, zs are never set): the rule below measures from the firer
 			# A beam's pass (craters.json beamDepth): it harms what it passes near, measured from its own depth at the spot, not every row behind it.
-			var bg: float = maxf(0.0, absf(zAt - b.z) - SimBox.halfZ(b)) / WorldCraters.beamDepthReach(int(cause.tier) if (cause != null and "tier" in cause) else 1)
+			var bg: float = maxf(0.0, absf(zAt - b.z) - SimBox.halfZ(b)) / (1.0 if _round else WorldCraters.beamDepthReach(int(cause.tier) if (cause != null and "tier" in cause) else 1))
 			d = SimDetMath.hypot(maxf(d, 0.0), bg)
 			if d > r:
 				continue

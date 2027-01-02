@@ -192,6 +192,10 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0, wide: b
 	WorldDensity.apply(sd2, "city" if city else "town")
 	if WorldTownRoom.on():
 		WorldTownRoom.apply(sd2, city, WorldTownRoom.look(P, id), P.seed)
+	if ex > 0.0 and sd2.has("short"):   # the strips are shorter than today's at this width: each must keep more, for the city to keep its share
+		var short: Dictionary = (sd2.short as Dictionary).duplicate()
+		short["share"] = minf(1.0, float(short.share) * WorldTownRoom.stripLen(P, id, 0.0) / maxf(1.0, WorldTownRoom.stripLen(P, id, ex)))
+		sd2["short"] = short
 	if ex > 0.0:   # the cross streets as wide as the streets between the rows
 		var wbh: float = WorldTownRoom.NARROW + ex / BH
 		for dd in sd2.districts:

@@ -1,4 +1,5 @@
 extends SceneTree
+# horde-default: one staged throw at a time; it runs on main's data and in Orb's state
 ## contact.json area.reach (a landing's blast harms no house farther than this from its spot), on the real landing path: a body is sent straight
 ## down into a downtown twice, at forms 1 to 4, with the limit off and on.
 ##   godot --headless --path . --script res://sim/world/tools/landing_reach_check.gd

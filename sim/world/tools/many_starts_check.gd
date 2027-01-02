@@ -1,4 +1,5 @@
 extends SceneTree
+# horde-default: it asks for starting places only, no fight is played
 ## Many starting places (sim/world/starts.gd manyOn; docs/design/where-a-fight-starts.md section C): the cards dealt on the baked planets, no fights and no search.
 ## Run: godot --headless --path . --script res://sim/world/tools/many_starts_check.gd
 ## Needs Simulation's start height (data/fight/intro.json manyStarts). Each job asks for the cards with the setup's own "manyStarts", so the data's switch stays as it is.

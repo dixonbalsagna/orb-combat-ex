@@ -1,4 +1,5 @@
 extends SceneTree
+# horde-default: the stage is the check's own and it runs on main's data and in Orb's state
 ## beam_depth (craters.json): a beam harms what it passes near. One beam-path blast (the same call the beam makes, at form 1) in front of a house near the
 ## fight's plane and in front of a house far behind it, each in a fresh match, with the block off and on. Off, both are harmed (the control: today a far house
 ## falls to a blast it is nowhere near in depth); on, only the near one. The last line is the verdict.

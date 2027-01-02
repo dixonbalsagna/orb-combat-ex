@@ -76,7 +76,7 @@ static func impact(S: SimState, f, g: float, sp: float) -> void:
 		SimFx.ring(S, f.x, g + 10.0, 700.0 + spN * 0.2, "#ffffff", 0.45, 10.0, f.z)
 		var slideStart: bool = not slam
 		var touch: float = WorldSlide.TOUCH_AREA if slideStart else 1.0
-		WorldStructures.damageArea(S, f.x, g + 5.0, r * 1.7, spN * (0.22 + 0.12 * tier) * touch, by)
+		WorldStructures.bodyArea(S, f.x, g + 5.0, r * 1.7, spN * (0.22 + 0.12 * tier) * touch, by, 0.0, f.z)
 		SimFx.shake(S, SimMathx.jmin(30.0, spN * 0.01), f.x, f.z)
 		SimClock.hold(S, 0.06, f, by)
 		SimDamage.hurt(S, f, spN * 0.018 * (WorldSlide.TOUCH_DMG if slideStart else 1.0), by)
@@ -317,6 +317,68 @@ static func rushU(S: SimState, f) -> float:
 	return SimMathx.jclamp(1.0 - (r.end - S.T - SimConst.DT) / r.dur, 0.0, 1.0)
 
 
+const OVER_CLEAR: float = 37.5   # how far over a roof the way goes (half a body height)
+
+
+## The way over (walls "rushOver", data/combat/depth.json; ADR 0015). The houses between him and where he is going are read each
+## tick, and he goes along the taut line over their roofs by the share k of its length: never held at a face, never put back, there
+## on the rush's own tick, every tick the same size. Where nothing is in the way the line is straight. Returns [x, y].
+static func _overWay(S: SimState, f, tx: float, ty: float, k: float) -> PackedFloat64Array:
+	var way: float = 1.0 if SimWrap.sdx(f.x, tx) >= 0.0 else -1.0
+	var len_: float = absf(SimWrap.sdx(f.x, tx))
+	var pts: Array = []   # [how far along, height] of each roof's two edges
+	for bi in WorldStructures.along(S, f.x, tx, SimDepth.rx):
+		var b = S.buildings[bi]
+		if not b.alive or not SimBox.span(b, f.z, SimDepth.rx, SimDepth.rz):
+			continue
+		var sa: float = SimWrap.sdx(f.x, b.x + SimBox.lo) * way
+		var sb: float = SimWrap.sdx(f.x, b.x + SimBox.hi) * way
+		var near_: float = minf(sa, sb)
+		var far_: float = maxf(sa, sb)
+		if far_ <= 0.0 or near_ >= len_:
+			continue
+		var roof: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+		if near_ <= 0.0 and f.y < roof - SimDepth.SKIN:
+			continue   # he is inside it already (he began there)
+		pts.append([maxf(near_, 0.0), roof + OVER_CLEAR])
+		pts.append([minf(far_, len_), roof + OVER_CLEAR])
+	var path: Array = [[0.0, f.y]]
+	var cs: float = 0.0
+	var cy: float = f.y
+	for p in pts:   # a roof's edge right over him: up first
+		if p[0] <= 1.0 and p[1] > cy:
+			cy = p[1]
+	if cy > f.y:
+		path.append([0.0, cy])
+	while cs < len_ - 1.0:   # the next corner is the one seen steepest from here; each is further along than the last
+		var bs: float = len_
+		var by: float = ty
+		var best: float = (ty - cy) / (len_ - cs)
+		for p in pts:
+			if p[0] > cs + 1.0:
+				var m: float = (p[1] - cy) / (p[0] - cs)
+				if m > best:
+					best = m
+					bs = p[0]
+					by = p[1]
+		cs = bs
+		cy = by
+		path.append([cs, cy])
+	if cy != ty:
+		path.append([len_, ty])
+	var total: float = 0.0
+	for i in range(1, path.size()):
+		total += SimDetMath.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])
+	var go: float = total * k
+	for i in range(1, path.size()):
+		var seg: float = SimDetMath.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])
+		if go <= seg or i == path.size() - 1:
+			var u: float = clampf(go / seg, 0.0, 1.0) if seg > 0.0 else 1.0
+			return PackedFloat64Array([SimWrap.wrap(f.x + way * (path[i - 1][0] + (path[i][0] - path[i - 1][0]) * u)), path[i - 1][1] + (path[i][1] - path[i - 1][1]) * u])
+		go -= seg
+	return PackedFloat64Array([tx, ty])
+
+
 static func stepRush(S: SimState, f, dt: float) -> void:
 	var r = f.rush
 	if r == null:
@@ -368,6 +430,11 @@ static func stepRush(S: SimState, f, dt: float) -> void:
 		var at: PackedFloat64Array = rushAt(S, f, 1.0 - (rem - dt) / r.dur)
 		f.x = at[0]
 		f.y = at[1]
+		r.ly = f.y
+	elif r.over:   # a house may be in the way (walls "rushOver"): along the taut line over the roofs, the same share of it
+		var ov: PackedFloat64Array = _overWay(S, f, tx, ty, k)
+		f.x = ov[0]
+		f.y = ov[1]
 		r.ly = f.y
 	else:
 		f.x = SimWrap.wrap(f.x + SimWrap.sdx(f.x, tx) * k)

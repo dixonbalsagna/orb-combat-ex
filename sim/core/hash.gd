@@ -173,6 +173,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		if f.boon != "":
 			out.append(f.boon)   # the run's rare boon, only when the setup names one
 		var r = f.rush
+		if r != null and r.over:   # only when set, so a match without the switch hashes as before
+			out.append("over")
 		if r == null:
 			out.append(null)
 		elif r.tgt != null:

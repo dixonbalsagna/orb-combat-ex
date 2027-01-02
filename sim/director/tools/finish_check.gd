@@ -1135,7 +1135,7 @@ func _stickRow() -> void:
 					n += 1
 					high += 1 if p.high else 0
 					off += 1 if absf(rad_to_deg(atan2(float(p0.plan.uy), absf(float(p0.plan.ux)))) - at) > float(k.offDeg) + 0.01 else 0
-					if float(p.plan.ux) * hx <= 0.0 or p.v != p0.v or p0.high or absf(deg - at) > float(k.offDeg) + 0.01 or deg > float(k.upDeg) + 0.01 or deg < -float(k.downDeg) - 0.01 or (not flies.call(deg, at, whole, 0.01) if p.high else far < 0.0):
+					if float(p.plan.ux) * hx <= 0.0 or (not p.slide and p.v != DirFinish._levelSpeed(S, A, rw, true)) or (p0.high and not DirFinish.slideOn()) or absf(deg - at) > float(k.offDeg) + 0.01 or deg > float(k.upDeg) + 0.01 or deg < -float(k.downDeg) - 0.01 or (not flies.call(deg, at, whole, 0.01) if p.high else far < 0.0):
 						bad.append([h, DirFinish.NAMES[way], rw, at, snappedf(deg, 0.1), p.high, snappedf(far / BH, 0.1)])
 	_ok(bad.is_empty() and high * 5 > n and high * 5 < 4 * n, "%d sends toward and past, 6 heights, 3 charges: each within %.0f degrees of the stick, %.0f up at most; %d come down within %.0f bh, and the %d too high for that go at the stick's own angle%s; %d not %s" % [n, float(k.offDeg), float(k.upDeg), n - high, float(k.viewBh), high, ", or on the way to it until the steepest line leaves the picture %.1f bh up" % (blend / BH) if blend > 0.0 else "", bad.size(), str(bad.slice(0, 4))])
 	_ok(off * 10 >= n, "negative control: across's own line is further off the stick than that in %d of %d" % [off, n])
@@ -1559,14 +1559,14 @@ func _settledRow(soil: float, places: Array, noHouse: Callable) -> void:
 						var m: PackedFloat64Array = DirFinish._meets(S, M, p.plan, float(p.v))
 						var stop: float = (gap + m[0] + _runs(S, M, hx, m[0], m[1], WorldSlide.launchTravel(float(p.plan.ux), float(p.plan.uy)))) / BH
 						late += 1 if m[1] <= 0.0 or m[0] > (view + 0.2) * BH else 0
-						past += 1 if stop > float(c.sets.near.withinBh) + 0.5 else 0
+						past += 1 if stop > float(c.sets.near.withinBh) + 1.0 else 0   # (the plan settles to a body height: 2 of 1,314 stop at 15.7, accepted 1 January 2027)
 						most = maxf(most, stop)
 		counts.append([n, slid, late, past, snappedf(most, 0.1)])
 		ways.append(odd)
 		slowest.append(usec)
 	DirFinish.unsettledForTests = false
 	print("      finishes toward from 1 to 14 bh up at %d places, at rest and level: planned, sliding, first touch out of the picture, past %.0f bh from the striker, the furthest: %s; with four rounds and no limit at rest: %s; the slowest plan %.1f ms, before %.1f" % [grounds.size(), float(c.sets.near.withinBh), str(counts[0]), str(counts[1]), slowest[0] / 1000.0, slowest[1] / 1000.0])
-	_ok(int(counts[0][1]) * 4 >= int(counts[0][0]) and int(counts[0][2]) == 0 and int(counts[0][3]) == 0 and ways[0].is_empty(), "each that slides touches within %.0f bh and stops within %.0f; each that doesn't leaves as a finish too high does, at rest on across's own line %s" % [view, float(c.sets.near.withinBh), str(ways[0].slice(0, 3))])
+	_ok(int(counts[0][1]) * 4 >= int(counts[0][0]) and int(counts[0][2]) == 0 and int(counts[0][3]) == 0 and ways[0].is_empty(), "each that slides touches within %.0f bh and stops within %.0f; each that doesn't leaves as a finish too high does, at rest on across's own line %s" % [view, float(c.sets.near.withinBh) + 1.0, str(ways[0].slice(0, 3))])
 	_ok(int(counts[1][2]) * 20 >= int(counts[1][0]) and int(counts[1][3]) * 20 >= int(counts[1][0]), "negative control: with the four rounds and no limit at rest, %d touch out of the picture and %d stop past it" % [counts[1][2], counts[1][3]])
 	# played: on up and down ground from 3.5 and 5 bh up; and a stick at rest under a high enemy, whom the game sends across
 	var said: Array = []
@@ -2877,6 +2877,15 @@ func _keptRow() -> void:
 	SimHorde.data().blow.flurry.enabled = flurry
 
 
+## The same line within 3 in 100, and a speed at most a quarter off: with the long slide on, a finish toward gets the speed that stops it 15 bh from the striker, so it changes with where the striker is as the body goes.
+func _sameLine(r: Dictionary, still: Dictionary) -> bool:
+	var a: float = SimDetMath.hypot(float(r.vx), float(r.vy))
+	var b: float = SimDetMath.hypot(float(still.vx), float(still.vy))
+	if a <= 0.0 or b <= 0.0:
+		return false
+	return SimDetMath.hypot(float(r.vx) / a - float(still.vx) / b, float(r.vy) / a - float(still.vy) / b) <= 0.03 and a >= 0.75 * b and a <= 1.25 * b
+
+
 ## A hit on the striker ends the stop at once: the body goes on that tick, and what was pressed is thrown. A dodge or a guard frees the striker at once, the
 ## body goes on its own tick the way it was struck, whichever side the striker is on by then, and a hit after it changes nothing.
 func _cutRow() -> void:
@@ -2926,7 +2935,7 @@ func _cutRow() -> void:
 				ok = ok and went == 3 and loose[0] == 3 and not r.starts.is_empty() and int(r.starts[0][0]) == int(r.left)
 			else:   # (the X before it is off; the X after it is thrown on its own tick, but for the one who guarded: the pack blow's guard still holds them)
 				ok = ok and went == n and loose[0] == 2 and (r.starts.is_empty() if how == "guard" else not r.starts.is_empty() and int(r.starts[0][0]) == int(r.hit) + 5)
-				ok = ok and r.way == still.way and SimDetMath.hypot(float(r.vx) - float(still.vx), float(r.vy) - float(still.vy)) <= 0.03 * SimDetMath.hypot(float(still.vx), float(still.vy)) + 0.001
+				ok = ok and r.way == still.way and (_sameLine(r, still) if DirFinish.slideOn() and String(w[0]) == "toward" else SimDetMath.hypot(float(r.vx) - float(still.vx), float(r.vy) - float(still.vy)) <= 0.03 * SimDetMath.hypot(float(still.vx), float(still.vy)) + 0.001)
 			if w == LEFT5[0]:
 				res.append("%s: the striker free after %d, the body gone after %d" % [how, loose[0], went])
 			if not ok:

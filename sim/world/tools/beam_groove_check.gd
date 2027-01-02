@@ -1,4 +1,5 @@
 extends SceneTree
+# horde-default: the stage is the check's own and it runs on main's data and in Orb's state
 ## beam_groove (craters.json): a beam's groove by the firer's form. One match per reading on the default world; one scorch sample under a fighter of each
 ## form, the drop of the ground at its middle and across it, with the block off and on. Form 4's factors are 1: on must equal off there (the control that
 ## the factor is what changes the others). The last line is the verdict.

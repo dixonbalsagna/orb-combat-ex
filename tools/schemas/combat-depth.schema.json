@@ -18,6 +18,8 @@
       "type": "boolean",
       "description": "The one switch: fighters in depth on or off (a setup may set its own \"depth\")."
     },
+    "rushOver": {"type": "boolean"},
+    "_rushOver": {"type": "string"},
     "walls": {
       "type": "boolean",
       "description": "ADR 0015, buildings collide: the contact rule for every body, depth on or off; with depth off at the line's own depth (Simulation, sim/core/fighter.gd contactLine; sim/core/swing.gd's stop-short). A setup may set its own \"walls\". Optional: absent is off."

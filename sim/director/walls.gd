@@ -42,7 +42,11 @@ static func tick(S: SimState) -> void:
 			if S.meetOn and (f.rush.send or (S.wallsOn and not closing(S, f))) and _meetSend(S, f):   # (the walls off: a send only, a fighter's own move passes as before; a closing rush, the meeting after a dare, is never a send: it arcs)
 				continue   # a send met a face this tick (the projectile meeting): it flies on by what the meeting decided
 			if S.wallsOn and closing(S, f):
-				_over(S, f)
+				var rr = f.rush
+				if S.rushOverOn and rr.loop == 0 and rr.arc == 0.0 and not DirPileChase.flying(f) and not (f.hd != null and f.hd.kind != 0 and f.hd.phase == 1 and packOn(S)):
+					rr.over = true   # walls "rushOver": the core's own step takes him over the roofs from here, never held and never put back
+				else:
+					_over(S, f)
 			continue
 		if f.state == "launched" or f.state == "down" or f.state == "juggled":
 			continue   # World's brunt: a body in flight, or lying where a knock brought it down; a juggled body is the juggle's (its own contact, SimJuggle)

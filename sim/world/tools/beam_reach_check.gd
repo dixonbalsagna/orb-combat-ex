@@ -22,6 +22,7 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
 	A.y = M.y
 	S.horde.mark[0] = SimHorde.seats
 	DirHorde._ts(A, DirHorde.T_ON, 1)
+	WorldCraters.parsed()["bodyDepth"] = {"enabled": true}   # a thrown body's own blows are not the beam's subject: they reach what they pass near
 	var stood: Array = S.buildings.filter(func(b): return b.alive)
 	var x0: float = A.x
 	var z0: float = float(A.z) if S.depthOn else 0.0
@@ -42,6 +43,7 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
 	var hit := {}
 	var went: bool = false
 	var up: Array = stood.filter(func(b): return absf(SimWrap.sdx(x0, b.x)) < 250.0 * BH)
+	var splash: Dictionary = {}   # house -> true: a neighbour of a house the body hit (fighter.splashed, brunt.gd)
 	var beside: Dictionary = {}   # house -> how far the enemy's body was, in bh, on the tick it came down
 	for t in range(360):
 		if not went:
@@ -58,6 +60,8 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
 				hit[int(e.b)] = true
 		S.out.fx.clear()
 		S.out.feed.clear()
+		for bi in M.splashed:
+			splash[int(bi)] = true
 		for u in range(up.size() - 1, -1, -1):
 			var h = up[u]
 			if not h.alive:
@@ -66,9 +70,29 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
 	var out: Array = []
 	for b in stood:
 		if not b.alive and not hit.has(int(b.idx)):
-			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, float(beside.get(int(b.idx), INF))])
+			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, (-1.0 if splash.has(int(b.idx)) else float(beside.get(int(b.idx), INF)))])
 	SimCore.dispose(S)
 	return out
+
+
+## body_depth: a thrown body's blow beside a house takes it; the same blow 30 bh in front of it takes it with the switch off and not with it on.
+func _body() -> void:
+	var P: Dictionary = WorldCraters.parsed()
+	var was: Dictionary = (P.get("bodyDepth", {"enabled": false}) as Dictionary).duplicate()
+	var stood: Array = []
+	for on in [false, true]:
+		for back in [0.0, 30.0]:
+			P["bodyDepth"] = {"enabled": on}
+			var S := _stage([])
+			var picks: Array = S.buildings.filter(func(b): return b.alive and b.kind == "house" and b.landmark == 0 and absf(b.z) < 100.0 * BH)
+			var h = picks[0]
+			WorldStructures.bodyArea(S, h.x, WorldStructures.baseY(S, h) + 5.0, 6.0 * BH, 1.0e9, S.fighters[0], 0.0, h.z + back * BH)
+			stood.append(h.alive)
+			SimCore.dispose(S)
+	P["bodyDepth"] = was
+	ok(not stood[0] and not stood[2], "a body's blow beside a house takes it, body_depth off and on")
+	ok(not stood[1], "control: with body_depth off it also takes a house 30 bh behind it")
+	ok(stood[3], "with body_depth on the house 30 bh behind it stands")
 
 
 ## The parent's start-up sets the switches, calls its row lists and ends; only this file's rows run.
@@ -114,7 +138,7 @@ func _runs() -> void:
 					if near or d[2] > BODY_BH:
 						row[2 if near else 3] += 1
 					if not near:
-						print("    past%s: form %d, flash %d, street x %.0f: %.1f bh, his body %.1f bh off" % [" (his own landing or slide)" if d[2] <= BODY_BH else "", tier, st, float(p[0]), d[0], d[2]])
+						print("    past%s: form %d, flash %d, street x %.0f: %.1f bh, his body %.1f bh off (-1: splashed)" % [" (splash of a house he hit)" if d[2] < 0.0 else (" (by his body: landing or slide)" if d[2] <= BODY_BH else " (the beam's)"), tier, st, float(p[0]), d[0], d[2]])
 		print("  form %d, reach %d bh: fell on allowed ground / past it, off %d / %d, on %d / %d" % [tier, int(reach[tier - 1]), row[0], row[1], row[2], row[3]])
 		withinOff += row[0]
 		pastOff += row[1]
@@ -135,5 +159,6 @@ func _runs() -> void:
 	ok(at_him > 0 and beyond == 0, "enemy 20 bh off at form 1: houses beside him fall (%d), none past the reach outside the circle (%d)" % [at_him, beyond])
 	WorldStructures.setBeamReach(false)
 	ok(pastOff > 0, "control: with the limit off houses fall past the reach (%d)" % pastOff)
+	_body()
 	ok(pastOn == 0, "with it on, none does (%d)" % pastOn)
 	ok(withinOff > 0 and 10 * withinOn >= 9 * withinOff, "on the allowed ground at least 9 in 10 of today's fall (%d of %d)" % [withinOn, withinOff])

@@ -10,6 +10,7 @@ const T_DUE: int = 232   # on a seat: the tick a charge let go at nobody comes o
 const T_FLASH: int = 233   # ... and the flash it was let go at
 
 static var _force: int = -1   # tools: -1 the data's switch, 0 off, 1 on
+static var SIN60: float = SimMathx.f64("3febb67ae8584caa")   # 0.8660254037844386
 
 
 static func setForce(v: int) -> void:
@@ -112,7 +113,7 @@ static func _way(S: SimState, A, M, riseDeg: float) -> PackedFloat64Array:
 	if uy < wy and (floored or uy >= -0.5):
 		return PackedFloat64Array([hx * wx, wy])
 	if absf(ux) < 0.5:   # (one right over or under the player: 30 degrees off straight, or it comes back down on them)
-		return PackedFloat64Array([hx * 0.5, SimMathx.jsign(uy) * 0.8660254037844386])
+		return PackedFloat64Array([hx * 0.5, SimMathx.jsign(uy) * SIN60])
 	return PackedFloat64Array([ux, uy])
 
 

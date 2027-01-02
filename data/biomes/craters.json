@@ -56,6 +56,10 @@
     "width": [0.7, 0.8, 0.9, 1.0],
     "depth": [0.75, 0.85, 0.95, 1.0]
   },
+  "bodyDepth": {
+    "_about": "A thrown body's landing and skid take only what they pass near: their circle reaches into depth from the body as far as it reaches along the street (Orb, 1 January 2027: far buildings fell from a slight breeze).",
+    "enabled": false
+  },
   "beamDepth": {
     "_about": "A beam harms what it passes near (Orb, 1 January 2027: far buildings fell from a slight breeze). Its reach into depth, from the beam's own depth, is its reach along the ground times this factor, by the firer's form 1 to 4. Off: left out of what is hashed, and a blast reaches as before.",
     "enabled": false,

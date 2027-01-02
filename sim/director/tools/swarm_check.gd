@@ -61,8 +61,8 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
 		"cuts": 0, "moved": 0, "cutBad": 0, "cutNear": 1 << 20, "wait": 0, "came": 0, "slots": false, "hits": 0, "ends": {}, "downs": 0, "feed": 0, "struck": 0,
 		"early": 1 << 20, "other": 0, "unseen": 0, "startedOut": 0, "threes": 0, "changed": 0, "heldHit": 0, "heldWind": 0, "off": 0, "afterLeast": 1 << 20,
 		"ticks": 0, "kinds": {}, "cameRight": 0, "cameKnown": 0, "afterDown": 0, "waitAll": 0, "frozen": 0, "landNear": 1 << 20, "sides": 0, "beside": 0, "hangs": 0, "hangLeast": 1 << 20,
-		"waitFar": 0, "sets": 0, "timed": 0, "setsTwo": 0, "hungLeast": 1 << 20, "stayMost": 0, "farWinds": 0}
-	var due: Array = [-10000, -10000]        # the last blow's tick at each seat
+		"waitFar": 0, "sets": 0, "timed": 0, "setsTwo": 0, "hungLeast": 1 << 20, "stayMost": 0, "farWinds": 0, "beaten": 0}
+	var due: Array = [[-10000], [-10000]]    # the ticks of the last six blows at each seat
 	var rear: Array = [-10000, -10000]
 	var landed: Array = [-10000, -10000]     # the last tick a blow came due at each seat, whatever became of it
 	var cut: Array = [-10000, -10000]
@@ -78,6 +78,8 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
 	var came: Dictionary = {}                # a place -> the side the one it comes in for had flown to: 1, -1, or 0 not known here
 	var from: Dictionary = {}                # a place -> [who, the side it first stood on]
 	var free: int = -1                       # the first tick the first player moves again after a change of form
+	var said: int = 0
+	var trail: Dictionary = {}               # an enemy's slot -> its last 14 ticks, a line each
 	var ins: Array = []
 	ins.resize(S.fighters.size())
 	for t in range(TICKS):
@@ -138,17 +140,31 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
 				r.n += 1
 				r.by[e.cause] = int(r.by.get(e.cause, 0)) + 1
 				r.seats[p] = int(r.seats.get(p, 0)) + 1
-				var c: Array = dec.get(k, [S.horde.t, 0, 0, -1, false, S.fighters[k].hd.kind])   # (as it stood at the end of the tick before)
+				var slot: int = k   # where it was decided: one that's beaten on the very tick its warning starts flies on in another slot, and that tick's cues name the new one (SimHorde.carry)
+				if k >= SimHorde.placeEnd():
+					for o in S.out.fx:
+						if o.type == "cue" and o.kind == "horde_carry" and int(o.actor) == k:
+							slot = int(o.text)
+							r.beaten += 1
+				var c: Array = dec.get(slot, [S.horde.t, 0, 0, -1, false, S.fighters[k].hd.kind])   # (as it stood at the end of the tick before)
 				r.early = mini(r.early, S.horde.t - int(c[0]))
 				r.other += 0 if int(c[1]) == S.horde.t and int(c[2]) == int(e.n) and int(c[3]) == p else 1
-				r.farWinds += 1 if bool(waits.get("g%d" % k, false)) else 0
+				r.farWinds += 1 if bool(waits.get("g%d" % slot, false)) else 0
+				var near_: int = 1 << 20   # (to the nearest of the last six, before it or after: of two decided on one tick, the one due later may start first)
+				for o in due[p]:
+					near_ = mini(near_, absi(at - int(o)))
 				var q = S.fighters[p]
 				r.startedOut += 0 if _inBox(S, S.fighters[k], q, sqrt(pow(S.fighters[k].vx - q.vx, 2.0) + pow(S.fighters[k].vy - q.vy, 2.0)) * SimConst.DT / BH) else 1   # (give or take the tick it starts in)
 				if p == 0 and free >= 0:
 					r.heldWind += 1 if S.tick <= free else 0
 					r.afterLeast = mini(r.afterLeast, at - free) if at > free else r.afterLeast
-				r.near = mini(r.near, at - int(due[p]))
-				due[p] = at
+				if skip == "" and said < 3 and int(SimHorde.data().play.leadTicks) == 8 and (S.horde.t - int(c[0]) < 8 or near_ < int(SimHorde.data().play.spacingTicks)):
+					said += 1   # (what a red row needs: the last ticks of that enemy and its player, as they stood at each tick's end)
+					print("     WHY seed %d %s %s, tick %d, run %d: enemy %d (%s) starts, shown for %d, why '%s'; the last ones due at %s, this one at %d; noted as decided %s" % [seed_, level, pace, S.tick, S.horde.t, k, S.fighters[k].keys, int(e.n), str(e.get("cause")), str(due[p]), at, str(dec.get(slot, "never"))])
+					for l in trail.get(slot, []):
+						print("         " + l)
+				r.near = mini(r.near, near_)
+				due[p] = (due[p] + [at]).slice(-6)
 				if e.source == "behind":
 					r.rear += 1
 					r.leastBehind = mini(r.leastBehind, int(e.n))
@@ -194,6 +210,15 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
 				r.hangs = maxi(r.hangs, n)
 				r.hangLeast = mini(r.hangLeast, n)
 			waits["o%d" % k] = 0
+		if arm == 1:
+			for k in range(SimHorde.seats, SimHorde.placeEnd()):
+				var f = S.fighters[k]
+				var line: Array = trail.get_or_add(k, [])
+				line.append("tick %d run %d: %s out %s phase %d at %d ready %d, mark %d, start %d land %d to %d how %d; player phase %d blow %d due %d, clock %d" % [S.tick, S.horde.t, f.keys, f.out, f.hd.phase, f.hd.at, f.hd.ready,
+					S.horde.mark[k], DirSwarm._g(f, DirSwarm.W_START) - 1, DirSwarm._g(f, DirSwarm.W_LAND), DirSwarm._g(f, DirSwarm.W_TO) - 1, DirSwarm._g(f, DirSwarm.W_HOW), S.fighters[0].hd.phase, S.fighters[0].hd.at,
+					S.fighters[0].hd.due, DirSwarm._g(S.fighters[0], DirSwarm.W_OFF) - 1])
+				if line.size() > 14:
+					line.pop_front()
 		r.feed += S.out.feed.filter(func(l): return l.tag.ends_with(" SWARM")).size()
 		for s in range(2 if two else 1):
 			var held: Dictionary = {}
@@ -275,7 +300,8 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
 			row[s] = int(row[s]) + 1 if maxi(side[0], side[1]) >= 3 else 0
 			r.threes = maxi(r.threes, int(row[s]))
 		for f in S.fighters:
-			r.slots = r.slots or f.act.dirI.size() > DirHorde._tb() + DirSwarm.W_POST
+			for w in range(DirSwarm.W_CUT, DirSwarm.W_APART + 1):   # (its own numbers, by what they hold: others keep theirs past these, so the block's length says nothing)
+				r.slots = r.slots or DirSwarm._g(f, w) != 0
 		S.out.fx.clear()
 		S.out.feed.clear()
 	r.hash = SimHash.stateHash(S).gameplay
@@ -805,7 +831,7 @@ func _init() -> void:
 	# first decided, then shown
 	var ahead: int = int(load("res://net/lan.gd").get_script_constant_map()["LAN_AHEAD"])
 	_ok(int(d.play.leadTicks) >= ahead, "who attacks is decided %d ticks before its warning starts, no less than another PC's input can be late (%d)" % [int(d.play.leadTicks), ahead])
-	_ok(on.n > 0 and on.early >= int(d.play.leadTicks) and on.other == 0, "every swing was decided %d ticks before or more (%d), and came on the tick, at the player and with the blow it was decided on" % [int(d.play.leadTicks), on.early])
+	_ok(on.n > 0 and on.early >= int(d.play.leadTicks) and on.other == 0, "every swing was decided %d ticks before or more (%d), and came on the tick, at the player and with the blow it was decided on (%d of them beaten on that very tick)" % [int(d.play.leadTicks), on.early, on.beaten])
 	d.play.leadTicks = 2
 	c = _play(11, 1, false, "medium")
 	d.play.leadTicks = 8

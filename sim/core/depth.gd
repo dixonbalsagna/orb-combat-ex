@@ -38,6 +38,7 @@ static var outTurns: int = 0         # ... the times he may turn back and keep c
 static var outDead: float = 0.0      # ... a stick under this asks for no way
 static var outDrop: float = 0.0      # ... the most the ground past a face may fall under a body near the ground, units
 static var _over: bool = false       # the turn up a wall (SimFighter.wallTurn, only with the walls on; data "wayOver"): its switch
+static var _rushOver: bool = false  # a rush over the houses (data "rushOver")
 static var overKeep: float = 1.0     # ... the share of the speed kept through it
 static var overLead: int = 0         # ... the head start: the turn begins this many ticks' travel before the face
 static var overEase: float = 1.0     # ... the share a tick the velocity comes round to where the turn wants it
@@ -57,7 +58,13 @@ static func _ensure() -> void:
 		j = {}
 	var h := SimHash.Hasher.new()
 	h.text("depth")
-	FighterData._canon(h, j)
+	_rushOver = j.get("rushOver", false) == true
+	var hashed: Dictionary = j
+	if not _rushOver:   # off, it is not there: matches saved before it still play
+		hashed = j.duplicate()
+		hashed.erase("rushOver")
+		hashed.erase("_rushOver")
+	FighterData._canon(h, hashed)
 	_hash = h.hex()
 	if j.get("schema", "") != SCHEMA:
 		_err("schema: expected " + SCHEMA + ", got " + str(j.get("schema", "")))
@@ -157,6 +164,11 @@ static func walls() -> bool:
 
 
 ## The turn up a wall ("wayOver".enabled), a switch under the walls'. A match's setup may set its own ("wayOver").
+static func rushOver() -> bool:
+	_ensure()
+	return _rushOver
+
+
 static func wayOver() -> bool:
 	_ensure()
 	return _over

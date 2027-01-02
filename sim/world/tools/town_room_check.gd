@@ -160,6 +160,24 @@ func _layMs(P: WorldPlanet.Planet, held: Array) -> float:
 	return float(best) / 1000.0
 
 
+## What the looks' streets came out at in the cities off the first line, against what they asked, and how many gave some up to keep their strips.
+func _widths(planet: int, name_: String, P: WorldPlanet.Planet, cities: Array, held: Array) -> void:
+	var got: float = 0.0
+	var asked: float = 0.0
+	var narrowed: int = 0
+	var n: int = 0
+	for id in cities:
+		if held.has(id):
+			continue
+		var want: float = maxf(0.0, WorldTownRoom.streetBh(P, id) - WorldTownRoom.NARROW)
+		var have: float = WorldTownRoom.extra(P, id) / BH
+		got += have
+		asked += want
+		narrowed += 1 if have < want - 0.01 else 0
+		n += 1
+	print("planet %d %s: city streets %.2f bh on average where the look asks %.2f; %d of %d cities narrowed theirs" % [planet, name_, WorldTownRoom.NARROW + got / float(maxi(1, n)), WorldTownRoom.NARROW + asked / float(maxi(1, n)), narrowed, n])
+
+
 ## What the looks' gaps came out at against what they asked (WorldSettle.gapOf), a strip at a time, and what gave way.
 func _gaps(planet: int, name_: String, lk: int, wide: Array) -> void:
 	var sum: Array = [0.0, 0.0, 0, 0, 0]
@@ -217,6 +235,7 @@ func _initialize() -> void:
 			print("planet %d %s: all cities lay in %.0f ms switch off, %.0f ms on, ratio %.2f; cities laid once %d, twice %d, three times %d, four times %d" % [planet, L.name, offMs, onMs, onMs / maxf(offMs, 0.001), times[0], times[1], times[2], times[3]])
 			var pl: Array = _plans(P, least, held)
 			_gaps(planet, String(L.name), lk, wide)
+			_widths(planet, String(L.name), P, on.keys(), held)
 			var worst: float = INF
 			var low: int = 1 << 30
 			var bad: Array = []
