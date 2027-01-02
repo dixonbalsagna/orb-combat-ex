@@ -1,0 +1,130 @@
+diff --git a/sim/director/tools/held_check.gd b/sim/director/tools/held_check.gd
+index b244362..fdffca6 100644
+--- a/sim/director/tools/held_check.gd
++++ b/sim/director/tools/held_check.gd
+@@ -304,6 +304,7 @@ func _mash() -> void:
+ 
+ ## What stops it: a hit on the player, at once; the enemy past 1.5 bh or gone; and it never moves on to someone else.
+ func _stops() -> void:
++	DirSwarm.setForce(0)   # (nobody but the staged enemy swings here: the swarm has no lanes, so shutting those doesn't keep it still)
+ 	# a hit: an enemy's own blow lands on tick 30. With horde.json spoils on (docs/design/swarm.md section 3) a small one stops nothing, and a bruiser's does
+ 	for q in [[1, "a small enemy's"], [3, "a fast one's"], [2, "a bruiser's"]]:
+ 		DirHorde.setSpoilsForce(1)
+@@ -380,6 +381,7 @@ func _stops() -> void:
+ 		DirHorde._heldLanded(o, o.fighters[0], o.fighters[SimHorde.seats], 1, true)
+ 		last.append(DirHorde._tg(o.fighters[0], DirHorde.H_AT) != 0)
+ 	_ok(last == [true, false], "stops: a blow that ends the flurry itself (the last of the run) starts nothing more as it lands (%s)" % str(last))
++	DirSwarm.setForce(-1)
+ 	DirHorde.setSpoilsForce(-1)
+ 
+ 
+@@ -482,18 +484,29 @@ func _groundOpen() -> void:
+ 		"ground: X held at one that lies open: %d ground blows (at most %d), %d catches after them, down by itself, no finish thrown" % [hops, int(SimHorde.data().juggle.ground.blows), _cues(r, "horde_juggle").size()])
+ 
+ 
+-## A bruiser or a speedster that has begun its swing shrugs the flurry off, and hits.
++## A bruiser or a speedster that has begun its swing shrugs the flurry off, and hits. That ends the flurry; with horde.json spoils on a speedster's is a small one and doesn't (the control is the same scene with it off).
+ func _shrug() -> void:
+-	for kd in [2, 3]:
+-		var S: SimState = _scene(kd, 1000.0)
+-		var r: Dictionary = _play(S, func(t): return _x(t, 0, 200), 90, func(Q, t):
+-			if t == 30:
+-				var f = Q.fighters[SimHorde.seats]
+-				f.hd.phase = 3
+-				f.hd.at = Q.tick + int(SimHorde.packCfg(kd).blow.windup))
+-		var hits: Array = _cues(r, "horde_pack", "hit")
+-		var ends: Array = _cues(r, "burst", "end")
+-		_ok(not _cues(r, "horde_shrug").is_empty() and hits.size() == 1 and ends.size() == 1 and String(ends[0][4].cause) == "hit", "shrug: a %s that began its swing shrugs %d blows of a held X and its own lands, which ends it" % [KINDS[kd], _cues(r, "horde_shrug").size()])
++	DirSwarm.setForce(0)
++	for v in [0, 1]:
++		DirHorde.setSpoilsForce(v)
++		for kd in [2, 3]:
++			var S: SimState = _scene(kd, 1000.0)
++			var r: Dictionary = _play(S, func(t): return _x(t, 0, 200), 90, func(Q, t):
++				if t == 30:
++					var f = Q.fighters[SimHorde.seats]
++					f.hd.phase = 3
++					f.hd.at = Q.tick + int(SimHorde.packCfg(kd).blow.windup))
++			var hits: Array = _cues(r, "horde_pack", "hit")
++			var ends: Array = _cues(r, "burst", "end")
++			var n: int = _cues(r, "horde_shrug").size()
++			var on: int = r.throws.filter(func(q): return not hits.is_empty() and int(q[0]) > int(hits[0][0])).size()
++			var who: String = "bruiser" if kd == 2 else "speedster"
++			if v == 1 and kd == 3:
++				_ok(n > 0 and hits.size() == 1 and ends.is_empty() and on >= 3, "shrug, spoils on: a %s that began its swing shrugs %d blows of a held X and its own lands (%d), and the flurry goes on (%d blows after it, 3 at least; %d ends, 0)" % [who, n, hits.size(), on, ends.size()])
++			else:
++				_ok(n > 0 and hits.size() == 1 and ends.size() == 1 and String(ends[0][4].cause) == "hit", "shrug, spoils %s: a %s that began its swing shrugs %d blows of a held X and its own lands (%d), which ends it (%d blows after it)" % ["on" if v == 1 else "off", who, n, hits.size(), on])
++	DirHorde.setSpoilsForce(-1)
++	DirSwarm.setForce(-1)
+ 
+ 
+ ## What it says: one burst "start" (n, the tick its next blow lands) and one "end" (k, the blows thrown) a flurry, the seat its actor; the press's
+@@ -631,7 +644,22 @@ func _intent(S: SimState, p: Pad, t: int) -> SimIntent:
+ 
+ ## QA's third row on whole matches: two seats with odd pads (X held for 1 to 90 ticks, with a Y, a B, a dodge, a guard or a push now and then).
+ func _matches() -> void:
+-	var tot := {"throws": 0, "afterHit": 0, "afterUp": 0, "afterPress": 0, "second": 0, "far": 0, "finish": 0, "claims": 0, "runs": 0, "ends": 0, "blows": 0, "kSum": 0}
++	for v in [0, 1]:   # horde.json spoils off, where every hit ends a flurry, and on, where a small enemy's doesn't
++		DirHorde.setSpoilsForce(v)
++		_matchesAt(v)
++	DirHorde.setSpoilsForce(-1)
++
++
++## Is the pack body with these keys one whose blow is small?
++func _small(S: SimState, keys: String) -> bool:
++	for k in range(SimHorde.seats, S.fighters.size()):
++		if String(S.fighters[k].keys) == keys and S.fighters[k].hd != null:
++			return SimHorde.KINDS[S.fighters[k].hd.kind] in SimHorde.data().spoils.small
++	return false
++
++
++func _matchesAt(v: int) -> void:
++	var tot := {"small": 0, "throws": 0, "afterHit": 0, "afterUp": 0, "afterPress": 0, "second": 0, "far": 0, "finish": 0, "claims": 0, "runs": 0, "ends": 0, "blows": 0, "kSum": 0}
+ 	var why: Dictionary = {}
+ 	for seed in [7, 11]:
+ 		var S := SimCore.createSim()
+@@ -657,6 +685,7 @@ func _matches() -> void:
+ 				var n: int = DirHorde._tg(A, DirHorde.H_N)
+ 				if i.light:
+ 					o.bar = false   # X pressed: a new one may run
++					o.little = false
+ 					o.body = null
+ 				var other: bool = i.heavy or i.sig or i.dodge or i.guard
+ 				if other:
+@@ -670,6 +699,8 @@ func _matches() -> void:
+ 						tot.second += 1
+ 					if o.bar:
+ 						tot.afterHit += 1
++					elif o.get("little", false):
++						tot.small += 1
+ 					if not i.lightHeld:
+ 						tot.afterUp += 1
+ 					if DirBands.dist(A, M) > 1.5 * BH + 0.01:
+@@ -681,7 +712,10 @@ func _matches() -> void:
+ 					if e.type != "cue":
+ 						continue
+ 					if String(e.kind) == "horde_pack" and String(e.text) == "hit" and int(e.actor) == s:
+-						o.bar = true
++						if v == 1 and _small(S, String(e.source)):
++							o.little = true
++						else:
++							o.bar = true
+ 					elif String(e.kind) == "burst" and int(e.actor) == s:
+ 						if String(e.text) == "start":
+ 							tot.runs += 1
+@@ -694,10 +728,12 @@ func _matches() -> void:
+ 			if SimCore.ended(S):
+ 				break
+ 		SimCore.dispose(S)
+-	_ok(tot.throws >= 200 and tot.runs >= 40, "matches: two seats, two seeds: %d flurries, %d blows of theirs (%s)" % [tot.runs, tot.throws, str(why)])
+-	_ok(tot.afterHit == 0 and tot.second == 0 and tot.far == 0 and tot.claims == 0 and tot.afterUp == 0, "matches: held blows after a hit on them or another press %d, at a second enemy %d, from past 1.5 bh %d, that finish a body %d, thrown with X up %d" % [tot.afterHit, tot.second, tot.far, tot.claims, tot.afterUp])
++	_ok(tot.throws >= 200 and tot.runs >= 40, "matches, spoils %s: two seats, two seeds: %d flurries, %d blows of theirs (%s)" % ["on" if v == 1 else "off", tot.runs, tot.throws, str(why)])
++	_ok(tot.afterHit == 0 and tot.second == 0 and tot.far == 0 and tot.claims == 0 and tot.afterUp == 0, "matches, spoils %s: held blows after a hit that ends them or another press %d, at a second enemy %d, from past 1.5 bh %d, that finish a body %d, thrown with X up %d" % ["on" if v == 1 else "off", tot.afterHit, tot.second, tot.far, tot.claims, tot.afterUp])
+ 	var unseen: int = int(tot.kSum) - int(tot.ends) - int(tot.throws)   # a blow thrown on the very tick a pack blow landed: this check sees the slots after the tick, and the flurry is over by then
+-	_ok(tot.runs - tot.ends >= 0 and tot.runs - tot.ends <= 2 and unseen >= 0 and unseen <= int(why.get("hit", 0)), "matches: every flurry that began was said to end (%d and %d), and its count is the blows thrown (%d; %d seen, %d on the tick a hit ended them)" % [tot.runs, tot.ends, int(tot.kSum) - int(tot.ends), tot.throws, unseen])
++	_ok(tot.runs - tot.ends >= 0 and tot.runs - tot.ends <= 2 and unseen >= 0 and unseen <= int(why.get("hit", 0)), "matches, spoils %s: every flurry that began was said to end (%d and %d), and its count is the blows thrown (%d; %d seen, %d on the tick a hit ended them)" % ["on" if v == 1 else "off", tot.runs, tot.ends, int(tot.kSum) - int(tot.ends), tot.throws, unseen])
++	if v == 1:
++		_ok(tot.small >= 10, "matches, spoils on: %d held blows come after a small enemy's hit (10 at least: with the switch off none may, the row above there)" % tot.small)
+ 
+ 
+ ## QA's fourth and fifth rows, a reading: the pad that only holds X, and the pads that only mash it at 6 and 5 a second, on each seed.
