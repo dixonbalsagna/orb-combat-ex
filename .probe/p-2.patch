@@ -1,0 +1,36 @@
+--- a/sim/director/tools/neutral_aim_check.gd
++++ b/sim/director/tools/neutral_aim_check.gd
+@@ -96,6 +96,10 @@
+ 					r.fire = true
+ 					if not S.beams.is_empty():
+ 						r["dx"] = float(S.beams[-1].ux)
++					r["tick"] = S.tick
++					r["how"] = String(e.text)
++				elif String(e.kind) == "stick_refused":
++					r["refused"] = String(e.text)
+ 			if String(e.type) == "cue" and String(e.kind) == "beam_window":
+ 				r.window = true
+ 		S.out.fx.clear()
+@@ -149,6 +153,11 @@
+ 	ok(int(n.left) > 0 and int(n.right) > 0 and wide == 0 and held > 0 and off == 0, "the computer's stick hold points at its rival: every beam from a hold goes at him, on either side (%d left, %d right), and its held aim is within the aim assist of him" % [int(n.left), int(n.right)])
+ 
+ 
++func _line(dev: String, left: bool, dir: String, r: Dictionary) -> void:
++	var aims: Array = (r.aims as Dictionary).keys()
++	print("      readable, %s, rival %s, %s: fired %s (%s) at tick %d, line x %.2f, wide %s, held aims %s, refused %s" % [dev, "left" if left else "right", dir, str(r.fire), str(r.get("how", "-")), int(r.get("tick", -1)), float(r.get("dx", 0.0)), str(r.wide), str(aims), str(r.get("refused", "-"))])
++
++
+ func _say(dev: String, rivalLeft: bool, dir: String, r: Dictionary) -> String:
+ 	var aims: Array = (r.aims as Dictionary).keys()
+ 	aims.sort()
+@@ -201,8 +210,10 @@
+ 	for dev in ["kb0", "kb1", "pad"]:
+ 		for left in [true, false]:
+ 			var r: Dictionary = _beam(dev, left, "none")
++			_line(dev, left, "none", r)
+ 			at = at and bool(r.fire) and float(r.get("dx", 0.0)) * (-1.0 if left else 1.0) > 0.0 and (r.aims as Dictionary).keys() == [0]
+ 		var w: Dictionary = _beam(dev, true, "away")
++		_line(dev, true, "away", w)
+ 		off = off and bool(w.fire) and float(w.get("dx", 0.0)) > 0.0
+ 	ok(at, "readable beam, no direction held: it goes at the rival on either side, and the held aim stays none")
+ 	ok(off, "readable beam, control: a direction held away from a rival on the left goes right, away from him")
