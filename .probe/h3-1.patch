@@ -1,0 +1,77 @@
+diff --git a/qa/beam-houses/count.gd b/qa/beam-houses/count.gd
+index 8cc61cb..8ba8578 100644
+--- a/qa/beam-houses/count.gd
++++ b/qa/beam-houses/count.gd
+@@ -9,7 +9,8 @@ extends SceneTree
+ 
+ const BH: float = 75.0
+ const ARMS: Dictionary = {"now": [1, true], "nopush": [0, true], "noreach": [1, false]}
+-const CAUSES: Array = ["beam", "thrown", "enemy", "send", "house", "else"]   # the beam itself, a body a beam threw, another enemy's fall, the player's own send, a house on it, the rest
++const CAUSES: Array = ["beam", "thrown", "house_beam", "enemy", "send", "house", "else"]   # the beam itself, a body a beam threw, a house one of those felled onto it, another enemy's fall, the player's own send, another house on it, the rest
++const BEGUN: Array = ["beam", "thrown", "house_beam"]   # the causes that begin with the beam: the bar counts these
+ var sum: Dictionary = {}
+ var reach: Array = []
+ var hit_r: Array = []
+@@ -63,11 +64,21 @@ func _init() -> void:
+ 		var n_: float = float(tot.now.past) / maxf(tot.now.beams, 1.0)
+ 		print("BH| control, beam_reach off: past reach %.3f a beam against %.3f: %s" % [c, n_, "SEEN" if c > n_ else "NOT SEEN"])
+ 		code = 0 if c > n_ else 1
++	print("BH| on screen: the game's own camera (SplitRig, the host's switches, 1280 by 720) on the tick the house fell or lost its storey: its middle or either side edge, at half its standing height, in the frame. Nothing standing in front of it is checked.")
++	print("BH| far rows: the building's row 2 (mid) or 3 (back).")
++	if tot.has("now"):
++		var fail: PackedStringArray = []
++		for f in range(1, 5):
++			var q: Dictionary = sum[["now", f]]
++			if q.beams == 0:
++				continue
++			var per: float = 20.0 * q.bar / q.beams
++			print("BH| bar, form %d: past the reach and on screen, begun by the beam: %d in %d beams, %.2f per 20: %s" % [f, q.bar, q.beams, per, "PASS" if per <= 1.0 else "FAIL"])
+ 	quit(code)
+ 
+ 
+ func _blank() -> Dictionary:
+-	var r: Dictionary = {"beams": 0, "houses": 0, "past": 0, "past_screen": 0, "past_off_screen": 0, "past_out_box": 0}
++	var r: Dictionary = {"beams": 0, "houses": 0, "past": 0, "past_screen": 0, "past_off_screen": 0, "past_out_box": 0, "bar": 0, "far": 0, "far_past": 0, "far_bar": 0}
+ 	for c in CAUSES:
+ 		r["all_" + c] = 0
+ 		r["past_" + c] = 0
+@@ -81,6 +92,7 @@ func _print(name: String, r: Dictionary) -> void:
+ 		by.append("%s %d" % [c, r["all_" + c]])
+ 		past.append("%s %d" % [c, r["past_" + c]])
+ 	var per: float = 20.0 / maxf(r.beams, 1.0)
++	print("BHFAR| %s: far rows: houses %d, past reach %d, of those on screen and begun by the beam %d (%.2f per 20 beams)" % [name, r.far, r.far_past, r.far_bar, r.far_bar * per])
+ 	print("BHSUM| %s: beams %d, houses %d (%.2f a beam; %s); past reach %d (%s); of those on screen %d, off screen %d, outside the box %d; per 20 beams: past and on screen %.2f, past and off screen %.2f, past and outside the box %.2f" % [
+ 		name, r.beams, r.houses, float(r.houses) / maxf(r.beams, 1.0), ", ".join(by), r.past, ", ".join(past), r.past_screen, r.past_off_screen, r.past_out_box,
+ 		r.past_screen * per, r.past_off_screen * per, r.past_out_box * per])
+@@ -202,7 +214,7 @@ func _match(arm: String, planet: int, form: int, level: String, seed_: int, tick
+ 			if rec[2]:
+ 				cause = "beam"
+ 			elif rec[3]:
+-				cause = "house"
++				cause = "house_beam" if who > 0 and origin.get(who, "") == "beam" else "house"
+ 			elif who > 0:
+ 				var o: String = origin.get(who, "send" if S.fighters[who].launchBy == A else "other")
+ 				cause = "thrown" if o == "beam" else ("send" if o == "send" else "enemy")
+@@ -211,6 +223,7 @@ func _match(arm: String, planet: int, form: int, level: String, seed_: int, tick
+ 			var past: bool = WorldStructures._faceDist(b, rel.x, rel.z) > R and (touch < 0.0 or WorldStructures._faceDist(b, touch, rel.b.touchZ) > float(hit_r[form - 1]) * DirBands.BH)
+ 			r.houses += 1
+ 			r["all_" + cause] += 1
++			r.far += 1 if b.row >= 2.0 else 0
+ 			if not past:
+ 				continue
+ 			var half: float = SimBox.halfX(b)
+@@ -221,9 +234,13 @@ func _match(arm: String, planet: int, form: int, level: String, seed_: int, tick
+ 			r["past_" + cause] += 1
+ 			r["past_screen" if screen else "past_off_screen"] += 1
+ 			r.past_out_box += 0 if box else 1
++			var bar: bool = screen and cause in BEGUN
++			r.bar += 1 if bar else 0
++			r.far_past += 1 if b.row >= 2.0 else 0
++			r.far_bar += 1 if bar and b.row >= 2.0 else 0
+ 			if lines < 200:
+ 				lines += 1
+-				print("BHF| %s, planet %d, form %d, %s: %.0f bh from the player, %.0f bh from the beam's start, %s, %s" % [arm, planet, form, cause,
++				print("BHF| %s, planet %d, form %d, row %d, %s: %.0f bh from the player, %.0f bh from the beam's start, %s, %s" % [arm, planet, form, int(b.row), cause,
+ 					WorldStructures._faceDist(b, A.x, float(A.z) if S.depthOn else 0.0) / DirBands.BH, WorldStructures._faceDist(b, rel.x, rel.z) / DirBands.BH,
+ 					"on screen" if screen else "off screen", "in the box" if box else "outside the box"])
+ 	WorldStructures.probeOn = false

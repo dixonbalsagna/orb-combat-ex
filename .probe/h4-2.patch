@@ -1,0 +1,90 @@
+diff --git a/qa/beam-houses/count.gd b/qa/beam-houses/count.gd
+index 8ba8578..fba5d6f 100644
+--- a/qa/beam-houses/count.gd
++++ b/qa/beam-houses/count.gd
+@@ -3,7 +3,8 @@ extends SceneTree
+ ## QA and Balance; made with AI assistance.
+ ##   godot --headless --path . --script res://qa/beam-houses/count.gd -- [--arms=now,nopush,noreach] [--planets=7,4,5,9] [--forms=1,2,3,4] [--level=medium] [--seed=1300019] [--ticks=10800] [--part=1/4]
+ ## Arms: now (beam_reach on, pile_beams_push on), nopush (push off), noreach (beam_reach off: the control, it must show more far houses). Switches are set here and read back.
+-## The player closes on the nearest enemy, strikes, and fires a beam every 200 ticks, held 2, 20, 45, 75 in turn. Their form and ki are WRITTEN each tick (a probe, not play).
++## The player closes on the nearest enemy, strikes, and fires a beam (the right stick with RB, as intent.gd has it) every 200 ticks, level 1, 2, 3 in turn, held 20, 45, 75.
++## No beam by tick 600: the match stops there. Their form and ki are WRITTEN each tick (a probe, not play).
+ ## A felled house: it fell, or lost its first storey, within 120 ticks of the player's beam release (counted once, to the latest). Past the reach: its nearest face farther
+ ## from the beam's start than stages.json beamReach.bh for that form, and outside hitBh round the touch. Box: within 12 bh of the player, sideways. On screen: the game's camera.
+ 
+@@ -135,6 +136,12 @@ func _match(arm: String, planet: int, form: int, level: String, seed_: int, tick
+ 	var hold: int = 0
+ 	var shots: int = 0
+ 	var quiet: int = 0
++	var lvl: int = 0
++	var dir: int = 4
++	var aim: int = 0
++	var first: int = -1      # the tick of the first press
++	var said: PackedStringArray = []
++	var told: bool = false
+ 	var t: int = 0
+ 	var fired0: int = r.beams
+ 	var houses0: int = r.houses
+@@ -147,8 +154,13 @@ func _match(arm: String, planet: int, form: int, level: String, seed_: int, tick
+ 		A.ki = 100.0
+ 		if not (A.out or A.hd.phase == 7):
+ 			if hold > 0:
+-				i.sigHeld = hold > 1
+ 				hold -= 1
++				i.rsMask = DirStick.RB
++				i.rsDir = dir
++				i.rsAim = aim
++				i.rsLevel = lvl
++				i.rsHeld = hold > 0
++				i.rsRelease = hold == 0
+ 			else:
+ 				var best = null
+ 				var near: float = 1e18
+@@ -168,11 +180,18 @@ func _match(arm: String, planet: int, form: int, level: String, seed_: int, tick
+ 						i.mx = clampf(dx / maxf(d2, 1.0), -1.0, 1.0)
+ 						i.my = clampf(dy / maxf(d2, 1.0), -1.0, 1.0)
+ 					if A.hd.at == 0 and t % 200 == 30:
+-						i.sig = true
+-						i.sigHeld = true
+-						hold = [2, 20, 45, 75][shots % 4]
++						lvl = 1 + shots % 3
++						hold = [20, 45, 75][shots % 3]
+ 						shots += 1
+-						quiet = t + 120
++						quiet = t + hold + 90
++						dir = 4 if dx >= 0.0 else 3
++						aim = posmod(int(round(atan2(dy, dx) / TAU * 32.0)), 32)
++						i.rsStart = true
++						i.rsHeld = true
++						i.rsMask = DirStick.RB
++						i.rsDir = dir
++						i.rsAim = aim
++						first = t if first < 0 else first
+ 					elif A.hd.at == 0 and d2 < 4.0 * BH and t >= quiet and t % 14 == 0:
+ 						i.light = (t / 14) % 3 != 0
+ 						i.heavy = not i.light
+@@ -186,6 +205,15 @@ func _match(arm: String, planet: int, form: int, level: String, seed_: int, tick
+ 				known[b] = true
+ 				r.beams += 1
+ 				beams.append({"t": t, "x": b.ox, "z": float(A.z) if S.depthOn else 0.0, "b": b})
++		if first >= 0 and not told:
++			for ev in S.out.fx:
++				if ev.type == "cue" and int(ev.actor) == 0 and ev.kind in ["stick_start", "stick_refused", "stick_release"]:
++					said.append("tick %d %s %s %s" % [t, ev.kind, ev.text, ev.source])
++			if r.beams > fired0 or t > first + 150:
++				told = true
++				print("BH| first press at tick %d: %s; the game said: %s" % [first, "fired at tick %d" % t if r.beams > fired0 else "no beam within 150 ticks", ", ".join(said) if not said.is_empty() else "nothing"])
++		if r.beams == fired0 and t >= 600:
++			break
+ 		for k in range(S.fighters.size()):
+ 			if S.fighters[k].state == "free":
+ 				origin.erase(k)
+@@ -244,6 +272,8 @@ func _match(arm: String, planet: int, form: int, level: String, seed_: int, tick
+ 					WorldStructures._faceDist(b, A.x, float(A.z) if S.depthOn else 0.0) / DirBands.BH, WorldStructures._faceDist(b, rel.x, rel.z) / DirBands.BH,
+ 					"on screen" if screen else "off screen", "in the box" if box else "outside the box"])
+ 	WorldStructures.probeOn = false
++	if not told:
++		print("BH| first press at tick %d (-1: never free to press): no beam; the game said: %s" % [first, ", ".join(said) if not said.is_empty() else "nothing"])
+ 	DirHorde.setPushForce(-1)
+ 	WorldStructures.setBeamReach(was)
+ 	print("BH| %s planet %d form %d: %d ticks, over %d, player's tier at the end %.0f; beams %d, houses %d, past reach %d" % [arm, planet, form, t, int(S.horde.over), S.fighters[0].tier,
