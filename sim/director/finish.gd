@@ -110,6 +110,10 @@ static func keeps(S: SimState, A, w: int, kd: int, lvl: int) -> int:
 	if not DirHorde._kept(M) or DirHorde._tg(M, DirHorde.T_JSB) != 0 or DirBands.dist(A, M) > DirHorde.leapReach(S, A, M) or not ends(S, A, M, w, kd, lvl):
 		return -1
 	var q: int = ask(S, A, M, kd)
+	if q != ASK_REST and DirBands.dist(A, M) > DirHorde.lungeReach(S):   # beams.after: one only the longer leap reaches doesn't keep the blow from one the stick points at within the ordinary leap
+		var to: PackedFloat64Array = _stick(A, kd)
+		if DirHorde._pointPick(S, A, DirHorde.lungeReach(S), to[0], to[1], kd > 0) >= 0:
+			return -1
 	return -1 if q == ASK_REST or q == ASK_AWAY else k
 
 

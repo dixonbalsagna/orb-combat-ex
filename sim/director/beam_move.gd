@@ -352,18 +352,21 @@ static func pending(f) -> bool:
 	return _g(f, M_PEND) != 0
 
 
+static var keepForTests: bool = false   # tests only: the readable beam fires despite a later press, as before (the control)
+
+
 ## A waiting release, each live tick: it fires when it can. True when it's over, fired or refused (DirStick clears the hold).
 static func tryFire(S: SimState, f) -> bool:
 	var st: int = _g(f, M_PEND)
 	if st <= 0:
 		return true
-	if DirBeamSpace.on():
-		return _spaceFire(S, f, st)   # the beam in space fires after the tell, never later
-	if dropsOnPress(S, f):
+	if dropsOnPress(S, f) and not (keepForTests and DirBeamSpace.on()):   # the newest press wins, on the readable beam too
 		SimFx.cue(S, f, "stick_refused", "beam", "replaced")   # he has pressed for something else since letting go: that press is his, and the beam is dropped
 		f.beamCharge = null
 		lost(f)
 		return true
+	if DirBeamSpace.on():
+		return _spaceFire(S, f, st)   # the beam in space fires after the tell, never later
 	var D = DirBrawl.rivalOf(S, f)
 	if DirBrawl._now(S) - (_g(f, M_PAT) - 1) > int(cfg().maxWaitTicks):
 		SimFx.cue(S, f, "stick_refused", "beam", "late")   # his target was never free long enough

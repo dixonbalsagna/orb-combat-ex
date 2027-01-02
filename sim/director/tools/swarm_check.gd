@@ -59,7 +59,7 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
 	SimCore.newMatch(S, seed_, {"p1": false, "p2": not two}, su)
 	var r := {"n": 0, "near": 1 << 20, "least": 1 << 20, "leastBehind": 1 << 20, "rear": 0, "rearNear": 1 << 20, "by": {}, "seats": {}, "both": 0, "shared": 0, "held": {}, "changes": 0, "changeNear": 1 << 20,
 		"cuts": 0, "moved": 0, "cutBad": 0, "cutNear": 1 << 20, "wait": 0, "came": 0, "slots": false, "hits": 0, "ends": {}, "downs": 0, "feed": 0, "struck": 0,
-		"early": 1 << 20, "other": 0, "unseen": 0, "startedOut": 0, "threes": 0, "changed": 0, "heldHit": 0, "heldWind": 0, "off": 0, "afterLeast": 1 << 20,
+		"early": 1 << 20, "other": 0, "turned": 0, "unseen": 0, "startedOut": 0, "threes": 0, "changed": 0, "heldHit": 0, "heldWind": 0, "off": 0, "afterLeast": 1 << 20,
 		"ticks": 0, "kinds": {}, "cameRight": 0, "cameKnown": 0, "afterDown": 0, "waitAll": 0, "frozen": 0, "landNear": 1 << 20, "sides": 0, "beside": 0, "hangs": 0, "hangLeast": 1 << 20,
 		"waitFar": 0, "sets": 0, "timed": 0, "setsTwo": 0, "hungLeast": 1 << 20, "stayMost": 0, "farWinds": 0, "beaten": 0}
 	var due: Array = [[-10000], [-10000]]    # the ticks of the last six blows at each seat
@@ -146,9 +146,11 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
 						if o.type == "cue" and o.kind == "horde_carry" and int(o.actor) == k:
 							slot = int(o.text)
 							r.beaten += 1
-				var c: Array = dec.get(slot, [S.horde.t, 0, 0, -1, false, S.fighters[k].hd.kind])   # (as it stood at the end of the tick before)
+				var c: Array = dec.get(slot, [S.horde.t, 0, 0, -1, false, S.fighters[k].hd.kind, 0])   # (as it stood at the end of the tick before)
 				r.early = mini(r.early, S.horde.t - int(c[0]))
-				r.other += 0 if int(c[1]) == S.horde.t and int(c[2]) == int(e.n) and int(c[3]) == p else 1
+				var turned: bool = (e.source == "behind") != (int(c[6]) == 1)   # (it got behind the player since, or isn't any more: then its blow may come later than it was given, never sooner)
+				r.turned += 1 if turned else 0
+				r.other += 0 if int(c[1]) == S.horde.t and (int(c[2]) == int(e.n) or (turned and int(e.n) > int(c[2]))) and int(c[3]) == p else 1
 				r.farWinds += 1 if bool(waits.get("g%d" % slot, false)) else 0
 				var near_: int = 1 << 20   # (to the nearest of the last six, before it or after: of two decided on one tick, the one due later may start first)
 				for o in due[p]:
@@ -236,7 +238,7 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
 				elif S.horde.t != run and (not dec.has(k) or int(dec[k][1]) != starts):
 					var l: Array = before[s]
 					dec[k] = [S.horde.t, starts, DirSwarm._g(f, DirSwarm.W_LAND) - (st - 1), DirSwarm._g(f, DirSwarm.W_TO) - 1,
-						l.size() >= 2 and l[-1][1] == l[-2][1] and l[-1][0] - l[-2][0] <= int(DirSwarm.cfg().cutIn.withinTicks) and l[-1][1] != String(f.keys), f.hd.kind]
+						l.size() >= 2 and l[-1][1] == l[-2][1] and l[-1][0] - l[-2][0] <= int(DirSwarm.cfg().cutIn.withinTicks) and l[-1][1] != String(f.keys), f.hd.kind, DirSwarm._g(f, DirSwarm.W_REAR)]
 					var a: float = rad_to_deg(atan2(f.y - S.fighters[s].y, SimWrap.sdx(S.fighters[s].x, f.x)))
 					for o in starts_[s]:
 						if o[2] != k and absi(st - 1 - int(o[0])) < int(DirSwarm.cfg().sameSide.ticks):
@@ -370,7 +372,7 @@ func _places(bh: float, town: bool = false) -> Dictionary:
 	var most: int = int(DirSwarm.cfg().stepIn.fromPack)
 	DirSwarm.cfg().stepIn.fromPack = 0   # (where each place is, however many are on the player)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "waves": 1, "intro": false, "planet": 5, "planetGen": 3})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "waves": 1, "intro": false, "planet": 5, "planetGen": 3, "places": 3})
 	var ins: Array = []
 	ins.resize(S.fighters.size())
 	for t in range(200):
@@ -428,7 +430,7 @@ func _most(sw: Dictionary, level: String) -> int:
 	return int(sw.waitTicks[level]) + 8 + int(sw.sameSide.ticks) + 2 * int(sw.everyTicks)
 
 
-## The pack's three stand ready in three places round the player, on three sides, nothing decided and nothing owed; the one in place late (-1: nobody) has waited past the bar.
+## The pack's three (the staged matches name three places, whatever the data has) stand ready in three places round the player, on three sides, nothing decided and nothing owed; the one in place late (-1: nobody) has waited past the bar.
 func _line_up(S: SimState, P, late: int) -> void:
 	var at_: Array = [[2.25, 0.3], [1.0, 2.8], [4.8, -0.5]]
 	P.hd.phase = 2
@@ -467,7 +469,7 @@ func _decided(S: SimState) -> int:
 func _between() -> Dictionary:
 	DirSwarm.setForce(1)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "waves": 1, "intro": false, "planet": 5, "planetGen": 3})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "waves": 1, "intro": false, "planet": 5, "planetGen": 3, "places": 3})
 	var ins: Array = []
 	ins.resize(S.fighters.size())
 	for t in range(200):
@@ -668,6 +670,44 @@ func _between() -> Dictionary:
 		row.append(DirSwarm.POSTS[DirSwarm.post(S, k + 2)])
 		r.few.append(row)
 	DirSwarm.skipForTests = ""
+	# the player turns between the choice and the warning (or doesn't): [does it begin, the mark, the ticks it's shown, is the turn from behind taken, what its blow does from 1 bh off on the side it began
+	# on, why it missed], and the same with the place not asked again. Last, as the blows hurt the player.
+	r.side = {}
+	for skip in ["", "label", "space"]:
+		for w in ["gets behind", "gets behind, no turn", "no longer behind"]:
+			_line_up(S, P, -1)
+			P.hd.due = 0
+			if w == "no longer behind":
+				P.face = -P.face
+				P.hd.due = S.tick + DirSwarm.lead() + DirSwarm.warning(S, f.hd.kind, true) - int(SimHorde.data().play.spacingTicks)   # (one before it, as near as may be, that's been beaten since)
+			var prior: int = P.hd.due
+			DirSwarm._decide(S, f, P, 1)
+			S.tick += DirSwarm.lead()
+			P.face = -P.face
+			if w == "gets behind, no turn":
+				P.hd.ready = S.tick + 100
+			var turn: int = P.hd.ready
+			S.out.fx.clear()
+			DirSwarm.skipForTests = skip
+			DirSwarm._due(S, k)
+			DirSwarm.skipForTests = ""
+			var got: Array = [f.hd.phase == 3, "", f.hd.at - S.tick, P.hd.ready > S.tick and P.hd.ready != turn, "", "", f.hd.at - prior]
+			for e in S.out.fx:
+				if e.type == "cue" and String(e.kind) == "horde_wind":
+					got[1] = String(e.source)
+			if f.hd.phase == 3:
+				S.tick = f.hd.at
+				f.x = SimWrap.wrap(P.x + signf(SimWrap.sdx(P.x, f.x)) * BH)
+				f.y = P.y
+				P.hp = P.maxhp
+				S.out.fx.clear()
+				DirHorde._strike(S, f)
+				for e in S.out.fx:
+					if e.type == "cue" and String(e.kind) == "horde_pack":
+						got[4] = String(e.text)
+						got[5] = str(e.get("reason"))
+			r.side[w + skip] = got
+	r.warns = [DirSwarm.warning(S, f.hd.kind, false), DirSwarm.warning(S, f.hd.kind, true)]
 	SimCore.dispose(S)
 	DirSwarm.setForce(-1)
 	return r
@@ -680,7 +720,7 @@ func _hang(skip: String, both: bool = false, hold: bool = false) -> Dictionary:
 	DirSwarm.setForce(1)
 	DirSwarm.skipForTests = skip
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "waves": 1, "intro": false, "planet": 5, "planetGen": 3})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "waves": 1, "intro": false, "planet": 5, "planetGen": 3, "places": 3})
 	var ins: Array = []
 	ins.resize(S.fighters.size())
 	var P = S.fighters[0]
@@ -744,7 +784,7 @@ func _waited(skip: String) -> Array:
 	DirSwarm.setForce(1)
 	DirSwarm.skipForTests = skip
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "waves": 1, "intro": false, "planet": 5, "planetGen": 3})
+	SimCore.newMatch(S, 11, {"p1": false, "p2": true}, {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "waves": 1, "intro": false, "planet": 5, "planetGen": 3, "places": 3})
 	var ins: Array = []
 	ins.resize(S.fighters.size())
 	for t in range(200):
@@ -831,7 +871,7 @@ func _init() -> void:
 	# first decided, then shown
 	var ahead: int = int(load("res://net/lan.gd").get_script_constant_map()["LAN_AHEAD"])
 	_ok(int(d.play.leadTicks) >= ahead, "who attacks is decided %d ticks before its warning starts, no less than another PC's input can be late (%d)" % [int(d.play.leadTicks), ahead])
-	_ok(on.n > 0 and on.early >= int(d.play.leadTicks) and on.other == 0, "every swing was decided %d ticks before or more (%d), and came on the tick, at the player and with the blow it was decided on (%d of them beaten on that very tick)" % [int(d.play.leadTicks), on.early, on.beaten])
+	_ok(on.n > 0 and on.early >= int(d.play.leadTicks) and on.other == 0, "every swing was decided %d ticks before or more (%d), and came on the tick, at the player and with the blow it was decided on (%d of them beaten on that very tick); %d of %d had got behind the player since or were no longer there, and came no sooner than they were given" % [int(d.play.leadTicks), on.early, on.beaten, on.turned, on.n])
 	d.play.leadTicks = 2
 	c = _play(11, 1, false, "medium")
 	d.play.leadTicks = 8
@@ -927,6 +967,12 @@ func _init() -> void:
 	_ok(b3.sees == [true, false], "  one who stands 4.25 to the side may be chosen with them together, and not with them apart (%s)" % [b3.sees])
 	# the step into the picture
 	_ok(b3.gone == [true, 2, false, false] and b3.stays == [true, 3, false, true], "called off, it's rested and free, and its side is too (%s); with the player staying it starts (%s)" % [b3.gone, b3.stays])
+	var sd: Dictionary = b3.side
+	_ok(sd["gets behind"][0] and sd["gets behind"][1] == "behind" and sd["gets behind"][2] >= int(b3.warns[1]) and sd["gets behind"][3] and sd["gets behind"][4] == "hit", "the player turns away before the warning shows: it's marked, shown for %d ticks or more, takes the turn from behind, and its blow lands (%s)" % [int(b3.warns[1]), sd["gets behind"]])
+	_ok(not sd["gets behind, no turn"][0], "  with the turn from behind not free it doesn't begin (%s)" % [sd["gets behind, no turn"]])
+	_ok(sd["no longer behind"][0] and sd["no longer behind"][1] == "" and sd["no longer behind"][2] >= int(b3.warns[0]) and not sd["no longer behind"][3], "  the player turns to face it: no mark, the ordinary time (%d) or more, and the turn from behind is there again (%s)" % [int(b3.warns[0]), sd["no longer behind"]])
+	_ok(sd["no longer behind"][6] >= space and sd["no longer behindspace"][6] < space, "  ... and its blow is due no sooner than it was given at the choice, so %d ticks after the one before, even if that one was beaten and never came; control, that left out: %d" % [sd["no longer behind"][6], sd["no longer behindspace"][6]])
+	_ok(sd["gets behindlabel"][1] == "" and sd["gets behindlabel"][4] == "miss" and sd["gets behindlabel"][5] == "rear" and sd["gets behind, no turnlabel"][0] and sd["no longer behindlabel"][1] == "behind", "  control, the place not asked again: unmarked from behind, and the blow misses by rule (%s); it begins with no turn free (%s); marked in front (%s)" % [sd["gets behindlabel"], sd["gets behind, no turnlabel"], sd["no longer behindlabel"]])
 	_ok(b3.twin == [2, true, -1], "with two due on one tick, calling one off leaves the other's side held (%s)" % [b3.twin])
 	_ok(b3.again == [true, false], "one who's called back from its step has to hang back again before the next (%s)" % [b3.again])
 	_ok(b3.comes == [true, false, true], "the player who flies up to one who hangs back is struck at from there, if it had its half a second out there or has waited past the bar (%s)" % [b3.comes])

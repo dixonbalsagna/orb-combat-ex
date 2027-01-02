@@ -2226,11 +2226,14 @@ jobs:
       - name: "... in split screen, and taken out of a slide (a catch): nothing drawn that the match hasn't cut"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=3 --spots=1 --split --slow --catch'
-      - name: "The body ploughs, negative controls (without it; drawn a tick late; the trench at full depth under him: each must fail)"
+      - name: "... and the match after a match: nothing of a slide that was in progress is in its first pictures (plough_check --next)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --next'
+      - name: "The body ploughs, negative controls (without it; drawn a tick late; the trench at full depth under him; a new match that lets go of no slide: each must fail)"
         if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/plough-neg.txt"
-          for a in --off --late --deep; do
+          for a in --off --late --deep "--next --keep"; do
             if "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- $a --tiers=3 --spots=1 --slow > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
             sed 's/^/control: /' "$out"
             if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi

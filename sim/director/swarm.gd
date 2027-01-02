@@ -333,6 +333,9 @@ static func _due(S: SimState, k: int) -> void:
 		if bool(cfg().seen.lookAgain) and skipForTests != "late" and not (_inBox(f, P, 0.0) and _inBox(f, P, SimConst.DT)):
 			off(S, f)
 			return
+		if not _sideAgain(S, f, P):
+			off(S, f)
+			return
 		_s(f, W_START, 0)
 		_start(S, f, P)
 
@@ -866,6 +869,27 @@ static func _decide(S: SimState, f, P, how: int, cuts: bool = false) -> void:
 	_s(f, W_REAR, 1 if rear else 0)
 	_s(f, W_HOW, how)
 	_s(f, W_CUTS, 1 if cuts else 0)
+
+
+## Enemy f's warning would show now, and the two have moved since the choice, or P has turned: its place is asked again (docs/design/swarm.md section 3, "No blow from nowhere"). In P's rear third by now,
+## it's marked and shown for as long as any blow from there, or longer, and takes the turn from behind; false when that turn isn't free, and it stays at its post, as one held back there does. Out of it by now, it's an
+## ordinary swing, and the turn is there again. One who gets behind P after this is left as it is.
+static func _sideAgain(S: SimState, f, P) -> bool:
+	var rear: bool = _rear(f, P)
+	if rear == (_g(f, W_REAR) == 1) or skipForTests == "label":
+		return true
+	if rear and S.tick < P.hd.ready and skipForTests != "gap":
+		return false
+	var due: int = S.tick + (maxi(warning(S, f.hd.kind, rear), _way(S, f, P)) if skipForTests != "warning" else 10)
+	if skipForTests != "space":   # never before the tick it was given at the choice: a blow may have been due just ahead of that one; and if later, behind the last one given out, as every choice is
+		if due > _g(f, W_LAND) and P.hd.due > _g(f, W_LAND):
+			due = maxi(due, P.hd.due + int(SimHorde.data().play.spacingTicks))
+		due = maxi(due, _g(f, W_LAND))
+	_s(f, W_REAR, 1 if rear else 0)
+	_s(f, W_LAND, due)
+	P.hd.due = maxi(P.hd.due, due)
+	P.hd.ready = due + DirHorde.rearGap() - int(DirHorde._rearCfg().windupTicks) if rear else mini(P.hd.ready, S.tick)   # (as in _decide)
+	return true
 
 
 ## Its warning starts.
