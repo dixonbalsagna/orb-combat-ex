@@ -1,0 +1,13 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index a16aa60..238b388 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -3789,7 +3789,7 @@ static func _strike(S: SimState, f) -> void:
+ 			if not _striking(S, P):
+ 				_ts(P, T_DG, S.tick + int(_c().spoils.dodgeCoverTicks) + 1)
+ 		dodged = dodged or (S.tick < _tg(P, T_DG) and not _striking(S, P))
+-	if DirBands.dist(f, P) > float(c.blow.reachBh) * DirBands.BH or dodged:
++	if dodged:
+ 		SimFx.cue(S, f, "horde_pack", "dodged" if dodged else "miss", String(P.keys))
+ 		return
+ 	if rearOn() and not warned and inRear(f, P):

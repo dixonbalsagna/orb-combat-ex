@@ -1,0 +1,13 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index a16aa60..d371bf8 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -3420,7 +3420,7 @@ static func _marks(S: SimState) -> void:
+ 						R.mark[k] = n   # nobody: whom it faces is the nearest body on the side it faces; with none there it keeps facing where its body went (no turn the player didn't make: that is step 5's, on a swing at the air)
+ 			elif M.out or M.hd.phase == 6:
+ 				R.mark[k] = _nearestPack(S, f)
+-		elif f.hd.phase != 3 and (M.out or M.hd.phase == 7):
++		elif f.hd.phase != 3 and M.out:
+ 			if not DirSwarmFour.holds(S):
+ 				R.mark[k] = _markFor(S)
+ 		elif f.hd.phase != 3 and DirBands.dist(f, M) > float(_c().play.leashBh) * DirBands.BH:

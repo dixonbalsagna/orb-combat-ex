@@ -1,0 +1,401 @@
+diff --git a/sim/director/tools/pack_rules_check.gd b/sim/director/tools/pack_rules_check.gd
+new file mode 100644
+index 0000000..c0d8126
+--- /dev/null
++++ b/sim/director/tools/pack_rules_check.gd
+@@ -0,0 +1,395 @@
++extends SceneTree
++## Eight rules of Pile-On's pack that no check held (docs/qa/check-audit-2027-01-02.md, findings 2 and 4 to 10). Staged on the pack's own code; each row
++## has a control edit that must turn it red. QA and Balance, on the Executive Producer's grant; made with AI assistance.
++##   godot --headless --path . --script res://sim/director/tools/pack_rules_check.gd [-- --only=spacing,downed,refill,block,reach,pace,arrival,partner] [-- --swarm=on]
++## The swarm (horde.json swarm) is held off, so a run says the same in every tree; --swarm=on plays the same rows with it on, without the two that are the
++## taking-turns pack's own: the arrival wait (the swarm has none, by design) and the gap in the data (the swarm reads rest times instead).
++
++const PLAYS: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
++const BH: float = 75.0
++const FODDER: int = 1
++const BRUISER: int = 2
++
++var fails: int = 0
++var checks: int = 0
++var swarm: bool = false
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	if not c:
++		fails += 1
++	print(("ok    " if c else "FAIL  ") + what)
++
++
++func _init() -> void:
++	WorldPin.oldOpening()
++	var only: Array = []
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--only="):
++			only = Array(a.substr(7).split(","))
++		elif a == "--swarm=on":
++			swarm = true
++		else:
++			print("FAIL  unknown word " + a)
++			quit(2)
++			return
++	var rows: Array = [["spacing", _spacing], ["downed", _downed], ["refill", _refill], ["block", _block], ["reach", _reach], ["pace", _pace], ["arrival", _arrival], ["partner", _partner]]
++	var ran: int = 0
++	if swarm:
++		rows = rows.filter(func(r): return r[0] != "arrival")
++	print("swarm %s" % ("on" if swarm else "off"))
++	for r in rows:
++		if only.is_empty() or only.has(r[0]):
++			print("-- " + r[0])
++			ran += 1
++			(r[1] as Callable).call()
++	if ran == 0 or (not only.is_empty() and ran != only.size()):
++		print("FAIL  a row named in --only is not here")
++		fails += 1
++	print("PACKRULES: %d check(s), %d failed" % [checks, fails])   # (the gate's verdict line)
++	quit(1 if fails > 0 or checks < ran else 0)
++
++
++# --------------------------------------------------------------------------------------------------------------------------- staging
++
++func _new(extra: Dictionary, two: bool) -> SimState:
++	var setup: Dictionary = PLAYS.duplicate(true)
++	setup.merge(extra, true)
++	DirSwarm.setForce(1 if swarm else 0)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 21, {"p1": false, "p2": not two}, setup)
++	for _t in range(40):
++		_step(S)
++	return S
++
++
++func _step(S: SimState, i0: SimIntent = null) -> void:
++	SimCore.step(S, [i0 if i0 != null else SimIntent.new(), SimIntent.new(), null, null, null])
++
++
++## Seat 0 in the air (seat 1 beside them when `two`), the named bodies [kind, bh ahead] and nobody else to come; the lanes shut.
++func _stage(bodies: Array, two: bool = false) -> SimState:
++	var S := _new({}, two)
++	var R = S.horde
++	R.rest = 0
++	R.wave = 1
++	R.mix = PackedInt32Array([0, 0, 0])
++	R.up = 99
++	for i in range(R.lane.size()):
++		R.lane[i] = S.tick + 1000000
++	var A = S.fighters[0]
++	var top: float = -INF
++	for j in range(-24, 25):
++		top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(A.x + float(j) * 100.0)))
++	for s in range(2 if two else 1):
++		var P = S.fighters[s]
++		P.x = SimWrap.wrap(A.x + float(s) * 3.0 * BH)
++		P.y = top + 12.0 * BH
++		P.face = 1.0
++		P.state = "free"
++		P.rush = null
++		P.vx = 0.0
++		P.vy = 0.0
++		P.stunTicks = 0
++		P.hd.at = 0
++		P.hd.t = 0
++		P.hd.buf = 0
++	for n in range(SimHorde.places):
++		var k: int = SimHorde.seats + n
++		var f = S.fighters[k]
++		if n < bodies.size():
++			SimHorde.fresh(S, k, String(SimHorde.packCfg(int(bodies[n][0])).fighter), SimWrap.wrap(A.x + float(bodies[n][1]) * BH), A.y)
++			f.out = false
++			SimHorde.clearBody(f.hd)
++			f.hd.kind = int(bodies[n][0])
++			f.hd.worth = 500.0
++			f.face = -1.0
++			S.horde.mark[k] = 0
++		elif not f.out:
++			DirHorde._away(S, k, "check")
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		S.fighters[k].hd.t = S.tick + 1000000   # no place refills
++	S.horde.mark[0] = SimHorde.seats
++	DirHorde._ts(A, DirHorde.T_ON, 1)
++	S.out.fx.clear()
++	S.out.feed.clear()
++	return S
++
++
++func _body(S: SimState, n: int):
++	return S.fighters[SimHorde.seats + n]
++
++
++func _open_lanes(S: SimState) -> void:
++	for i in range(S.horde.lane.size()):
++		S.horde.lane[i] = 0
++
++
++# --------------------------------------------------------------------------------------------------------------------------- the rows
++
++## 4: two pack blows on one player never land within play.spacingTicks of each other.
++func _spacing() -> void:
++	if swarm:
++		_spacing_swarm()
++		return
++	var S := _stage([[FODDER, 0.8], [FODDER, 1.0], [FODDER, 1.2]])
++	_open_lanes(S)
++	var A = S.fighters[0]
++	A.hd.ready = 0
++	A.hd.due = 0
++	for n in range(3):
++		_body(S, n).hd.ready = 0
++		_body(S, n).hd.phase = 2
++	var at: Array = []
++	var begun: Array = []
++	var last: Dictionary = {}
++	for t in range(600):
++		A.hp = A.maxhp
++		A.brink = false
++		_step(S)
++		for n in range(3):
++			var h = _body(S, n).hd
++			if h.phase == 3 and h.at != 0 and last.get(n, -1) != h.at:
++				last[n] = h.at
++				at.append(int(h.at))
++				begun.append(S.tick)
++		S.out.fx.clear()
++	at.sort()
++	var spacing: int = int(DirHorde._c().play.spacingTicks)
++	var least: int = 1000000
++	for n in range(1, at.size()):
++		least = mini(least, at[n] - at[n - 1])
++	var together: bool = false
++	for n in range(1, begun.size()):
++		together = together or begun[n] - begun[n - 1] < spacing
++	ok(at.size() >= 3 and together, "the case is real: %d blows wound up, two of them begun within %d ticks of each other" % [at.size(), spacing])
++	ok(spacing >= 8, "the spacing in the data is at least 8 ticks (%d)" % spacing)
++	ok(least >= spacing, "no two blows on one player land within %d ticks (closest %d)" % [spacing, least])
++
++
++## The same rule with the swarm on, in a whole run on Hard: its attacks overlap of themselves.
++func _spacing_swarm() -> void:
++	var S := _new({"aiLevel": "hard"}, false)
++	var A = S.fighters[0]
++	var at: Array = []
++	var begun: Array = []
++	var last: Dictionary = {}
++	for t in range(7200):
++		A.hp = A.maxhp
++		A.brink = false
++		_step(S)
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var f = S.fighters[k]
++			if not f.out and f.hd != null and f.hd.phase == 3 and f.hd.at != 0 and S.horde.mark[k] == 0 and last.get(k, -1) != f.hd.at:
++				last[k] = f.hd.at
++				at.append(int(f.hd.at))
++				begun.append(S.tick)
++		S.out.fx.clear()
++	at.sort()
++	var spacing: int = int(DirHorde._c().play.spacingTicks)
++	var least: int = 1000000
++	for n in range(1, at.size()):
++		least = mini(least, at[n] - at[n - 1])
++	var together: int = 0
++	for n in range(1, begun.size()):
++		together += 1 if begun[n] - begun[n - 1] < spacing else 0
++	ok(at.size() >= 20 and together >= 1, "the case is real: %d blows wound up, %d begun within %d ticks of the one before" % [at.size(), together, spacing])
++	ok(least >= spacing, "no two blows on one player land within %d ticks (closest %d)" % [spacing, least])
++
++
++## 5: a downed player is not read: no press of theirs does anything, and they go nowhere they would not go anyway.
++func _downed() -> void:
++	var up: Dictionary = _pressed(false, true)
++	ok(up.read, "the case is real: the same presses are read while that player is up")
++	var still: Dictionary = _pressed(true, false)
++	var mash: Dictionary = _pressed(true, true)
++	ok(still.down and mash.down, "the player stays down through both twins")
++	ok(not mash.read, "a downed player's stick and buttons are not read")
++	ok(mash.x == still.x and mash.y == still.y, "pressing moves a downed player no differently (%.1f, %.1f against %.1f, %.1f)" % [mash.x, mash.y, still.x, still.y])
++	ok(mash.cues == 0, "a downed player starts no blow, charge or shot (%d cues)" % mash.cues)
++
++
++func _pressed(down: bool, press: bool) -> Dictionary:
++	var S := _stage([[BRUISER, 9.0]], true)
++	var A = S.fighters[0]
++	S.fighters[1].x = SimWrap.wrap(A.x + 12.0 * BH)   # too far to pick them up
++	if down:
++		DirHorde._down(S, A)
++	var r: Dictionary = {"read": false, "down": true, "cues": 0, "x": 0.0, "y": 0.0}
++	for t in range(120):
++		var i := SimIntent.new()
++		if press:
++			i.mx = 1.0
++			i.my = 1.0
++			i.light = t % 20 == 0
++			i.heavy = t % 20 == 10
++			i.sig = t % 40 == 5
++			i.sigHeld = t % 40 >= 5 and t % 40 < 25
++		_step(S, i)
++		r.read = r.read or A.input.mx != 0.0 or A.input.my != 0.0 or A.input.light or A.input.heavy or A.input.sig
++		r.down = r.down and A.hd.phase == 7
++		for e in S.out.fx:
++			if e.type == "cue" and int(e.actor) == 0 and String(e.kind) in ["horde_charge", "stick_start", "stick_release", "stick_strike"]:
++				r.cues += 1
++		S.out.fx.clear()
++	r.x = A.x
++	r.y = A.y
++	return r
++
++
++## 7: clearing a wave gives a standing player none of their body back.
++func _refill() -> void:
++	var S := _stage([[BRUISER, 9.0]])
++	var A = S.fighters[0]
++	S.horde.up = 1
++	A.brink = false
++	A.hp = 0.4 * A.maxhp
++	var before: float = A.hp
++	DirHorde.finished(S, SimHorde.seats)
++	ok(S.horde.rest > 0, "the case is real: the wave is cleared and the breather runs (%d ticks)" % S.horde.rest)
++	var most: float = A.hp
++	var n: int = maxi(0, S.horde.rest - 1)
++	for t in range(n):
++		_step(S)
++		most = maxf(most, A.hp)
++	ok(most <= before + 0.001, "no health comes back between waves (%.1f before, %.1f at most)" % [before, most])
++
++
++## 8: a block in time fells fodder and reels a bruiser; a guard held long does neither.
++func _block() -> void:
++	var late: int = DirHorde.blockTicks() + 20
++	var a: Dictionary = _blow(FODDER, 2, 0.6)
++	ok(a.said.has("blocked") and a.felled == 1, "a fodder's blow blocked in time fells it (%s, felled %d)" % [str(a.said), a.felled])
++	var b: Dictionary = _blow(FODDER, late, 0.6)
++	ok(b.said.has("guarded") and not b.said.has("blocked") and b.felled == 0, "the control: a guard held long fells nobody (%s, felled %d)" % [str(b.said), b.felled])
++	var c: Dictionary = _blow(BRUISER, 2, 0.6)
++	var reel: int = int(DirHorde._c().play.perfectReelTicks)
++	ok(c.said.has("blocked") and c.phase == 5 and c.left >= reel - 2, "a bruiser's blow blocked in time reels it (%s, phase %d, %d ticks left of %d)" % [str(c.said), c.phase, c.left, reel])
++	var d: Dictionary = _blow(BRUISER, late, 0.6)
++	ok(d.said.has("guarded") and not (d.phase == 5 and d.left >= reel - 2), "the control: a guard held long does not reel it (%s, phase %d)" % [str(d.said), d.phase])
++
++
++## 2: a pack blow misses a player outside its reach.
++func _reach() -> void:
++	var reach: float = float(SimHorde.packCfg(BRUISER).blow.reachBh)
++	var near: Dictionary = _blow(BRUISER, -1, 0.6)
++	ok(near.said.has("hit") or near.took > 0.0, "the control: in reach the blow lands (%s, took %.1f)" % [str(near.said), near.took])
++	var far: Dictionary = _blow(BRUISER, -1, reach + 2.0)
++	ok(far.said.has("miss") and far.took <= 0.0, "2 bh past its reach of %.1f bh the blow misses and costs nothing (%s, took %.1f)" % [reach, str(far.said), far.took])
++
++
++## One pack blow at tick 60 from `dist` bh ahead; guard goes down `lead` ticks before it (-1: never).
++func _blow(kind: int, lead: int, dist: float) -> Dictionary:
++	var S := _stage([[kind, 9.0]])
++	var A = S.fighters[0]
++	var N = _body(S, 0)
++	var r: Dictionary = {"said": [], "felled": 0, "phase": 0, "left": 0, "took": 0.0}
++	var hit: int = 60
++	for t in range(hit + 1):
++		A.hp = A.maxhp
++		A.brink = false
++		N.hd.phase = 5
++		N.hd.t = S.tick + 1000000
++		N.hd.at = 0
++		N.x = SimWrap.wrap(A.x + 9.0 * BH)
++		N.y = A.y
++		if t == hit:
++			N.hd.phase = 3
++			N.hd.at = S.tick + 1
++			N.x = SimWrap.wrap(A.x + A.face * dist * BH)
++			S.horde.mark[S.fighters.find(N)] = 0
++		var i := SimIntent.new()
++		i.guard = lead >= 0 and t >= hit - lead
++		i.guardPress = lead >= 0 and t == hit - lead
++		var felled: int = S.horde.felled
++		var hp: float = A.hp
++		S.out.fx.clear()
++		_step(S, i)
++		if t == hit:
++			r.felled = S.horde.felled - felled
++			r.took = hp - A.hp
++			r.phase = int(N.hd.phase)
++			r.left = int(N.hd.t) - S.tick
++			for e in S.out.fx:
++				if e.type == "cue" and String(e.kind) == "horde_pack":
++					r.said.append(String(e.text))
++	return r
++
++
++## 6: each level's gap and lane count are the data's, and a run on Hard is attacked more often than a run on Easy.
++func _pace() -> void:
++	var gaps: Array = []
++	var count: Dictionary = {}
++	for lv in ["easy", "medium", "hard"]:
++		var S := _new({"aiLevel": lv}, false)
++		var P: Dictionary = DirHorde._c().play
++		if not swarm:
++			ok(DirHorde.level() == lv and DirHorde.gapTicks(S) == int(P.gapTicks[lv]) and DirHorde.perPlayer() == int(P.perPlayer[lv]),
++				"%s: the pack plays the data's gap and count (level %s, gap %d, %d at a time)" % [lv, DirHorde.level(), DirHorde.gapTicks(S), DirHorde.perPlayer()])
++		gaps.append(DirHorde.gapTicks(S))
++		var n: int = 0
++		var last: Dictionary = {}
++		var A = S.fighters[0]
++		for t in range(3600):
++			A.hp = A.maxhp
++			A.brink = false
++			_step(S)
++			for k in range(SimHorde.seats, SimHorde.placeEnd()):
++				var f = S.fighters[k]
++				if not f.out and f.hd != null and f.hd.phase == 3 and f.hd.at != 0 and last.get(k, -1) != f.hd.at:
++					last[k] = f.hd.at
++					n += 1
++			S.out.fx.clear()
++		count[lv] = n
++	if not swarm:
++		ok(gaps[0] > gaps[1] and gaps[1] > gaps[2], "the gap shortens with the level (%s)" % str(gaps))
++	ok(count.easy >= 10 and count.easy < 0.75 * count.hard, "an idle player is swung at less on Easy than on Hard (%d, %d, %d in a minute)" % [count.easy, count.medium, count.hard])
++
++
++## 9: a body that has just arrived waits play.settleTicks before it winds up.
++func _arrival() -> void:
++	var S := _stage([[FODDER, 0.8]])
++	_open_lanes(S)
++	var A = S.fighters[0]
++	A.hd.ready = 0
++	var N = _body(S, 0)
++	N.hd.phase = 1
++	N.hd.t = 0
++	N.rush = null
++	var came: int = -1
++	var swung: int = -1
++	for t in range(600):
++		A.hp = A.maxhp
++		A.brink = false
++		_step(S)
++		if came < 0 and N.hd.phase >= 2:
++			came = S.tick
++		if N.hd.phase == 3:
++			swung = S.tick
++			break
++		S.out.fx.clear()
++	var settle: int = int(DirHorde._c().play.settleTicks)
++	ok(came >= 0 and swung >= 0, "the case is real: the body arrives and in time winds up (%d, %d)" % [came, swung])
++	ok(settle >= 30, "the settle in the data is at least 30 ticks (%d)" % settle)
++	ok(swung - came >= settle - 1, "a new arrival waits %d ticks before it swings (%d)" % [settle, swung - came])
++
++
++## 10: when a partner goes down, the bodies marked on them turn to the one still up.
++func _partner() -> void:
++	var S := _stage([[BRUISER, 1.5], [BRUISER, -1.5]], true)
++	var A = S.fighters[0]
++	var B = S.fighters[1]
++	for n in range(2):
++		_body(S, n).hd.phase = 2   # in the fight
++		_body(S, n).hd.ready = S.tick + 1000000
++	for _t in range(3):
++		_step(S)
++	ok(S.horde.mark[SimHorde.seats] == 0 and S.horde.mark[SimHorde.seats + 1] == 0, "the case is real: both bodies are marked on seat one")
++	DirHorde._down(S, A)
++	for _t in range(5):
++		_step(S)
++	ok(A.hd.phase == 7 and not B.out and B.hd.phase != 7, "seat one is down and seat two stands")
++	for n in range(2):
++		var f = _body(S, n)
++		ok(not f.out and S.horde.mark[SimHorde.seats + n] == 1, "body %d leaves the downed player for the standing one (marked on seat %d)" % [n + 1, S.horde.mark[SimHorde.seats + n] + 1])

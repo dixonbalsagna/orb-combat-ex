@@ -1,0 +1,13 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index a16aa60..8958a3a 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -3994,7 +3994,7 @@ static func aiInput(S: SimState, f, i) -> bool:
+ 		S.horde.lane[p * SimHorde.places + ln] = -1   # the lane is taken until this blow is over
+ 		var behind: bool = dx * P.face > 0.0   # the mark faces away from this body
+ 		var wu: int = maxi(int(c.blow.windup), int(_rearCfg().windupTicks) if rear else (int(_c().play.behindWindupMin) if behind else 0))
+-		h.at = maxi(S.tick + wu, P.hd.due + int(_c().play.spacingTicks))   # never within the spacing of another pack blow on this player
++		h.at = S.tick + wu   # never within the spacing of another pack blow on this player
+ 		P.hd.due = h.at
+ 		if rear:
+ 			P.hd.ready = h.at + rearGap() - int(_rearCfg().windupTicks)   # the next from the rear third: warned a full gap after this one, landing a full gap after this one lands

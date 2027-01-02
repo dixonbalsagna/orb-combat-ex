@@ -1,0 +1,13 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index a16aa60..464cdc1 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -3801,7 +3801,7 @@ static func _strike(S: SimState, f) -> void:
+ 	if guard and S.tick - P.act.guardSince <= blockTicks() and S.tick >= DirInterrupt.gi(P, DirInterrupt.PB_LOCK):   # the game's window for a blow and its lockout
+ 		SimFx.cue(S, P, "horde_pack", "blocked", String(f.keys))
+ 		if f.hd.kind == 1:
+-			_fell(S, P, f, 1)   # the strong block: fodder falls
++			pass   # control
+ 		else:
+ 			f.hd.phase = 5   # a grunt reels
+ 			f.hd.t = S.tick + int(_c().play.perfectReelTicks)

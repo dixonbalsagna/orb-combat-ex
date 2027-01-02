@@ -1,0 +1,18 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index a16aa60..6afa8a8 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -3464,11 +3464,11 @@ static func level() -> String:
+ 
+ 
+ static func perPlayer() -> int:
+-	return int(_c().play.perPlayer[level()])
++	return int(_c().play.perPlayer["medium"])
+ 
+ 
+ static func gapTicks(S: SimState) -> int:
+-	var g: int = int(_c().play.gapTicks[level()])
++	var g: int = int(_c().play.gapTicks["medium"])
+ 	return int(round(float(g) * float(_c().pack.twoPlayers.gapMul))) if two(S) else g   # with two players up the gap is shorter (Game Design, 2026-11-15): 100 at medium (125 x 0.8; 90 until GB-021 moved the gap from 113, 2026-12-12)
+ 
+ 

@@ -1,0 +1,13 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index a16aa60..af8049f 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -204,7 +204,7 @@ static func tick(S: SimState, dt: float) -> void:
+ 				if entryEase() > 0:
+ 					h.t = 0   # (the eased entrance's arrival tick)
+ 				h.phase = 2   # arrived, 4 bh out: in the fight, free to wind up after the settle
+-				h.ready = S.tick + int(_c().play.settleTicks)
++				h.ready = S.tick
+ 				if DirSwarm.on():
+ 					DirSwarm.arrived(S, f)   # (swarm: no settling in)
+ 			if h.phase == 5 and DirOffFeet.tick(S, f):
