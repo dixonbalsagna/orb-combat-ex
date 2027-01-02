@@ -4258,7 +4258,14 @@ func _guardRules() -> String:
 ## and 1 are the pair; a body past them stands beyond the second, GUARD_SPACING apart, facing the first, with the first
 ## as his opponent; he is idle unless the setup's ai names him. Matches of 3, 4 and 5 bodies run with the pair's AI and
 ## replay to the same hash; the hash walks every body; the replay records every slot (a 1v1's header is as it was); an
-## intro brings in the pair only, and digs no crater under a guard; six slots, or an unknown id, play the default pairing.
+## intro brings in the pair only, and digs no crater under a guard; more slots than a match holds, or an unknown id, play the default pairing.
+func _tooMany() -> Array:   # one slot more than a match holds
+	var a: Array = []
+	a.resize(SimRoster.MAX_BODIES + 1)
+	a.fill("RIVAL")
+	return a
+
+
 func _nBodies() -> String:
 	var three: Array = ["PROTAGONIST", "RIVAL", "REFERENCE"]
 	var five: Array = ["PROTAGONIST", "RIVAL", "REFERENCE", "REFERENCE", "REFERENCE"]
@@ -4357,10 +4364,10 @@ func _nBodies() -> String:
 	if K.craters.size() != 2:
 		return "the skipped intro dug %d craters with a guard present" % K.craters.size()
 	SimCore.dispose(K)
-	# six slots, and an unknown id among five, play the default pairing
+	# one slot too many, and an unknown id among five, play the default pairing
 	FighterData.quiet = true
 	var out: String = ""
-	for badSlots in [five + ["RIVAL"], ["PROTAGONIST", "RIVAL", "NOBODY"]]:
+	for badSlots in [_tooMany(), ["PROTAGONIST", "RIVAL", "NOBODY"]]:
 		var D := SimCore.createSim()
 		SimCore.newMatch(D, 5, {}, {"slots": badSlots})
 		if D.fighters.size() != 2 or D.fighters[0].id != "PROTAGONIST":
@@ -4371,7 +4378,7 @@ func _nBodies() -> String:
 
 
 ## A match's setup names the fighters the data has. Slots that are not 2 to 5 such fighters (an id nobody has, one id,
-## six, a number) play the default pairing: the match is the default match to the hash.
+## too many, a number) play the default pairing: the match is the default match to the hash.
 func _slotGuard() -> String:
 	var want: String = ""
 	var D := SimCore.createSim()
@@ -4384,7 +4391,7 @@ func _slotGuard() -> String:
 	SimCore.dispose(D)
 	FighterData.quiet = true
 	var out: String = ""
-	for bad in [["NOBODY", "RIVAL"], ["PROTAGONIST"], ["PROTAGONIST", "RIVAL", "REFERENCE", "REFERENCE", "REFERENCE", "REFERENCE"], [1, 2], []]:
+	for bad in [["NOBODY", "RIVAL"], ["PROTAGONIST"], _tooMany(), [1, 2], []]:
 		var S := SimCore.createSim()
 		SimCore.newMatch(S, 5, {}, {"slots": bad})
 		if S.fighters.size() != 2 or S.fighters[0].id != "PROTAGONIST" or S.fighters[1].id != "RIVAL":

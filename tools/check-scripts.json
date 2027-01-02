@@ -31,7 +31,8 @@
     "render/camera/tests/second_match_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/camera/pending/second-match, 29 December 2026) and gets its CI step in the commit that turns the switch on",
     "render/vfx/tools/debris_ground_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/vfx/pending/debris-reads, 29 December 2026) and gets its CI step in the commit that turns the switch on",
     "sim/director/tools/pile_chase_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/director/pending/pile-chase, 29 December 2026) and gets its CI step in the commit that turns the switch on",
-    "sim/world/tools/lake_front_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/world/pending/lake-front, 29 December 2026) and gets its CI step in the commit that turns the switch on"
+    "sim/world/tools/lake_front_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/world/pending/lake-front, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+    "sim/core/tools/horde_places_check.gd": "Simulation's, for a match that asks for more horde places than three. Not yet a CI step; run it when sim/core/horde.gd changes."
   },
   "ciGlobs": [
     {
