@@ -1,0 +1,337 @@
+World: the living world, part 3 whole (on 0 to 4): all eight roles, and the redraw across water now runs until no land changes. Capital: a state quarter beside downtown with the crown tower, which no other city keeps. Timber: mill yard, mill_stack. Farm: farmstead, grain_silo (on the slab shape until Art names one; pit_head stands on shaft the same way). Resort: promenade, pavilion. Market town: more shops, no district. Three more landmark rows in data/biomes/settlements.json, outside the switch (the data hash moves once, with 4-roles'). NOT parsed, not run.
+diff --git a/data/biomes/settlements.json b/data/biomes/settlements.json
+index ec9aaaf..b2e7c2d 100644
+--- a/data/biomes/settlements.json
++++ b/data/biomes/settlements.json
+@@ -104,6 +104,30 @@
+       "height_bh": 14,
+       "hp_mult": 1.5,
+       "pop_mult": 0.5
++    },
++    {
++      "key": "mill_stack",
++      "width_bh": 2,
++      "shape": "chimney",
++      "height_bh": 16,
++      "hp_mult": 1.5,
++      "pop_mult": 0.5
++    },
++    {
++      "key": "grain_silo",
++      "width_bh": 5,
++      "shape": "slab",
++      "height_bh": 16,
++      "hp_mult": 1.5,
++      "pop_mult": 0.5
++    },
++    {
++      "key": "pavilion",
++      "width_bh": 10,
++      "shape": "hall",
++      "height_bh": 9,
++      "hp_mult": 1.5,
++      "pop_mult": 0.5
+     }
+   ],
+   "settlements": [
+diff --git a/data/biomes/survey.json b/data/biomes/survey.json
+index e9a44f6..cb7cad1 100644
+--- a/data/biomes/survey.json
++++ b/data/biomes/survey.json
+@@ -6,13 +6,23 @@
+   "farmStrong": 100,
+   "roles": false,
+   "worksAtFlatEnd": true,
+-  "_roleRows": "Roles, the first three of the table (Orb's stand-in, 2 January): a town of the role gets one district at one end of its street, made from an archetype's district (from) with these buildings, and one sign at its outer end. Shares come out of the place's largest district. end: water (the flat end where the sea lies across the street or nowhere) or flat. Every number is a first value.",
++  "capitalOnly": "crown_tower",
++  "_roleRows": "The eight roles of the table (Orb's stand-in, 2 January): a town of the role gets one district, made from an archetype's district (from) with these buildings, and one sign at its outer end (the capital: beside downtown, in the middle; a market town: no district, its core's shops go to shopWeight). capitalOnly: a sign only the capital keeps. dry back: with no sea at either end, the end away from the flat one. noSigns, noShapes: taken out of the whole place. Shares come out of the place's largest district. end: water (the flat end where the sea lies across the street or nowhere), flat or middle. Every number is a first value.",
+   "roleRows": {
+     "mining town": { "from": ["bellgate", "industrial"], "name": "pit_yard", "look": "industrial", "end": "flat", "shareTown": 0.25, "shareCity": 0.12, "height_bh": 5,
+-      "kinds": [{ "kind": "house", "shape": "warehouse", "weight": 0.55 }, { "kind": "house", "shape": "shed", "weight": 0.45 }], "sign": "pit_head" },
++      "kinds": [{ "kind": "house", "shape": "warehouse", "weight": 0.55 }, { "kind": "house", "shape": "shed", "weight": 0.45 }], "sign": "pit_head", "noSigns": ["chimney_stack"], "noShapes": ["chimney"] },
+     "fishing town": { "from": ["netmend", "harbour"], "name": "fish_quay", "look": "harbour", "end": "water", "shareTown": 0.25, "shareCity": 0.0, "height_bh": 3.5,
+       "kinds": [{ "kind": "house", "shape": "shed", "weight": 0.6 }, { "kind": "house", "shape": "house", "weight": 0.4 }], "sign": "signal_mast" },
+     "port": { "from": ["netmend", "harbour"], "name": "port_harbour", "look": "harbour", "end": "water", "shareTown": 0.35, "shareCity": 0.14, "height_bh": 5,
+-      "kinds": [{ "kind": "house", "shape": "warehouse", "weight": 0.6 }, { "kind": "house", "shape": "shed", "weight": 0.25 }, { "kind": "tower", "shape": "crane", "weight": 0.15, "height_bh": { "median": 18, "spread": 0.2, "min": 12, "max": 25 }, "width_bh": [1.5, 2.5] }], "sign": "lighthouse" }
++      "kinds": [{ "kind": "house", "shape": "warehouse", "weight": 0.6 }, { "kind": "house", "shape": "shed", "weight": 0.25 }, { "kind": "tower", "shape": "crane", "weight": 0.15, "height_bh": { "median": 18, "spread": 0.2, "min": 12, "max": 25 }, "width_bh": [1.5, 2.5] }], "sign": "lighthouse" },
++    "capital": { "from": ["bellgate", "downtown"], "name": "state_quarter", "look": "downtown", "end": "middle", "shareTown": 0.0, "shareCity": 0.1, "height_bh": 14, "min_bh": 9, "max_bh": 24,
++      "kinds": [{ "kind": "tower", "shape": "hall", "weight": 0.5 }, { "kind": "tower", "shape": "stepped", "weight": 0.5 }], "sign": "crown_tower" },
++    "timber town": { "from": ["outskirts", "village_core"], "name": "mill_yard", "look": "village_workshop", "end": "flat", "shareTown": 0.25, "shareCity": 0.1, "height_bh": 4.5,
++      "kinds": [{ "kind": "house", "shape": "sawtooth", "weight": 0.4 }, { "kind": "house", "shape": "shed", "weight": 0.4 }, { "kind": "house", "shape": "house", "weight": 0.2 }], "sign": "mill_stack" },
++    "farm town": { "from": ["outskirts", "village_core"], "name": "farmstead", "look": "village_workshop", "end": "flat", "shareTown": 0.25, "shareCity": 0.1, "height_bh": 4, "gapMul": 1.5,
++      "kinds": [{ "kind": "house", "shape": "thatch", "weight": 0.5 }, { "kind": "house", "shape": "shed", "weight": 0.35 }, { "kind": "house", "shape": "house", "weight": 0.15 }], "sign": "grain_silo" },
++    "resort": { "from": ["outskirts", "village_core"], "name": "promenade", "look": "suburb", "end": "water", "dry": "back", "shareTown": 0.3, "shareCity": 0.12, "height_bh": 6, "spread": 0.1, "gapLeast": true,
++      "kinds": [{ "kind": "house", "shape": "terrace", "weight": 0.8 }, { "kind": "house", "shape": "shop", "weight": 0.2 }], "sign": "pavilion" },
++    "market town": { "shopWeight": 0.35 }
+   }
+ }
+diff --git a/sim/world/survey.gd b/sim/world/survey.gd
+index e97972b..b6a6cf8 100644
+--- a/sim/world/survey.gd
++++ b/sim/world/survey.gd
+@@ -103,34 +103,39 @@ static func strangers(T: Dictionary, at: PackedInt32Array) -> PackedInt32Array:
+ 	var out: PackedInt32Array = (T["tNum"] as PackedInt32Array).duplicate()
+ 	var land: PackedInt32Array = T["tLand"]
+ 	var n: int = int(T["n"])
+-	for l in range(1, int(T["nl"])):
+-		var a: int = -1
+-		var b: int = -1
+-		var best: int = 1 << 62
+-		for i in range(n):
+-			if land[i] != l:
+-				continue
+-			for j in range(n):
+-				if land[j] == l:
++	for turn in range(8):   # until no land changes: one compared with a neighbor that draws later is looked at again
++		var changed: bool = false
++		for l in range(1, int(T["nl"])):
++			var a: int = -1
++			var b: int = -1
++			var best: int = 1 << 62
++			for i in range(n):
++				if land[i] != l:
+ 					continue
+-				var d: int = 0
+-				for c in range(3):
+-					d += (at[i * 3 + c] - at[j * 3 + c]) * (at[i * 3 + c] - at[j * 3 + c])
+-				if d < best:
+-					best = d
+-					a = i
+-					b = j
+-		if a < 0 or svSetOf(out[a * 4]) != svSetOf(out[b * 4]):
+-			continue
+-		for k in range(8):
+-			var street: int = int(SV_NUM_LO[0]) + svHash(int(T["seed"]), 7000 + l, k * 4) % (int(SV_NUM_HI[0]) - int(SV_NUM_LO[0]) + 1)
+-			if svSetOf(street) == svSetOf(out[b * 4]):
++				for j in range(n):
++					if land[j] == l:
++						continue
++					var d: int = 0
++					for c in range(3):
++						d += (at[i * 3 + c] - at[j * 3 + c]) * (at[i * 3 + c] - at[j * 3 + c])
++					if d < best:
++						best = d
++						a = i
++						b = j
++			if a < 0 or svSetOf(out[a * 4]) != svSetOf(out[b * 4]):
+ 				continue
+-			for i in range(n):
+-				if land[i] == l:
+-					out[i * 4] = street
+-					for q in range(1, 4):
+-						out[i * 4 + q] = int(SV_NUM_LO[q]) + svHash(int(T["seed"]), 7000 + l, k * 4 + q) % (int(SV_NUM_HI[q]) - int(SV_NUM_LO[q]) + 1)
++			for k in range(8):
++				var street: int = int(SV_NUM_LO[0]) + svHash(int(T["seed"]), 7000 + l, (turn * 8 + k) * 4) % (int(SV_NUM_HI[0]) - int(SV_NUM_LO[0]) + 1)
++				if svSetOf(street) == svSetOf(out[b * 4]):
++					continue
++				for i in range(n):
++					if land[i] == l:
++						out[i * 4] = street
++						for q in range(1, 4):
++							out[i * 4 + q] = int(SV_NUM_LO[q]) + svHash(int(T["seed"]), 7000 + l, (turn * 8 + k) * 4 + q) % (int(SV_NUM_HI[q]) - int(SV_NUM_LO[q]) + 1)
++				changed = true
++				break
++		if not changed:
+ 			break
+ 	return out
+ 
+@@ -158,6 +163,9 @@ static func applyRole(sd: Dictionary, P: WorldPlanet.Planet, id: int, city: bool
+ 		return
+ 	var plus: bool = int(T["tFlatEnd"][id]) == 1
+ 	var list: Array = sd.districts
++	var role: String = SV_ROLES[int(T["tRole"][id])]
++	if city and role != "capital":
++		_dropSign(list, String(data().get("capitalOnly", "")))
+ 	if city and data().get("worksAtFlatEnd", false) == true:
+ 		for i in range(list.size()):
+ 			if String(list[i].name) == "industrial":
+@@ -168,20 +176,18 @@ static func applyRole(sd: Dictionary, P: WorldPlanet.Planet, id: int, city: bool
+ 				else:
+ 					list.insert(0, works)
+ 				break
+-	var row = data().get("roleRows", {}).get(SV_ROLES[int(T["tRole"][id])])
++	var row = data().get("roleRows", {}).get(role)
+ 	if row == null:
+ 		return
++	if row.has("shopWeight"):   # a market town: no district of its own, more shops in its core
++		for dd in list:
++			if String(dd.name) == "village_core":
++				for kd in dd.kinds:
++					kd["weight"] = float(row.shopWeight) if String(kd.shape) == "shop" else 1.0 - float(row.shopWeight)
++		return
+ 	var share: float = float(row.shareCity) if city else float(row.shareTown)
+ 	if share <= 0.0:
+ 		return
+-	var at: bool = plus
+-	var sea: int = int(T["tSea"][id])
+-	if String(row.end) == "water" and sea >= 0 and sea < 8:
+-		var yaw: int = posmod(int(floor(WorldPlan.yawOf(P, id) * 18000.0 / SimMathx.PI + 0.5)), 18000)
+-		var off: int = posmod(sea - (svEndStart(yaw, 8) + 1), 8)
+-		off = mini(off, 8 - off)
+-		if off != 2:   # 2: the sea lies across the street, so the flat end decides
+-			at = off < 2
+ 	var d: Dictionary = {}
+ 	for s in WorldSettle.data().settlements:
+ 		if s.id == row["from"][0]:
+@@ -190,23 +196,59 @@ static func applyRole(sd: Dictionary, P: WorldPlanet.Planet, id: int, city: bool
+ 					d = (dd as Dictionary).duplicate(true)
+ 	if d.is_empty():
+ 		return
+-	d.name = row.name
+-	d.look = row.look
+-	d.share = share
+-	d.kinds = (row.kinds as Array).duplicate(true)
++	for key in row.get("noSigns", []):
++		_dropSign(list, String(key))
++	var none: Array = row.get("noShapes", [])
++	if not none.is_empty():
++		for dd in list:
++			var left: Array = (dd.kinds as Array).filter(func(k): return not none.has(k.shape))
++			if not left.is_empty():
++				dd["kinds"] = left
++	var at: bool = plus
++	if String(row.end) == "water":
++		var sea: int = int(T["tSea"][id])
++		var off: int = 2
++		if sea >= 0 and sea < 8:
++			var yaw: int = posmod(int(floor(WorldPlan.yawOf(P, id) * 18000.0 / SimMathx.PI + 0.5)), 18000)
++			off = posmod(sea - (svEndStart(yaw, 8) + 1), 8)
++			off = mini(off, 8 - off)
++		if off != 2:   # 2: the sea lies across the street, or nowhere
++			at = off < 2
++		elif String(row.get("dry", "flat")) == "back":
++			at = not plus
++	d["name"] = row.name
++	d["look"] = row.look
++	d["share"] = share
++	d["kinds"] = (row.kinds as Array).duplicate(true)
+ 	d["height_bh"]["median"] = float(row.height_bh)
+-	d.landmarks = [{"key": row.sign, "place": "end" if at else "start", "row": 1}]
++	for pair in [["min_bh", "min"], ["max_bh", "max"], ["spread", "spread"]]:
++		if row.has(pair[0]):
++			d["height_bh"][pair[1]] = float(row[pair[0]])
++	var gap: Array = d["gap_bh"]
++	var gapMul: float = float(row.get("gapMul", 1.0))
++	d["gap_bh"] = [float(gap[0]) * gapMul, float(gap[0 if row.get("gapLeast", false) else 1]) * gapMul]
++	var middle: bool = String(row.end) == "middle"
++	d["landmarks"] = [{"key": row.sign, "place": "centre" if middle else ("end" if at else "start"), "row": int(d["rows"][0]) if middle else 1}]
++	_dropSign(list, String(row.sign))
+ 	var big: int = 0
+ 	for i in range(list.size()):
+ 		if float(list[i].share) > float(list[big].share):
+ 			big = i
+-	list[big].share = float(list[big].share) - share
+-	if at:
++	list[big]["share"] = float(list[big].share) - share
++	if middle:
++		list.insert(big + 1, d)
++	elif at:
+ 		list.append(d)
+ 	else:
+ 		list.insert(0, d)
+ 
+ 
++static func _dropSign(list: Array, key: String) -> void:
++	for dd in list:
++		if dd.has("landmarks"):
++			dd["landmarks"] = (dd.landmarks as Array).filter(func(m): return String(m.key) != key)
++
++
+ static func make(P: WorldPlanet.Planet) -> Dictionary:
+ 	return svMake(_inputs(P, WorldDeep.of(P)))
+ 
+diff --git a/sim/world/tools/survey_looks_check.gd b/sim/world/tools/survey_looks_check.gd
+index 2afc39f..0bdac3e 100644
+--- a/sim/world/tools/survey_looks_check.gd
++++ b/sim/world/tools/survey_looks_check.gd
+@@ -175,7 +175,9 @@ func _alike(T: Dictionary, num: PackedInt32Array, at: PackedInt32Array) -> Array
+ 	return out
+ 
+ 
+-const SIGNS: Dictionary = {"mining town": "pit_head", "fishing town": "signal_mast", "port": "lighthouse"}
++const SIGNS: Dictionary = {"mining town": "pit_head", "fishing town": "signal_mast", "port": "lighthouse", "capital": "crown_tower", "timber town": "mill_stack",
++	"farm town": "grain_silo", "resort": "pavilion", "market town": "village_hall"}
++const NEW: Array = ["pit_head", "signal_mast", "mill_stack", "grain_silo", "pavilion"]
+ 
+ 
+ func _signs(S: SimState) -> Dictionary:   # place: [landmark indices standing]
+@@ -199,12 +201,17 @@ func _roles(S: SimState, planet: int, today: Dictionary) -> void:
+ 		var towns: int = 0
+ 		var have: int = 0
+ 		for id in range(int(T["n"])):
+-			if WorldSurvey.SV_ROLES[int(T["tRole"][id])] != role:
++			if WorldSurvey.SV_ROLES[int(T["tRole"][id])] != role or (role == "market town" and int(P.kind[id]) == WorldPlanet.KIND_CITY):   # a market city keeps its ledger hall
+ 				continue
+ 			towns += 1
+ 			if (at.get(id, []) as Array).has(li):
+ 				have += 1
+ 		_say(towns == 0 or have * 10 >= towns * 8, "planet %d roles: %d of %d places of the role %s have their %s standing (bar 8 in 10)" % [planet, have, towns, role, SIGNS[role]])
++	var crowns: int = 0
++	for list in at.values():
++		if list.has(WorldSettle.landmarkIndex("crown_tower")):
++			crowns += 1
++	_say(crowns == 1, "planet %d roles: the crown tower stands in the capital alone (%d places)" % [planet, crowns])
+ 	var on: Dictionary = _cities(S, P)
+ 	var short: Array = []
+ 	for id in on:
+@@ -214,8 +221,11 @@ func _roles(S: SimState, planet: int, today: Dictionary) -> void:
+ 	WorldSurvey.setRoles(false)
+ 	_match(S, planet)
+ 	var left: int = 0
+-	var mast: int = WorldSettle.landmarkIndex("signal_mast")
+-	var pit: int = WorldSettle.landmarkIndex("pit_head")
+-	for list in _signs(S).values():
+-		left += list.count(mast) + list.count(pit)
+-	_say(mast > 0 and pit > 0 and left == 0, "planet %d control: roles off, no pit head or mast stands (%d)" % [planet, left])
++	var known: int = 0
++	for key in NEW:
++		var li: int = WorldSettle.landmarkIndex(key)
++		if li > 0:
++			known += 1
++		for list in _signs(S).values():
++			left += list.count(li)
++	_say(known == NEW.size() and left == 0, "planet %d control: roles off, none of the new signs stands (%d)" % [planet, left])
+diff --git a/tools/schemas/biomes-survey.schema.json b/tools/schemas/biomes-survey.schema.json
+index 3e3a118..8f5fb97 100644
+--- a/tools/schemas/biomes-survey.schema.json
++++ b/tools/schemas/biomes-survey.schema.json
+@@ -4,7 +4,7 @@
+   "title": "biomes.survey/1",
+   "description": "data/biomes/survey.json: the survey of a planet's towns (WorldSurvey). Policy: every key required, closed except notes.",
+   "type": "object",
+-  "required": ["schema", "_about", "enabled", "looks", "farmStrong", "roles", "worksAtFlatEnd", "roleRows"],
++  "required": ["schema", "_about", "enabled", "looks", "farmStrong", "roles", "worksAtFlatEnd", "capitalOnly", "roleRows"],
+   "additionalProperties": false,
+   "patternProperties": { "^_": true },
+   "properties": {
+@@ -15,18 +15,28 @@
+     "farmStrong": { "type": "integer", "minimum": 0, "maximum": 150 },
+     "roles": { "type": "boolean" },
+     "worksAtFlatEnd": { "type": "boolean" },
++    "capitalOnly": { "type": "string" },
+     "roleRows": { "type": "object", "additionalProperties": { "$ref": "#/$defs/role" }, "propertyNames": { "enum": ["capital", "port", "fishing town", "mining town", "timber town", "farm town", "resort", "market town"] } }
+   },
+   "$defs": {
+     "role": {
+       "type": "object",
+-      "required": ["from", "name", "look", "end", "shareTown", "shareCity", "height_bh", "kinds", "sign"],
++      "anyOf": [{ "required": ["from", "name", "look", "end", "shareTown", "shareCity", "height_bh", "kinds", "sign"] }, { "required": ["shopWeight"] }],
+       "additionalProperties": false,
+       "properties": {
+         "from": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 },
+         "name": { "type": "string" },
+         "look": { "type": "string" },
+-        "end": { "enum": ["water", "flat"] },
++        "end": { "enum": ["water", "flat", "middle"] },
++        "dry": { "enum": ["flat", "back"] },
++        "shopWeight": { "type": "number", "minimum": 0, "maximum": 1 },
++        "min_bh": { "type": "number", "minimum": 1 },
++        "max_bh": { "type": "number", "maximum": 30 },
++        "spread": { "type": "number", "minimum": 0, "maximum": 1 },
++        "gapMul": { "type": "number", "minimum": 0.5, "maximum": 3 },
++        "gapLeast": { "type": "boolean" },
++        "noSigns": { "type": "array", "items": { "type": "string" } },
++        "noShapes": { "type": "array", "items": { "type": "string" } },
+         "shareTown": { "type": "number", "minimum": 0, "maximum": 0.5 },
+         "shareCity": { "type": "number", "minimum": 0, "maximum": 0.5 },
+         "height_bh": { "type": "number", "minimum": 1, "maximum": 20 },
