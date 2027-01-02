@@ -1,0 +1,789 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  a7:
+    name: "Ground ahead, nearest room only, planet 7"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a7-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a7-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a7-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20 --aheadroom=1 --aheadline=0 --aheadsoon=0" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 7 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  a4:
+    name: "Ground ahead, nearest room only, planet 4"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a4-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a4-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a4-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20 --aheadroom=1 --aheadline=0 --aheadsoon=0" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 4 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  a5:
+    name: "Ground ahead, nearest room only, planet 5"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a5-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a5-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a5-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20 --aheadroom=1 --aheadline=0 --aheadsoon=0" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 5 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  a9:
+    name: "Ground ahead, nearest room only, planet 9"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a9-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a9-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a9-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20 --aheadroom=1 --aheadline=0 --aheadsoon=0" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 9 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  b7:
+    name: "Ground ahead, the whole round, planet 7"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b7-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 7 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  b4:
+    name: "Ground ahead, the whole round, planet 4"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b4-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b4-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b4-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 4 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  b5:
+    name: "Ground ahead, the whole round, planet 5"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b5-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b5-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b5-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 5 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  b9:
+    name: "Ground ahead, the whole round, planet 9"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b9-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b9-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b9-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 9 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  c7:
+    name: "Ground ahead, the whole round first, planet 7"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/c7-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c7-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c7-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20 --aheadfirst" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 7 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  c4:
+    name: "Ground ahead, the whole round first, planet 4"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/c4-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c4-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c4-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20 --aheadfirst" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 4 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  c5:
+    name: "Ground ahead, the whole round first, planet 5"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/c5-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c5-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c5-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20 --aheadfirst" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 5 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  c9:
+    name: "Ground ahead, the whole round first, planet 9"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/c9-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c9-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c9-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          grep -qx one_pass qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo one_pass >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20 --aheadfirst" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 9 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  d7:
+    name: "Ground ahead, the whole round, tiles made as now, planet 7"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/d7-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d7-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d7-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 7 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  d4:
+    name: "Ground ahead, the whole round, tiles made as now, planet 4"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/d4-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d4-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d4-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 4 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  d5:
+    name: "Ground ahead, the whole round, tiles made as now, planet 5"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/d5-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d5-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d5-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 5 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  d9:
+    name: "Ground ahead, the whole round, tiles made as now, planet 9"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/d9-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d9-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d9-2.patch
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+          grep -qx ground_ahead qa/start-ramp.txt || { echo >> qa/start-ramp.txt; echo ground_ahead >> qa/start-ramp.txt; }; sed -i '/^$/d' qa/start-ramp.txt; cat qa/start-ramp.txt | tr '\n' ' '
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles --aheadload=20" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 9 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t5:
+    name: "Ground ahead, as it is, planet 5"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t5-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t5-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t5-2.patch
+          true
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 5 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t9:
+    name: "Ground ahead, as it is, planet 9"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t9-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t9-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t9-2.patch
+          true
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 9 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t7:
+    name: "Ground ahead, as it is, planet 7"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t7-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t7-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t7-2.patch
+          true
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 7 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t4:
+    name: "Ground ahead, as it is, planet 4"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t4-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t4-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t4-2.patch
+          true
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (DRAWN=qa/start-drawn.gd SG_LIMIT=7200 SG_TRIAL=qa/start-ramp.txt SG_WORDS="--sg-rows --whytiles" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 4 big start) || true; grep -ha "SGLOAD" "$RUNNER_TEMP"/sg/logs/*.log | cut -c1-500 | head -n 40; grep -ha "SGWORK" "$RUNNER_TEMP"/sg/logs/start*.log | cut -c1-260 | head -n 60; [ "$(grep -hac SGWORK "$RUNNER_TEMP"/sg/logs/start*.log | head -1)" != 0 ]
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code

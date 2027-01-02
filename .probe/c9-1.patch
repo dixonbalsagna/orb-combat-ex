@@ -1,0 +1,523 @@
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index df51b8fa18011a0758f0fdbb9857f404ea667166..8243ec527bcd64b6a8ef000891578f411b4512d9 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -15,5 +15,7 @@
+   "bodiesStand": false,
+   "wetCopies": false,
+   "townPaint": false,
+-  "onePass": false
++  "onePass": false,
++  "groundAhead": false,
++  "ahead": { "loadSeconds": 12, "room": 1.2, "line": 2000, "soonSeconds": 1.5, "first": false }
+ }
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 87fd640bf29c6a6d0b61b2ae784e8295278c9841..6c86dc2508fae5aafa337f7e06f13696106df41e 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice", "ground_ahead"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/ground_ahead.gd b/render/core/ground_ahead.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..258f964bb1555855a1311efd28d6f2973dae9d21
+--- /dev/null
++++ b/render/core/ground_ahead.gd
+@@ -0,0 +1,129 @@
++extends RefCounted
++## THE GROUND AHEAD (RenderTileField.ahead_on; data/render/still-ground.json groundAhead and its numbers under ahead; docs/rendering/pending/ground-ahead/README.md). Which tiles a view can ask for hangs on how far they are from the
++## middle of the picture, never on which way the camera looks. So the tiles all round that middle are worked out here, with some to spare and as far along the line as the fight will carry it, and made before a picture needs them: while the
++## match loads, all of them; in play, what comes in reach next, after what the picture itself still lacks. A turn of the camera then finds everything made.
++##   A tile is asked for, or it isn't (RL-580, RL-594): by where the fight is and where it's going, never by the camera's way of looking or how much of the picture is new.
++
++const MASK: int = 0xFFFFFF           # a tile's key in a place of the list; above it its size, and above that how far the fight has to go before it's needed
++const LOAD_STEP: float = 1000.0      # the load looks at a place on the line this often
++
++static var visits: int = 64          # tiles looked at in one tick of play
++
++static var _middles: Dictionary = {} # tile -> its middle, for one size of planet
++static var _middles_l0: int = -1
++
++var _left := PackedInt32Array()      # still to look at in this round
++var _found := PackedInt64Array()     # what this round found missing
++var _ring: Dictionary = {}           # ... and every tile of it
++var _at := PackedVector3Array()      # the middles it's done for
++var _go := PackedFloat32Array()      # ... and how far the fight has to go to each
++var _tick: int = -1
++var _x: float = NAN                  # where the last round began, and when
++var _x_tick: int = 0
++var _v: float = 0.0                  # units a tick along the line
++
++
++## The load's: everything round the middle, and round the places up to `line` either way. At once.
++func load_all(field: RenderTileField, id: int, x: float, pv: Vector3, fr) -> void:
++	_start(field, x, pv, fr, _load_places())
++	while not _left.is_empty():
++		_look(field)
++	_hand_in(field, id)
++	_x = x
++	_x_tick = -1
++	_v = 0.0
++
++
++static func _load_places() -> PackedFloat32Array:
++	var out := PackedFloat32Array([0.0])
++	var d: float = LOAD_STEP
++	while d <= RenderTileField.ahead_line + 0.5:
++		out.append(d)
++		out.append(-d)
++		d += LOAD_STEP
++	return out
++
++
++## Play's: some of a round each tick; a new one begins when the last is handed in.
++func step(field: RenderTileField, id: int, tick: int, x: float, pv: Vector3, fr) -> void:
++	if tick == _tick:
++		return
++	_tick = tick
++	if _left.is_empty():
++		if not is_nan(_x) and _x_tick >= 0 and tick > _x_tick:
++			_v = SimWrap.sdx(_x, x) / float(tick - _x_tick)
++		_x = x
++		_x_tick = tick
++		var go: float = _v * 60.0 * RenderTileField.ahead_s
++		_start(field, x, pv, fr, PackedFloat32Array([0.0, go * 0.5, go]) if absf(go) > 100.0 else PackedFloat32Array([0.0]))
++	for n in range(visits):
++		if _left.is_empty():
++			break
++		_look(field)
++	if _left.is_empty():
++		_hand_in(field, id)
++
++
++func _start(field: RenderTileField, x: float, pv: Vector3, fr, places: PackedFloat32Array) -> void:
++	_found.clear()
++	_ring = {}
++	_at.clear()
++	_go.clear()
++	var here: Vector3 = field.dir_at(x, 0.0, fr)
++	for p in places:
++		_at.append((pv + field.dir_at(SimWrap.wrap(x + p), 0.0, fr) - here).normalized())
++		_go.append(absf(p))
++	_left.clear()
++	var n: int = RenderTileField.LEVEL0
++	if n != _middles_l0:
++		_middles.clear()
++		_middles_l0 = n
++	for f in range(6):
++		for j in range(n):
++			for i in range(n):
++				_left.append(RenderTileField.key_of(f, 0, i, j))
++
++
++## One tile: does a view from one of the places draw it in four, or nearly? Then its four are wanted, and looked at in their turn.
++func _look(field: RenderTileField) -> void:
++	var k: int = _left[_left.size() - 1]
++	_left.resize(_left.size() - 1)
++	var L: int = (k >> 3) & 7
++	var w: float = RenderTileField.edge() / float(RenderTileField.level_n(L))
++	var c: Vector3 = _middle(k)
++	var most: float = RenderLook.TILE_K * w   # (RenderTileGround._walk's own rule, and as far again as `room` says)
++	var need: float = INF
++	for p in range(_at.size()):
++		var ch: float = (c - _at[p]).length()
++		var d: float = ch * (1.0 + ch * ch / 24.0) * field.R
++		var over: float = maxf(d - w * 0.75, 0.0) - most
++		if over < most * (RenderTileField.ahead_room - 1.0):
++			need = minf(need, _go[p] + maxf(over, 0.0))
++	if need == INF:
++		return
++	var i: int = (k >> 6) & 511
++	var j: int = k >> 15
++	for q in range(4):
++		var ck: int = RenderTileField.key_of(k & 7, L + 1, i * 2 + (q & 1), j * 2 + (q >> 1))
++		_ring[ck] = true
++		if not field.has(ck):
++			_found.append((((int(need) << 3) | (L + 1)) << 24) | ck)
++		if L + 2 < RenderTileField.LEVELS:
++			_left.append(ck)
++
++
++func _hand_in(field: RenderTileField, id: int) -> void:
++	_found.sort()
++	field.ahead_set(id, _found.duplicate(), _ring)
++
++
++static func _middle(k: int) -> Vector3:
++	var c = _middles.get(k)
++	if c == null:
++		var n: int = RenderTileField.level_n((k >> 3) & 7)
++		var fc: Array = RenderTileField.FACES[k & 7]
++		var s: float = -1.0 + (float((k >> 6) & 511) + 0.5) * 2.0 / float(n)
++		var t: float = -1.0 + (float(k >> 15) + 0.5) * 2.0 / float(n)
++		c = ((fc[0] as Vector3) + (fc[1] as Vector3) * tan(s * PI / 4.0) + (fc[2] as Vector3) * tan(t * PI / 4.0)).normalized()
++		_middles[k] = c
++	return c
+diff --git a/render/core/ground_second.gd b/render/core/ground_second.gd
+index 8af88b48b4f343dae4781bebe3a0a58ea765ecfd..d58b26332960e1bb511405485cd57fb13f58afe9 100644
+--- a/render/core/ground_second.gd
++++ b/render/core/ground_second.gd
+@@ -23,6 +23,8 @@ var _had: Dictionary = {}
+ 
+ ## One look at the opening's picture with the ground's work after it, the pictures in turn. True: done.
+ func step(panes: Array, host: SimHost) -> bool:
++	if RenderTileField.ahead_on:
++		return _step_ahead(panes, host)
+ 	if not on:
+ 		return true
+ 	var who: Array = panes.filter(func(p) -> bool: return p._tiles != null and p._tiles.field != null)
+@@ -51,6 +53,38 @@ func step(panes: Array, host: SimHost) -> bool:
+ 	return false
+ 
+ 
++## The same for the ground ahead (RenderTileField.ahead_on): everything round the opening's picture, so that no turn and no climb finds ground that isn't made. It stops when all of it is, or when its time is over (ahead_load_s).
++func _step_ahead(panes: Array, host: SimHost) -> bool:
++	var who: Array = panes.filter(func(p) -> bool: return p._tiles != null and p._tiles.field != null)
++	var own: Array = who.filter(func(p) -> bool: return p.planet.source == null)
++	if own.is_empty():
++		return true
++	var f: RenderTileField = own[0]._tiles.field
++	var now: int = RenderTileField.clock_us()
++	if _from < 0:
++		_from = now
++		_wall = Time.get_ticks_usec()
++		_had = _whole(who)
++		for p in who:
++			p._tiles.ahead_load(host)
++		return false
++	var left: int = int(RenderTileField.ahead_load_s * float(LIMIT_STEADY_US if RenderTileField.steady_fill else LIMIT_US)) - (now - _from)
++	var whole: bool = f.ahead_done() and (f.feet_left() == 0 or _idle >= STILL)
++	if whole or left <= _longest:
++		var n: int = 0
++		for k in _whole(own):
++			n += 0 if _had.has(k) else 1
++		for p in who:
++			p._tiles.at_load(host, STEP_US)   # the picture's choice of tiles again, from what's there now
++		told = {"tiles": n, "us": now - _from, "wall_ms": float(Time.get_ticks_usec() - _wall) / 1000.0, "steps": _steps, "clock": "the work clock" if RenderTileField.steady_fill else "the wall", "why": "all of it is made" if whole else "the time is up", "round": f.ahead_count()}
++		return true
++	var slice: int = mini(STEP_US, left)
++	_idle = _idle + 1 if 2 * own[0]._tiles.ahead_fill(slice) < slice else 0
++	_steps += 1
++	_longest = maxi(_longest, RenderTileField.clock_us() - now)
++	return false
++
++
+ ## The tiles that are made whole, by picture.
+ static func _whole(who: Array) -> Dictionary:
+ 	var out: Dictionary = {}
+diff --git a/render/core/main.gd b/render/core/main.gd
+index cbdeb31a779def55be0452d7856046d96c114633..07b80801877acb0297271d26127ae37989fe890f 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -338,6 +338,7 @@ func _ready() -> void:
+ 	RenderTileField.floor_at_points = (RenderTileGround.still_data().get("floorPoints", false) == true or args.has("floorpoints")) and not args.has("nofloorpoints")   # a new crater's level floor as the tiles will have it, from its first picture on
+ 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+ 	RenderTileField.one_pass = (RenderTileGround.still_data().get("onePass", false) == true or args.has("onepass")) and not args.has("noonepass")   # a new ground tile is made in one pass (data/render/still-ground.json)
++	RenderTileField.ahead_words(RenderTileGround.still_data(), args)   # the ground all round the fight is made while the match loads, and ahead of it in play (data/render/still-ground.json groundAhead)
+ 	RenderTileField.copies_wet = (RenderTileGround.still_data().get("wetCopies", false) == true or args.has("wetcopies")) and not args.has("nowetcopies")   # a ground tile with water in it is copied for a trench as a dry one is (data/render/still-ground.json wetCopies)
+ 	RenderTileField.wet_step = RenderTileField.WET_STEP_FINE if RenderTileField.copies_wet and RenderTileField.wet_deep else RenderTileField.WET_STEP
+ 	RenderTileField.town_paint = (RenderTileGround.still_data().get("townPaint", false) == true or args.has("townpaint")) and not args.has("notownpaint")   # a village's ground keeps its colour once the match runs (data/render/still-ground.json townPaint)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 6e65f1be1d711906b4816649e9cc821c17e870c7..9529565d0b1309e19b21c3ea428c57fc1c04cb2d 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -828,6 +828,8 @@ func begin_wants(pane_id: int) -> void:
+ ## A pane no longer draws: its tiles can go.
+ func forget_wants(pane_id: int) -> void:
+ 	_live.erase(pane_id)
++	_ahead.erase(pane_id)
++	_ahead_ring.erase(pane_id)
+ 
+ 
+ ## The layer tile k can take: its own place where its size is kept (RenderTileStore), else a free one, else the least recently wanted that no pane is using. -1 when there is none.
+@@ -845,6 +847,11 @@ func _free_slot(k: int) -> int:
+ 				if keys.has(_keys[q]):
+ 					used = true
+ 					break
++			if not used and k == _ahead_key:   # (ground made ahead never takes the place of other ground kept for the same)
++				for ring in _ahead_ring.values():
++					if ring.has(_keys[q]):
++						used = true
++						break
+ 			if not used:
+ 				oldest = _stamp[q]
+ 				slot = q
+@@ -867,6 +874,82 @@ func want(k: int, dist: float, show: float = 0.0) -> void:
+ 		_wanted[k] = dist
+ 
+ 
++## THE GROUND AHEAD (render/core/ground_ahead.gd; data/render/still-ground.json groundAhead, its numbers under ahead). Each view's list of the tiles round it that aren't made, the soonest needed first, and all the tiles round it. They're
++## made when nothing in a picture waits (ahead_first: those no picture looks at go before those one does), and while the match loads (render/core/ground_second.gd).
++static var ahead_on: bool = false
++static var ahead_load_s: float = 0.0    # the load goes on for them so long, at most
++static var ahead_room: float = 1.0      # so many times as far as a view asks for them itself
++static var ahead_line: float = 0.0      # the load makes them round the places so far along the line too
++static var ahead_s: float = 0.0         # play makes them round where the fight will be in so many seconds
++static var ahead_first: bool = false
++var _ahead: Dictionary = {}             # view -> [its list (GroundAhead), how far through it we are]
++var _ahead_ring: Dictionary = {}        # view -> all its tiles
++var _ahead_key: int = -1                # the last tile taken from a list
++
++
++## The switch and its numbers, from the data and the words of the command line.
++static func ahead_words(d: Dictionary, args: Dictionary) -> void:
++	ahead_on = (d.get("groundAhead", false) == true or args.has("groundahead")) and not args.has("nogroundahead")
++	var n: Dictionary = d.get("ahead", {})
++	ahead_load_s = float(args.get("aheadload", n.get("loadSeconds", 0.0)))
++	ahead_room = float(args.get("aheadroom", n.get("room", 1.0)))
++	ahead_line = float(args.get("aheadline", n.get("line", 0.0)))
++	ahead_s = float(args.get("aheadsoon", n.get("soonSeconds", 0.0)))
++	ahead_first = (n.get("first", false) == true or args.has("aheadfirst")) and not args.has("noaheadfirst")
++
++
++func ahead_set(id: int, list: PackedInt64Array, ring: Dictionary) -> void:
++	_ahead[id] = [list, 0]
++	_ahead_ring[id] = ring
++	for k in ring:
++		if _layer.has(k):
++			_stamp[int(_layer[k])] = _frame
++
++
++## The next tile of the lists, -1 when there is none or no room for it. unseen: only one no picture looks at.
++func _ahead_pick(unseen: bool) -> int:
++	var code: int = 9223372036854775807
++	for id in _ahead:
++		var e: Array = _ahead[id]
++		var list: PackedInt64Array = e[0]
++		var at: int = int(e[1])
++		while at < list.size() and not _ahead_lacks(int(list[at] & 0xFFFFFF)):
++			at += 1
++		e[1] = at
++		while unseen and at < list.size() and (_looked_at(int(list[at] & 0xFFFFFF)) or not _ahead_lacks(int(list[at] & 0xFFFFFF))):
++			at += 1
++		if at < list.size():
++			code = mini(code, list[at])
++	if code == 9223372036854775807:
++		return -1
++	_ahead_key = int(code & 0xFFFFFF)
++	if _free_slot(_ahead_key) >= 0:
++		return _ahead_key
++	for id in _ahead:
++		_ahead[id] = [PackedInt64Array(), 0]   # every place holds ground that's needed sooner: till the next round
++	return -1
++
++
++## Is tile k still to be made, and made like any other? (One a hit has marked is left to the view that first wants it, which has its own way with it: want.)
++func _ahead_lacks(k: int) -> bool:
++	return not _layer.has(k) and not _dug.has(k) and not _door.has(k) and not _on_draft(k)
++
++
++func ahead_done() -> bool:
++	return _job_key < 0 and _held.is_empty() and _ahead_pick(false) < 0
++
++
++## For tools: [the tiles round the views, how many of them aren't made].
++func ahead_count() -> Array:
++	var all: Dictionary = {}
++	for ring in _ahead_ring.values():
++		all.merge(ring)
++	var lack: int = 0
++	for k in all:
++		lack += 0 if _layer.has(k) else 1
++	return [all.size(), lack]
++
++
+ ## Ask for the ground under a place the camera will reach: strip x on the line (fr: the frame to read it through), the line
+ ## either side and three depths, level 1 first so something finer than the bake is there soonest. The meteor's send names its
+ ## landing here; RenderTileGround looks ahead of anything flying fast. A tile already there, or already asked for, is left.
+@@ -963,6 +1046,8 @@ func fill(budget_us: int) -> void:
+ 						break
+ 				if best >= 0:
+ 					break
++			if best < 0 and ahead_on and ahead_first:
++				best = _ahead_pick(true)
+ 			if best < 0 and queue_on and not _show.is_empty():
+ 				var most: float = -1.0
+ 				for k in _wanted:
+@@ -976,6 +1061,8 @@ func fill(budget_us: int) -> void:
+ 					bl = kl
+ 					bd = float(_wanted[k])
+ 					best = k
++			if best < 0 and ahead_on:
++				best = _ahead_pick(false)
+ 			if best < 0:
+ 				while best < 0 and not _ask_list.is_empty():
+ 					var ak: int = _ask_list.pop_front()
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 5be96ab83f4e33b24d963cd8d68c7718361e57de..0792787693e60b36ccaba2c53fda4de33e1cd2e8 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -380,6 +380,10 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		else:
+ 			_eye_now = []
+ 			_eye_was = []
++	if RenderTileField.ahead_on and not held and _load_us == 0 and host.ticks > 0:
++		if _round == null:
++			_round = GroundAhead.new()
++		_round.step(field, get_instance_id(), tk, cam_x, _pv, S.frame)
+ 	if pane.planet.source == null and not held:
+ 		# This frame's tiles first, then what's drawn of them, then the bodies' lift from it: filled last, a tile was in the lift a frame before it was in the picture.
+ 		_look_ahead(S, tk)
+@@ -530,6 +534,27 @@ var _load_us: int = 0        # the load's slice for the fill (at_load), 0: play'
+ var _fill_used: int = 0      # what the last fill took
+ 
+ 
++## THE GROUND AHEAD (render/core/ground_ahead.gd): this view's rounds.
++const GroundAhead := preload("res://render/core/ground_ahead.gd")
++var _round: GroundAhead = null
++
++
++## The load's: everything round the middle of the opening's picture is listed, and made by ahead_fill, a slice a call. What the slice took of it.
++func ahead_load(host: SimHost) -> void:
++	if _picture.is_empty():
++		return
++	_round = GroundAhead.new()
++	_round.load_all(field, get_instance_id(), _picture[0], _pv, host.S.frame)
++
++
++func ahead_fill(us: int) -> int:
++	var t0: int = RenderTileField.clock_us()
++	field.frame_room = false
++	field.fill(us)
++	field.cards_go()
++	return RenderTileField.clock_us() - t0
++
++
+ ## The load's: the last picture looked at once more, with so much time for the tiles it wants (render/core/ground_second.gd). What the fill took of it; 0 before a first picture.
+ func at_load(host: SimHost, us: int) -> int:
+ 	if _picture.is_empty():
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 53a6a42b5797e095a3ca98f05879625cd5a9b6c7..6766a1e017c2e17401ef1c13f48445a25374ccc7 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322666,6 +322666,70 @@
+         "pointer": "/giants"
+       }
+     },
++    {
++      "id": "render-still-ground-ahead-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/groundAhead": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/groundAhead"
++      }
++    },
++    {
++      "id": "render-still-ground-ahead-too-long",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/ahead/loadSeconds": 21
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/ahead/loadSeconds"
++      }
++    },
++    {
++      "id": "render-still-ground-ahead-room-under-one",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/ahead/room": 0.9
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/ahead/room"
++      }
++    },
++    {
++      "id": "render-still-ground-ahead-first-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/ahead/first": "yes"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/ahead/first"
++      }
++    },
+     {
+       "id": "render-still-ground-start-second-type",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index d2a391f20b7d553d98a42aeb885a5b4e3551e4f8..26819fb08efa08676a69ca72d86968289ee6d682 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "floorPoints", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies", "townPaint", "onePass"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "floorPoints", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies", "townPaint", "onePass", "groundAhead", "ahead"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+@@ -22,6 +22,20 @@
+     "wetCopies": { "type": "boolean" },
+     "townPaint": { "type": "boolean" },
+     "onePass": { "type": "boolean" },
++    "groundAhead": { "type": "boolean", "description": "The ground all round the fight is made while the match loads, and ahead of it in play (render/core/ground_ahead.gd; docs/rendering/pending/ground-ahead/README.md). Page words: groundahead, nogroundahead, and aheadload, aheadroom, aheadline, aheadsoon with a number, aheadfirst, noaheadfirst." },
++    "ahead": {
++      "type": "object",
++      "description": "groundAhead's numbers. loadSeconds: the load goes on for it so long, at most. room: so many times as far as a view asks for ground itself. line: the load makes it round the places so far along the line too, in units. soonSeconds: play makes it round where the fight will be in so many seconds. first: in play, ground no picture looks at goes before what one does.",
++      "additionalProperties": false,
++      "required": ["loadSeconds", "room", "line", "soonSeconds", "first"],
++      "properties": {
++        "loadSeconds": { "type": "number", "minimum": 0, "maximum": 20 },
++        "room": { "type": "number", "minimum": 1, "maximum": 2 },
++        "line": { "type": "number", "minimum": 0, "maximum": 10000 },
++        "soonSeconds": { "type": "number", "minimum": 0, "maximum": 5 },
++        "first": { "type": "boolean" }
++      }
++    },
+     "groovesKeep": { "type": "boolean" },
+     "bodiesStand": { "type": "boolean" }
+   }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 45229191f30052dee91231dca0b11a619227ef6f..9bd582bd66077ef24de4ffe33f0c159fe8b8eaf9 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1695,6 +1695,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "ground_ahead",
++      "what": "The ground all round you is ready before the match starts, so turning the camera shows nothing unfinished. The match takes longer to load.",
++      "owner": "Rendering (docs/rendering/pending/ground-ahead)",
++      "file": "data/render/still-ground.json",
++      "path": ["groundAhead"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "struggle_crater",
+       "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",

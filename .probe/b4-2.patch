@@ -1,0 +1,147 @@
+diff --git a/render/core/ground_second.gd b/render/core/ground_second.gd
+index d58b26332960e1bb511405485cd57fb13f58afe9..1eaa62661661c670382a7e118afa5a82c480a8a9 100644
+--- a/render/core/ground_second.gd
++++ b/render/core/ground_second.gd
+@@ -77,6 +77,8 @@ func _step_ahead(panes: Array, host: SimHost) -> bool:
+ 		for p in who:
+ 			p._tiles.at_load(host, STEP_US)   # the picture's choice of tiles again, from what's there now
+ 		told = {"tiles": n, "us": now - _from, "wall_ms": float(Time.get_ticks_usec() - _wall) / 1000.0, "steps": _steps, "clock": "the work clock" if RenderTileField.steady_fill else "the wall", "why": "all of it is made" if whole else "the time is up", "round": f.ahead_count()}
++		if RenderTileField.why_on:
++			print("SGLOAD room %s line %s soon %s first %s most %s s, one pass %s: %s" % [RenderTileField.ahead_room, RenderTileField.ahead_line, RenderTileField.ahead_s, RenderTileField.ahead_first, RenderTileField.ahead_load_s, RenderTileField.one_pass, told])
+ 		return true
+ 	var slice: int = mini(STEP_US, left)
+ 	_idle = _idle + 1 if 2 * own[0]._tiles.ahead_fill(slice) < slice else 0
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 9529565d0b1309e19b21c3ea428c57fc1c04cb2d..56d56af4e3618dff1c08740f8c91bfecd7c6ab8a 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -820,6 +820,47 @@ func stored_under(since: int, dirs: PackedVector3Array) -> bool:
+ 
+ 
+ ## A pane is choosing its tiles again: what it wants from here on is what it's using.
++## TESTS ONLY (word --whytiles): what each frame's slice of work went to, and for each new tile which list it came from, since when a view had asked for it, and whether a picture had it when it came.
++static var why_on: bool = OS.get_cmdline_user_args().has("--whytiles")
++var _why_seen: Dictionary = {}   # tile -> [the frame a view first asked for it, the last one it did, how far off]
++var _why_us: Dictionary = {}     # what the work went to -> how much, since the last print
++var _why_n: Dictionary = {}      # ... and the new tiles that came of it
++var _why_at: int = 0
++var _why_src: String = "sets"
++var _why_list: String = ""
++var _why_from: Dictionary = {}   # tile -> the list it came from
++
++
++func _why_asked(k: int, dist: float) -> void:
++	var w: Array = _why_seen.get(k, [_frame, _frame, dist])
++	_why_seen[k] = [w[0] if _frame - int(w[1]) <= 30 else _frame, _frame, dist]
++
++
++func _why_step(next: String) -> void:
++	var now: int = clock_us()
++	_why_us[_why_src] = int(_why_us.get(_why_src, 0)) + now - _why_at
++	_why_at = now
++	_why_src = next
++
++
++func _why_came(k: int) -> void:
++	var src: String = str(_why_from.get(k, "other"))
++	_why_n[src] = int(_why_n.get(src, 0)) + 1
++	var w: Array = _why_seen.get(k, [-1, -1, -1.0])
++	print("SGTILE frame %d key %d level %d from %s, asked for by a view since %d, last %d, %.0f off, begun %d, in the picture %s" % [_frame, k, (k >> 3) & 7, src, w[0], w[1], w[2], _job_from, "yes" if _looked_at(k) else "no"])
++	_why_seen.erase(k)
++	_why_from.erase(k)
++
++
++func _why_sum(given: int) -> void:
++	var by: Array = [0, 0, 0, 0, 0]
++	for k in _wanted:
++		by[(int(k) >> 3) & 7] += 1
++	print("SGWORK frame %d slice %d cuts %d us %s tiles %s; waiting: by level %s, under bodies %d, whole %d, asked ahead %d, to make again %d, round the views [all, not made] %s" % [_frame, given, cut_us, _why_us, _why_n, by, first.size(), _whole_next.size(), _ask_list.size(), _rebake.size(), ahead_count()])
++	_why_us = {}
++	_why_n = {}
++
++
+ func begin_wants(pane_id: int) -> void:
+ 	_live_now = {}
+ 	_live[pane_id] = _live_now
+@@ -872,6 +913,8 @@ func want(k: int, dist: float, show: float = 0.0) -> void:
+ 		_dug_seen.append(k)
+ 	elif (not _wanted.has(k) or dist < float(_wanted[k])) and not _on_draft(k):
+ 		_wanted[k] = dist
++		if why_on:
++			_why_asked(k, dist)
+ 
+ 
+ ## THE GROUND AHEAD (render/core/ground_ahead.gd; data/render/still-ground.json groundAhead, its numbers under ahead). Each view's list of the tiles round it that aren't made, the soonest needed first, and all the tiles round it. They're
+@@ -998,7 +1041,14 @@ func fill(budget_us: int) -> void:
+ 			_rebake_waits()
+ 		if not _set_todo.is_empty():
+ 			_set_asks()   # (some every frame, though the cuts above took all its time)
++	if why_on:
++		_why_at = clock_us()
++		_why_src = "sets"
++		if _frame % 15 == 0:
++			_why_sum(budget_us)
+ 	while clock_us() - t0 < budget_us:
++		if why_on:
++			_why_step("sets")
+ 		if not _set_todo.is_empty():
+ 			_set_asks()
+ 			continue
+@@ -1046,8 +1096,12 @@ func fill(budget_us: int) -> void:
+ 						break
+ 				if best >= 0:
+ 					break
++			if why_on:
++				_why_list = "bodies" if best >= 0 else ""
+ 			if best < 0 and ahead_on and ahead_first:
+ 				best = _ahead_pick(true)
++			if why_on and best >= 0 and _why_list == "":
++				_why_list = "round"
+ 			if best < 0 and queue_on and not _show.is_empty():
+ 				var most: float = -1.0
+ 				for k in _wanted:
+@@ -1061,14 +1115,20 @@ func fill(budget_us: int) -> void:
+ 					bl = kl
+ 					bd = float(_wanted[k])
+ 					best = k
++			if why_on and best >= 0 and _why_list == "":
++				_why_list = "view"
+ 			if best < 0 and ahead_on:
+ 				best = _ahead_pick(false)
++			if why_on and best >= 0 and _why_list == "":
++				_why_list = "round"
+ 			if best < 0:
+ 				while best < 0 and not _ask_list.is_empty():
+ 					var ak: int = _ask_list.pop_front()
+ 					_asked.erase(ak)
+ 					if not _layer.has(ak) and not _door.has(ak) and not _on_draft(ak):
+ 						best = ak
++			if why_on and best >= 0 and _why_list == "":
++				_why_list = "ahead"
+ 			for k in (_drafts if best < 0 else {}):   # last, the drafts no view looks at: whole. One in view stands as it is, or the ground beside a trench would change shape while he looks at it
+ 				if not _looked_at(k):
+ 					best = k
+@@ -1088,8 +1148,14 @@ func fill(budget_us: int) -> void:
+ 				break   # every layer is in use: keep what's drawn, and what's missing is asked for again when the view moves
+ 			_start(best)
+ 			_job_from = _frame
++			if why_on:
++				_why_from[best] = _why_list if _why_list != "" else "draft"
++		if why_on:
++			_why_step("again" if _job_part else str(_why_from.get(_job_key, "other")))
+ 		if not _fill_job(t0, budget_us):
+ 			break
++	if why_on:
++		_why_step("sets")
+ 	if not _card_late.is_empty():
+ 		for lay in _card_late.keys().slice(0, RenderLook.TILE_CARD_LATE):
+ 			_to_card(lay)
+@@ -2214,6 +2280,8 @@ func _put(slot: int) -> void:
+ 	_keys[slot] = _job_key
+ 	_stamp[slot] = _frame
+ 	_layer[_job_key] = slot
++	if why_on:
++		_why_came(_job_key)
+ 	_dug.erase(_job_key)
+ 	version += 1
+ 	walks += 1
