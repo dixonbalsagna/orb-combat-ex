@@ -1,0 +1,31 @@
+diff --git a/sim/director/tools/body_hit_check.gd b/sim/director/tools/body_hit_check.gd
+index 36f30cc..8831a58 100644
+--- a/sim/director/tools/body_hit_check.gd
++++ b/sim/director/tools/body_hit_check.gd
+@@ -282,9 +282,25 @@ func _offFeet() -> void:
+ 	_ok(T.hd.at == 0 and T.hd.ln == -1 and int(S.horde.lane[0]) < S.tick + 1000000, "its swing is off and its lane is free")
+ 	_ok(_cues(S).has("horde_knock") and S.out.fx.any(func(e): return e.type == "drop_start" and int(e.actor) == c.t), "horde_knock and the fall's drop_start are said")
+ 	var x0: float = T.x
++	var y0: float = T.y
++	var v0 := PackedFloat64Array([T.vx, T.vy])
+ 	_play(S, 240, func(): return DirOffFeet.lying(T))
+ 	var t0: int = S.tick
+-	_ok(DirOffFeet.lying(T) and T.hd.phase == 5 and absf(SimWrap.sdx(x0, T.x)) > 3.0 * BH, "it lands %.1f body heights off and lies there" % (absf(SimWrap.sdx(x0, T.x)) / BH))
++	# How far the same throw goes before it's down at the height it landed at, by the fall's own numbers (SimFighter's drop: DROP_GRAV, and 0.55 of its speed kept a second). A fixed distance would
++	# measure the ground where the match starts: a slope or a roof ahead of it ends a fall early.
++	var want: float = 0.0
++	var fx: float = 0.0
++	var fy: float = y0
++	var n: int = 0
++	while fy > T.y + 1.0 and n < 240:
++		v0[1] -= SimFighter.DROP_GRAV * SimConst.DT
++		v0[0] *= SimDetMath.pow(0.55, SimConst.DT)
++		fx += v0[0] * SimConst.DT
++		fy += v0[1] * SimConst.DT
++		n += 1
++	want = absf(fx) / BH
++	var far: float = absf(SimWrap.sdx(x0, T.x)) / BH
++	_ok(DirOffFeet.lying(T) and T.hd.phase == 5 and far > 1.0 and absf(far - want) < 0.6, "it lands %.1f body heights off and lies there: as far as its speed carries it (%.1f) down to what it landed on, %.1f body heights below it (the ground there is %.1f below, and was %.1f below where it was hit)" % [far, want, (y0 - T.y) / BH, (y0 - WorldTerrain.groundY(S, T.x, T.z)) / BH, (y0 - WorldTerrain.groundY(S, x0, T.z)) / BH])
+ 	var w: float = T.hd.worth
+ 	_play(S, 60, func(): return T.hd.phase != 5)
+ 	_ok(S.tick - t0 == 30 and T.hd.phase == 2 and T.state == "free" and not DirOffFeet.on(T), "it gets up after 30 ticks (%d), back in the fight" % (S.tick - t0))

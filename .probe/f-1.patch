@@ -1,0 +1,86 @@
+diff --git a/sim/director/tools/body_hit_check.gd b/sim/director/tools/body_hit_check.gd
+index 8831a58..677e85c 100644
+--- a/sim/director/tools/body_hit_check.gd
++++ b/sim/director/tools/body_hit_check.gd
+@@ -17,6 +17,8 @@ var _base: Dictionary = {}
+ var _flights: bool = true   # the pack's flight slots, on as Orb plays it
+ var _town: bool = false     # bodies meet buildings, the front row included (the row "arrives")
+ var _at: float = -1.0       # where the fight stands; -1 where the match put the first player
++var _level: bool = false    # the next scene on level ground: the nearest place where it changes less than half a body height from the first player to 18 ahead (14 past the enemy), no house, no water
++var _found: bool = false    # ... and there was one
+ 
+ 
+ func _init() -> void:
+@@ -66,6 +68,13 @@ func _scene(kind: int = FODDER, worth: float = 6.0, phase: int = 2, h: float = 6
+ 	R.up = 2
+ 	if _at >= 0.0:
+ 		S.fighters[0].x = _at
++	if _level:
++		var at: float = _levelAt(S)
++		_found = at >= 0.0
++		if _found:
++			var up: float = S.fighters[0].y - WorldTerrain.groundY(S, S.fighters[0].x, S.fighters[0].z)
++			S.fighters[0].x = at
++			S.fighters[0].y = WorldTerrain.groundY(S, at, S.fighters[0].z) + up   # (as high over it as the match put them)
+ 	var x: float = S.fighters[0].x
+ 	S.fighters[1].x = SimWrap.wrap(x + 6.0 * BH if _at < 0.0 else x + 60000.0)
+ 	var gap: float = 3.0 if _at < 0.0 else 1.2
+@@ -85,6 +94,27 @@ func _scene(kind: int = FODDER, worth: float = 6.0, phase: int = 2, h: float = 6
+ 	return {"S": S, "M": M, "T": S.fighters[t], "t": t, "m": m}
+ 
+ 
++## The first place along the line from the first player's where a fall has level ground to come down on; -1, none on this planet.
++func _levelAt(S: SimState) -> float:
++	var z: float = S.fighters[0].z
++	var n: int = int(SimField.R * SimMathx.TAU / (2.0 * BH))
++	for j in range(n):
++		var x: float = SimWrap.wrap(S.fighters[0].x + float(j) * 2.0 * BH)
++		var lo: float = INF
++		var hi: float = -INF
++		for q in range(73):   # every quarter of a body height
++			var px: float = SimWrap.wrap(x + float(q) * 0.25 * BH)
++			var g: float = WorldTerrain.groundY(S, px, z)
++			lo = minf(lo, g)
++			hi = maxf(hi, g)
++			if hi - lo >= 0.5 * BH or SimJuggle._surface(S, px, g + 20.0 * BH, z) > g + 1.0:   # (a roof or water over the ground)
++				lo = -INF
++				break
++		if lo != -INF:
++			return x
++	return -1.0
++
++
+ func _put(S: SimState, place: int, kind: int, worth: float, phase: int, x: float, h: float) -> int:
+ 	var k: int = SimHorde.seats + place
+ 	SimHorde.fresh(S, k, String(SimHorde.packCfg(kind).fighter), SimWrap.wrap(x), 0.0)
+@@ -274,7 +304,10 @@ func _pushed() -> void:
+ 
+ ## Given 12 body heights a second or more with toughness left: it flies, lies 30 ticks, gets up and comes back, and can be hit all the while.
+ func _offFeet() -> void:
++	_level = true
+ 	var c := _scene(FODDER, 40.0, 3)
++	_level = false
++	_ok(_found, "there is a place on this planet with 18 body heights of level ground, no house and no water, to measure the fall on%s" % ("" if _found else ": NONE FOUND, so the distance below says nothing"))
+ 	var S: SimState = c.S
+ 	var T = c.T
+ 	_ok(_touch(c, 2100.0) and DirBodyHits.last == "off its feet", "given %.1f body heights a second it's off its feet (%s)" % [gave / BH, DirBodyHits.last])
+@@ -286,8 +319,8 @@ func _offFeet() -> void:
+ 	var v0 := PackedFloat64Array([T.vx, T.vy])
+ 	_play(S, 240, func(): return DirOffFeet.lying(T))
+ 	var t0: int = S.tick
+-	# How far the same throw goes before it's down at the height it landed at, by the fall's own numbers (SimFighter's drop: DROP_GRAV, and 0.55 of its speed kept a second). A fixed distance would
+-	# measure the ground where the match starts: a slope or a roof ahead of it ends a fall early.
++	# How far the same throw goes before it's down at the height it landed at, by the fall's own numbers (SimFighter's drop: DROP_GRAV, and 0.55 of its speed kept a second). Measured on level
++	# ground: where the match starts, a slope ahead of it ended the fall at 2.4 body heights (joined-15).
+ 	var want: float = 0.0
+ 	var fx: float = 0.0
+ 	var fy: float = y0
+@@ -300,7 +333,7 @@ func _offFeet() -> void:
+ 		n += 1
+ 	want = absf(fx) / BH
+ 	var far: float = absf(SimWrap.sdx(x0, T.x)) / BH
+-	_ok(DirOffFeet.lying(T) and T.hd.phase == 5 and far > 1.0 and absf(far - want) < 0.6, "it lands %.1f body heights off and lies there: as far as its speed carries it (%.1f) down to what it landed on, %.1f body heights below it (the ground there is %.1f below, and was %.1f below where it was hit)" % [far, want, (y0 - T.y) / BH, (y0 - WorldTerrain.groundY(S, T.x, T.z)) / BH, (y0 - WorldTerrain.groundY(S, x0, T.z)) / BH])
++	_ok(DirOffFeet.lying(T) and T.hd.phase == 5 and _found and want > 8.0 and absf(far - want) < 0.6, "it lands %.1f body heights off and lies there: as far as its speed carries it (%.1f) down to what it landed on, %.1f body heights below it (the ground there is %.1f below, and was %.1f below where it was hit)" % [far, want, (y0 - T.y) / BH, (y0 - WorldTerrain.groundY(S, T.x, T.z)) / BH, (y0 - WorldTerrain.groundY(S, x0, T.z)) / BH])
+ 	var w: float = T.hd.worth
+ 	_play(S, 60, func(): return T.hd.phase != 5)
+ 	_ok(S.tick - t0 == 30 and T.hd.phase == 2 and T.state == "free" and not DirOffFeet.on(T), "it gets up after 30 ticks (%d), back in the fight" % (S.tick - t0))
