@@ -1,0 +1,189 @@
+World: on 2-looks. A land other than the capital's whose look matches the nearest town's across the water draws again, up to eight times, all its towns alike (the roles table's line; the counted table and its bytes are untouched). The check cuts planet 7 in two (test only), with a control; --cut runs those rows alone. NOT parsed, not run.
+diff --git a/sim/world/survey.gd b/sim/world/survey.gd
+index 47d475b..b537ef1 100644
+--- a/sim/world/survey.gd
++++ b/sim/world/survey.gd
+@@ -75,11 +75,55 @@ static func of(P: WorldPlanet.Planet) -> Dictionary:
+ 				T = make(P)
+ 				if key != "":
+ 					WorldFieldCache.writeBlob(key, var_to_bytes(T))
++	if not T.is_empty():
++		var at := PackedInt32Array()
++		for i in range(int(T["n"])):
++			for v in [P.px[i], P.py[i], P.pz[i]]:
++				at.append(int(floor(v * 10000.0 + 0.5)))
++		T["useNum"] = strangers(T, at)
+ 	_for = P
+ 	_t = T
+ 	return T
+ 
+ 
++## The numbers the towns use: the table's, but a land other than the capital's (land 0) whose look is the same as the nearest town's across the water
++## draws again, up to eight times, and all its towns share the draw (the roles table's line; the counted table is not changed). at: 3 whole numbers a town.
++static func strangers(T: Dictionary, at: PackedInt32Array) -> PackedInt32Array:
++	var out: PackedInt32Array = (T["tNum"] as PackedInt32Array).duplicate()
++	var land: PackedInt32Array = T["tLand"]
++	var n: int = int(T["n"])
++	for l in range(1, int(T["nl"])):
++		var a: int = -1
++		var b: int = -1
++		var best: int = 1 << 62
++		for i in range(n):
++			if land[i] != l:
++				continue
++			for j in range(n):
++				if land[j] == l:
++					continue
++				var d: int = 0
++				for c in range(3):
++					d += (at[i * 3 + c] - at[j * 3 + c]) * (at[i * 3 + c] - at[j * 3 + c])
++				if d < best:
++					best = d
++					a = i
++					b = j
++		if a < 0 or svSetOf(out[a * 4]) != svSetOf(out[b * 4]):
++			continue
++		for k in range(8):
++			var street: int = int(SV_NUM_LO[0]) + svHash(int(T["seed"]), 7000 + l, k * 4) % (int(SV_NUM_HI[0]) - int(SV_NUM_LO[0]) + 1)
++			if svSetOf(street) == svSetOf(out[b * 4]):
++				continue
++			for i in range(n):
++				if land[i] == l:
++					out[i * 4] = street
++					for q in range(1, 4):
++						out[i * 4 + q] = int(SV_NUM_LO[q]) + svHash(int(T["seed"]), 7000 + l, k * 4 + q) % (int(SV_NUM_HI[q]) - int(SV_NUM_LO[q]) + 1)
++			break
++	return out
++
++
+ ## Town id's numbers as town_room reads them, or {} (looks off, or no table): the look (0 pale and open, 1 old brick, 2 garden), the street width to
+ ## the quarter and the gap, both bh, and the block length against the middle of the survey's range (10 to 14 bh).
+ static func townNums(P: WorldPlanet.Planet, id: int) -> Dictionary:
+@@ -88,7 +132,7 @@ static func townNums(P: WorldPlanet.Planet, id: int) -> Dictionary:
+ 	var T: Dictionary = of(P)
+ 	if T.is_empty() or id < 0 or id >= int(T["n"]):
+ 		return {}
+-	var q: PackedInt32Array = T["tNum"]
++	var q: PackedInt32Array = T["useNum"]
+ 	return {"look": svSetOf(q[id * 4]), "streetBh": floorf(float(q[id * 4]) / 25.0 + 0.5) / 4.0, "gapBh": float(q[id * 4 + 1]) / 100.0,
+ 		"blockMul": float(q[id * 4 + 2]) * 2.0 / float(int(SV_NUM_LO[2]) + int(SV_NUM_HI[2]))}
+ 
+diff --git a/sim/world/tools/survey_looks_check.gd b/sim/world/tools/survey_looks_check.gd
+index 28728d9..9b15890 100644
+--- a/sim/world/tools/survey_looks_check.gd
++++ b/sim/world/tools/survey_looks_check.gd
+@@ -2,6 +2,7 @@ extends "res://sim/world/tools/town_room_check.gd"
+ ## survey_looks_check: the towns' looks from the planet's survey (data/biomes/survey.json looks; docs/world/pending/survey/), with town_room on,
+ ## each match started as the game starts it. A city keeps half its buildings and 30; the switch off, the data hash and the towns are town_room's.
+ ##   godot --headless --path . --script res://sim/world/tools/survey_looks_check.gd -- [--planets=7,4,5,9] [--list]
++## --cut: only the strangers rows, on planet 7 cut in two (a test cut: no planet anybody plays).
+ ## --list: only the survey of planets 1 to 12 (landmasses, regions, looks), to find the planets with more than one landmass.
+ 
+ 
+@@ -18,9 +19,9 @@ func _table(planet: int) -> String:
+ 	var street: Array = [99999, 0]
+ 	var gap: Array = [99999, 0]
+ 	for t in range(int(T["n"])):
+-		looks[WorldSurvey.svSetOf(T["tNum"][t * 4])] += 1
+-		street = [mini(street[0], T["tNum"][t * 4]), maxi(street[1], T["tNum"][t * 4])]
+-		gap = [mini(gap[0], T["tNum"][t * 4 + 1]), maxi(gap[1], T["tNum"][t * 4 + 1])]
++		looks[WorldSurvey.svSetOf(T["useNum"][t * 4])] += 1
++		street = [mini(street[0], T["useNum"][t * 4]), maxi(street[1], T["useNum"][t * 4])]
++		gap = [mini(gap[0], T["useNum"][t * 4 + 1]), maxi(gap[1], T["useNum"][t * 4 + 1])]
+ 	return "planet %d: %d landmasses (towns on each %s), %d regions, looks pale/brick/garden %s, streets %.2f to %.2f bh, gaps %.2f to %.2f bh" % [planet,
+ 		int(T["nl"]), str(Array(T["lTowns"])), int(T["nr"]), str(looks), street[0] / 100.0, street[1] / 100.0, gap[0] / 100.0, gap[1] / 100.0]
+ 
+@@ -28,8 +29,11 @@ func _table(planet: int) -> String:
+ func _initialize() -> void:
+ 	var planets: Array = [7, 4, 5, 9]
+ 	var list: bool = false
++	var cut: bool = false
+ 	for a in OS.get_cmdline_user_args():
+-		if str(a) == "--list":
++		if str(a) == "--cut":
++			cut = true
++		elif str(a) == "--list":
+ 			list = true
+ 		elif str(a).begins_with("--planets="):
+ 			planets = []
+@@ -45,6 +49,12 @@ func _initialize() -> void:
+ 		G.finish(was)
+ 		quit(0)
+ 		return
++	if cut or planets.has(7):
++		_cut()
++	if cut:
++		G.finish(was)
++		quit(0 if failed == 0 else 1)
++		return
+ 	var S := SimState.new()
+ 	for planet in planets:
+ 		WorldSurvey.setLooks(false)
+@@ -93,3 +103,67 @@ func _towns(S: SimState) -> String:
+ 	for b in S.buildings:
+ 		h.append("%s|%s|%s|%s" % [str(b.x), str(b.z), str(b.w), str(b.maxhp)])
+ 	return "%d %s" % [h.size(), "/".join(h).md5_text()]
++
++
++## Planet 7 with two bands of longitude and both caps made sea before the landmasses are found.
++func _cut() -> void:
++	SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": 7, "planetGen": 3, "planetSize": "big"}))
++	WorldClimate.useGen(3)
++	WorldPlanet.forget()
++	var P: WorldPlanet.Planet = WorldPlanet.make(7)
++	var inp: Dictionary = WorldSurvey._inputs(P, WorldDeep.of(P))
++	var w: int = int(inp["w"])
++	var h: int = int(inp["h"])
++	var water: PackedByteArray = (inp["water"] as PackedByteArray).duplicate()
++	for r in range(h):
++		for k in range(w):
++			if r < h / 10 or r >= h - h / 10 or (k + w / 4) % (w / 2) < 4:
++				water[r * w + k] = 1
++	inp["water"] = water
++	var T: Dictionary = WorldSurvey.svMake(inp)
++	var land: PackedInt32Array = T["tLand"]
++	var n: int = int(T["n"])
++	var other: int = 0
++	for i in range(n):
++		if land[i] != 0:
++			other += 1
++	_say(other >= 8, "the test cut: %d of %d towns of planet 7 stand off the capital's land, %d landmasses" % [other, n, int(T["nl"])])
++	var use: PackedInt32Array = WorldSurvey.strangers(T, inp["pos"])
++	_say(_alike(T, use, inp["pos"]) == [], "the test cut: no land draws the look of the nearest town across the water (alike: %s)" % str(_alike(T, use, inp["pos"])))
++	# control: every town given one look, the rule must draw the other lands anew
++	var same: Dictionary = T.duplicate()
++	var flat := PackedInt32Array()
++	for i in range(n):
++		flat.append_array(PackedInt32Array([750, 250, 1200, 100]))
++	same["tNum"] = flat
++	var before: int = _alike(same, flat, inp["pos"]).size()
++	var after: PackedInt32Array = WorldSurvey.strangers(same, inp["pos"])
++	var changed: int = 0
++	for i in range(n):
++		if after[i * 4] != 750:
++			changed += 1
++	_say(before > 0 and changed > 0, "control: one look everywhere, %d lands match across the water before the rule and %d towns are drawn anew by it" % [before, changed])
++
++
++## The lands (but the capital's) whose nearest town across the water has the same look.
++func _alike(T: Dictionary, num: PackedInt32Array, at: PackedInt32Array) -> Array:
++	var land: PackedInt32Array = T["tLand"]
++	var out: Array = []
++	for l in range(1, int(T["nl"])):
++		var pair: Array = []
++		var best: int = 1 << 62
++		for i in range(int(T["n"])):
++			if land[i] != l:
++				continue
++			for j in range(int(T["n"])):
++				if land[j] == l:
++					continue
++				var d: int = 0
++				for c in range(3):
++					d += (at[i * 3 + c] - at[j * 3 + c]) * (at[i * 3 + c] - at[j * 3 + c])
++				if d < best:
++					best = d
++					pair = [i, j]
++		if not pair.is_empty() and WorldSurvey.svSetOf(num[pair[0] * 4]) == WorldSurvey.svSetOf(num[pair[1] * 4]):
++			out.append(l)
++	return out
