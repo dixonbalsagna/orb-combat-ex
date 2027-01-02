@@ -266,6 +266,7 @@ static func _mHead(J: MatchJob) -> void:
 	S.wayOverOn = S.wallsOn and setup.get("wayOver", SimDepth.wayOver()) == true   # the turn up a wall (SimFighter.wallTurn), only with the walls: depth.json's "wayOver", or the setup's
 	S.dashThroughOn = S.wallsOn and setup.get("dashThrough", SimDepth.dashThrough()) == true   # a high form's dash through houses (depth.json dashThrough)
 	S.fallDownOn = setup.get("fallWhenDown", SimDepth.fallWhenDown()) == true
+	S.waterFollowsOn = setup.get("waterFollows", SimSwing.data().get("waterFollows", false)) == true   # (data/fight/swing.json)
 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
 	S.frame0 = null
 	S.swing = null

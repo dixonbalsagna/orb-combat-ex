@@ -114,7 +114,11 @@ static func data() -> Dictionary:
 ## The swing's data: a replay on another rate law is refused.
 static func dataHash() -> String:
 	var h := SimHash.Hasher.new()
-	FighterData._canon(h, data())
+	var d: Dictionary = data()
+	if d.get("waterFollows") == false:   # off, a switch is not there: matches saved before it still play
+		d = d.duplicate()
+		d.erase("waterFollows")
+	FighterData._canon(h, d)
 	return h.hex()
 
 

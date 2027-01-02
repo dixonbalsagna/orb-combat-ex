@@ -388,6 +388,12 @@ static func tick(S: SimState) -> void:
 			on.append(_standing(S, f))
 		_stOn = false   # the ground moves under them now
 		_applyTurn(S.frame, px, deg * sw.way)
+		if S.waterFollowsOn:   # the columns stand for other ground now: what was kept by column goes (the sea and the lakes are read from the planet)
+			S.water.fill(0.0)
+			S.waterWin.clear()
+			if S.stage != null and not S.stage.split:   # two fights on one line: the other's windows too
+				for r in S.stage.fights:
+					r.waterWin.clear()
 		for q in range(pair.size()):
 			if on[q]:   # standing, he stays on the ground as it moves under him, down as well as up: a free fighter has no gravity, so ground turned out from under him would leave him hanging, airborne by the law, and the swing would run at full speed that way only
 				pair[q].y = SimFighter.floorFor(S, pair[q], pair[q].x, pair[q].z)
