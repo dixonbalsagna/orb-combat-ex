@@ -1,0 +1,152 @@
+World: ground_slope, how steep the real ground is under towns and cities, and the heights written out. Alone on 2dc39fbd1. NOT parsed, not run.
+diff --git a/sim/world/tools/ground_slope.gd b/sim/world/tools/ground_slope.gd
+new file mode 100644
+index 0000000..0876a24
+--- /dev/null
++++ b/sim/world/tools/ground_slope.gd
+@@ -0,0 +1,145 @@
++extends SceneTree
++## How steep is the ground the towns and cities stand on (the real ground, not a lab's), and the planet's heights written out for later work.
++## Heights are the ground a fight stands on (WorldField.height, the 128-unit ground), not the coarse forecast bake.
++## Planets 7, 4, 5 and 9 at big and medium, with the new planets on (the trial rows planet_change and giant_peaks applied; the script fails without them).
++## For each place: a grid over its disc; a point counts as dry if it is above sea level; its slope is the rise over 150 units (two body heights) each side,
++## east-west and north-south together. Twice: the ground as generated, and with the place's own platform record (what a match flattens for it; the lots cut
++## under single buildings are not applied, nor rivers or ponds taken out of "dry").
++## Files, into --out=<folder> (or RUNNER_TEMP, or user://): for each planet and size
++##   heights_<size>_<p>.bin.gz  float32, 1440 x 720, rows from latitude +90 to -90, longitude 0 to 360: q = (cos lat cos lon, sin lat, -cos lat sin lon), so longitude runs east as u does
++##   towns_<size>_<p>.bin.gz    float32, one 65 x 65 grid a place, in the order of the index; row j is v = -half + j*step, column i is u = -half + i*step
++##   index_<size>_<p>.json      the planet's radius and, a place: id, city, centre (unit vector), radius, half, step. u runs east, v south.
++##
++##   godot --headless --path . --script res://sim/world/tools/ground_slope.gd -- --out=<folder>
++
++const PLANETS: Array = [7, 4, 5, 9]
++const SIZES: Array = ["big", "medium"]
++const STEP: float = 150.0          # the slope's half span, units
++const LIMITS: Array = [0.12, 0.2, 0.3]
++const LON: int = 1440
++const LAT: int = 720
++const TN: int = 65
++
++var out: String = "user://"
++
++
++func _init() -> void:
++	var tmp: String = OS.get_environment("RUNNER_TEMP")
++	if tmp != "":
++		out = tmp
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--out="):
++			out = a.substr(6)
++	DirAccess.make_dir_recursive_absolute(out)
++	var gj = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/giants.json"))
++	var newPlanets: bool = WorldStarts.setName() == "new-planet"
++	var giants: bool = gj is Dictionary and gj.get("enabled", false) == true
++	print("ground slope: data %s; starts set %s, giant peaks %s; files to %s" % [SimReplay.dataHash({}), WorldStarts.setName(), giants, out])
++	if not (newPlanets and giants):
++		print("GROUND SLOPE: FAIL (apply the planet_change and giant_peaks rows first)")
++		quit(1)
++		return
++	for size in SIZES:
++		for p in PLANETS:
++			_planet(p, size)
++	print("GROUND SLOPE: DONE")
++	quit(0)
++
++
++func _planet(p: int, size: String) -> void:
++	var t0: int = Time.get_ticks_msec()
++	var cols: int = WorldPlanetSize.colsOf({"planet": p, "planetSize": size})
++	SimConst.setPlanet(cols)
++	WorldClimate.useGen(3)
++	WorldPlanet.forget()
++	var P: WorldPlanet.Planet = WorldPlanet.make(p)
++	var S: SimState = SimCore.createSim()
++	var index: Array = []
++	var grids := PackedFloat32Array()
++	var sums: Dictionary = {}   # [city, platform] -> {dry, over: [n, n, n], places: [shares over 20%]}
++	for city in [true, false]:
++		for plat in [false, true]:
++			sums[[city, plat]] = {"dry": 0, "all": 0, "over": [0, 0, 0], "places": []}
++	for i in range(P.n):
++		var city: bool = int(P.kind[i]) == WorldPlanet.KIND_CITY
++		var rad: float = P.rad[i]
++		S.fieldRecs = WorldField.recordsOf(P, [i])
++		var step: float = maxf(rad / 24.0, STEP)
++		var k: int = int(floor(rad / step))
++		var here: Array = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]   # a ground: all, dry, over each limit
++		for j in range(-k, k + 1):
++			for m in range(-k, k + 1):
++				var u: float = m * step
++				var v: float = j * step
++				if u * u + v * v > rad * rad:
++					continue
++				var h: Array = []
++				var hp: Array = []
++				for d in [[0.0, 0.0], [STEP, 0.0], [-STEP, 0.0], [0.0, STEP], [0.0, -STEP]]:
++					var q: Array = WorldPlan.pointOf(P, i, 0.0, u + d[0], v + d[1])
++					var g: float = WorldField.height(P, q[0], q[1], q[2])
++					h.append(g)
++					hp.append(WorldField.applyRecords(S, q[0], q[1], q[2], g, P))
++				var w: int = 0
++				for hs in [h, hp]:
++					here[w][0] += 1
++					if hs[0] > 0.0:
++						here[w][1] += 1
++						var gx: float = (hs[1] - hs[2]) / (2.0 * STEP)
++						var gy: float = (hs[3] - hs[4]) / (2.0 * STEP)
++						var slope: float = sqrt(gx * gx + gy * gy)
++						for l in range(3):
++							if slope > LIMITS[l]:
++								here[w][2 + l] += 1
++					w += 1
++		for w in range(2):
++			var t: Dictionary = sums[[city, w == 1]]
++			t.all += here[w][0]
++			t.dry += here[w][1]
++			for l in range(3):
++				t.over[l] += here[w][2 + l]
++			if here[w][1] > 0:
++				t.places.append(100.0 * here[w][3] / here[w][1])
++		var half: float = rad * 1.25
++		var tstep: float = 2.0 * half / (TN - 1)
++		for j in range(TN):
++			for m in range(TN):
++				var q: Array = WorldPlan.pointOf(P, i, 0.0, -half + m * tstep, -half + j * tstep)
++				grids.append(WorldField.height(P, q[0], q[1], q[2]))
++		index.append({"id": i, "city": city, "centre": [P.px[i], P.py[i], P.pz[i]], "radius": rad, "half": half, "step": tstep})
++	SimCore.dispose(S)
++	for city in [true, false]:
++		for plat in [false, true]:
++			var t: Dictionary = sums[[city, plat]]
++			var sh: Array = t.places
++			sh.sort()
++			if sh.is_empty():
++				continue
++			var n: float = maxf(1.0, float(t.dry))
++			print("%s %d %s, %s: %d places, %d dry of %d points; dry ground over 12%%: %.1f, over 20%%: %.1f, over 30%%: %.1f; a place's share over 20%%: lowest %.1f, middle %.1f, highest %.1f" % [
++				size, p, "cities" if city else "towns", "with platform" if plat else "as generated", sh.size(), t.dry, t.all,
++				100.0 * t.over[0] / n, 100.0 * t.over[1] / n, 100.0 * t.over[2] / n, sh[0], sh[sh.size() / 2], sh[sh.size() - 1]])
++	var planet := PackedFloat32Array()
++	planet.resize(LON * LAT)
++	for j in range(LAT):
++		var lat: float = PI / 2.0 - PI * (j + 0.5) / LAT
++		var cl: float = cos(lat)
++		var sl: float = sin(lat)
++		for m in range(LON):
++			var lon: float = TAU * m / LON
++			planet[j * LON + m] = WorldField.height(P, cl * cos(lon), sl, -cl * sin(lon))
++	_write("heights_%s_%d.bin.gz" % [size, p], planet.to_byte_array().compress(FileAccess.COMPRESSION_GZIP))
++	_write("towns_%s_%d.bin.gz" % [size, p], grids.to_byte_array().compress(FileAccess.COMPRESSION_GZIP))
++	_write("index_%s_%d.json" % [size, p], JSON.stringify({"planet": p, "size": size, "cols": cols, "R": P.R, "lon": LON, "lat": LAT, "townGrid": TN, "places": index}).to_utf8_buffer())
++	print("     %s %d: %d places, %.1f s" % [size, p, P.n, (Time.get_ticks_msec() - t0) / 1000.0])
++
++
++func _write(name: String, bytes: PackedByteArray) -> void:
++	var path: String = out.path_join(name)
++	var f := FileAccess.open(path, FileAccess.WRITE)
++	if f == null:
++		print("FAIL could not write %s" % path)
++		return
++	f.store_buffer(bytes)
++	f.close()
++	print("     wrote %s, %d KB" % [name, bytes.size() / 1024])
