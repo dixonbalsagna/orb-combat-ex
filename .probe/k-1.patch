@@ -1,0 +1,13 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..feef719 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1499,6 +1499,7 @@
+       "to": true,
+       "needs": ["planet_change"]
+     },
+-    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true}
++    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true},
++    {"id": "sign_off_globe", "what": "The planet map no longer lies over the Transform sign: where the sign's higher place would be on the map, it stands just under the map instead.", "owner": "UI (docs/ui/hud-spec.md section 31)", "file": "ui/data/features.json", "path": ["features", "sign_off_globe"], "from": false, "to": true}
+   ]
+ }

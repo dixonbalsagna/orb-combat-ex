@@ -1,0 +1,161 @@
+diff --git a/ui/data/features.json b/ui/data/features.json
+index 160b6d1..896d9cf 100644
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -37,6 +37,7 @@
+     "brink_read": true,
+     "beam_teach": true,
+     "cross_end": true,
++    "lan_card_hold": false,
+     "refusal_words": true,
+     "struggle_teach": true,
+     "brink_mark": true,
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 94208fb..b896603 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -3377,6 +3377,7 @@ func net_state(d: Dictionary) -> void:
+ 	var was_card: String = lan.card
+ 	var was_line: String = lan.line
+ 	var st: String = str(d.get("state", ""))
++	var lit: String = _pm_lit()
+ 	var show: bool = lan.take(d)
+ 	if st == "starting" and lan.in_match:
+ 		_lan_lock(true)
+@@ -3395,6 +3396,7 @@ func net_state(d: Dictionary) -> void:
+ 	if lan.in_match:
+ 		_lan_line(was_line)
+ 		if _pm_open:
++			_pm_relight(lit)
+ 			_l_pmenu.invalidate()
+ 
+ 
+@@ -3809,6 +3811,29 @@ func _pm_focus_harmless() -> void:
+ 			return
+ 
+ 
++## The entry lit on the pause or match-over card, by name ("" with no card): what the link says can take entries away. Either switch holds it
++## (lan_card_hold, and lan_card_drop, whose drop takes Play again away).
++func _pm_lit() -> String:
++	if not (_pm_open and (UiData.feature("lan_card_hold") or UiData.feature("lan_card_drop"))):
++		return ""
++	var ids: Array = _pm_ids()
++	return str(ids[clampi(_pm_focus, 0, ids.size() - 1)]) if not ids.is_empty() else ""
++
++
++## The same entry stays lit; one that has gone gives way to a harmless one. A fighter pick for a friend who has gone closes.
++func _pm_relight(id: String) -> void:
++	if id == "":
++		return
++	if _pm_pick and _card_lan_gone():
++		_pm_pick = false
++		_card_note = ""
++	var at: int = _pm_ids().find(id)
++	if at >= 0:
++		_pm_focus = at
++	else:
++		_pm_focus_harmless()
++
++
+ ## The pause card's entries as shown.
+ func _pm_ids() -> Array:
+ 	if _card_on():
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index d6812c6..43fadb0 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -230,6 +230,7 @@ func _run() -> void:
+ 	await _lists_apart_rules()
+ 	await _answer_alert_rules()
+ 	await _lan_card_rules()
++	await _lan_end_card_rules()
+ 	await _aura_rules()
+ 	await _waves_rules()
+ 	await _net_match_rules()
+@@ -6517,6 +6518,86 @@ func _start_pages_rules() -> void:
+ 	UiPrefs.path = prefs_before
+ 
+ 
++func _lan_end_card_rules() -> void:
++	# The friend goes with the match-over card up: its entries change under the player's thumb. lan_card_hold keeps the lit one lit; off is the control.
++	var prefs_before: String = UiPrefs.path
++	var card_was: bool = UiData.feature("rematch_card")
++	var hold_was = UiData._feature_override.get("lan_card_hold")
++	var drop_was = UiData._feature_override.get("lan_card_drop")
++	UiData.set_feature("lan_card_drop", false)   # either switch holds the lit entry: off here, so that lan_card_hold's own control can move
++	UiPrefs.path = "user://ui_prefs_test_lanend.json"
++	for card in [false, true]:
++		UiData.set_feature("rematch_card", card)
++		var got: Dictionary = {}
++		for hold in [true, false]:
++			UiData.set_feature("lan_card_hold", hold)
++			var hud: UiHud = await _lan_hud(Vector2(1280, 720))
++			hud.lan_link = _RematchLink.new()
++			hud.lan.card = "getting"
++			hud.net_state({"state": "starting"})
++			hud.show_pause_menu(true)
++			hud.pause_menu_choose("again")
++			var was: Array = hud._pm_ids()
++			var lit: String = str(was[clampi(hud._pm_focus, 0, was.size() - 1)])
++			hud.net_state({"state": "friend_left"})
++			var now: Array = hud._pm_ids()
++			var after: String = str(now[clampi(hud._pm_focus, 0, now.size() - 1)])
++			got[hold] = [lit, after, hud._pm_focus < now.size()]
++			hud._lan_leave()
++			hud.queue_free()
++			await process_frame
++		var on: Array = got[true]
++		var off: Array = got[false]
++		_ok(on[0] == on[1] and bool(on[2]) and off[0] != off[1], "lan match over, %s: the friend leaves and the lit entry stays lit (%s to %s); off, it moves (%s to %s)" % ["the three-choice card" if card else "the plain card", on[0], on[1], off[0], off[1]])
++	# In the middle of picking a fighter for the rematch.
++	UiData.set_feature("rematch_card", true)
++	var open: Dictionary = {}
++	for hold in [true, false]:
++		UiData.set_feature("lan_card_hold", hold)
++		var hud: UiHud = await _lan_hud(Vector2(1280, 720))
++		hud.lan_link = _RematchLink.new()
++		hud.lan.card = "getting"
++		hud.net_state({"state": "starting"})
++		hud.show_pause_menu(true)
++		hud.pause_menu_choose("fighter")
++		hud.net_state({"state": "friend_left"})
++		var now: Array = hud._pm_ids()
++		open[hold] = [hud._pm_pick, str(now[clampi(hud._pm_focus, 0, now.size() - 1)])]
++		hud._lan_leave()
++		hud.queue_free()
++		await process_frame
++	_ok(not bool(open[true][0]) and not ["menu", "quit"].has(open[true][1]) and bool(open[false][0]), "lan match over: the friend leaves during the fighter pick and the pick closes, on nothing that leaves (%s); off, it stays open (%s)" % [str(open[true]), str(open[false])])
++	# lan_card_drop by itself: its drop says "gone" and takes Play again away, so it holds the lit entry too.
++	UiData.set_feature("rematch_card", false)
++	UiData.set_feature("lan_card_hold", false)
++	var dropped: Dictionary = {}
++	for drop in [true, false]:
++		UiData.set_feature("lan_card_drop", drop)
++		var hud: UiHud = await _lan_hud(Vector2(1280, 720))
++		hud.lan_link = _RematchLink.new()
++		hud.lan.card = "getting"
++		hud.net_state({"state": "starting"})
++		hud.show_pause_menu(true)
++		hud.pause_menu_choose("again")
++		var was: Array = hud._pm_ids()
++		var lit: String = str(was[clampi(hud._pm_focus, 0, was.size() - 1)])
++		hud.net_state({"state": "gone"})
++		var now: Array = hud._pm_ids()
++		dropped[drop] = [lit, str(now[clampi(hud._pm_focus, 0, now.size() - 1)])]
++		hud._lan_leave()
++		hud.queue_free()
++		await process_frame
++	_ok(dropped[true][0] == dropped[true][1] and dropped[false][0] != dropped[false][1], "lan match over, lan_card_drop alone: the friend is dropped and the lit entry stays lit (%s); with neither switch it moves (%s)" % [str(dropped[true]), str(dropped[false])])
++	UiData.set_feature("lan_card_drop", drop_was)
++	UiData.set_feature("lan_card_hold", hold_was)
++	UiData.set_feature("rematch_card", card_was)
++	UiData.rf_net_lock = false
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiPrefs.forget()
++	UiPrefs.path = prefs_before
++
++
+ func _lan_card_rules() -> void:
+ 	var prefs_before: String = UiPrefs.path
+ 	var rail_before: bool = UiData.feature("menus_rail")

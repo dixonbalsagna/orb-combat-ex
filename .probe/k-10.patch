@@ -1,0 +1,402 @@
+diff --git a/ui/data/features.json b/ui/data/features.json
+index 57e3161..1eee4ab 100644
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -3,6 +3,7 @@
+   "note": "Feature flags for HUD code that is written but not part of the base game. plates_own_half (off, needs legend_own_half): with two people against each other, each player's whole column (plate, cards, speech lines) stands on their half of a split; one cut, 0.3 s after the split has settled, never two within a second or in a hit's freeze; in one picture it stays where the last split left it; a new match starts by seat. Not in Pile-On, two against two, or against the computer (docs/ui/pending/skid-lists). hiding: Orb removed hiding from the base game and holds it for a future stealth-specialist fighter (docs/ep/vision.md). With it off the HUD ignores the hidden state and the lost-trail cue everywhere (plate chips, the eye-slash marker, the strip's ping and last-seen mark, the silhouette's fading); the code stays for that fighter. Turn it on in a fighter's data when that fighter exists. touch_full and remap: the Settings screen lists the Full touch layout and the Remap controls entry, dimmed and marked Soon, until Controls' touch-full layout and the remap screen exist; both are on now. about_music and about_voice: the About page's two sentences that are true only once they are (the music was generated with Suno; there is no voice acting) are shown only while their flag is on; both are off until the music ships and Orb confirms the voice sentence (docs/legal/go-to-market.md section 1). A page item whose icon is named about_music or about_voice is that sentence. three_strengths: the martial face buttons are X light, Y medium, B heavy and the signature is the power button held with B (docs/design/brawl-second-pass.md, docs/ui/hud-spec.md section 48); flipped with Encounter's slice C2a, and with it the legend, the Full touch words, the Remap and How to play words, the weight mark's third value and the latched-charge and charges-off settings follow. damage_facts: no running count in the fight (EP decision on Orb's homework 5): the top chip is one steady line, the structures and craters lost, and it does not brighten when they change; the exact counts are on the match-over card (docs/ui/damage-chip.md); off, the chip dims at rest and brightens on a change and the card has no counts. People are never counted anywhere (RL-257, 2026-11-07). partner_swing (off): the swing toward your partner on a tap of Up (rulings-2026-12-20 section 9.7) is not built, so the partner inset shows no Up chip and How to play does not promise the swing; on with the swing. launch_marks: the marks that teach the launch without the three-strength button names (docs/ui/launch-teaching.md): the run of four pips on the rival, the plate's LAUNCH or RESTING chip with the rest's ring, OPEN, a full gauge that lights B with the word LAUNCH, the once-only hint and the pad's pulse at an opening; on since Game Design's ruling of 2026-10-16; the run's pips, the full gauge and the hint stay dark until the blow cue carries run and run_to. three_strengths turns these on too. reduce_flashing: the Reduce flashing setting row and the flashing notice's reworded line (VFX's register); on when Legal has approved the words. planet_map: the planet map, a globe at the top left with a red line where you have flown, and its Settings row (docs/ui/planet-map.md); off on main, on in Orb's builds, and its default on main waits for Orb's yes. planet_map_over (off): on top of planet_map, the whole match's flight on the match-over card as two still globes, the side it ended on and the far side. swing: the World turning row in Settings, for when the camera's swing lands. destruction_meters (off): the plate's own meter is drawn for Menace and Anguish only while this is on; both are fed by destruction, nothing feeds them since Orb's decision 6 and pillar 5 of 18 December keeps destruction-fed meters out of fights, so the bars could never fill and are not drawn (docs/ui/hud-spec.md section 97); the campaign events these ideas return as turn it on. pile_on_teaching (off): a mode's own teaching (ui/data/mode_pages.json): in a Pile-On the first run's How to play opens on a Pile-On page then Controls, the full How to play lists the page first, the Controls page and the legend leave out what the mode refuses (the signature and the grab, and the beam line), and the first three warned swings from behind in a run say what to do (prompt.horde_behind_hint); off until Narrative and Legal have read the words (docs/ui/pile-on-teaching.md). horde_plate_stage (on): a Pile-On seat's plate says how worn its body is, from the director's own read (DirHorde.stage, Game Design's rulings of 18 December section 8): a quarter of the body or less left, WEARING DOWN (state.worn); last legs, NEARLY BEATEN (the brink's mark and words); steady, in words, nothing on a fighter; a rest's refill or a partner getting up takes the word down. Off, the plate does not read the stage. legend_clear (on): the control legend is not drawn over a fighter's body, and it comes and goes as a clean cut, never a fade (docs/ui/hud-spec.md section 73). lists_apart (on): two players' lists never lie on each other; the one with the chase line stays, else the one with any line, else the one nearer home, and the other is cut until they are clear. answer_alert: the beam answer alert (docs/ui/beam-answer-alert.md): the screen edge line, the caption and the Beam alerts section of Settings, driven by the beam_window and beam_charge cues; alert_vfx, alert_audio and alert_rumble list the glint and air rows, the sound rows and the rumble rows only once VFX, Audio and Controls have their part (a setting never does nothing). target_tap_live (off): the Target tap row in Controls is listed only once Controls' target-tap switch is on (docs/controls/target-tap.md), the same rule, so the row never does nothing. brink_read (on for the private page): the brink reads in the HUD after its card fades: the plate's mark is steady (no pulse) with the words NEARLY BEATEN where there is room, the narrowest plates keep it on the pips' row, and the card repeats with A finishing move can end it when the rival's set-up opens him (docs/ui/hud-spec.md section 75). versus_flow (on): playing a second match on a pad: the match-over card opens whenever a human played and Back on it goes to Play again instead of closing it, it names the winner, the left stick steps the cards like the D-pad, Up from the top of the start menu reaches Start in one press, and Start pressed on a pad with Player 1 on the keyboard plays as the controller (docs/ui/hud-spec.md section 76). forms_live, specials_live, brace_live, vanish_live (all off): the hints for a press that does nothing in this build are not shown (Game Design, docs/design/pad-first-press.md): the TRANSFORM chip, the legend's and How to play's Transform, Specials and Brace lines, and the first How to play line's transform sentences; each is switched on by whoever makes that press real (docs/ui/hud-spec.md section 77). quiet_hints (on): the full-charge line stays up only while the heavy is held full (2.5 s at most) and shows the first two times, then not. legend_quiet (on): the legend and the prompt row are not drawn during a beam struggle, and after the opening seconds go quiet when nothing about the buttons has changed for 4 s; no row is listed for a press that does nothing (no not yet rows); the pad's face glyph is the diamond alone (the letter beside it, W or N, read as a key). chip_clear (on): the distance chip keeps one chip's height from a fighter however small he is drawn, and slides to the side away from his flight (no fade). legend_beam (on): the legend stays while a stance button is held and goes 0.5 s after it is let go; with Energy held the strike stick's row says Beam (hold to charge) and a second row Blast (flick), B reads Driver, and How to play has a Beam line; with Power held the stick has no row and nothing says Signature. split_fit (on): while Camera's record says the split has a share (70/30), the edge columns and the bark lanes are capped to the small pane and the plates ride their pane, changing sides in one cut (docs/ui/split-unequal-fit.md). beam_teach (on): Game Design's beam teaching (docs/design/power-scale.md section 5): with Energy held the legend says Hold right stick: beam. Let go to fire.; once on its own after 45 s with no beam fired; Hold for a beam after a flick with Energy (the first three times); Needs energy when the stick press is refused for it; RB + right stick: fire back for the computer's first beam, once. cross_end (on): 2v2's finished fight (docs/architecture/cross-end.md): the sim's `ko` event carries `over`; false for a first KO, which marks that fighter out (his plate stays knocked out), says You're out. Your partner fights on in the legend and a card for a person, and does NOT open the match-over card; only `over` true (the last KO, SimCore.ended) does. No `over` key reads as true, so 1v1 and older hosts are as before. refusal_words (on): a refused press or release says why in a short word at the edge (prompt.refuse_<code>: No energy, Hit, Too soon, Cooling, Too late, Tap to chase, Stunned), the first 3 times per reason per match, then only the pad knock; unknown reasons are silent and counted. struggle_teach (on): in a match's first three beam struggles the legend of each person in it shows what to press on the beat for that person's own mode (the option struggle_push, per player: Right stick, the default, a flick toward them; Face buttons, X, Y and B), with a ring on the glyphs at each beat and Off the beat for a stray press. split_line_choice (on): the Settings row Split screen (Later, Standard, Sooner), which says how soon the screen splits; Standard, the default, is the split as it was; off, the row is not listed and the camera hears Standard (docs/ui/split-setting.md). pad_page (off): the pause menu has a Buttons entry, with its own short pages of every button, and How to play's Controls page becomes their first page; all printed from Combat's table (data/combat/buttons.json) for the mode being played and drawn with the bindings of the player's own layout; off, both are as before. pad_letters (off): an Xbox-layout or Steam Deck pad's face buttons are drawn with their letters and every stick glyph carries L or R; off, the neutral diamond and a plain stick. The right-hand attacks have no flag here: they follow Controls' timing.json switches.rightStick. cosmetics and recipe_live (both off): Settings lists no row for a setting that would change nothing (G20): Unlock all cosmetics waits for cosmetics, Show recipe for its readout to be drawn, tutorial_live (off) for the guided first match, whose hints Keep tutorial hints up holds; switch each on with the thing itself. By the same rule the damage-ring settings, the beat ring and Place names are not listed while minimal_hud is on, Info flashes waits for hiding, the Transform hold-or-toggle rows wait for forms_live, and the two touch layout rows are listed only to a player on touch. rematch_card (off): the match-over card offers Rematch on fresh ground, Change fighter and New match instead of Play again (docs/ui/rematch-card.md). full_sign (off): a ready chip says a held right stick is full and how to let go (docs/ui/hud-spec.md section 31b). pad_help: How to play shows the controller's words first wherever a pad is in use or was ever used on this PC, with the keyboard's a press away (Y, or Tab) and the other way round, and the pad's buttons beside the card's own (docs/ui/hud-spec.md section 17). Off until the trial switches it on. sign_off_globe (off): the form-ready and full-charge sign never stands on the planet map: where the map lies on the second place (16% down), that place is just under the map instead, over the column's own cards and prompt row (docs/ui/hud-spec.md section 31).",
+   "features": {
+     "pad_help": false,
++    "start_level_mark": false,
+     "hiding": false,
+     "touch_full": true,
+     "remap": true,
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 3ee8f27..86ec48c 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -3433,6 +3433,10 @@ func _lan_show(was_card: String) -> void:
+ 				_menu_cfg["planet_size"] = str(lan.match_info.get("planet_size", ""))
+ 			_menu_cfg["join_waves"] = UiData.waves_of(lan.match_info["waves"]) if lan.match_info.has("waves") else 0
+ 			_menu_cfg["join_pace"] = str(lan.match_info.get("pace", ""))
++			if lan.match_info.has("level"):
++				_menu_cfg["join_level"] = str(lan.match_info["level"])   # the host's level, for the card to say (start_level_mark)
++			else:
++				_menu_cfg.erase("join_level")
+ 			var join_from: String = str(lan.match_info.get("start", ""))
+ 			_menu_cfg["join_start"] = "" if join_from == UiStarts.SURPRISE else join_from   # "surprise": they start by a town, so no ground is named
+ 			_menu_cfg["join_mode"] = str(lan.match_info.get("mode", "pile_on"))   # the host's "Match"; a host that sends none plays Pile-On
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 5cf86e0..68fd0ca 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -63,6 +63,7 @@ func _pin_pad() -> void:
+ 	UiData.set_feature("pad_help", false)   # its trial row too: the older How to play rules read the seat's own kind; _pad_help_rules turns it on itself
+ 	UiData.set_feature("pad_page", false)
+ 	UiData.set_feature("pad_letters", false)
++	UiData.set_feature("start_level_mark", false)   # its trial row too: the older start-page rules read the host page without a Difficulty row; _start_level_mark_rules turns it on itself
+ 	UiData.set_feature("rematch_card", false)   # its trial row too: the older rules read the card with Play again alone; _rematch_card_rules turns it on itself
+ 	UiData.set_feature("full_sign", false)   # its trial row too: _full_sign_rules turns it on itself
+ 	UiData.set_feature("forms_live", false)   # its trial row too: the older rules read a build that tells no transform; a rule that needs the sign turns it on itself
+@@ -238,6 +239,7 @@ func _run() -> void:
+ 	await _waves_rules()
+ 	await _net_match_rules()
+ 	await _pace_rules()
++	await _start_level_mark_rules()
+ 	await _starts_rules()
+ 	_surprise_kept_rules()
+ 	await _online_rules()
+@@ -5688,6 +5690,223 @@ func _pace_rules() -> void:
+ 	UiPrefs.forget()
+ 
+ 
++## The Pile-On setup page's level and enemy attacks when they are not as usual (features.json start_level_mark): marked on the card, changed by the pad, on one PC, as a network host and as the joiner.
++## The control: run with `-- --control=start_level_mark` and the switch stays off here. The rows that want a mark or the network host's Difficulty row fail then; the two rows that want nothing marked
++## (the usual level and Normal; the switch turned off) pass either way, so they prove nothing by passing.
++func _start_level_mark_rules() -> void:
++	var on: bool = not OS.get_cmdline_user_args().has("--control=start_level_mark")
++	var prefs_before: String = UiPrefs.path
++	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
++	UiPrefs.path = "user://ui_prefs_test_level_mark.json"
++	UiPrefs.forget()
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiData.set_feature("menu_modes", true)
++	UiData.set_feature("menus_rail", true)
++	var horde_was = UiData.horde_override
++	UiData.horde_override = true
++	UiData.set_feature("host_waves", true)
++	UiData.set_feature("host_pace", true)
++	UiData.set_feature("start_level_mark", on)
++	print("note  start level mark: the switch is %s in these rows" % ("on" if UiData.feature("start_level_mark") else "OFF (the control)"))
++	var against: String = UiData.t("prompt.rail_against")
++	var attacks: String = UiMenu.word("pace")
++	var usual: String = UiMenu.level_of("")
++	var friend: String = UiData.t("prompt.lan_friend_fighter")   # the card's line that names the friend's fighter in a network Pile-On
++	var marked := func(p: Dictionary) -> Array: return (p.get("kv_marks", []) as Array).map(func(m): return str((p["kv"] as Array)[int(m["i"])][0]))
++	var says := func(p: Dictionary, key: String) -> String:
++		for line in p.get("kv", []):
++			if str(line[0]) == key:
++				return str(line[1])
++		return ""
++	var pad := func(h: UiHud, button: int) -> void:
++		var e := InputEventJoypadButton.new()
++		e.button_index = button
++		e.pressed = true
++		h._menu_input(e)
++	var go := func(h: UiHud, id: String) -> bool:
++		for i in range(h._menu_rows().size()):
++			if _lan_focused(h) == id:
++				return true
++			pad.call(h, JOY_BUTTON_DPAD_DOWN)
++		return _lan_focused(h) == id
++	var sizes: Array = [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1920, 1200), Vector2(2560, 1440)]
++
++	# One PC, one player and two: Easy and Slower are marked and fit; the usual pair is not, and nothing else moves.
++	var bad: Array = []
++	var bad_usual: Array = []
++	for size in sizes:
++		for players in [1, 2]:
++			var where: String = "%dx%d for %d" % [int(size.x), int(size.y), players]
++			var h: UiHud = await _lan_hud(size)
++			h.show_start_menu(false)
++			h._menu_cfg["mode"] = "horde"
++			h._menu_cfg["players"] = players
++			h._menu_cfg["ai_level"] = "easy"
++			h._menu_cfg["pace"] = "slower"
++			h._menu_go(UiMenu.PAGE_SETUP, 0)
++			await process_frame
++			var p: Dictionary = h.menu_plan()
++			var faults: String = _level_mark_faults(p)
++			if not bool(p["fits"]) or marked.call(p) != [attacks, against] or not str(says.call(p, against)).ends_with(UiMenu.word("ai_easy")) or faults != "":
++				bad.append("%s: fits %s, marked %s, %s" % [where, str(p["fits"]), str(marked.call(p)), faults])
++			h._menu_cfg["ai_level"] = usual
++			h._menu_cfg["pace"] = ""
++			h._menu_invalidate()
++			await process_frame
++			var q: Dictionary = h.menu_plan()
++			if not bool(q["fits"]) or not (marked.call(q) as Array).is_empty() or q["sum_card"] != p["sum_card"] or q["row_boxes"] != p["row_boxes"] or q["fs_n"] != p["fs_n"]:
++				bad_usual.append("%s: fits %s, marked %s, card %s against %s" % [where, str(q["fits"]), str(marked.call(q)), str(q["sum_card"]), str(p["sum_card"])])
++			h.queue_free()
++			await process_frame
++	_ok(bad.is_empty(), "start level mark: Easy and Slower are both marked on the Pile-On card, bigger, whole and clear of the other lines (%s)" % str(bad))
++	_ok(bad_usual.is_empty(), "start level mark: the usual level and Normal mark nothing, and the marks move nothing on the page (%s)" % str(bad_usual))
++
++	# Both changed with the pad where they stand, sent with Start and offered again.
++	for size in [Vector2(1280, 720), Vector2(1920, 1200)]:
++		UiPrefs.set_value("menu", {})
++		var hud: UiHud = await _lan_hud(size)
++		var started: Array = []
++		hud.menu_started.connect(func(c: Dictionary) -> void: started.append(c))
++		hud.show_start_menu(false)
++		hud._menu_cfg["mode"] = "horde"
++		hud._menu_cfg["players"] = 1
++		hud._menu_go(UiMenu.PAGE_SETUP, 0)
++		var none_first: bool = (marked.call(hud.menu_plan()) as Array).is_empty()
++		var at_level: bool = go.call(hud, "ai")
++		pad.call(hud, JOY_BUTTON_DPAD_LEFT)
++		var level_now: String = str(hud._menu_cfg["ai_level"])
++		var after_level: Array = marked.call(hud.menu_plan())
++		var at_pace: bool = go.call(hud, "pace")
++		pad.call(hud, JOY_BUTTON_DPAD_RIGHT)
++		var pace_now: String = str(hud._menu_cfg["pace"])
++		var after_pace: Array = marked.call(hud.menu_plan())
++		pad.call(hud, JOY_BUTTON_A)
++		var pace_a: String = str(hud._menu_cfg["pace"])
++		pad.call(hud, JOY_BUTTON_A)
++		_ok(none_first and at_level and level_now == "easy" and after_level == [against] and at_pace and pace_now == "slower" and after_pace == [attacks, against] and pace_a == "" and str(hud._menu_cfg["pace"]) == "slower",
++			"start level mark: at %dx%d the d-pad reaches both rows and Left, Right and A change them, and each is marked as it changes (%s %s %s %s)" % [int(size.x), int(size.y), level_now, str(after_level), pace_now, str(after_pace)])
++		var at_start: bool = go.call(hud, "start")
++		pad.call(hud, JOY_BUTTON_A)
++		var sent: bool = started.size() == 1 and str(started[0].get("ai_level", "")) == "easy" and str(started[0].get("pace", "")) == "slower"
++		hud.queue_free()
++		await process_frame
++		var again: UiHud = await _lan_hud(size)
++		again.show_start_menu(false)
++		again._menu_cfg["mode"] = "horde"
++		again._menu_go(UiMenu.PAGE_SETUP, 0)
++		_ok(at_start and sent and marked.call(again.menu_plan()) == [attacks, against], "start level mark: Start sends the pair and the page offers it again, marked (%s, %s)" % [str(started), str(marked.call(again.menu_plan()))])
++		again.queue_free()
++		await process_frame
++
++	# A network Pile-On's host: the Difficulty row is on its page, by the pad; Versus has neither row nor mark.
++	for size in [Vector2(1280, 720), Vector2(1920, 1200)]:
++		UiPrefs.set_value("menu", {})
++		UiPrefs.set_value("host_match", "pile_on")
++		var host: UiHud = await _lan_hud(size)
++		host.lan_link = _LanLink.new()
++		host.show_start_menu(false)
++		host._lan_open()
++		_lan_row(host, "host")
++		await process_frame
++		var label: String = UiMenu._label("ai", host._menu_cfg)
++		var h_level: bool = go.call(host, "ai")
++		pad.call(host, JOY_BUTTON_DPAD_LEFT)
++		var h_pace: bool = go.call(host, "pace")
++		pad.call(host, JOY_BUTTON_DPAD_RIGHT)
++		await process_frame
++		var hp: Dictionary = host.menu_plan()
++		var h_faults: String = _level_mark_faults(hp)
++		var h_named: String = UiData.display_name(str(host._menu_cfg["p2_fighter"]))
++		_ok(h_level and h_pace and h_named != "" and says.call(hp, friend) == h_named and label == UiMenu.word("level") and bool(hp["fits"]) and marked.call(hp) == [attacks, against] and says.call(hp, against) == "%s, %s" % [UiData.t("prompt.menu_against_pack"), UiMenu.word("ai_easy")] and h_faults == "",
++			"start level mark: at %dx%d the network host sets both by the pad, and both are marked and fit (%s, fits %s, marked %s, '%s', %s)" % [int(size.x), int(size.y), label, str(hp["fits"]), str(marked.call(hp)), says.call(hp, against), h_faults])
++		go.call(host, "net_mode")
++		pad.call(host, JOY_BUTTON_DPAD_RIGHT)
++		var vp: Dictionary = host.menu_plan()
++		var no_rows: bool = not host._menu_rows().has("ai") and (marked.call(vp) as Array).is_empty() and str(says.call(vp, against)).ends_with(UiData.t("prompt.lan_friend")) and says.call(vp, friend) == ""
++		pad.call(host, JOY_BUTTON_DPAD_LEFT)
++		go.call(host, "start")
++		pad.call(host, JOY_BUTTON_A)
++		var calls: Array = (host.lan_link as _LanLink).calls.filter(func(c): return str(c[0]) == "host")
++		_ok(no_rows and calls.size() == 1 and str((calls[0][1] as Dictionary).get("ai_level", "")) == "easy" and str((calls[0][1] as Dictionary).get("pace", "")) == "slower",
++			"start level mark: at %dx%d Versus has no Difficulty row and no mark, and Host sends the pair (%s %s)" % [int(size.x), int(size.y), str(no_rows), str(calls)])
++		host.queue_free()
++		await process_frame
++
++	# The joiner reads the host's pair and can change neither.
++	for size in [Vector2(1280, 720), Vector2(1920, 1200)]:
++		for info in [{"you": "RIVAL", "friend": "PROTAGONIST", "waves": 4, "pace": "slower", "level": "easy"}, {"you": "RIVAL", "friend": "PROTAGONIST", "waves": 4, "level": ""}]:
++			var j: UiHud = await _lan_hud(size)
++			j.lan_link = _LanLink.new()
++			j.show_start_menu(false)
++			j._lan_open()
++			_lan_row(j, "join")
++			j.net_state({"state": "join_warning", "match": info})
++			await process_frame
++			var held: Array = [str(j._menu_cfg.get("join_level", "?")), str(j._menu_cfg.get("join_pace", "?"))]
++			var no_row: bool = not j._menu_rows().has("ai") and not j._menu_rows().has("pace")
++			for i in range(j._menu_rows().size()):
++				pad.call(j, JOY_BUTTON_DPAD_LEFT)
++				pad.call(j, JOY_BUTTON_DPAD_RIGHT)
++				pad.call(j, JOY_BUTTON_DPAD_DOWN)
++			var jp: Dictionary = j.menu_plan()
++			var easy: bool = info.has("pace")
++			var j_faults: String = _level_mark_faults(jp)
++			var j_named: String = UiData.display_name(str(j._menu_cfg["p2_fighter"]))
++			_ok(j_named != "" and says.call(jp, friend) == j_named and no_row and held == [str(j._menu_cfg.get("join_level", "?")), str(j._menu_cfg.get("join_pace", "?"))] and bool(jp["fits"]) and marked.call(jp) == ([attacks, against] if easy else []) and str(says.call(jp, against)).ends_with(UiMenu.word("ai_easy" if easy else "ai_" + usual)) and j_faults == "",
++				"start level mark: at %dx%d the joiner's card names the friend's fighter and the host's level and marks what is not usual, and neither can be changed (fits %s, marked %s, '%s', %s)" % [int(size.x), int(size.y), str(jp["fits"]), str(marked.call(jp)), says.call(jp, against), j_faults])
++			j.queue_free()
++			await process_frame
++
++	# Switched off: the pages as they were.
++	UiData.set_feature("start_level_mark", false)
++	var off: UiHud = await _lan_hud(Vector2(1920, 1200))
++	off.show_start_menu(false)
++	off._menu_cfg["mode"] = "horde"
++	off._menu_cfg["ai_level"] = "easy"
++	off._menu_cfg["pace"] = "slower"
++	off._menu_go(UiMenu.PAGE_SETUP, 0)
++	var off_rows: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "lan"}, false, false)
++	_ok((marked.call(off.menu_plan()) as Array).is_empty() and not off_rows.has("ai"), "start level mark: switched off, nothing is marked and the network host page has no Difficulty row (%s)" % str(off_rows))
++	off.queue_free()
++	await process_frame
++	UiData.set_feature("host_pace", false)
++	UiData.set_feature("host_waves", false)
++	UiData.horde_override = horde_was
++	for k in was:
++		UiData.set_feature(k, was[k])
++	UiPrefs.path = prefs_before
++	UiPrefs.forget()
++
++
++## What is wrong with the marked lines of a setup page's card, or "": each bigger than the others, its words whole and inside its own line, its box inside the card.
++func _level_mark_faults(p: Dictionary) -> String:
++	var out := PackedStringArray()
++	var card: Rect2 = p["sum_card"]
++	var kv: Array = p["kv"]
++	var inset: float = float(p["pad"])
++	var lh: float = float(p["kv_lh"])
++	var top: float = card.position.y + inset + UiText.height(int(p["fs_kicker"])) * 1.5
++	for m in p.get("kv_marks", []):
++		var i: int = int(m["i"])
++		var r: Rect2 = m["rect"]
++		var fs: int = int(m["fs"])
++		var line: String = str(kv[i][0])
++		if fs <= int(p["fs_n"]):
++			out.append(line + " is no bigger")
++		if UiText.height(fs) > r.size.y + 0.01:
++			out.append(line + " is taller than its box")
++		if UiText.width(line, fs) + UiText.width(str(kv[i][1]), fs) + float(p["gap"]) > card.size.x - inset * 2.0:
++			out.append(line + " is cut")
++		if not card.grow(0.5).encloses(r):
++			out.append(line + " leaves the card")
++		if r.position.y < top + lh * float(i) - 0.01 or r.end.y > top + lh * float(i + 1) + 0.01:
++			out.append(line + " runs into another line")
++		if r.position.x + float(m["bar"]) > card.position.x + inset:
++			out.append(line + " has its bar under its words")
++	return ", ".join(out)
++
++
+ func _waves_rules() -> void:
+ 	var prefs_before: String = UiPrefs.path
+ 	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
+diff --git a/ui/widgets/ui_menu.gd b/ui/widgets/ui_menu.gd
+index 516c278..151e157 100644
+--- a/ui/widgets/ui_menu.gd
++++ b/ui/widgets/ui_menu.gd
+@@ -104,6 +104,10 @@ static func rows(cfg: Dictionary, mid_match: bool, not_now: bool = false) -> Arr
+ 	return out
+ 
+ 
++## How much bigger a Pile-On's line that is not as usual is drawn on the setup's card (features.json start_level_mark).
++const MARK_SCALE := 1.35
++
++
+ ## The A1 start menu's pages (docs/ui/menus-a1.md; features.json menu_modes): the list of modes, the match's setup, and Quit's question. Without a page the menu is the single card it always was.
+ const PAGE_MODES := "modes"
+ const PAGE_SETUP := "setup"
+@@ -138,6 +142,8 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
+ 				out = ["p1", "f1", "f2"]
+ 				if UiData.horde_on():
+ 					out.push_front("net_mode")   # "Match": Pile-On, or the two against each other
++				if UiData.feature("start_level_mark") and net_pile(cfg):
++					out.append("ai")   # the pack's level: the host's pick, as on the Pile-On page of one PC
+ 				if UiModes.size_row():
+ 					out.append("psize")
+ 				if UiData.host_waves() and net_pile(cfg):
+@@ -841,6 +847,8 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
+ 	var you_val: String = word("pad" if str(cfg.get("p1", "kb")) == "pad" else "kb") + ", " + word("p1")
+ 	var against_val: String = ""
+ 	var net: bool = str(cfg.get("mode", "")).begins_with("lan")
++	var mark_on: bool = page == PAGE_SETUP and UiData.feature("start_level_mark")
++	var changed: Array = []   # the card's lines (by their left word) that are not as usual: the level, the enemy attacks
+ 	if net:
+ 		against_val = UiData.t("prompt.lan_friend")
+ 	elif int(cfg.get("players", 1)) == 2 and str(cfg.get("mode", "")) != "horde":
+@@ -870,13 +878,28 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
+ 		if str(cfg.get("mode", "")) == "lan_join":
+ 			if str(cfg.get("join_pace", "")) != "":
+ 				kv.append([word("pace"), pace_label(str(cfg.get("join_pace", "")))])   # the host's, when it is not the usual speed
++				if mark_on:
++					changed.append(word("pace"))
+ 		elif UiData.host_pace() and (str(cfg.get("mode", "")) == "horde" or (str(cfg.get("mode", "")) == "lan" and net_pile(cfg))):
+ 			kv.append([word("pace"), pace_label(UiData.pace_of(cfg.get("pace", "")))])
++			if mark_on and UiData.pace_of(cfg.get("pace", "")) != "":
++				changed.append(word("pace"))
+ 	kv.append([UiData.t("prompt.rail_you"), you_val])
+ 	if page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde" and int(cfg.get("players", 1)) == 2:
+ 		kv.append([word("p2"), UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + word("pad" if str(cfg.get("p2", "kb")) == "pad" else "kb")])   # a second player in Pile-On is with you, not against
++	var pack_level: String = ""   # the level the "Against" line names for the pack; "" where it names no pack
+ 	if page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde":
+-		against_val = UiData.t("prompt.menu_against_pack") + ", " + word("ai_" + level_of(cfg.get("ai_level", DEFAULT_LEVEL)))
++		pack_level = level_of(cfg.get("ai_level", DEFAULT_LEVEL))
++	elif mark_on and str(cfg.get("mode", "")) == "lan" and net_pile(cfg):
++		pack_level = level_of(cfg.get("ai_level", DEFAULT_LEVEL))   # a network Pile-On: the friend is with you, and the pack is what you are against
++	elif mark_on and str(cfg.get("mode", "")) == "lan_join" and cfg.has("join_level") and str(cfg.get("join_mode", "pile_on")) != "duel":
++		pack_level = level_of(cfg.get("join_level", ""))   # the host's, as it was sent
++	if pack_level != "":
++		against_val = UiData.t("prompt.menu_against_pack") + ", " + word("ai_" + pack_level)
++		if mark_on and pack_level != level_of(""):
++			changed.append(UiData.t("prompt.rail_against"))
++		if net:
++			kv.append([UiData.t("prompt.lan_friend_fighter"), UiData.display_name(str(cfg.get("p2_fighter", "")))])   # the friend plays beside you: their fighter keeps its line
+ 	kv.append([UiData.t("prompt.rail_against"), against_val])
+ 	var pile_on: bool = page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde"
+ 	var note_text: String = ""
+@@ -953,6 +976,17 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
+ 	var notice_card := Rect2() if mid else Rect2(cx, top, cw, notice_h)
+ 	var sum_top: float = top + (0.0 if mid else notice_h + gap * 2.0)
+ 	var sum_card := Rect2(cx, sum_top, cw, sum_h) if sum_h > 0.0 else Rect2()
++	# The marked lines, each inside its own line's height, so nothing else on the page moves: bigger, as big as the card's width takes, in a box with a bar.
++	var kv_marks: Array = []
++	if sum_h > 0.0:
++		var ky0: float = sum_top + cp + UiText.height(fs_kicker) * 1.5
++		for i in range(kv.size()):
++			if not changed.has(str(kv[i][0])):
++				continue
++			var fs_m: int = maxi(int(round(float(fs_n_used) * MARK_SCALE)), fs_n_used)
++			while fs_m > fs_n_used and UiText.width(str(kv[i][0]), fs_m) + UiText.width(str(kv[i][1]), fs_m) + gap * 3.0 > inner:
++				fs_m -= 1
++			kv_marks.append({"i": i, "fs": fs_m, "rect": Rect2(cx + cp * 0.4, ky0 + kv_lh * float(i) + 1.0, cw - cp * 0.8, kv_lh - 2.0), "bar": clampf(cp * 0.3, 4.0, 10.0)})
+ 	var sub_pos := Vector2(cx, sum_top + sum_h + gap * 1.5 + UiText.ascent(fs_small))
+ 	var ai_rect := Rect2()
+ 	var ai_pos := Vector2()
+@@ -1003,7 +1037,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
+ 	return {"rail": true, "page": page, "card": screen, "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker") if tight < 2 else "", "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title, "tight": tight,
+ 		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "rail_drawn": shown, "scroll": scrolled, "from": from_row, "to": to_row, "more_up": more_up, "more_down": more_down, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
+ 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2(tog_w, tog_h),
+-		"notice_card": notice_card, "side_kv": side_kv, "side_r": side_r, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
++		"notice_card": notice_card, "side_kv": side_kv, "side_r": side_r, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_marks": kv_marks, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
+ 		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_sep": hint_sep, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
+ 		"slide": UiRail.slide(float(st.get("since", 99.0)), reduced), "bar_t": 1.0 if (reduced or prev < 0) else clampf(bar_since / UiRail.BAR_SECS, 0.0, 1.0),
+ 		"bar_y": UiRail.bar_y(row_ys, focus, prev, bar_since, reduced) if bar_vis else 0.0, "bar_vis": bar_vis}
+@@ -1059,7 +1093,7 @@ static func _widest_start(fs: int) -> float:
+ 
+ ## A rail row's label: the fighter rows say whose they are ("Computer's fighter" when the computer plays).
+ static func _label(id: String, cfg: Dictionary) -> String:
+-	if id == "ai" and str(cfg.get("mode", "")) == "horde":
++	if id == "ai" and (str(cfg.get("mode", "")) == "horde" or (str(cfg.get("mode", "")) == "lan" and UiData.feature("start_level_mark"))):
+ 		return word("level")   # in Pile-On the computer is the pack: the row says what it sets
+ 	if id == "f2" and str(cfg.get("mode", "")) == "horde":
+ 		return word("f2")   # a second player may join a horde run: this is their fighter, not a computer's
+@@ -1219,11 +1253,28 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
+ 		UiRail.draw_card(ci, src, UiData.t("prompt.rail_this_match"), [], int(p["fs_kicker"]), fs_n, cs)
+ 	var cp: float = float(p["pad"])
+ 	var ky: float = src.position.y + cp + UiText.height(int(p["fs_kicker"])) * 1.5
++	var marks: Array = p.get("kv_marks", [])
++	var line_i: int = 0
+ 	for kvp in p["kv"]:
+-		var base: float = ky + float(p["kv_lh"]) * 0.5 + float(fs_n) * 0.35
+-		UiText.draw(ci, str(kvp[0]), Vector2(src.position.x + cp, base), fs_n, Color(dim, 0.95), -1)
+-		UiText.draw(ci, str(kvp[1]), Vector2(src.end.x - cp, base), fs_n, ink, 1)
++		var fs_l: int = fs_n
++		var lab_c := Color(dim, 0.95)
++		var val_c: Color = ink
++		for m in marks:
++			if int(m["i"]) != line_i:
++				continue
++			# Not by colour alone: the words are bigger, the line has a box round it and a solid bar at its left.
++			var mr: Rect2 = m["rect"]
++			var mrs := Rect2(mr.position + cshift, mr.size)
++			UiIcons.rrect(ci, mrs, mrs.size.y * 0.18, Color(UiRail.GOLD, 0.16), Color(UiRail.GOLD, 1.0), maxf(2.0, cs * 2.5))
++			ci.draw_rect(Rect2(mrs.position, Vector2(float(m["bar"]), mrs.size.y)), UiRail.GOLD)
++			fs_l = int(m["fs"])
++			lab_c = ink
++			val_c = UiRail.GOLD
++		var base: float = ky + float(p["kv_lh"]) * 0.5 + float(fs_l) * 0.35
++		UiText.draw(ci, str(kvp[0]), Vector2(src.position.x + cp, base), fs_l, lab_c, -1)
++		UiText.draw(ci, str(kvp[1]), Vector2(src.end.x - cp, base), fs_l, val_c, 1)
+ 		ky += float(p["kv_lh"])
++		line_i += 1
+ 	if str(p["note_text"]) != "":
+ 		var ny: float = ky + 2.0
+ 		for nl in p["note_lines"]:

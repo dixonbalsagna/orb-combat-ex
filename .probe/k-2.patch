@@ -1,0 +1,744 @@
+diff --git a/docs/ui/lan-report.md b/docs/ui/lan-report.md
+index 1701ccb..25ebf55 100644
+--- a/docs/ui/lan-report.md
++++ b/docs/ui/lan-report.md
+@@ -19,6 +19,7 @@ In a LAN match nobody can stop to write a report: the other person keeps playing
+ - **Never pauses and never writes the sim.** Not for a computer, not while a screen is open or a planet is loading, not with the switch off.
+ - **Who.** A pad's report belongs to the player that pad drives (`pad_slot_fn`); the keyboard's to the first person.
+ - **How a tester learns it.** The first two matches, six seconds in, the legend says "Press F9 to report a problem" (keyboard) or "Press the small button left of center + the right shoulder button to report a problem" (a pad). It does not repeat.
++- **The notice** (features.json `report_notice`, off on main; trial row `report_notice`): the answer to a press is a plate of its own instead of the teaching row: "Report saved: <file>" with a tick for 4 s, or "Could not save the report" / "Report not saved: <why>" with a cross for 6 s. It stands at the foot or the top of the screen between the two columns (in a split, in the presser's pane first), never over a fighter or a HUD box, over any menu, cut on and off. With no clear place it waits (20 s at most). `report_refused(why)` is the one call for "not saved, and why"; nothing calls it yet, the other team wires it. Over the pause menu it keeps off the card, the detail card and the join or unplug chip; in a fight it also keeps off a live beam alert's caption. A match file that fails to be written after "saved" replaces it with the failure. The feedback panel, Save this match and the LAN card's Save a report keep their own lines.
+ - **Without a LAN host** (the web page, a solo desktop build): the web page downloads the report file to the player's Downloads folder ("Report saved to your Downloads folder"); anything else says "This build can't save a report yet". It never says "saved" when nothing was.
+ - **Note on the chord:** RB is also a fighting button (the beam's hold, a flick), so pressing RB for the chord reaches the fight as RB does. The report is saved at the second press; the fight does not stop.
+ - **Switch:** `report_this` in ui/data/features.json (on).
+diff --git a/localization/pseudo/ui/data/terms.json b/localization/pseudo/ui/data/terms.json
+index fe59bfd..57ecbf2 100644
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -659,6 +659,7 @@
+     "report_saved": "[Ŕéépööŕţ šáávééď: {file}]",
+     "report_saved_web": "[Ŕéépööŕţ šáávééď ţöö ýýööüüŕ Ďööŵñĺööááďš fööĺďééŕ]",
+     "report_failed": "[Çööüüĺď ñööţ šáávéé ţĥéé ŕéépööŕţ]",
++    "report_not_saved": "[Ŕéépööŕţ ñööţ šáávééď: {why}]",
+     "report_none": "[Ţĥííš büüííĺď çááñ'ţ šáávéé áá ŕéépööŕţ ýýééţ ]",
+     "report_where": "[Šáávééď ŕéépööŕţš ĝöö ííñ ţĥéé 'šáávééď' fööĺďééŕ bééšííďéé ţĥéé ĝááméé. ~~]",
+     "report_where_pc": "[Šáávééď ŕéépööŕţš ĝöö ííñ ţĥííš fööĺďééŕ: {path} ~]",
+diff --git a/ui/data/features.json b/ui/data/features.json
+index 160b6d1..e385837 100644
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -8,6 +8,7 @@
+     "remap": true,
+     "about_music": false,
+     "about_voice": false,
++    "report_notice": false,
+     "light_setup": false,
+     "three_strengths": false,
+     "pad_page": false,
+diff --git a/ui/data/terms.json b/ui/data/terms.json
+index 564118d..08fe1dc 100644
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -108,7 +108,7 @@
+     "inset_up": "Up",
+     "pause_new_ask": "Start a new match?", "pause_new_yes": "New match", "pause_new_no": "Keep playing", "pause_resume_key": "P", "pause_howto_key": "F1", "pause_new_key": "N",
+     "skid_wait": "When you slide: hold to dig in. Let go too soon, you fall", "skid_wait_toggle": "When you slide: press to dig in. Get up too soon, you fall", "skid_dig": "Hold: dig in", "skid_dig_toggle": "Press: dig in", "skid_up": "Let go: get up", "skid_up_toggle": "Press again: get up",
+-    "join": "P2: press any button to join", "join_short": "P2: press a button", "join_key": "P2: press T to join", "join_key_short": "P2: T to join", "join_pad": "P2: press any button on a controller to join", "join_pad_short": "P2: press a controller button", "join_pad_tiny": "P2: use a controller", "join_board": "P2: press {key} on the keyboard to join", "join_board_short": "P2: press {key} to join", "join_board_tiny": "P2: press {key}", "form_hold": "Hold", "form_press": "Press once", "full_charge": "FULL CHARGE", "full_strike": "Let go to strike", "full_fire": "Let go to fire", "full_go": "Let go", "full_strike_push": "Push again to strike", "full_fire_push": "Push again to fire", "full_go_push": "Push again", "full_strike_keys": "Press again to strike", "full_fire_keys": "Press again to fire", "full_go_keys": "Press again", "form_tap": "Tap", "form_boost": "hit harder until the match ends", "form_boost_short": "hit harder from now on", "intro_skip_kbd": "Press any key to skip", "intro_skip_pad": "Press any button to skip", "intro_skip_touch": "Tap to skip", "recipe_light": "light", "recipe_heavy": "heavy", "recipe_sig": "signature", "recipe_energy": "energy", "launch_hint": "Keep hitting, then press the lit button to launch your rival.", "over_wins": "{name} wins", "over_wins_team": "{a} and {b} win", "teach_beam": "Hold right stick: beam. Let go to fire.", "teach_beam_keys": "Hold {strike}: beam. Let go to fire.", "teach_beam_keys_shared": "Hold {strike}: beam. Let go of {strike_key} to fire.", "cross_out": "You're out. Your partner fights on", "refuse_no_energy": "No energy", "refuse_too_late": "Too late", "refuse_no_reach": "Tap to chase", "refuse_face_late": "Too late", "refuse_no_answer": "Didn't start", "refuse_stun_limit": "Already stunned", "refuse_queue_expired": "Too slow", "refuse_block_lockout": "Block cooling", "refuse_close": "Too close", "refuse_ki": "No energy", "refuse_hit": "Hit", "refuse_taken": "Hit", "refuse_soon": "Too soon", "refuse_cooling": "Cooling", "refuse_late": "Too late", "refuse_chase": "Tap to chase", "refuse_stunned": "Stunned", "refuse_chase_no_ki": "No energy", "refuse_chase_late": "Too late", "refuse_off_beat": "Off the beat", "refuse_locked": "Locked in", "refuse_launched": "In flight", "refuse_down": "Knocked down", "refuse_queue_full": "Too many presses", "refuse_not_yours": "Their move", "refuse_recovering": "Recovering", "refuse_set_piece": "In a move", "refuse_chord": "One at a time", "refuse_busy": "Busy", "refuse_not_ready": "Not ready", "refuse_horde_sig": "Not in this mode", "refuse_horde_grab": "Not in this mode", "refuse_horde_none": "No target", "refuse_charging": "Charging", "refuse_warding": "Warding", "refuse_steering": "Steering away", "pause_save": "Save this match", "save_done_web": "Saved to your Downloads folder", "save_none": "This build can't save a match file yet", "report_saved": "Report saved: {file}", "report_saved_web": "Report saved to your Downloads folder", "report_failed": "Could not save the report", "report_none": "This build can't save a report yet", "report_where": "Saved reports go in the 'saved' folder beside the game.", "report_where_pc": "Saved reports go in this folder: {path}", "report_where_pc_win": "Saved reports go in this folder: {path} Paste it into the address bar of a folder window to open it.", "fb_save": "SAVE REPORT", "teach_report_pad": "Press the small button left of center + the right shoulder button to report a problem", "settings_hint_pad_other": "D-pad: choose and change.  Bottom face button: switch.  Right face button: close.", "remap_hint_pad_other": "D-pad: choose.  Bottom face button: change.  Left and right: other layout.  Right face button: back.", "teach_report_keys": "Press F9 to report a problem", "outside_start": "Going for the other fight's foe", "outside_whiff": "Missed the other fight's foe", "outside_landed": "Hit the other fight's foe", "outside_taken": "Hit from the other fight", "outside_broken": "Your finisher was broken", "alert_outside": "BEAM FROM THE OTHER FIGHT", "struggle_buttons": "Press on the beat", "struggle_stick": "Flick toward them on the beat", "struggle_hold": "Hold toward them to push", "struggle_hold_button": "Hold the button to push", "struggle_flick": "Flick on the pulse", "struggle_flick_practice": "Practice: flick on the pulse", "struggle_press": "Press on the pulse", "struggle_press_practice": "Practice: press on the pulse", "struggle_on_time": "On time", "cap_struggle_pulse": "Beam struggle: hit the pulse", "teach_slam": "Hold to slam", "teach_chase": "Tap an attack to chase. It lands as you catch them.", "teach_flick": "Hold for a beam", "teach_fire_back": "RB + right stick: fire back", "legend_beam": "Beam (hold to charge)", "legend_beam_toggle": "Beam (toggle to charge)", "legend_blast": "Blast (flick)", "howto_reopen_pad": "Open this again from the pause menu.", "howto_partner_strip": "Your partner's strip shows when they need you or do something big.", "howto_plan_noforms": "You are the fighter. Fly, dodge, guard, hit quick, medium or big, hold power, charge a beam to its top for your signature.", "over_no_contest": "No contest: nobody played", "over_structures": "Buildings lost: {n}", "over_craters": "Craters: {n}", "inc_lost": "OFF SCREEN", "inc_rush": "RUSH", "inc_closing": "CLOSING", "mode_hold": "Energy (hold)", "mode_toggle": "Energy (toggle)", "remap_player": "Player", "remap_p1": "Player 1", "remap_p2": "Player 2", "alert_incoming": "BEAM INCOMING", "alert_charging": "BEAM CHARGING", "alert_fire_back": "FIRE BACK", "alert_dodge": "DODGE", "remap_swapped": "{layout}, swapped", "remap_strike_key": "Strike key", "remap_strike_key_help": "A strike in the direction you are holding. For a keyboard, or a controller with one stick.", "remap_brace_key": "Brace", "remap_brace_key_help": "Brace against the blow you expect, in the direction you hold. No stick flick needed.", "join_tiny": "P2: any button", "join_key_tiny": "P2: press T", "left_short": "P2 left", "joined": "P2 joined", "left": "P2 handed back to the computer", "pause_p2_leave": "Player two: hand back to the computer", "setup_p2_join": "Player two: press any button to join", "setup_p2_join_key": "Player two: press T to join", "setup_p2_join_pad": "Player two: press any button on a controller to join", "setup_p2_join_board": "Player two: press {key} on the keyboard to join", "p2_leaves": "Player two leaves", "pause_p2_join": "Player two: resume, then press any button to join", "teach_fire_back_keys": "{mode} + {strike}: fire back", "cap_open_keys": "Open: press {signature}", "pause_p2_join_key": "Player two: resume, then press T to join", "pause_p2_join_pad": "Player two: resume, then press any button on a controller to join", "pause_p2_join_board": "Player two: resume, then press {key} on the keyboard to join", "keys_arrows": "the arrow keys", "keys_an_arrow": "an arrow key", "keys_arrow_keys": "Arrow keys", "keys_one_of": "a {keys} key", "keys_with_direction": "{key} and the movement key toward them ({left} or {right})", "keys_toward": "{key} toward them", "keys_the": "the {key}", "keys_attack_keys": "Attack keys", "keys_choice_tap": "Tap", "keys_choice_key_only": "Key only", "keys_strike_key": "Strike key", "keys_full_stop": "full stop", "keys_comma": "comma", "keys_howto_stance": "Nothing held: you fight with martial arts. Hold {guard}, {mode}, {dodge} or {power} to change stance.", "keys_howto_beam": "Beam: hold {mode}, hold {strike}, let go to fire.", "keys_howto_beam_shared": "Beam: hold {mode}, hold {strike_key} and the movement key toward them, let go of {strike_key} to fire.", "settings_one_foe": "One opponent", "keys_help_auto_target": "On: the game picks your target when you have none. Off: it never does. You point at the enemy you want, or click it; when your target falls you have none until you pick another, and a tap with no target swings at the air; holding it flies at the enemy you face. {target_auto} switches it too.", "keys_help_auto_target_p2": "The same for player two. {target_auto} switches theirs during a match.", "keys_help_brace": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls.", "keys_help_brace_p2": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls. Player one's is the row above.", "keys_help_struggle": "How you push in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_p2": "How player two pushes in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's is the row above.", "keys_help_struggle_shared": "How you push in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_shared_p2": "How player two pushes in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's is the row above.", "keys_remap_power": "Hold to charge. Held with {special1}, {special2} or {special3} it calls a special.", "keys_remap_power_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it calls a special.", "keys_remap_charging": "Hold to charge. Held with {special1}, {special2} or {special3} it throws a special.", "keys_remap_charging_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it throws a special.", "keys_remap_defensive": "Hold for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter.", "keys_remap_defensive_toggle": "Press once for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter. Press again to stop.", "keys_remap_manoeuvre": "Tap to dodge. Hold for the maneuver stance: boost, and the attack keys zip in and out.", "keys_remap_manoeuvre_toggle": "Tap to dodge. Press once for the maneuver stance: boost, and the attack keys zip in and out. Press again to stop." },
++    "join": "P2: press any button to join", "join_short": "P2: press a button", "join_key": "P2: press T to join", "join_key_short": "P2: T to join", "join_pad": "P2: press any button on a controller to join", "join_pad_short": "P2: press a controller button", "join_pad_tiny": "P2: use a controller", "join_board": "P2: press {key} on the keyboard to join", "join_board_short": "P2: press {key} to join", "join_board_tiny": "P2: press {key}", "form_hold": "Hold", "form_press": "Press once", "full_charge": "FULL CHARGE", "full_strike": "Let go to strike", "full_fire": "Let go to fire", "full_go": "Let go", "full_strike_push": "Push again to strike", "full_fire_push": "Push again to fire", "full_go_push": "Push again", "full_strike_keys": "Press again to strike", "full_fire_keys": "Press again to fire", "full_go_keys": "Press again", "form_tap": "Tap", "form_boost": "hit harder until the match ends", "form_boost_short": "hit harder from now on", "intro_skip_kbd": "Press any key to skip", "intro_skip_pad": "Press any button to skip", "intro_skip_touch": "Tap to skip", "recipe_light": "light", "recipe_heavy": "heavy", "recipe_sig": "signature", "recipe_energy": "energy", "launch_hint": "Keep hitting, then press the lit button to launch your rival.", "over_wins": "{name} wins", "over_wins_team": "{a} and {b} win", "teach_beam": "Hold right stick: beam. Let go to fire.", "teach_beam_keys": "Hold {strike}: beam. Let go to fire.", "teach_beam_keys_shared": "Hold {strike}: beam. Let go of {strike_key} to fire.", "cross_out": "You're out. Your partner fights on", "refuse_no_energy": "No energy", "refuse_too_late": "Too late", "refuse_no_reach": "Tap to chase", "refuse_face_late": "Too late", "refuse_no_answer": "Didn't start", "refuse_stun_limit": "Already stunned", "refuse_queue_expired": "Too slow", "refuse_block_lockout": "Block cooling", "refuse_close": "Too close", "refuse_ki": "No energy", "refuse_hit": "Hit", "refuse_taken": "Hit", "refuse_soon": "Too soon", "refuse_cooling": "Cooling", "refuse_late": "Too late", "refuse_chase": "Tap to chase", "refuse_stunned": "Stunned", "refuse_chase_no_ki": "No energy", "refuse_chase_late": "Too late", "refuse_off_beat": "Off the beat", "refuse_locked": "Locked in", "refuse_launched": "In flight", "refuse_down": "Knocked down", "refuse_queue_full": "Too many presses", "refuse_not_yours": "Their move", "refuse_recovering": "Recovering", "refuse_set_piece": "In a move", "refuse_chord": "One at a time", "refuse_busy": "Busy", "refuse_not_ready": "Not ready", "refuse_horde_sig": "Not in this mode", "refuse_horde_grab": "Not in this mode", "refuse_horde_none": "No target", "refuse_charging": "Charging", "refuse_warding": "Warding", "refuse_steering": "Steering away", "pause_save": "Save this match", "save_done_web": "Saved to your Downloads folder", "save_none": "This build can't save a match file yet", "report_saved": "Report saved: {file}", "report_saved_web": "Report saved to your Downloads folder", "report_failed": "Could not save the report", "report_not_saved": "Report not saved: {why}", "report_none": "This build can't save a report yet", "report_where": "Saved reports go in the 'saved' folder beside the game.", "report_where_pc": "Saved reports go in this folder: {path}", "report_where_pc_win": "Saved reports go in this folder: {path} Paste it into the address bar of a folder window to open it.", "fb_save": "SAVE REPORT", "teach_report_pad": "Press the small button left of center + the right shoulder button to report a problem", "settings_hint_pad_other": "D-pad: choose and change.  Bottom face button: switch.  Right face button: close.", "remap_hint_pad_other": "D-pad: choose.  Bottom face button: change.  Left and right: other layout.  Right face button: back.", "teach_report_keys": "Press F9 to report a problem", "outside_start": "Going for the other fight's foe", "outside_whiff": "Missed the other fight's foe", "outside_landed": "Hit the other fight's foe", "outside_taken": "Hit from the other fight", "outside_broken": "Your finisher was broken", "alert_outside": "BEAM FROM THE OTHER FIGHT", "struggle_buttons": "Press on the beat", "struggle_stick": "Flick toward them on the beat", "struggle_hold": "Hold toward them to push", "struggle_hold_button": "Hold the button to push", "struggle_flick": "Flick on the pulse", "struggle_flick_practice": "Practice: flick on the pulse", "struggle_press": "Press on the pulse", "struggle_press_practice": "Practice: press on the pulse", "struggle_on_time": "On time", "cap_struggle_pulse": "Beam struggle: hit the pulse", "teach_slam": "Hold to slam", "teach_chase": "Tap an attack to chase. It lands as you catch them.", "teach_flick": "Hold for a beam", "teach_fire_back": "RB + right stick: fire back", "legend_beam": "Beam (hold to charge)", "legend_beam_toggle": "Beam (toggle to charge)", "legend_blast": "Blast (flick)", "howto_reopen_pad": "Open this again from the pause menu.", "howto_partner_strip": "Your partner's strip shows when they need you or do something big.", "howto_plan_noforms": "You are the fighter. Fly, dodge, guard, hit quick, medium or big, hold power, charge a beam to its top for your signature.", "over_no_contest": "No contest: nobody played", "over_structures": "Buildings lost: {n}", "over_craters": "Craters: {n}", "inc_lost": "OFF SCREEN", "inc_rush": "RUSH", "inc_closing": "CLOSING", "mode_hold": "Energy (hold)", "mode_toggle": "Energy (toggle)", "remap_player": "Player", "remap_p1": "Player 1", "remap_p2": "Player 2", "alert_incoming": "BEAM INCOMING", "alert_charging": "BEAM CHARGING", "alert_fire_back": "FIRE BACK", "alert_dodge": "DODGE", "remap_swapped": "{layout}, swapped", "remap_strike_key": "Strike key", "remap_strike_key_help": "A strike in the direction you are holding. For a keyboard, or a controller with one stick.", "remap_brace_key": "Brace", "remap_brace_key_help": "Brace against the blow you expect, in the direction you hold. No stick flick needed.", "join_tiny": "P2: any button", "join_key_tiny": "P2: press T", "left_short": "P2 left", "joined": "P2 joined", "left": "P2 handed back to the computer", "pause_p2_leave": "Player two: hand back to the computer", "setup_p2_join": "Player two: press any button to join", "setup_p2_join_key": "Player two: press T to join", "setup_p2_join_pad": "Player two: press any button on a controller to join", "setup_p2_join_board": "Player two: press {key} on the keyboard to join", "p2_leaves": "Player two leaves", "pause_p2_join": "Player two: resume, then press any button to join", "teach_fire_back_keys": "{mode} + {strike}: fire back", "cap_open_keys": "Open: press {signature}", "pause_p2_join_key": "Player two: resume, then press T to join", "pause_p2_join_pad": "Player two: resume, then press any button on a controller to join", "pause_p2_join_board": "Player two: resume, then press {key} on the keyboard to join", "keys_arrows": "the arrow keys", "keys_an_arrow": "an arrow key", "keys_arrow_keys": "Arrow keys", "keys_one_of": "a {keys} key", "keys_with_direction": "{key} and the movement key toward them ({left} or {right})", "keys_toward": "{key} toward them", "keys_the": "the {key}", "keys_attack_keys": "Attack keys", "keys_choice_tap": "Tap", "keys_choice_key_only": "Key only", "keys_strike_key": "Strike key", "keys_full_stop": "full stop", "keys_comma": "comma", "keys_howto_stance": "Nothing held: you fight with martial arts. Hold {guard}, {mode}, {dodge} or {power} to change stance.", "keys_howto_beam": "Beam: hold {mode}, hold {strike}, let go to fire.", "keys_howto_beam_shared": "Beam: hold {mode}, hold {strike_key} and the movement key toward them, let go of {strike_key} to fire.", "settings_one_foe": "One opponent", "keys_help_auto_target": "On: the game picks your target when you have none. Off: it never does. You point at the enemy you want, or click it; when your target falls you have none until you pick another, and a tap with no target swings at the air; holding it flies at the enemy you face. {target_auto} switches it too.", "keys_help_auto_target_p2": "The same for player two. {target_auto} switches theirs during a match.", "keys_help_brace": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls.", "keys_help_brace_p2": "Tap: while you're not moving, hold {guard} and quickly tap a movement key ({move}) toward the blow, or press {brace_key}. Key only: only {brace_key} braces, so tapping a movement key while you guard never braces. Change the key in Remap controls. Player one's is the row above.", "keys_help_struggle": "How you push in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_p2": "How player two pushes in a beam struggle, on the beat. {strike_keys}: tap the one toward them (the easiest). Attack keys: press {light}, {heavy} or {signature} (harder). A change takes effect at the start of the next match. Player one's is the row above.", "keys_help_struggle_shared": "How you push in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's; player two's is the next row.", "keys_help_struggle_shared_p2": "How player two pushes in a beam struggle, on the beat. Strike key: tap {strike_key} on the beat (the easiest); hold the movement key away from them to let go. Attack keys: press {light}, {heavy} or {signature} (harder); {release} lets go. A change takes effect at the start of the next match. Player one's is the row above.", "keys_remap_power": "Hold to charge. Held with {special1}, {special2} or {special3} it calls a special.", "keys_remap_power_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it calls a special.", "keys_remap_charging": "Hold to charge. Held with {special1}, {special2} or {special3} it throws a special.", "keys_remap_charging_toggle": "Press to start charging, press again to stop. Pressed with {special1}, {special2} or {special3} it throws a special.", "keys_remap_defensive": "Hold for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter.", "keys_remap_defensive_toggle": "Press once for the defensive stance: guard, and {light}, {heavy}, {signature} and {context} check, push, reverse and counter. Press again to stop.", "keys_remap_manoeuvre": "Tap to dodge. Hold for the maneuver stance: boost, and the attack keys zip in and out.", "keys_remap_manoeuvre_toggle": "Tap to dodge. Press once for the maneuver stance: boost, and the attack keys zip in and out. Press again to stop." },
+   "planet": "EVERHOLD",
+   "places": [
+     { "x0": 0,    "x1": 1200, "name": "LONGWATER" },
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 94208fb..f3e2c3f 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -207,6 +207,17 @@ var _set_axis: Dictionary = {}        # pad stick axis -> -1, 0 or 1 (a push is
+ var _set_device := "kbd"              # the last device that drove the screen ("kbd" or "pad"): which key hint it shows
+ var _saved_opts: Dictionary = {}      # the options the player changed on the Settings screen (kept in UiPrefs, applied by load_saved_options)
+ var _l_fb: UiLayer
++const ReportNote := preload("res://ui/widgets/ui_report_note.gd")   # report_notice: the report notice's plate
++var _l_rnote: UiLayer
++var _rn_text: String = ""          # what it says; "" when there is none
++var _rn_ok: bool = false           # saved (a tick) or not (a cross)
++var _rn_slot: int = 0              # whose press: in a split it stands in that pane first
++var _rn_rect := Rect2()            # where it stands now; empty while no place is clear
++var _rn_plan: Dictionary = {}
++var _rn_born: float = 0.0          # the menus' clock (_ut): it runs while the game is held
++var _rn_ut: float = 0.0
++var _rn_shown: float = 0.0         # seconds it has been on the screen
++var _rn_waited: float = 0.0        # seconds it has had no clear place
+ var _l_hints: Array = []
+ var _l_you: UiLayer
+ # The control legend is a block of about 30,000 px that the photosensitivity check reads as a flash each time it appears or goes. It is driven by presses (a refused press, a wind-up, a
+@@ -480,6 +491,7 @@ func _ready() -> void:
+ 	_l_turn = _layer(_paint_turn)
+ 	_l_loading = _layer(_paint_loading)   # the planet's loading screen: over every menu and the match, under the notice (a gate that is still up shows first)
+ 	_l_notice = _layer(_paint_notice)   # last: over everything
++	_l_rnote = _layer(_paint_report_note)   # but for this one small plate: it may have to say why a press under a screen saved nothing
+ 	_fb_text = TextEdit.new()        # the free-text box and the report preview are real text controls, placed by the panel's plan
+ 	_fb_text.visible = false
+ 	_fb_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+@@ -540,7 +552,7 @@ func _chip_layer(slot: int) -> UiLayer:
+ 
+ 
+ func _all_layers() -> Array:
+-	return [_l_caption, _l_inset, _l_letter, _l_strip_base, _l_crown, _l_beat, _l_struggle, _l_damage, _l_strip_marks, _l_ring_base, _l_ring, _l_globe, _l_alert, _l_many, _l_tug, _l_events, _l_feed, _l_debug] + _l_plate + _l_sil + _l_prompts + _l_hints + _l_form + [_l_you, _l_intro, _l_touchctl] + _l_chips + [_l_pause, _l_tele, _l_hint, _l_fbpill, _l_join, _l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_turn, _l_loading, _l_notice, _l_gate_back]
++	return [_l_caption, _l_inset, _l_letter, _l_strip_base, _l_crown, _l_beat, _l_struggle, _l_damage, _l_strip_marks, _l_ring_base, _l_ring, _l_globe, _l_alert, _l_many, _l_tug, _l_events, _l_feed, _l_debug] + _l_plate + _l_sil + _l_prompts + _l_hints + _l_form + [_l_you, _l_intro, _l_touchctl] + _l_chips + [_l_pause, _l_tele, _l_hint, _l_fbpill, _l_join, _l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_turn, _l_loading, _l_notice, _l_gate_back, _l_rnote]
+ 
+ 
+ ## Total redraws of every layer so far, for the perf counters.
+@@ -795,6 +807,7 @@ func _advance(dt: float) -> void:
+ 		_touch_pending = null
+ 		set_option("touch_ui", tp)
+ 	_update_layers()
++	_report_note_step()
+ 
+ 
+ ## Which fighter is on the left of the screen. By default the panels are FIXED (Orb, 2026-10-06): slot 0's plate, wound cards and bark lane stay in the left column and slot 1's in the right,
+@@ -6087,6 +6100,10 @@ func _save_failed(names: Array) -> void:
+ 	var line: String = UiData.t("prompt.report_failed")
+ 	_save_status = line
+ 	_save_until = _t + 8.0
++	if UiData.feature("report_notice"):   # the notice says it, in place of the legend's row
++		_report_note_show(line, false, -1)
++		_l_pmenu.invalidate()
++		return
+ 	for m in hub.models:
+ 		if m != null and not m.ai:
+ 			hub.say(m, line, 3.5)
+@@ -6156,10 +6173,144 @@ func report_now(slot: int) -> String:
+ 		line = UiData.t("prompt.report_saved_web")
+ 	else:
+ 		line = UiData.t("prompt.report_none")
+-	hub.say(m, line, 3.5)
++	if UiData.feature("report_notice"):
++		_report_note_show(line, file != "", slot)
++	else:
++		hub.say(m, line, 3.5)
+ 	return file
+ 
+ 
++## Say that a press saved nothing, and why: `why` is the reason in the player's words, already chosen ("Report not saved: {why}"). False with the notice switched off,
++## so the caller can say it some other way. Inside a second of a save it says nothing new: the second half of a held chord must not take "saved" away.
++func report_refused(why: String, slot: int = -1) -> bool:
++	if not UiData.feature("report_notice"):
++		return false
++	if not (_rn_ok and _rn_text != "" and _ut - _rn_born < REPORT_GAP):
++		_report_note_show(UiData.fmt("prompt.report_not_saved", {"why": why}), false, slot)
++	return true
++
++
++## The report notice as it is on the screen (for the checks): {rect, text, ok, lines}, or {} when it is not drawn.
++func report_note() -> Dictionary:
++	if _rn_text == "" or _rn_rect.size.x <= 0.0:
++		return {}
++	return {"rect": _rn_rect, "text": _rn_text, "ok": _rn_ok, "lines": _rn_plan["lines"]}
++
++
++func _report_note_show(text: String, ok: bool, slot: int) -> void:
++	_rn_text = text
++	_rn_ok = ok
++	_rn_slot = clampi(slot if slot >= 0 else _report_slot(-1), 0, 1)
++	_rn_born = _ut
++	_rn_ut = _ut
++	_rn_shown = 0.0
++	_rn_waited = 0.0
++	_rn_rect = Rect2()
++	_report_note_step()   # up on this frame
++
++
++## The fighters as the notice keeps clear of them: every body the host draws, in either half of a split. `wide` also covers one thrown or floored (_legend_body).
++func _report_note_bodies(wide: bool) -> Array:
++	var out: Array = []
++	if not anchor_fn.is_valid():
++		return out
++	for k in range(hub.models.size()):
++		if k >= 2 and hub.horde_away(k):
++			continue
++		var an: Dictionary = _anchor(k)
++		var seen: Array = an["halves"] if an.has("halves") else [an]
++		if an.has("other"):
++			seen = seen + [an["other"]]
++		for one in seen:
++			var bb: Rect2 = _legend_body(one, wide)
++			if bb.size.x > 0.0:
++				out.append(bb)
++	return out
++
++
++## The HUD's own boxes the notice keeps off. Under a menu or a card the HUD is behind it: only the pause menu's own boxes count (its card, and on the Rail the detail card
++## and the join or unplug chip).
++func _report_note_boxes() -> Array:
++	if _pm_open:
++		var pp: Dictionary = pause_menu_plan()
++		return [pp.get("card", Rect2()), pp.get("detail_card", Rect2()), pp.get("chip", Rect2())]
++	if _notice_open or _set_open or _howto_open or _fb_open or _rm_open or is_loading() or hub.models.is_empty():
++		return []
++	var out: Array = layout.hud_rects()
++	out.append_array([layout.hints[0], layout.hints[1]])
++	for p in _form_plan:
++		out.append((p as Dictionary).get("rect", Rect2()))
++	if _pill_visible():
++		out.append(layout.feedback_btn)
++	if bool(opts["touch_ui"]):
++		for k in layout.touch_keys():
++			var c: Dictionary = layout.touch_ctrl.get(k, {})
++			if not c.is_empty():
++				out.append(Rect2(float(c.x) - float(c.r), float(c.y) - float(c.r), float(c.r) * 2.0, float(c.r) * 2.0))
++	if not hub.banner.is_empty():
++		out.append(UiCenter.banner_box(layout, layout.s, str(hub.banner.get("text", ""))))
++	if hub.world_card != null:
++		out.append(layout.world_card)
++	if _l_tele.sig != null or _l_hint.sig != null:
++		out.append(layout.read_slot)
++	var halved: bool = _alert_split()
++	for mk in _alert_marks:   # a live beam alert's caption (its bottom place is where the notice would stand first)
++		var t: int = int(mk["a"]["target"])
++		var am: UiFighterModel = hub.models[t]
++		out.append(UiAnswerAlert.caption_box(layout, mk["a"], mk["eff"], mk["d"], UiHints.preset_id(am, _o()), t, am.device, _split if halved and t < 2 else {}))
++	if _l_caption.sig != null:
++		for line in caption_stack():
++			out.append(line["rect"])
++	var pf: Dictionary = _inset_frame()
++	if UiPartnerInset.shown(pf):
++		out.append(pf["rect"])
++	for chip in _l_chips:
++		if (chip as UiLayer).visible:
++			out.append(Rect2((chip as UiLayer).position, (chip as UiLayer).size))
++	return out
++
++
++## Each frame: its time (counted only while it is on the screen), its size and its place.
++func _report_note_step() -> void:
++	var gone: float = maxf(_ut - _rn_ut, 0.0)
++	_rn_ut = _ut
++	if _l_rnote == null:
++		return
++	if _rn_text != "":
++		if _rn_rect.size.x > 0.0:
++			_rn_shown += gone
++		else:
++			_rn_waited += gone
++		if _rn_shown >= (ReportNote.SHOW_S if _rn_ok else ReportNote.SHOW_BAD_S) or _rn_waited >= ReportNote.WAIT_S:
++			_rn_text = ""
++	if _rn_text == "":
++		_rn_rect = Rect2()
++		_l_rnote.update_sig(null)
++		return
++	var split: bool = split_open()
++	var band: Vector2 = ReportNote.span(layout)
++	var room: float = band.y - band.x
++	var half: float = layout.vp.x * 0.5 - band.x - 12.0 * layout.s
++	if split and not layout.portrait and half >= ReportNote.HALF_LEAST * float(UiText.px(1.0, layout.s)):
++		room = half
++	_rn_plan = ReportNote.plan(_rn_text, layout.s, room)
++	var list: Array = ReportNote.places(layout, _rn_plan["size"], _split if split else {}, _rn_slot)
++	var boxes: Array = _report_note_boxes()
++	var slack: float = ReportNote.SLACK * layout.s
++	var at: Rect2 = ReportNote.pick(list, boxes + _report_note_bodies(true), _rn_rect, slack)
++	if at.size.x <= 0.0:   # the wide boxes leave no room: the bodies as the chips read them
++		at = ReportNote.pick(list, boxes + _report_note_bodies(false), _rn_rect, slack)
++	if at.size.x <= 0.0 and _pm_open:   # a pause card that fills the screen: over its edge rather than unseen, still never over a fighter
++		at = ReportNote.pick(list, _report_note_bodies(false), _rn_rect, slack)
++	_rn_rect = at
++	_l_rnote.update_sig([at, _rn_text, _rn_ok, _rn_plan["fs"]] if at.size.x > 0.0 else null)
++
++
++func _paint_report_note(ci: CanvasItem) -> void:
++	if _rn_text != "" and _rn_rect.size.x > 0.0:
++		ReportNote.draw(ci, _rn_plan, _rn_rect, _rn_ok, layout.s)
++
++
+ ## The panel's SAVE REPORT: the host saves the match with the ticked tags (their ids, joined by commas) and the note; then, in a program on a computer, the report folder is written as one cleaned zip
+ ## (UiReportZip), and the panel's second state names it. A zip that could not be made (or that the scan would not pass) says so; the saved match stays where it was.
+ func save_report() -> String:
+@@ -6775,6 +6926,7 @@ func _touch_intro_alpha() -> float:
+ func _play_layers() -> Array:
+ 	var skip: Array = [_l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_intro, _l_events]   # the events layer keeps the captions of the intro's spoken lines
+ 	skip.append_array(_l_form)   # the chips fold the intro alpha into their holders
++	skip.append(_l_rnote)        # the report notice is not part of the fight's HUD: a press in the intro is answered
+ 	var out: Array = []
+ 	for l in _all_layers():
+ 		if l != null and not skip.has(l):
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index d6812c6..6688dc4 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -149,6 +149,7 @@ func _run() -> void:
+ 	await _damage_facts_rules()
+ 	await _retired_words_rules()
+ 	await _report_this_rules()
++	await _report_notice_rules()
+ 	await _report_where_rules()
+ 	await _pause_saves_rules()
+ 	await _save_worker_rules()
+@@ -10613,6 +10614,210 @@ func _frames(hud: UiHud, n: int) -> void:
+ 		await process_frame
+ 
+ 
++## report_notice (docs/ui/lan-report.md): a report's answer on its own plate, never over a fighter or a HUD box, cut after its time. The last row is the control: the same press
++## with the switch off puts up no plate, and for that reason alone (the hook is still called and the line still goes to the legend's row).
++func _report_notice_rules() -> void:
++	var held: Dictionary = UiData._feature_override.duplicate()
++	var root_was: Vector2i = root.size
++	var path_was: String = UiPrefs.path
++	UiPrefs.path = "user://ui_prefs_test_report_notice.json"
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++		UiPrefs.forget()
++	UiPrefs.set_value("taught_report_n", 2)   # the opening's "how to report" line stays out of the teaching row
++	UiData.set_feature("report_this", true)
++	UiData.set_feature("report_notice", true)
++	var saved_file := "saved/report-0001.json"
++	var saved_words: String = UiData.fmt("prompt.report_saved", {"file": saved_file})
++	var bad_show := PackedStringArray()
++	var bad_dodge := PackedStringArray()
++	for cs in [[Vector2(1920, 1080), false], [Vector2(1280, 720), false], [Vector2(960, 540), false], [Vector2(844, 390), true], [Vector2(390, 844), true]]:
++		for hints in ["auto", "off"]:
++			var sz: Vector2 = cs[0]
++			var tag: String = "%dx%d hints %s" % [int(sz.x), int(sz.y), hints]
++			root.size = Vector2i(sz)
++			var hud := UiHud.new()
++			hud.size = sz
++			root.add_child(hud)
++			await process_frame
++			hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++			hud.hub.model(0).ai = false
++			hud.hub.model(1).ai = true
++			hud.set_option("control_hints", hints)
++			hud.set_option("touch_ui", bool(cs[1]))
++			var body: Array = [sz * Vector2(0.4, 0.55), sz * Vector2(0.6, 0.55)]
++			var tall: Array = [sz.y * 0.1]
++			hud.anchor_fn = func(slot: int) -> Dictionary: return {"pos": body[slot % 2], "h": tall[0], "visible": true}
++			hud.lan_report_fn = func(_tg, _nt) -> String: return saved_file
++			await _frames(hud, 5)
++			_key_press(hud, KEY_F9)
++			await _frames(hud, 2)
++			var n: Dictionary = hud.report_note()
++			var said: bool = not n.is_empty() and str(n["text"]) == saved_words and bool(n["ok"]) and hud._l_rnote.sig != null and hud.hub.model(0).teach == ""
++			var over: String = _report_note_over(hud, body, float(tall[0]))
++			if not said or over != "":
++				bad_show.append("%s (said %s, over '%s', %s)" % [tag, said, over, str(n.get("rect", "no rect"))])
++			if not n.is_empty():
++				# A fighter flies into it: it moves, clear. A fighter fills the screen: it is not drawn, and comes back when the way is clear.
++				var first: Rect2 = n["rect"]
++				body[0] = first.get_center()
++				await _frames(hud, 3)
++				var moved: Dictionary = hud.report_note()
++				var moved_ok: bool = not moved.is_empty() and moved["rect"] != first and _report_note_over(hud, body, float(tall[0])) == ""
++				body[0] = sz * 0.5
++				tall[0] = sz.y * 2.0
++				await _frames(hud, 3)
++				var hidden: bool = hud.report_note().is_empty() and hud._l_rnote.sig == null
++				body[0] = sz * Vector2(0.4, 0.55)
++				tall[0] = sz.y * 0.1
++				await _frames(hud, 3)
++				var back: bool = not hud.report_note().is_empty()
++				if not (moved_ok and hidden and back):
++					bad_dodge.append("%s (%s %s %s)" % [tag, moved_ok, hidden, back])
++			hud.queue_free()
++			await process_frame
++	_ok(bad_show.is_empty(), "report notice: F9 puts 'Report saved: <file>' on its own plate, over no fighter and no HUD box, with nothing in the legend's row, at five sizes (touch and upright among them), control hints on and off (%s)" % str(bad_show))
++	_ok(bad_dodge.is_empty(), "report notice: a fighter flying into it moves it to a clear place; with a fighter over the whole screen it is not drawn, and it comes back (%s)" % str(bad_dodge))
++
++	root.size = Vector2i(1280, 720)
++	var h := UiHud.new()
++	h.size = Vector2(1280, 720)
++	root.add_child(h)
++	await process_frame
++	h.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	h.hub.model(0).ai = false
++	h.hub.model(1).ai = true
++	var calls: Array = []
++	var good := func(_tg, _nt) -> String:
++		calls.append(1)
++		return saved_file
++	h.lan_report_fn = good
++	await _frames(h, 45)
++	_key_press(h, KEY_F9)
++	var kept: bool = h.report_refused("too soon") and str(h.report_note().get("text", "")) == saved_words   # inside a second of the save
++	await _frames(h, 210)   # 3.5 s
++	var still: bool = not h.report_note().is_empty()
++	await _frames(h, 60)    # 4.5 s
++	var gone: bool = h.report_note().is_empty() and h._l_rnote.sig == null and h._l_rnote.modulate.a == 1.0
++	_ok(kept and still and gone, "report notice: 'saved' is up at 3.5 s and gone at 4.5 s, a clean cut, and a refusal inside a second of it does not replace it (%s %s %s)" % [kept, still, gone])
++
++	h.lan_report_fn = func(_tg, _nt) -> String: return ""
++	_key_press(h, KEY_F9)
++	var failed: bool = str(h.report_note().get("text", "")) == UiData.t("prompt.report_failed") and h.report_note().get("ok", true) == false
++	await _frames(h, 330)   # 5.5 s
++	var failed_still: bool = not h.report_note().is_empty()
++	await _frames(h, 60)    # 6.5 s
++	var failed_gone: bool = h.report_note().is_empty()
++	h.lan_report_fn = good
++	var refused: bool = h.report_refused("a menu is open") and str(h.report_note().get("text", "")) == "Report not saved: a menu is open" and h.report_note().get("ok", true) == false
++	await _frames(h, 420)
++	MatchRecorder.take_failures()
++	_key_press(h, KEY_F9)
++	MatchRecorder._failed.append("solo-x-main-20270101-000000-report.json")
++	await _frames(h, 2)
++	var worker: bool = str(h.report_note().get("text", "")) == UiData.t("prompt.report_failed") and h.hub.model(0).teach == ""
++	_ok(failed and failed_still and failed_gone and refused and worker, "report notice: 'Could not save the report' stays 6 s; report_refused says 'Report not saved: <why>'; a match file that then fails to be written turns 'saved' into the failure (%s %s %s %s %s)" % [failed, failed_still, failed_gone, refused, worker])
++
++	await _frames(h, 420)
++	UiData.set_feature("menus_rail", true)   # the Rail has the detail card and the chip
++	h.show_pause_menu()
++	h._save_status = "Saved a moment ago"   # a line for the detail card
++	h._save_until = h._t + 60.0
++	h._unplug = [0]                         # and a dropped controller's chip
++	await _frames(h, 30)
++	var under: bool = h.report_now(0) == "" and h.report_refused("a menu is open")   # the press a screen swallows, told
++	await _frames(h, 2)
++	var pn: Dictionary = h.report_note()
++	var pp: Dictionary = h.pause_menu_plan()
++	var on_top: bool = not pn.is_empty() and h._l_rnote.get_index() > h._l_pmenu.get_index()
++	var kept_off: Array = h._report_note_boxes()
++	var pause_bad := PackedStringArray()
++	for k in ["card", "detail_card", "chip"]:
++		var q: Rect2 = pp.get(k, Rect2())
++		if q.size.x <= 0.0:
++			pause_bad.append("no %s to keep off" % k)
++		elif not kept_off.has(q) or (not pn.is_empty() and q.intersects(pn["rect"])):
++			pause_bad.append(k)
++	h._unplug = []
++	h._save_status = ""
++	h._pm_close("test")
++	UiData.set_feature("menus_rail", held.get("menus_rail"))
++	_ok(under and on_top and pause_bad.is_empty(), "report notice: a refusal shows over the pause menu, off its card, its detail card and its chip (%s %s %s %s)" % [under, on_top, str(pause_bad), str(pn.get("rect", "no rect"))])
++
++	await _frames(h, 420)
++	UiData.set_feature("answer_alert", true)
++	h.set_option("alert_preset", "calm")   # the caption at the bottom, no edge line
++	h.anchor_fn = func(slot: int) -> Dictionary: return {"pos": Vector2(300.0 if slot == 0 else 980.0, 300.0), "h": 60.0, "visible": true}
++	h.hub.consume({"type": "cue", "kind": "beam_window", "text": "start", "actor": 1, "target": 0, "n": 600, "k": 1})
++	await _frames(h, 4)
++	var cap := Rect2()
++	for mk in h._alert_marks:
++		var am: UiFighterModel = h.hub.models[0]
++		cap = UiAnswerAlert.caption_box(h.layout, mk["a"], mk["eff"], mk["d"], UiHints.preset_id(am, h._o()), 0, am.device)
++	_key_press(h, KEY_F9)
++	await _frames(h, 2)
++	var an: Dictionary = h.report_note()
++	var cap_ok: bool = cap.size.x > 0.0 and h._report_note_boxes().has(cap) and not an.is_empty() and not cap.intersects(an["rect"])
++	_ok(cap_ok, "report notice: with a beam alert's caption at the foot it stands off it (caption %s, notice %s)" % [str(cap), str(an.get("rect", "no rect"))])
++	h.hub.consume({"type": "cue", "kind": "beam_window", "text": "end", "actor": 1, "target": 0})
++	UiData.set_feature("answer_alert", held.get("answer_alert"))
++	h.anchor_fn = Callable()
++
++	var bad_split := PackedStringArray()
++	var split: Array = [{"sep": 1.0, "c": Vector2(640.0, 360.0), "n": Vector2(1.0, 0.0), "gap": 6.0, "fade": 1.0, "sigma": 1, "pointer": "split",
++		"ring": {"angle_A": 1.0, "angle_B": 2.0, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": 1.0}}]
++	h.split_fn = func() -> Dictionary: return split[0]
++	h.anchor_fn = func(slot: int) -> Dictionary: return {"pos": Vector2(320.0 if slot == 0 else 960.0, 400.0), "h": 70.0, "visible": true}
++	h.hub.model(1).ai = false
++	for slot in [0, 1]:
++		await _frames(h, 420)
++		h.report_now(slot)
++		await _frames(h, 2)
++		var sn: Dictionary = h.report_note()
++		var r: Rect2 = sn.get("rect", Rect2())
++		if sn.is_empty() or (slot == 0 and r.end.x > 640.0) or (slot == 1 and r.position.x < 640.0):
++			bad_split.append("slot %d %s" % [slot, str(r)])
++	_ok(bad_split.is_empty(), "report notice: with the screen split it stands wholly in the presser's half (%s)" % str(bad_split))
++
++	await _frames(h, 420)
++	h.split_fn = Callable()
++	UiData.set_feature("report_notice", false)
++	var before: int = calls.size()
++	h.hub.model(0).teach = ""
++	_key_press(h, KEY_F9)
++	await _frames(h, 2)
++	var off_plate: bool = h.report_note().is_empty() and h._l_rnote.sig == null and not h.report_refused("a menu is open")
++	var off_reason: bool = calls.size() == before + 1 and h.hub.model(0).teach == saved_words
++	_ok(off_plate and off_reason, "report notice control: switched off there is no plate, though the same press still saves and says it in the legend's row as today (%s %s)" % [off_plate, off_reason])
++	h.queue_free()
++	await process_frame
++	for k in ["report_this", "report_notice"]:
++		UiData.set_feature(k, held.get(k))
++	root.size = root_was
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++		UiPrefs.forget()
++	UiPrefs.path = path_was
++
++
++## What the report notice lies on, of the fighters (their torso boxes) and the HUD's boxes: "" for nothing.
++func _report_note_over(hud: UiHud, bodies: Array, tall: float) -> String:
++	var n: Dictionary = hud.report_note()
++	if n.is_empty():
++		return "not drawn"
++	var r: Rect2 = n["rect"]
++	if not Rect2(Vector2.ZERO, hud.layout.vp).encloses(r):
++		return "off the screen"
++	for q in bodies:
++		if r.intersects(UiHints.body_box({"pos": q, "h": tall}, hud.layout.vp)):
++			return "a fighter"
++	var boxes: Array = hud.layout.hud_rects() + [hud.layout.hints[0], hud.layout.hints[1]]
++	for b in boxes:
++		if (b as Rect2).size.x > 0.0 and (b as Rect2).size.y > 0.0 and r.intersects(b):
++			return "HUD box %s" % str(b)
++	return ""
++
++
+ ## The form-ready prompt (docs/ui/hud-spec.md section 31): the chip's slot in the column at every size, its words and glyphs per layout, when it shows,
+ ## the pulse (and its reduced-motion steady highlight), the legend and the prompt row giving way, the haptic edge, the touch button's pulse.
+ ## What the trial row forms_live tells (docs/ui/hud-spec.md section 31): the sign, with the words for a hold or a single press, and Transform on the page of every button.
+@@ -16392,6 +16597,7 @@ func _report_this_rules() -> void:
+ 		UiPrefs.forget()
+ 	for k in ["report_this", "save_match", "beam_teach", "refusal_words"]:
+ 		UiData.set_feature(k, null)
++	UiData.set_feature("report_notice", false)   # these rows read the answer in the legend's row, whatever a trial row says; _report_notice_rules follows with it on
+ 	var hud := UiHud.new()
+ 	hud.size = Vector2(1280, 720)
+ 	root.add_child(hud)
+@@ -20180,6 +20386,7 @@ func _save_worker_rules() -> void:
+ 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+ 	hud.hub.model(0).ai = false
+ 	hud.hub.model(1).ai = true
++	UiData.set_feature("report_notice", false)   # the row below reads the legend's row
+ 	MatchRecorder.take_failures()
+ 	MatchRecorder._failed.append("solo-x-main-20260101-000000-pause.json")
+ 	hud.advance(1.0 / 30.0)
+diff --git a/ui/widgets/ui_answer_alert.gd b/ui/widgets/ui_answer_alert.gd
+index 410599c..a80f62f 100644
+--- a/ui/widgets/ui_answer_alert.gd
++++ b/ui/widgets/ui_answer_alert.gd
+@@ -280,6 +280,43 @@ static func split_caption_rect(lay: UiLayout, dir: int, y: float, eff: Dictionar
+ 	return out
+ 
+ 
++## The caption as draw() lays it: its words, its answers' glyphs and how wide its two lines are.
++static func caption_parts(lay: UiLayout, alert: Dictionary, eff: Dictionary, preset: String, slot: int, device: String) -> Dictionary:
++	var p: Dictionary = pieces(alert)
++	var sc: float = float(CAPTION_SCALE.get(str(eff.get("caption_size", "medium")), 1.0))
++	var fs: int = UiText.px(18.0 * sc, lay.s)
++	var gh: float = maxf(20.0 * lay.s * sc, 16.0)
++	var title: String = str(p["title"])
++	var title_w: float = UiText.width(title, fs)
++	var row_w: float = 0.0
++	var rows: Array = []
++	for a in p["answers"]:
++		var fam: String = device if device != "" else "kbd"
++		var specs: Array = UiGlyphs.specs_for(str(a["action"]), fam, slot, "neutral", preset)
++		if a.has("aim") and UiData.feature("right_hand") and UiGlyphs.bound(preset, str(a["aim"]), slot):
++			specs = specs + [{"kind": "plus", "label": "+"}] + UiGlyphs.specs_for(str(a["aim"]), fam, slot, "neutral", preset)
++		var sw := 0.0
++		for sp in specs:
++			sw += UiGlyphs.width_spec(sp, gh) + gh * 0.08
++		rows.append({"a": a, "specs": specs, "sw": sw})
++		row_w += sw + UiText.width(str(a["word"]), fs) + 14.0 * lay.s * sc
++	return {"sc": sc, "fs": fs, "gh": gh, "title": title, "title_w": title_w, "rows": rows, "row_w": row_w}
++
++
++## Where draw() puts the caption, for what must keep off it: Rect2() when this alert has none. (draw() also leaves it out where a fighter is.)
++static func caption_box(lay: UiLayout, alert: Dictionary, eff: Dictionary, d: Dictionary, preset: String, slot: int, device: String, split: Dictionary = {}) -> Rect2:
++	if not bool(eff.get("caption", false)) or alert.has("end_t"):
++		return Rect2()
++	var cp: Dictionary = caption_parts(lay, alert, eff, preset, slot, device)
++	var dir: int = int(d["dir"])
++	var cr: Rect2 = caption_rect(lay, dir, float(d["y"]), eff, float(cp["title_w"]), float(cp["row_w"])) if split.is_empty() else split_caption_rect(lay, dir, float(d["y"]), eff, float(cp["title_w"]), float(cp["row_w"]), split, slot)
++	if cr.size.x <= 0.0 and str(eff.get("caption_size", "medium")) != "small":
++		var small: Dictionary = eff.duplicate()
++		small["caption_size"] = "small"
++		return caption_box(lay, alert, small, d, preset, slot, device, split)
++	return cr
++
++
+ ## Draw the line and the caption for a target. `bodies` are the fighters' torso boxes (UiHints.body_box): a mark that would meet one is not drawn.
+ static func draw(ci: CanvasItem, lay: UiLayout, alert: Dictionary, eff: Dictionary, d: Dictionary, shooter_col: Color, bodies: Array, reduced: bool, preset: String, slot: int, device: String, split: Dictionary = {}) -> void:
+ 	var dir: int = int(d["dir"])
+@@ -311,24 +348,14 @@ static func draw(ci: CanvasItem, lay: UiLayout, alert: Dictionary, eff: Dictiona
+ 			ci.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2]]), back, 2.0, true)
+ 	if not bool(eff.get("caption", false)) or alert.has("end_t"):
+ 		return   # the caption goes the moment the window ends; only the line ramps out
+-	var p: Dictionary = pieces(alert)
+-	var sc: float = float(CAPTION_SCALE.get(str(eff.get("caption_size", "medium")), 1.0))
+-	var fs: int = UiText.px(18.0 * sc, lay.s)
+-	var gh: float = maxf(20.0 * lay.s * sc, 16.0)
+-	var title: String = str(p["title"])
+-	var title_w: float = UiText.width(title, fs)
+-	var row_w: float = 0.0
+-	var rows: Array = []
+-	for a in p["answers"]:
+-		var fam: String = device if device != "" else "kbd"
+-		var specs: Array = UiGlyphs.specs_for(str(a["action"]), fam, slot, "neutral", preset)
+-		if a.has("aim") and UiData.feature("right_hand") and UiGlyphs.bound(preset, str(a["aim"]), slot):
+-			specs = specs + [{"kind": "plus", "label": "+"}] + UiGlyphs.specs_for(str(a["aim"]), fam, slot, "neutral", preset)
+-		var sw := 0.0
+-		for sp in specs:
+-			sw += UiGlyphs.width_spec(sp, gh) + gh * 0.08
+-		rows.append({"a": a, "specs": specs, "sw": sw})
+-		row_w += sw + UiText.width(str(a["word"]), fs) + 14.0 * lay.s * sc
++	var cp: Dictionary = caption_parts(lay, alert, eff, preset, slot, device)
++	var sc: float = cp["sc"]
++	var fs: int = cp["fs"]
++	var gh: float = cp["gh"]
++	var title: String = cp["title"]
++	var title_w: float = cp["title_w"]
++	var row_w: float = cp["row_w"]
++	var rows: Array = cp["rows"]
+ 	var cr: Rect2 = caption_rect(lay, dir, float(d["y"]), eff, title_w, row_w) if split.is_empty() else split_caption_rect(lay, dir, float(d["y"]), eff, title_w, row_w, split, slot)
+ 	if cr.size.x <= 0.0 and str(eff.get("caption_size", "medium")) != "small":
+ 		# A half too narrow for the chosen size takes the small caption rather than none.
+diff --git b/ui/widgets/ui_report_note.gd b/ui/widgets/ui_report_note.gd
+new file mode 100644
+index 0000000..cbb605a
+--- /dev/null
++++ b/ui/widgets/ui_report_note.gd
+@@ -0,0 +1,157 @@
++extends RefCounted
++## The report notice (features.json report_notice; docs/ui/lan-report.md): "Report saved", or that it was not, on a small plate of its own at the foot or the top of the
++## screen. It is never put over a fighter or a HUD box: the HUD says what is drawn, and this picks a place among them. It comes and goes as a clean cut, with no fade and
++## no pulse, and a tick or a cross and the words carry it, never the colour alone.
++## No class_name: the HUD and the check preload it.
++
++const SHOW_S := 4.0        # seconds on the screen for "saved"
++const SHOW_BAD_S := 6.0    # ... and for a report that was not saved (more to read)
++const WAIT_S := 20.0       # with no clear place for this long in all, it is given up
++const SLACK := 24.0        # px (scaled) a new place keeps beyond what it stands clear of, so a body that trembles there does not move it again
++const FS := 26.0
++const HALF_LEAST := 20.0   # in a split it keeps to one half only where that half is at least this many smallest-text sizes wide
++
++
++## The plate's size and lines for `text` at scale s, no wider than max_w: the text steps down to the floor before a long file name loses its middle.
++static func plan(text: String, s: float, max_w: float) -> Dictionary:
++	var pad: float = maxf(10.0 * s, 7.0)
++	var fs: int = UiText.px(FS, s)
++	var least: int = UiText.px(1.0, s)
++	var lines := PackedStringArray()
++	var icon := 0.0
++	var room := 0.0
++	var widest := 0.0
++	while true:
++		icon = float(fs) * 1.3
++		room = max_w - 3.0 * pad - icon
++		lines = _lines(text, fs, room)
++		widest = 0.0
++		for line in lines:
++			widest = maxf(widest, UiText.width(line, fs))
++		if widest <= room or fs <= least:
++			break
++		fs -= 1
++	if widest > room:
++		widest = 0.0
++		for i in range(lines.size()):
++			lines[i] = _elide(lines[i], fs, room)
++			widest = maxf(widest, UiText.width(lines[i], fs))
++	var lh: float = float(fs) * 1.3
++	return {"size": Vector2(ceilf(widest + icon + 3.0 * pad), ceilf(2.0 * pad + lh * float(lines.size()))), "lines": lines, "fs": fs, "lh": lh, "pad": pad, "icon": icon}
++
++
++## One line where it fits; else "Report saved: <file>" breaks at the colon, and each part wraps on its spaces.
++static func _lines(text: String, fs: int, room: float) -> PackedStringArray:
++	if UiText.width(text, fs) <= room:
++		return PackedStringArray([text])
++	var cut: int = text.find(": ")
++	var parts: Array = [text] if cut < 0 else [text.substr(0, cut), text.substr(cut + 2)]
++	var out := PackedStringArray()
++	for part in parts:
++		out.append_array(UiText.wrap(str(part), fs, room))
++	return out
++
++
++static func _elide(line: String, fs: int, room: float) -> String:
++	if UiText.width(line, fs) <= room:
++		return line
++	var keep: int = line.length() - 1
++	while keep > 2:
++		var cut: String = line.left((keep + 1) >> 1) + "..." + line.right(keep >> 1)
++		if UiText.width(cut, fs) <= room:
++			return cut
++		keep -= 1
++	return "..."
++
++
++## The room across: between the two plates' columns (the whole safe width on a phone held upright).
++static func span(lay: UiLayout) -> Vector2:
++	if lay.portrait:
++		return Vector2(lay.safe.position.x, lay.safe.end.x)
++	var gap: float = 12.0 * lay.s
++	var a: Rect2 = lay.plate[0]
++	var b: Rect2 = lay.plate[1]
++	return Vector2(minf(a.end.x, b.end.x) + gap, maxf(a.position.x, b.position.x) - gap)
++
++
++## The places it may stand, best first: the foot of the screen, the top under the damage chip, under the banner, the two edges; in the middle first, then at either side.
++## `split` is Camera's record while the divider is up ({} in one picture): then the places wholly in the asker's pane come first, then the other's, and none across the line.
++static func places(lay: UiLayout, sz: Vector2, split: Dictionary, slot: int) -> Array:
++	var gap: float = 12.0 * lay.s
++	var band: Vector2 = span(lay)
++	var low: float = lay.bark[0].position.y if lay.portrait else (lay.ring.position.y if lay.ring.size.y > 0.0 else lay.strip.position.y)
++	var ys: Array = [low - gap - sz.y, lay.damage_chip.end.y + gap, lay.read_slot.end.y + gap, maxf(4.0 * lay.s, lay.safe.position.y - sz.y - gap), lay.vp.y - sz.y - 4.0 * lay.s]
++	var xs: Array = [lay.vp.x * 0.5 - sz.x * 0.5, band.x, band.y - sz.x]
++	var halves: bool = split.get("c") is Vector2 and split.get("n") is Vector2
++	if halves and not lay.portrait:
++		var left: float = (band.x + lay.vp.x * 0.5) * 0.5 - sz.x * 0.5
++		var right: float = (lay.vp.x * 0.5 + band.y) * 0.5 - sz.x * 0.5
++		xs = [left, right, xs[0]]
++	var all: Array = []
++	for x in xs:
++		for y in ys:
++			var r := Rect2(Vector2(float(x), float(y)).floor(), sz)
++			if Rect2(Vector2.ZERO, lay.vp).encloses(r):
++				all.append(r)
++	if not halves:
++		return all
++	var mine: Array = []
++	var theirs: Array = []
++	for r in all:
++		var pane: int = _pane(r, split["c"], split["n"])
++		if pane == slot:
++			mine.append(r)
++		elif pane >= 0:
++			theirs.append(r)
++	var out: Array = mine + theirs
++	return all if out.is_empty() else out
++
++
++## Which pane a rect stands wholly in (0 or 1), or -1 when the divider crosses it.
++static func _pane(r: Rect2, c: Vector2, n: Vector2) -> int:
++	var b := 0
++	for p in [r.position, Vector2(r.end.x, r.position.y), Vector2(r.position.x, r.end.y), r.end]:
++		b += 1 if UiLayout.pane_of(p, c, n) else 0
++	return 0 if b == 0 else (1 if b == 4 else -1)
++
++
++static func clear_of(r: Rect2, boxes: Array, grow: float = 0.0) -> bool:
++	for b in boxes:
++		var q: Rect2 = b
++		if q.size.x > 0.0 and q.size.y > 0.0 and r.intersects(q.grow(grow)):
++			return false
++	return true
++
++
++## The place to stand: where it is while that is still one of the places and clear; else the first clear by the slack; else the first clear at all; else none (Rect2()).
++static func pick(list: Array, boxes: Array, at: Rect2, slack: float) -> Rect2:
++	if at.size.x > 0.0 and list.has(at) and clear_of(at, boxes):
++		return at
++	for g in [slack, 0.0]:
++		for r in list:
++			if clear_of(r, boxes, float(g)):
++				return r
++	return Rect2()
++
++
++static func draw(ci: CanvasItem, p: Dictionary, at: Rect2, ok: bool, s: float) -> void:
++	var mark := Color(UiLook.col(UiLook.INK if ok else UiLook.WARN))
++	UiIcons.rrect(ci, at, 10.0 * s, Color(UiLook.col(UiLook.SCRIM), 0.95), mark, maxf(3.0, 4.0 * s))
++	var pad: float = p["pad"]
++	var icon: float = p["icon"]
++	var fs: int = p["fs"]
++	var lh: float = p["lh"]
++	var c := Vector2(at.position.x + pad + icon * 0.5, at.get_center().y)
++	var r: float = icon * 0.4
++	var w: float = maxf(2.5, r * 0.32)
++	if ok:
++		ci.draw_polyline(PackedVector2Array([c + Vector2(-r, 0.0), c + Vector2(-r * 0.25, r * 0.7), c + Vector2(r, -r * 0.75)]), mark, w, true)
++	else:
++		ci.draw_line(c + Vector2(-r, -r) * 0.8, c + Vector2(r, r) * 0.8, mark, w, true)
++		ci.draw_line(c + Vector2(-r, r) * 0.8, c + Vector2(r, -r) * 0.8, mark, w, true)
++	UiText.no_outline = true
++	var y: float = at.position.y + pad + lh * 0.5 + float(fs) * 0.35
++	for line in p["lines"]:
++		UiText.draw(ci, str(line), Vector2(at.position.x + pad * 2.0 + icon, y), fs, Color(UiLook.col(UiLook.INK)), -1)
++		y += lh
++	UiText.no_outline = false
