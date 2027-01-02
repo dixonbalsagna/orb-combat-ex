@@ -434,6 +434,7 @@ func setUp(sess: NetSession) -> void:
 ## The LAN's session and time sync (LAN_AHEAD or aheadFor's lower one, SAVE_EVERY, SYNC_MAX_WAIT, SYNC_EVERY): neither changes what the sim does, only when a PC waits and what a rollback costs.
 static func tune(sess: NetSession, host: NetHost) -> void:
 	sess.maxAhead = aheadFor(float(host.hs.mine.get("highMs", -1.0)) if host != null else -1.0)
+	sess.lateCues = lateWarnings()
 	sess.saveEvery = SAVE_EVERY
 	if host != null:
 		host.sync.maxWait = SYNC_MAX_WAIT
@@ -450,6 +451,19 @@ static func aheadFor(highMs: float) -> int:
 	if on and highMs >= 0.0 and highMs <= float(d.get("nearRttMs", -1.0)):
 		return clampi(int(d.get("nearAhead", LAN_AHEAD)), 1, LAN_AHEAD)
 	return LAN_AHEAD
+
+
+## The warning cues a re-run may still hand to the game (NetSession.lateCues): data/net/lan.json's lateWarnings; [] off.
+static var lateForce: int = -1   # tests: 1 on, 0 off, -1 as the data
+static var _lateData = null
+
+
+static func lateWarnings() -> Array:
+	if _lateData == null:
+		var j = JSON.parse_string(FileAccess.get_file_as_string(HOLD_PATH)) if FileAccess.file_exists(HOLD_PATH) else null
+		_lateData = j.lateWarnings if j is Dictionary and j.get("lateWarnings") is Dictionary else {}
+	var on: bool = _lateData.get("enabled", false) == true if lateForce < 0 else lateForce == 1
+	return _lateData.get("cues", []) if on else []
 
 
 ## data/net/lan.json's holdSooner block, read once; {} when the file can't be read (then it is off).
