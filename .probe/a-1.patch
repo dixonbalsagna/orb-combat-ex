@@ -1,0 +1,263 @@
+diff --git a/qa/pileon-yardstick/README.md b/qa/pileon-yardstick/README.md
+index 3e226d0..a4187c3 100644
+--- a/qa/pileon-yardstick/README.md
++++ b/qa/pileon-yardstick/README.md
+@@ -29,17 +29,19 @@ The control, one job, first. It must end `SEEN` and exit 0:
+ 
+     godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --control
+ 
+-The count is 288 matches. Nobody has timed one yet, so run part 1 of 12 first, and raise the 12 if it passes 20 minutes. Every match prints its own line, so a stopped job keeps what it ran.
++The count is 288 matches. Nobody has timed one yet, so run part 1 of 12 first, and raise the 12 if it passes 20 minutes. Every match prints its own `YARDROW|` line, so a stopped job keeps what it ran.
+ 
+-    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --part=1/12 --out=count-1.jsonl
++    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --part=1/12
+ 
+ The guard pads, Easy with slower attacks, 96 and then 16 matches, cut the same way:
+ 
+-    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --levels=easy_slow --styles=late_guard,late_guard_strong,toggled_guard,toggled_bare --part=1/4 --out=guard-1.jsonl
+-    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --levels=easy_slow --styles=guard_only,still --waves=2 --out=bare.jsonl
++    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --levels=easy_slow --styles=late_guard,late_guard_strong,toggled_guard,toggled_bare --part=1/4
++    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --levels=easy_slow --styles=guard_only,still --waves=2
+ 
+-Last, one job over every file, which prints the `YARDSUM` rows with pass or FAIL:
++Last, no engine: save every job's log and add them up. This prints the `YARDSUM` rows with pass or FAIL:
+ 
+-    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --sum=count-1.jsonl,count-2.jsonl,guard-1.jsonl,bare.jsonl
++    python qa/pileon-yardstick/sum.py <log> <log> ...
++
++The rows that set one pad against another need both pads' logs, so give it the guard logs and the count logs together.
+ 
+ Before and after a change, the `YARD| state` line must show the same data stamp unless the change is data.
+diff --git a/qa/pileon-yardstick/sum.py b/qa/pileon-yardstick/sum.py
+new file mode 100644
+index 0000000..9f8629b
+--- /dev/null
++++ b/qa/pileon-yardstick/sum.py
+@@ -0,0 +1,93 @@
++"""Adds up the Pile-On yardstick's matches and judges the bars of docs/design/swarm.md (sections 4, 5 and 8).
++python sum.py <job log or .jsonl> ...   Reads every "YARDROW| {...}" line (a log's own stamps before it are ignored) or bare JSON line.
++A match named twice counts once, the later one. Prints YARDSUM rows; exit 3 when there is nothing to add or the data stamps differ."""
++import io, json, sys, collections
++
++SUMS = ["rear_unwarned", "charges", "spoiled", "spoiled_big", "cut", "cut_big", "shrugged", "flashed", "flash_n", "past_guard", "lost", "beaten", "seat_min"]
++
++
++def rows_of(paths):
++    rows = collections.OrderedDict()
++    for path in paths:
++        for line in io.open(path, encoding="utf-8-sig", errors="replace"):
++            i = line.find("YARDROW| {")
++            text = line[i + 9:] if i >= 0 else (line if line.startswith('{"') else "")
++            if not text.strip():
++                continue
++            r = json.loads(text.strip())
++            rows[(r["planet"], r["level"], r["seats"], r["style"], r["waves"], r["seed"])] = r
++    return list(rows.values())
++
++
++def median(v):
++    return sorted(v)[len(v) // 2] if v else -1.0
++
++
++def rate(g, k):
++    return g[k] / max(g["seat_min"], 0.001)
++
++
++def verdict(ok):
++    return "pass" if ok else "FAIL"
++
++
++def summary(rows, out=print):
++    groups = collections.OrderedDict()
++    for r in rows:
++        key = (r["level"], int(r["seats"]), r["style"])
++        g = groups.setdefault(key, collections.defaultdict(float, left=[]))
++        g["n"] += 1
++        g["left"].append(float(r["left"]))
++        g["cleared"] += int(r["over"]) == 1
++        g["both_down"] += int(r["over"]) == 2
++        g["clear_ticks"] += r["ticks"] if int(r["over"]) == 1 else 0
++        for k in SUMS:
++            g[k] += float(r[k])
++    for (level, seats, style), g in groups.items():
++        head = "YARDSUM| %s, %d player(s), %s (%d runs):" % (level, seats, style, g["n"])
++        out("%s ended_by_small_blow = %d charges spoiled of %d (shrugged %d), %d thrown blows cut off %s; by a big blow: %d and %d" % (
++            head, g["spoiled"], g["charges"], g["shrugged"], g["cut"], verdict(g["spoiled"] + g["cut"] == 0), g["spoiled_big"], g["cut_big"]))
++        out("%s second_flash_42 = %d of %d charges with no big blow%s" % (
++            head, g["flashed"], g["flash_n"], (" " + verdict(g["flashed"] >= 0.9 * g["flash_n"])) if g["flash_n"] else ""))
++        out("%s unwarned_rear = %d %s" % (head, g["rear_unwarned"], verdict(g["rear_unwarned"] == 0)))
++        out("%s body_lost = %.1f in 100 a player-minute; left at the end, middle run %.0f in 100; past a raised guard %d" % (
++            head, rate(g, "lost"), median(g["left"]), g["past_guard"]))
++        out("%s cleared = %d of %d, both down %d, cleared runs take %.0f s; beaten %.1f a player-minute" % (
++            head, g["cleared"], g["n"], g["both_down"], g["clear_ticks"] / max(g["cleared"], 1) / 60.0, rate(g, "beaten")))
++
++    def pairs(one, other, bar, judge):
++        for (level, seats, style), g in groups.items():
++            m = groups.get((level, seats, other))
++            if style != one or m is None:
++                continue
++            lost = rate(g, "lost") / max(rate(m, "lost"), 0.001)
++            fast = rate(g, "beaten") / max(rate(m, "beaten"), 0.001)
++            time = "%.2f" % ((g["clear_ticks"] / g["cleared"]) / (m["clear_ticks"] / m["cleared"])) if g["cleared"] and m["cleared"] else "no cleared runs to compare"
++            out("YARDSUM| %s, %d player(s), %s_vs_%s = loses %.2f times as much, beats %.2f times as fast, time to clear %s%s (%s)" % (
++                level, seats, one, other, lost, fast, time, " " + verdict(judge(lost, fast)) if judge else "", bar))
++
++    pairs("mash", "mixed", "section 5: loses at least as much, at most a fifth faster", lambda l, f: l >= 1.0 and f <= 1.2)
++    pairs("charge", "mixed", "section 5: no faster, loses no less", lambda l, f: l >= 1.0 and f <= 1.0)
++    pairs("mash_guard", "mash", "section 8: loses at least 0.8 of it; today about 0.4", lambda l, f: l >= 0.8)
++    pairs("late_guard", "mash", "section 8: the same pad without its guard loses more", lambda l, f: l < 1.0)
++    pairs("toggled_guard", "toggled_bare", "section 8: the same pad without its guard loses more", lambda l, f: l < 1.0)
++    pairs("still", "guard_only", "section 8: standing bare loses more than twice as much", lambda l, f: l > 2.0)
++    pairs("late_guard", "mixed", "section 8: takes at least half as long again, by the time", None)
++
++
++def main(paths):
++    rows = rows_of(paths)
++    if not rows:
++        print("YARDSUM| REFUSED: no match lines in these files")
++        return 3
++    stamps = sorted(set(str(r.get("data")) for r in rows))
++    print("YARDSUM| %d matches, data stamp %s" % (len(rows), ", ".join(stamps)))
++    if len(stamps) > 1:
++        print("YARDSUM| REFUSED: the files were run on different data")
++        return 3
++    summary(rows)
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv[1:]))
+diff --git a/qa/pileon-yardstick/yardstick.gd b/qa/pileon-yardstick/yardstick.gd
+index 91b0790..3cd524b 100644
+--- a/qa/pileon-yardstick/yardstick.gd
++++ b/qa/pileon-yardstick/yardstick.gd
+@@ -6,11 +6,10 @@ extends SceneTree
+ ##   godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- [words]
+ ##   --planets=7,4,5,9  --levels=easy,easy_slow,medium (also hard)  --seats=1,2  --styles=mixed,mash,charge,mash_guard
+ ##   (also still, late_guard, late_guard_strong, toggled_guard, toggled_bare, guard_only)  --waves=2,3,4  --seeds=1300019  --ticks=32400  --out=<file.jsonl>
+-##   --part=2/6                         every 6th match of that list from the 2nd: to cut it into jobs; --sum then reads the parts' files together
+-##   --sum=<file.jsonl>,<file.jsonl>   no match: the summary rows over what earlier runs wrote
++##   --part=2/6                         every 6th match of that list from the 2nd: to cut it into jobs
+ ##   --control                          the reader's own control: a guard held up must lose far less body than standing bare, the charge pad must start charges
+ ## Run the same words on both commits, each after tools/orb-state.mjs has set the same switches. The "state" line prints what it found.
+-## Exit 0 ran, 1 the control was not seen, 3 refused. It prints figures and "pass"/"FAIL" against the bars; the exit does not follow the bars.
++## Each match prints one "YARDROW|" line; sum.py adds them up from the jobs' logs and judges the bars. Exit 0 ran, 1 the control was not seen, 3 refused.
+ 
+ const BH: float = 75.0
+ const STYLES: Array = ["mixed", "mash", "charge", "mash_guard", "still", "late_guard", "late_guard_strong", "toggled_guard", "toggled_bare", "guard_only"]
+@@ -24,23 +23,9 @@ func _init() -> void:
+ 		var kv: PackedStringArray = s.trim_prefix("--").split("=")
+ 		a[kv[0]] = kv[1] if kv.size() > 1 else ""
+ 	for k in a:
+-		if not k in ["planets", "levels", "seats", "styles", "seeds", "ticks", "waves", "out", "sum", "control", "part"]:
++		if not k in ["planets", "levels", "seats", "styles", "seeds", "ticks", "waves", "out", "control", "part"]:
+ 			_refuse("unknown word --%s" % k)
+ 			return
+-	if a.has("sum"):
+-		var read: Array = []
+-		for path in String(a.sum).split(",", false):
+-			var f := FileAccess.open(path, FileAccess.READ)
+-			if f == null:
+-				_refuse("cannot read " + path)
+-				return
+-			while not f.eof_reached():
+-				var line: String = f.get_line()
+-				if line != "":
+-					read.append(JSON.parse_string(line))
+-		_summary(read)
+-		quit(0)
+-		return
+ 	var ticks: int = int(a.get("ticks", "32400"))
+ 	var seeds: PackedStringArray = String(a.get("seeds", "1300019")).split(",")
+ 	if a.has("control"):
+@@ -62,7 +47,7 @@ func _init() -> void:
+ 		_refuse("--part wants i/n")
+ 		return
+ 	print("YARD| %d matches in the list, part %s/%s" % [list.size(), part[0], part[1]])
+-	var rows: Array = []
++	var said: bool = false
+ 	var out: FileAccess = FileAccess.open(a.out, FileAccess.WRITE) if a.has("out") else null
+ 	for n in range(int(part[0]) - 1, list.size(), int(part[1])):
+ 		var w: Array = list[n]
+@@ -71,15 +56,15 @@ func _init() -> void:
+ 		if r.has("refused"):
+ 			_refuse(r.refused)
+ 			return
+-		if rows.is_empty():
++		if not said:
++			said = true
+ 			print("YARD| state: data %s, planet generation %d, %d columns" % [r.data, r.gen, r.cols])
+-		rows.append(r)
++		print("YARDROW| " + JSON.stringify(r))   # what sum.py reads
+ 		print("YARD| planet %d %s %dp %-10s %d waves seed %d: %d ticks, over %d, %.0f s to run; body lost %.0f, left %.0f; downs %d; beaten %d; charges %d, spoiled by small %d, cut by small %d" % [
+ 			r.planet, r.level, r.seats, r.style, r.waves, r.seed, r.ticks, r.over, (Time.get_ticks_msec() - t0) / 1000.0, r.lost, r.left, r.downs, r.beaten, r.charges, r.spoiled, r.cut])
+ 		if out != null:
+ 			out.store_line(JSON.stringify(r))
+ 			out.flush()
+-	_summary(rows)
+ 	quit(0)
+ 
+ 
+@@ -106,62 +91,6 @@ func _stamp() -> String:
+ 	return all.md5_text().substr(0, 12)
+ 
+ 
+-func _median(v: Array) -> float:
+-	var s: Array = v.duplicate()
+-	s.sort()
+-	return -1.0 if s.is_empty() else float(s[s.size() / 2])
+-
+-
+-func _summary(rows: Array) -> void:
+-	var groups: Dictionary = {}
+-	for r in rows:
+-		var key: String = "%s|%d|%s" % [r.level, int(r.seats), r.style]
+-		if not groups.has(key):
+-			groups[key] = {"n": 0, "left": [], "cleared": 0, "both_down": 0, "clear_ticks": 0.0, "ran": 0.0}
+-			for k in SUMS:
+-				groups[key][k] = 0.0
+-		var g: Dictionary = groups[key]
+-		g.n += 1
+-		g.left.append(float(r.left))
+-		g.cleared += 1 if int(r.over) == 1 else 0
+-		g.both_down += 1 if int(r.over) == 2 else 0
+-		g.clear_ticks += float(r.ticks) if int(r.over) == 1 else 0.0
+-		for k in SUMS:
+-			g[k] += float(r[k])
+-	for key in groups:
+-		var g: Dictionary = groups[key]
+-		var head: String = "YARDSUM| %s, %s player(s), %s (%d runs):" % [key.get_slice("|", 0), key.get_slice("|", 1), key.get_slice("|", 2), int(g.n)]
+-		print("%s ended_by_small_blow = %d charges spoiled of %d (shrugged %d), %d thrown blows cut off %s; by a big blow: %d and %d" % [head, int(g.spoiled), int(g.charges), int(g.shrugged), int(g.cut), "pass" if g.spoiled + g.cut == 0.0 else "FAIL", int(g.spoiled_big), int(g.cut_big)])
+-		print("%s second_flash_42 = %d of %d charges with no big blow%s" % [head, int(g.flashed), int(g.flash_n), (" not measured" if not DirBeamMove.strikeOn() else "") if g.flash_n == 0.0 else (" pass" if g.flashed >= 0.9 * g.flash_n else " FAIL")])
+-		print("%s unwarned_rear = %d %s" % [head, int(g.rear_unwarned), "pass" if g.rear_unwarned == 0.0 else "FAIL"])
+-		print("%s body_lost = %.1f in 100 a player-minute; left at the end, middle run %.0f in 100; past a raised guard %d" % [head, g.lost / maxf(g.seat_min, 0.001), _median(g.left), int(g.past_guard)])
+-		print("%s cleared = %d of %d, both down %d, cleared runs take %.0f s; beaten %.1f a player-minute" % [head, int(g.cleared), int(g.n), int(g.both_down), g.clear_ticks / maxf(g.cleared, 1.0) / 60.0, g.beaten / maxf(g.seat_min, 0.001)])
+-	_pairs(groups, "mash", "mixed", "section 5: loses at least as much, at most a fifth faster", 1.0, 1.2)
+-	_pairs(groups, "charge", "mixed", "section 5: no faster, loses no less", 1.0, 1.0)
+-	_pairs(groups, "mash_guard", "mash", "section 8: loses at least 0.8 of it; today about 0.4", 0.8, -1.0)
+-	_pairs(groups, "late_guard", "mash", "section 8: the same pad without its guard loses more", -1.0, -1.0)
+-	_pairs(groups, "toggled_guard", "toggled_bare", "section 8: the same pad without its guard loses more", -1.0, -1.0)
+-	_pairs(groups, "still", "guard_only", "section 8: standing bare loses more than twice as much", 2.0, -1.0)
+-	_pairs(groups, "late_guard", "mixed", "section 8: takes at least half as long again (time ratio below)", -1.0, -1.0)
+-
+-
+-## One pad against another, same level and players: body lost a player-minute and beaten a player-minute, and the time of the cleared runs.
+-func _pairs(groups: Dictionary, one: String, other: String, bar: String, least: float, fastest: float) -> void:
+-	for key in groups:
+-		var ok_key: String = "%s|%s|%s" % [key.get_slice("|", 0), key.get_slice("|", 1), other]
+-		if key.get_slice("|", 2) != one or not groups.has(ok_key):
+-			continue
+-		var g: Dictionary = groups[key]
+-		var m: Dictionary = groups[ok_key]
+-		var lost: float = (g.lost / maxf(g.seat_min, 0.001)) / maxf(m.lost / maxf(m.seat_min, 0.001), 0.001)
+-		var fast: float = (g.beaten / maxf(g.seat_min, 0.001)) / maxf(m.beaten / maxf(m.seat_min, 0.001), 0.001)
+-		var time: float = (g.clear_ticks / maxf(g.cleared, 1.0)) / maxf(m.clear_ticks / maxf(m.cleared, 1.0), 1.0) if g.cleared > 0 and m.cleared > 0 else -1.0
+-		var verdict: String = ""
+-		if least >= 0.0:
+-			verdict = " pass" if lost >= least and (fastest < 0.0 or fast <= fastest) else " FAIL"
+-		print("YARDSUM| %s, %s player(s), %s_vs_%s = loses %.2f times as much, beats %.2f times as fast, time to clear %.2f times%s (%s)" % [key.get_slice("|", 0), key.get_slice("|", 1), one, other, lost, fast, time, verdict, bar])
+-
+-
+ func _control(ticks: int, seed_: int) -> void:
+ 	var bare: Dictionary = _match(7, "medium", 1, "still", seed_, ticks, 2)
+ 	var held: Dictionary = _match(7, "medium", 1, "guard_only", seed_, ticks, 2)

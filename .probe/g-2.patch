@@ -1,0 +1,133 @@
+diff --git a/qa/pileon-yardstick/README.md b/qa/pileon-yardstick/README.md
+index a4187c3..9c0f61e 100644
+--- a/qa/pileon-yardstick/README.md
++++ b/qa/pileon-yardstick/README.md
+@@ -10,6 +10,7 @@ The rows of `docs/design/swarm.md` that Encounter's count doesn't read. Scripted
+ | The pad that only mashes X, and the one that only charges, against the mixed pad | `mixed`, `mash`, `charge` |
+ | Nothing refilled: body left, runs cleared, both down | every style, runs of 2, 3 and 4 waves |
+ | Guard (section 8) | `mash_guard`, `late_guard`, `toggled_guard`, `toggled_bare`, `guard_only`, `still` |
++| Guard held and X tapped (section 8, needs Combat's `spoils` switch) | `guard_tap8`, `guard_tap30`, against `tap8` and `mixed` |
+ 
+ Not measured: wind-ups that start outside the picture (no camera without a window).
+ 
+@@ -38,6 +39,12 @@ The guard pads, Easy with slower attacks, 96 and then 16 matches, cut the same w
+     godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --levels=easy_slow --styles=late_guard,late_guard_strong,toggled_guard,toggled_bare --part=1/4
+     godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --levels=easy_slow --styles=guard_only,still --waves=2
+ 
++Guard held while tapping, 96 matches, once with Combat's `spoils.enabled` off (today's game, the control: the 8-tick row must FAIL) and once with it on. The `guard_up` rows show which rule a run played: with the guard held all the time today it should read near 100.
++
++    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --levels=easy_slow --styles=mixed,tap8,guard_tap8,guard_tap30 --part=1/4
++
++Add the two settings up apart: one `sum.py` call each.
++
+ Last, no engine: save every job's log and add them up. This prints the `YARDSUM` rows with pass or FAIL:
+ 
+     python qa/pileon-yardstick/sum.py <log> <log> ...
+diff --git a/qa/pileon-yardstick/sum.py b/qa/pileon-yardstick/sum.py
+index 9f8629b..9c7edfc 100644
+--- a/qa/pileon-yardstick/sum.py
++++ b/qa/pileon-yardstick/sum.py
+@@ -3,7 +3,7 @@ python sum.py <job log or .jsonl> ...   Reads every "YARDROW| {...}" line (a log
+ A match named twice counts once, the later one. Prints YARDSUM rows; exit 3 when there is nothing to add or the data stamps differ."""
+ import io, json, sys, collections
+ 
+-SUMS = ["rear_unwarned", "charges", "spoiled", "spoiled_big", "cut", "cut_big", "shrugged", "flashed", "flash_n", "past_guard", "lost", "beaten", "seat_min"]
++SUMS = ["rear_unwarned", "charges", "spoiled", "spoiled_big", "cut", "cut_big", "shrugged", "flashed", "flash_n", "past_guard", "guard_up", "live", "lost", "beaten", "seat_min"]
+ 
+ 
+ def rows_of(paths):
+@@ -42,7 +42,7 @@ def summary(rows, out=print):
+         g["both_down"] += int(r["over"]) == 2
+         g["clear_ticks"] += r["ticks"] if int(r["over"]) == 1 else 0
+         for k in SUMS:
+-            g[k] += float(r[k])
++            g[k] += float(r.get(k, 0))   # (logs from before a count was added)
+     for (level, seats, style), g in groups.items():
+         head = "YARDSUM| %s, %d player(s), %s (%d runs):" % (level, seats, style, g["n"])
+         out("%s ended_by_small_blow = %d charges spoiled of %d (shrugged %d), %d thrown blows cut off %s; by a big blow: %d and %d" % (
+@@ -55,6 +55,9 @@ def summary(rows, out=print):
+         out("%s cleared = %d of %d, both down %d, cleared runs take %.0f s; beaten %.1f a player-minute" % (
+             head, g["cleared"], g["n"], g["both_down"], g["clear_ticks"] / max(g["cleared"], 1) / 60.0, rate(g, "beaten")))
+ 
++        if g["live"] and "guard" in style:
++            out("%s guard_up = %.0f in 100 of the time on their feet" % (head, 100.0 * g["guard_up"] / g["live"]))
++
+     def pairs(one, other, bar, judge):
+         for (level, seats, style), g in groups.items():
+             m = groups.get((level, seats, other))
+@@ -72,6 +75,9 @@ def summary(rows, out=print):
+     pairs("late_guard", "mash", "section 8: the same pad without its guard loses more", lambda l, f: l < 1.0)
+     pairs("toggled_guard", "toggled_bare", "section 8: the same pad without its guard loses more", lambda l, f: l < 1.0)
+     pairs("still", "guard_only", "section 8: standing bare loses more than twice as much", lambda l, f: l > 2.0)
++    pairs("guard_tap8", "tap8", "section 8: loses at least 0.8 of it; today's rule about 0.4", lambda l, f: l >= 0.8)
++    pairs("guard_tap8", "mixed", "section 8: passes section 5's row for the masher, loses at least as much, at most a fifth faster", lambda l, f: l >= 1.0 and f <= 1.2)
++    pairs("guard_tap30", "mixed", "section 8: not both quicker and less hurt", lambda l, f: not (f > 1.0 and l < 1.0))
+     pairs("late_guard", "mixed", "section 8: takes at least half as long again, by the time", None)
+ 
+ 
+diff --git a/qa/pileon-yardstick/yardstick.gd b/qa/pileon-yardstick/yardstick.gd
+index 3cd524b..5b0ec86 100644
+--- a/qa/pileon-yardstick/yardstick.gd
++++ b/qa/pileon-yardstick/yardstick.gd
+@@ -5,16 +5,16 @@ extends SceneTree
+ ## circling and the rest are Encounter's reader's.
+ ##   godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- [words]
+ ##   --planets=7,4,5,9  --levels=easy,easy_slow,medium (also hard)  --seats=1,2  --styles=mixed,mash,charge,mash_guard
+-##   (also still, late_guard, late_guard_strong, toggled_guard, toggled_bare, guard_only)  --waves=2,3,4  --seeds=1300019  --ticks=32400  --out=<file.jsonl>
++##   (also still, late_guard, late_guard_strong, toggled_guard, toggled_bare, guard_only, tap8, guard_tap8, guard_tap30)  --waves=2,3,4  --seeds=1300019  --ticks=32400  --out=<file.jsonl>
+ ##   --part=2/6                         every 6th match of that list from the 2nd: to cut it into jobs
+ ##   --control                          the reader's own control: a guard held up must lose far less body than standing bare, the charge pad must start charges
+ ## Run the same words on both commits, each after tools/orb-state.mjs has set the same switches. The "state" line prints what it found.
+ ## Each match prints one "YARDROW|" line; sum.py adds them up from the jobs' logs and judges the bars. Exit 0 ran, 1 the control was not seen, 3 refused.
+ 
+ const BH: float = 75.0
+-const STYLES: Array = ["mixed", "mash", "charge", "mash_guard", "still", "late_guard", "late_guard_strong", "toggled_guard", "toggled_bare", "guard_only"]
++const STYLES: Array = ["mixed", "mash", "charge", "mash_guard", "still", "late_guard", "late_guard_strong", "toggled_guard", "toggled_bare", "guard_only", "tap8", "guard_tap8", "guard_tap30"]
+ const THREE_MIN: int = 10800   # the pads that never strike end no wave: section 8 reads them over 3 minutes
+-const SUMS: Array = ["rear_unwarned", "charges", "spoiled", "spoiled_big", "cut", "cut_big", "shrugged", "flashed", "flash_n", "past_guard", "lost", "beaten", "seat_min"]
++const SUMS: Array = ["rear_unwarned", "charges", "spoiled", "spoiled_big", "cut", "cut_big", "shrugged", "flashed", "flash_n", "past_guard", "guard_up", "live", "lost", "beaten", "seat_min"]
+ 
+ 
+ func _init() -> void:
+@@ -208,6 +208,10 @@ func _match(planet: int, level: String, seats: int, style: String, seed_: int, t
+ 		S.out.feed.clear()
+ 		for s in range(seats):
+ 			var P = S.fighters[s]
++			if not P.out and P.hd.phase != 7:   # (on their feet: how much of it the guard is up, so a run shows which guard rule it played)
++				R.live += 1
++				if P.act.guardSince >= 0:
++					R.guard_up += 1
+ 			if P.hp < hp[s]:
+ 				R.lost += 100.0 * (hp[s] - P.hp) / maxf(hp0[s], 1.0)
+ 			hp[s] = P.hp
+@@ -237,6 +241,7 @@ func _enemy(f) -> bool:
+ ## The fixed players. All but still and guard_only close on the nearest enemy. mash: X only. mixed: X, Y and now and then a held B. charge: the held B only.
+ ## mash_guard: mash with guard held. late_guard: guard 30 ticks after a warning starts till none is left, X otherwise. toggled_guard: guard up for ever and two
+ ## taps of X every 90 ticks; toggled_bare: those taps with no guard. guard_only: guard up, nothing else. still: nothing.
++## guard_tap8 and guard_tap30: guard held for ever and X once in 8 or 30 ticks; tap8: guard_tap8 with no guard, what it is set against.
+ func _pad(S: SimState, s: int, t: int, style: String, i: SimIntent, p: Dictionary) -> void:
+ 	var A = S.fighters[s]
+ 	if style == "still" or A.out or A.hd.phase == 7:
+@@ -262,7 +267,7 @@ func _pad(S: SimState, s: int, t: int, style: String, i: SimIntent, p: Dictionar
+ 	elif p.warn < 0:
+ 		p.warn = t
+ 	var late: bool = style.begins_with("late_guard")
+-	var guard: bool = style in ["guard_only", "toggled_guard", "mash_guard"] or (late and p.warn >= 0 and t - p.warn >= 30)
++	var guard: bool = style in ["guard_only", "toggled_guard", "mash_guard", "guard_tap8", "guard_tap30"] or (late and p.warn >= 0 and t - p.warn >= 30)
+ 	i.guard = guard
+ 	i.guardPress = guard and not p.up
+ 	p.up = guard
+@@ -285,11 +290,12 @@ func _pad(S: SimState, s: int, t: int, style: String, i: SimIntent, p: Dictionar
+ 		i.my = clampf(dy / maxf(d2, 1.0), -1.0, 1.0)
+ 	if A.hd.at != 0 or d2 >= 4.0 * BH or toggled:
+ 		return
++	var every: int = 8 if style in ["tap8", "guard_tap8"] else (30 if style == "guard_tap30" else 7)
+ 	var big: bool = (style == "charge" and t % 90 == 30 + s * 20) or (style == "mixed" and t % 240 == 30 + s * 40)
+ 	if big:
+ 		i.sig = true
+ 		i.sigHeld = true
+ 		p.hold = 60
+-	elif style != "charge" and t % 7 == s:
++	elif style != "charge" and t % every == s:
+ 		i.light = style != "mixed" or (t / 7) % 3 != 0
+ 		i.heavy = not i.light
