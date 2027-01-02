@@ -1,0 +1,1088 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index b389929..32fa84c 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -148,6 +148,32 @@
+     "behindWindupMin": 30
+   }}},
+   "_pace": "Combat's game-speed pass for Orb, docs/combat/game-speed.md: the pack's attack speed, one choice a match. A setup's \"pace\" names a set here, and its numbers stand in for play.gapTicks, play.behindWindupMin and each kind's blow.windup and blow.damage in that match alone (SimHorde.data); a match with no \"pace\" plays the file's own. slower: about a third fewer wind-ups at a player, each shown for 0.4 s rather than 0.23, and each worth twice as much, so a player who answers none loses about as much of their body as before. offered: whether the host's set-up page shows the row (UI). Off on main",
++  "swarm": {
++    "enabled": false,
++    "everyTicks": 6,
++    "warningTicks": {"normal": {"fodder": 24, "bruiser": 32, "speedster": 24, "behind": 30}, "slower": {"fodder": 32, "bruiser": 40, "speedster": 32, "behind": 40}},
++    "restTicks": {"one": {"easy": 60, "medium": 30, "hard": 15}, "two": {"easy": 30, "medium": 10, "hard": 0}, "part": 0.25},
++    "waitTicks": {"easy": 240, "medium": 180, "hard": 180},
++    "rearGapTicks": {"easy": 240, "medium": 180, "hard": 120},
++    "damageMul": {"easy": [1], "medium": [1], "hard": [1]},
++    "cutIn": {"enabled": true, "strikes": 2, "withinTicks": 40, "restTicks": [90, 180], "restMul": 1},
++    "payback": {"enabled": true},
++    "posts": {
++      "close": {"at": [2.25, 0], "move": [0.25, 0]},
++      "off": {"at": [4.5, 0], "move": [0.1, 0.15]},
++      "shoulder": {"at": [-1.1, 2.8], "move": [0.15, 0.1]},
++      "above": {"at": [2, 3], "move": [0.2, 0.1]},
++      "below": {"at": [2, -2], "move": [0.2, 0.1], "airBh": 3},
++      "far": {"at": [6.5, 0], "move": [0.5, 0.1]}
++    },
++    "likes": {"fodder": ["close", "far", "above", "off", "shoulder", "below"], "bruiser": ["off", "far", "above", "close", "shoulder", "below"], "speedster": ["shoulder", "above", "below", "off", "close", "far"]},
++    "moveTicks": [70, 150],
++    "easeBh": 1.5,
++    "change": {"restTicks": 60, "aheadTicks": 45},
++    "score": {"like": 10, "single": 100, "waitPer": 10, "chance": 20, "again": 30, "cutIn": 60},
++    "comeIn": {"besideBh": 0.9, "leadTicks": 10},
++    "_": "Pile-On as a swarm, in place of the lanes and the circle (DirSwarm; Game Design, docs/design/swarm.md; Orb, 1 January 2027). enabled: the switch, off on main. everyTicks: how often it's chosen who attacks and who holds which post. warningTicks: how long a swing is shown, by kind; behind: from the rear third; slower: with the host's slower enemy attacks, which change nothing else here (pace.sets' gaps and damage aren't read). restTicks: an enemy's own rest once its opening is over, alone and with two players up; part: drawn up to this share shorter or longer. waitTicks: one that has waited this long attacks next. rearGapTicks: from one blow from the rear third to the next. damageMul: a blow's own damage times this, by level and by the waves of the run, the last number for a longer run; set from the count. cutIn: the player lands strikes blows running on one enemy, each within withinTicks of the last, and another comes from its post (not close ahead); restTicks: from one to the next, a draw; restMul: the share of its own rest the one who comes needs done. payback: the one that comes in for a beaten enemy comes from the side that one flew to, and its warning starts as it arrives. posts: where one who isn't attacking waits: body heights ahead of its player (minus: behind) and above; move: how far it drifts either way, at a pace of its own (moveTicks, a draw); airBh: only with this much air under the player; enabled false: that post is left out. likes: a kind's posts, the best first. easeBh: it slows down over the last of its way to its post. change: one of a player's enemies changes post, after a swing of its own or when its post is shut, and the next no sooner than restTicks; aheadTicks: the posts turn round once the player has faced the other way this long. score: whole numbers, the highest attacks (single) or is taken (like, a step down the list); waitPer: ticks waited for one more; chance: a draw up to this; again: less for the one that attacked last, or the post just held. comeIn: an attacker stops besideBh beside its player; leadTicks: to gather speed and ease off. First values"
++  },
+   "chase": {"enabled": false, "catchTicks": 12, "windowTicks": 90, "nearBh": 2, "coneDeg": 45, "turnDeg": 30, "heldAlone": true, "heldInCrowd": false, "owed": true, "owedTicks": 150, "flight": {"speed": 3000, "mostSpeed": 7000, "_mostSpeed": "no chase is ever faster, units a second: twice the ordinary flat out of 3,500, or the player's own flat out where that is more, in the highest form (Game Design, 29 December). One that needs more comes later, by heldTicks at the latest, else the press is an ordinary one", "minTicks": 12, "maxTicks": 36, "heldTicks": 60, "_heldTicks": "a flight a house or a bank held up arrives later than planned, never faster: at most this many ticks in all, then it's a miss and the player steers again", "ride": 0.5}},
+   "_chase": "Flying after the one you sent (docs/design/chase-in-pile-on.md; sim/director/pile_chase.gd). enabled: the one switch. catchTicks: no blow meets a body sent by B, a held stick or a last hit sooner than this after it left. windowTicks: how long after it left a press still goes after it. nearBh: an enemy this near on the stick's side comes first. coneDeg: how far off the line to it the stick may point. turnDeg: a stick turned this far from where it stood at the blow was turned on purpose. heldAlone, heldInCrowd (Game Design's two levers): whether a stick only still held from the blow counts with nobody else to hit, and with somebody. owed: one swing for each chase goes to the partner or flies after the chaser, asked for owedTicks at most. flight: speed, the most the flight should reach (units a second, 40 bh), within minTicks and maxTicks (past maxTicks' distance it's faster); ride: the share of the body's speed the chaser keeps after the blow",
+   "result": {"felled": false},
+diff --git a/docs/director/tools/director-checks.json b/docs/director/tools/director-checks.json
+index 82d00f9..f27d1c7 100644
+--- a/docs/director/tools/director-checks.json
++++ b/docs/director/tools/director-checks.json
+@@ -3,6 +3,7 @@
+   "checks": [
+     { "check": "pile_chase_check", "plan": "off", "why": "Pile-On: flying after the one you sent (data/fight/horde.json chase); run it on --planet=7 and 9, and with --old" },
+     { "check": "throw_fly_check", "plan": "keep", "nov": 0, "limit": 600, "why": "a clinch's throw up or down flies there and never jumps, its opening counts from there, and a rollback on the way ends the same (interrupts.json grapple.throw.fly, off)" },
++    { "check": "swarm_check", "plan": "keep", "nov": 0, "limit": 900, "why": "Pile-On's enemies as a swarm: no lanes and no circle, a post each that no two share, every swing shown long enough and spaced, a cut-in, and one that comes for a beaten one (horde.json swarm, off)" },
+     { "check": "rest_land_check", "plan": "keep", "nov": 0, "limit": 600, "why": "Pile-On's turn between waves takes a side with no hill over the sight line (horde.json rest.swing.land, off)" },
+     { "check": "a_press_check", "plan": "keep", "nov": 7, "why": "A grabs up close and taunts elsewhere" },
+     { "check": "witness_rows_check", "plan": "keep", "nov": 22, "why": "with plain_fight on, Witness fills from the blows the Protagonist guards (a heavy more than a light, a guard break nothing) and no building feeds it; off, as today (Combat's rows, rulings-2026-12-18 section 6)" },
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index ed9c0af..54ff6be 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -49,7 +49,7 @@ const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_abov
+                          # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
+                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
+                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
+-const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
++const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "pile_swarm", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+@@ -211,6 +211,8 @@ static func pileOnSwitch(id: String, on: bool, to = true) -> bool:
+ 		DirSwing.setRestForce(1 if on else -1)
+ 	elif id == "rest_land":
+ 		DirSwing.setLandForce(1 if on else -1)   # (read only by DirSwing.atRest)
++	elif id == "pile_swarm":
++		DirSwarm.setForce(1 if on else -1)   # (read only for a pack body: DirHorde.aiInput, _spoil and the rear third's gap)
+ 	elif id == "rear_third":
+ 		rearThird(_held(id, on, DirHorde.rearOn()))
+ 	elif id == "pile_on_tips":
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 018ce49..48f1dbd 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -147,6 +147,8 @@ static func tick(S: SimState, dt: float) -> void:
+ 	DirPileChase.ends(S)   # (chase)
+ 	if roofOn():
+ 		_roofRead(S)
++	if DirSwarm.on():
++		DirSwarm.tick(S)   # who holds which post and who attacks (swarm, off on main)
+ 	for k in range(S.fighters.size()):
+ 		var f = S.fighters[k]
+ 		var h = f.hd
+@@ -197,6 +199,8 @@ static func tick(S: SimState, dt: float) -> void:
+ 					h.t = 0   # (the eased entrance's arrival tick)
+ 				h.phase = 2   # arrived, 4 bh out: in the fight, free to wind up after the settle
+ 				h.ready = S.tick + int(_c().play.settleTicks)
++				if DirSwarm.on():
++					DirSwarm.arrived(S, f)   # (swarm: no settling in)
+ 			if h.phase == 5 and DirOffFeet.tick(S, f):
+ 				continue   # knocked off its feet, and the landing broke it open
+ 		if h.kind == 0 and h.at != 0:
+@@ -217,7 +221,7 @@ static func tick(S: SimState, dt: float) -> void:
+ 			_away(S, k, "sent")   # a sent body has landed: its place goes away
+ 		elif h.kind != 0 and (h.phase == 4 or h.phase == 5) and S.tick >= h.t:
+ 			h.phase = 2   # open or reeling, over: back to the crowd, free to wind up when a lane is
+-			h.ready = S.tick
++			h.ready = maxi(h.ready, S.tick) if DirSwarm.on() else S.tick   # (swarm: ... or once its own rest is over)
+ 	_carryRetry(S)
+ 
+ 
+@@ -339,7 +343,8 @@ static func _refill(S: SimState, k: int) -> void:
+ 	var u: float = SimRng.keyed(int(S.game.seed), "horde.side", R.sent)
+ 	var p: int = _markFor(S)
+ 	var P = S.fighters[p]
+-	var fs: float = _foldSide(S, P, k)
++	var back: float = DirSwarm.side(P, k) if DirSwarm.on() else 0.0   # (swarm, payback: from where the one it comes for flew)
++	var fs: float = _foldSide(S, P, k) if back == 0.0 else back
+ 	var side: float = (-1.0 if u < 0.5 else 1.0) if fs == 0.0 else fs   # the fold: a folded place arrives from the houses' side (its circle sits there)
+ 	var c: Dictionary = SimHorde.packCfg(kind)
+ 	SimHorde.fresh(S, k, String(c.fighter), SimWrap.wrap(P.x + side * float(_c().respawn.spawnBh) * DirBands.BH), P.y)
+@@ -351,6 +356,8 @@ static func _refill(S: SimState, k: int) -> void:
+ 	f.face = -side
+ 	R.mark[k] = p
+ 	R.sent += 1
++	if back != 0.0:
++		DirSwarm._s(f, DirSwarm.W_COMES, 1)
+ 	_enter(S, f, P)
+ 	SimFx.cue(S, f, "horde_arrive", SimHorde.KINDS[kind], String(P.keys))
+ 
+@@ -419,6 +426,8 @@ static func _fell(S: SimState, A, M, w: int) -> void:
+ 		SimFx.cue(S, M, "horde_fall", "launched", SimHorde.KINDS[M.hd.kind])
+ 		if A != null and A.hd != null and A.hd.kind == 0:
+ 			DirSwing.atFell(S, A, M, sent)   # the tips (horde.json tip, off on main): a heavy that fells a body may tip the course at the impact
++	if A != null and A.hd != null and A.hd.kind == 0 and DirSwarm.on():
++		DirSwarm.beat(S, A, k, M)
+ 	if w >= 2 and A != null and not noCarryForTests and S.fallOn:
+ 		var j: int = SimHorde.carry(S, k, S.fighters.find(A))
+ 		if j >= 0:
+@@ -483,6 +492,8 @@ static func _spoil(S: SimState, f) -> void:
+ 	if f.hd.ln >= 0:
+ 		S.horde.lane[S.horde.mark[S.fighters.find(f)] * SimHorde.places + f.hd.ln] = S.tick + gapTicks(S)
+ 		f.hd.ln = -1
++	if f.hd.kind != 0 and f.hd.phase == 3 and DirSwarm.on():
++		DirSwarm.over(S, f, 0)   # (swarm: no lanes, its own rest)
+ 	f.hd.at = 0
+ 	if f.hd.phase == 3:
+ 		f.hd.phase = 2   # (back to the crowd; a blow that spoiled it sets the reel after)
+@@ -2897,6 +2908,8 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
+ ## keys, stage the blow's charge level (0 a tap, 1 to 3), weight its weight, cause "guard" when a bruiser's guard took it. A cue: its
+ ## own fields aren't hashed (net's tick digest and the golden recipes read a cue's actor, kind, text and source).
+ static func _landCue(S: SimState, A, M, w: int, lvl: int, guarded: bool) -> void:
++	if DirSwarm.on():
++		DirSwarm.struck(S, A, M)
+ 	DirOpenHand.touched(A)   # (one blow between grabs)
+ 	SimFx.cue(S, A, "horde_blow", "land", String(M.keys))
+ 	var e = S.out.fx[S.out.fx.size() - 1]
+@@ -3255,7 +3268,7 @@ static func _rearCfg() -> Dictionary:
+ 
+ ## The gap between two rear-third blows at one player, by the match's level.
+ static func rearGap() -> int:
+-	return int(_rearCfg().gapTicks[level()])
++	return DirSwarm.rearGap() if DirSwarm.on() else int(_rearCfg().gapTicks[level()])
+ 
+ 
+ ## Is body f in P's rear third?
+@@ -3360,6 +3373,8 @@ static func _strike(S: SimState, f) -> void:
+ 	_spoil(S, f)
+ 	f.hd.phase = 4
+ 	f.hd.t = S.tick + int(_c().play.openTicks)
++	if DirSwarm.on():
++		DirSwarm.over(S, f, int(_c().play.openTicks))
+ 	var c: Dictionary = SimHorde.packCfg(f.hd.kind)
+ 	if P.out or P.hd.kind != 0 or P.hd.phase == 7:
+ 		SimFx.cue(S, f, "horde_pack", "miss", String(P.keys))
+@@ -3384,7 +3399,7 @@ static func _strike(S: SimState, f) -> void:
+ 	var last: bool = P.hp <= 0.0 or P.brink   # on their last legs before this blow
+ 	var key: int = S.horde.t * SimHorde.places + (S.fighters.find(f) - SimHorde.seats)   # one blow a place a tick at most, so no two draws share a key
+ 	var region: String = SimWounds.REGIONS[int(SimRng.keyed(int(S.game.seed), "horde.region", key) * 4.0) % 4]
+-	SimDamage.hit(S, null, f, P, float(c.blow.damage) * blowMul(S), {"kind": "light", "weight": "light", "region": region})   # the ordinary hit, stance rule and all
++	SimDamage.hit(S, null, f, P, DirSwarm.damage(S, f) if DirSwarm.on() else float(c.blow.damage) * blowMul(S), {"kind": "light", "weight": "light", "region": region})   # the ordinary hit, stance rule and all
+ 	if guard:
+ 		f.hd.t += int(c.guarded.reboundTicks)
+ 		SimFx.cue(S, P, "horde_pack", "guarded", String(f.keys))
+@@ -3505,6 +3520,9 @@ static func aiInput(S: SimState, f, i) -> bool:
+ 	var dy: float = P.y - f.y
+ 	var d: float = DirBands.dist(f, P)
+ 	i.dash = true
++	if DirSwarm.on():
++		DirSwarm.play(S, f, P, i)   # a post of its own, and the way in (swarm, off on main): no circle, no lanes
++		return true
+ 	if h.phase == 3:   # winding up: the step in, straight at the mark, to inside its reach
+ 		if d > float(c.blow.reachBh) * DirBands.BH * 0.6:
+ 			i.mx = SimMathx.jsign(dx) * sm
+diff --git a/sim/director/swarm.gd b/sim/director/swarm.gd
+new file mode 100644
+index 0000000..6231dc6
+--- /dev/null
++++ b/sim/director/swarm.gd
+@@ -0,0 +1,414 @@
++class_name DirSwarm
++extends RefCounted
++## Pile-On as a swarm (Game Design, docs/design/swarm.md; Orb, 1 January 2027: the enemies "should try to overwhelm the player with attacks", "rather than taking turns", "like clockwork").
++## Behind data/fight/horde.json swarm.enabled, off on main. Off, nothing here runs, no slot is written, and the pack plays as it did: one circle on the match's clock, and lanes (DirHorde.aiInput, _lane).
++##  - No lanes. Every enemy in reach may attack. Each has only its own rest after its own swing (restTicks), drawn a quarter shorter or longer, so no beat forms.
++##  - Posts, where the circle was. An enemy that isn't attacking holds a post: a place of its own round its player, each with a small movement of its own at a pace of its own. No two enemies of one
++##    player hold the same post. One of a player's enemies changes post at a time.
++##  - Who attacks. Every few ticks, for each player in seat order: one that has waited longest past waitTicks; else the best of the candidates, by whole-number scores.
++##  - A cut-in. The player strikes one enemy twice, and another comes from its own post. It has a rest of its own.
++##  - Payback. The one that comes in for a beaten enemy comes from the side the beaten one flew to, and its warning starts as it arrives.
++## What stands (docs/design/swarm.md, "These stay"): a wind-up starts within play.seenBh of its player, its warning is never shortened, no two blows land on one player within play.spacingTicks, a blow from
++## the rear third is warned, and one at a time within rearGapTicks; 24 ticks open after a swing; one who waits is slow.
++## State: integers in the horde's own block of act.dirI (DirHorde._tg, _ts), hashed with the rest. Draws are keyed on the match's seed and the run's tick, never from the match's stream.
++
++# on a seat:
++const W_CUT: int = 180     # the tick the next cut-in may begin, plus 1
++const W_CHG: int = 181     # the tick the next change of post may begin, plus 1
++const W_AHEAD: int = 182   # the way its enemies' posts take as ahead: 1 the way x grows, 2 the other; 0 not set yet
++const W_TURN: int = 183    # the tick it first faced the other way, plus 1; 0 it faces that way
++const W_SB: int = 184      # the enemy it struck last, plus 1
++const W_ST: int = 185      # ... when, plus 1
++const W_SN: int = 186      # ... how many times running, each within cutIn.withinTicks of the last
++const W_PAY: int = 187     # three of them, one a place: the side the enemy it beat there flew to, 1 the way x grows, 2 the other; 0 none
++const W_LAST: int = 190    # the enemy that attacked it last, plus 1
++# on an enemy:
++const W_POST: int = 180    # its post, by its number in POSTS, plus 1; 0 none
++const W_SEAT: int = 181    # the seat that post is at, plus 1
++const W_SINCE: int = 182   # when it came in or its last opening ended, plus 1
++const W_MOVE: int = 183    # its movement's period, ticks
++const W_PHASE: int = 184   # ... and where in it it began
++const W_AGAIN: int = 185   # 1 after a swing of its own: it may take another post
++const W_COMES: int = 186   # 1 it came in for a beaten one: its warning starts as it arrives
++const W_HOW: int = 187     # the swing in hand, or the last: by its number in HOW
++const W_GO: int = 188      # 1 it's on its way in (the swing in hand)
++
++const POSTS: Array = ["close", "off", "shoulder", "above", "below", "far"]
++const HOW: Array = ["", "single", "waited", "cut_in", "payback"]
++const COAST: float = 0.0008   # the share of its speed a body with its stick at rest keeps after a second (DirHorde.COAST, SimFighter.stepFighter's own)
++
++
++static var _force: int = -1   # tools and the trial: -1 the data's switch, 0 off, 1 on
++static var skipForTests: String = ""   # swarm_check's negative controls alone: the rule left out ("space", "warning", "gap", "share", "payback")
++
++
++static func cfg() -> Dictionary:
++	return SimHorde.data().get("swarm", {})
++
++
++static func on() -> bool:
++	return cfg().get("enabled", false) == true if _force < 0 else _force == 1
++
++
++static func setForce(v: int) -> void:
++	_force = v
++
++
++static func _g(f, k: int) -> int:
++	return DirHorde._tg(f, k)
++
++
++static func _s(f, k: int, v: int) -> void:
++	DirHorde._ts(f, k, v)
++
++
++## A number of the match's level: {"easy", "medium", "hard"}.
++static func _lv(d: Dictionary):
++	return d[DirHorde.level()]
++
++
++## 0 up to n - 1, for slot k on this tick.
++static func _draw(S: SimState, what: String, n: int, k: int) -> int:
++	return int(floor(SimRng.keyed(int(S.game.seed), what, S.horde.t * 16 + k) * float(n)))
++
++
++# ---- the numbers Game Design's page sets ----
++
++## The gap between two blows from the rear third at one player (DirHorde.rearGap, while this is on).
++static func rearGap() -> int:
++	return int(_lv(cfg().rearGapTicks))
++
++
++## How long a swing of this kind is shown: the page's, and with the host's slower attacks the longer one. That is all "slower" does here: its gaps and its damage aren't read.
++static func warning(S: SimState, kind: int, behind: bool) -> int:
++	var c: Dictionary = cfg().warningTicks
++	var by: Dictionary = c.slower if S.pace == "slower" else c.normal
++	var w: int = int(by[SimHorde.KINDS[kind]])
++	return maxi(w, int(by.behind)) if behind else w
++
++
++## An enemy's own rest after its own swing: less with two players up, and a quarter shorter or longer by the seed.
++static func _rest(S: SimState, f) -> int:
++	var c: Dictionary = cfg().restTicks
++	var n: int = int(_lv(c.two if DirHorde.two(S) else c.one))
++	var part: int = int(round(float(n) * float(c.part)))
++	return n - part + _draw(S, "swarm.rest", 2 * part + 1, S.fighters.find(f))
++
++
++## What an enemy's blow takes: the file's own for its kind (never a pace set's), by the level and by how many waves the run has (the last number for a longer one).
++static func damage(S: SimState, f) -> float:
++	SimHorde.data()
++	var by: Array = _lv(cfg().damageMul)
++	return float(SimHorde._d.pack[SimHorde.KINDS[f.hd.kind]].blow.damage) * float(by[clampi(DirHorde.runCount(S) - 1, 0, by.size() - 1)])
++
++
++# ---- what DirHorde tells ----
++
++## Seat A's blow landed on enemy M.
++static func struck(S: SimState, A, M) -> void:
++	var m: int = S.fighters.find(M) + 1
++	var again: bool = _g(A, W_SB) == m and S.tick - (_g(A, W_ST) - 1) <= int(cfg().cutIn.withinTicks)
++	_s(A, W_SN, _g(A, W_SN) + 1 if again else 1)
++	_s(A, W_SB, m)
++	_s(A, W_ST, S.tick + 1)
++
++
++## Seat A beat the enemy in place k, which flies off at vx (nothing: it fell where it stood, on the side of A it's on).
++static func beat(S: SimState, A, k: int, M) -> void:
++	var to: float = M.rush.px - M.x if M.rush != null and M.rush.tgt == null else M.vx
++	if absf(to) < 1.0:
++		to = SimWrap.sdx(A.x, M.x)
++	_s(A, W_PAY + k - SimHorde.seats, 1 if to >= 0.0 else 2)
++
++
++## The side the enemy coming in at place k for player P comes from: where the last one P beat there flew; 0.0, nobody's (the first of a wave).
++static func side(P, k: int) -> float:
++	var v: int = _g(P, W_PAY + k - SimHorde.seats)
++	if v == 0 or not bool(cfg().payback.enabled) or skipForTests == "payback":
++		return 0.0
++	_s(P, W_PAY + k - SimHorde.seats, 0)
++	return 1.0 if v == 1 else -1.0
++
++
++## Enemy f's swing is over: it landed, missed or was spoiled. Its own rest counts from the end of its opening (open ticks from now).
++static func over(S: SimState, f, open: int) -> void:
++	var rest: int = S.tick + open + _rest(S, f)
++	f.hd.ready = rest
++	_s(f, W_SINCE, S.tick + open + 1)
++	_s(f, W_AGAIN, 1)
++
++
++## Enemy f has arrived beside its player: it takes a post, and with payback its warning starts now.
++static func arrived(S: SimState, f) -> void:
++	f.hd.ready = S.tick
++	_s(f, W_SINCE, S.tick + 1)
++	var P = DirBrawl.rivalOf(S, f)
++	_take(S, P, S.fighters.find(P), f)
++	if _g(f, W_COMES) == 1:
++		_s(f, W_COMES, 0)
++		if _may(S, f, P):
++			_begin(S, f, P, 4)
++
++
++# ---- once a tick, before the pack's own loop (DirHorde.tick) ----
++
++static func tick(S: SimState) -> void:
++	for s in range(SimHorde.seats):
++		var P = S.fighters[s]
++		if P.out or P.hd.phase != 2:
++			continue
++		_ahead(S, P)
++		var grid: bool = S.horde.t % int(cfg().everyTicks) == 0
++		if grid:
++			_posts(S, P, s)
++		if grid or _cutDue(S, P):
++			_pick(S, P, s)
++
++
++## The posts turn with the player, but only once the player has faced the other way for aheadTicks: one who flips left and right doesn't send the pack back and forth.
++static func _ahead(S: SimState, P) -> void:
++	var v: int = 1 if P.face >= 0.0 else 2
++	if _g(P, W_AHEAD) == 0:
++		_s(P, W_AHEAD, v)
++	elif _g(P, W_AHEAD) == v:
++		if _g(P, W_TURN) != 0:
++			_s(P, W_TURN, 0)
++	elif _g(P, W_TURN) == 0:
++		_s(P, W_TURN, S.tick + 1)
++	elif S.tick - (_g(P, W_TURN) - 1) >= int(cfg().change.aheadTicks):
++		_s(P, W_AHEAD, v)
++		_s(P, W_TURN, 0)
++
++
++## Player s's enemies that are in the fight, whatever they're doing: those who have waited longest first, then the lower slot.
++static func _pack(S: SimState, s: int) -> Array:
++	var out: Array = []
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var f = S.fighters[k]
++		if not f.out and f.hd.kind != 0 and f.hd.phase >= 2 and f.hd.phase <= 5 and S.horde.mark[k] == s:
++			out.append(k)
++	out.sort_custom(func(a, b): return _older(S, a, b))
++	return out
++
++
++static func _older(S: SimState, a: int, b: int) -> bool:
++	var ta: int = _g(S.fighters[a], W_SINCE)
++	var tb: int = _g(S.fighters[b], W_SINCE)
++	return ta < tb or (ta == tb and a < b)
++
++
++## Posts: one without a post takes the best free one; then one enemy at the most changes: one whose post is shut (a building stands there, or the player has come down), or one after its own swing.
++static func _posts(S: SimState, P, s: int) -> void:
++	var all: Array = _pack(S, s)
++	for k in all:
++		if post(S, k) < 0:
++			_take(S, P, s, S.fighters[k])
++	if S.tick < _g(P, W_CHG) - 1:
++		return
++	for want in [0, 1]:   # (a shut post first)
++		for k in all:
++			var f = S.fighters[k]
++			if f.hd.phase != 2 or (want == 1 and _g(f, W_AGAIN) == 0) or (want == 0 and _open(S, P, post(S, k), f.z)):
++				continue
++			var had: int = post(S, k)
++			_take(S, P, s, f)
++			if post(S, k) != had:
++				_s(P, W_CHG, S.tick + int(cfg().change.restTicks) + 1)
++				return
++
++
++## Enemy k's post at the seat it marks now, or -1.
++static func post(S: SimState, k: int) -> int:
++	var f = S.fighters[k]
++	return _g(f, W_POST) - 1 if _g(f, W_SEAT) == S.horde.mark[k] + 1 else -1
++
++
++## Enemy f takes the best post no other enemy of this player holds: what its kind likes (likes, the first best), less for the one it has just held, and a little by chance. Whole numbers; the earlier
++## in its kind's list on a tie. A shut post counts for less than any open one, so there's always one: three enemies and six posts.
++static func _take(S: SimState, P, s: int, f) -> void:
++	var k: int = S.fighters.find(f)
++	var c: Dictionary = cfg().score
++	var likes: Array = cfg().likes[SimHorde.KINDS[f.hd.kind]]
++	var held: int = post(S, k)
++	var used: Dictionary = {}
++	for j in _pack(S, s):
++		if j != k and post(S, j) >= 0 and skipForTests != "share":
++			used[post(S, j)] = true
++	var best: int = -1
++	var top: int = -(1 << 30)
++	for i in range(likes.size()):
++		var n: int = POSTS.find(likes[i])
++		if used.has(n) or not bool(cfg().posts[POSTS[n]].get("enabled", true)):
++			continue
++		var v: int = -int(c.like) * i + _draw(S, "swarm.post", int(c.chance) + 1, k * 8 + n)
++		if n == held:
++			v -= int(c.again)
++		if not _open(S, P, n, f.z):
++			v -= 1000
++		if v > top:
++			top = v
++			best = n
++	_s(f, W_AGAIN, 0)
++	if best == held and held >= 0:
++		return
++	_s(f, W_POST, best + 1)
++	_s(f, W_SEAT, s + 1)
++	var per: Array = cfg().moveTicks
++	_s(f, W_MOVE, int(per[0]) + _draw(S, "swarm.move", int(per[1]) - int(per[0]) + 1, k))
++	_s(f, W_PHASE, _draw(S, "swarm.phase", 64, k))
++
++
++## Where post n is round player P, at part u of its holder's own movement (-1 to 1): [x, unwrapped, y], on the ground where the ground is higher.
++static func at(S: SimState, P, n: int, u: float, z: float) -> PackedFloat64Array:
++	var p: Dictionary = cfg().posts[POSTS[n]]
++	var ah: float = -1.0 if _g(P, W_AHEAD) == 2 else 1.0
++	var x: float = P.x + ah * (float(p.at[0]) + u * float(p.move[0])) * DirBands.BH
++	return PackedFloat64Array([x, maxf(P.y + (float(p.at[1]) + u * float(p.move[1])) * DirBands.BH, WorldTerrain.groundY(S, SimWrap.wrap(x), z))])
++
++
++## Whether post n can be held now: no building there, no nearer its player than play.crowdBh's first number, and one that needs air under it has it.
++static func _open(S: SimState, P, n: int, z: float) -> bool:
++	if n < 0:
++		return false
++	var p: Dictionary = cfg().posts[POSTS[n]]
++	if p.has("airBh") and P.y - WorldTerrain.groundY(S, P.x, P.z) < float(p.airBh) * DirBands.BH:
++		return false
++	var w: PackedFloat64Array = at(S, P, n, 0.0, z)
++	return DirHorde._placeFree(S, P, SimWrap.wrap(w[0]), w[1], z)
++
++
++# ---- who attacks ----
++
++## Enemy f may begin a swing at P now: rested (or with no more than early ticks of its rest left), near enough to be seen, and not held back by the rear third's gap.
++static func _may(S: SimState, f, P, early: int = 0) -> bool:
++	if f.hd.phase != 2 or P.out or P.hd.phase != 2 or S.tick + early < f.hd.ready or DirBands.dist(f, P) > float(SimHorde.data().play.seenBh) * DirBands.BH:
++		return false
++	return not (_rear(f, P) and S.tick < P.hd.ready and skipForTests != "gap")
++
++
++static func _rear(f, P) -> bool:
++	return DirHorde.rearOn() and DirHorde.inRear(f, P)
++
++
++## P has struck one enemy twice running, and no cut-in came too short a while ago.
++static func _cutDue(S: SimState, P) -> bool:
++	var c: Dictionary = cfg().cutIn
++	return bool(c.enabled) and _g(P, W_SN) >= int(c.strikes) and S.tick - (_g(P, W_ST) - 1) <= int(c.withinTicks) and S.tick >= _g(P, W_CUT) - 1
++
++
++## The choice for player s, on one tick: one enemy at the most begins its swing. Its three best candidates go to the feed.
++static func _pick(S: SimState, P, s: int) -> void:
++	var c: Dictionary = cfg().score
++	var cut: bool = _cutDue(S, P)
++	var list: Array = []   # [score, slot, how]
++	for k in _pack(S, s):
++		var f = S.fighters[k]
++		var cuts: bool = cut and k != _g(P, W_SB) - 1 and POSTS[maxi(0, post(S, k))] != "close"   # (one who would cut in may leave the last part of its rest out: cutIn.restMul)
++		if not _may(S, f, P, int(float(f.hd.ready - (_g(f, W_SINCE) - 1)) * (1.0 - float(cfg().cutIn.restMul))) if cuts else 0):
++			continue
++		var waited: int = S.tick - (_g(f, W_SINCE) - 1)
++		var v: int = int(c.single) + waited / int(c.waitPer) + _draw(S, "swarm.pick", int(c.chance) + 1, k)
++		if _g(P, W_LAST) == k + 1:
++			v -= int(c.again)
++		var how: int = 1
++		if waited >= int(_lv(cfg().waitTicks)):
++			v += 1000   # past the bar: the longest first (they come in that order), whatever else there is
++			how = 2
++		elif cuts:
++			v += int(c.cutIn)
++			how = 3
++		list.append([v, k, how])
++	if list.is_empty():
++		return
++	list.sort_custom(func(a, b): return a[0] > b[0] or (a[0] == b[0] and _older(S, a[1], b[1])))
++	var told: PackedStringArray = []
++	for e in list.slice(0, 3):
++		told.append(HOW[e[2]] + " " + String(S.fighters[e[1]].keys) + " " + str(e[0]))
++	SimEvents.feed(S, P.name + " SWARM", "|".join(told))
++	if list[0][2] == 3:
++		_s(P, W_SN, 0)
++		var r: Array = cfg().cutIn.restTicks
++		_s(P, W_CUT, S.tick + int(r[0]) + _draw(S, "swarm.cut", int(r[1]) - int(r[0]) + 1, s) + 1)
++	_begin(S, S.fighters[list[0][1]], P, list[0][2])
++
++
++## Enemy f's warning begins. Its blow lands when the warning is over, or when it can be there if that's later, or play.spacingTicks after the last one due at this player.
++static func _begin(S: SimState, f, P, how: int) -> void:
++	var h = f.hd
++	var rear: bool = _rear(f, P)
++	var w: int = warning(S, h.kind, rear) if skipForTests != "warning" else 10
++	h.phase = 3
++	h.ln = -1
++	h.at = S.tick + maxi(w, _way(S, f, P))
++	if skipForTests != "space":
++		h.at = maxi(h.at, P.hd.due + int(SimHorde.data().play.spacingTicks))
++	P.hd.due = h.at
++	if rear:
++		P.hd.ready = h.at + DirHorde.rearGap() - int(DirHorde._rearCfg().windupTicks)   # (as DirHorde has it: _strike reads from it that this blow was warned)
++	_s(P, W_LAST, S.fighters.find(f) + 1)
++	_s(f, W_HOW, how)
++	_s(f, W_GO, 0)
++	DirPileChase.swings(f)
++	SimFx.cue(S, f, "horde_wind", String(P.keys), "behind" if (rear if DirHorde.rearOn() else SimWrap.sdx(f.x, P.x) * P.face > 0.0) else "")
++	S.out.fx[S.out.fx.size() - 1].cause = HOW[how]   # (view fields: why, and for how many ticks it's shown)
++	S.out.fx[S.out.fx.size() - 1].n = h.at - S.tick
++
++
++# ---- how it flies ----
++
++## Enemy f's stick on one tick, in the fight (phase 2) or winding up (phase 3), in place of the circle. i.dash is set by the caller.
++static func play(S: SimState, f, P, i: SimIntent) -> void:
++	if f.hd.phase == 3 and _in(S, f, P, i):
++		return
++	var k: int = S.fighters.find(f)
++	var n: int = post(S, k)
++	if n < 0:
++		return
++	var u: float = SimDetMath.sin(2.0 * SimMathx.PI * (float(S.tick % maxi(1, _g(f, W_MOVE))) / float(maxi(1, _g(f, W_MOVE))) + float(_g(f, W_PHASE)) / 64.0))
++	var to: PackedFloat64Array = at(S, P, n, u, f.z)
++	var by: Array = DirHorde._wayRound(P, f, SimWrap.wrap(to[0]), to[1])
++	var cx: float = SimWrap.sdx(f.x, float(by[0]))
++	var cy: float = float(by[1]) - f.y
++	var d: float = SimDetMath.hypot(cx, cy)
++	var sm: float = float(SimHorde.packCfg(f.hd.kind).speedMul)
++	var push: float = DirHorde.circlePush(f, P, sm)   # (full past play.farBh of its player, as the circle's was)
++	if push <= sm:
++		push = sm * clampf(d / (float(cfg().easeBh) * DirBands.BH), 0.0, 1.0)
++	if d > 1.0:
++		i.mx = cx / d * push
++		i.my = cy / d * push
++	DirWalls.steer(S, f, i, absf(cx))
++
++
++## The ticks enemy f needs from where it is to beside P: the way at its own pace (its kind's speedMul, as it always stepped in), and leadTicks to gather speed and ease off.
++static func _way(S: SimState, f, P) -> int:
++	var far: float = maxf(0.0, DirBands.dist(f, P) - float(cfg().comeIn.besideBh) * DirBands.BH)
++	var v: float = SimFighter.flightSpeed(S, f, true) * SimConst.DT * float(SimHorde.packCfg(f.hd.kind).speedMul)
++	return int(ceil(far / maxf(1.0, v))) + int(cfg().comeIn.leadTicks)
++
++
++## The way in: one clean line to beside its player, on the side it comes from (above, below or level), begun so late that it arrives as its blow lands. False while it isn't time yet: it shows its swing at
++## its post. At its own pace, so it flies and never kicks off.
++static func _in(S: SimState, f, P, i: SimIntent) -> bool:
++	if _g(f, W_GO) == 0:
++		if f.hd.at - S.tick > _way(S, f, P):
++			return false
++		_s(f, W_GO, 1)
++	var ax: float = SimWrap.sdx(P.x, f.x)
++	var ay: float = f.y - P.y
++	var d: float = SimDetMath.hypot(ax, ay)
++	var stop: float = float(cfg().comeIn.besideBh) * DirBands.BH
++	var tx: float = ax / d * stop if d > 1.0 else -P.face * stop
++	var ty: float = ay / d * stop if d > 1.0 else 0.0
++	ty = maxf(ty, WorldTerrain.groundY(S, SimWrap.wrap(P.x + tx), f.z) - P.y)
++	var q: float = 1.0 - SimDetMath.pow(COAST, SimConst.DT)
++	var coast: float = SimConst.DT * (1.0 - q) / q   # a speed let go carries it on for this many seconds' worth
++	var ex: float = tx - ax - (f.vx - P.vx) * coast
++	var ey: float = ty - ay - (f.vy - P.vy) * coast
++	var e: float = SimDetMath.hypot(ex, ey)
++	if e > 1.0:
++		var g: float = minf(float(SimHorde.packCfg(f.hd.kind).speedMul), e / maxf(1.0, SimFighter.flightSpeed(S, f, true) * SimConst.DT))
++		i.mx = ex / e * g
++		i.my = ey / e * g
++	DirWalls.steer(S, f, i, absf(SimWrap.sdx(f.x, P.x)))
++	return true
+diff --git a/sim/director/tools/swarm_check.gd b/sim/director/tools/swarm_check.gd
+new file mode 100644
+index 0000000..7a0f908
+--- /dev/null
++++ b/sim/director/tools/swarm_check.gd
+@@ -0,0 +1,225 @@
++extends SceneTree
++## Pile-On as a swarm (data/fight/horde.json "swarm", off on main; DirSwarm; docs/design/swarm.md). Whole stretches of Pile-On are played by a scripted player, and every swing and every post is read from
++## the match. Each rule has a control: the same stretch with that one rule left out (DirSwarm.skipForTests, or its own number in the data) has to break its row.
++##   godot --headless --path . --script res://sim/director/tools/swarm_check.gd
++
++const BH: float = 75.0
++const TICKS: int = 2700
++
++var failed: int = 0
++
++
++func _ok(good: bool, what: String) -> void:
++	print(("ok   " if good else "FAIL ") + what)
++	if not good:
++		failed += 1
++
++
++## The scripted player: presses at the nearest enemy every 15 ticks (every fourth a heavy) and flies at one out of reach. It never guards or dodges.
++func _pad(S: SimState, s: int, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var A = S.fighters[s]
++	var M = null
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var f = S.fighters[k]
++		if not f.out and f.hd.phase != 6 and S.horde.mark[k] == s and (M == null or DirBands.dist(A, f) < DirBands.dist(A, M)):
++			M = f
++	if M == null or A.out or A.hd.phase != 2:
++		return i
++	if DirBands.dist(A, M) > 4.0 * BH:
++		i.mx = SimMathx.jsign(SimWrap.sdx(A.x, M.x))
++		i.my = clampf((M.y - A.y) / 300.0, -1.0, 1.0)
++	elif (t + 7 * s) % 15 == 0:
++		i.sig = (t / 15) % 4 == 3
++		i.light = not i.sig
++	return i
++
++
++## One stretch, and what every row reads from it. arm: 1 the swarm, 0 not. whole: the players are kept on their feet.
++func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pace: String = "", whole: bool = true) -> Dictionary:
++	DirSwarm.setForce(arm)
++	DirSwarm.skipForTests = skip
++	var S := SimCore.createSim()
++	var su := {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": level, "waves": 3, "intro": false, "planet": 5, "planetGen": 3}
++	if pace != "":
++		su["pace"] = pace
++	SimCore.newMatch(S, seed_, {"p1": false, "p2": not two}, su)
++	var r := {"n": 0, "near": 1 << 20, "least": 1 << 20, "leastBehind": 1 << 20, "rear": 0, "rearNear": 1 << 20, "by": {}, "seats": {}, "both": 0, "shared": 0, "held": {}, "changes": 0, "changeNear": 1 << 20,
++		"cuts": 0, "cutBad": 0, "cutNear": 1 << 20, "wait": 0, "came": 0, "cameSide": 0, "sent": 0, "slots": false, "hits": 0, "ends": {}, "downs": 0, "feed": 0, "struck": 0}
++	var due: Array = [-10000, -10000]        # the last blow's tick at each seat
++	var rear: Array = [-10000, -10000]
++	var cut: Array = [-10000, -10000]
++	var change: Array = [-10000, -10000]
++	var last: Array = [[], []]               # the last two blows of each player that landed: [tick, whose]
++	var post: Dictionary = {}
++	var waits: Dictionary = {}
++	var phase: Dictionary = {}
++	var ins: Array = []
++	ins.resize(S.fighters.size())
++	for t in range(TICKS):
++		if S.horde.over != 0:
++			break
++		for s in range(2 if two else 1):
++			if whole:
++				S.fighters[s].hp = S.fighters[s].maxhp
++				S.fighters[s].brink = false
++			ins[s] = _pad(S, s, t)
++		SimCore.step(S, ins)
++		for e in S.out.fx:
++			if e.type != "cue":
++				continue
++			var k: int = int(e.actor)
++			if e.kind == "horde_blow" and e.text == "land" and k < SimHorde.seats:
++				r.struck += 1
++				last[k].append([S.tick, String(e.source)])
++			elif e.kind == "horde_pack":
++				r.ends[e.text] = int(r.ends.get(e.text, 0)) + 1
++			elif e.kind == "horde_down":
++				r.downs += 1
++			elif e.kind == "horde_wind" and arm == 1:
++				var p: int = S.horde.mark[k]
++				var at: int = S.tick + int(e.n)
++				r.n += 1
++				r.by[e.cause] = int(r.by.get(e.cause, 0)) + 1
++				r.seats[p] = int(r.seats.get(p, 0)) + 1
++				r.near = mini(r.near, at - int(due[p]))
++				due[p] = at
++				if e.source == "behind":
++					r.rear += 1
++					r.leastBehind = mini(r.leastBehind, int(e.n))
++					r.rearNear = mini(r.rearNear, at - int(rear[p]))
++					rear[p] = at
++				else:
++					r.least = mini(r.least, int(e.n))
++				if e.cause == "cut_in":
++					r.cuts += 1
++					r.cutNear = mini(r.cutNear, S.tick - int(cut[p]))
++					cut[p] = S.tick
++					var l: Array = last[p]   # (this tick's events come in order: a blow that lands after the choice isn't in it yet)
++					var good: bool = l.size() >= 2 and l[-1][1] == l[-2][1] and l[-1][0] - l[-2][0] <= int(DirSwarm.cfg().cutIn.withinTicks) and l[-1][1] != String(S.fighters[k].keys)
++					r.cutBad += 0 if good else 1
++				if e.cause == "payback":
++					r.came += 1
++			elif e.kind == "horde_wind":
++				r.n += 1
++		r.feed += S.out.feed.filter(func(l): return l.tag.ends_with(" SWARM")).size()
++		for s in range(2 if two else 1):
++			var held: Dictionary = {}
++			var up: int = 0
++			for k in range(SimHorde.seats, SimHorde.placeEnd()):
++				var f = S.fighters[k]
++				if f.out or S.horde.mark[k] != s:
++					continue
++				up += 1 if f.hd.phase == 3 or f.hd.phase == 4 else 0
++				if arm != 1 or f.hd.phase < 2 or f.hd.phase > 5:
++					post.erase(k)
++					waits[k] = 0
++					continue
++				waits[k] = int(waits.get(k, 0)) + 1 if f.hd.phase == 2 and DirBands.dist(f, S.fighters[s]) <= 8.0 * BH and not (DirHorde.inRear(f, S.fighters[s])) else 0
++				r.wait = maxi(r.wait, int(waits[k]))
++				var n: int = DirSwarm.post(S, k)
++				if n < 0:
++					continue
++				r.shared += 1 if held.has(n) else 0
++				held[n] = true
++				r.held[DirSwarm.POSTS[n]] = int(r.held.get(DirSwarm.POSTS[n], 0)) + 1
++				if post.has(k) and post[k] != n:
++					r.changes += 1
++					r.changeNear = mini(r.changeNear, S.tick - int(change[s]))
++					change[s] = S.tick
++				post[k] = n
++			r.both += 1 if up >= 2 else 0
++		for f in S.fighters:
++			r.slots = r.slots or f.act.dirI.size() > DirHorde._tb() + DirSwarm.W_POST
++		S.out.fx.clear()
++		S.out.feed.clear()
++	r.hash = SimHash.stateHash(S).gameplay
++	SimCore.dispose(S)
++	DirSwarm.skipForTests = ""
++	DirSwarm.setForce(-1)
++	return r
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	var d: Dictionary = SimHorde.data()
++	var rear0: bool = d.play.rear.enabled
++	var on0: bool = d.swarm.enabled
++	d.play.rear.enabled = true   # (the rear third's rule, as the trial has it)
++	d.swarm.enabled = false
++	var sw: Dictionary = d.swarm
++	var space: int = int(d.play.spacingTicks)
++	# off: as it was
++	var off: Dictionary = _play(11, -1, false, "medium")
++	_ok(off.n > 0 and not off.slots and off.feed == 0, "off: the pack plays (%d swings), and the swarm writes no number and no line of its own" % off.n)
++	d.erase("swarm")
++	var bare: Dictionary = _play(11, -1, false, "medium")
++	d["swarm"] = sw
++	_ok(bare.hash == off.hash, "off: the match ends in the same state as with no such block in the data (%s)" % off.hash)
++	var on: Dictionary = _play(11, 1, false, "medium")
++	_ok(on.hash != off.hash and on.slots and on.feed > 0, "  control: on, it ends in another, writes its numbers, and says who was chosen (%d lines)" % on.feed)
++	_ok(_play(11, 1, false, "medium").hash == on.hash, "on: the same seed plays the same match again")
++	# more at once, at every level and both paces
++	for lv in [["easy", ""], ["easy", "slower"], ["medium", ""], ["hard", ""]]:
++		var a: Dictionary = on if lv[0] == "medium" else _play(11, 1, false, lv[0], "", lv[1])
++		var b: Dictionary = off if lv[0] == "medium" else _play(11, 0, false, lv[0], "", lv[1])
++		var w: Dictionary = sw.warningTicks.slower if lv[1] == "slower" else sw.warningTicks.normal
++		var name_: String = lv[0] + (", slower attacks" if lv[1] != "" else "")
++		_ok(a.both > b.both and a.both > 0, "%s: two or more are at the player at once for %d ticks (off, %d); %d swings, %d" % [name_, a.both, b.both, a.n, b.n])
++		_ok(a.n > 0 and a.least >= int(w.fodder) and (a.rear == 0 or a.leastBehind >= int(w.behind)), "%s: every swing is shown for %d ticks or more (%d), from the rear third %d (%s)" % [name_, int(w.fodder), a.least, int(w.behind), str(a.leastBehind) if a.rear > 0 else "none came from there"])
++		_ok(a.near >= space, "%s: no two blows at one player are due nearer than %d ticks (%d)" % [name_, space, a.near])
++		_ok(a.shared == 0 and a.held.size() >= 3, "%s: no two enemies hold one post; held: %s" % [name_, JSON.stringify(a.held)])
++		_ok(a.changes > 0 and a.changeNear >= int(sw.change.restTicks), "%s: one at a time changes post, %d ticks apart or more (%d; %d changes)" % [name_, int(sw.change.restTicks), a.changeNear, a.changes])
++		_ok(a.wait > 0 and a.wait <= int(sw.waitTicks[lv[0]]) + int(sw.everyTicks), "%s: nobody in reach waits longer than %d ticks (%d)" % [name_, int(sw.waitTicks[lv[0]]) + int(sw.everyTicks), a.wait])
++	# each rule left out
++	var c: Dictionary = _play(11, 1, false, "medium", "space")
++	_ok(c.near < space, "  control, the spacing left out: %d ticks" % c.near)
++	c = _play(11, 1, false, "medium", "warning")
++	_ok(c.least < int(sw.warningTicks.normal.fodder), "  control, the warnings left out: %d ticks" % c.least)
++	c = _play(11, 1, false, "medium", "share")
++	_ok(c.shared > 0, "  control, the posts shared: %d ticks with two on one" % c.shared)
++	# the cut-in
++	_ok(on.cuts > 0 and on.cutBad == 0 and on.cutNear >= int(sw.cutIn.restTicks[0]), "%d cut-ins, every one after two blows running on another enemy, %d ticks apart or more (%d)" % [on.cuts, int(sw.cutIn.restTicks[0]), on.cutNear])
++	sw.cutIn.enabled = false
++	c = _play(11, 1, false, "medium")
++	sw.cutIn.enabled = true
++	_ok(c.cuts == 0 and c.struck > 1, "  control, switched off: %d, with %d blows landed" % [c.cuts, c.struck])
++	# payback
++	_ok(on.came > 0, "payback: %d who came in for a beaten one began their swing as they arrived" % on.came)
++	c = _play(11, 1, false, "medium", "payback")
++	_ok(c.came == 0, "  control, left out: %d" % c.came)
++	# a post left out
++	sw.posts.below["enabled"] = false
++	c = _play(11, 1, false, "medium")
++	sw.posts.below.erase("enabled")
++	_ok(not c.held.has("below") and c.held.size() >= 3, "the post below the player can be left out: held %s" % JSON.stringify(c.held))
++	# the rear third
++	var behind: int = 0
++	var nearest: int = 1 << 20
++	var nearest0: int = 1 << 20
++	for s in [11, 12, 13]:
++		var a: Dictionary = _play(s, 1, false, "hard")
++		behind += a.rear
++		nearest = mini(nearest, a.rearNear)
++		nearest0 = mini(nearest0, _play(s, 1, false, "hard", "gap").rearNear)
++	var want: int = int(sw.rearGapTicks.hard)
++	_ok(behind > 3 and nearest >= want, "no two blows from the rear third at one player nearer than %d ticks (%d of them, %d)" % [want, behind, nearest])
++	_ok(nearest0 < want, "  control, that gap left out: %d" % nearest0)
++	DirSwarm.setForce(1)
++	var g1: int = DirHorde.rearGap()
++	DirSwarm.setForce(0)
++	var g0: int = DirHorde.rearGap()
++	DirSwarm.setForce(-1)
++	_ok(g1 == int(sw.rearGapTicks[DirHorde.level()]) and g0 == int(d.play.rear.gapTicks[DirHorde.level()]), "the rear third's gap is the swarm's own while it's on (%d), the lanes' without it (%d)" % [g1, g0])
++	# two players, and a run in which the player can fall
++	var pair: Dictionary = _play(21, 1, true, "medium")
++	_ok(int(pair.seats.get(0, 0)) > 5 and int(pair.seats.get(1, 0)) > 5 and pair.near >= space and pair.least >= int(sw.warningTicks.normal.fodder) and pair.shared == 0,
++		"two players: each is swung at (%d and %d), and the rules hold for each (%d ticks apart at the least, shown for %d)" % [int(pair.seats.get(0, 0)), int(pair.seats.get(1, 0)), pair.near, pair.least])
++	sw.damageMul.hard = [6]
++	var falls: Dictionary = _play(22, 1, true, "hard", "", "", false)
++	sw.damageMul.hard = [1]
++	_ok(falls.downs > 0 and falls.near >= space and falls.shared == 0, "a player goes down in the middle of it (%d): the rules still hold for the other (%d ticks apart)" % [falls.downs, falls.near])
++	d.play.rear.enabled = rear0
++	d.swarm.enabled = on0
++	print("swarm_check: %d check(s) failed" % failed)
++	quit(1 if failed > 0 else 0)
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 7ca788e..ba5d91d 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -666,6 +666,227 @@
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
+     },
++    "swarm": {
++      "type": "object",
++      "description": "Pile-On as a swarm, in place of the lanes and the circle (sim/director/swarm.gd; docs/design/swarm.md). Off on main. A pair of whole numbers is a range a draw picks from, the least first; a post's pairs are body heights ahead of its player and above.",
++      "required": ["enabled", "everyTicks", "warningTicks", "restTicks", "waitTicks", "rearGapTicks", "damageMul", "cutIn", "payback", "posts", "likes", "moveTicks", "easeBh", "change", "score", "comeIn"],
++      "additionalProperties": false,
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "everyTicks": { "type": "integer", "minimum": 1, "maximum": 60 },
++        "warningTicks": {
++          "type": "object",
++          "required": ["normal", "slower"],
++          "additionalProperties": false,
++          "properties": {
++            "normal": {
++              "type": "object",
++              "required": ["fodder", "bruiser", "speedster", "behind"],
++              "additionalProperties": false,
++              "properties": {
++                "fodder": { "type": "integer", "minimum": 14, "maximum": 120 },
++                "bruiser": { "type": "integer", "minimum": 14, "maximum": 120 },
++                "speedster": { "type": "integer", "minimum": 14, "maximum": 120 },
++                "behind": { "type": "integer", "minimum": 14, "maximum": 120 }
++              }
++            },
++            "slower": {
++              "type": "object",
++              "required": ["fodder", "bruiser", "speedster", "behind"],
++              "additionalProperties": false,
++              "properties": {
++                "fodder": { "type": "integer", "minimum": 14, "maximum": 120 },
++                "bruiser": { "type": "integer", "minimum": 14, "maximum": 120 },
++                "speedster": { "type": "integer", "minimum": 14, "maximum": 120 },
++                "behind": { "type": "integer", "minimum": 14, "maximum": 120 }
++              }
++            }
++          }
++        },
++        "restTicks": {
++          "type": "object",
++          "required": ["one", "two", "part"],
++          "additionalProperties": false,
++          "properties": {
++            "one": {
++              "type": "object",
++              "required": ["easy", "medium", "hard"],
++              "additionalProperties": false,
++              "properties": {
++                "easy": { "type": "integer", "minimum": 0, "maximum": 600 },
++                "medium": { "type": "integer", "minimum": 0, "maximum": 600 },
++                "hard": { "type": "integer", "minimum": 0, "maximum": 600 }
++              }
++            },
++            "two": {
++              "type": "object",
++              "required": ["easy", "medium", "hard"],
++              "additionalProperties": false,
++              "properties": {
++                "easy": { "type": "integer", "minimum": 0, "maximum": 600 },
++                "medium": { "type": "integer", "minimum": 0, "maximum": 600 },
++                "hard": { "type": "integer", "minimum": 0, "maximum": 600 }
++              }
++            },
++            "part": { "type": "number", "minimum": 0, "maximum": 0.9 }
++          }
++        },
++        "waitTicks": {
++          "type": "object",
++          "required": ["easy", "medium", "hard"],
++          "additionalProperties": false,
++          "properties": {
++            "easy": { "type": "integer", "minimum": 30, "maximum": 1200 },
++            "medium": { "type": "integer", "minimum": 30, "maximum": 1200 },
++            "hard": { "type": "integer", "minimum": 30, "maximum": 1200 }
++          }
++        },
++        "rearGapTicks": {
++          "type": "object",
++          "required": ["easy", "medium", "hard"],
++          "additionalProperties": false,
++          "properties": {
++            "easy": { "type": "integer", "minimum": 30, "maximum": 1200 },
++            "medium": { "type": "integer", "minimum": 30, "maximum": 1200 },
++            "hard": { "type": "integer", "minimum": 30, "maximum": 1200 }
++          }
++        },
++        "damageMul": {
++          "type": "object",
++          "required": ["easy", "medium", "hard"],
++          "additionalProperties": false,
++          "properties": {
++            "easy": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "number", "minimum": 0, "maximum": 10 } },
++            "medium": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "number", "minimum": 0, "maximum": 10 } },
++            "hard": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "number", "minimum": 0, "maximum": 10 } }
++          }
++        },
++        "cutIn": {
++          "type": "object",
++          "required": ["enabled", "strikes", "withinTicks", "restTicks", "restMul"],
++          "additionalProperties": false,
++          "properties": {
++            "enabled": { "type": "boolean" },
++            "strikes": { "type": "integer", "minimum": 1, "maximum": 10 },
++            "withinTicks": { "type": "integer", "minimum": 1, "maximum": 300 },
++            "restTicks": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0, "maximum": 1200 } },
++            "restMul": { "type": "number", "minimum": 0, "maximum": 1 }
++          }
++        },
++        "payback": { "type": "object", "required": ["enabled"], "additionalProperties": false, "properties": { "enabled": { "type": "boolean" } } },
++        "posts": {
++          "type": "object",
++          "required": ["close", "off", "shoulder", "above", "below", "far"],
++          "additionalProperties": false,
++          "properties": {
++            "close": {
++              "type": "object",
++              "required": ["at", "move"],
++              "additionalProperties": false,
++              "properties": {
++                "at": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": -8, "maximum": 8 } },
++                "move": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 2 } },
++                "airBh": { "type": "number", "minimum": 0, "maximum": 20 },
++                "enabled": { "type": "boolean" }
++              }
++            },
++            "off": {
++              "type": "object",
++              "required": ["at", "move"],
++              "additionalProperties": false,
++              "properties": {
++                "at": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": -8, "maximum": 8 } },
++                "move": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 2 } },
++                "airBh": { "type": "number", "minimum": 0, "maximum": 20 },
++                "enabled": { "type": "boolean" }
++              }
++            },
++            "shoulder": {
++              "type": "object",
++              "required": ["at", "move"],
++              "additionalProperties": false,
++              "properties": {
++                "at": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": -8, "maximum": 8 } },
++                "move": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 2 } },
++                "airBh": { "type": "number", "minimum": 0, "maximum": 20 },
++                "enabled": { "type": "boolean" }
++              }
++            },
++            "above": {
++              "type": "object",
++              "required": ["at", "move"],
++              "additionalProperties": false,
++              "properties": {
++                "at": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": -8, "maximum": 8 } },
++                "move": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 2 } },
++                "airBh": { "type": "number", "minimum": 0, "maximum": 20 },
++                "enabled": { "type": "boolean" }
++              }
++            },
++            "below": {
++              "type": "object",
++              "required": ["at", "move"],
++              "additionalProperties": false,
++              "properties": {
++                "at": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": -8, "maximum": 8 } },
++                "move": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 2 } },
++                "airBh": { "type": "number", "minimum": 0, "maximum": 20 },
++                "enabled": { "type": "boolean" }
++              }
++            },
++            "far": {
++              "type": "object",
++              "required": ["at", "move"],
++              "additionalProperties": false,
++              "properties": {
++                "at": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": -8, "maximum": 8 } },
++                "move": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 2 } },
++                "airBh": { "type": "number", "minimum": 0, "maximum": 20 },
++                "enabled": { "type": "boolean" }
++              }
++            }
++          }
++        },
++        "likes": {
++          "type": "object",
++          "required": ["fodder", "bruiser", "speedster"],
++          "additionalProperties": false,
++          "properties": {
++            "fodder": { "type": "array", "minItems": 4, "maxItems": 6, "uniqueItems": true, "items": { "enum": ["close", "off", "shoulder", "above", "below", "far"]} },
++            "bruiser": { "type": "array", "minItems": 4, "maxItems": 6, "uniqueItems": true, "items": { "enum": ["close", "off", "shoulder", "above", "below", "far"]} },
++            "speedster": { "type": "array", "minItems": 4, "maxItems": 6, "uniqueItems": true, "items": { "enum": ["close", "off", "shoulder", "above", "below", "far"]} }
++          }
++        },
++        "moveTicks": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 20, "maximum": 600 } },
++        "easeBh": { "type": "number", "minimum": 0.1, "maximum": 8 },
++        "change": {
++          "type": "object",
++          "required": ["restTicks", "aheadTicks"],
++          "additionalProperties": false,
++          "properties": { "restTicks": { "type": "integer", "minimum": 0, "maximum": 600 }, "aheadTicks": { "type": "integer", "minimum": 0, "maximum": 600} }
++        },
++        "score": {
++          "type": "object",
++          "required": ["like", "single", "chance", "again", "cutIn", "waitPer"],
++          "additionalProperties": false,
++          "properties": {
++            "like": { "type": "integer", "minimum": 0, "maximum": 1000 },
++            "single": { "type": "integer", "minimum": 0, "maximum": 1000 },
++            "chance": { "type": "integer", "minimum": 0, "maximum": 1000 },
++            "again": { "type": "integer", "minimum": 0, "maximum": 1000 },
++            "cutIn": { "type": "integer", "minimum": 0, "maximum": 1000 },
++            "waitPer": { "type": "integer", "minimum": 1, "maximum": 600 }
++          }
++        },
++        "comeIn": {
++          "type": "object",
++          "required": ["besideBh", "leadTicks"],
++          "additionalProperties": false,
++          "properties": { "besideBh": { "type": "number", "minimum": 0.5, "maximum": 2 }, "leadTicks": { "type": "integer", "minimum": 0, "maximum": 60} }
++        },
++        "_": { "type": "string" }
++      }
++    },
+     "chase": {
+       "type": "object",
+       "required": ["enabled", "catchTicks", "windowTicks", "nearBh", "coneDeg", "turnDeg", "heldAlone", "heldInCrowd", "owed", "owedTicks", "flight"],
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..f969723 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -722,6 +722,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "pile_swarm",
++      "what": "In Pile-On the enemies don't take turns or circle you any more. Each holds a place of its own round you and attacks as soon as it's rested, so attacks overlap and come from different sides, and one cuts in while you're hitting another. Every attack is shown longer before it lands.",
++      "owner": "Encounter (docs/director/pending/swarm/)",
++      "file": "data/fight/horde.json",
++      "path": ["swarm", "enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "rest_lens",
+       "what": "In Pile-On on medium and larger planets, the turn between waves brings a town, a skyline or a mountain into view behind the fight, one you haven't seen yet where there is one. On the small planet it's off.",
