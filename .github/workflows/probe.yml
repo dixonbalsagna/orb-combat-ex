@@ -1,0 +1,214 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  c4:
+    name: "Joined 17, the swarm's own check and the fourth enemy's"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_after_beam\npile_four\nbody_depth\nrush_over\npile_press_keeps\nwater_follows\ncut_aim\npile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\npile_beams_push\npile_beams_end\nbeam_groove\nbeam_depth\nbeam_reach\nmany_starts\ntown_streets\ntown_room\ntown_paint\nnear_ramp\nlens_floor\nline_water\nramp_settles\nplanet_change\ngiant_peaks\nbed_slide\nwalk_climb\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_after_beam\npile_four\nbody_depth\nrush_over\npile_press_keeps\nwater_follows\ncut_aim\npile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\npile_beams_push\npile_beams_end\nbeam_groove\nbeam_depth\nbeam_reach\nmany_starts\ntown_streets\ntown_room\ntown_paint\nnear_ramp\nlens_floor\nline_water\nramp_settles\nplanet_change\ngiant_peaks\nbed_slide\nwalk_climb\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/swarm_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/swarm_four_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  c3:
+    name: "Joined 17, the swarm's own check, three a side"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_after_beam\npile_long_slide\nslide_camera\nslide_stays\nbody_depth\nrush_over\npile_press_keeps\nwater_follows\ncut_aim\npile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\npile_beams_push\npile_beams_end\nbeam_groove\nbeam_depth\nbeam_reach\nmany_starts\ntown_streets\ntown_room\ntown_paint\nnear_ramp\nlens_floor\nline_water\nramp_settles\nplanet_change\ngiant_peaks\nbed_slide\nwalk_climb\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_after_beam\npile_long_slide\nslide_camera\nslide_stays\nbody_depth\nrush_over\npile_press_keeps\nwater_follows\ncut_aim\npile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\npile_beams_push\npile_beams_end\nbeam_groove\nbeam_depth\nbeam_reach\nmany_starts\ntown_streets\ntown_room\ntown_paint\nnear_ramp\nlens_floor\nline_water\nramp_settles\nplanet_change\ngiant_peaks\nbed_slide\nwalk_climb\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/swarm_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  m1:
+    name: "Joined 17, warned from behind: Medium, one player"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/m1-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/m1-1.patch
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_after_beam\npile_long_slide\nslide_camera\nslide_stays\npile_four\nbody_depth\nrush_over\npile_press_keeps\nwater_follows\ncut_aim\npile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\npile_beams_push\npile_beams_end\nbeam_groove\nbeam_depth\nbeam_reach\nmany_starts\ntown_streets\ntown_room\ntown_paint\nnear_ramp\nlens_floor\nline_water\nramp_settles\nplanet_change\ngiant_peaks\nbed_slide\nwalk_climb\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_after_beam\npile_long_slide\nslide_camera\nslide_stays\npile_four\nbody_depth\nrush_over\npile_press_keeps\nwater_follows\ncut_aim\npile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\npile_beams_push\npile_beams_end\nbeam_groove\nbeam_depth\nbeam_reach\nmany_starts\ntown_streets\ntown_room\ntown_paint\nnear_ramp\nlens_floor\nline_water\nramp_settles\nplanet_change\ngiant_peaks\nbed_slide\nwalk_climb\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { mkdir -p out && "$GODOT" --headless --path . --script res://swarm_count.gd -- out --pad=mixed --planets=7,4,5,9 --seeds=1 --waves=2 --keep --level=medium  --arms=1,3 && python3 swarm_read.py out/*.csv; python3 swarm_pack.py out/*.csv
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  e2:
+    name: "Joined 17, warned from behind: Easy, two players"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/e2-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/e2-1.patch
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_after_beam\npile_long_slide\nslide_camera\nslide_stays\npile_four\nbody_depth\nrush_over\npile_press_keeps\nwater_follows\ncut_aim\npile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\npile_beams_push\npile_beams_end\nbeam_groove\nbeam_depth\nbeam_reach\nmany_starts\ntown_streets\ntown_room\ntown_paint\nnear_ramp\nlens_floor\nline_water\nramp_settles\nplanet_change\ngiant_peaks\nbed_slide\nwalk_climb\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_after_beam\npile_long_slide\nslide_camera\nslide_stays\npile_four\nbody_depth\nrush_over\npile_press_keeps\nwater_follows\ncut_aim\npile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\npile_beams_push\npile_beams_end\nbeam_groove\nbeam_depth\nbeam_reach\nmany_starts\ntown_streets\ntown_room\ntown_paint\nnear_ramp\nlens_floor\nline_water\nramp_settles\nplanet_change\ngiant_peaks\nbed_slide\nwalk_climb\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { mkdir -p out && "$GODOT" --headless --path . --script res://swarm_count.gd -- out --pad=mixed --planets=7,4,5,9 --seeds=1 --waves=2 --keep --level=easy --players=2 --places=4 --arms=1,3 && python3 swarm_read.py out/*.csv; python3 swarm_pack.py out/*.csv
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  hc:
+    name: "Joined 17, held and horde checks"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_after_beam\npile_four\nbody_depth\nrush_over\npile_press_keeps\nwater_follows\ncut_aim\npile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\npile_beams_push\npile_beams_end\nbeam_groove\nbeam_depth\nbeam_reach\nmany_starts\ntown_streets\ntown_room\ntown_paint\nnear_ramp\nlens_floor\nline_water\nramp_settles\nplanet_change\ngiant_peaks\nbed_slide\nwalk_climb\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_after_beam\npile_four\nbody_depth\nrush_over\npile_press_keeps\nwater_follows\ncut_aim\npile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\npile_beams_push\npile_beams_end\nbeam_groove\nbeam_depth\nbeam_reach\nmany_starts\ntown_streets\ntown_room\ntown_paint\nnear_ramp\nlens_floor\nline_water\nramp_settles\nplanet_change\ngiant_peaks\nbed_slide\nwalk_climb\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/held_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
