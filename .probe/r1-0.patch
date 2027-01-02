@@ -1,0 +1,152 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 172d4b8..7ca70fe 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -122,7 +122,7 @@
+     "line": {"across": {"touchBh": 8, "fromDeg": 10, "toDeg": -20}, "downAway": [-50, -40],
+       "low": {"underBh": 1, "pressBh": 0, "groundDeg": 20, "slideBh": [3, 4, 6, 7], "speed": [910, 1080, 1380, 1500]}, "past": {"lowClearBh": 3},
+       "stick": {"enabled": false, "touchBh": 4, "viewBh": 11, "blendBh": 0, "offDeg": 25, "downDeg": 25, "upDeg": 20},
+-      "slide": {"enabled": false, "set": "near", "touchBh": 4, "toDeg": -25, "speed": [400, 4000], "turnTicks": 60,
++      "slide": {"enabled": false, "atRest": 12, "set": "near", "touchBh": 4, "toDeg": -25, "speed": [400, 4000], "turnTicks": 60,
+         "sets": {"near": {"bh": [5, 10, 11, 13], "withinBh": 15}, "film": {"bh": [5, 10, 11, 24], "withinBh": 0}}}},
+     "riseDeg": {"up": [78, 84], "upAway": 52},
+     "high": {"fromBh": 4, "fullBh": 6, "sinkBh": 2, "ceilingBh": 0},
+diff --git a/sim/director/finish.gd b/sim/director/finish.gd
+index 80a7c0c..cae1456 100644
+--- a/sim/director/finish.gd
++++ b/sim/director/finish.gd
+@@ -411,7 +411,7 @@ static func settle(S: SimState, A, M, a: int, right: bool, r: int) -> Array:
+ 		ASK_AWAY:
+ 			if sendBack():
+ 				return [PAST, 0]   # (never planned into something at first: what's on its line is met by the ordinary rule)
+-	return _pick(S, A, M, r, false)
++	return _pick(S, A, M, r, false, a == ASK_REST)
+ 
+ 
+ static func _aimed(S: SimState, A, M, r: int, way: int, lo: float, hi: float) -> Array:
+@@ -453,8 +453,9 @@ static func ceiling(S: SimState, M, cb: float) -> float:
+ 
+ 
+ ## The game's pick, by section 2a's own table: base, what suits the body's height, a keyed noise, and less for the ways this player's last two
+-## finishes went. Never straight down. It reads and writes nothing of the planner's.
+-static func _pick(S: SimState, A, M, r: int, forward: bool) -> Array:
++## finishes went. Never straight down. It reads and writes nothing of the planner's. rest: no stick asked for anything; with line.slide on, across then has slide.atRest more where the body would come
++## down in view and slide, and no way comes a third time running while another is open.
++static func _pick(S: SimState, A, M, r: int, forward: bool, rest: bool = false) -> Array:
+ 	var c: Dictionary = cfg().pick
+ 	var lowB: bool = low(S, M)
+ 	var bh: float = height(S, M) / DirBands.BH
+@@ -466,12 +467,15 @@ static func _pick(S: SimState, A, M, r: int, forward: bool) -> Array:
+ 	var top: float = -INF
+ 	var piece: int = 0
+ 	var s: int = S.fighters.find(A)
++	var more: float = float(cfg().line.slide.get("atRest", 0.0)) if rest and slideOn() else 0.0
+ 	whyForTests = []
+ 	for q in ways:
+ 		if q == UP and DirHorde._tg(M, DirHorde.T_JR) == 1:
+ 			continue   # never a rising blow after a rising blow
+ 		if q == DOWN_AWAY and lowB:
+ 			continue   # on a low body it would be the same thing as across
++		if more > 0.0 and DirHorde._tg(A, F_L1) == q and DirHorde._tg(A, F_L2) == q:
++			continue   # twice running is enough
+ 		var sc: float = float(c.base) + (float(c.suits) if suits == NAMES[q] else 0.0)
+ 		if q == INTO:
+ 			if not DirHorde._roofReady(S, A):
+@@ -481,6 +485,8 @@ static func _pick(S: SimState, A, M, r: int, forward: bool) -> Array:
+ 				continue
+ 			piece = int(p.id)
+ 			sc = float(c.into)
++		if q == ACROSS and more > 0.0 and _slides(S, A, M, r):
++			sc += more
+ 		sc += float(c.noise) * SimRng.keyed(int(S.game.seed), "horde.finish", (S.tick * 4 + s) * 8 + q)
+ 		if DirHorde._tg(A, F_L1) == q:
+ 			sc -= float(c.repeat[0])
+@@ -493,6 +499,18 @@ static func _pick(S: SimState, A, M, r: int, forward: bool) -> Array:
+ 	return [best, piece if best == INTO else 0]
+ 
+ 
++## Whether M, sent across now by this row's blow with the stick at rest, comes down on open ground in view and slides there: _plan's own two tests, as M stands now.
++static func _slides(S: SimState, A, M, r: int) -> bool:
++	if not overGround(S, M):
++		return false
++	var view: float = float(cfg().line.stick.viewBh) * DirBands.BH
++	var hx: float = _hx(A, M)
++	var lowB: bool = low(S, M)
++	if not lowB and _touch(S, M, _line(float(cfg().line.slide.toDeg), hx), _levelSpeed(S, A, r, true), view) < 0.0:
++		return false
++	return float(slidePlan(S, A, M, hx, r, lowB)[2]) <= view
++
++
+ # --------------------------------------------------------------------------------------------------------------- the blow: the send
+ 
+ ## Seat A's finish lands on M: the way its press settled, carried out. True when the body was sent; false for the spike, which is the slam's own
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index b9896c4..a328158 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -36,7 +36,7 @@ func _init() -> void:
+ 		quit(1)
+ 		return
+ 	_soil = float(flat.x)
+-	for r in [["waits", _waits], ["ways", _ways], ["away", _awayRow], ["up", _upRow], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["lands", _landsRow], ["upagain", _upAgainRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
++	for r in [["waits", _waits], ["ways", _ways], ["away", _awayRow], ["up", _upRow], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["rest", _restRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["lands", _landsRow], ["upagain", _upAgainRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
+ 		if only.is_empty() or only.has(r[0]):
+ 			print("-- " + r[0])
+ 			(r[1] as Callable).call()
+@@ -671,6 +671,40 @@ func _goes() -> void:
+ 	_ok(c[0][1] in level and c[1][1] in level and c[2][1] == "up", "past the cap X and Y toward, and a flick up, finish: %s" % str(c))
+ 
+ 
++## The stick at rest with the long slide on (line.slide.atRest): across comes more often where the body would slide, nothing comes three times running, and every other press picks as it did.
++func _restRow() -> void:
++	var sl: Dictionary = SimHorde.data().juggle.finish.line.slide
++	var was: Array = [sl.enabled, sl.atRest]
++	var soil: float = _soilX(_scene(0.0, 3.0))
++	var got: Dictionary = {}
++	for arm in [["off", false, 12.0, true], ["none", true, 0.0, true], ["on", true, 12.0, true], ["aimed", true, 12.0, false], ["aimed none", true, 0.0, false]]:
++		sl.enabled = arm[1]
++		sl.atRest = arm[2]
++		var S := _scene(soil, 3.0)
++		var A = S.fighters[0]
++		var M = S.fighters[_body(S)]
++		var ways: Array = []
++		var could: int = 0
++		var across: int = 0
++		var three: int = 0
++		for q in range(900):
++			S.tick += 97
++			M.y = WorldTerrain.groundY(S, M.x) + [0.6, 1.6, 2.4, 3.2, 4.4, 5.0, 7.0][q % 7] * BH
++			var w: int = int(DirFinish._pick(S, A, M, 1, false, arm[3])[0])
++			if DirFinish._slides(S, A, M, 1):
++				could += 1
++				across += 1 if w == DirFinish.ACROSS else 0
++			three += 1 if q > 1 and ways[q - 1] == w and ways[q - 2] == w else 0
++			ways.append(w)
++			DirFinish._remember(A, w)
++		got[arm[0]] = {"ways": ways, "share": 100.0 * across / maxf(1.0, could), "could": could, "three": three}
++	sl.enabled = was[0]
++	sl.atRest = was[1]
++	_ok(got.on.could > 100 and got.on.share >= 60.0 and got.none.share < 50.0, "at rest with the long slide on, across is picked in %.0f in 100 of the %d cases where the body would slide; control, atRest 0: %.0f" % [got.on.share, got.on.could, got.none.share])
++	_ok(got.on.three == 0 and got.none.three > 0, "  ... and no way three times running (%d; control, atRest 0: %d)" % [got.on.three, got.none.three])
++	_ok(got.off.ways == got.none.ways and got.aimed.ways == got["aimed none"].ways and got.on.ways != got.none.ways, "  ... with the slide off, or for a press that isn't at rest, every pick is as it was")
++
++
+ ## Plain B many times over, the stick at rest and toward: how often each way, the same way running, never straight down, never up toward.
+ func _pickRow() -> void:
+ 	var S0 := _scene(0.0, 3.0)
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 1bc6bdb..e00ab2a 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -563,9 +563,9 @@
+                 },
+                 "slide": {
+                   "type": "object",
+-                  "required": ["enabled", "set", "touchBh", "toDeg", "speed", "turnTicks", "sets"],
++                  "required": ["enabled", "atRest", "set", "touchBh", "toDeg", "speed", "turnTicks", "sets"],
+                   "properties": {
+-                    "enabled": { "type": "boolean" }, "set": { "enum": ["near", "film"] },
++                    "enabled": { "type": "boolean" }, "atRest": { "type": "number", "minimum": 0, "maximum": 100 }, "set": { "enum": ["near", "film"] },
+                     "touchBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "toDeg": { "type": "number", "minimum": -90, "maximum": 0 }, "turnTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+                     "speed": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "minItems": 2, "maxItems": 2 },
+                     "sets": {

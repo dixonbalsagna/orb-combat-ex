@@ -1,0 +1,26 @@
+diff --git a/qa/last-hit-slide/count.gd b/qa/last-hit-slide/count.gd
+index 90b6fa2..0f874a4 100644
+--- a/qa/last-hit-slide/count.gd
++++ b/qa/last-hit-slide/count.gd
+@@ -154,7 +154,7 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String, arm
+ 			if could:
+ 				tally[way].could += 1
+ 				got.could += 1
+-				flying.append({"body": M, "way": way, "x": M.x, "y": M.y, "off": false, "run": 0.0, "best": 0.0, "from": null, "a": null, "b": null, "rose": 0.0, "t": t})
++				flying.append({"body": M, "way": way, "x": M.x, "y": M.y, "off": false, "run": 0.0, "best": 0.0, "from": null, "a": null, "b": null, "rose": 0.0, "seen": false, "t": t})
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 		for k in range(flying.size() - 1, -1, -1):
+@@ -185,10 +185,11 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String, arm
+ 				else:
+ 					r.run = 0.0
+ 				r.x = M.x
++				r.seen = _in_picture(f, here.x, here.y, here.z)   # the last place seen: a body that goes out is parked elsewhere
+ 				r.rose = maxf(r.rose, M.y - r.y)
+ 			if M.out or late or not (M.state == "launched" or (M.state == "down" and moved > 1.0)):
+ 				var long_: bool = r.best >= 3.0 * BH
+-				var slid: bool = long_ and _in_picture(f, M.x, M.y, float(M.z))
++				var slid: bool = long_ and r.seen
+ 				c["cut"] += 1 if late else 0
+ 				c["7up" if r.best >= 7.0 * BH else ("3to7" if long_ else "under3")] += 1
+ 				c.rose += 1 if r.rose > BH else 0

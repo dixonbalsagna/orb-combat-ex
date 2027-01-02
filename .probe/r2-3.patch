@@ -1,0 +1,257 @@
+diff --git a/qa/last-hit-slide/count.gd b/qa/last-hit-slide/count.gd
+index a1f3979..90b6fa2 100644
+--- a/qa/last-hit-slide/count.gd
++++ b/qa/last-hit-slide/count.gd
+@@ -1,35 +1,41 @@
+ extends SceneTree
+ ## With the stick at rest, how often does a last hit in Pile-On send the enemy along the ground, of those that could have slid inside the picture?
+ ## (docs/design/the-throw-in-pile-on.md section 0.) Reads the sim; writes nothing into it. QA and Balance; made with AI assistance.
+-##   godot --headless --path . --script res://qa/last-hit-slide/count.gd -- [--pad=mixed|up] [--planets=7,4,5,9] [--levels=medium,easy] [--seeds=1300019,1300020] [--waves=4] [--part=1/2]
+-## --pad=up is the control: it points up at every press, so its last hits must send nobody along the ground (exit 0 seen, 1 not).
+-## A last hit: a horde_finish cue by "B" or "cap" ("stick" is a right-stick strike; it, shots and the rest are only counted). At rest: the left stick
+-## itself, as the game held it when it settled the way (the seat's F_PLAN was written); up for the control, the same reading.
+-## Could have slid: the game's own slide (DirFinish.slidePlan, B's row) from where they were touches within line.stick.viewBh and inside the picture.
+-## Did (sent along the ground): never rose more than 1 bh above where it was hit, then 3 bh or more on the ground without a break, and stopped inside the picture (7 bh printed too). The picture is the game's camera
+-## (SplitRig, the host's own switches), 1280 by 720.
++##   godot --headless --path . --script res://qa/last-hit-slide/count.gd -- [--pad=mixed|toward] [--arms=off,on] [--planets=7,4,5,9] [--levels=medium,easy] [--seeds=1300019,1300020] [--waves=4] [--part=1/6]
++## Each match is played once per arm: juggle.finish.line.slide off (today) and on (the long slide). The control: the "on" arm must SEE slides (exit 1 if not).
++## A last hit: a horde_finish cue by "B" or "cap", with the left stick as the game held it when it settled the way: at rest, or toward the enemy.
++## Could slide: DirFinish.slidePlan (B's row) touches within line.stick.viewBh and inside the picture. Watched from its first "launched" tick (none in 30: counted
++## "never"), on through "down" while it still moves. Its slide: the longest unbroken run under 0.6 bh off the ground. Slid: 3 bh or more, stopped in the picture.
++## "rose": went over 1 bh above where hit (still counted). "trench": both ends of the run in the picture when it stopped. The picture: SplitRig, 1280 by 720.
+ 
+ const BH: float = 75.0
+ const WAYS: Array = ["up", "upAway", "across", "downAway", "into", "spike", "past"]
+-var sum: Dictionary = {"last": 0, "other": 0, "off": 0, "could": 0, "did": 0, "did7": 0, "across_could": 0, "pairs": 0, "twice": 0}
++const COLS: Array = ["hits", "could", "slid", "under3", "3to7", "7up", "rose", "rose_slid", "trench", "never", "cut"]
++var sum: Dictionary = {}   # arm -> {"other", "off", "pairs", "twice", way -> {column -> n}}
++var side: float = 0.0   # the way to the pad's target
+ 
+ 
+ func _init() -> void:
+ 	var a: Dictionary = {}
+ 	for s in OS.get_cmdline_user_args():
+ 		var kv: PackedStringArray = s.trim_prefix("--").split("=")
+-		if not kv[0] in ["pad", "planets", "levels", "seeds", "waves", "part"] or kv.size() != 2:
++		if not kv[0] in ["pad", "arms", "planets", "levels", "seeds", "waves", "part"] or kv.size() != 2:
+ 			print("LH| REFUSED: unknown word " + s)
+ 			quit(3)
+ 			return
+ 		a[kv[0]] = kv[1]
+ 	var pad: String = a.get("pad", "mixed")
+-	if not pad in ["mixed", "up"]:
+-		print("LH| REFUSED: unknown pad " + pad)
++	var arms: PackedStringArray = String(a.get("arms", "off,on")).split(",")
++	if not pad in ["mixed", "toward"] or Array(arms).any(func(x): return not x in ["off", "on"]):
++		print("LH| REFUSED: unknown pad or arm")
+ 		quit(3)
+ 		return
+-	for w in WAYS:
+-		sum[w] = 0
++	for arm in arms:
++		sum[arm] = {"other": 0, "off": 0, "pairs": 0, "twice": 0}
++		for w in WAYS:
++			sum[arm][w] = {}
++			for c in COLS:
++				sum[arm][w][c] = 0
+ 	var list: Array = []
+ 	for planet in String(a.get("planets", "7,4,5,9")).split(","):
+ 		for level in String(a.get("levels", "medium,easy")).split(","):
+@@ -37,25 +43,29 @@ func _init() -> void:
+ 				list.append([int(planet), level, int(seed_)])
+ 	var part: PackedStringArray = String(a.get("part", "1/1")).split("/")
+ 	for n in range(int(part[0]) - 1, list.size(), int(part[1])):
+-		if not _match(list[n][0], list[n][1], list[n][2], int(a.get("waves", "4")), pad):
+-			quit(3)
+-			return
+-	var last: int = sum.last
+-	var shares: PackedStringArray = []
+-	for w in WAYS:
+-		shares.append("%s %d" % [w, sum[w]])
+-	print("LHSUM| pad %s: last hits %s %d (not counted: %d with the stick otherwise, %d by other means); ways: %s" % [pad, "with the stick up" if pad == "up" else "at rest", last, sum.off, sum.other, ", ".join(shares)])
+-	print("LHSUM| chances (could have slid in the picture) %d; slid 3 bh or more and stopped in it %d (%.0f in 100); 7 bh or more %d; chances the game sent across %d" % [
+-		sum.could, sum.did, 100.0 * sum.did / maxf(sum.could, 1.0), sum.did7, sum.across_could])
+-	print("LHSUM| the same way twice running %d of %d (%.0f in 100)" % [sum.twice, sum.pairs, 100.0 * sum.twice / maxf(sum.pairs, 1.0)])
+-	if pad == "up":
+-		var seen: bool = last > 0 and sum.did == 0 and sum.up + sum.upAway == last
+-		print("LH| control, pointing up: %d last hits, %d up, %d along the ground: %s" % [last, sum.up + sum.upAway, sum.did, "SEEN" if seen else "NOT SEEN"])
+-		quit(0 if seen else 1)
+-		return
+-	var three: bool = sum.could > 0 and 3 * sum.did >= sum.could
+-	print("LHSUM| verdict: %s" % ("no chance to judge" if sum.could == 0 else ("1 in 3 already do: the lean stays off" if three else "fewer than 1 in 3: the lean goes on")))
+-	quit(0)
++		for arm in arms:
++			if not _match(list[n][0], list[n][1], list[n][2], int(a.get("waves", "4")), pad, arm):
++				quit(3)
++				return
++	var code: int = 0
++	for arm in arms:
++		var r: Dictionary = sum[arm]
++		var all: Dictionary = {}
++		for c in COLS:
++			all[c] = 0
++			for w in WAYS:
++				all[c] += r[w][c]
++		for w in WAYS:
++			var row: PackedStringArray = []
++			for c in COLS:
++				row.append("%s %d" % [c, r[w][c]])
++			print("LHWAY| slide %s, pad %s, %s: %s" % [arm, pad, w, ", ".join(row)])
++		print("LHSUM| slide %s, pad %s: last hits %d (not counted: %d stick otherwise, %d other means); could %d, slid %d (%.0f in 100); same way twice %d of %d" % [
++			arm, pad, all.hits, r.off, r.other, all.could, all.slid, 100.0 * all.slid / maxf(all.could, 1.0), r.twice, r.pairs])
++		if arm == "on":
++			print("LH| control, slide on: %d slid: %s" % [all.slid, "SEEN" if all.slid > 0 else "NOT SEEN"])
++			code = 0 if all.slid > 0 else 1
++	quit(code)
+ 
+ 
+ func _in_picture(f: SplitFrame, x: float, y: float, z: float) -> bool:
+@@ -63,7 +73,7 @@ func _in_picture(f: SplitFrame, x: float, y: float, z: float) -> bool:
+ 	return p.x >= 0.0 and p.x <= 1280.0 and p.y >= 0.0 and p.y <= 720.0
+ 
+ 
+-func _match(planet: int, level: String, seed_: int, waves: int, pad: String) -> bool:
++func _match(planet: int, level: String, seed_: int, waves: int, pad: String, arm: String) -> bool:
+ 	var setup: Dictionary = {"planet": planet, "planetGen": 3, "planetSize": "big", "touch": 3}
+ 	var b: Dictionary = load("res://sim/world/starts.gd").baked(setup)
+ 	if b.has("arena"):
+@@ -74,6 +84,13 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String) ->
+ 	if not S.hordeOn or int(S.planetGen) != 3 or DirHorde.level() != level:
+ 		print("LH| REFUSED: asked for Pile-On, generation 3, level %s; got %s, %d, %s" % [level, str(S.hordeOn), int(S.planetGen), DirHorde.level()])
+ 		return false
++	var slide: Dictionary = DirFinish.cfg().line.slide
++	var was: bool = bool(slide.enabled)
++	slide["enabled"] = arm == "on"
++	if DirFinish.slideOn() != (arm == "on"):
++		print("LH| REFUSED: the slide switch did not read back " + arm)
++		return false
++	var tally: Dictionary = sum[arm]
+ 	var rig := SplitRig.new()
+ 	rig.swing_view = CamPlaces.piece("swingView")
+ 	rig.peak_launch = CamPlaces.piece("peakLaunch")
+@@ -90,7 +107,7 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String) ->
+ 	var hold: int = 0
+ 	var flying: Array = []   # one a finished body still on its way
+ 	var prev_way: String = ""
+-	var got: Dictionary = {"last": 0, "could": 0, "did": 0}
++	var got: Dictionary = {"last": 0, "could": 0, "slid": 0}
+ 	var t: int = 0
+ 	var aim := Vector2.INF   # the left stick as the game held it when it last settled a way
+ 	var plan: int = 0
+@@ -99,8 +116,8 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String) ->
+ 		var A = S.fighters[0]
+ 		hold = _pad(S, t, i, hold)
+ 		if i.light or i.heavy or i.sig or i.sigHeld or hold > 0:   # the stick at a press and through a hold: at rest, or up for the control
+-			i.mx = 0.0
+-			i.my = 1.0 if pad == "up" else 0.0
++			i.mx = side if pad == "toward" else 0.0
++			i.my = 0.0
+ 		SimCore.step(S, [i, SimIntent.new(), null, null, null])
+ 		t += 1
+ 		var now: int = DirHorde._tg(A, DirFinish.F_PLAN)
+@@ -115,56 +132,73 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String) ->
+ 				continue
+ 			var by: String = e.source
+ 			if not by in ["B", "cap"]:
+-				sum.other += 1
++				tally.other += 1
+ 				continue
+ 			var held: Vector2 = aim if aim != Vector2.INF else Vector2(A.heldMx, A.heldMy)   # (settled and landed on one tick)
+ 			aim = Vector2.INF
+-			var as_asked: bool = held.y > 0.0 and absf(held.x) < 0.001 if pad == "up" else held.length() <= float(DirFinish.cfg().stickPast)
++			var as_asked: bool = held.x * side > 0.3 and absf(held.y) < 0.001 if pad == "toward" else held.length() <= float(DirFinish.cfg().stickPast)
+ 			if not as_asked:
+-				sum.off += 1
++				tally.off += 1
+ 				continue
+ 			var M = S.fighters[int(e.actor)]
+ 			var way: String = e.text
+-			sum.last += 1
+ 			got.last += 1
+-			sum[way] += 1
++			tally[way].hits += 1
+ 			if prev_way != "":
+-				sum.pairs += 1
+-				sum.twice += 1 if way == prev_way else 0
++				tally.pairs += 1
++				tally.twice += 1 if way == prev_way else 0
+ 			prev_way = way
+ 			var hx: float = DirFinish._hx(A, M)
+ 			var at: float = float(DirFinish.slidePlan(S, A, M, hx, DirFinish.row(3, 0, 0), DirFinish.low(S, M))[2])
+ 			var could: bool = at <= float(DirFinish.cfg().line.stick.viewBh) * BH and _in_picture(f, SimWrap.wrap(M.x + hx * at), M.y - DirFinish.height(S, M), float(M.z))
+-			if pad == "up":
+-				could = true   # the control: every one is watched
+ 			if could:
+-				sum.could += 1
++				tally[way].could += 1
+ 				got.could += 1
+-				sum.across_could += 1 if way == "across" else 0
+-				flying.append({"body": M, "x": M.x, "y": M.y, "rose": 0.0, "run": 0.0, "best": 0.0, "seen": true, "t": t})
++				flying.append({"body": M, "way": way, "x": M.x, "y": M.y, "off": false, "run": 0.0, "best": 0.0, "from": null, "a": null, "b": null, "rose": 0.0, "t": t})
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 		for k in range(flying.size() - 1, -1, -1):
+ 			var r: Dictionary = flying[k]
+ 			var M = r.body
+-			var done: bool = M.out or t - r.t > 240
+-			if not done:
++			var c: Dictionary = tally[r.way]
++			if not r.off:
++				if M.state == "launched":
++					r.off = true
++					r.x = M.x
++				else:
++					if M.out or t - r.t > 30:
++						c.never += 1
++						flying.remove_at(k)
++					continue
++			var late: bool = t - r.t > 600
++			var moved: float = absf(SimWrap.sdx(r.x, M.x))
++			if not (M.out or late):
++				var here: Vector3 = Vector3(M.x, M.y, float(M.z))
+ 				if DirFinish.height(S, M) < 0.6 * BH:
+-					r.run += absf(SimWrap.sdx(r.x, M.x))
++					if r.run == 0.0:
++						r.from = here
++					r.run += moved
++					if r.run > r.best:
++						r.best = r.run
++						r.a = r.from
++						r.b = here
+ 				else:
+ 					r.run = 0.0
+-				r.best = maxf(r.best, r.run)
+ 				r.x = M.x
+ 				r.rose = maxf(r.rose, M.y - r.y)
+-				r.seen = _in_picture(f, M.x, M.y, float(M.z))
+-				done = M.state != "launched"
+-			if done:
+-				if r.best >= 3.0 * BH and r.seen and r.rose <= BH:
+-					sum.did += 1
+-					got.did += 1
+-					sum.did7 += 1 if r.best >= 7.0 * BH else 0
++			if M.out or late or not (M.state == "launched" or (M.state == "down" and moved > 1.0)):
++				var long_: bool = r.best >= 3.0 * BH
++				var slid: bool = long_ and _in_picture(f, M.x, M.y, float(M.z))
++				c["cut"] += 1 if late else 0
++				c["7up" if r.best >= 7.0 * BH else ("3to7" if long_ else "under3")] += 1
++				c.rose += 1 if r.rose > BH else 0
++				c.slid += 1 if slid else 0
++				got.slid += 1 if slid else 0
++				c.rose_slid += 1 if slid and r.rose > BH else 0
++				c.trench += 1 if long_ and _in_picture(f, r.a.x, r.a.y, r.a.z) and _in_picture(f, r.b.x, r.b.y, r.b.z) else 0
+ 				flying.remove_at(k)
+-	print("LH| planet %d %s seed %d: %d ticks, over %d, slide %s; last hits %d, chances %d, slid %d" % [planet, level, seed_, t, int(S.horde.over), "on" if DirFinish.slideOn() else "OFF", got.last, got.could, got.did])
++	print("LH| planet %d %s seed %d: %d ticks, over %d, slide %s; last hits %d, chances %d, slid %d" % [planet, level, seed_, t, int(S.horde.over), "on" if DirFinish.slideOn() else "OFF", got.last, got.could, got.slid])
++	slide["enabled"] = was
+ 	return true
+ 
+ 
+@@ -191,6 +225,7 @@ func _pad(S: SimState, t: int, i: SimIntent, hold: int) -> int:
+ 	var dx: float = SimWrap.sdx(A.x, best.x)
+ 	var dy: float = best.y - A.y
+ 	var d2: float = SimDetMath.hypot(dx, dy)
++	side = signf(dx)
+ 	if d2 > 2.0 * BH:
+ 		i.mx = clampf(dx / maxf(d2, 1.0), -1.0, 1.0)
+ 		i.my = clampf(dy / maxf(d2, 1.0), -1.0, 1.0)
