@@ -1,0 +1,63 @@
+World: beam_reach_check counts apart a house past the limit with the thrown body within 12 bh as it falls (his landing or slide), and prints each. Check file only, on perf/joined-9, without 9-which. NOT parsed, not run.
+diff --git a/sim/world/tools/beam_reach_check.gd b/sim/world/tools/beam_reach_check.gd
+index 11c66b4..f6c9560 100644
+--- a/sim/world/tools/beam_reach_check.gd
++++ b/sim/world/tools/beam_reach_check.gd
+@@ -4,7 +4,10 @@ extends "res://sim/director/tools/beam_push_check.gd"
+ ## Run: godot --headless --path . --script res://sim/world/tools/beam_reach_check.gd     Needs Combat's beam-push-5 and beam-counts.
+ 
+ 
+-## The houses that fell with no body's blow, each as [bh from the firer, bh from where the enemy hung] to its nearest face; the enemy offBh off. The pour is _street's (beam_push_check.gd).
++const BODY_BH: float = 12.0   # a house this near the thrown body as it falls is the body's own (landing, slide), which the beam's limit does not bind
++
++
++## The houses that fell with no body's blow, each as [bh from the firer, bh from where the enemy hung, bh from his body as it fell] to its nearest face; the enemy offBh off. The pour is _street's (beam_push_check.gd).
+ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	DirHorde.setPushForce(1)
+ 	var S := _stage([[5.0, 0.0, 1]], {"juggle": true, "bodyHit": true})
+@@ -38,6 +41,8 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 		SimBeamSeg.start(S, beam, beam.ux, beam.uy, false)
+ 	var hit := {}
+ 	var went: bool = false
++	var up: Array = stood.filter(func(b): return absf(SimWrap.sdx(x0, b.x)) < 250.0 * BH)
++	var beside: Dictionary = {}   # house -> how far the enemy's body was, in bh, on the tick it came down
+ 	for t in range(360):
+ 		if not went:
+ 			A.power = 0.0 if st < 3 or tier > 1 else 100.0
+@@ -53,10 +58,15 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 				hit[int(e.b)] = true
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
++		for u in range(up.size() - 1, -1, -1):
++			var h = up[u]
++			if not h.alive:
++				beside[int(h.idx)] = SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(M.x, h.x)) - SimBox.halfX(h)), maxf(0.0, absf(h.z - (float(M.z) if S.depthOn else 0.0)) - SimBox.halfZ(h))) / BH
++				up.remove_at(u)
+ 	var out: Array = []
+ 	for b in stood:
+ 		if not b.alive and not hit.has(int(b.idx)):
+-			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH])
++			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, float(beside.get(int(b.idx), INF))])
+ 	SimCore.dispose(S)
+ 	return out
+ 
+@@ -96,11 +106,15 @@ func _runs() -> void:
+ 				WorldStructures.setBeamReach(true)
+ 				var on: Array = _fallen(float(p[0]), st, tier)
+ 				for d in off:
+-					row[0 if d[0] <= limit or d[1] <= circle else 1] += 1
++					var near: bool = d[0] <= limit or d[1] <= circle
++					if near or d[2] > BODY_BH:
++						row[0 if near else 1] += 1
+ 				for d in on:
+-					row[2 if d[0] <= limit or d[1] <= circle else 3] += 1
+-					if d[0] > limit and d[1] > circle:
+-						print("    past: form %d, flash %d, street x %.0f: %.1f bh" % [tier, st, float(p[0]), d[0]])
++					var near: bool = d[0] <= limit or d[1] <= circle
++					if near or d[2] > BODY_BH:
++						row[2 if near else 3] += 1
++					if not near:
++						print("    past%s: form %d, flash %d, street x %.0f: %.1f bh, his body %.1f bh off" % [" (his own landing or slide)" if d[2] <= BODY_BH else "", tier, st, float(p[0]), d[0], d[2]])
+ 		print("  form %d, reach %d bh: fell on allowed ground / past it, off %d / %d, on %d / %d" % [tier, int(reach[tier - 1]), row[0], row[1], row[2], row[3]])
+ 		withinOff += row[0]
+ 		pastOff += row[1]

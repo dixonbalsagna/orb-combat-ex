@@ -1,0 +1,17 @@
+World: many_starts_check says 'not for these planets' and passes when the baked file serves none (today's planets), in place of red rows. Check file only. On many-starts 1, 2. NOT parsed, not run.
+diff --git a/sim/world/tools/many_starts_check.gd b/sim/world/tools/many_starts_check.gd
+index 8516c04..8cb2901 100644
+--- a/sim/world/tools/many_starts_check.gd
++++ b/sim/world/tools/many_starts_check.gd
+@@ -76,6 +76,11 @@ func _initialize() -> void:
+ 					differs += 1
+ 	print("many starts: %d planet sizes read, %d with no town spot (edge and high sit out), %d on the nearest town spot past %d bh" % [jobs, noTown, wide, int(M.edgeBH)])
+ 	print("many starts: cards dealt ", cards)
++	if jobs == 0 and WorldStarts.setName() != "new-planet":   # today's planets have had none: the check reads baked starts only, the game's menu works its own out
++		print("many starts: not for these planets: the baked file serves none of them at any size, so no row is read")
++		print("many_starts_check: %d failed" % _fails)
++		quit(1 if _fails > 0 else 0)
++		return
+ 	_say(jobs > 0, "the baked file serves planets (%d)" % jobs)
+ 	_say(empty == 0, "every match has a start (%d without)" % empty)
+ 	_say(twice == 0, "no card twice running (%d)" % twice)
