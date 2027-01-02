@@ -1,0 +1,423 @@
+diff --git a/qa/pileon-yardstick/README.md b/qa/pileon-yardstick/README.md
+new file mode 100644
+index 0000000..3e226d0
+--- /dev/null
++++ b/qa/pileon-yardstick/README.md
+@@ -0,0 +1,45 @@
++# Pile-On yardstick
++
++QA and Balance, 1 January 2027. Made with AI assistance. **Not parsed by the engine yet, and nothing here has been run.** Base: 2dc39fbd1.
++
++The rows of `docs/design/swarm.md` that Encounter's count doesn't read. Scripted players, new planets 7, 4, 5 and 9, one and two players. Reads the sim, changes nothing in it.
++
++| Rows | Script words |
++| :--- | :--- |
++| A charge or a thrown blow ended by a small blow; the second flash within 42 ticks; unwarned blows from behind | every style |
++| The pad that only mashes X, and the one that only charges, against the mixed pad | `mixed`, `mash`, `charge` |
++| Nothing refilled: body left, runs cleared, both down | every style, runs of 2, 3 and 4 waves |
++| Guard (section 8) | `mash_guard`, `late_guard`, `toggled_guard`, `toggled_bare`, `guard_only`, `still` |
++
++Not measured: wind-ups that start outside the picture (no camera without a window).
++
++Two readings to know:
++
++- A bruiser's blow is "big"; a small or fast enemy's is "small". Only small ones fail the charge row. Big ones are printed beside it.
++- The second flash is read from the charge's own level, while it is held. Charges that a big blow met are left out.
++
++## Run lines
++
++After the patch, once a job:
++
++1. `node tools/orb-state.mjs . --as-copy=tools/copy-list.txt`
++2. `godot --headless --path . --import`
++
++The control, one job, first. It must end `SEEN` and exit 0:
++
++    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --control
++
++The count is 288 matches. Nobody has timed one yet, so run part 1 of 12 first, and raise the 12 if it passes 20 minutes. Every match prints its own line, so a stopped job keeps what it ran.
++
++    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --part=1/12 --out=count-1.jsonl
++
++The guard pads, Easy with slower attacks, 96 and then 16 matches, cut the same way:
++
++    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --levels=easy_slow --styles=late_guard,late_guard_strong,toggled_guard,toggled_bare --part=1/4 --out=guard-1.jsonl
++    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --levels=easy_slow --styles=guard_only,still --waves=2 --out=bare.jsonl
++
++Last, one job over every file, which prints the `YARDSUM` rows with pass or FAIL:
++
++    godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- --sum=count-1.jsonl,count-2.jsonl,guard-1.jsonl,bare.jsonl
++
++Before and after a change, the `YARD| state` line must show the same data stamp unless the change is data.
+diff --git a/qa/pileon-yardstick/yardstick.gd b/qa/pileon-yardstick/yardstick.gd
+new file mode 100644
+index 0000000..91b0790
+--- /dev/null
++++ b/qa/pileon-yardstick/yardstick.gd
+@@ -0,0 +1,366 @@
++extends SceneTree
++## Pile-On yardstick: the rows of docs/design/swarm.md that Encounter's count (docs/director/pending/swarm) does not read. Reads the sim; writes nothing into it.
++## Its rows: a charge or a thrown blow ended by a hit (section 5), unwarned blows from behind, the pads that only mash X and only charge against the mixed pad,
++## the runs where nothing is refilled (section 4: body left, runs cleared, both down) and the guard pads (section 8). Clockwork, time at you, waits,
++## circling and the rest are Encounter's reader's.
++##   godot --headless --path . --script res://qa/pileon-yardstick/yardstick.gd -- [words]
++##   --planets=7,4,5,9  --levels=easy,easy_slow,medium (also hard)  --seats=1,2  --styles=mixed,mash,charge,mash_guard
++##   (also still, late_guard, late_guard_strong, toggled_guard, toggled_bare, guard_only)  --waves=2,3,4  --seeds=1300019  --ticks=32400  --out=<file.jsonl>
++##   --part=2/6                         every 6th match of that list from the 2nd: to cut it into jobs; --sum then reads the parts' files together
++##   --sum=<file.jsonl>,<file.jsonl>   no match: the summary rows over what earlier runs wrote
++##   --control                          the reader's own control: a guard held up must lose far less body than standing bare, the charge pad must start charges
++## Run the same words on both commits, each after tools/orb-state.mjs has set the same switches. The "state" line prints what it found.
++## Exit 0 ran, 1 the control was not seen, 3 refused. It prints figures and "pass"/"FAIL" against the bars; the exit does not follow the bars.
++
++const BH: float = 75.0
++const STYLES: Array = ["mixed", "mash", "charge", "mash_guard", "still", "late_guard", "late_guard_strong", "toggled_guard", "toggled_bare", "guard_only"]
++const THREE_MIN: int = 10800   # the pads that never strike end no wave: section 8 reads them over 3 minutes
++const SUMS: Array = ["rear_unwarned", "charges", "spoiled", "spoiled_big", "cut", "cut_big", "shrugged", "flashed", "flash_n", "past_guard", "lost", "beaten", "seat_min"]
++
++
++func _init() -> void:
++	var a: Dictionary = {}
++	for s in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = s.trim_prefix("--").split("=")
++		a[kv[0]] = kv[1] if kv.size() > 1 else ""
++	for k in a:
++		if not k in ["planets", "levels", "seats", "styles", "seeds", "ticks", "waves", "out", "sum", "control", "part"]:
++			_refuse("unknown word --%s" % k)
++			return
++	if a.has("sum"):
++		var read: Array = []
++		for path in String(a.sum).split(",", false):
++			var f := FileAccess.open(path, FileAccess.READ)
++			if f == null:
++				_refuse("cannot read " + path)
++				return
++			while not f.eof_reached():
++				var line: String = f.get_line()
++				if line != "":
++					read.append(JSON.parse_string(line))
++		_summary(read)
++		quit(0)
++		return
++	var ticks: int = int(a.get("ticks", "32400"))
++	var seeds: PackedStringArray = String(a.get("seeds", "1300019")).split(",")
++	if a.has("control"):
++		_control(mini(ticks, 3600), int(seeds[0]))
++		return
++	var list: Array = []
++	for planet in String(a.get("planets", "7,4,5,9")).split(","):
++		for level in String(a.get("levels", "easy,easy_slow,medium")).split(","):
++			for seats in String(a.get("seats", "1,2")).split(","):
++				for style in String(a.get("styles", "mixed,mash,charge,mash_guard")).split(","):
++					if not style in STYLES:
++						_refuse("unknown style " + style)
++						return
++					for waves in String(a.get("waves", "2,3,4")).split(","):
++						for seed_ in seeds:
++							list.append([int(planet), level, int(seats), style, int(seed_), mini(ticks, THREE_MIN) if style in ["guard_only", "still"] else ticks, int(waves)])
++	var part: PackedStringArray = String(a.get("part", "1/1")).split("/")
++	if part.size() != 2 or int(part[0]) < 1 or int(part[0]) > int(part[1]):
++		_refuse("--part wants i/n")
++		return
++	print("YARD| %d matches in the list, part %s/%s" % [list.size(), part[0], part[1]])
++	var rows: Array = []
++	var out: FileAccess = FileAccess.open(a.out, FileAccess.WRITE) if a.has("out") else null
++	for n in range(int(part[0]) - 1, list.size(), int(part[1])):
++		var w: Array = list[n]
++		var t0: int = Time.get_ticks_msec()
++		var r: Dictionary = _match(w[0], w[1], w[2], w[3], w[4], w[5], w[6])
++		if r.has("refused"):
++			_refuse(r.refused)
++			return
++		if rows.is_empty():
++			print("YARD| state: data %s, planet generation %d, %d columns" % [r.data, r.gen, r.cols])
++		rows.append(r)
++		print("YARD| planet %d %s %dp %-10s %d waves seed %d: %d ticks, over %d, %.0f s to run; body lost %.0f, left %.0f; downs %d; beaten %d; charges %d, spoiled by small %d, cut by small %d" % [
++			r.planet, r.level, r.seats, r.style, r.waves, r.seed, r.ticks, r.over, (Time.get_ticks_msec() - t0) / 1000.0, r.lost, r.left, r.downs, r.beaten, r.charges, r.spoiled, r.cut])
++		if out != null:
++			out.store_line(JSON.stringify(r))
++			out.flush()
++	_summary(rows)
++	quit(0)
++
++
++func _refuse(why: String) -> void:
++	print("YARD| REFUSED: " + why)
++	quit(3)
++
++
++## The data the run read, as one short word: before and after must print the same unless the change is data.
++func _stamp() -> String:
++	var seen: Array = []
++	var todo: Array = ["res://data"]
++	while not todo.is_empty():
++		var d: String = todo.pop_back()
++		for sub in DirAccess.get_directories_at(d):
++			todo.append(d + "/" + sub)
++		for f in DirAccess.get_files_at(d):
++			if f.ends_with(".json"):
++				seen.append(d + "/" + f)
++	seen.sort()
++	var all: String = ""
++	for f in seen:
++		all += f + FileAccess.get_file_as_string(f).replace("\r", "").md5_text()
++	return all.md5_text().substr(0, 12)
++
++
++func _median(v: Array) -> float:
++	var s: Array = v.duplicate()
++	s.sort()
++	return -1.0 if s.is_empty() else float(s[s.size() / 2])
++
++
++func _summary(rows: Array) -> void:
++	var groups: Dictionary = {}
++	for r in rows:
++		var key: String = "%s|%d|%s" % [r.level, int(r.seats), r.style]
++		if not groups.has(key):
++			groups[key] = {"n": 0, "left": [], "cleared": 0, "both_down": 0, "clear_ticks": 0.0, "ran": 0.0}
++			for k in SUMS:
++				groups[key][k] = 0.0
++		var g: Dictionary = groups[key]
++		g.n += 1
++		g.left.append(float(r.left))
++		g.cleared += 1 if int(r.over) == 1 else 0
++		g.both_down += 1 if int(r.over) == 2 else 0
++		g.clear_ticks += float(r.ticks) if int(r.over) == 1 else 0.0
++		for k in SUMS:
++			g[k] += float(r[k])
++	for key in groups:
++		var g: Dictionary = groups[key]
++		var head: String = "YARDSUM| %s, %s player(s), %s (%d runs):" % [key.get_slice("|", 0), key.get_slice("|", 1), key.get_slice("|", 2), int(g.n)]
++		print("%s ended_by_small_blow = %d charges spoiled of %d (shrugged %d), %d thrown blows cut off %s; by a big blow: %d and %d" % [head, int(g.spoiled), int(g.charges), int(g.shrugged), int(g.cut), "pass" if g.spoiled + g.cut == 0.0 else "FAIL", int(g.spoiled_big), int(g.cut_big)])
++		print("%s second_flash_42 = %d of %d charges with no big blow%s" % [head, int(g.flashed), int(g.flash_n), (" not measured" if not DirBeamMove.strikeOn() else "") if g.flash_n == 0.0 else (" pass" if g.flashed >= 0.9 * g.flash_n else " FAIL")])
++		print("%s unwarned_rear = %d %s" % [head, int(g.rear_unwarned), "pass" if g.rear_unwarned == 0.0 else "FAIL"])
++		print("%s body_lost = %.1f in 100 a player-minute; left at the end, middle run %.0f in 100; past a raised guard %d" % [head, g.lost / maxf(g.seat_min, 0.001), _median(g.left), int(g.past_guard)])
++		print("%s cleared = %d of %d, both down %d, cleared runs take %.0f s; beaten %.1f a player-minute" % [head, int(g.cleared), int(g.n), int(g.both_down), g.clear_ticks / maxf(g.cleared, 1.0) / 60.0, g.beaten / maxf(g.seat_min, 0.001)])
++	_pairs(groups, "mash", "mixed", "section 5: loses at least as much, at most a fifth faster", 1.0, 1.2)
++	_pairs(groups, "charge", "mixed", "section 5: no faster, loses no less", 1.0, 1.0)
++	_pairs(groups, "mash_guard", "mash", "section 8: loses at least 0.8 of it; today about 0.4", 0.8, -1.0)
++	_pairs(groups, "late_guard", "mash", "section 8: the same pad without its guard loses more", -1.0, -1.0)
++	_pairs(groups, "toggled_guard", "toggled_bare", "section 8: the same pad without its guard loses more", -1.0, -1.0)
++	_pairs(groups, "still", "guard_only", "section 8: standing bare loses more than twice as much", 2.0, -1.0)
++	_pairs(groups, "late_guard", "mixed", "section 8: takes at least half as long again (time ratio below)", -1.0, -1.0)
++
++
++## One pad against another, same level and players: body lost a player-minute and beaten a player-minute, and the time of the cleared runs.
++func _pairs(groups: Dictionary, one: String, other: String, bar: String, least: float, fastest: float) -> void:
++	for key in groups:
++		var ok_key: String = "%s|%s|%s" % [key.get_slice("|", 0), key.get_slice("|", 1), other]
++		if key.get_slice("|", 2) != one or not groups.has(ok_key):
++			continue
++		var g: Dictionary = groups[key]
++		var m: Dictionary = groups[ok_key]
++		var lost: float = (g.lost / maxf(g.seat_min, 0.001)) / maxf(m.lost / maxf(m.seat_min, 0.001), 0.001)
++		var fast: float = (g.beaten / maxf(g.seat_min, 0.001)) / maxf(m.beaten / maxf(m.seat_min, 0.001), 0.001)
++		var time: float = (g.clear_ticks / maxf(g.cleared, 1.0)) / maxf(m.clear_ticks / maxf(m.cleared, 1.0), 1.0) if g.cleared > 0 and m.cleared > 0 else -1.0
++		var verdict: String = ""
++		if least >= 0.0:
++			verdict = " pass" if lost >= least and (fastest < 0.0 or fast <= fastest) else " FAIL"
++		print("YARDSUM| %s, %s player(s), %s_vs_%s = loses %.2f times as much, beats %.2f times as fast, time to clear %.2f times%s (%s)" % [key.get_slice("|", 0), key.get_slice("|", 1), one, other, lost, fast, time, verdict, bar])
++
++
++func _control(ticks: int, seed_: int) -> void:
++	var bare: Dictionary = _match(7, "medium", 1, "still", seed_, ticks, 2)
++	var held: Dictionary = _match(7, "medium", 1, "guard_only", seed_, ticks, 2)
++	var chg: Dictionary = _match(7, "medium", 1, "charge", seed_, ticks, 2)
++	for r in [bare, held, chg]:
++		if r.has("refused"):
++			_refuse(r.refused)
++			return
++	var seen: bool = bare.lost > 0.0 and held.lost < bare.lost * 0.75 and held.beaten == 0.0 and held.past_guard == 0.0 and chg.charges > 0.0 and chg.flashed > 0.0 and bare.charges == 0.0 and chg.beaten > 0.0
++	print("YARD| control: standing bare lost %.1f, guard held lost %.1f (beat %d, blows past it %d); charge pad started %d charges, %d of %d to the second flash, beat %d: %s" % [bare.lost, held.lost, int(held.beaten), int(held.past_guard), int(chg.charges), int(chg.flashed), int(chg.flash_n), int(chg.beaten), "SEEN" if seen else "NOT SEEN"])
++	quit(0 if seen else 1)
++
++
++func _match(planet: int, level: String, seats: int, style: String, seed_: int, ticks: int, waves: int) -> Dictionary:
++	var lv: String = "easy" if level == "easy_slow" else level
++	var setup: Dictionary = {"planet": planet, "planetGen": 3, "planetSize": "big", "touch": 3}
++	var b: Dictionary = load("res://sim/world/starts.gd").baked(setup)
++	if b.has("arena"):
++		setup["arena"] = b.arena
++	setup.merge({"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "waves": waves, "aiLevel": lv})
++	if level == "easy_slow":
++		setup["pace"] = "slower"
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed_, {"p1": false, "p2": seats == 1}, setup)   # a computer seat is parked out of a Pile-On: that's the one-player match
++	if not S.hordeOn:
++		return {"refused": "no Pile-On"}
++	if int(S.planetGen) != 3:
++		return {"refused": "planet generation %d, not 3" % int(S.planetGen)}
++	if DirHorde.level() != lv:
++		return {"refused": "asked for level %s, the pack plays %s" % [lv, DirHorde.level()]}
++	if level == "easy_slow" and String(S.pace) != "slower":
++		return {"refused": "asked for slower attacks, the match plays '%s'" % S.pace}
++	var windows: Dictionary = DirInterrupt.data().perfectBlock.windows
++	var strong_was: Variant = windows.blow
++	if style == "late_guard":
++		windows.blow = -1   # section 8: the strong block off, or the slowest pad passes by luck of the numbers
++	var R: Dictionary = {"planet": planet, "level": level, "seats": seats, "style": style, "waves": waves, "seed": seed_}
++	for k in SUMS:
++		R[k] = 0.0
++	var pads: Array = []
++	var flash: Array = [-1, -1]   # the tick a seat's charge began, until its second flash, 42 ticks, or a big blow
++	var behind: Dictionary = {}   # enemy index: its last warning said it comes from behind
++	var hp0: Array = []
++	var hp: Array = []
++	var keys: Array = []
++	for s in range(2):
++		pads.append({"hold": 0, "up": false, "warn": -1})
++	for s in range(seats):
++		hp0.append(float(S.fighters[s].hp))
++		hp.append(float(S.fighters[s].hp))
++		keys.append(String(S.fighters[s].keys))
++	S.out.fx.clear()
++	var done: int = 0
++	for t in range(ticks):
++		if S.horde.over != 0:
++			break
++		var ins: Array = [SimIntent.new(), SimIntent.new()]
++		for s in range(seats):
++			_pad(S, s, t, style, ins[s], pads[s])
++		var on_way: Array = [0, 0]
++		var charging: Array = [false, false]
++		for s in range(seats):
++			on_way[s] = int(S.fighters[s].hd.at)
++			charging[s] = DirHorde._tg(S.fighters[s], DirHorde.T_CH) != 0
++		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		done = t + 1
++		var hit: Array = [false, false]
++		var big: Array = [false, false]   # ... and one of this tick's hits was a bruiser's (section 3: big; the others small)
++		var spoiled: Array = [false, false]
++		for e in S.out.fx:
++			if e.type != "cue":
++				continue
++			var who: int = int(e.actor)
++			if e.kind == "horde_wind":
++				behind[who] = e.source == "behind"   # (the warning's cue: text the player's keys, source "behind" or nothing)
++			elif e.kind == "horde_charge" and who < seats:   # a player's own charge
++				if e.text == "start":
++					R.charges += 1
++					if flash[who] >= 0:
++						R.flash_n += 1
++					flash[who] = t
++				elif e.text == "shrug":
++					R.shrugged += 1
++				elif e.text == "spoiled":
++					spoiled[who] = true
++			elif e.kind == "horde_pack" and e.text == "hit" and who < seats:   # a hit's cue: the actor is the player, the source the enemy's keys
++				hit[who] = true
++				var P = S.fighters[who]
++				if P.act.guardSince >= 0 and on_way[who] == 0 and not charging[who]:   # (section 8: guard is down for a blow or a charge of your own)
++					R.past_guard += 1
++				for k in range(2, S.fighters.size()):
++					if String(S.fighters[k].keys) != e.source:
++						continue
++					if SimHorde.KINDS[S.fighters[k].hd.kind] == "bruiser":
++						big[who] = true
++					if DirHorde.inRear(S.fighters[k], P) and not behind.get(k, false):
++						R.rear_unwarned += 1
++		for s in range(seats):
++			var P = S.fighters[s]
++			if spoiled[s] and hit[s]:
++				R["spoiled_big" if big[s] else "spoiled"] += 1
++			if hit[s] and on_way[s] > int(S.tick) and P.hd.at == 0:   # their own blow on its way, ended by this hit (no charge cue says so)
++				R["cut_big" if big[s] else "cut"] += 1
++			if flash[s] >= 0:
++				if big[s]:
++					flash[s] = -1
++				elif DirBeamMove.strikeLevel(P) >= 2:
++					R.flashed += 1
++					R.flash_n += 1
++					flash[s] = -1
++				elif t - flash[s] >= 42:
++					R.flash_n += 1
++					flash[s] = -1
++		S.out.fx.clear()   # the host drains it: step only adds
++		S.out.feed.clear()
++		for s in range(seats):
++			var P = S.fighters[s]
++			if P.hp < hp[s]:
++				R.lost += 100.0 * (hp[s] - P.hp) / maxf(hp0[s], 1.0)
++			hp[s] = P.hp
++	windows.blow = strong_was
++	var left: float = 0.0
++	var downs: float = 0.0
++	for s in range(seats):
++		left += 100.0 * maxf(0.0, S.fighters[s].hp) / maxf(hp0[s], 1.0) / seats
++		downs += float(S.fighters[s].hd.downs)
++	R.left = left
++	R.downs = downs
++	R.seat_min = seats * done / 3600.0
++	R.beaten = float(S.horde.felled)
++	R.ticks = done
++	R.over = int(S.horde.over)
++	R.data = _stamp()
++	R.gen = int(S.planetGen)
++	R.cols = int(S.arenaCols)
++	return R
++
++
++## In the fight: an enemy in its place that is not sent flying (6) or broken (8).
++func _enemy(f) -> bool:
++	return not f.out and f.hd != null and f.hd.kind != 0 and not int(f.hd.phase) in [6, 8]
++
++
++## The fixed players. All but still and guard_only close on the nearest enemy. mash: X only. mixed: X, Y and now and then a held B. charge: the held B only.
++## mash_guard: mash with guard held. late_guard: guard 30 ticks after a warning starts till none is left, X otherwise. toggled_guard: guard up for ever and two
++## taps of X every 90 ticks; toggled_bare: those taps with no guard. guard_only: guard up, nothing else. still: nothing.
++func _pad(S: SimState, s: int, t: int, style: String, i: SimIntent, p: Dictionary) -> void:
++	var A = S.fighters[s]
++	if style == "still" or A.out or A.hd.phase == 7:
++		p.up = false
++		p.warn = -1
++		p.hold = 0
++		return
++	var best = null
++	var near: float = 1e18
++	var warned: bool = false
++	for k in range(2, S.fighters.size()):
++		var f = S.fighters[k]
++		if not _enemy(f):
++			continue
++		if S.horde.mark[k] == s and f.hd.phase == 3:
++			warned = true
++		var d: float = DirBands.dist(A, f)
++		if d < near:
++			near = d
++			best = f
++	if not warned:
++		p.warn = -1
++	elif p.warn < 0:
++		p.warn = t
++	var late: bool = style.begins_with("late_guard")
++	var guard: bool = style in ["guard_only", "toggled_guard", "mash_guard"] or (late and p.warn >= 0 and t - p.warn >= 30)
++	i.guard = guard
++	i.guardPress = guard and not p.up
++	p.up = guard
++	if style == "guard_only" or (guard and late):
++		return
++	var toggled: bool = style in ["toggled_guard", "toggled_bare"]
++	if toggled:
++		i.light = t % 90 == 0 or t % 90 == 12
++	if p.hold > 0:
++		p.hold -= 1
++		i.sigHeld = p.hold > 0
++		return
++	if best == null:
++		return
++	var dx: float = SimWrap.sdx(A.x, best.x)
++	var dy: float = best.y - A.y
++	var d2: float = SimDetMath.hypot(dx, dy)
++	if d2 > 2.0 * BH:
++		i.mx = clampf(dx / maxf(d2, 1.0), -1.0, 1.0)
++		i.my = clampf(dy / maxf(d2, 1.0), -1.0, 1.0)
++	if A.hd.at != 0 or d2 >= 4.0 * BH or toggled:
++		return
++	var big: bool = (style == "charge" and t % 90 == 30 + s * 20) or (style == "mixed" and t % 240 == 30 + s * 40)
++	if big:
++		i.sig = true
++		i.sigHeld = true
++		p.hold = 60
++	elif style != "charge" and t % 7 == s:
++		i.light = style != "mixed" or (t / 7) % 3 != 0
++		i.heavy = not i.light
