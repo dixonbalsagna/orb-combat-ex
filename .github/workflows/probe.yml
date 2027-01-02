@@ -1,0 +1,267 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  p:
+    name: "Beams that miss in whole matches, before and after, the copy's rows"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/p-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-8.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_end_check.gd -- --only=play
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  e:
+    name: "A beam ends at what it's aimed at: own check"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/e-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/e-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/e-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/e-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/e-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/e-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/e-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/e-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/e-8.patch
+          true
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_end_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  c:
+    name: "Chasing after a beam: what the buttons reach today, planets 7 and 4"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/c-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/c-8.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_chase_count.gd -- --planets=7,4
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  d:
+    name: "Chasing after a beam: what the buttons reach today, planets 5 and 9"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/d-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/d-8.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_chase_count.gd -- --planets=5,9
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  m:
+    name: "Stronger beams poured in full, main's rows"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/m-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/m-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/m-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/m-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/m-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/m-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/m-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/m-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/m-8.patch
+          true
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_push_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  s:
+    name: "Stronger beams poured in full, the copy's rows"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/s-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s-8.patch
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          true
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_push_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code

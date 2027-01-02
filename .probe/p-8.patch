@@ -1,0 +1,319 @@
+diff --git a/sim/director/tools/beam_chase_count.gd b/sim/director/tools/beam_chase_count.gd
+new file mode 100644
+index 0000000..2b6755b
+--- /dev/null
++++ b/sim/director/tools/beam_chase_count.gd
+@@ -0,0 +1,313 @@
++extends SceneTree
++## The chase after a beam, counted before anything of it is built (Game Design, docs/design/chase-in-pile-on.md section 3, "After a longer beam"; Orb: an "extremely important staple"):
++##   godot --headless --path . --script res://sim/director/tools/beam_chase_count.gd [-- --planets=7,4,5,9]
++## Whole Pile-On runs on the big planets, the beam's push (beams.push) and its touch on the ground (beams.endTouch) on whatever the data says, a pad that holds a beam at its mark to a flash and lets go,
++## again and again. For every enemy its beam breaks open: where it is 12, 18 and 24 ticks after the break, when a player could press. Three bars, set by Game Design before any run, for each flash by
++## itself over forms 1, 2 and 4:
++##   at 18 ticks at least 9 in 10 are still to be had inside 22 bh; at 24 at least 3 in 4; and today's rule (free to act, and inside today's leap) has to fail both for the second and the third flash.
++## And whether a flight could reach them: at most 54 ticks, no step over 117 units, never in a wall, and before they first touch the ground (Game Design's rule), or by today's chase's own rule (up to 36 ticks
++## that touch doesn't matter, since a broken one bounces). The forecast is the chase's own, DirPileChase._ahead and _peak.
++## First of all it tries what today's player can do while the beam still pours: X pressed 12 ticks into it, whether that starts a blow, and where the player and the beam are 24 ticks on. "Today" below goes by what came out.
++## The pad never presses anything after the break, so its beams run out their whole length: what an early press would spare is counted beside it.
++
++const PLAYS: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
++const BH: float = 75.0
++const REACH: float = 22.0
++const MOST: int = 54
++const TOP: float = 7000.0   # units a second: 117 a tick
++const AT: Array = [12, 18, 24]
++const TICKS: int = 3600
++
++var fails: int = 0
++var checks: int = 0
++var _aim: bool = false   # finish.breakAim in the tree's own data
++var _pourFree: bool = false   # a press while the beam pours starts a blow today (_mid finds out)
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	if not c:
++		fails += 1
++	print(("ok    " if c else "FAIL  ") + what)
++
++
++## The beam in space and the crowd's beams and charges, on for every row here whatever the data says (the rules they belong to have their own checks).
++func _rules(on: bool) -> bool:
++	DirBeamSpace.setForce(1 if on else -1)
++	DirBeamMove.setForce(1 if on else -1)
++	DirBeamAim.setForce(1 if on else -1)
++	DirHorde.setBeamsForce(1 if on else -1)
++	DirHorde.setChargeForce(1 if on else -1)
++	DirBeamMove.setStrikeForce(1 if on else -1)
++	DirFinish.force = 1 if on else -1   # (a charged B's aim and its send are the last hit's: horde.json juggle.finish)
++	SimHorde.data().juggle.finish["breakAim"] = on or _aim
++	DirHorde.setToughForce(1 if on else -1)   # (as Orb's copy has it: at a fodder's own worth of 3 today's beams beat everything they touch too)
++	return DirBeamSpace.on() and DirHorde.beamsOn() and DirHorde.chargeOn()
++
++
++## The ticks a flight from A to M would take, 12 to 54, no step over the top speed, there before M is in a wall or first touches the ground; 0: there is none. own: by today's chase's rule, under which that touch
++## only counts past its maxTicks.
++func _need(S: SimState, A, M, own: bool) -> int:
++	if M.state != "launched":
++		return 0
++	var hi: int = int(DirPileChase.cfg().flight.maxTicks) if own else 0
++	var w: Array = DirPileChase._ahead(S, A, M, MOST)
++	for n in range(12, MOST + 1):
++		if n > int(w[2]) or (n > hi and n > int(w[1])):
++			return 0
++		if DirPileChase._peak(w[0], n) <= TOP * SimConst.DT + 0.01:
++			return n
++	return 0
++
++
++## One pad, one planet, one form and one flash: [the broken, the beams]. A broken one: {"gap": bh at 12, 18 and 24 ticks, "up": still broken open and flying then, "free": the player could press today,
++## "need" and "own": the flight's ticks by either rule, "late": ticks after its beam's first break}. A beam that broke somebody: [pieces, ticks out]. Then the breaks by other beams, and those the run's last tick cut off.
++func _cell(planet: int, tier: int, st: int) -> Array:
++	var su: Dictionary = PLAYS.duplicate(true)
++	su.merge({"horde": true, "intro": false, "planet": planet, "planetSize": "big", "touch": 2, "planetGen": 3, "aiLevel": "medium", "waves": 3, "juggle": true, "bodyHit": true}, true)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 21, {"p1": false, "p2": true}, su)
++	var A = S.fighters[0]
++	var hold: int = int(DirBeamMove.cfg().stageTicks[st - 1]) + 2
++	var t0: int = 30
++	var got: Array = []
++	var open: Array = []   # those younger than 24 ticks
++	var beams: Array = []
++	var other: int = 0   # breaks by a beam that isn't this pad's, or not at this flash
++	var live: Array = []   # [its beam, ticks out, the tick of its first break or -1]
++	for t in range(TICKS):
++		A.hp = A.maxhp
++		A.ki = 100.0
++		A.power = 100.0
++		A.tier = tier
++		var M = S.fighters[S.horde.mark[0]]
++		var u: int = t - t0
++		var i := SimIntent.new()
++		i.mode = 0
++		if u >= 0 and u <= hold:
++			i.rsStart = u == 0
++			i.rsHeld = u < hold
++			i.rsRelease = u == hold
++			i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, M.x) >= 0.0 else SimStrikeRead.LEFT
++			i.rsMask = DirStick.RB
++			i.stanceMask |= DirStick.RB
++			i.rsAim = DirBeamSpace.sectorTo(S, A, M)
++		SimCore.step(S, [i, null, null, null, null])
++		for b in S.beams:
++			if b.A == A and b.segOn and not live.any(func(q): return q[0] == b):
++				live.append([b, 0, -1])
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "horde_break" and String(e.cause) in ["beam", "signature"]:
++				if int(e.attacker) != 0 or int(e.stage) != st:   # (this pad's own beam, at the flash asked for. The body may have moved into a flight slot, so its number isn't the one the beam touched)
++					other += 1
++					continue
++				for j in range(live.size() - 1, -1, -1):
++					var q: Array = live[j]
++					if int(q[0].stage) == st:
++						q[2] = t if q[2] < 0 else q[2]
++						open.append({"body": S.fighters[int(e.actor)], "t": t, "gap": [], "up": [], "free": [], "need": [], "own": [], "late": t - int(q[2])})
++						break
++		S.out.fx.clear()
++		S.out.feed.clear()
++		var able: bool = A.state == "free" and A.stunTicks <= 0 and not DirBeamMove.pending(A)
++		var over: bool = able and not SimBeamSeg.steers(S, A)   # ... and the beam has poured out
++		for j in range(open.size() - 1, -1, -1):
++			var q: Dictionary = open[j]
++			if not AT.has(t - int(q.t)):
++				continue
++			var up: bool = not q.body.out and DirHorde.broken(q.body)
++			q.gap.append(DirBands.dist(A, q.body) / BH)
++			q.up.append(up)
++			q.free.append(able if _pourFree else over)
++			q.need.append(_need(S, A, q.body, false) if up else 0)
++			q.own.append(_need(S, A, q.body, true) if up else 0)
++			if q.gap.size() == AT.size():
++				got.append(q)
++				open.remove_at(j)
++		for j in range(live.size() - 1, -1, -1):
++			if S.beams.has(live[j][0]):
++				live[j][1] += 1
++				continue
++			if live[j][2] >= 0:
++				beams.append([live[j][0].holdT - live[j][0].emitLeft, live[j][1]])
++			live.remove_at(j)
++		if u > hold + 2 and over and open.is_empty() and live.is_empty():   # (the last piece has flown out and everybody is measured: the pad's next beam is never in the way of a press)
++			t0 = t + 12
++		if S.horde.over != 0:
++			for q in open:   # the run is over, and so is the chance to press: those moments count as not to be had
++				while q.gap.size() < AT.size():
++					q.gap.append(0.0)
++					q.up.append(false)
++					q.free.append(false)
++					q.need.append(0)
++					q.own.append(0)
++				got.append(q)
++			open.clear()
++			break
++	SimCore.dispose(S)
++	return [got, beams, other, open.size()]
++
++
++## What a press does while the beam still pours, today: form 4's fourth flash at the mark, X 12 ticks after it flew out, again and again on one planet. By the press's own cue: a blow started, a swing at the air,
++## refused, or nothing at all; then 24 ticks later how far the player has gone and whether the beam still pours.
++func _mid() -> void:
++	var su: Dictionary = PLAYS.duplicate(true)
++	su.merge({"horde": true, "intro": false, "planet": 7, "planetSize": "big", "touch": 2, "planetGen": 3, "aiLevel": "medium", "waves": 3, "juggle": true, "bodyHit": true}, true)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 21, {"p1": false, "p2": true}, su)
++	var A = S.fighters[0]
++	var hold: int = int(DirBeamMove.cfg().stageTicks[3]) + 2
++	var t0: int = 30
++	var mine = null   # the beam pouring
++	var out: int = 0   # ticks since it flew out
++	var pressed: bool = false   # into this one
++	var at: Vector2 = Vector2.ZERO
++	var n: Dictionary = {"start": 0, "air": 0, "refused": 0, "nothing": 0}
++	var went: Array = []
++	var still: int = 0
++	var landed: int = 0
++	for t in range(TICKS):
++		A.hp = A.maxhp
++		A.ki = 100.0
++		A.power = 100.0
++		A.tier = 4
++		var M = S.fighters[S.horde.mark[0]]
++		var u: int = t - t0
++		var i := SimIntent.new()
++		i.mode = 0
++		if u >= 0 and u <= hold:
++			i.rsStart = u == 0
++			i.rsHeld = u < hold
++			i.rsRelease = u == hold
++			i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, M.x) >= 0.0 else SimStrikeRead.LEFT
++			i.rsMask = DirStick.RB
++			i.stanceMask |= DirStick.RB
++			i.rsAim = DirBeamSpace.sectorTo(S, A, M)
++		var press: bool = mine != null and out == 12 and SimBeamSeg.steers(S, A)
++		i.light = press
++		i.lightHeld = press
++		if press:
++			at = Vector2(A.x, A.y)
++			pressed = true
++		SimCore.step(S, [i, null, null, null, null])
++		var how: String = "nothing"
++		for e in S.out.fx:
++			if e.type != "cue" or int(e.actor) != 0:
++				continue
++			if String(e.kind) == "horde_blow" and String(e.text) in ["start", "air"] and press:
++				how = String(e.text)
++			elif String(e.kind) == "press_refused" and press:
++				how = "refused"
++			elif String(e.kind) == "horde_blow" and String(e.text) == "land" and mine != null and out > 12:
++				landed += 1
++		if press:
++			n[how] = int(n[how]) + 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if mine != null:
++			out += 1
++			if out == 37 and pressed:
++				went.append(SimDetMath.hypot(SimWrap.sdx(at.x, A.x), A.y - at.y) / BH)
++				still += 1 if SimBeamSeg.steers(S, A) else 0
++			if not S.beams.has(mine):
++				mine = null
++				t0 = t + 30
++		else:
++			for b in S.beams:
++				if b.A == A and b.segOn:
++					mine = b
++					out = 0
++					pressed = false
++			if mine == null and u > hold + 60:
++				t0 = t + 1   # (that release didn't fly out)
++		if S.horde.over != 0:
++			break
++	SimCore.dispose(S)
++	went.sort()
++	var all: int = int(n.start) + int(n.air) + int(n.refused) + int(n.nothing)
++	_pourFree = int(n.start) > 0
++	print("  today, X pressed 12 ticks into a pouring beam (flash 4, form 4, planet 7): %d presses; a blow started %d, a swing at the air %d, refused %d, no answer %d; 24 ticks later the player was %s bh away (the middle one), the beam still poured in %d of %d, %d blows landed meanwhile" % [
++		all, n.start, n.air, n.refused, n.nothing, ("%.1f" % went[went.size() / 2]) if not went.is_empty() else "-", still, went.size(), landed])
++	ok(all >= 5, "the press was tried while a beam poured: %d times (5)" % all)
++
++
++## How many of `of` are to be had at moment k: still open, and inside `reach` bh; today, if the player can press at all.
++func _in(of: Array, k: int, reach: float, today: bool) -> int:
++	return of.filter(func(q): return q.up[k] and q.gap[k] <= reach and (q.free[k] or not today)).size()
++
++
++func _line(who: String, of: Array, leap: float) -> String:
++	if of.is_empty():
++		return "  %s: nobody broken open" % who
++	var n: float = of.size()
++	var say: Array = []
++	for k in range(AT.size()):
++		var g: Array = of.filter(func(q): return q.up[k]).map(func(q): return q.gap[k])
++		g.sort()
++		if g.is_empty():
++			say.append("at %d ticks nobody is still open" % AT[k])
++			continue
++		say.append("at %d ticks %d inside %.0f bh (%.0f in 100), middle %.1f, most %.1f, a flight reaches %d of them before they touch the ground (%d by today's chase's rule), today %d" % [AT[k], _in(of, k, REACH, false), REACH, 100.0 * _in(of, k, REACH, false) / n, g[g.size() / 2], g[-1],
++			of.filter(func(q): return q.up[k] and q.gap[k] <= REACH and q.need[k] > 0).size(), of.filter(func(q): return q.up[k] and q.gap[k] <= REACH and q.own[k] > 0).size(), _in(of, k, leap, true)])
++	return "  %s: %d broken open; %s" % [who, of.size(), "; ".join(say)]
++
++
++func _init() -> void:
++	_aim = bool(SimHorde.data().juggle.finish.get("breakAim", false))
++	var planets: Array = [7, 4, 5, 9]
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",")).map(func(q): return int(q))
++	ok(_rules(true), "the crowd's beams are on for this count")
++	DirHorde.setPushForce(1)
++	DirHorde.setEndForce(1)
++	var lv: String = DirAI.level
++	var G := SimCore.createSim()
++	SimCore.newMatch(G, 21, {"p1": false, "p2": true}, PLAYS.merged({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true))
++	var leap: float = DirHorde.lungeReach(G) / BH
++	var counts: Array = []
++	for tier in [1, 2, 4]:
++		G.fighters[0].tier = tier
++		G.fighters[0].power = 100.0
++		counts.append([tier, DirBeamMove.stageCount(G.fighters[0])])
++	SimCore.dispose(G)
++	print("big planets %s; beams.push on: %s; beams.endTouch on: %s; the swarm in this tree's data: %s; today's leap %.1f bh; the flashes each form reaches, [form, flashes]: %s" % [str(planets), str(DirHorde.beamPushOn()), str(DirHorde._endForce == 1), str(SimHorde.data().get("swarm", {}).get("enabled", "not there")), leap, str(counts)])
++	_mid()
++	print("today's player can press " + ("while the beam pours" if _pourFree else "only once the beam has poured out"))
++	for st in range(1, 7):
++		var all: Array = []
++		var cut: int = 0
++		for c in counts:
++			if st > int(c[1]):
++				continue
++			var here: Array = []
++			for planet in planets:
++				var r: Array = _cell(planet, int(c[0]), st)
++				here.append_array(r[0])
++				cut += int(r[3])
++				var p: Array = r[1].map(func(b): return b[0])
++				var o: Array = r[1].map(func(b): return b[1])
++				p.sort()
++				o.sort()
++				print(_line("flash %d, form %d, planet %d" % [st, int(c[0]), planet], r[0], leap) + ("" if p.is_empty() else "; by %d beams of %d pieces, out for %d ticks (the middle ones)" % [p.size(), p[p.size() / 2], o[o.size() / 2]]) + ("" if r[2] == 0 else "; %d broken by other beams or at another flash, not counted" % r[2]))
++			print(_line("flash %d, form %d, every planet" % [st, int(c[0])], here, leap))
++			all.append_array(here)
++		if all.is_empty():
++			ok(false, "flash %d: nobody was broken open, so nothing is counted" % st)
++			continue
++		print(_line("FLASH %d in all" % st, all, leap) + "; %d more were broken in a run's last 24 ticks and aren't counted" % cut)
++		var n: float = all.size()
++		print("      broken more than 18 ticks after their beam's first: %d of %d; a press at 18 ticks would have spared them" % [all.filter(func(q): return q.late > 18).size(), all.size()])
++		ok(all.size() >= 40, "flash %d: %d enemies broken open (40, or the share says nothing)" % [st, all.size()])
++		ok(_in(all, 1, REACH, false) >= 0.9 * n, "flash %d, a press at 18 ticks: %.0f in 100 inside %.0f bh (90)" % [st, 100.0 * _in(all, 1, REACH, false) / n, REACH])
++		ok(_in(all, 2, REACH, false) >= 0.75 * n, "flash %d, a press at 24 ticks: %.0f in 100 inside %.0f bh (75)" % [st, 100.0 * _in(all, 2, REACH, false) / n, REACH])
++		if st == 1:
++			ok(_in(all, 2, leap, true) > 0, "... and today's rule is no row that can only fail: after a first flash %d of %d could be had at 24 ticks" % [_in(all, 2, leap, true), all.size()])
++		if st in [2, 3]:
++			ok(_in(all, 1, leap, true) < 0.9 * n and _in(all, 2, leap, true) < 0.75 * n, "... the control, flash %d by today's rule: %.0f and %.0f in 100 (it has to fail both)" % [st, 100.0 * _in(all, 1, leap, true) / n, 100.0 * _in(all, 2, leap, true) / n])
++	DirHorde.setPushForce(-1)
++	DirHorde.setEndForce(-1)
++	DirAI.level = lv
++	_rules(false)
++	print("BEAM CHASE COUNT: %d check(s), %d failed" % [checks, fails])
++	quit(1 if fails > 0 else 0)
