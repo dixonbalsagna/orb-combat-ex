@@ -41,6 +41,34 @@
       "to": true
     },
     {
+      "id": "lan_card_hold",
+      "what": "Playing with a friend, if they go while the end-of-match screen is up, the lit button stays where it is instead of sliding onto Main menu or Quit.",
+      "owner": "UI (docs/ui/pending/sprint-0101)",
+      "file": "ui/data/features.json",
+      "path": ["features", "lan_card_hold"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "lan_card_drop",
+      "what": "Playing with a friend, if their computer goes quiet at the end-of-match screen, Play again stops waiting after 20 seconds and the screen says how to play together again.",
+      "owner": "UI (docs/ui/pending/sprint-0101)",
+      "file": "ui/data/features.json",
+      "path": ["features", "lan_card_drop"],
+      "from": false,
+      "to": true,
+      "needs": ["lan_card_hold", "lan_gone_after_end"]
+    },
+    {
+      "id": "lan_gone_after_end",
+      "what": "Playing with a friend, if they go after the match is over, nothing says the computer takes their side or that you play on alone.",
+      "owner": "UI (docs/ui/pending/sprint-0101)",
+      "file": "ui/data/features.json",
+      "path": ["features", "lan_gone_after_end"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "landmark_swing",
       "what": "taking the fight to the city (brief 3): a launch with no target of its own swings the world toward the biggest landmark you can see behind the fight, a city first, so the fight lands there; never a swing under 20 degrees; holding the stick down keeps the fight where it is",
       "owner": "Encounter (the combat-overhaul directive, section 5)",
@@ -55,6 +83,15 @@
       "owner": "UI (the screen), VFX (the drawing), Netcode (the hello)",
       "file": "ui/data/features.json",
       "path": ["features", "aura_pick"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "report_notice",
+      "what": "After the report keys (F9, or View and RB on a pad), a clear notice at the top or bottom of the screen says whether the report was saved. It never covers a fighter.",
+      "owner": "UI (docs/ui/lan-report.md)",
+      "file": "ui/data/features.json",
+      "path": ["features", "report_notice"],
       "from": false,
       "to": true
     },

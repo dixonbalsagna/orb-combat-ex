@@ -497,6 +497,13 @@ static func helloOpts(args_: Dictionary) -> Dictionary:
 	return o
 
 
+const CARD_DROP_MS: float = REMATCH_GIVE_UP_MS   # nothing from the other PC this long at the match-over card: it's gone. As long as a rematch is already waited for: the second to press Play again says it once and builds the next match, silent all that while
+const CARD_QUIET_MS: float = 20000.0   # this long silent with Play again pressed: the card says it is still waiting
+var cardDropMs: float = CARD_DROP_MS   # the check's control shortens it
+var cardDrop: bool = false             # UI's switch (features.json lan_card_drop)
+var _cardGone: bool = false            # the other PC was dropped at the card: it's told goodbye each frame, so that one that comes back isn't left offering Play again
+
+
 ## A frame while the game is paused (SimHost.advance, as the kit patches it): the link and the packets go on, no tick runs, and the other PC is told.
 ## Before this PC's match has run a tick, the game is held by its card (the waiting card, the warning, the match-over card: UI's start menu and pause
 ## menu hold the sim, as main.gd's _hold_for_overlay does), not paused in a match: the link and the hello go on and nothing is said, so the friend's
@@ -511,6 +518,14 @@ func idle() -> void:
 		net.idle(now)
 	else:
 		net.frame(now, 0)   # the handshake, and the session's packets once it starts; frame 0 runs no tick
+	# The match-over card holds the game, so no tick runs the drop rule: ENet alone would take 3 to 5 minutes (PEER_TIMEOUT), with Play again waiting all that
+	# time. Judged here, after this frame's packets are in, so this PC's own long frame is never read as the friend's silence.
+	if cardDrop and net.session != null and SimCore.ended(gameHost.S) and net.heardAt >= 0.0 and now - net.heardAt > cardDropMs:
+		_checkDrop(now)
+		_cardGone = droppedAt >= 0
+		wantAgain = false   # a press from before the drop starts nothing: the other PC has been told goodbye
+	if _cardGone:
+		net.tr.send(now, {"hs": "bye"})
 	if peer != null:
 		peer.frame(now, FOREVER)
 	if two and entered and followInIdle:
@@ -919,13 +934,16 @@ func _checkDrop(now: float) -> void:
 	_note("the other PC has gone: %s from tick %d" % [_whoPlays(), droppedAt])
 
 
+var endQuiet: bool = false   # UI's switch (features.json lan_gone_after_end): once the match is over the banner only says they've gone
+
+
 ## The game's own notice of it, not only the window's title: a banner (the HUD shows the sim's banners), now and again for a while.
 ## It goes in the tick's output, which the game drains and clears; nothing of the sim's state is touched.
 func _notice(now: float, S: SimState) -> void:
 	if droppedAt < 0 or now - _droppedMs > NOTICE_FOR or (_noticeMs >= 0.0 and now - _noticeMs < NOTICE_EVERY):
 		return
 	_noticeMs = now
-	SimFx.banner(S, goneBanner(notices, S.hordeOn, _goneDown), "#ffd060", 2.2)
+	SimFx.banner(S, goneBanner(notices, S.hordeOn, _goneDown or (endQuiet and SimCore.ended(S))), "#ffd060", 2.2)
 	notices += 1
 
 
@@ -1004,6 +1022,8 @@ func netState(now: float) -> Dictionary:
 		if not two and (_carded or nextPick != "" or nextGround != "" or _theirs("pick") != "" or _theirs("ground") != ""):
 			over["friend"] = friendFighter()
 			over["ground"] = ground()
+		if cardDrop and wantAgain and net.heardAt >= 0.0 and now - net.heardAt > CARD_QUIET_MS:
+			over["quiet"] = true
 		return over
 	if net.remotePaused and (begun() or not quietBefore):   # a pause said before this PC's match began is about a card, or the last match
 		return {"state": "paused_by_friend"}
@@ -1067,6 +1087,8 @@ func _matchInfo() -> Dictionary:
 		info["waves"] = int(gameHost.setup_used.waves)   # the host's wave count (rulings-2026-12-20 section 4): the joining player sees it before the match
 	if gameHost.setup_used.has("pace"):
 		info["pace"] = String(gameHost.setup_used.pace)   # ... and its attack speed (docs/combat/game-speed.md)
+	if gameHost.setup_used.has("aiLevel"):
+		info["level"] = str(gameHost.setup_used.aiLevel)   # ... and the computer's level, for the joiner's card (UI)
 	if gameHost.setup_used.has("startKind"):
 		info["start"] = String(gameHost.setup_used.startKind)   # ... and the kind of ground the host picked (docs/ui/pick-your-ground.md section 3)
 	return info
@@ -1524,6 +1546,7 @@ func _rematchOpen() -> void:
 	shareMatch(local == 0)
 	droppedAt = -1
 	_goneDown = false
+	_cardGone = false
 	_droppedMs = -1.0
 	desyncReport = ""
 	_savedOver = false

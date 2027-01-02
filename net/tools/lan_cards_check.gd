@@ -437,9 +437,11 @@ func _initialize() -> void:
 	await _cancelRow()
 	await _leaveRow()
 	await _dropRows()
+	await _silentCardRow()
 	await _buildRow()
 	await _progressRow()
 	await _lostRow()
+	await _goneAfterEndRow()
 	await _auraRow()
 	await _wavesRow()
 	await _dialRow()
@@ -1135,6 +1137,52 @@ func _dropRows() -> void:
 	await _done([h, j])
 
 
+## The friend's PC goes quiet (no goodbye, the link still open) while this PC waits on its match-over card for Play again. With cardDrop on it is gone within
+## half a minute and the card stops waiting. Off (the control), the card still waits. Then the friend's PC runs again: it has been told goodbye, so its card
+## offers no Play again (without the goodbye it hears this PC's ordinary packets and still offers it).
+func _silentCardRow() -> void:
+	var was = UiData._feature_override.get("lan_card_drop")
+	for c in [[true, NetLan.CARD_DROP_MS], [false, NetLan.CARD_DROP_MS], [true, 20000.0]]:   # the third: the control, at the old 20 s
+		var on: bool = bool(c[0])
+		UiData.set_feature("lan_card_drop", on)   # UI's switch, which its HUD hands on each frame
+		var p: Array = await _inMatch(_endHook(ONE_ON_ONE), _endHook(ONE_ON_ONE), {"held": true, "mode": ONE_ON_ONE})
+		var h: PC = p[0]
+		var j: PC = p[1]
+		_frames([h, j], PILE_ON_END_FRAMES, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
+		h.link.lan.cardDrop = on
+		h.link.lan.cardDropMs = float(c[1])
+		h.hud.show_pause_menu(true)
+		j.hud.show_pause_menu(true)
+		_frames([h, j], 120)
+		h.hud.pause_menu_choose("again")
+		_frames([h, j], 30)
+		_frames([h], 600)    # 10 s of nothing from the friend: not yet
+		var early: bool = h.hud.lan.gone
+		_frames([h], 1200)   # 30 s
+		var waiting_words: String = str(h.hud.pause_menu_plan()["facts_lines"])
+		var waiting_menu: bool = h.hud._pm_ids().has("menu")
+		_frames([h], 1800)   # 60 s: a friend who pressed Play again second may still be building the next match
+		var at_sixty: bool = h.hud.lan.gone
+		if float(c[1]) < 60000.0:
+			ok(at_sixty, "silent at the card, control: at the old 20 s a friend silent for 60 s is dropped")
+			await _done([h, j])
+			continue
+		if on:
+			ok(not at_sixty and waiting_menu and waiting_words.contains("Still waiting for your friend"), "silent at the card: not dropped at 60 s after Play again, the card says it is still waiting and Main menu stays (%s %s; %s)" % [at_sixty, waiting_menu, waiting_words])
+		_frames([h], 3900)   # 125 s
+		var words: String = str(h.hud.pause_menu_plan()["facts_lines"])
+		if on:
+			ok(h.game.held and not early and h.hud.lan.gone and words.contains("start a new game") and not words.contains("press Play again") and not h.hud._pm_ids().has("again"),
+				"silent at the card: not after 10 s, gone by 125 s, and the card stops waiting (%s %s; %s)" % [early, h.hud.lan.gone, words])
+			_frames([h, j], 120)   # the friend's PC runs again
+			ok(j.hud.lan.over == "left" and not j.hud._pm_ids().has("again") and h.link.lan.rematches == 0 and j.link.lan.rematches == 0,
+				"silent at the card, and back: the friend was told goodbye, its card offers no Play again, and no match starts (over '%s', again %s, rematches %d and %d)" % [j.hud.lan.over, j.hud._pm_ids().has("again"), h.link.lan.rematches, j.link.lan.rematches])
+		else:
+			ok(h.game.held and not h.hud.lan.gone and h.hud.lan.over == "waiting", "silent at the card, switch off: 125 s on, Play again still waits for a friend who isn't there (%s '%s')" % [h.hud.lan.gone, h.hud.lan.over])
+		await _done([h, j])
+	UiData.set_feature("lan_card_drop", was)
+
+
 ## The link lost before the match (Orb's LAN test of d0e047ef: ENet dropped the joiner during a big planet's last frame, and both cards said
 ## "getting ready" for ever). The joiner has pressed I understand; both links close. Each PC's card fails, "lost", and neither waits on.
 func _lostRow() -> void:
@@ -1152,6 +1200,31 @@ func _lostRow() -> void:
 	ok(both and none, "lost: a link that closes before the match fails the card on both PCs, \"lost\", and no match starts (%s %s; cards %s %s, reasons %s %s; host %s; joiner %s)" % [both, none,
 		h.hud.lan.card, j.hud.lan.card, h.hud.lan.reason, j.hud.lan.reason, str(_names(h).slice(-3)), str(_names(j).slice(-3))])
 	await _done([h, j])
+
+
+## The friend leaves a match that is over: with endQuiet on, the banners only say they've gone. Off (the control), the second says the computer plays its fighter.
+func _goneAfterEndRow() -> void:
+	var was = UiData._feature_override.get("lan_gone_after_end")
+	var heard: Dictionary = {}
+	for quiet in [true, false]:
+		UiData.set_feature("lan_gone_after_end", quiet)   # UI's switch, which its HUD hands on each frame
+		var p: Array = await _inMatch(_endHook(ONE_ON_ONE), _endHook(ONE_ON_ONE), {"mode": ONE_ON_ONE})
+		var h: PC = p[0]
+		var j: PC = p[1]
+		_frames([h, j], PILE_ON_END_FRAMES, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
+		h.link.lan.endQuiet = quiet
+		j.link.leave()
+		var said: Dictionary = {}
+		var hear := func() -> bool:
+			for e in h.game.host.S.out.fx:
+				if str(e.type) == "banner" and (str(e.text).begins_with("THE OTHER PC") or str(e.text).begins_with("THE COMPUTER PLAYS") or str(e.text).begins_with("YOU PLAY ON")):
+					said[str(e.text)] = true
+			return false
+		_frames([h, j], 600, hear)
+		heard[quiet] = said.keys()
+		await _done([h, j])
+	UiData.set_feature("lan_gone_after_end", was)
+	ok(heard[true] == ["THE OTHER PC HAS GONE"] and (heard[false] as Array).has("THE COMPUTER PLAYS ITS FIGHTER"), "gone after the end: the banners only say they've gone (%s); off, they say the computer plays on (%s)" % [str(heard[true]), str(heard[false])])
 
 
 ## Each player's aura over the network (NP-02): sent in the hello, the friend's cleaned on arrival, never in the match key or a hash.
