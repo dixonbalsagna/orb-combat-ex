@@ -1,0 +1,119 @@
+World: three checks. landing_reach: on a field world the craters are the store's records, so the ground compared is deform and the store. beam_reach: the long shot asks that a house beside him is hurt, not that it falls, with a control. town_room: a city's half is rounded down. Checks only, on perf/joined-13 + 16-checks. NOT parsed, not run.
+diff --git a/sim/world/tools/beam_reach_check.gd b/sim/world/tools/beam_reach_check.gd
+index 5050a90..85e690c 100644
+--- a/sim/world/tools/beam_reach_check.gd
++++ b/sim/world/tools/beam_reach_check.gd
+@@ -8,6 +8,10 @@ const BODY_BH: float = 12.0   # a house this near the thrown body as it falls is
+ 
+ 
+ ## The houses that fell with no body's blow, each as [bh from the firer, bh from where the enemy hung, bh from his body as it fell] to its nearest face; the enemy offBh off. The pour is _street's (beam_push_check.gd).
++var _hurtAt: Array = []   # after a pour: the houses hurt (fallen or not), each as [bh from the firer, bh from where the enemy hung]
++var _quiet: bool = false  # a control: the beam fired and no tick stepped
++
++
+ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	DirHorde.setPushForce(1)
+ 	var S := _stage([[5.0, 0.0, 1]], {"juggle": true, "bodyHit": true})
+@@ -27,6 +31,7 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	var x0: float = A.x
+ 	var z0: float = float(A.z) if S.depthOn else 0.0
+ 	var mx: float = M.x
++	var hp0: Array = stood.map(func(b): return b.hp)
+ 	DirBeamMove._s(A, DirBeamMove.M_FIRED, st)
+ 	DirBeamSpace.fire(S, A, st)
+ 	var beam = S.beams[S.beams.size() - 1]
+@@ -45,7 +50,7 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	var up: Array = stood.filter(func(b): return absf(SimWrap.sdx(x0, b.x)) < 250.0 * BH)
+ 	var splash: Dictionary = {}   # house -> true: a neighbour of a house the body hit (fighter.splashed, brunt.gd)
+ 	var beside: Dictionary = {}   # house -> how far the enemy's body was, in bh, on the tick it came down
+-	for t in range(360):
++	for t in range(0 if _quiet else 360):
+ 		if not went:
+ 			A.power = 0.0 if st < 3 or tier > 1 else 100.0
+ 			A.ki = 100.0
+@@ -67,6 +72,11 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 			if not h.alive:
+ 				beside[int(h.idx)] = SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(M.x, h.x)) - SimBox.halfX(h)), maxf(0.0, absf(h.z - (float(M.z) if S.depthOn else 0.0)) - SimBox.halfZ(h))) / BH
+ 				up.remove_at(u)
++	_hurtAt = []
++	for at_i in range(stood.size()):
++		var w = stood[at_i]
++		if w.hp < float(hp0[at_i]) - 0.001:
++			_hurtAt.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, w.x)) - SimBox.halfX(w)), maxf(0.0, absf(w.z - z0) - SimBox.halfZ(w))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, w.x)) - SimBox.halfX(w)), maxf(0.0, absf(w.z - z0) - SimBox.halfZ(w))) / BH])
+ 	var out: Array = []
+ 	for b in stood:
+ 		if not b.alive and not hit.has(int(b.idx)):
+@@ -150,6 +160,7 @@ func _runs() -> void:
+ 	# A long shot: the enemy 20 bh off at form 1 (reach 10). The place it strikes is still hurt, and nothing else past the reach.
+ 	var at_him: int = 0
+ 	var beyond: int = 0
++	var quiet_hurt: int = 0
+ 	var G2 := _stage([])
+ 	var shots: Array = []   # [the firer's x, the house's maxhp, its place]: picked by what stands there, a front house 20 bh on, the smallest first
+ 	var front: Array = G2.buildings.filter(func(b): return b.alive and b.kind == "house" and b.landmark == 0 and float(b.z) <= WorldBrunt.BR_Z_FRONT and -float(b.z) <= WorldBrunt.BR_Z_BACK and not WorldTerrain.seaAt(G2, SimWrap.wrap(b.x - 20.0 * BH)))
+@@ -164,12 +175,17 @@ func _runs() -> void:
+ 		for p in shots:
+ 			WorldStructures.setBeamReach(true)
+ 			for d in _fallen(float(p[0]), st, 1, 20.0):
+-				if d[0] > float(reach[0]) + 1.0:
+-					if d[1] <= float(br.hitBh[0]) + 1.0:
+-						at_him += 1
+-					else:
+-						beyond += 1
+-	ok(at_him > 0 and beyond == 0, "enemy 20 bh off at form 1: houses beside him fall (%d), none past the reach outside the circle (%d)" % [at_him, beyond])
++				if d[0] > float(reach[0]) + 1.0 and d[1] > float(br.hitBh[0]) + 1.0:
++					beyond += 1
++			for d in _hurtAt:   # a form 1 beam may only hurt a house (Orb: beams were overtuned against buildings at low forms): hurt is what is asked of it
++				if d[0] > float(reach[0]) + 1.0 and d[1] <= float(br.hitBh[0]) + 1.0:
++					at_him += 1
++			_quiet = true
++			_fallen(float(p[0]), st, 1, 20.0)
++			quiet_hurt += _hurtAt.size()
++			_quiet = false
++	ok(at_him > 0 and beyond == 0, "enemy 20 bh off at form 1: houses beside him are hurt (%d), none past the reach outside the circle falls (%d)" % [at_him, beyond])
++	ok(quiet_hurt == 0, "control: with the beam fired and no tick stepped, no house is hurt (%d)" % quiet_hurt)
+ 	WorldStructures.setBeamReach(false)
+ 	ok(pastOff > 0, "control: with the limit off houses fall past the reach (%d)" % pastOff)
+ 	_body()
+diff --git a/sim/world/tools/landing_reach_check.gd b/sim/world/tools/landing_reach_check.gd
+index 9c762fb..c115a2d 100644
+--- a/sim/world/tools/landing_reach_check.gd
++++ b/sim/world/tools/landing_reach_check.gd
+@@ -44,7 +44,7 @@ func _run(form: float, cap: float, bare: bool = false) -> Dictionary:
+ 	if bare:   # no house standing: the ground then holds the blast's own craters and no heap
+ 		for b in S.buildings:
+ 			b.alive = false
+-	var fresh: PackedByteArray = var_to_bytes(S.deform)
++	var fresh: PackedByteArray = var_to_bytes([S.deform, S.store])   # on a field world the craters are the store's records, not deform
+ 	var D = S.fighters[0]
+ 	var A = S.fighters[1]
+ 	var hp0: Array = []
+@@ -95,7 +95,7 @@ func _run(form: float, cap: float, bare: bool = false) -> Dictionary:
+ 				if Vector2(maxf(0.0, absf(SimWrap.sdx(float(sp[0]), b.x)) - b.w / 2.0), maxf(0.0, absf(float(sp[1]) - b.z) - SimBox.halfZ(b))).length() <= CAP:
+ 					inFelled += 1
+ 					break
+-	var ground: PackedByteArray = var_to_bytes(S.deform)
++	var ground: PackedByteArray = var_to_bytes([S.deform, S.store])
+ 	SimCore.dispose(S)
+ 	return {"inFelled": inFelled, "hurt": hurt, "far": far, "felled": felled, "ground": ground, "dug": ground != fresh, "houses": most}
+ 
+diff --git a/sim/world/tools/town_room_check.gd b/sim/world/tools/town_room_check.gd
+index 8106abe..8331284 100644
+--- a/sim/world/tools/town_room_check.gd
++++ b/sim/world/tools/town_room_check.gd
+@@ -245,13 +245,13 @@ func _initialize() -> void:
+ 				low = mini(low, mini(rec, gr))
+ 				var share: float = minf(float(rec) / float(maxi(1, off[id][0])), float(gr) / float(maxi(1, off[id][1])))
+ 				worst = minf(worst, share)
+-				if rec < 30 or gr < 30 or share < 0.5:
++				if rec < 30 or gr < 30 or rec < int(off[id][0]) / 2 or gr < int(off[id][1]) / 2:   # half, rounded down (the EP's bar)
+ 					bad.append("%d%s %d/%d of %d/%d" % [id, " (first line)" if held.has(id) else "", rec, gr, off[id][0], off[id][1]])
+ 			for id in held:
+ 				if on.has(int(id)):
+ 					print("     planet %d look %d: first-line city %d holds %d by record, %d by ground (today %d and %d)" % [planet, lk, int(id), on[int(id)][0], on[int(id)][1], off[int(id)][0], off[int(id)][1]])
+ 			print("     planet %d %s: %d buildings (%.0f in 100 of today's); the smallest city %d, the worst share %.2f" % [planet, L.name, S.buildings.size(), 100.0 * float(S.buildings.size()) / float(offN), low, worst])
+-			_say(bad.is_empty(), "planet %d %s: no city under 30 or under half of today's%s" % [planet, L.name, "" if bad.is_empty() else " (%d: %s)" % [bad.size(), ", ".join(bad.slice(0, 6))]])
++			_say(bad.is_empty(), "planet %d %s: no city under 30 or under half of today's (rounded down)%s" % [planet, L.name, "" if bad.is_empty() else " (%d: %s)" % [bad.size(), ", ".join(bad.slice(0, 6))]])
+ 			var over: int = 0
+ 			for id in on:
+ 				over += 1 if _laying(id) > 2 else 0

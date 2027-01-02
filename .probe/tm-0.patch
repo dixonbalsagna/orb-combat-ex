@@ -1,0 +1,66 @@
+World: two checks, staged by what stands there. beam_reach_check: the long shot picks front houses 20 bh on (smallest first) and prints them; the body's blow is struck twice (a first blast may leave a house standing) and prints what it hit. landing_reach_check: also runs the bare landing twice with the cap off and prints how many bytes differ each way. Checks only, on perf/joined-13. NOT parsed, not run.
+diff --git a/sim/world/tools/beam_reach_check.gd b/sim/world/tools/beam_reach_check.gd
+index 9226cda..5050a90 100644
+--- a/sim/world/tools/beam_reach_check.gd
++++ b/sim/world/tools/beam_reach_check.gd
+@@ -86,7 +86,10 @@ func _body() -> void:
+ 			var S := _stage([])
+ 			var picks: Array = S.buildings.filter(func(b): return b.alive and b.kind == "house" and b.landmark == 0 and absf(b.z) < 100.0 * BH)
+ 			var h = picks[0]
+-			WorldStructures.bodyArea(S, h.x, WorldStructures.baseY(S, h) + 5.0, 6.0 * BH, 1.0e9, S.fighters[0], 0.0, h.z + back * BH)
++			var had: Array = [h.hp, h.maxhp, int(h.place)]
++			for n in 2:   # a first blast may leave a house standing (stages.json leaveFrac); the second finishes it
++				WorldStructures.bodyArea(S, h.x, WorldStructures.baseY(S, h) + 5.0, 6.0 * BH, 1.0e9, S.fighters[0], 0.0, h.z + back * BH)
++			print("    body blow, switch %s, %.0f bh back: the house (hp %.0f of %.0f, place %d) %s" % [on, back, had[0], had[1], had[2], "stands" if h.alive else "falls"])
+ 			stood.append(h.alive)
+ 			SimCore.dispose(S)
+ 	P["bodyDepth"] = was
+@@ -147,8 +150,18 @@ func _runs() -> void:
+ 	# A long shot: the enemy 20 bh off at form 1 (reach 10). The place it strikes is still hurt, and nothing else past the reach.
+ 	var at_him: int = 0
+ 	var beyond: int = 0
++	var G2 := _stage([])
++	var shots: Array = []   # [the firer's x, the house's maxhp, its place]: picked by what stands there, a front house 20 bh on, the smallest first
++	var front: Array = G2.buildings.filter(func(b): return b.alive and b.kind == "house" and b.landmark == 0 and float(b.z) <= WorldBrunt.BR_Z_FRONT and -float(b.z) <= WorldBrunt.BR_Z_BACK and not WorldTerrain.seaAt(G2, SimWrap.wrap(b.x - 20.0 * BH)))
++	front.sort_custom(func(a, c): return a.maxhp < c.maxhp)
++	for h in front:
++		var at_x: float = SimWrap.wrap(h.x - 20.0 * BH)
++		if shots.size() < 4 and shots.all(func(s): return absf(SimWrap.sdx(s[0], at_x)) > 60.0 * BH):
++			shots.append([at_x, h.maxhp, int(h.place)])
++	SimCore.dispose(G2)
++	print("    long shot: %d front houses to pick from; taken (firer's x, maxhp, place) %s" % [front.size(), str(shots)])
+ 	for st in [1, 3]:
+-		for p in at:
++		for p in shots:
+ 			WorldStructures.setBeamReach(true)
+ 			for d in _fallen(float(p[0]), st, 1, 20.0):
+ 				if d[0] > float(reach[0]) + 1.0:
+diff --git a/sim/world/tools/landing_reach_check.gd b/sim/world/tools/landing_reach_check.gd
+index 661f04f..9c762fb 100644
+--- a/sim/world/tools/landing_reach_check.gd
++++ b/sim/world/tools/landing_reach_check.gd
+@@ -18,6 +18,14 @@ func _say(ok: bool, what: String) -> void:
+ 
+ 
+ ## A stretch of slams in one downtown. Returns the houses that lost hit points, the times a landing hurt one at FAR or more from it, the felled, and the ground.
++func _differ(a: PackedByteArray, b: PackedByteArray) -> int:
++	var n: int = absi(a.size() - b.size())
++	for i in range(mini(a.size(), b.size())):
++		if a[i] != b[i]:
++			n += 1
++	return n
++
++
+ func _run(form: float, cap: float, bare: bool = false) -> Dictionary:
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, 1, {}, {"intro": false})
+@@ -111,6 +119,9 @@ func _init() -> void:
+ 		# A fallen house's rubble is ground too where heaps are not records (main's rows), and fewer fall with the limit on: the craters are compared with none standing.
+ 		var bare0: Dictionary = _run(float(t), 0.0, true)
+ 		var bare1: Dictionary = _run(float(t), CAP, true)
++		var again: Dictionary = _run(float(t), 0.0, true)   # the same run a second time: whether two runs can be held to the byte at all
++		print("     form %d, no house standing: bytes of ground that differ, cap off and on %d, cap off twice %d" % [t, _differ(bare0.ground, bare1.ground), _differ(bare0.ground, again.ground)])
++		_say(bare0.ground == again.ground, "form %d: the same run twice gives the same ground (no house standing)" % t)
+ 		_say(bare0.dug and bare0.ground == bare1.ground, "form %d: the crater is the same byte for byte (no house standing, so no heap)" % t)
+ 	_say(farOff > 0, "control: with the limit off some house %.0f bh or more away is hurt (%d)" % [FAR / BH, farOff])
+ 	print("LANDING REACH CHECK: %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])
