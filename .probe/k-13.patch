@@ -1,0 +1,284 @@
+World: switch beam_reach (off): past 10/14/20/28 bh by form from the firer a beam scars a house and fells none, its digging included; check pours Combat's real beams. Lines in sim/director/beam.gd for Combat. On 2dc39fbd1 after beam-push-5, beam-ground 1-6 (check needs Combat's beam-counts too). NOT parsed, not run.
+diff --git a/data/biomes/stages.json b/data/biomes/stages.json
+index 4d3fe89..08a056a 100644
+--- a/data/biomes/stages.json
++++ b/data/biomes/stages.json
+@@ -13,5 +13,10 @@
+     "_about": "A small house whose ground is dug away breaks with it (docs/design/rulings-2026-12-22.md section 11). enabled: on, a house under five floors (not a landmark) whose ground under its middle or a side is more than dropBh body heights below what it was built on falls on the tick of the dig, whatever its hit points; a beam's level limit does not count it. A felled pack body's landing or blast at tiers 1 and 2 breaks none. Folded into a replay's data hash only when on.",
+     "enabled": false,
+     "dropBh": 1.0
++  },
++  "beamReach": {
++    "_about": "beam_reach: past this far from the one who fired it (body heights, to the house's nearest face; by form 1 to 4) a beam scars a house and fells none, and its digging takes no house. Folded into a replay's data hash only when on.",
++    "enabled": false,
++    "bh": [10, 14, 20, 28]
+   }
+ }
+diff --git a/sim/director/beam.gd b/sim/director/beam.gd
+index 8072f7c..fb1c1fd 100644
+--- a/sim/director/beam.gd
++++ b/sim/director/beam.gd
+@@ -912,10 +912,13 @@ static func _blast(S: SimState, A, x: float, y: float, r: float) -> void:
+ 	for b in S.beams:
+ 		if b.A == A:
+ 			bm = b
++	WorldStructures.beamReachOn(S, A, bm.ox if bm != null else A.x)   # beam_reach (stages.json)
+ 	if bm == null:
+ 		WorldStructures.explode(S, x, y, r, A, float(A.ld.beamStructure[_tierIx(A)]), maxi(1, int(SimMathx.jround(float(A.ld.beamLevelCapShare[_tierIx(A)]) * WorldStructures.ringCount(S)))), BEAM_KEEP, WorldStructures.beamZ(null, x, y))
++		WorldStructures.beamReachOff()
+ 		return
+ 	bm.levelled += WorldStructures.explode(S, x, y, r, A, bm.sf, maxi(0, bm.cap - bm.levelled), BEAM_KEEP, WorldStructures.beamZ(bm, x, y))
++	WorldStructures.beamReachOff()
+ 
+ 
+ static func fireBeam(S: SimState, A, ox: float, oy: float, ux: float, uy: float, len: float, variant: String) -> void:
+@@ -936,7 +939,9 @@ static func fireBeam(S: SimState, A, ox: float, oy: float, ux: float, uy: float,
+ 
+ static func sampleBeam(S: SimState, b, s: float) -> void:
+ 	SimField.far()
++	WorldStructures.beamReachOn(S, b.A, b.ox)
+ 	_sampleBeamRead(S, b, s)
++	WorldStructures.beamReachOff()
+ 	SimField.near()
+ 
+ 
+@@ -948,7 +953,9 @@ static func _sampleBeamRead(S: SimState, b, s: float) -> void:
+ ## a place the stream has carved already, under its front: the groove and the looks as every tick before, not the buildings and trees again.
+ static func sampleAt(S: SimState, b, x: float, y: float, uy: float, hurt: bool = true) -> void:
+ 	SimField.far()
++	WorldStructures.beamReachOn(S, b.A, b.ox)
+ 	_sampleRead(S, b, x, y, uy, hurt)
++	WorldStructures.beamReachOff()
+ 	SimField.near()
+ 
+ 
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index bc88dc2..9663472 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -62,7 +62,42 @@ static func stagesErrors() -> Array:
+ static func stagesHash() -> String:
+ 	if not _stLoaded:
+ 		_stLoad()
+-	return _stHash + "+undermine:" + str(_umDrop) if _umOn else _stHash
++	var h: String = _stHash + "+undermine:" + str(_umDrop) if _umOn else _stHash
++	return h + "+beamreach:" + str(_brBh) if _brOn else h
++
++
++## ---- beam_reach (stages.json beamReach): past its form's reach from the firer a beam scars a house and fells none, its own digging included ----
++static var _brOn: bool = false
++static var _brBh: PackedFloat64Array = PackedFloat64Array()   # units, by form
++# Set by DirBeam around a beam's own harm and cleared in the same call: never carried over a tick. beamReach < 0: no limit.
++static var beamReach: float = -1.0
++static var beamFromX: float = 0.0
++static var beamFromZ: float = 0.0
++
++
++## Checks only.
++static func setBeamReach(on: bool) -> void:
++	if not _stLoaded:
++		_stLoad()
++	_brOn = on
++
++
++static func beamReachOn(S: SimState, A, x: float) -> void:
++	if not _stLoaded:
++		_stLoad()
++	if _brOn and not _brBh.is_empty():
++		beamReach = _brBh[clampi(int(A.tier) - 1, 0, _brBh.size() - 1)]
++		beamFromX = x
++		beamFromZ = float(A.z) if S.depthOn else 0.0
++
++
++static func beamReachOff() -> void:
++	beamReach = -1.0
++
++
++## Is the nearest face of b farther from the firer than the reach?
++static func pastReach(b) -> bool:
++	return beamReach >= 0.0 and SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(beamFromX, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - beamFromZ) - SimBox.halfZ(b))) > beamReach
+ 
+ 
+ ## ---- a small house whose ground is dug away (stages.json undermine; rulings-2026-12-22.md section 11) ----
+@@ -177,7 +212,7 @@ static func undermined(S: SimState, x: float, reach: float, cause) -> int:
+ 		if absf(SimWrap.sdx(x, b.x)) - 0.5 * b.w > reach:
+ 			continue
+ 		# (No cut by depth: it measured from the fight's line, not from the hole, so a row of houses behind the line was never asked. holeDrop reads the ground at the house's own depth.)
+-		if holeDrop(S, bi, b) <= _umDrop:
++		if pastReach(b) or holeDrop(S, bi, b) <= _umDrop:   # (beam_reach: a beam's digging past its reach takes no house)
+ 			continue
+ 		damageBuilding(S, b, b.hp, cause, "burst", x, 0.0)
+ 		fell += 1
+@@ -245,8 +280,14 @@ static func _stLoad() -> void:
+ 	var um: Dictionary = j.get("undermine", {})
+ 	_umOn = bool(um.get("enabled", false))
+ 	_umDrop = float(um.get("dropBh", 1.0)) * BH
++	var br: Dictionary = j.get("beamReach", {})
++	_brOn = bool(br.get("enabled", false))
++	_brBh = PackedFloat64Array()
++	for v in br.get("bh", []):
++		_brBh.append(float(v) * BH)
+ 	var kept: Dictionary = j.duplicate()
+ 	kept.erase("undermine")   # its part of the hash is added by stagesHash, only while on
++	kept.erase("beamReach")   # the same
+ 	var h := SimHash.Hasher.new()
+ 	h.text("biomes.stages")
+ 	FighterData._canon(h, kept)
+@@ -1019,6 +1060,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 		var kp: float = keep if (capLeft >= 0 and levelled >= capLeft and not own) else 0.0
+ 		if inRing and ringCap >= 0 and ringLevelled >= ringCap:
+ 			kp = RING_KEEP
++		if pastReach(b):   # beam_reach: scarred and left standing
++			kp = maxf(kp, keep)
+ 		var dd: float = dmg * (1.0 - SimMathx.jclamp(d / r, 0.0, 1.0) * 0.7)
+ 		var lv: float = leaveFrac()
+ 		if not beam and lv > 0.0 and b.hp > lv * b.maxhp * 1.0001:   # a blast cannot finish a standing building (stages.json leaveFrac): it leaves it at that share and the next blast takes it (the factor: what the first blast left can sit a rounding bit above the cap, and the second must still finish it)
+diff --git a/sim/world/tools/beam_reach_check.gd b/sim/world/tools/beam_reach_check.gd
+new file mode 100644
+index 0000000..c8b0a8c
+--- /dev/null
++++ b/sim/world/tools/beam_reach_check.gd
+@@ -0,0 +1,109 @@
++extends "res://sim/director/tools/beam_push_check.gd"
++## beam_reach (stages.json beamReach): Combat's real beams down the same streets with the limit off and on. No house falls past the reach; within it at least 9 in 10
++## of today's. A house the thrown enemy strikes is not the beam's and is not counted.
++## Run: godot --headless --path . --script res://sim/world/tools/beam_reach_check.gd     Needs Combat's beam-push-5 and beam-counts.
++
++
++## The houses that fell with no body's blow, each as bh from the firer to its nearest face. The pour is _street's (beam_push_check.gd).
++func _fallen(x: float, st: int, tier: int) -> Array:
++	DirHorde.setPushForce(1)
++	var S := _stage([[5.0, 0.0, 1]], {"juggle": true, "bodyHit": true})
++	var A = S.fighters[0]
++	var M = S.fighters[SimHorde.seats]
++	A.tier = tier
++	A.ki = 100.0
++	M.hd.worth = 1.0
++	M.x = SimWrap.wrap(x + 5.0 * BH)
++	M.y = SimFighter.floorFor(S, M, M.x, M.z)
++	A.x = x
++	A.y = M.y
++	S.horde.mark[0] = SimHorde.seats
++	DirHorde._ts(A, DirHorde.T_ON, 1)
++	var stood: Array = S.buildings.filter(func(b): return b.alive)
++	var x0: float = A.x
++	var z0: float = float(A.z) if S.depthOn else 0.0
++	DirBeamMove._s(A, DirBeamMove.M_FIRED, st)
++	DirBeamSpace.fire(S, A, st)
++	var beam = S.beams[S.beams.size() - 1]
++	var ux: float = SimWrap.sdx(beam.ox, M.x)
++	var uy: float = M.y + DirBeamSpace.CHEST - beam.oy
++	var n: float = SimDetMath.hypot(ux, uy)
++	beam.ux = ux / n
++	beam.uy = uy / n
++	beam.aimX = beam.ux
++	beam.aimY = beam.uy
++	beam.len = beam.reachS
++	if beam.segOn:
++		SimBeamSeg.start(S, beam, beam.ux, beam.uy, false)
++	var hit := {}
++	var went: bool = false
++	for t in range(360):
++		if not went:
++			A.power = 0.0 if st < 3 or tier > 1 else 100.0
++			A.ki = 100.0
++			M.hd.phase = 5
++			M.hd.t = S.tick + 1000
++		var i := SimIntent.new()
++		i.mode = 0
++		SimCore.step(S, [i, null, null, null, null])
++		went = went or DirHorde.broken(M) or M.out or M.hd.phase == 6
++		for e in S.out.fx:
++			if e.type == "building_hit" and int(e.actor) >= 0 and S.fighters[int(e.actor)] == M:
++				hit[int(e.b)] = true
++		S.out.fx.clear()
++		S.out.feed.clear()
++	var out: Array = []
++	for b in stood:
++		if not b.alive and not hit.has(int(b.idx)):
++			out.append(SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH)
++	SimCore.dispose(S)
++	return out
++
++
++## The parent's start-up sets the switches, calls its row lists and ends; only this file's rows run.
++func _rows() -> void:
++	pass
++
++
++func _slope() -> void:
++	pass
++
++
++func _against() -> void:
++	pass
++
++
++func _runs() -> void:
++	var reach: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/stages.json")).beamReach.bh
++	var G := _stage([])
++	var at: Array = _streets(G, 4)
++	SimCore.dispose(G)
++	ok(at.size() >= 2, "streets on planet 7: %s" % str(at))
++	var pastOff: int = 0
++	var pastOn: int = 0
++	var withinOff: int = 0
++	var withinOn: int = 0
++	for tier in [1, 2, 3, 4]:
++		var limit: float = float(reach[tier - 1]) + 1.0   # (the beam leaves from his hand, within 1 bh of him)
++		var row: Array = [0, 0, 0, 0]
++		for st in [1, 3]:
++			for p in at:
++				WorldStructures.setBeamReach(false)
++				var off: Array = _fallen(float(p[0]), st, tier)
++				WorldStructures.setBeamReach(true)
++				var on: Array = _fallen(float(p[0]), st, tier)
++				for d in off:
++					row[0 if d <= limit else 1] += 1
++				for d in on:
++					row[2 if d <= limit else 3] += 1
++					if d > limit:
++						print("    past: form %d, flash %d, street x %.0f: %.1f bh" % [tier, st, float(p[0]), d])
++		print("  form %d, reach %d bh: fell within / past it, off %d / %d, on %d / %d" % [tier, int(reach[tier - 1]), row[0], row[1], row[2], row[3]])
++		withinOff += row[0]
++		pastOff += row[1]
++		withinOn += row[2]
++		pastOn += row[3]
++	WorldStructures.setBeamReach(false)
++	ok(pastOff > 0, "control: with the limit off houses fall past the reach (%d)" % pastOff)
++	ok(pastOn == 0, "with it on, none does (%d)" % pastOn)
++	ok(withinOff > 0 and 10 * withinOn >= 9 * withinOff, "within the reach at least 9 in 10 of today's fall (%d of %d)" % [withinOn, withinOff])
+diff --git a/tools/schemas/biomes-stages.schema.json b/tools/schemas/biomes-stages.schema.json
+index ee13546..91e579e 100644
+--- a/tools/schemas/biomes-stages.schema.json
++++ b/tools/schemas/biomes-stages.schema.json
+@@ -54,7 +54,8 @@
+       "minimum": 0.05,
+       "maximum": 1,
+       "description": "One floors hit (a brunt or a shot through a skyscraper) wears a building's core by at most this share of its hit points. 1 is off; the loader clamps to 0.05..1."
+-    }
++    },
++    "beamReach": {"type": "object", "required": ["enabled", "bh"], "additionalProperties": false, "properties": {"_about": {"type": "string"}, "enabled": {"type": "boolean"}, "bh": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "exclusiveMinimum": 0, "maximum": 4000}}}, "description": "A beam's reach for felling houses, by form."}
+   },
+   "additionalProperties": false,
+   "patternProperties": {
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 13c9fc5..fbb38a2 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1041,6 +1041,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "beam_reach",
++      "what": "A beam knocks houses down only near the one who fired it (farther at higher forms); past that it scorches them and they stand.",
++      "owner": "World (sim/world/structures.gd, data/biomes/stages.json beamReach), lines in sim/director/beam.gd",
++      "file": "data/biomes/stages.json",
++      "path": ["beamReach", "enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "trench",
+       "what": "A body sliding along the ground digs a trench as it goes, with a heap where it stops.",

@@ -1,0 +1,306 @@
+diff --git a/sim/core/hash.gd b/sim/core/hash.gd
+index 4d446e8..ea5f266 100644
+--- a/sim/core/hash.gd
++++ b/sim/core/hash.gd
+@@ -280,6 +280,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 					out.append(float(x))
+ 			_obj(out, st, ["bi", "filled", "label", "leaveT", "shiftAt", "runKind", "runLen", "runMax", "sigLanded"])
+ 	if S.hordeOn:   # the horde's run: only when on
++		if S.hordePlaces != SimHorde.PLACES:
++			out.append(float(S.hordePlaces))
+ 		_obj(out, S.horde, SimHorde.HASHED_RUN)
+ 		if SimHorde.hostWaves():
+ 			out.append(float(S.horde.count))   # the host's wave count, only while play.hostWaves is on
+diff --git a/sim/core/horde.gd b/sim/core/horde.gd
+index c8f8343..103f982 100644
+--- a/sim/core/horde.gd
++++ b/sim/core/horde.gd
+@@ -27,7 +27,8 @@ static var _hash: String = ""
+ static var _errors: Array = []
+ static var on_: bool = false
+ static var seats: int = 2
+-static var places: int = 3
++const PLACES: int = 3   # the enemy places of a match whose setup names none; the data must say the same
++static var places: int = PLACES   # the running match's (S.hordePlaces): SimCore.step, setup and start keep it
+ static var wholeFight: bool = false
+ static var parkBh: float = 400.0
+ static var staggerTicks: int = 20
+@@ -67,8 +68,8 @@ static func _ensure() -> void:
+ 	perSeatJuggle = int(fl.get("perSeatJuggle", perSeat))
+ 	var jg = j.get("juggle", {})
+ 	jugOn_ = jg is Dictionary and jg.get("enabled") == true
+-	if seats != 2 or places != 3:
+-		_errors.append("fight/horde.json: the first size plays two seats and three places (five slots, SimRoster.MAX_BODIES)")
++	if seats != 2 or places != PLACES:
++		_errors.append("fight/horde.json: the first size plays two seats and three places (five slots; a match asks for more places in its setup)")
+ 
+ 
+ static func enabled() -> bool:
+@@ -163,10 +164,20 @@ static func packCfg(kind: int) -> Dictionary:
+ 
+ 
+ ## A horde match's five slots from the setup's one or two fighters: the seats, then the places (SimCore._mFighters).
++static func placesOf(setup: Dictionary) -> int:   # setup "places": 1 to what the body limit leaves beside the seats; outside it, an error and PLACES
++	_ensure()
++	var n: int = int(setup.get("places", PLACES))
++	if n != PLACES and (n < 1 or seats + n > SimRoster.bodyLimit):
++		if not FighterData.quiet:
++			push_error("SimHorde.placesOf: %d enemy places are not 1 to %d; the match plays %d" % [n, SimRoster.bodyLimit - seats, PLACES])
++		return PLACES
++	return n
++
++
+ static func slots(setup: Dictionary) -> Array:
+ 	_ensure()
+ 	var s: Array = setup.get("slots", FighterData.order().slice(0, 2)).slice(0, seats)
+-	for k in range(places + flightsFor(setup)):
++	for k in range(placesOf(setup) + flightsFor(setup)):
+ 		s.append(String(packCfg(1).fighter))   # the fodder's fighter: a place's first body (and a flight slot's, never seen while it is free)
+ 	return s
+ 
+@@ -174,6 +185,7 @@ static func slots(setup: Dictionary) -> Array:
+ ## Each body's part for a new match (SimCore._mSetupsC, after the floor's start, which would set a parked body down).
+ static func setup(S: SimState, setup_: Dictionary) -> void:
+ 	_ensure()
++	places = S.hordePlaces
+ 	if S.hordeOn and S.fighters.size() != seats + places + flights(S):
+ 		if not FighterData.quiet:
+ 			push_error("SimHorde.setup: a horde match needs %d slots, this one has %d; the horde is off" % [seats + places + flights(S), S.fighters.size()])
+@@ -380,6 +392,7 @@ static func picked(setup_: Dictionary) -> bool:
+ ## with "startPicked" true, set by the host, so the other PC and the replay decide the same. "startKind" isn't read: over the network it names the kind
+ ## a "Surprise me" dealt too.
+ static func start(S: SimState, setup_: Dictionary = {}) -> void:
++	places = S.hordePlaces
+ 	if not S.hordeOn or not WorldBrunt.roofOn() or picked(setup_):
+ 		return
+ 	var ins: Array = []
+diff --git a/sim/core/replay.gd b/sim/core/replay.gd
+index dbdce46..a5613ed 100644
+--- a/sim/core/replay.gd
++++ b/sim/core/replay.gd
+@@ -123,6 +123,8 @@ static func header(seed: int, setup: Dictionary, ai: Dictionary, ticks: int = 0)
+ 	var su: Dictionary = WorldDefault.apply(setup, seed, true)   # the world the match plays (A-WORLD-01, as SimCore.beginMatch applies it): a replay names its planet
+ 	var rp := {"format": FORMAT, "v": V, "intent": SimIntent.VERSION, "data": dataHash(su), "seed": seed, "setup": su.duplicate(true),
+ 		"ai": ai.duplicate(), "ticks": ticks, "inputs": [], "toggles": [], "checkpoints": [], "final": ""}
++	if int(rp.setup.get("places", SimHorde.PLACES)) == SimHorde.PLACES:   # a saved match names its enemy places only when they aren't the usual number
++		rp.setup.erase("places")
+ 	if buildId() != "":
+ 		rp["build"] = buildId()   # a tree with no stamp writes nothing, so its replays are as they were
+ 	return rp
+diff --git a/sim/core/roster.gd b/sim/core/roster.gd
+index cb75fbb..f7439ed 100644
+--- a/sim/core/roster.gd
++++ b/sim/core/roster.gd
+@@ -37,7 +37,8 @@ static func createFighter(def: Dictionary, x: float, keys: String, ai: bool) ->
+ ## the pair as in a 1v1, and they are the principals: the two the match is between. A body past them (a guard) stands
+ ## GUARD_SPACING units beyond the second, and the next as far again, on the side away from the first. The director places
+ ## the ring from stage 2 on; until then they stand.
+-const MAX_BODIES: int = 5
++const MAX_BODIES: int = 16
++static var bodyLimit: int = MAX_BODIES   # what slotsOk and SimHorde.placesOf go by; only a check lowers it
+ const GUARD_SPACING: float = 150.0   # 2 bh: "her guards stand 2 bh behind her, along the street" (empress-guards.md)
+ 
+ 
+@@ -51,7 +52,7 @@ static func isPrincipal(S: SimState, f) -> bool:
+ ## True when slots names 2 to MAX_BODIES (+ extra: a horde's flight slots, sim/core/horde.gd) fighters the data has (the roster's or the bench's). The same id may come more
+ ## than once (a mirror, or two guards of one kind); a setup's names tell them apart in the feed.
+ static func slotsOk(slots, extra: int = 0) -> bool:
+-	if not (slots is Array) or slots.size() < 2 or slots.size() > MAX_BODIES + extra:
++	if not (slots is Array) or slots.size() < 2 or slots.size() > bodyLimit + extra:
+ 		return false
+ 	for id in slots:
+ 		if not (id is String) or not FighterData.has(id):
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index 03ffa1c..65d83b4 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -384,6 +384,8 @@ static func _mSetupsA(J: MatchJob) -> void:
+ 	SimWell.setup(S, setup)
+ 	SimKick.setup(S, setup)
+ 	S.hordeOn = setup.get("horde", SimHorde.enabled()) == true   # the horde: the data's switch (data/fight/horde.json), or the setup's
++	S.hordePlaces = SimHorde.placesOf(setup) if S.hordeOn else SimHorde.PLACES
++	SimHorde.places = S.hordePlaces
+ 	S.jugOn = SimJuggle.onFor(S, setup)   # the pack's juggle: horde.json juggle.enabled, or the setup's "juggle" (sim/core/juggle.gd)
+ 	S.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0   # GB-019's flight slots: horde.json flight.enabled, or the setup's "hordeFlight" (sim/core/horde.gd carry)
+ 	S.pairOn = setup.get("pair", SimPair.enabled()) == true   # two bodies held together: data/fight/pair.json's switch, or the setup's "pair" (sim/core/pair.gd)
+@@ -460,6 +462,7 @@ static func _arenaCols(setup: Dictionary) -> int:
+ ## list's end has none). Returns
+ ## false during hit-stop (no input consumed; the host keeps its key presses for the next tick), true otherwise.
+ static func step(S: SimState, inputs = null) -> bool:
++	SimHorde.places = S.hordePlaces   # placeEnd and isFlight answer for the match being stepped (a restored one too)
+ 	var live: bool = _step(S, inputs)
+ 	S.bindCheck()   # a tick that replaced the buildings or the trees (a world's tool) binds them again; the calm turn binds its own
+ 	SimState.sealFresh()   # the generation records this tick made (the calm turn's) are sealed before a snapshot can share them
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index c66148e..c232508 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -101,6 +101,7 @@ var slipOn: bool = false              # ... the slip's brake: power.json's dash.
+ var pace: String = ""                # the pack's attack speed this match plays (SimHorde.paceOf): the setup's "pace", a set of horde.json pace.sets; "" the file's own numbers
+ var hordeOn: bool = false             # the horde (sim/core/horde.gd): data/fight/horde.json's switch, or the setup's "horde"
+ var horde = null                      # ... HordeRun while S.hordeOn, null otherwise
++var hordePlaces: int = 3            # ... its enemy places in this match (setup "places", SimHorde.placesOf); 3 when absent, and hashed only when it isn't 3
+ var meetOn: bool = false              # the projectile meeting (sim/core/meet.gd): data/fight/meet.json's switch, or the setup's "meet"; off
+ var jugOn: bool = false               # the pack's juggle (sim/core/juggle.gd): data/fight/horde.json juggle.enabled, or the setup's "juggle", in a horde match only; off
+ var pairOn: bool = false             # two bodies held together (sim/core/pair.gd): data/fight/pair.json's switch, or the setup's "pair"; off, nothing is read and nothing is hashed
+diff --git a/sim/core/tools/horde_places_check.gd b/sim/core/tools/horde_places_check.gd
+new file mode 100644
+index 0000000..3d69858
+--- /dev/null
++++ b/sim/core/tools/horde_places_check.gd
+@@ -0,0 +1,90 @@
++extends SceneTree
++## The horde's enemy places as a match's own number (setup "places"; SimHorde.placesOf). Two seats and four places for 600 ticks
++## on a big field planet: the same on a second run and across a rollback, and a saved match of it plays back. At the usual three
++## nothing is written. The control lowers the body limit to 5, and four places are refused.
++##   godot --headless --path . --script res://sim/core/tools/horde_places_check.gd
++
++const BASE: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}
++const SEATS_IDLE: Dictionary = {"p1": false, "p2": false}
++const TICKS: int = 600
++
++var fails: int = 0
++
++
++func _ok(c: bool, what: String) -> void:
++	if c:
++		print("ok    " + what)
++	else:
++		fails += 1
++		print("FAIL  " + what)
++
++
++## Gameplay hashes every 60 ticks of a match with four places. back: at tick 240 a snapshot, 60 ticks on, restored, with the
++## static number left as another match would leave it. Also [the most places on the field at once, places used].
++func _run(back: bool) -> Dictionary:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 11, SEATS_IDLE, BASE.merged({"places": 4}))
++	var out: Dictionary = {"hashes": [], "bodies": S.fighters.size(), "places": S.hordePlaces, "end": SimHorde.placeEnd(), "most": 0, "used": {}}
++	var t: int = 0
++	var mark = null
++	var done: bool = false
++	while t < TICKS:
++		if back and not done and t == 240 and mark == null:
++			mark = NetSnapshot.take(S)
++		if back and not done and t == 300:
++			NetSnapshot.restore(S, mark)
++			SimHorde.places = SimHorde.PLACES
++			done = true
++			t = 240
++			out.hashes.resize(240 / 60)
++			continue
++		SimCore.step(S)
++		t += 1
++		var on: int = 0
++		for k in range(SimHorde.seats, mini(SimHorde.seats + 4, S.fighters.size())):
++			if not S.fighters[k].out:
++				on += 1
++				out.used[k] = true
++		out.most = maxi(out.most, on)
++		if t % 60 == 0:
++			out.hashes.append(SimHash.stateHash(S).gameplay)
++	out.stepped = SimHorde.placeEnd()
++	SimCore.dispose(S)
++	return out
++
++
++func _init() -> void:
++	var a: Dictionary = _run(false)
++	var flights: int = SimHorde.flightsFor(BASE)
++	_ok(a.places == 4 and a.end == 6 and a.bodies == 6 + flights, "two seats and four places: %d bodies (%d of them flight slots), places end at %d" % [a.bodies, flights, a.end])
++	print("      on the field at once, at most %d; places that took the field: %d of 4" % [a.most, a.used.size()])
++	var b: Dictionary = _run(false)
++	_ok(a.hashes.size() == TICKS / 60 and a.hashes == b.hashes, "a second run is the same every 60 ticks")
++	var c: Dictionary = _run(true)
++	_ok(c.hashes == a.hashes, "a rollback of 60 ticks ends the same")
++	_ok(c.stepped == 6, "the next tick after a restore puts the match's number back (places end at %d)" % c.stepped)
++
++	var S := SimCore.createSim()
++	var rec := SimReplay.recorder(S, 11, SEATS_IDLE, BASE.merged({"places": 4}))
++	for t in range(240):
++		rec.step([null, null])
++	var rp: Dictionary = JSON.parse_string(JSON.stringify(rec.finish()))
++	SimCore.dispose(S)
++	var pr: Dictionary = SimReplay.play(rp)
++	_ok(int(rp.setup.get("places", 3)) == 4 and pr.ok, "a saved match with four places says so and plays back (%s)" % String(pr.get("reason", "")))
++
++	var three: Dictionary = SimReplay.header(11, BASE.merged({"places": 3}), SEATS_IDLE)
++	var none: Dictionary = SimReplay.header(11, BASE, SEATS_IDLE)
++	_ok(not three.setup.has("places") and not none.setup.has("places") and three.data == none.data, "at three, nothing of it is written into a saved match")
++
++	SimRoster.bodyLimit = 5
++	FighterData.quiet = true
++	var R := SimCore.createSim()
++	SimCore.newMatch(R, 11, SEATS_IDLE, BASE.merged({"places": 4}))
++	_ok(R.hordeOn and R.hordePlaces == 3 and R.fighters.size() == 5 + flights, "CONTROL, the body limit at 5: four places are refused (%d places, %d bodies)" % [R.hordePlaces, R.fighters.size()])
++	SimCore.dispose(R)
++	FighterData.quiet = false
++	SimRoster.bodyLimit = SimRoster.MAX_BODIES
++
++	print("horde_places_check: %s" % ("ok" if fails == 0 else "%d check(s) failed" % fails))
++	quit(1 if fails > 0 else 0)
+diff --git a/sim/core/tools/parity.gd b/sim/core/tools/parity.gd
+index 6f2b99a..3b1eab1 100644
+--- a/sim/core/tools/parity.gd
++++ b/sim/core/tools/parity.gd
+@@ -4258,7 +4258,14 @@ func _guardRules() -> String:
+ ## and 1 are the pair; a body past them stands beyond the second, GUARD_SPACING apart, facing the first, with the first
+ ## as his opponent; he is idle unless the setup's ai names him. Matches of 3, 4 and 5 bodies run with the pair's AI and
+ ## replay to the same hash; the hash walks every body; the replay records every slot (a 1v1's header is as it was); an
+-## intro brings in the pair only, and digs no crater under a guard; six slots, or an unknown id, play the default pairing.
++## intro brings in the pair only, and digs no crater under a guard; more slots than a match holds, or an unknown id, play the default pairing.
++func _tooMany() -> Array:   # one slot more than a match holds
++	var a: Array = []
++	a.resize(SimRoster.MAX_BODIES + 1)
++	a.fill("RIVAL")
++	return a
++
++
+ func _nBodies() -> String:
+ 	var three: Array = ["PROTAGONIST", "RIVAL", "REFERENCE"]
+ 	var five: Array = ["PROTAGONIST", "RIVAL", "REFERENCE", "REFERENCE", "REFERENCE"]
+@@ -4357,10 +4364,10 @@ func _nBodies() -> String:
+ 	if K.craters.size() != 2:
+ 		return "the skipped intro dug %d craters with a guard present" % K.craters.size()
+ 	SimCore.dispose(K)
+-	# six slots, and an unknown id among five, play the default pairing
++	# one slot too many, and an unknown id among five, play the default pairing
+ 	FighterData.quiet = true
+ 	var out: String = ""
+-	for badSlots in [five + ["RIVAL"], ["PROTAGONIST", "RIVAL", "NOBODY"]]:
++	for badSlots in [_tooMany(), ["PROTAGONIST", "RIVAL", "NOBODY"]]:
+ 		var D := SimCore.createSim()
+ 		SimCore.newMatch(D, 5, {}, {"slots": badSlots})
+ 		if D.fighters.size() != 2 or D.fighters[0].id != "PROTAGONIST":
+@@ -4371,7 +4378,7 @@ func _nBodies() -> String:
+ 
+ 
+ ## A match's setup names the fighters the data has. Slots that are not 2 to 5 such fighters (an id nobody has, one id,
+-## six, a number) play the default pairing: the match is the default match to the hash.
++## too many, a number) play the default pairing: the match is the default match to the hash.
+ func _slotGuard() -> String:
+ 	var want: String = ""
+ 	var D := SimCore.createSim()
+@@ -4384,7 +4391,7 @@ func _slotGuard() -> String:
+ 	SimCore.dispose(D)
+ 	FighterData.quiet = true
+ 	var out: String = ""
+-	for bad in [["NOBODY", "RIVAL"], ["PROTAGONIST"], ["PROTAGONIST", "RIVAL", "REFERENCE", "REFERENCE", "REFERENCE", "REFERENCE"], [1, 2], []]:
++	for bad in [["NOBODY", "RIVAL"], ["PROTAGONIST"], _tooMany(), [1, 2], []]:
+ 		var S := SimCore.createSim()
+ 		SimCore.newMatch(S, 5, {}, {"slots": bad})
+ 		if S.fighters.size() != 2 or S.fighters[0].id != "PROTAGONIST" or S.fighters[1].id != "RIVAL":
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 2f3e749..e8d6b92 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -28,7 +28,8 @@
+     "render/camera/tests/second_match_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/camera/pending/second-match, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "render/vfx/tools/debris_ground_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/vfx/pending/debris-reads, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "sim/director/tools/pile_chase_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/director/pending/pile-chase, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+-    "sim/world/tools/lake_front_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/world/pending/lake-front, 29 December 2026) and gets its CI step in the commit that turns the switch on"
++    "sim/world/tools/lake_front_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/world/pending/lake-front, 29 December 2026) and gets its CI step in the commit that turns the switch on",
++    "sim/core/tools/horde_places_check.gd": "Simulation's, for a match that asks for more horde places than three. Not yet a CI step; run it when sim/core/horde.gd changes."
+   },
+   "ciGlobs": [
+     {

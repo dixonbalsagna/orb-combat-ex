@@ -1,0 +1,77 @@
+diff --git a/sim/core/horde.gd b/sim/core/horde.gd
+index f159685..979fa80 100644
+--- a/sim/core/horde.gd
++++ b/sim/core/horde.gd
+@@ -28,6 +28,7 @@ static var _errors: Array = []
+ static var on_: bool = false
+ static var seats: int = 2
+ const PLACES: int = 3   # the enemy places of a match whose setup names none; the data must say the same
++static var placesData: int = PLACES   # horde.json "places" (absent: PLACES): what a setup that names none gets
+ static var places: int = PLACES   # the running match's (S.hordePlaces): SimCore.step, setup and start keep it
+ static var wholeFight: bool = false
+ static var parkBh: float = 400.0
+@@ -58,7 +59,8 @@ static func _ensure() -> void:
+ 	_hash = h.hex()
+ 	on_ = j.get("enabled") == true
+ 	seats = int(j.seats)
+-	places = int(j.places)
++	placesData = int(j.get("places", PLACES))
++	places = placesData
+ 	wholeFight = j.hold.wholeFight == true
+ 	parkBh = float(j.respawn.parkBh)
+ 	staggerTicks = int(j.respawn.staggerTicks)
+@@ -68,8 +70,8 @@ static func _ensure() -> void:
+ 	perSeatJuggle = int(fl.get("perSeatJuggle", perSeat))
+ 	var jg = j.get("juggle", {})
+ 	jugOn_ = jg is Dictionary and jg.get("enabled") == true
+-	if seats != 2 or places != PLACES:
+-		_errors.append("fight/horde.json: the first size plays two seats and three places (five slots; a match asks for more places in its setup)")
++	if seats != 2 or placesData < PLACES or seats + placesData > SimRoster.MAX_BODIES:
++		_errors.append("fight/horde.json: the first size plays two seats and three places (two seats; places from three up to what the body limit leaves)")
+ 
+ 
+ static func enabled() -> bool:
+@@ -170,7 +172,7 @@ static func packCfg(kind: int) -> Dictionary:
+ ## A horde match's five slots from the setup's one or two fighters: the seats, then the places (SimCore._mFighters).
+ static func placesOf(setup: Dictionary) -> int:   # setup "places": 1 to what the body limit leaves beside the seats; outside it, an error and PLACES
+ 	_ensure()
+-	var n: int = int(setup.get("places", PLACES))
++	var n: int = int(setup.get("places", placesData))
+ 	if n != PLACES and (n < 1 or seats + n > SimRoster.bodyLimit):
+ 		if not FighterData.quiet:
+ 			push_error("SimHorde.placesOf: %d enemy places are not 1 to %d; the match plays %d" % [n, SimRoster.bodyLimit - seats, PLACES])
+diff --git a/sim/core/replay.gd b/sim/core/replay.gd
+index a5613ed..8b84432 100644
+--- a/sim/core/replay.gd
++++ b/sim/core/replay.gd
+@@ -123,7 +123,7 @@ static func header(seed: int, setup: Dictionary, ai: Dictionary, ticks: int = 0)
+ 	var su: Dictionary = WorldDefault.apply(setup, seed, true)   # the world the match plays (A-WORLD-01, as SimCore.beginMatch applies it): a replay names its planet
+ 	var rp := {"format": FORMAT, "v": V, "intent": SimIntent.VERSION, "data": dataHash(su), "seed": seed, "setup": su.duplicate(true),
+ 		"ai": ai.duplicate(), "ticks": ticks, "inputs": [], "toggles": [], "checkpoints": [], "final": ""}
+-	if int(rp.setup.get("places", SimHorde.PLACES)) == SimHorde.PLACES:   # a saved match names its enemy places only when they aren't the usual number
++	if int(rp.setup.get("places", SimHorde.placesData)) == SimHorde.placesData:   # a saved match names its enemy places only when they aren't the data's
+ 		rp.setup.erase("places")
+ 	if buildId() != "":
+ 		rp["build"] = buildId()   # a tree with no stamp writes nothing, so its replays are as they were
+diff --git a/sim/core/tools/horde_places_check.gd b/sim/core/tools/horde_places_check.gd
+index 3d69858..aab569b 100644
+--- a/sim/core/tools/horde_places_check.gd
++++ b/sim/core/tools/horde_places_check.gd
+@@ -77,6 +77,17 @@ func _init() -> void:
+ 	var none: Dictionary = SimReplay.header(11, BASE, SEATS_IDLE)
+ 	_ok(not three.setup.has("places") and not none.setup.has("places") and three.data == none.data, "at three, nothing of it is written into a saved match")
+ 
++	SimHorde.placesOf({})   # the data read
++	var was: int = SimHorde.placesData
++	SimHorde.placesData = 4
++	var D := SimCore.createSim()
++	SimCore.newMatch(D, 11, SEATS_IDLE, BASE)
++	_ok(D.hordePlaces == 4 and D.fighters.size() == 6 + flights, "horde.json says 4 and the setup nothing: four places (%d)" % D.hordePlaces)
++	SimCore.dispose(D)
++	var own: Dictionary = SimReplay.header(11, BASE.merged({"places": 3}), SEATS_IDLE)
++	_ok(int(own.setup.get("places", 0)) == 3, "a setup that asks for three then is kept in the saved match")
++	SimHorde.placesData = was
++
+ 	SimRoster.bodyLimit = 5
+ 	FighterData.quiet = true
+ 	var R := SimCore.createSim()

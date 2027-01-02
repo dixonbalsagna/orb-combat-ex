@@ -1,0 +1,59 @@
+World: beam_reach, print only: the check names how each house past the limit came down. A note in structures.gd, kept only while a check turns it on. Not for landing. On beam-ground 1-8. NOT parsed, not run.
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 9e6fc94..8874de8 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -106,6 +106,12 @@ static func beamReachOn(S: SimState, A, x: float, hitX: float = -1.0, hitZ: floa
+ 		beamHitZ = hitZ
+ 
+ 
++## Checks only: with noteFalls on, how each building came down, by its index: [the limit on (-1: none), its distance from the firer's end, the touch
++## circle's radius (-1: none), its distance from the touch, the mode, the keep the blow carried]. Nothing in the sim reads it.
++static var noteFalls: bool = false
++static var fellNote: Dictionary = {}
++
++
+ static func beamReachOff() -> void:
+ 	beamReach = -1.0
+ 
+@@ -856,6 +862,8 @@ static func damageBuilding(S: SimState, b, d: float, cause, mode: String = "burs
+ 	var gy: float = baseY(S, b)
+ 	if b.hp <= 0.0:
+ 		b.alive = false
++	if noteFalls:
++		fellNote[int(b.idx)] = [beamReach, _faceDist(b, beamFromX, beamFromZ), beamHitR, _faceDist(b, beamHitX, beamHitZ), mode, keep]
+ 		S.world.structuresLost += 1.0
+ 		WorldCollateral.fell(S, b, cause)   # the meters read the city wrecked: menace and power, anguish, the budget (bystanders.md sections 3 and 4)
+ 		if S.formsOn:   # forms: what fell and who brought it down, for the hero's Witness fill (sim/core/forms.gd; CD-05: the city wrecked, not the dead)
+diff --git a/sim/world/tools/beam_reach_check.gd b/sim/world/tools/beam_reach_check.gd
+index 11c66b4..752b2d2 100644
+--- a/sim/world/tools/beam_reach_check.gd
++++ b/sim/world/tools/beam_reach_check.gd
+@@ -19,6 +19,8 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	A.y = M.y
+ 	S.horde.mark[0] = SimHorde.seats
+ 	DirHorde._ts(A, DirHorde.T_ON, 1)
++	WorldStructures.noteFalls = true
++	WorldStructures.fellNote.clear()
+ 	var stood: Array = S.buildings.filter(func(b): return b.alive)
+ 	var x0: float = A.x
+ 	var z0: float = float(A.z) if S.depthOn else 0.0
+@@ -56,7 +58,7 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	var out: Array = []
+ 	for b in stood:
+ 		if not b.alive and not hit.has(int(b.idx)):
+-			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH])
++			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, int(b.idx)])
+ 	SimCore.dispose(S)
+ 	return out
+ 
+@@ -101,6 +103,9 @@ func _runs() -> void:
+ 					row[2 if d[0] <= limit or d[1] <= circle else 3] += 1
+ 					if d[0] > limit and d[1] > circle:
+ 						print("    past: form %d, flash %d, street x %.0f: %.1f bh" % [tier, st, float(p[0]), d[0]])
++						var nt: Array = WorldStructures.fellNote.get(d[2], [])
++						if not nt.is_empty():
++							print("      its fall: limit %.1f bh (under 0: none on), %.1f bh from the firer's end, circle %.1f bh, %.1f bh from its middle, %s, keep %.2f" % [nt[0] / BH, nt[1] / BH, nt[2] / BH, nt[3] / BH, nt[4], nt[5]])
+ 		print("  form %d, reach %d bh: fell on allowed ground / past it, off %d / %d, on %d / %d" % [tier, int(reach[tier - 1]), row[0], row[1], row[2], row[3]])
+ 		withinOff += row[0]
+ 		pastOff += row[1]

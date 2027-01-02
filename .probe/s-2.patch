@@ -1,0 +1,63 @@
+diff --git a/sim/director/tools/swarm_check.gd b/sim/director/tools/swarm_check.gd
+index 9dd4f02..c9afe41 100644
+--- a/sim/director/tools/swarm_check.gd
++++ b/sim/director/tools/swarm_check.gd
+@@ -61,7 +61,7 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
+ 		"cuts": 0, "moved": 0, "cutBad": 0, "cutNear": 1 << 20, "wait": 0, "came": 0, "slots": false, "hits": 0, "ends": {}, "downs": 0, "feed": 0, "struck": 0,
+ 		"early": 1 << 20, "other": 0, "unseen": 0, "startedOut": 0, "threes": 0, "changed": 0, "heldHit": 0, "heldWind": 0, "off": 0, "afterLeast": 1 << 20,
+ 		"ticks": 0, "kinds": {}, "cameRight": 0, "cameKnown": 0, "afterDown": 0, "waitAll": 0, "frozen": 0, "landNear": 1 << 20, "sides": 0, "beside": 0, "hangs": 0, "hangLeast": 1 << 20,
+-		"waitFar": 0, "sets": 0, "setsTwo": 0, "hungLeast": 1 << 20, "stayMost": 0, "farWinds": 0}
++		"waitFar": 0, "sets": 0, "timed": 0, "setsTwo": 0, "hungLeast": 1 << 20, "stayMost": 0, "farWinds": 0}
+ 	var due: Array = [-10000, -10000]        # the last blow's tick at each seat
+ 	var rear: Array = [-10000, -10000]
+ 	var landed: Array = [-10000, -10000]     # the last tick a blow came due at each seat, whatever became of it
+@@ -240,6 +240,7 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
+ 				if goes == 1 and int(waits.get("s%d" % k, 0)) == 0:   # it sets off
+ 					r.sets += 1
+ 					if DirSwarm._g(f, DirSwarm.W_COMES) != s + 1 and S.tick - (DirSwarm._g(f, DirSwarm.W_SINCE) - 1) < int(DirSwarm._lv(DirSwarm.cfg().waitTicks)):
++						r.timed += 1   # (the others pay a beaten friend back, or have waited past the bar: no time is asked of them)
+ 						r.hungLeast = mini(r.hungLeast, int(waits.get("b%d" % k, 0)))
+ 				waits["s%d" % k] = goes
+ 				var hung: int = int(waits.get("b%d" % k, 0))   # (30 ticks of it stand, however near the player comes after)
+@@ -284,6 +285,23 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
+ 	return r
+ 
+ 
++## Those who set off into the picture, over as many matches as it takes (12 at the most) until two of them had to hang back first; for the control (least 0) until one did so for under 30 ticks.
++## In a single match it can happen that each of them had waited past the bar, and then nothing is timed.
++func _sets(least: int) -> Dictionary:
++	var all: Dictionary = {"n": 0, "sets": 0, "timed": 0, "setsTwo": 0, "hungLeast": 1 << 20, "stayMost": 0}
++	for s in range(11, 23):
++		var m: Dictionary = _play(s, 1, false, "medium")
++		all.n += 1
++		all.sets += m.sets
++		all.timed += m.timed
++		all.setsTwo += m.setsTwo
++		all.hungLeast = mini(all.hungLeast, m.hungLeast)
++		all.stayMost = maxi(all.stayMost, m.stayMost)
++		if (least > 0 and all.timed >= 2) or (least == 0 and all.hungLeast < 30):
++			break
++	return all
++
++
+ ## Whether a swing whose warning starts on that tick (plus 1) is among the last ones at player P.
+ func _ring(P, at_: int) -> bool:
+ 	return range(DirSwarm.RING).any(func(n): return DirSwarm._g(P, DirSwarm.W_RING + n * 3) == at_)
+@@ -905,13 +923,13 @@ func _init() -> void:
+ 	sw.seen.near.asideBh = 5
+ 	_ok(h.at_once == 0 and h.first >= 0 and h.off >= h.first and h.warn > h.off and h0.at_once > 0, "  of two, the second sets off once the first has begun its warning (%d, %d), never both on their way in (%d ticks); control, that left out: %d" % [h.first, h.off, h.at_once, h0.at_once])
+ 	sw.likes = hang
+-	var far_: Dictionary = _play(11, 1, false, "medium")
+-	_ok(far_.sets > 0 and far_.setsTwo == 0 and far_.hungLeast >= 30 and far_.stayMost <= 30, "  in play: %d set off, never two at once (%d), after %d ticks at their own distance or more, and %d inside at the most" % [far_.sets, far_.setsTwo, far_.hungLeast, far_.stayMost])
++	var far_: Dictionary = _sets(30)
++	_ok(far_.timed > 0 and far_.setsTwo == 0 and far_.hungLeast >= 30 and far_.stayMost <= 30, "  in play: %d set off in %d matches, never two at once (%d); the %d who had to hang back first did for %d ticks or more; %d inside at the most" % [far_.sets, far_.n, far_.setsTwo, far_.timed, far_.hungLeast, far_.stayMost])
+ 	sw.stepIn.backTicks = 0
+-	c = _play(11, 1, false, "medium")
++	c = _sets(0)
+ 	sw.stepIn.backTicks = 30
+ 	sw.likes = likes0
+-	_ok(c.sets > 0 and c.hungLeast < 30, "  control, no time at their own distance asked for: %d" % c.hungLeast)
++	_ok(c.timed > 0 and c.hungLeast < 30, "  control, no time at their own distance asked for: %d (%d of them, in %d matches)" % [c.hungLeast, c.timed, c.n])
+ 	_ok(minf(flat.stepNear, minf(air.stepNear, up.stepNear)) >= 1.99 and maxf(flat.stepOut, maxf(air.stepOut, up.stepOut)) <= 0.0 and flat.steps > 0 and up.steps > 0, "  a step ends inside the box, and no nearer than 2 body heights (%.2f; %.2f inside it or more)" % [minf(flat.stepNear, minf(air.stepNear, up.stepNear)), -maxf(flat.stepOut, maxf(air.stepOut, up.stepOut))])
+ 	sw.stepIn.insideBh = -1
+ 	var past: Dictionary = _places(3.5)

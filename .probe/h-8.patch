@@ -1,0 +1,15 @@
+diff --git a/sim/core/horde.gd b/sim/core/horde.gd
+index 103f982..f159685 100644
+--- a/sim/core/horde.gd
++++ b/sim/core/horde.gd
+@@ -148,6 +148,10 @@ static func perSeatOf(S: SimState) -> int:
+ 
+ 
+ ## The slot after the last place: the seats are 0 to seats - 1, the places from seats to here, the flight slots from here on.
++static func placesIn(S: SimState) -> int:   # the enemy places of this match, for whoever holds the state
++	return S.hordePlaces
++
++
+ static func placeEnd() -> int:
+ 	return seats + places
+ 

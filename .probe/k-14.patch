@@ -1,0 +1,310 @@
+World: beam_reach, part 2: a house may also fall within 4/5/6/8 bh (data) of where the beam touched its enemy; a long-shot row in the check. On 7-reach. Touches sim/core: state.gd (Beam.touchX, touchZ) and hash.gd (hashed only when set, so only with the switch on), for the EP's grant. NOT parsed, not run.
+diff --git a/data/biomes/stages.json b/data/biomes/stages.json
+index 08a056a..8b39c56 100644
+--- a/data/biomes/stages.json
++++ b/data/biomes/stages.json
+@@ -15,8 +15,9 @@
+     "dropBh": 1.0
+   },
+   "beamReach": {
+-    "_about": "beam_reach: past this far from the one who fired it (body heights, to the house's nearest face; by form 1 to 4) a beam scars a house and fells none, and its digging takes no house. Folded into a replay's data hash only when on.",
++    "_about": "beam_reach: past this far from the one who fired it (body heights, to the house's nearest face; by form 1 to 4) a beam scars a house and fells none, and its digging takes no house. hitBh: a house may also fall this near the point where the beam touched its enemy. Folded into a replay's data hash only when on.",
+     "enabled": false,
+-    "bh": [10, 14, 20, 28]
++    "bh": [10, 14, 20, 28],
++    "hitBh": [4, 5, 6, 8]
+   }
+ }
+diff --git a/sim/core/hash.gd b/sim/core/hash.gd
+index 4d446e8..2e4709c 100644
+--- a/sim/core/hash.gd
++++ b/sim/core/hash.gd
+@@ -389,6 +389,9 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 			out.append(b.stopAt)
+ 		if b.sv > 0.0:   # the beam in space: only on a trial beam, so a match without the trial hashes as before
+ 			_obj(out, b, BEAM_SPACE)
++		if b.touchX >= 0.0:   # beam_reach: only with the switch on
++			out.append(b.touchX)
++			out.append(b.touchZ)
+ 	for i in range(S.deform.size()):
+ 		out.append(S.deform[i])
+ 	if S.depthOn:   # T: the depth rows (their non-zero columns), only when depth is on, so a match without depth hashes as before
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index c66148e..92a0121 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -852,6 +852,8 @@ class Beam:
+ 	var segCell: Dictionary = {}   # ... (stream-carve) the places it has carved, cells of SimBeamSeg.GRID: key -> the segment that carved it first, in the order carved
+ 	var segCarved: int = 0       # ... how many places
+ 	var segThru := PackedFloat64Array()   # ... its carry-on past the stop: the newest spent segment and when the carry-on began (SimBeamSeg.THRU)
++	var touchX: float = -1.0     # beam_reach: where it first touched an enemy; -1 while it hasn't, and always with the switch off
++	var touchZ: float = 0.0
+ 
+ 
+ ## An energy blast in flight (sim/core/shots.gd). Timers are whole live ticks.
+diff --git a/sim/director/beam.gd b/sim/director/beam.gd
+index fb1c1fd..1144a89 100644
+--- a/sim/director/beam.gd
++++ b/sim/director/beam.gd
+@@ -826,7 +826,7 @@ static func _pointBlast(S: SimState, A, D, mid: float, digs: bool = true) -> voi
+ 	var y: float = A.y + 38.0 + (D.y - A.y) * mid - 8.0
+ 	var r: float = (70.0 + hi.tier * 32.0) * SimConst.WS
+ 	if digs:
+-		_blast(S, hi, x, y, r)
++		_blast(S, hi, x, y, r, false)
+ 		return
+ 	SimFx.spark(S, x, y, 26, "#fff1b5", 900.0)
+ 	SimFx.ring(S, x, y, r * 2.6, "#ffe2a0", 0.5, 20.0)
+@@ -907,12 +907,13 @@ static func _tierIx(f) -> int:
+ 
+ ## A blast that belongs to A's beam (its impact, or a clash's end): the beam's structure factor and what is left of its
+ ## cap apply, and the buildings it levels count against the beam. With no live beam of A, the gate is taken from A's tier.
+-static func _blast(S: SimState, A, x: float, y: float, r: float) -> void:
++static func _blast(S: SimState, A, x: float, y: float, r: float, hits: bool = true) -> void:
+ 	var bm = null
+ 	for b in S.beams:
+ 		if b.A == A:
+ 			bm = b
+-	WorldStructures.beamReachOn(S, A, bm.ox if bm != null else A.x)   # beam_reach (stages.json)
++	# beam_reach (stages.json): a blast that hits him has its circle where it lands; the struggle's meeting blast has none of its own
++	WorldStructures.beamReachOn(S, A, bm.ox if bm != null else A.x, x if hits else (bm.touchX if bm != null else -1.0), (float(A.z) if S.depthOn else 0.0) if hits else (bm.touchZ if bm != null else 0.0))
+ 	if bm == null:
+ 		WorldStructures.explode(S, x, y, r, A, float(A.ld.beamStructure[_tierIx(A)]), maxi(1, int(SimMathx.jround(float(A.ld.beamLevelCapShare[_tierIx(A)]) * WorldStructures.ringCount(S)))), BEAM_KEEP, WorldStructures.beamZ(null, x, y))
+ 		WorldStructures.beamReachOff()
+@@ -939,7 +940,7 @@ static func fireBeam(S: SimState, A, ox: float, oy: float, ux: float, uy: float,
+ 
+ static func sampleBeam(S: SimState, b, s: float) -> void:
+ 	SimField.far()
+-	WorldStructures.beamReachOn(S, b.A, b.ox)
++	WorldStructures.beamReachOn(S, b.A, b.ox, b.touchX, b.touchZ)
+ 	_sampleBeamRead(S, b, s)
+ 	WorldStructures.beamReachOff()
+ 	SimField.near()
+@@ -953,7 +954,7 @@ static func _sampleBeamRead(S: SimState, b, s: float) -> void:
+ ## a place the stream has carved already, under its front: the groove and the looks as every tick before, not the buildings and trees again.
+ static func sampleAt(S: SimState, b, x: float, y: float, uy: float, hurt: bool = true) -> void:
+ 	SimField.far()
+-	WorldStructures.beamReachOn(S, b.A, b.ox)
++	WorldStructures.beamReachOn(S, b.A, b.ox, b.touchX, b.touchZ)
+ 	_sampleRead(S, b, x, y, uy, hurt)
+ 	WorldStructures.beamReachOff()
+ 	SimField.near()
+@@ -1105,6 +1106,24 @@ static func carryCut(S: SimState, b, why: String) -> void:
+ 		_carryCue(S, b, "cut", why, c, pn, 0.0)
+ 
+ 
++## beam_reach: where this beam first touched an enemy (the nearest along its line of those it has hit), kept for the circle round it.
++static func _noteTouch(S: SimState, b) -> void:
++	if b.touchX >= 0.0 or b.touched == 0 or not WorldStructures.beamReachLive():
++		return
++	var best: float = INF
++	for f in S.fighters:
++		if f == b.A or (b.touched & SimCross.bit(f)) == 0:
++			continue
++		var dx: float = SimWrap.sdx(b.ox, f.x)
++		var dy: float = (f.y + DirBeamSpace.CHEST) - b.oy
++		var off: float = SimBeamSeg.dist(b, dx, dy) if b.segOn else absf(dx * b.uy - dy * b.ux)
++		var along: float = dx * b.ux + dy * b.uy
++		if off <= b.hw + float(DirBeamSpace.cfg().bodyR) and along < best:
++			best = along
++			b.touchX = SimWrap.wrap(f.x)
++			b.touchZ = float(f.z) if S.depthOn else 0.0
++
++
+ static func beamStep(S: SimState, dt: float) -> void:
+ 	for i in range(S.beams.size() - 1, -1, -1):
+ 		var b = S.beams[i]
+@@ -1127,6 +1146,7 @@ static func beamStep(S: SimState, dt: float) -> void:
+ 			else:
+ 				np = SimMathx.jmin(1.0, b.p + b.sv / maxf(1.0, b.len))   # the beam in space (brief 2 trial): its front at its own speed
+ 				DirBeamSpace.touch(S, b, b.p * b.len, np * b.len)   # its touch: the front, then every tick inside it
++			_noteTouch(S, b)
+ 		var s0: float = b.p * b.len
+ 		var s1: float = np * b.len
+ 		if b.stopAt >= 0.0:
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 9663472..9e6fc94 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -63,7 +63,7 @@ static func stagesHash() -> String:
+ 	if not _stLoaded:
+ 		_stLoad()
+ 	var h: String = _stHash + "+undermine:" + str(_umDrop) if _umOn else _stHash
+-	return h + "+beamreach:" + str(_brBh) if _brOn else h
++	return h + "+beamreach:" + str(_brBh) + str(_brHit) if _brOn else h
+ 
+ 
+ ## ---- beam_reach (stages.json beamReach): past its form's reach from the firer a beam scars a house and fells none, its own digging included ----
+@@ -73,6 +73,10 @@ static var _brBh: PackedFloat64Array = PackedFloat64Array()   # units, by form
+ static var beamReach: float = -1.0
+ static var beamFromX: float = 0.0
+ static var beamFromZ: float = 0.0
++static var _brHit: PackedFloat64Array = PackedFloat64Array()   # units, by form: the circle round where it touched its enemy
++static var beamHitR: float = -1.0
++static var beamHitX: float = 0.0
++static var beamHitZ: float = 0.0
+ 
+ 
+ ## Checks only.
+@@ -82,22 +86,39 @@ static func setBeamReach(on: bool) -> void:
+ 	_brOn = on
+ 
+ 
+-static func beamReachOn(S: SimState, A, x: float) -> void:
++static func beamReachLive() -> bool:
++	if not _stLoaded:
++		_stLoad()
++	return _brOn
++
++
++## x: the firer's end. hitX, hitZ: where the beam touched its enemy (hitX < 0: nowhere).
++static func beamReachOn(S: SimState, A, x: float, hitX: float = -1.0, hitZ: float = 0.0) -> void:
+ 	if not _stLoaded:
+ 		_stLoad()
+ 	if _brOn and not _brBh.is_empty():
+ 		beamReach = _brBh[clampi(int(A.tier) - 1, 0, _brBh.size() - 1)]
+ 		beamFromX = x
+ 		beamFromZ = float(A.z) if S.depthOn else 0.0
++		var k: int = clampi(int(A.tier) - 1, 0, _brHit.size() - 1)
++		beamHitR = _brHit[k] if hitX >= 0.0 and k >= 0 else -1.0
++		beamHitX = hitX
++		beamHitZ = hitZ
+ 
+ 
+ static func beamReachOff() -> void:
+ 	beamReach = -1.0
+ 
+ 
+-## Is the nearest face of b farther from the firer than the reach?
++## Is b past the beam's harm: its nearest face farther from the firer than the reach, and outside the circle round the touch?
+ static func pastReach(b) -> bool:
+-	return beamReach >= 0.0 and SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(beamFromX, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - beamFromZ) - SimBox.halfZ(b))) > beamReach
++	if beamReach < 0.0 or _faceDist(b, beamFromX, beamFromZ) <= beamReach:
++		return false
++	return beamHitR < 0.0 or _faceDist(b, beamHitX, beamHitZ) > beamHitR
++
++
++static func _faceDist(b, x: float, z: float) -> float:
++	return SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z) - SimBox.halfZ(b)))
+ 
+ 
+ ## ---- a small house whose ground is dug away (stages.json undermine; rulings-2026-12-22.md section 11) ----
+@@ -285,6 +306,9 @@ static func _stLoad() -> void:
+ 	_brBh = PackedFloat64Array()
+ 	for v in br.get("bh", []):
+ 		_brBh.append(float(v) * BH)
++	_brHit = PackedFloat64Array()
++	for v in br.get("hitBh", []):
++		_brHit.append(float(v) * BH)
+ 	var kept: Dictionary = j.duplicate()
+ 	kept.erase("undermine")   # its part of the hash is added by stagesHash, only while on
+ 	kept.erase("beamReach")   # the same
+diff --git a/sim/world/tools/beam_reach_check.gd b/sim/world/tools/beam_reach_check.gd
+index c8b0a8c..11c66b4 100644
+--- a/sim/world/tools/beam_reach_check.gd
++++ b/sim/world/tools/beam_reach_check.gd
+@@ -4,8 +4,8 @@ extends "res://sim/director/tools/beam_push_check.gd"
+ ## Run: godot --headless --path . --script res://sim/world/tools/beam_reach_check.gd     Needs Combat's beam-push-5 and beam-counts.
+ 
+ 
+-## The houses that fell with no body's blow, each as bh from the firer to its nearest face. The pour is _street's (beam_push_check.gd).
+-func _fallen(x: float, st: int, tier: int) -> Array:
++## The houses that fell with no body's blow, each as [bh from the firer, bh from where the enemy hung] to its nearest face; the enemy offBh off. The pour is _street's (beam_push_check.gd).
++func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	DirHorde.setPushForce(1)
+ 	var S := _stage([[5.0, 0.0, 1]], {"juggle": true, "bodyHit": true})
+ 	var A = S.fighters[0]
+@@ -13,7 +13,7 @@ func _fallen(x: float, st: int, tier: int) -> Array:
+ 	A.tier = tier
+ 	A.ki = 100.0
+ 	M.hd.worth = 1.0
+-	M.x = SimWrap.wrap(x + 5.0 * BH)
++	M.x = SimWrap.wrap(x + offBh * BH)
+ 	M.y = SimFighter.floorFor(S, M, M.x, M.z)
+ 	A.x = x
+ 	A.y = M.y
+@@ -22,6 +22,7 @@ func _fallen(x: float, st: int, tier: int) -> Array:
+ 	var stood: Array = S.buildings.filter(func(b): return b.alive)
+ 	var x0: float = A.x
+ 	var z0: float = float(A.z) if S.depthOn else 0.0
++	var mx: float = M.x
+ 	DirBeamMove._s(A, DirBeamMove.M_FIRED, st)
+ 	DirBeamSpace.fire(S, A, st)
+ 	var beam = S.beams[S.beams.size() - 1]
+@@ -55,7 +56,7 @@ func _fallen(x: float, st: int, tier: int) -> Array:
+ 	var out: Array = []
+ 	for b in stood:
+ 		if not b.alive and not hit.has(int(b.idx)):
+-			out.append(SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH)
++			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH])
+ 	SimCore.dispose(S)
+ 	return out
+ 
+@@ -74,7 +75,8 @@ func _against() -> void:
+ 
+ 
+ func _runs() -> void:
+-	var reach: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/stages.json")).beamReach.bh
++	var br: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/stages.json")).beamReach
++	var reach: Array = br.bh
+ 	var G := _stage([])
+ 	var at: Array = _streets(G, 4)
+ 	SimCore.dispose(G)
+@@ -85,6 +87,7 @@ func _runs() -> void:
+ 	var withinOn: int = 0
+ 	for tier in [1, 2, 3, 4]:
+ 		var limit: float = float(reach[tier - 1]) + 1.0   # (the beam leaves from his hand, within 1 bh of him)
++		var circle: float = float(br.hitBh[tier - 1]) + 1.0
+ 		var row: Array = [0, 0, 0, 0]
+ 		for st in [1, 3]:
+ 			for p in at:
+@@ -93,17 +96,30 @@ func _runs() -> void:
+ 				WorldStructures.setBeamReach(true)
+ 				var on: Array = _fallen(float(p[0]), st, tier)
+ 				for d in off:
+-					row[0 if d <= limit else 1] += 1
++					row[0 if d[0] <= limit or d[1] <= circle else 1] += 1
+ 				for d in on:
+-					row[2 if d <= limit else 3] += 1
+-					if d > limit:
+-						print("    past: form %d, flash %d, street x %.0f: %.1f bh" % [tier, st, float(p[0]), d])
+-		print("  form %d, reach %d bh: fell within / past it, off %d / %d, on %d / %d" % [tier, int(reach[tier - 1]), row[0], row[1], row[2], row[3]])
++					row[2 if d[0] <= limit or d[1] <= circle else 3] += 1
++					if d[0] > limit and d[1] > circle:
++						print("    past: form %d, flash %d, street x %.0f: %.1f bh" % [tier, st, float(p[0]), d[0]])
++		print("  form %d, reach %d bh: fell on allowed ground / past it, off %d / %d, on %d / %d" % [tier, int(reach[tier - 1]), row[0], row[1], row[2], row[3]])
+ 		withinOff += row[0]
+ 		pastOff += row[1]
+ 		withinOn += row[2]
+ 		pastOn += row[3]
++	# A long shot: the enemy 20 bh off at form 1 (reach 10). The place it strikes is still hurt, and nothing else past the reach.
++	var at_him: int = 0
++	var beyond: int = 0
++	for st in [1, 3]:
++		for p in at:
++			WorldStructures.setBeamReach(true)
++			for d in _fallen(float(p[0]), st, 1, 20.0):
++				if d[0] > float(reach[0]) + 1.0:
++					if d[1] <= float(br.hitBh[0]) + 1.0:
++						at_him += 1
++					else:
++						beyond += 1
++	ok(at_him > 0 and beyond == 0, "enemy 20 bh off at form 1: houses beside him fall (%d), none past the reach outside the circle (%d)" % [at_him, beyond])
+ 	WorldStructures.setBeamReach(false)
+ 	ok(pastOff > 0, "control: with the limit off houses fall past the reach (%d)" % pastOff)
+ 	ok(pastOn == 0, "with it on, none does (%d)" % pastOn)
+-	ok(withinOff > 0 and 10 * withinOn >= 9 * withinOff, "within the reach at least 9 in 10 of today's fall (%d of %d)" % [withinOn, withinOff])
++	ok(withinOff > 0 and 10 * withinOn >= 9 * withinOff, "on the allowed ground at least 9 in 10 of today's fall (%d of %d)" % [withinOn, withinOff])
+diff --git a/tools/schemas/biomes-stages.schema.json b/tools/schemas/biomes-stages.schema.json
+index 91e579e..a37047a 100644
+--- a/tools/schemas/biomes-stages.schema.json
++++ b/tools/schemas/biomes-stages.schema.json
+@@ -55,7 +55,7 @@
+       "maximum": 1,
+       "description": "One floors hit (a brunt or a shot through a skyscraper) wears a building's core by at most this share of its hit points. 1 is off; the loader clamps to 0.05..1."
+     },
+-    "beamReach": {"type": "object", "required": ["enabled", "bh"], "additionalProperties": false, "properties": {"_about": {"type": "string"}, "enabled": {"type": "boolean"}, "bh": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "exclusiveMinimum": 0, "maximum": 4000}}}, "description": "A beam's reach for felling houses, by form."}
++    "beamReach": {"type": "object", "required": ["enabled", "bh", "hitBh"], "additionalProperties": false, "properties": {"_about": {"type": "string"}, "enabled": {"type": "boolean"}, "hitBh": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": 0, "maximum": 100}}, "bh": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "exclusiveMinimum": 0, "maximum": 4000}}}, "description": "A beam's reach for felling houses, by form."}
+   },
+   "additionalProperties": false,
+   "patternProperties": {

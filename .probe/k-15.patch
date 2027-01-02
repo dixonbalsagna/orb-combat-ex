@@ -1,0 +1,24 @@
+World: beam_reach: a blow that carries no keep of its own also leaves a building past the limit standing. On beam-ground 1-8 (9 or not). Nothing changes with the switch off. NOT parsed, not run.
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 8874de8..64f0ef6 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -116,6 +116,9 @@ static func beamReachOff() -> void:
+ 	beamReach = -1.0
+ 
+ 
++const PAST_KEEP: float = 0.25   # a building past the limit is left at this share of its hit points
++
++
+ ## Is b past the beam's harm: its nearest face farther from the firer than the reach, and outside the circle round the touch?
+ static func pastReach(b) -> bool:
+ 	if beamReach < 0.0 or _faceDist(b, beamFromX, beamFromZ) <= beamReach:
+@@ -1093,7 +1096,7 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 		if inRing and ringCap >= 0 and ringLevelled >= ringCap:
+ 			kp = RING_KEEP
+ 		if pastReach(b):   # beam_reach: scarred and left standing
+-			kp = maxf(kp, keep)
++			kp = maxf(kp, maxf(keep, PAST_KEEP))   # a blow that carries no keep of its own leaves it standing too
+ 		var dd: float = dmg * (1.0 - SimMathx.jclamp(d / r, 0.0, 1.0) * 0.7)
+ 		var lv: float = leaveFrac()
+ 		if not beam and lv > 0.0 and b.hp > lv * b.maxhp * 1.0001:   # a blast cannot finish a standing building (stages.json leaveFrac): it leaves it at that share and the next blast takes it (the factor: what the first blast left can sit a rounding bit above the cap, and the second must still finish it)

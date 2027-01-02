@@ -1,0 +1,22 @@
+--- a/net/offer.gd
++++ b/net/offer.gd
+@@ -68,6 +68,8 @@
+ 		var h = su.startHeight
+ 		if not ((h is int or h is float) and is_finite(float(h)) and float(h) >= 0.0 and float(h) <= SimIntro.manyMax):
+ 			return "the start height"
++	if su.has("places"):   # the enemies' places: each PC takes them from data/fight/horde.json, never from the other PC
++		return "the places"
+ 	if su.has("fights"):
+ 		var f = su.fights
+ 		if not ((f is int or f is float) and [1, 2].has(int(f))):
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -417,6 +417,8 @@
+ 		await _failureRow(String(r[0]), r[1])
+ 	await _outOfStepRow()
+ 	await _startHeightRow()
++	ok(NetOffer.check(NetOffer.of(1, {}, {})) == "" and NetOffer.check(NetOffer.of(1, {}, {"places": 6})) != "",
++		"the other PC's setup may not name the number of enemy places: it is each PC's own data")
+ 	for mode in [ONE_ON_ONE, PILE_ON]:
+ 		await _againRow(mode)
+ 	await _heldHostRow()

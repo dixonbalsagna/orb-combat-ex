@@ -1,0 +1,86 @@
+diff --git a/sim/director/tools/beam_push_check.gd b/sim/director/tools/beam_push_check.gd
+index e724714..4f7129e 100644
+--- a/sim/director/tools/beam_push_check.gd
++++ b/sim/director/tools/beam_push_check.gd
+@@ -324,14 +324,17 @@ func _rows() -> void:
+ 	DirHorde.setPushForce(-1)
+ 
+ 
+-## A whole run from the game's own start, a pad that holds a beam 34 ticks at its mark and lets go, again and again: [beams, touches, beaten, ticks a beaten or driven body is under the ground, bh a beaten one is away after half a second].
++## A whole run from the game's own start, a pad that holds a beam 34 ticks at its mark and lets go, again and again: [beams, touches, beaten, ticks a beaten or driven body is under the ground, bh a beaten one is
++## away after half a second, the most such ticks running for one body, the deepest in bh]. Each such tick is printed: which body, how deep, and what it was doing then and the tick before.
+ func _run(seed: int, ticks: int, level: String) -> Array:
+ 	var su: Dictionary = PLAYS.duplicate(true)
+ 	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "aiLevel": level, "waves": 3, "juggle": true, "bodyHit": true}, true)
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
+-	var out: Array = [0, 0, 0, 0, 0.0]
++	var out: Array = [0, 0, 0, 0, 0.0, 0, 0.0]
+ 	var fly: Array = []
++	var low: Dictionary = {}   # a body under the ground: [the last tick it was, how many running]
++	var did: Dictionary = {}   # what each body was doing on the tick before
+ 	var gone: int = 0
+ 	for t in range(ticks):
+ 		var A = S.fighters[0]
+@@ -357,18 +360,27 @@ func _run(seed: int, ticks: int, level: String) -> Array:
+ 				out[0] += 1
+ 			elif String(e.kind) == "beam_touch":
+ 				out[1] += 1
+-				fly.append([S.fighters[int(e.actor)], 0.0, 0.0, 0, false])   # (beaten or not, never under the ground)
++				fly.append([S.fighters[int(e.actor)], 0.0, 0.0, 0, false])   # (beaten or not; one that's beaten comes in twice, its ticks under the ground count once)
+ 			elif String(e.kind) == "horde_break" and String(e.cause) in ["beam", "signature"]:
+ 				out[2] += 1
+ 				fly.append([S.fighters[int(e.actor)], S.fighters[int(e.actor)].x, S.fighters[int(e.actor)].y, 0, true])
+ 		for q in fly:
+ 			q[3] += 1
+ 			if q[3] <= 30:
+-				if q[0].y < SimFighter.floorFor(S, q[0], q[0].x, q[0].z) - 2.0:
++				var deep: float = SimFighter.floorFor(S, q[0], q[0].x, q[0].z) - q[0].y
++				var was: Array = low.get(q[0], [-9, 0])
++				if deep > 2.0 and not q[0].out and int(was[0]) != t:
++					var run: int = int(was[1]) + 1 if int(was[0]) == t - 1 else 1
++					low[q[0]] = [t, run]
+ 					out[3] += 1
++					out[5] = maxi(out[5], run)
++					out[6] = maxf(out[6], deep / BH)
++					print("      under the ground: %s, seed %d, tick %d, body %s, %.0f units deep (%.2f bh), %d running; %s, the tick before %s" % [level, seed, t, String(q[0].keys), deep, deep / BH, run, _doing(q[0]), String(did.get(q[0], "-"))])
+ 				if q[3] == 30 and q[4] and not q[0].out:
+ 					gone += 1
+ 					out[4] += SimDetMath.hypot(SimWrap.sdx(q[1], q[0].x), q[0].y - q[2]) / BH
++		for k in range(SimHorde.seats, S.fighters.size()):
++			did[S.fighters[k]] = _doing(S.fighters[k])
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 		if S.horde.over != 0:
+@@ -378,10 +390,15 @@ func _run(seed: int, ticks: int, level: String) -> Array:
+ 	return out
+ 
+ 
++## What a body is doing, for the log: its state, its phase in the pack, the juggle's, and its speed.
++func _doing(f) -> String:
++	return "%s, phase %d, juggle %s, %.0f across and %.0f up a second" % [String(f.state), int(f.hd.phase) if f.hd != null else -1, str(int(f.jug.phase)) if f.jug != null else "-", f.vx, f.vy]
++
++
+ func _runs() -> void:
+ 	var lv: String = DirAI.level
+ 	for level in ["easy", "medium"]:
+-		var sum: Array = [[0, 0, 0, 0, 0.0], [0, 0, 0, 0, 0.0]]
++		var sum: Array = [[0, 0, 0, 0, 0.0, 0, 0.0], [0, 0, 0, 0, 0.0, 0, 0.0]]
+ 		for v in [0, 1]:
+ 			DirHorde.setPushForce(v)
+ 			for sd in [21, 33]:
+@@ -390,10 +407,13 @@ func _runs() -> void:
+ 				for q in range(4):
+ 					sum[v][q] += r[q]
+ 				sum[v][4] += r[4] / 2.0
++				sum[v][5] = maxi(sum[v][5], r[5])
++				sum[v][6] = maxf(sum[v][6], r[6])
+ 		var off: Array = sum[0]
+ 		var on: Array = sum[1]
+-		ok(off[1] >= 10 and on[1] >= 10 and float(on[2]) / on[1] > float(off[2]) / off[1] and on[4] > 2.0 * off[4] and on[3] <= off[3],
++		ok(off[1] >= 10 and on[1] >= 10 and float(on[2]) / on[1] > float(off[2]) / off[1] and on[4] > 2.0 * off[4],
+ 			"%s, two whole runs of stage 2 beams: beaten %d of %d touched, %.1f bh away after half a second, ticks under the ground %d; off (the control) %d of %d, %.1f bh, %d (10 touches at least each)" % [level, on[2], on[1], on[4], on[3], off[2], off[1], off[4], off[3]])
++		ok(on[5] <= 1 and on[6] <= 0.5, "%s, ... a thrown or shoved one is never under the ground for two ticks running, nor deeper than 0.5 bh: %d running at most, %.2f bh at the deepest, %d ticks in all" % [level, on[5], on[6], on[3]])
+ 	DirHorde.setPushForce(-1)
+ 	DirAI.level = lv
+ 
