@@ -1,0 +1,65 @@
+diff --git a/sim/director/tools/slide_fit_count.gd b/sim/director/tools/slide_fit_count.gd
+index 18bed4d..7748d5a 100644
+--- a/sim/director/tools/slide_fit_count.gd
++++ b/sim/director/tools/slide_fit_count.gd
+@@ -3,10 +3,11 @@ extends SceneTree
+ ## qa/last-hit-slide/count.gd (its fights, its scripted player and its words). Reads the sim; writes nothing into it but the slide's switch and set.
+ ##   godot --headless --path . --script res://sim/director/tools/slide_fit_count.gd -- [--players=1|2] [--pad=mixed|toward] [--arms=near,picture] [--planets=7,4,5,9] [--levels=medium,easy]
+ ##     [--seeds=1300019,1300020] [--waves=4] [--part=1/6]
+-## Arms: "near", the long slide as it was (15 bh from the player at most); "picture", the one that ends in the picture. off: no long slide. A match is played once an arm.
++## Arms: "near", the long slide as it was (15 bh from the player at most); "picture", the one that ends in the picture. off: no long slide; "glide", "picture" with Camera's glide to the middle while B is held (docs/camera/pending/held-glide; it does nothing with two players). A match is played once an arm.
+ ## FIT lines, LONG slides only (the finish's own cue gives a length): WHOLE at the stop, the body (half a body height each way, a whole one up) and both ends of its trench in the picture of the
+ ## player who sent it; HALF, the body whole from 15 ticks before the stop to 15 after as well. By the blow (B, level 2, level 3) and by the player's form. Median: the longest unbroken run under
+ ## 0.6 bh off the ground. CHANCES, lr1's words: a last hit that could slide (slidePlan touches within line.stick.viewBh and in the picture), and slid (3 bh or more, stopped in the picture).
++## With a "glide" arm the bar is asked of that one, and "picture" is only printed.
+ ## The bar: WHOLE 7 in 10 in every row of ten slides or more, and the median 4.0 bh or more. The control is the "near" arm: it must miss the bar. Exit 1 when either is not so.
+ 
+ const BH: float = 75.0
+@@ -29,7 +30,7 @@ func _init() -> void:
+ 		a[kv[0]] = kv[1]
+ 	var pad: String = a.get("pad", "mixed")
+ 	var arms: PackedStringArray = String(a.get("arms", "near,picture")).split(",")
+-	if not pad in ["mixed", "toward"] or Array(arms).any(func(x): return not x in ["off", "near", "picture"]):
++	if not pad in ["mixed", "toward"] or Array(arms).any(func(x): return not x in ["off", "near", "picture", "glide"]):
+ 		print("FIT| REFUSED: unknown pad or arm")
+ 		quit(3)
+ 		return
+@@ -65,7 +66,7 @@ func _init() -> void:
+ 				missed.append("median" if r.n >= 10 else "too few slides")
+ 		print("FIT| %s, %d player(s), pad %s: last hits %d, more than 60 degrees down %d; across %d, more than 30 degrees down on the screen %d (bar 0), the steepest %.1f" % ([arm, players, pad] + downs[arm]))
+ 		print("FIT| %s: %s" % [arm, "meets the bar" if missed.is_empty() else "misses the bar: " + str(missed)])
+-		if (arm == "picture" and not missed.is_empty()) or (arm == "near" and missed.is_empty()):
++		if (arm == ("glide" if "glide" in arms else "picture") and not missed.is_empty()) or (arm == "near" and missed.is_empty()):
+ 			code = 1
+ 	quit(code)
+ 
+@@ -126,7 +127,7 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String, arm
+ 	var set_: String = slide.set
+ 	slide["enabled"] = arm != "off"
+ 	if arm != "off":
+-		slide["set"] = arm
++		slide["set"] = "picture" if arm == "glide" else arm
+ 	if DirFinish.slideOn() != (arm != "off"):
+ 		print("FIT| REFUSED: the slide switch did not read back " + arm)
+ 		return false
+@@ -140,6 +141,11 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String, arm
+ 	rig.follow_through = CamPlaces.piece("followThrough")
+ 	rig.flight_reveal = CamPlaces.piece("flightReveal")
+ 	rig.flat_mode = CamPlaces.flat_mode()
++	if "held_glide" in rig:
++		rig.set("held_glide", arm == "glide")
++	if arm == "glide" and rig.get("held_glide") != true:
++		print("FIT| REFUSED: this tree has no held_glide (docs/camera/pending/held-glide/1.patch)")
++		return false
+ 	S.out.fx.clear()
+ 	rig.reset(S, 1280.0, 720.0)
+ 	rig.test_human_slot = 0 if players == 1 else -2   # (-2: as the match says, both of them)
+@@ -245,7 +251,7 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String, arm
+ 					n += 1
+ 					stopped.append({"seat": r.seat, "form": r.form, "blow": r.blow, "at": stop, "half": r.pre.all(func(v): return v), "left": EDGE})
+ 				flying.remove_at(k)
+-	print("FIT| planet %d %s seed %d, %s: %d ticks, over %d, slide %s, set %s; LONG slides %d" % [planet, level, seed_, arm, t, int(S.horde.over), "on" if DirFinish.slideOn() else "OFF", slide.set, n])
++	print("FIT| planet %d %s seed %d, %s: %d ticks, over %d, slide %s, set %s, held_glide %s; LONG slides %d" % [planet, level, seed_, arm, t, int(S.horde.over), "on" if DirFinish.slideOn() else "OFF", slide.set, str(rig.get("held_glide")), n])
+ 	slide["enabled"] = was
+ 	slide["set"] = set_
+ 	return true
