@@ -282,6 +282,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 					out.append(float(x))
 			_obj(out, st, ["bi", "filled", "label", "leaveT", "shiftAt", "runKind", "runLen", "runMax", "sigLanded"])
 	if S.hordeOn:   # the horde's run: only when on
+		if S.hordePlaces != SimHorde.PLACES:
+			out.append(float(S.hordePlaces))
 		_obj(out, S.horde, SimHorde.HASHED_RUN)
 		if SimHorde.hostWaves():
 			out.append(float(S.horde.count))   # the host's wave count, only while play.hostWaves is on
