@@ -1,0 +1,26 @@
+diff --git a/net/lan.gd b/net/lan.gd
+index 99e56bc..52e001e 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -1062,6 +1062,8 @@ func _matchInfo() -> Dictionary:
+ 		info["waves"] = int(gameHost.setup_used.waves)   # the host's wave count (rulings-2026-12-20 section 4): the joining player sees it before the match
+ 	if gameHost.setup_used.has("pace"):
+ 		info["pace"] = String(gameHost.setup_used.pace)   # ... and its attack speed (docs/combat/game-speed.md)
++	if gameHost.setup_used.has("aiLevel"):
++		info["level"] = str(gameHost.setup_used.aiLevel)   # ... and the computer's level, for the joiner's card (UI)
+ 	if gameHost.setup_used.has("startKind"):
+ 		info["start"] = String(gameHost.setup_used.startKind)   # ... and the kind of ground the host picked (docs/ui/pick-your-ground.md section 3)
+ 	return info
+diff --git a/render/core/main.gd b/render/core/main.gd
+index db149e2..a398f2c 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -1899,6 +1899,8 @@ func lan_match(cfg: Dictionary) -> Dictionary:
+ 	if cfg.has("waves"):
+ 		_waves = int(cfg["waves"])
+ 	_pace = str(cfg.get("pace", ""))
++	if UiData.feature("start_level_mark"):
++		_ai_level = str(cfg.get("ai_level", _ai_level))   # the host's setup page has the Difficulty row under this switch (UI): its pick, not the last solo Start's
+ 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
+ 	su["intro"] = false
+ 	su["aiLevel"] = _ai_level

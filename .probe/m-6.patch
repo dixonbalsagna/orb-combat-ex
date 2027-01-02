@@ -1,0 +1,66 @@
+diff --git a/net/lan.gd b/net/lan.gd
+index c0fbe9f..bed492c 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -898,13 +898,16 @@ func _checkDrop(now: float) -> void:
+ 	_note("the other PC has gone: %s from tick %d" % [_whoPlays(), droppedAt])
+ 
+ 
++var endQuiet: bool = false   # UI's switch (features.json lan_gone_after_end): once the match is over the banner only says they've gone
++
++
+ ## The game's own notice of it, not only the window's title: a banner (the HUD shows the sim's banners), now and again for a while.
+ ## It goes in the tick's output, which the game drains and clears; nothing of the sim's state is touched.
+ func _notice(now: float, S: SimState) -> void:
+ 	if droppedAt < 0 or now - _droppedMs > NOTICE_FOR or (_noticeMs >= 0.0 and now - _noticeMs < NOTICE_EVERY):
+ 		return
+ 	_noticeMs = now
+-	SimFx.banner(S, goneBanner(notices, S.hordeOn, _goneDown), "#ffd060", 2.2)
++	SimFx.banner(S, goneBanner(notices, S.hordeOn, _goneDown or (endQuiet and SimCore.ended(S))), "#ffd060", 2.2)
+ 	notices += 1
+ 
+ 
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+index 800b9de..b2b80c0 100644
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -432,6 +432,7 @@ func _initialize() -> void:
+ 	await _buildRow()
+ 	await _progressRow()
+ 	await _lostRow()
++	await _goneAfterEndRow()
+ 	await _auraRow()
+ 	await _wavesRow()
+ 	await _dialRow()
+@@ -1122,6 +1123,31 @@ func _lostRow() -> void:
+ 	await _done([h, j])
+ 
+ 
++## The friend leaves a match that is over: with endQuiet on, the banners only say they've gone. Off (the control), the second says the computer plays its fighter.
++func _goneAfterEndRow() -> void:
++	var was = UiData._feature_override.get("lan_gone_after_end")
++	var heard: Dictionary = {}
++	for quiet in [true, false]:
++		UiData.set_feature("lan_gone_after_end", quiet)   # UI's switch, which its HUD hands on each frame
++		var p: Array = await _inMatch(_endHook(ONE_ON_ONE), _endHook(ONE_ON_ONE), {"mode": ONE_ON_ONE})
++		var h: PC = p[0]
++		var j: PC = p[1]
++		_frames([h, j], PILE_ON_END_FRAMES, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
++		h.link.lan.endQuiet = quiet
++		j.link.leave()
++		var said: Dictionary = {}
++		var hear := func() -> bool:
++			for e in h.game.host.S.out.fx:
++				if str(e.type) == "banner" and (str(e.text).begins_with("THE OTHER PC") or str(e.text).begins_with("THE COMPUTER PLAYS") or str(e.text).begins_with("YOU PLAY ON")):
++					said[str(e.text)] = true
++			return false
++		_frames([h, j], 600, hear)
++		heard[quiet] = said.keys()
++		await _done([h, j])
++	UiData.set_feature("lan_gone_after_end", was)
++	ok(heard[true] == ["THE OTHER PC HAS GONE"] and (heard[false] as Array).has("THE COMPUTER PLAYS ITS FIGHTER"), "gone after the end: the banners only say they've gone (%s); off, they say the computer plays on (%s)" % [str(heard[true]), str(heard[false])])
++
++
+ ## Each player's aura over the network (NP-02): sent in the hello, the friend's cleaned on arrival, never in the match key or a hash.
+ ## Two looks that differ arrive whole on the other PC, and the match agrees as ever; a hello that carries garbage arrives as the
+ ## fighter's own ({}), and one with an unknown colour as the pattern's own; the match starts either way (a look is never compared).
