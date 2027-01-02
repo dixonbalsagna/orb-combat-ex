@@ -1,0 +1,388 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 59ead1a..5bbee52 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -122,7 +122,7 @@
+     "line": {"across": {"touchBh": 8, "fromDeg": 10, "toDeg": -20}, "downAway": [-50, -40],
+       "low": {"underBh": 1, "pressBh": 0, "groundDeg": 20, "slideBh": [3, 4, 6, 7], "speed": [910, 1080, 1380, 1500]}, "past": {"lowClearBh": 3},
+       "stick": {"enabled": false, "touchBh": 4, "viewBh": 11, "blendBh": 0, "offDeg": 25, "downDeg": 25, "upDeg": 20},
+-      "slide": {"enabled": false, "atRest": 12, "set": "picture", "touchBh": 4, "toDeg": -25, "speed": [400, 4000], "turnTicks": 60,
++      "slide": {"enabled": false, "atRest": 12, "set": "picture", "touchBh": 4, "toDeg": -25, "speed": [400, 4000], "turnTicks": 60, "hole": {"enabled": false, "wideBh": [[1.1, 1.8], [1.6, 2.6], [2.2, 3.6], [3, 5]], "deepBh": [[0, 0], [0.35, 0.55], [0.55, 0.8], [0.8, 1]], "heapBh": [[0, 0], [0.25, 0.4], [0.4, 0.7], [0.7, 1.1]], "furrowShare": 0.6667, "furrowLeastBh": 1, "clearBh": 0.5, "pieces": [0, 4, 7, 10]},
+         "sets": {"picture": {"bh": [5, 10, 11, 13], "withinBh": [7, 7, 9.5, 9.5], "trench": [0.5, 0.56, 0.75, 1.0], "steep": {"deg": 10, "fromBh": 2, "fullBh": 3, "goneDeg": 22, "leaveBh": 4, "leastBh": 3, "backBh": [1, 2], "gapBh": 1.2}}, "near": {"bh": [5, 10, 11, 13], "withinBh": 15}, "film": {"bh": [5, 10, 11, 24], "withinBh": 0}}}},
+     "riseDeg": {"up": [78, 84], "upAway": 52},
+     "high": {"fromBh": 4, "fullBh": 6, "sinkBh": 2, "ceilingBh": 0},
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 87fd640..23eb94b 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -50,7 +50,7 @@ const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_stree
+                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
+                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
+                          # UI's report notice (ui/data/features.json report_notice): where the answer to the report keys is drawn, read by ui/ alone.
+-const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "pile_swarm", "pile_four", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_hits_spoil_less", "pile_charge_around", "pile_quick_tap", "pile_press_keeps", "pile_beams", "pile_beams_push", "pile_beams_end", "pile_after_beam", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_aim_not_weaker", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_long_slide", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
++const PILE_ON_ONLY: Array = ["last_hit_hole", "pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "pile_swarm", "pile_four", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_hits_spoil_less", "pile_charge_around", "pile_quick_tap", "pile_press_keeps", "pile_beams", "pile_beams_push", "pile_beams_end", "pile_after_beam", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_aim_not_weaker", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_long_slide", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+@@ -64,7 +64,7 @@ const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_targ
+                          # hash holds it. The eased entrance (play.entryEaseTicks, a number of ticks: Tools' row says how many): only an arriving pack body reads it
+                          # (DirHorde._easeIn), and the same hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
+ # The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json (pile_stick_even and pile_low_lands a number, their row's "to"), read only in a horde match. pileKey below.
+-const PILE_KEYS: Dictionary = {"pile_stand_clear": ["play", "standClear"], "pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_aim_not_weaker": ["juggle", "finish", "breakAtLeast"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_hits_spoil_less": ["spoils", "enabled"], "pile_charge_around": ["chargeAround", "enabled"], "pile_quick_tap": ["quickTap", "enabled"], "pile_press_keeps": ["juggle", "pressKeeps", "lying"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_beams_push": ["beams", "push", "enabled"], "pile_beams_end": ["beams", "endTouch"], "pile_after_beam": ["beams", "after", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_long_slide": ["juggle", "finish", "line", "slide", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"], "pile_stick_even": ["juggle", "finish", "line", "stick", "blendBh"], "pile_low_lands": ["juggle", "finish", "line", "low", "pressBh"], "pile_up_again": ["juggle", "finish", "upAgain"]}
++const PILE_KEYS: Dictionary = {"last_hit_hole": ["juggle", "finish", "line", "slide", "hole", "enabled"], "pile_stand_clear": ["play", "standClear"], "pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_aim_not_weaker": ["juggle", "finish", "breakAtLeast"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_hits_spoil_less": ["spoils", "enabled"], "pile_charge_around": ["chargeAround", "enabled"], "pile_quick_tap": ["quickTap", "enabled"], "pile_press_keeps": ["juggle", "pressKeeps", "lying"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_beams_push": ["beams", "push", "enabled"], "pile_beams_end": ["beams", "endTouch"], "pile_after_beam": ["beams", "after", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_long_slide": ["juggle", "finish", "line", "slide", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"], "pile_stick_even": ["juggle", "finish", "line", "stick", "blendBh"], "pile_low_lands": ["juggle", "finish", "line", "low", "pressBh"], "pile_up_again": ["juggle", "finish", "upAgain"]}
+ const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
+ const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried", "eased"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
+                          # they went into, felled bodies that landed (the pack landing's), felled bodies that flew on in a flight slot (the fall flight's), and ticks of an arriving
+diff --git a/sim/director/finish.gd b/sim/director/finish.gd
+index daf99a2..290f464 100644
+--- a/sim/director/finish.gd
++++ b/sim/director/finish.gd
+@@ -30,6 +30,8 @@ const NAMES: Array = ["", "up", "upAway", "across", "downAway", "into", "spike",
+ const ASK_REST: int = 0      # what the stick asks for: nothing ...
+ const ASK_AWAY: int = 7      # ... or away from the enemy: the game picks from all four, or with finish.sendBack it goes back past the striker; else one of UP, UP_AWAY, ACROSS (toward), DOWN_AWAY, SPIKE
+ 
++const MARK_HOLE: int = -8    # in Fighter.splashed: one of -8 to -11 on a last hit that opens its own hole where it touches, by the blow's row (line.slide.hole) ...
++const MARK_OPEN: int = -12   # ... and -12 to -15 in its place once the hole is open. World reads both as one (WorldBrunt.ownHole)
+ const F_BY: int = 119        # on a finished body: the seat that finished it plus 1, and 8 x the way; 0 none
+ const F_AT: int = 120        # ... the tick of the blow plus 1 (held first, the tick it left plus 1 from then on)
+ const F_PLAN: int = 121      # on a seat: its blow in hand's way, plus 8 for a low body at the press; 0 the blow is no finish. With finish.sendBack, for a blow somebody aimed: + 16, + 32 for a send to the left, + 64 x the plain way behind a set piece
+@@ -648,12 +650,14 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r:
+ 		if not slide and not isLow and float(fit[3]) > 0.0:   # just too high for a slide: between the slide's steepest and its own line
+ 			var steep: float = (float(c.line.slide.toDeg) if t == 0 else _tiltRange(t)[0]) - float(fit[2])
+ 			plan = _line(lerpf(float(line[0]), steep, float(fit[3])), hx)
++		if slide and holeOn(S):   # its furrow is as wide as its hole asks for, not as the blow's share of a full throw's
++			plan.trenchShare = _furrowShare(S, A, r, SimWrap.wrap(M.x + hx * minf(float(fit[0][2]), 1.0e6)))
+ 		if not slide:   # too high to come down in view: it flies, and ploughs where it lands, as every finish across does
+ 			plan.trenchShare = float(sh[0])
+ 			plan["throw"] = true
+ 	if not plan.has("name"):
+ 		plan.name = "FINISH"
+-	return {"way": way, "low": isLow, "plan": plan, "v": v, "high": bool(line[1]), "slide": slide}
++	return {"way": way, "low": isLow, "plan": plan, "v": v, "high": bool(line[1]), "slide": slide, "row": r}
+ 
+ 
+ ## The speed of a send across, past the striker or down and away, by the blow's row. A finish's: its share of what the player has, fullMax at most, so it stays in the picture. A break's (fin
+@@ -681,6 +685,8 @@ static func _leave(S: SimState, A, M, p: Dictionary, at: int, what: String = "fi
+ 	SimFx.launchPlan(S, A, M, what + NAMES[int(p.way)] + (" low" if p.low else ""), String(p.plan.name))   # the debug feed's line
+ 	DirLaunch.doLaunch(S, A, M, p.plan, forceFor(S, A, M, p.plan, float(p.v)), false, (at * 4 + S.fighters.find(A)) & 0x3fffffff)
+ 	DirPileChase.along(S, M, bool(p.low) or bool(p.slide))   # (chase)
++	if bool(p.slide) and holeOn(S):
++		M.splashed.append(MARK_HOLE - int(p.row))
+ 
+ 
+ # ------------------------------------------------------------------------------------------------------- the feel: the quick B and the hold
+@@ -881,6 +887,8 @@ static func tick(S: SimState, k: int) -> void:
+ 	if held(f):
+ 		bodyTick(S, f)
+ 		return
++	if holeOn(S):
++		_holeTick(S, f)
+ 	var late: bool = S.tick - (DirPileChase.since(f, DirHorde._tg(f, F_AT)) - 1) >= int(cfg().get("downTicks", 210)) and not stuckForTests
+ 	if not late and (f.state == "launched" or f.rush != null):
+ 		return
+@@ -891,6 +899,108 @@ static func tick(S: SimState, k: int) -> void:
+ 	DirHorde.finished(S, k)
+ 
+ 
++# ------------------------------------------------------------------------------------------------------------------------- the hole (docs/design/the-throw-in-pile-on.md section 9)
++
++static var holeSeen: Array = []   # for checks only, not state: the last hole opened, [middle x, half width, depth, row, the touch's x, how far it was reckoned to slide from there]
++
++
++## A last hit's slide opens a hole where it touches (line.slide.hole). Only on the planet's store: a hole is one of its records.
++static func holeOn(S: SimState) -> bool:
++	return slideOn() and bool(cfg().line.slide.get("hole", {}).get("enabled", false)) and WorldTrench.sizedOn() and S.planetGen >= 3 and "store" in S
++
++
++## One of the hole's sizes for a striker's form and the blow's row, units: the data has forms 1 and 4, 2 and 3 lie evenly between.
++static func holeSize(what: String, tier: float, r: int) -> float:
++	var q: Array = cfg().line.slide.hole[what][r]
++	return DirBands.BH * lerpf(float(q[0]), float(q[1]), clampf((tier - 1.0) / 3.0, 0.0, 1.0))
++
++
++## The share of a full throw's trench (trench.json sized) that makes the furrow as wide as the hole asks for on the ground at x, and never deeper than the hole. X and Y: the scrape's own width.
++static func _furrowShare(S: SimState, A, r: int, x: float) -> float:
++	var h: Dictionary = cfg().line.slide.hole
++	var E: float = WorldCrater.impactEnergy(SimPower.fullSpeed(A), A.tier, S)
++	var look: String = WorldContact.lookAt(S, x)
++	var w: float = holeSize("wideBh", A.tier, r)
++	if r > 0:
++		w = maxf(w * float(h.furrowShare), float(h.furrowLeastBh) * DirBands.BH)
++	var share: float = 0.5 * w / maxf(WorldTrench.halfWidth(E, 1.0, look), 1.0)
++	if r > 0:
++		share = minf(share, holeSize("deepBh", A.tier, r) / maxf(WorldTrench.depth(E, 1.0, look), 1.0))
++	return clampf(share, 0.01, 2.0)
++
++
++## How far a body sliding along the ground at f goes on before it stops: _startFor the other way round.
++static func _slidesOn(S: SimState, f, dir: float) -> float:
++	var u: float = f.slide
++	var far: float = 0.0
++	var g0: float = WorldTerrain.groundY(S, f.x, f.z)
++	for _q in range(400):
++		var x1: float = SimWrap.wrap(f.x + dir * (far + SimConst.COL))
++		var g1: float = WorldTerrain.groundY(S, x1, f.z)
++		var sl: float = (g1 - g0) / SimConst.COL
++		if sl > WorldContact.K_WALL:
++			break
++		var a: float = WorldSlide.MU * WorldContact._brake(S, SimWrap.wrap(f.x + dir * far)) + WorldSlide.KV * u + WorldSlide.GRAV * maxf(sl, -WorldContact.K_WALL)
++		var u2: float = u * u - 2.0 * a * SimConst.COL / maxf(f.launchT, 0.001)
++		if u2 <= WorldContact.K_STOP * WorldContact.K_STOP:
++			return far + SimConst.COL * clampf((u * u - WorldContact.K_STOP * WorldContact.K_STOP) / maxf(u * u - u2, 0.001), 0.0, 1.0)
++		u = sqrt(u2)
++		far += SimConst.COL
++		g0 = g1
++	return far
++
++
++## A finished body with the mark: the hole opens in the tick it touches, all of it at once, and the heap stands ahead of it in the tick it stops.
++static func _holeTick(S: SimState, f) -> void:
++	for i in range(f.splashed.size()):
++		var v: int = f.splashed[i]
++		if v <= MARK_HOLE and v > MARK_OPEN:
++			if f.state == "launched" and f.jContacts > 0 and f.slide > 0.0:
++				f.splashed[i] = MARK_OPEN - (MARK_HOLE - v)
++				_openHole(S, f, MARK_HOLE - v)
++			return
++		if v <= MARK_OPEN and v > MARK_OPEN - 4:
++			if f.state != "launched":
++				f.splashed.remove_at(i)
++				_heap(S, f, MARK_OPEN - v)
++			return
++
++
++static func _openHole(S: SimState, f, r: int) -> void:
++	var tier: float = f.launchBy.tier if f.launchBy != null else 1.0
++	var deep: float = holeSize("deepBh", tier, r)
++	if deep <= 0.0 or WorldTerrain.seaAt(S, f.x):
++		return
++	var half: float = 0.5 * holeSize("wideBh", tier, r)
++	var dir: float = 1.0 if f.vx >= 0.0 else -1.0
++	var far: float = _slidesOn(S, f, dir)
++	var x: float = SimWrap.wrap(f.x + dir * minf(0.0, far - float(cfg().line.slide.hole.clearBh) * DirBands.BH - half))   # round the touch, or as far back as leaves its edge clear of where it stops
++	SimField.pointAt(S, x)
++	var at: Array = [SimField.ox, SimField.oy, SimField.oz]
++	if WorldStore.addTrench(S, at, at, deep, half, S.T, -1) < 0:   # (a round one: both its ends are its middle, as where a throw comes to rest in its notch)
++		return
++	var c: int = WorldCrater._col(x)
++	var n: int = int(ceil(half / SimConst.COL)) + WorldCrater.REPOSE_PAD
++	WorldTerrain.lowRefresh(S, c, n)
++	WorldWater.touched(S, c, n, WorldTerrain.groundY(S, x, f.z))
++	holeSeen = [x, half, deep, r, f.x, far]
++	var pav: bool = WorldSlide._paved(f.x)
++	SimFx.debris(S, f.x, f.y + 4.0, int(cfg().line.slide.hole.pieces[r]), "#8f8b84" if pav else "#6d6a66", 700.0, f.z)
++
++
++## The heap it stops against, by the blow. World leaves one by the furrow's size there already, and of two heaps the higher counts. None against a wall, nor where the flight's time ran out.
++static func _heap(S: SimState, f, r: int) -> void:
++	var tier: float = f.launchBy.tier if f.launchBy != null else 1.0
++	var tall: float = holeSize("heapBh", tier, r)
++	if tall <= 0.0:
++		return
++	for e in S.out.fx:
++		if e.type == "journey_end" and int(e.actor) == S.fighters.find(f) and String(e.kind) in ["stop", "tumble"]:
++			var rad: float = maxf(1.6 * tall, 0.5 * maxf(holeSize("wideBh", tier, r) * float(cfg().line.slide.hole.furrowShare), DirBands.BH))   # (1.6: a heap's side is 45 degrees at most, WorldStore.addHeap)
++			WorldCrater.slideHeap(S, f.x, SimWrap.sdx(f.slideX0, f.x), rad, tall, rad)
++			return
++
++
+ # ------------------------------------------------------------------------------------------------------------------------- the lines
+ 
+ static func _hx(A, M) -> float:
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index a210fac..1390250 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -36,7 +36,7 @@ func _init() -> void:
+ 		quit(1)
+ 		return
+ 	_soil = float(flat.x)
+-	for r in [["waits", _waits], ["ways", _ways], ["away", _awayRow], ["up", _upRow], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["rest", _restRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["lands", _landsRow], ["upagain", _upAgainRow], ["own", _ownRow], ["slide", _slideRow], ["fit", _fitRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
++	for r in [["waits", _waits], ["ways", _ways], ["away", _awayRow], ["up", _upRow], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["rest", _restRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["lands", _landsRow], ["upagain", _upAgainRow], ["own", _ownRow], ["slide", _slideRow], ["fit", _fitRow], ["lasthole", _lastHoleRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
+ 		if only.is_empty() or only.has(r[0]):
+ 			print("-- " + r[0])
+ 			(r[1] as Callable).call()
+@@ -1562,7 +1562,7 @@ func _upAgainRow() -> void:
+ ## One finish toward at a body h over the soil (row: 0 an X past the cap, 1 B, 2 and 3 the right stick), and the slide it makes, in body heights: how far off it
+ ## touches, how long it runs, where it stops from the striker, its ticks rolled, its bounces, the times it left the ground again, the angle it leaves at,
+ ## and how deep its trench is half way along. up: how far over level the stick points.
+-func _slid(x: float, h: float, row: int, face: float = 1.0, tier: float = 2.0, stage: Callable = Callable(), also: Callable = Callable(), up: float = 0.0) -> Dictionary:
++func _slid(x: float, h: float, row: int, face: float = 1.0, tier: float = 2.0, stage: Callable = Callable(), also: Callable = Callable(), up: float = 0.0, press: String = "") -> Dictionary:
+ 	var S := _scene(x, h, face, tier)
+ 	if row == 0:
+ 		DirHorde._ts(S.fighters[_body(S)], DirHorde.T_JH, int(DirHorde._jc().capBlows))
+@@ -1570,7 +1570,7 @@ func _slid(x: float, h: float, row: int, face: float = 1.0, tier: float = 2.0, s
+ 		stage.call(S)
+ 	var g: Dictionary = {"roll": 0, "bounce": 0, "lips": 0, "t": -1, "end": -1, "told": [0.0, 0, 0.0]}
+ 	var before: Array = range(120).map(func(j): return WorldTerrain.groundY(S, SimWrap.wrap(x + face * float(j) * 0.25 * BH)))
+-	var r: Dictionary = _blow(S, x, h, ["X", "B", "S", "S"][row], row if row >= 2 else 0, cos(deg_to_rad(up)) * face, sin(deg_to_rad(up)), 420, 0, func(S2: SimState, body, q: Dictionary) -> void:
++	var r: Dictionary = _blow(S, x, h, press if press != "" else ["X", "B", "S", "S"][row], row if row >= 2 else 0, cos(deg_to_rad(up)) * face, sin(deg_to_rad(up)), 420, 0, func(S2: SimState, body, q: Dictionary) -> void:
+ 		if also.is_valid():
+ 			also.call(S2, body)
+ 		for e in S2.out.fx:
+@@ -1755,6 +1755,125 @@ func _more(h: float, up: float) -> float:
+ 	return 10.0 * clampf(h - 2.0, 0.0, 1.0) * (1.0 - clampf(up / 22.0, 0.0, 1.0))
+ 
+ 
++## The hole a last hit's slide opens where it touches (line.slide.hole; docs/design/the-throw-in-pile-on.md section 9), played. World's lines (last-hit-hole-world-2) hold the furrow's width and let a slow body
++## through a deep hole: without them the second and the third row are red.
++func _lastHoleRow() -> void:
++	var c: Dictionary = DirFinish.cfg().line.slide
++	var k: Dictionary = DirFinish.cfg().line.stick
++	var was: Array = [c.enabled, c.set, WorldTrench.on(), bool(WorldTrench.data().sized.enabled), k.enabled, c.hole.enabled, c.hole.clearBh]
++	WorldTrench.setOn(true)
++	WorldTrench.setSized(true)
++	c.enabled = true
++	c.set = "picture"
++	k.enabled = true
++	var x: float = _openX()
++	# what one last hit leaves: its hole, the ground there in the tick it opened, the widest furrow, where it stopped, how often it left the ground again, and the match's hash at the end
++	var play: Callable = func(on_: bool, row: int, tier: float, h: float, strip: bool = false) -> Dictionary:
++		c.hole.enabled = on_
++		DirFinish.holeSeen = []
++		var q: Dictionary = {"hole": [], "down": 0.0, "furrow": 0.0, "lips": -1, "S": null}
++		var n0: Array = [-1]
++		var flat: Dictionary = {}
++		var r: Dictionary = _slid(x, h, row, 1.0, tier, Callable(), func(S2: SimState, body) -> void:
++			q.S = S2
++			if n0[0] < 0:
++				n0[0] = int(S2.storeN)
++				for j in range(-4, 60):
++					flat[j] = WorldTerrain.groundY(S2, SimWrap.wrap(x + float(j) * 0.25 * BH))
++			if q.hole.is_empty() and not DirFinish.holeSeen.is_empty():
++				q.hole = DirFinish.holeSeen.duplicate()
++				var j: int = clampi(roundi(SimWrap.sdx(x, float(q.hole[0])) / BH * 4.0), -4, 59)
++				q.down = (float(flat[j]) - WorldTerrain.groundY(S2, SimWrap.wrap(x + float(j) * 0.25 * BH))) / BH
++				q.lips = body.jLips
++			if strip:   # the control: as if World didn't know the mark
++				for i in range(body.splashed.size() - 1, -1, -1):
++					if body.splashed[i] <= DirFinish.MARK_OPEN and body.splashed[i] > DirFinish.MARK_OPEN - 4:
++						body.splashed.remove_at(i), 0.0, "B")   # (B held: at form 1 a stick strike is no level 3)
++		q.why = "%s, told %s, touched %s" % [String(r.way), str(r.told), str(r.has("touch"))]
++		if q.S == null or not r.has("touch"):
++			return q
++		q.lips = int(r.lips) - int(q.lips)
++		q.far = float(r.far)
++		q.stop = float(r.lx)
++		for i in range(maxi(int(n0[0]), 0), int(q.S.storeN)):   # (a trench's record: kind, its two ends, depth, half width; a round one, both ends the same, is a hole)
++			var o: int = i * WorldStore.STRIDE
++			if int(q.S.store[o]) == WorldStore.KIND_TRENCH and q.S.store[o + 1] != q.S.store[o + 4]:
++				q.furrow = maxf(float(q.furrow), 2.0 * float(q.S.store[o + 8]) / BH)
++		q.hash = SimHash.stateHash(q.S)
++		return q
++	var bad: Array = []
++	var said: Array = []
++	var inside: Array = []
++	var none: int = 0
++	for tier in [1.0, 4.0]:
++		var last: float = 0.0
++		for row in [1, 2, 3]:
++			var g: Dictionary = play.call(true, row, tier, 0.6)
++			if g.hole.is_empty() or not g.has("stop"):
++				bad.append([row, tier, "no hole", String(g.why)])
++				continue
++			none += 1
++			var i: int = 0 if tier < 2.0 else 1
++			var wide: float = 2.0 * float(g.hole[1]) / BH
++			if absf(wide - float(c.hole.wideBh[row][i])) > 0.01 or wide < last * 1.33 or absf(float(g.down) - float(c.hole.deepBh[row][i])) > 0.15:
++				bad.append([row, tier, snappedf(wide, 0.01), snappedf(g.down, 0.01)])
++			if float(g.furrow) <= 0.0 or float(g.furrow) > maxf(wide * 0.6667, 1.0) + 0.15:
++				bad.append([row, tier, "furrow", snappedf(g.furrow, 0.01)])
++			last = wide
++			var clear: float = (SimWrap.sdx(float(g.hole[0]), float(g.stop)) - float(g.hole[1])) / BH
++			if clear < 0.4:   # (the half body height, less what a slide may miss its reckoning by)
++				inside.append([row, tier, snappedf(clear, 0.01)])
++			said.append("%s form %d: hole %.1f, %.2f deep, furrow %.1f, slide %.1f, clear of the stop by %.1f" % [["X", "B", "2", "3"][row], int(tier), wide, g.down, g.furrow, g.far, clear])
++	print("      %s" % "; ".join(said))
++	var off: Dictionary = play.call(false, 3, 1.0, 0.6)
++	_ok(bad.is_empty() and none == 6 and off.hole.is_empty() and absf(float(off.down)) < 0.01, "B, level 2 and level 3, forms 1 and 4: a hole opens in the tick they touch, as wide and deep as the data says, each a third wider than the one before, the furrow two thirds of it; with the row off none does %s" % str(bad.slice(0, 5)))
++	# a slow body at a hole deeper than its own trench goes on through it, and as far as with the row off; the control, without World's mark, hops out of it or comes to rest in it
++	var ways: Array = []
++	var stuck: int = 0
++	var gone: int = 0
++	var wide4: Dictionary = {}
++	for tier in [1.0, 4.0]:
++		var none_: Dictionary = play.call(false, 3, tier, 0.6)
++		var with_: Dictionary = play.call(true, 3, tier, 0.6)
++		var ctl: Dictionary = play.call(true, 3, tier, 0.6, true)
++		if not none_.has("far") or not with_.has("far") or not ctl.has("far"):
++			ways.append([tier, "never touched", String(none_.why), String(with_.why), String(ctl.why)])
++			continue
++		stuck += 1 if int(with_.lips) > 0 or absf(float(with_.far) - float(none_.far)) > 0.7 else 0
++		gone += 1 if int(ctl.lips) > 0 or absf(float(ctl.far) - float(none_.far)) > 0.7 else 0
++		wide4 = with_
++		ways.append("form %d: %.1f bh on, %d hops; row off %.1f; no mark %.1f, %d hops" % [int(tier), with_.far, int(with_.lips), none_.far, ctl.far, int(ctl.lips)])
++	_ok(stuck == 0 and gone > 0 and ways.size() == 2 and ways.all(func(w): return w is String), "level 3's body ploughs on through its own hole, as far as with the row off; without World's mark (the control) it hops out of it or stays in it: %s" % str(ways))
++	# nobody stops in their own hole; the control asks for a body height more room than this slide leaves, and the hole moves back by it
++	var moved: bool = false
++	var had: float = -1.0
++	var has_: float = -1.0
++	if wide4.has("stop") and not wide4.hole.is_empty():
++		had = (SimWrap.sdx(float(wide4.hole[4]), float(wide4.stop)) - float(wide4.hole[1])) / BH
++		c.hole.clearBh = had + 1.0
++		var back: Dictionary = play.call(true, 3, 4.0, 0.6)
++		c.hole.clearBh = was[6]
++		if back.has("stop") and not back.hole.is_empty():
++			has_ = (SimWrap.sdx(float(back.hole[0]), float(back.stop)) - float(back.hole[1])) / BH
++			moved = absf(float(back.hole[1]) - float(wide4.hole[1])) < 0.01
++	_ok(none == 6 and inside.is_empty() and moved and has_ - had > 0.6, "nobody stops in their own hole, nor within half a body height of it %s; asked for %.1f of room where the touch leaves %.1f, the whole hole moves back, as wide as it was, and has %.1f" % [str(inside), had + 1.0, had, has_])
++	# off, not one bit: with the row off as with no such key at all; the control: on, it differs
++	var h0: Variant = off.get("hash")
++	var kept: Dictionary = c.hole
++	c.erase("hole")
++	c["hole"] = {"enabled": false}
++	var bare: Variant = play.call(false, 3, 1.0, 0.6).get("hash")
++	c["hole"] = kept
++	var on2: Variant = play.call(true, 3, 1.0, 0.6).get("hash")
++	_ok(h0 != null and str(h0) == str(bare) and str(h0) != str(on2), "with the row off the same last hit ends in the same match to the last bit, with its sizes in the data or without; on, it doesn't (the control)")
++	c.enabled = was[0]
++	c.set = was[1]
++	WorldTrench.setOn(was[2])
++	WorldTrench.setSized(was[3])
++	k.enabled = was[4]
++	c.hole.enabled = was[5]
++
++
+ ## The slide that ends in the picture (slide.sets.picture): how far down it may leave by height and stick, and where it stops. Today's set ("near") is the control.
+ func _fitRow() -> void:
+ 	var c: Dictionary = DirFinish.cfg().line.slide
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index b9c592e..f67c0de 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -571,10 +571,12 @@
+                 },
+                 "slide": {
+                   "type": "object",
+-                  "required": ["enabled", "atRest", "set", "touchBh", "toDeg", "speed", "turnTicks", "sets"],
++                  "required": ["enabled", "atRest", "set", "touchBh", "toDeg", "speed", "turnTicks", "hole", "sets"],
+                   "properties": {
+                     "enabled": { "type": "boolean" }, "atRest": { "type": "number", "minimum": 0, "maximum": 100 }, "set": { "enum": ["picture", "near", "film"] },
+-                    "touchBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "toDeg": { "type": "number", "minimum": -90, "maximum": 0 }, "turnTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
++                    "touchBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "toDeg": { "type": "number", "minimum": -90, "maximum": 0 },
++                    "hole": { "type": "object", "additionalProperties": false, "required": ["enabled", "wideBh", "deepBh", "heapBh", "furrowShare", "furrowLeastBh", "clearBh", "pieces"], "properties": { "enabled": { "type": "boolean" }, "wideBh": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 20 } } }, "deepBh": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 20 } } }, "heapBh": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 0, "maximum": 20 } } }, "furrowShare": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "furrowLeastBh": { "type": "number", "minimum": 0, "maximum": 20 }, "clearBh": { "type": "number", "minimum": 0, "maximum": 20 }, "pieces": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "integer", "minimum": 0, "maximum": 100 } } } },
++                    "turnTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+                     "speed": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "minItems": 2, "maxItems": 2 },
+                     "sets": {
+                       "type": "object",
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 9226ab1..19850ec 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1040,6 +1040,16 @@
+       "to": true,
+       "needs": ["pile_aimed_finish", "trench_sized"]
+     },
++    {
++      "id": "last_hit_hole",
++      "what": "In Pile-On, finish an enemy with B toward the side they're on. Where they come down a hole opens in the ground, and they plough on out of it into a heap of earth. A quick tap makes a small one, a fully charged B the widest, with a wall at its end.",
++      "owner": "Game Design (docs/design/the-throw-in-pile-on.md section 9); Encounter (docs/director/pending/last-hit-hole)",
++      "file": "data/fight/horde.json",
++      "path": ["juggle", "finish", "line", "slide", "hole", "enabled"],
++      "from": false,
++      "to": true,
++      "needs": ["pile_aimed_finish", "trench_sized", "pile_long_slide"]
++    },
+     {
+       "id": "pile_stick_height",
+       "what": "In Pile-On, an enemy you finish straight ahead comes down in view if they're low enough. If they're too high for that, they fly the way you point the stick, a little up or a little down. The same goes for one you send back past you, and for one a held hit breaks open.",
