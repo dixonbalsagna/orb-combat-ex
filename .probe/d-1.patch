@@ -1,0 +1,21 @@
+diff --git a/sim/director/tools/swarm_four_check.gd b/sim/director/tools/swarm_four_check.gd
+index 132335a5f..4fc1e778c 100644
+--- a/sim/director/tools/swarm_four_check.gd
++++ b/sim/director/tools/swarm_four_check.gd
+@@ -292,6 +292,8 @@ func _init() -> void:
+ func _numbers(sw: Dictionary) -> void:
+ 	var was: Array = sw.damageMulTwo.medium
+ 	sw.damageMulTwo.medium = [3.0]
++	var one: Array = sw.damageMul.medium
++	sw.damageMul.medium = [1.0]   # one player's number is the data's (swarm-damage), so the row sets its own
+ 	var S := _match(51, true, 4)
+ 	for t in range(240):
+ 		SimCore.step(S, _still(S))
+@@ -303,6 +305,7 @@ func _numbers(sw: Dictionary) -> void:
+ 	var b: float = DirSwarm.damage(S, f)
+ 	S.fighters[1].hd.phase = 2
+ 	sw.damageMulTwo.medium = was
++	sw.damageMul.medium = one
+ 	_ok(b > 0.0 and absf(a - 3.0 * b) < 0.001, "a blow has a number of its own while two are up (%.2f), and one player's from the blow after one goes down (%.2f)" % [a, b])
+ 	var P = S.fighters[1]
+ 	var before: int = DirSwarm._g(P, DirSwarm.W_LAST)

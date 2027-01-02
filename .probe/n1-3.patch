@@ -1,0 +1,188 @@
+diff --git a/pile_row.gd b/pile_row.gd
+index 866da05..113035c 100644
+--- a/pile_row.gd
++++ b/pile_row.gd
+@@ -50,8 +50,16 @@ static func write(S: SimState, out: FileAccess, t: int, seat: int = -1) -> void:
+ 				why = "rear"
+ 			else:
+ 				why = "free"
+-		out.store_line("B,%d,%d,%d,%d,%.2f,%.2f,%.2f,%s,%d,%s,%.2f" % [t, k, f.hd.kind, f.hd.phase, SimWrap.sdx(P.x, f.x) / DirBands.BH, (f.y - P.y) / DirBands.BH, d, why, f.hd.at, f.state, float(f.hd.worth)] + ",%d,%d" % [-1 if DirHorde._tg(f, W_GONE) == 1 else R.mark[k], DirSwarm.post(S, k) + (6 if DirHorde._tg(f, W_SIDE) == 2 and DirSwarm.post(S, k) >= 0 else 0) if DirSwarm.on() else -1] + ",%.2f" % (DirBands.dist(f, S.fighters[clampi(R.mark[k], 0, SimHorde.seats - 1)]) / DirBands.BH))
++		out.store_line("B,%d,%d,%d,%d,%.2f,%.2f,%.2f,%s,%d,%s,%.2f" % [t, k, f.hd.kind, f.hd.phase, SimWrap.sdx(P.x, f.x) / DirBands.BH, (f.y - P.y) / DirBands.BH, d, why, f.hd.at, f.state, float(f.hd.worth)] + ",%d,%d" % [-1 if DirHorde._tg(f, W_GONE) == 1 else R.mark[k], (12 if DirSwarm.post(S, k) == DirShooter.CORNER else DirSwarm.post(S, k) + (6 if DirHorde._tg(f, W_SIDE) == 2 and DirSwarm.post(S, k) >= 0 else 0)) if DirSwarm.on() else -1] + ",%.2f" % (DirBands.dist(f, S.fighters[clampi(R.mark[k], 0, SimHorde.seats - 1)]) / DirBands.BH))
++	for sh in S.shots:   # a shooter's shot on its way: whose, at which player, how many ticks it has left before it bursts
++		if int(sh.owner) >= SimHorde.seats and not sh.dead and sh.deflected == 0:
++			var at_: int = -1
++			for s in range(SimHorde.seats):
++				at_ = s if DirHorde._tg(S.fighters[s], DirShooter.X_WHO) == sh.id + 1 else at_
++			out.store_line("G,%d,%d,%d,%d" % [t, sh.owner, at_, sh.left])
+ 	for e in S.out.fx:
++		if e.type == "shot_hit" and int(e.actor) >= SimHorde.seats:
++			out.store_line("E,%d,%d,horde_shot_hit,%s,%d" % [t, int(e.actor), str(e.outcome), int(e.victim)])
+ 		if e.type == "cue" and (str(e.kind).begins_with("horde") or str(e.kind).begins_with("beam") or str(e.kind).begins_with("stick")):
+ 			out.store_line("E,%d,%d,%s,%s,%s" % [t, int(e.actor) if e.get("actor") != null else -1, str(e.kind), str(e.text).replace(",", ";"), str(e.get("source")).replace(",", ";") + ("," + str(e.cause) if str(e.kind) == "horde_wind" else "") + (",%d" % _slot(S, str(e.source)) if str(e.kind) == "horde_blow" or (str(e.kind) == "horde_pack" and int(e.actor) < SimHorde.seats) else "")])
+ 		elif e.type == "transform":
+diff --git a/swarm_count.gd b/swarm_count.gd
+index 6ad9485..dcef088 100644
+--- a/swarm_count.gd
++++ b/swarm_count.gd
+@@ -1,7 +1,7 @@
+ extends SceneTree
+ # A count with scripted players: runs of Pile-On with the swarm off (arm 0, today's game) and on (arm 1), the same seeds, one line of text a body a tick (pile_row.gd), read by swarm_read.py.
+ #   -- <out folder> --level=easy --pace=slower --pad=mixed --planets=7,4,5,9 --seeds=1 --base=1001 --waves=2 --players=1 --arms=0,1 [--keep] [--set=cutIn.restMul:0.5]
+-# --arms: 0 today's game, 1 the swarm, 2 the swarm with its cut-ins off, 3 the swarm without the place asked again as a warning shows (the control of the BEHIND lines).
++# --arms: 0 today's game, 1 the swarm, 2 the swarm with its cut-ins off, 3 the swarm without the place asked again as a warning shows (the control of the BEHIND lines), 4 the swarm with the shooter (1, 2 and 3 are without it, whatever the data says).
+ # --pad: mixed, open (never guards), mash, react (guards every swing from 18 ticks after it's shown), fly (flies on at full speed for a second and a half of every two).
+ # --keep: the player's body is filled up every tick, so every run is as long as its enemies last; what was lost is added up from the blows.
+ const Pads = preload("res://pile_pads.gd")
+@@ -41,11 +41,12 @@ func _init() -> void:
+ 	for planet in String(a.get("planets", "5")).split(","):
+ 		for seed_ in range(int(a.get("base", "1001")), int(a.get("base", "1001")) + int(a.get("seeds", "1"))):
+ 			for arm in String(a.get("arms", "0,1")).split(","):
+-				if not ["0", "1", "2", "3"].has(arm):
++				if not ["0", "1", "2", "3", "4"].has(arm):
+ 					print("SWARM no such arm: ", arm)
+ 					quit(3)
+ 					return
+ 				DirSwarm.setForce(mini(1, int(arm)))
++				DirShooter.setForce(1 if arm == "4" else 0)
+ 				DirSwarm.skipForTests = "label" if arm == "3" else ""
+ 				if arm != "0":   # (the data as it is read now: the copy of its pace, once a match has made one)
+ 					SimHorde.data().swarm.cutIn.enabled = arm != "2" and cuts
+@@ -106,6 +107,7 @@ func _run(seed_: int, planet: int, arm: int, outd: String, a: Dictionary) -> voi
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 		t += 1
++	print("SHOOTER run %s: the shooter %s, rest %d ticks" % [name_, "on" if DirShooter.on() else "off", DirShooter.rest(S)])
+ 	# what it really played: the switch as the game reads it, the numbers of the level and the pace, and how it ended
+ 	print("SWARM run %s: places %d, swarm on %s, cut-ins %s, level %s, pace '%s', lanes %d, gap %d, columns %d, players %d, kept whole %s | ended %d in wave %d of %d at %.0f s, body lost %.0f of %.0f, hash %s" % [name_, SimHorde.placeEnd() - SimHorde.seats, str(DirSwarm.on()), str(DirSwarm.on() and bool(DirSwarm.cfg().cutIn.enabled)), DirHorde.level(), S.pace, DirHorde.perPlayer(), DirHorde.gapTicks(S), WorldPlanetSize.colsOf(su), DirHorde.pads(S), str(a.keep), S.horde.over, S.horde.wave, DirHorde.runCount(S), float(t) / 60.0, lost, S.fighters[0].maxhp, SimHash.stateHash(S).gameplay])
+ 	if arm != 0:
+diff --git a/swarm_read.py b/swarm_read.py
+index d0b2786..b79d831 100644
+--- a/swarm_read.py
++++ b/swarm_read.py
+@@ -2,7 +2,7 @@
+ import sys,collections,statistics as st,math
+ BH=75.0
+ def load(p):
+-    r=dict(T=[],B=collections.defaultdict(dict),E=[],D=[],H=[],F=[],S={},I=None)
++    r=dict(T=[],B=collections.defaultdict(dict),E=[],D=[],H=[],F=[],S={},I=None,G=collections.defaultdict(list))
+     for l in open(p):
+         a=l.rstrip('\n').split(',')
+         c=a[0]
+@@ -13,11 +13,14 @@ def load(p):
+         elif c=='D': r['D'].append((int(a[1]),int(a[2]),int(a[3]),float(a[4]),a[5]))
+         elif c=='F': r['F'].append((int(a[1]),int(a[2]),int(a[3])))
+         elif c=='H': r['H'].append((int(a[1]),int(a[2]),int(a[3]),int(a[4])))
++        elif c=='G': r['G'][int(a[1])].append((int(a[2]),int(a[3]),int(a[4])))
+         elif c=='S': r['S'][int(a[1])]=(int(a[2]),int(a[3]),int(a[4]),int(a[5]))
+     return r
+ def pct(a,b): return 100.0*a/b if b else float('nan')
+ def adiff(a,b): d=abs(a-b)%360; return min(d,360-d)
+ POSTS=["close","off","shoulder","above","below","far"]
++CORNER=12   # the shooter's place, whichever side it is on
++def pname(n): return "-" if n<0 else "corner" if n==CORNER else POSTS[n%6]
+ def circling(T,B,wind,span,seat):
+     # docs/design/swarm.md section 5, row 6: each enemy by itself. A tick counts while it waits in reach (phase 2, at most 8 body heights; up to 12 ticks of something else don't end the stretch, they just aren't counted),
+     # at least 1 from the player, who flies at most 25 a second. Ticks in which a hit holds everybody still aren't counted. Gives (ticks going round, ticks counted, left out: under 1, left out: player fast, the turning of each enemy per tick)
+@@ -54,10 +57,11 @@ def circling(T,B,wind,span,seat):
+             else:
+                 turn=lambda ax,ay,bx,by_:(math.degrees(math.atan2(by_,bx)-math.atan2(ay,ax))+180)%360-180
+                 a=turn(b0['dx'],b0['dy'],b['dx'],b['dy']); o=turn(b0['dx'],b0['dy'],b['dx']+px,b['dy']+py)
+-                gap=0; run.append((P['run'],math.copysign(min(abs(a),abs(o)),a) if a*o>0 else 0.0,POSTS[b['post']%6] if b['post']>=0 else '-')); continue
++                gap=0; run.append((P['run'],math.copysign(min(abs(a),abs(o)),a) if a*o>0 else 0.0,pname(b['post']))); continue
+             if gap>12: shut()
+         shut()
+     return go,n,close,fast,rows
++CORNERS=[(s*a,u) for s in (1,-1) for a in (4.6,2.7) for u in (3,-1.9)]
+ PLACE=[[(2.25,0)],[(4.25,0)],[(-0.95,2.65),(-0.95,-1.9)],[(2,2.8)],[(1.9,-1.75)],[(6.5,0)]]   # the posts, and today's game has none
+ def waiting(by,B,span,seat):
+     # how fast a waiting enemy flies, in body heights a second: [in its place, on its way back there after its own swing]. It has got there within a body height of its place, or 60 ticks after the swing
+@@ -72,7 +76,7 @@ def waiting(by,B,span,seat):
+             if was!=2: there[k]=-1 if was not in (3,4,5) else t+60
+             if 0<=there.get(k,-1):
+                 q=b['post']; side=-1 if q>=6 else 1
+-                if t>=there[k] or q>=0 and any(math.hypot(b['dx']-x*side,b['dy']-y)<=1 for x,y in PLACE[q%6]): there[k]=-1
++                if t>=there[k] or q>=0 and any(math.hypot(b['dx']-x*side,b['dy']-y)<=1 for x,y in (CORNERS if q==CORNER else PLACE[q%6])): there[k]=-1
+             if t in span and b0 and b0['ph']==2 and Q and Q['run']!=P['run']:
+                 v=math.hypot(px+b['dx']-b0['dx'],py+b['dy']-b0['dy'])
+                 if v<8:
+@@ -90,7 +94,7 @@ def read(p,seat=0):
+     for w in sorted(set(x['wave'] for x in play)):
+         ts=[x['t'] for x in play if x['wave']==w and any(b['ph'] in (2,3,4,5) for b in B.get(x['t'],{}).values())]
+         if ts: span.update(t for t in range(ts[0],ts[-1]+1) if t in ps)
+-    two=none=0; out_={}; longfar=0; wait=collections.Counter(); away=collections.Counter(); longest=0; same=0; samerun=collections.Counter(); ready2=[]; ready2b=[]; speed=[]; dist=collections.Counter(); tt=0; run0=0; most0=0; sharepost=0; changes=0; deals=0; side3=[0,0]; off3=[0,0]; threes=[0,0]; behind=waits=0; lastpost={}; why=collections.Counter(); ph=collections.Counter()
++    two=none=two0=none0=0; out_={}; longfar=0; wait=collections.Counter(); away=collections.Counter(); longest=0; same=0; samerun=collections.Counter(); ready2=[]; ready2b=[]; speed=[]; dist=collections.Counter(); tt=0; run0=0; most0=0; sharepost=0; changes=0; deals=0; side3=[0,0]; off3=[0,0]; threes=[0,0]; behind=waits=0; lastpost={}; why=collections.Counter(); ph=collections.Counter()
+     ang={}
+     # what held each wait, tick by tick: [first tick, enemy, its place, whether it has to step in, the player read, {what: ticks}, all of it as a line for the list]
+     cur={}; held=[]; starts=[(e[0],int(e[1]),math.degrees(math.atan2(B[e[0]][int(e[1])]['dy'],B[e[0]][int(e[1])]['dx']))) for e in r['E'] if e[2]=='horde_wind' and int(e[1]) in B.get(e[0],{})]; near_=collections.defaultdict(list)
+@@ -110,15 +114,17 @@ def read(p,seat=0):
+             for k in list(cur): fin(k)
+             wave0=by[t]['wave']; wait.clear(); away.clear(); samerun.clear(); ang.clear(); lastpost.clear(); side3=[0,0]; off3=[0,0]
+         m=mine(t); at=[k for k,b in m.items() if b['ph'] in (3,4)]
++        two0+=len(at)>=2; none0+=len(at)==0
++        at=set(at)|{k for k,s,_ in r['G'].get(t,[]) if s==seat}   # (docs/design/crowd-kinds.md section 7: at you takes in a shot on its way, whatever has become of the one that sent it)
+         two+=len(at)>=2; none+=len(at)==0
+         for k in range(2,16):
+             b=m.get(k)
+             b=B.get(t,{}).get(k)
+             if not b or b['ph']!=2: fin(k); wait[k]=away[k]=0
+             elif b['dm']<=8.0:   # (within reach of the one it's at: that may be the other player for a while)
+-                out_[k]=(wait[k]>0 and out_.get(k,False)) or b['post']%6==5 and b['post']>=0 or b['post']%6==1 and by[t]['ap']==1   # (its place is outside what the picture shows: it has to step in)
++                out_[k]=(wait[k]>0 and out_.get(k,False)) or pname(b['post'])=='far' or pname(b['post'])=='off' and by[t]['ap']==1   # (its place is outside what the picture shows: it has to step in)
+                 wait[k]+=1+away[k]
+-                c_=cur.setdefault(k,[t,k,'-',False,seat,collections.Counter(),None]); c_[5]['out of reach']+=away[k]; c_[5][holds(t,k,b)]+=1; c_[2]=POSTS[b['post']%6] if b['post']>=0 else '-'; c_[3]=out_[k]; away[k]=0
++                c_=cur.setdefault(k,[t,k,'-',False,seat,collections.Counter(),None]); c_[5]['out of reach']+=away[k]; c_[5][holds(t,k,b)]+=1; c_[2]=pname(b['post']); c_[3]=out_[k]; away[k]=0
+                 if b['mark']==seat: c_[6]=(wait[k],c_[0],k,c_[2],c_[3],seat,collections.Counter(c_[5]))   # (as rows 3 and 3b: up to the last tick it's at this player)
+                 if b['mark']==seat and out_[k]: longfar=max(longfar,wait[k])
+                 elif b['mark']==seat: longest=max(longest,wait[k])
+@@ -201,6 +207,23 @@ def read(p,seat=0):
+     o['swings a minute']=len(wind)/mi if mi else 0
+     o['A1 two or more at you, % of time']=pct(two,N)
+     o['A2 nobody at you, % of time']=pct(none,N)
++    if r['G'] or any(e[2]=='horde_light' for e in r['E']):
++        o['A1s ... two or more, without the shots on their way']=pct(two0,N); o['A2s ... nobody, without the shots on their way']=pct(none0,N)
++        # docs/design/crowd-kinds.md section 2's rows that whole matches have to show
++        sent=[e for e in r['E'] if e[2]=='horde_shot' and e[4]=='']
++        sent=[e for e in sent if any(k==e[1] and s==seat for u in (e[0],e[0]+1) for k,s,_ in r['G'].get(u,[]))]
++        met=[e for e in r['E'] if e[2]=='horde_shot_hit' and str(e[4])==str(seat) and e[3] in ('hit','guard')]
++        off=[e for e in r['E'] if e[2]=='horde_shot' and e[4] in ('knocked','blocked') and (e[1]==seat or any(k==e[1] and s==seat for u in range(e[0]-2,e[0]+1) for k,s,_ in r['G'].get(u,[])))]
++        lit=[e for e in r['E'] if e[2]=='horde_light' and e[4]=='' and B.get(e[0],{}).get(e[1],{}).get('mark')==seat]; gone_=[e for e in r['E'] if e[2]=='horde_light' and e[4]=='lost' and B.get(e[0],{}).get(e[1],{}).get('mark')==seat]
++        o['K0 lights at you a minute']=len(lit)/mi if mi else 0; o['K0b of them that went out as you were out of its picture or too near, %']=pct(len(gone_),len(lit))
++        o['K1 shots at you a minute']=len(sent)/mi if mi else 0; o['K2 of them that hit you, % (25 to 60 with the mixed player)']=pct(len(met),len(sent)); o['K3 knocked or blocked off, %']=pct(len(off),len(sent))
++        firsts={}; beat=[]
++        for t in sorted(span):
++            for k,s,_ in r['G'].get(t,[]):
++                if s==seat and B.get(t,{}).get(k,{'ph':0})['ph'] in (1,2,3,4,5): firsts.setdefault(k,t)   # (not the shot of one that's beaten already)
++            for k in list(firsts):
++                if B.get(t,{}).get(k,{'ph':0})['ph'] in (0,6,8): beat.append((t-firsts.pop(k))/60)
++        o['K4 from its first shot until it is beaten, the middle, s (12 at most alone)']=st.median(beat) if beat else float('nan'); o['K4b beaten, and still there at the end']=[len(beat),len(firsts)]
+     o['A3 longest an enemy in reach just waits, s']=longest/60
+     for k in list(cur): fin(k)
+     o['_waits']=sorted(held,key=lambda x:-x[0])[:3]
+@@ -301,7 +324,7 @@ def read(p,seat=0):
+             if not s: continue
+             if s[3]==0: seen=0
+             if s[3]==1 and not seen:
+-                if any(b['ph'] in (2,3) and k!=s[1] and b['post']%6!=0 and (b['why'] in ('free','lane','rear','decided') or b['ph']==3) for k,b in mine(t).items()):
++                if any(b['ph'] in (2,3) and k!=s[1] and pname(b['post'])!='close' and (b['why'] in ('free','lane','rear','decided') or b['ph']==3) for k,b in mine(t).items()):
+                     seen=1; ch+=1; took+=any(0<=w[0]-t<=20 for w in cuts)
+         o['S3b chances for one']=ch; o['S3c of them taken, %']=pct(took,ch)
+         o['S3d other enemies in when two strikes ran, by what they did']=0
+@@ -416,6 +439,18 @@ def test():
+     ok(abs(o['body lost, %']-12)<0.01 and round(o['hits taken a minute']*mi)==1,"the blow that puts the second player down counts, the first player's doesn't: %.0f in 100"%o['body lost, %'])
+     ok(round(o['thrown bodies that strike another, a minute']*mi)==1,"thrown bodies: this player's one")
+     a=[v for k,v in o.items() if k.startswith('A7 ')][0]; ok(a<=1499/60+0.1,'the time the player is down is in no stretch: %.1f s'%a)
++    # a shot on its way at this player counts as somebody at them, also when the one that sent it is beaten; one at the other player doesn't; and the corner isn't the place close ahead
++    for who in (0,1):
++        L=['I,easy,-,toy,0,1,4,1,1,100.0,0,-\n']
++        for t in range(1,601):
++            L.append(T(t)); L.append('B,%d,3,1,2,4.00,3.00,5.00,free,0,free,3.00,0,12\n'%t)
++            if 100<t<=160: L.append('G,%d,2,%d,20\n'%(t,who))
++            if t<=130: L.append('B,%d,2,1,2,4.60,3.00,5.50,free,0,free,3.00,%d,12\n'%(t,who))   # (beaten at 131, with its shot still on its way)
++            if t==101: L.append('E,101,2,horde_light,40,\n'); L.append('E,101,2,horde_shot,,\n')
++            if t==160: L.append('E,160,2,horde_shot_hit,hit,%d\n'%who)
++        p=os.path.join(d,'g%d.csv'%who); open(p,'w').writelines(L); _,o=read(p); w0=o['A2s ... nobody, without the shots on their way']
++        ok(round(o[R2])==(90 if who==0 else 100) and round(w0)==100 and pname(12)=='corner' and pname(0)=='close','a shot on its way at %s: nobody at this one %.0f in 100 of the time, without counting it %.0f'%('this player' if who==0 else 'the other',o[R2],w0))
++        ok((o['K1 shots at you a minute']>0 and o['K2 of them that hit you, % (25 to 60 with the mixed player)']==100 and o['K4b beaten, and still there at the end']==[1,0] and abs(o['K4 from its first shot until it is beaten, the middle, s (12 at most alone)']-0.5)<0.01) if who==0 else o['K1 shots at you a minute']==0,'  and %.1f shots at this one a minute'%o['K1 shots at you a minute'])
+     # two of a player's enemies, then only the other player's: that time is without anybody at this one
+     L=['I,easy,-,toy,0,1,0,2,1,100.0,0,-\n']
+     for t in range(1,1801):

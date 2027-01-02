@@ -1,0 +1,1836 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index c167994..5ac5786 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -171,6 +171,15 @@
+     "damageMul": {"easy": [0.86, 0.86, 0.58, 0.5], "medium": [1.16, 1.16, 0.77, 0.55], "hard": [1.16, 1.16, 0.77, 0.55]},
+     "damageMulTwo": {"easy": [1.15, 1.15, 0.71, 0.54], "medium": [1.64, 1.64, 1.02, 0.85], "hard": [1.64, 1.64, 1.02, 0.85]},
+     "four": {"crossTicks": 60, "crossBh": 20, "hitTicks": 60, "goneBh": 30},
++    "shooter": {
++      "enabled": false, "fromWave": 2, "inWave": [4, 6], "firstShare": 0.2, "lastNone": 5, "apartTicks": 600,
++      "asideBh": {"near": 4.6, "apart": 2.7}, "upBh": {"low": 3, "high": -1.9}, "move": [0.1, 0.1],
++      "lightTicks": {"normal": 40, "slower": 48}, "flyTicks": 24, "onTicks": 12, "openTicks": 24, "handBh": 0.5, "roomBh": 0.3, "fromBh": 1.5, "leaveBh": 0, "turnTicks": 60, "kind": "bolt",
++      "restTicks": {"one": {"easy": 180, "medium": 120, "hard": 80}, "two": {"easy": 80, "medium": 60, "hard": 40}},
++      "back": {"nearBh": 2.5, "bh": 2, "ticks": 20, "awayBh": 4},
++      "knock": {"bh": 1.2, "landTicks": 2, "pressTicks": 16, "quietTicks": 16},
++      "_": "One of a wave's small ones that shoots from the corner of the picture (DirShooter; Game Design, docs/design/crowd-kinds.md sections 1, 2 and 7). enabled: the switch, off on main, read only with swarm.enabled. inWave: how many a wave brings, alone and for two players. asideBh, upBh: the corner, with the players near each other and apart, and by whether its player is high up. onTicks: how long a shot flies past its point before it bursts. fromBh: no shot at a player nearer than that. leaveBh: how far outside the picture's box it may be as the shot leaves (the page says never: 0). back, knock: the distances and ticks Encounter set where the page names none. kind: a kind in shots.json, for its look and size; its speed and damage aren't read."
++    },
+     "cutIn": {"enabled": true, "strikes": 2, "withinTicks": 40, "restTicks": [90, 180], "restMul": 0.5},
+     "payback": {"enabled": true},
+     "rowMost": 2,
+diff --git a/docs/director/tools/director-checks.json b/docs/director/tools/director-checks.json
+index 35bd7d0..fbdf05c 100644
+--- a/docs/director/tools/director-checks.json
++++ b/docs/director/tools/director-checks.json
+@@ -5,6 +5,7 @@
+     { "check": "throw_fly_check", "plan": "keep", "nov": 0, "limit": 600, "why": "a clinch's throw up or down flies there and never jumps, its opening counts from there, and a rollback on the way ends the same (interrupts.json grapple.throw.fly, off)" },
+     { "check": "swarm_check", "plan": "keep", "nov": 0, "limit": 1500, "why": "Pile-On's enemies as a swarm: no lanes and no circle, a post each that no two share, every swing shown long enough and spaced, a cut-in, and one that comes for a beaten one (horde.json swarm, off)" },
+     { "check": "swarm_four_check", "plan": "keep", "nov": 0, "limit": 1500, "why": "Pile-On for two with four enemies: two each, never more than three at one, one comes over to a player without, and one leaves when a player goes down (horde.json places 4 with swarm, off)" },
++    { "check": "shooter_check", "plan": "keep", "nov": 0, "limit": 1500, "why": "Pile-On's first new kind of enemy: one that shoots from the corner of the picture, where you were; a friend in the way gets the shot, and one press knocks it off (horde.json swarm.shooter, off)" },
+     { "check": "rest_land_check", "plan": "keep", "nov": 0, "limit": 600, "why": "Pile-On's turn between waves takes a side with no hill over the sight line (horde.json rest.swing.land, off)" },
+     { "check": "a_press_check", "plan": "keep", "nov": 7, "why": "A grabs up close and taunts elsewhere" },
+     { "check": "witness_rows_check", "plan": "keep", "nov": 22, "why": "with plain_fight on, Witness fills from the blows the Protagonist guards (a heavy more than a light, a guard break nothing) and no building feeds it; off, as today (Combat's rows, rulings-2026-12-18 section 6)" },
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 87fd640..1f8879a 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -50,7 +50,7 @@ const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_stree
+                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
+                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
+                          # UI's report notice (ui/data/features.json report_notice): where the answer to the report keys is drawn, read by ui/ alone.
+-const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "pile_swarm", "pile_four", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_hits_spoil_less", "pile_charge_around", "pile_quick_tap", "pile_press_keeps", "pile_beams", "pile_beams_push", "pile_beams_end", "pile_after_beam", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_aim_not_weaker", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_long_slide", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
++const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "pile_swarm", "pile_four", "pile_shooter", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_hits_spoil_less", "pile_charge_around", "pile_quick_tap", "pile_press_keeps", "pile_beams", "pile_beams_push", "pile_beams_end", "pile_after_beam", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_aim_not_weaker", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_long_slide", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+@@ -64,7 +64,7 @@ const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_targ
+                          # hash holds it. The eased entrance (play.entryEaseTicks, a number of ticks: Tools' row says how many): only an arriving pack body reads it
+                          # (DirHorde._easeIn), and the same hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
+ # The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json (pile_stick_even and pile_low_lands a number, their row's "to"), read only in a horde match. pileKey below.
+-const PILE_KEYS: Dictionary = {"pile_stand_clear": ["play", "standClear"], "pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_aim_not_weaker": ["juggle", "finish", "breakAtLeast"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_hits_spoil_less": ["spoils", "enabled"], "pile_charge_around": ["chargeAround", "enabled"], "pile_quick_tap": ["quickTap", "enabled"], "pile_press_keeps": ["juggle", "pressKeeps", "lying"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_beams_push": ["beams", "push", "enabled"], "pile_beams_end": ["beams", "endTouch"], "pile_after_beam": ["beams", "after", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_long_slide": ["juggle", "finish", "line", "slide", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"], "pile_stick_even": ["juggle", "finish", "line", "stick", "blendBh"], "pile_low_lands": ["juggle", "finish", "line", "low", "pressBh"], "pile_up_again": ["juggle", "finish", "upAgain"]}
++const PILE_KEYS: Dictionary = {"pile_stand_clear": ["play", "standClear"], "pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_aim_not_weaker": ["juggle", "finish", "breakAtLeast"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_hits_spoil_less": ["spoils", "enabled"], "pile_charge_around": ["chargeAround", "enabled"], "pile_quick_tap": ["quickTap", "enabled"], "pile_press_keeps": ["juggle", "pressKeeps", "lying"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_beams_push": ["beams", "push", "enabled"], "pile_beams_end": ["beams", "endTouch"], "pile_after_beam": ["beams", "after", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_long_slide": ["juggle", "finish", "line", "slide", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"], "pile_stick_even": ["juggle", "finish", "line", "stick", "blendBh"], "pile_low_lands": ["juggle", "finish", "line", "low", "pressBh"], "pile_up_again": ["juggle", "finish", "upAgain"], "pile_shooter": ["swarm", "shooter", "enabled"]}
+ const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
+ const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried", "eased"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
+                          # they went into, felled bodies that landed (the pack landing's), felled bodies that flew on in a flight slot (the fall flight's), and ticks of an arriving
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index a16aa60..1188f42 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -150,6 +150,9 @@ static func tick(S: SimState, dt: float) -> void:
+ 		_roofRead(S)
+ 	if DirSwarm.on():
+ 		DirSwarm.tick(S)   # who holds which post and who attacks (swarm, off on main)
++		DirShooter.tick(S)   # the shooter's shots: whom they meet (swarm.shooter, off on main)
++		if S.horde.over != 0:
++			return   # (one put the last player down)
+ 	for k in range(S.fighters.size()):
+ 		var f = S.fighters[k]
+ 		var h = f.hd
+@@ -367,6 +370,7 @@ static func _refill(S: SimState, k: int) -> void:
+ 	R.sent += 1
+ 	if back != 0.0:
+ 		DirSwarm._s(f, DirSwarm.W_COMES, p + 1)   # (owed to that player alone)
++	DirShooter.deal(S, f, k, p)   # (a small one may be a shooter)
+ 	_enter(S, f, P)
+ 	SimFx.cue(S, f, "horde_arrive", SimHorde.KINDS[kind], String(P.keys))
+ 
+@@ -3768,17 +3772,22 @@ static func _easeIn(S: SimState, f) -> void:
+ 	r.end = S.T + SimConst.DT * (1.0 + 0.5 * float(m + 1))   # 2L / (m + 1) this tick
+ 
+ 
+-## A pack body's blow comes due.
+-static func _strike(S: SimState, f) -> void:
+-	var P = DirBrawl.rivalOf(S, f)   # its mark: a seat
+-	var warned: bool = rearOn() and P.hd != null and P.hd.ready == int(f.hd.at) + rearGap() - int(_rearCfg().windupTicks)   # (a warned swing set its mark's gap from this blow's tick, and none moves it before the blow lands: aiInput)
+-	_spoil(S, f)
+-	f.hd.phase = 4
+-	var open: int = DirSwarm.openTicks() if DirSwarm.on() else int(_c().play.openTicks)
+-	f.hd.t = S.tick + open
+-	if DirSwarm.on():
+-		DirSwarm.over(S, f, open)
+-	var c: Dictionary = SimHorde.packCfg(f.hd.kind)
++## A pack body's blow comes due. sh: a shooter's shot that has met player at_ instead (DirShooter._meets; what came of it goes in DirShooter.said): it costs and does what the small one's blow would, and
++## nothing here touches the shooter, who may be down by then.
++static func _strike(S: SimState, f, sh = null, at_ = null) -> void:
++	if sh == null and DirShooter.shoots(f):
++		DirShooter.fire(S, f)   # (its light is whole: the shot leaves)
++		return
++	var P = DirBrawl.rivalOf(S, f) if sh == null else at_   # its mark: a seat
++	var warned: bool = sh != null or rearOn() and P.hd != null and P.hd.ready == int(f.hd.at) + rearGap() - int(_rearCfg().windupTicks)   # (a warned swing set its mark's gap from this blow's tick, and none moves it before the blow lands: aiInput)
++	if sh == null:
++		_spoil(S, f)
++		f.hd.phase = 4
++		var open: int = DirSwarm.openTicks() if DirSwarm.on() else int(_c().play.openTicks)
++		f.hd.t = S.tick + open
++		if DirSwarm.on():
++			DirSwarm.over(S, f, open)
++	var c: Dictionary = SimHorde.packCfg(f.hd.kind if sh == null else 1)
+ 	if P.out or P.hd.kind != 0 or P.hd.phase == 7:
+ 		SimFx.cue(S, f, "horde_pack", "miss", String(P.keys))
+ 		return
+@@ -3789,10 +3798,11 @@ static func _strike(S: SimState, f) -> void:
+ 			if not _striking(S, P):
+ 				_ts(P, T_DG, S.tick + int(_c().spoils.dodgeCoverTicks) + 1)
+ 		dodged = dodged or (S.tick < _tg(P, T_DG) and not _striking(S, P))
+-	if DirBands.dist(f, P) > float(c.blow.reachBh) * DirBands.BH or dodged:
++	if (sh == null and DirBands.dist(f, P) > float(c.blow.reachBh) * DirBands.BH) or dodged:
+ 		SimFx.cue(S, f, "horde_pack", "dodged" if dodged else "miss", String(P.keys))
++		DirShooter.said = 0
+ 		return
+-	if rearOn() and not warned and inRear(f, P):
++	if sh == null and rearOn() and not warned and inRear(f, P):
+ 		SimFx.cue(S, f, "horde_pack", "miss", String(P.keys))   # judged on arrival (Game Design, rulings-2026-12-13.md section 5, 15 December): no unwarned blow lands from the rear third.
+ 		S.out.fx[S.out.fx.size() - 1].reason = "rear"   # It's thrown and misses, touching nothing, and the body hangs open as after any miss
+ 		return
+@@ -3800,7 +3810,9 @@ static func _strike(S: SimState, f) -> void:
+ 	var guard: bool = P.act.guardSince >= 0
+ 	if guard and S.tick - P.act.guardSince <= blockTicks() and S.tick >= DirInterrupt.gi(P, DirInterrupt.PB_LOCK):   # the game's window for a blow and its lockout
+ 		SimFx.cue(S, P, "horde_pack", "blocked", String(f.keys))
+-		if f.hd.kind == 1:
++		if sh != null:
++			DirShooter.said = 2   # (the strong block: the shot flies off)
++		elif f.hd.kind == 1:
+ 			_fell(S, P, f, 1)   # the strong block: fodder falls
+ 		else:
+ 			f.hd.phase = 5   # a grunt reels
+@@ -3809,15 +3821,16 @@ static func _strike(S: SimState, f) -> void:
+ 	var last: bool = P.hp <= 0.0 or P.brink   # on their last legs before this blow
+ 	var key: int = S.horde.t * SimHorde.places + (S.fighters.find(f) - SimHorde.seats)   # one blow a place a tick at most, so no two draws share a key
+ 	var region: String = SimWounds.REGIONS[int(SimRng.keyed(int(S.game.seed), "horde.region", key) * 4.0) % 4]
+-	SimDamage.hit(S, null, f, P, DirSwarm.damage(S, f) if DirSwarm.on() else float(c.blow.damage) * blowMul(S), {"kind": "light", "weight": "light", "region": region})   # the ordinary hit, stance rule and all
++	SimDamage.hit(S, null, f, P, (DirSwarm.damage(S, f) if DirSwarm.on() else float(c.blow.damage) * blowMul(S)) if sh == null else sh.dmg, {"kind": "light", "weight": "light", "region": region})   # the ordinary hit, stance rule and all
+ 	if guard:
+-		f.hd.t += int(c.guarded.reboundTicks)
++		if sh == null:
++			f.hd.t += int(c.guarded.reboundTicks)
+ 		SimFx.cue(S, P, "horde_pack", "guarded", String(f.keys))
+ 		return
+ 	P.hd.taken += 1
+ 	var downs: bool = last and bool(_c().down.onLastBlow) and not _inGrace(S, P)
+ 	var spoils: bool = spoilsOn() and not downs and not DirOpenHand.reaching(P) and not DirOpenHand.holding(P) and not DirOpenHand.opened(P)   # (a grab, its opening after a miss, and the blow that puts them down, are as ever)
+-	if spoils and SimHorde.KINDS[f.hd.kind] in _c().spoils.small:
++	if spoils and (sh != null or SimHorde.KINDS[f.hd.kind] in _c().spoils.small):
+ 		var charging: bool = _smallBlow(S, P)
+ 		if flies:
+ 			_ts(P, T_HB, _breath(P))   # (a held press on its way to its target flies on: _holdStep)
+diff --git a/sim/director/shooter.gd b/sim/director/shooter.gd
+new file mode 100644
+index 0000000..f82dffc
+--- /dev/null
++++ b/sim/director/shooter.gd
+@@ -0,0 +1,537 @@
++class_name DirShooter
++extends RefCounted
++## The shooter, the first new kind of enemy in the swarm (Game Design, docs/design/crowd-kinds.md sections 1, 2 and 7; Orb, 2 January 2027). data/fight/horde.json swarm.shooter.enabled, off on main,
++## and read only with the swarm on. One of a wave's small ones hangs up in the corner of the picture instead of coming in. A light grows in its hand, and one shot leaves for where its player is then.
++## DirSwarm still decides who attacks and when; this says where the shooter waits, whether it has a line, and what its shot does.
++## The shot is an ordinary one in S.shots (SimShots moves it, and a house, the ground or the water stops it). Whom it meets is settled here, before it moves: a player, a friend in its way, or a blow that
++## knocks it off. SimShots is told to offer it to nobody (Shot.passed), as its own rule lets a shot through its shooter's side.
++
++const CORNER: int = 6      # its post, by number: one past DirSwarm.POSTS, which stays as it is
++const FIELD: int = 2       # the most on the field
++const ALL: int = 0xFFFFFF  # Shot.passed: every slot
++
++# A shooter's own numbers (DirHorde._tg and _ts: 0 in a body made fresh).
++const X_IS: int = 200      # 1 it's a shooter
++const X_GO: int = 201      # its swing is a shot: 1 decided on, or its light is growing; 2 the shot has just left
++const X_BACK: int = 202    # since when it has been backing off, or has done so, plus 1; 0 never
++const X_SHUT: int = 203    # since when it has had no line to its player, plus 1; 0 it has one
++# ... a player's
++const X_LAND: int = 210    # the tick a shot at this player is due, plus 1
++const X_PRESS: int = 211   # when it last pressed a blow, plus 1
++const X_CLEAN: int = 212   # 1 that press came after quietTicks without one
++const X_WHO: int = 216     # which shot is on its way at this player: its id plus 1; 0 none has left yet
++# ... and the run's, kept on the keeper's seat
++const X_SENT: int = 213    # how many came in this wave
++const X_FELL: int = 214    # when the last one fell, plus 1
++const X_LIVE: int = 215    # a bit for each place that had one a tick ago
++
++static var _force: int = -1   # tools and the trial: -1 the data's switch, 0 off, 1 on
++static var skipForTests: String = ""   # shooter_check's controls alone: the rule left out ("fast", "ahead", "back", "friend", "line", "knock", "last", "rest", "space", "near", "box", "deal")
++static var said: int = 0      # what DirHorde._strike made of a shot that met a player: 0 it passes, 1 it hit, 2 a strong block. Read at once by who asked, never kept
++
++
++static func cfg() -> Dictionary:
++	return DirSwarm.cfg().shooter
++
++
++static func on() -> bool:
++	return DirSwarm.on() and (_force == 1 if _force >= 0 else bool(cfg().enabled))
++
++
++static func setForce(v: int) -> void:
++	_force = v
++
++
++static func _g(f, k: int) -> int:
++	return DirHorde._tg(f, k)
++
++
++static func _s(f, k: int, v: int) -> void:
++	DirHorde._ts(f, k, v)
++
++
++## Whether enemy f is a shooter.
++static func is_(f) -> bool:
++	return f.hd.kind == 1 and _g(f, X_IS) == 1
++
++
++## Whether f's swing, decided on or under way, is a shot.
++static func shoots(f) -> bool:
++	return _g(f, X_GO) != 0
++
++
++static func _living(S: SimState, k: int) -> bool:
++	var f = S.fighters[k]
++	return not f.out and f.hd.phase >= 1 and f.hd.phase <= 5 and is_(f)
++
++
++# ---- which of a wave's bodies it is ----
++
++## A wave starts.
++static func wave(S: SimState) -> void:
++	if not on():
++		return
++	for w in [X_SENT, X_FELL, X_LIVE]:
++		_s(DirHorde._keeper(S), w, 0)
++
++
++## The bodies in the wave under way, as it started (DirHorde._wave's own sum).
++static func _size(S: SimState) -> int:
++	var row: Dictionary = DirHorde.waveRow(S, S.horde.wave)
++	var m: float = float(DirHorde._c().two.countMul) if S.horde.size2 == 1 else 1.0
++	return int(floor(float(row.fodder) * m + 0.5)) + int(floor(float(row.bruiser) * m + 0.5)) + int(floor(float(row.speedster) * m + 0.5))
++
++
++## Body f comes in at place k for player p (DirHorde._refill): a small one may be a shooter. They're spread over the wave by the seed, the first after firstShare of it and none among its last lastNone; one
++## at a player and FIELD on the field; and not within apartTicks of one that fell.
++static func deal(S: SimState, f, k: int, p: int) -> void:
++	if not on() or f.hd.kind != 1 or S.horde.wave < int(cfg().fromWave):
++		return
++	var c: Dictionary = cfg()
++	var K = DirHorde._keeper(S)
++	var n: int = _g(K, X_SENT)
++	var most: int = int(c.inWave[1 if S.horde.size2 == 1 else 0])
++	var left: int = DirHorde._left(S.horde) + 1   # (this one with them)
++	if skipForTests == "deal":
++		_s(f, X_IS, 1)
++		return
++	if n >= most or left <= int(c.lastNone) or (_g(K, X_FELL) != 0 and S.tick - (_g(K, X_FELL) - 1) < int(c.apartTicks)):
++		return
++	for j in range(SimHorde.seats, SimHorde.placeEnd()):
++		if (_g(K, X_LIVE) >> j) & 1 == 1 and not _living(S, j):
++			return   # (one fell since tick last looked)
++	var size: int = _size(S)
++	var first: float = float(size) * float(c.firstShare)
++	var gap: float = maxf(0.0, float(size - int(c.lastNone)) - first) / float(most)
++	if float(size - left) < first + gap * (float(n) + 0.5 * SimRng.keyed(int(S.game.seed), "shooter.when", S.horde.wave * 16 + n)):
++		return
++	var up: int = 0
++	for j in range(SimHorde.seats, SimHorde.placeEnd()):
++		if j != k and _living(S, j):
++			if S.horde.mark[j] == p:
++				return
++			up += 1
++	if up >= FIELD:
++		return
++	_s(f, X_IS, 1)
++	_s(K, X_SENT, n + 1)
++	_s(K, X_LIVE, _g(K, X_LIVE) | (1 << k))
++	SimFx.cue(S, f, "horde_kind", "shooter", String(S.fighters[p].keys))
++
++
++# ---- where it waits ----
++
++## How many others are in the fight at player s, besides enemy k.
++static func _others(S: SimState, s: int, k: int) -> int:
++	return DirSwarm._pack(S, s).filter(func(j): return j != k).size()
++
++
++## The corner on one side of P (side: DirSwarm.W_SIDE's numbers): [x, y, by how much the ground lifted it], in units from P.
++static func _corner(S: SimState, P, f, side: int, u: float) -> PackedFloat64Array:
++	var c: Dictionary = cfg()
++	var w: float = 0.5 * (1.0 - u)   # (it drifts towards P and back, never further out than the corner: the box ends just past it)
++	var x: float = float(c.asideBh.apart if _g(P, DirSwarm.W_APART) == 1 else c.asideBh.near) - w * float(c.move[0])
++	var y: float = float(c.upBh.high if _g(P, DirSwarm.W_HIGH) == 1 else c.upBh.low)
++	y -= (1.0 if y >= 0.0 else -1.0) * w * float(c.move[1])
++	return DirSwarm._floored(S, P, f.z, -x if side == 2 else x, y)
++
++
++static func _cornerOpen(S: SimState, P, f, side: int) -> bool:
++	var v: PackedFloat64Array = _corner(S, P, f, side, 0.0)
++	return not DirSwarm._past(P, v[0], v[1]) and DirHorde._placeOpen(S, SimWrap.wrap(P.x + v[0]), P.y + v[1], f.z)
++
++
++## Whether enemy k can hold the corner it has now: another enemy is at the same player (the last one comes in and fights with its fists), and no house or hill is there.
++static func holds(S: SimState, P, k: int) -> bool:
++	var f = S.fighters[k]
++	return (_others(S, S.fighters.find(P), k) >= 1 or skipForTests == "last") and _cornerOpen(S, P, f, _g(f, DirSwarm.W_SIDE))
++
++
++## Enemy f looks for a post (DirSwarm._take): a shooter takes the corner on the side it's on, else the other. False: it's no shooter, or neither will do, and it takes a post as any small one does.
++static func takes(S: SimState, P, s: int, f) -> bool:
++	if not on() or not is_(f):
++		return false
++	var k: int = S.fighters.find(f)
++	if _others(S, s, k) < 1 and skipForTests != "last":
++		return false
++	if DirSwarm._pack(S, s).any(func(j): return j != k and DirSwarm.post(S, j) == CORNER):
++		return false   # (another shooter of a player who went down came over, or this one did: it fights as any small one)
++	if DirSwarm.post(S, k) == CORNER and _cornerOpen(S, P, f, _g(f, DirSwarm.W_SIDE)):
++		_s(f, DirSwarm.W_AGAIN, 0)
++		return true
++	var own: int = 1 if SimWrap.sdx(P.x, f.x) >= 0.0 else 2
++	for side in [own, 3 - own]:
++		if _cornerOpen(S, P, f, side):
++			DirSwarm._sets(S, P, s, f, CORNER)
++			_s(f, DirSwarm.W_SIDE, side)
++			return true
++	return false
++
++
++## Where the shooter wants to be on this tick. When its player comes within nearBh it backs off once, backBh in backTicks, and after that it stays where it is until the player is awayBh off.
++static func at(S: SimState, P, k: int, u: float) -> PackedFloat64Array:
++	var f = S.fighters[k]
++	var c: Dictionary = cfg().back
++	var d: float = DirBands.dist(f, P)
++	if _g(f, X_BACK) == 0 and d <= float(c.nearBh) * DirBands.BH:
++		_s(f, X_BACK, S.tick + 1)
++	if _g(f, X_BACK) != 0:
++		if S.tick - (_g(f, X_BACK) - 1) < int(c.ticks):
++			var far: float = (float(c.nearBh) + float(c.bh)) * DirBands.BH
++			var x: float = SimWrap.sdx(P.x, f.x)
++			var y: float = f.y - P.y
++			var l: float = maxf(1.0, SimDetMath.hypot(x, y))
++			return PackedFloat64Array([P.x + x / l * far, P.y + y / l * far])
++		if skipForTests == "back":
++			_s(f, X_BACK, 0)
++		elif d < float(c.awayBh) * DirBands.BH:
++			return PackedFloat64Array([f.x, f.y])
++	var v: PackedFloat64Array = _corner(S, P, f, _g(f, DirSwarm.W_SIDE), u)
++	return PackedFloat64Array([P.x + v[0], P.y + v[1]])
++
++
++## Once every everyTicks, before who attacks is chosen: whether it has a line to its player. One that has had none for turnTicks goes at another player, if there's one with room and no shooter yet.
++static func lines(S: SimState, P, s: int) -> void:
++	if not on():
++		return
++	for k in DirSwarm._pack(S, s):
++		var f = S.fighters[k]
++		if not is_(f) or DirSwarm.post(S, k) != CORNER or not DirSwarm._idle(f) or S.tick + DirSwarm.lead() < f.hd.ready:
++			continue
++		if _line(S, f, P):
++			_s(f, X_SHUT, 0)
++			continue
++		if _g(f, X_SHUT) == 0:
++			_s(f, X_SHUT, S.tick + 1)
++		elif S.tick - (_g(f, X_SHUT) - 1) >= int(cfg().turnTicks):
++			for q in range(SimHorde.seats):
++				var Q = S.fighters[q]
++				if q == s or Q.out or Q.hd.phase != 2 or not DirSwarmFour.room(S, q) or DirBands.dist(f, Q) > float(DirHorde._c().play.leashBh) * DirBands.BH:
++					continue
++				if range(SimHorde.seats, SimHorde.placeEnd()).any(func(j): return S.horde.mark[j] == q and _living(S, j)):
++					continue
++				S.horde.mark[k] = q   # (DirSwarm._due frees its post here on the next tick)
++				if DirSwarm._m != null:
++					DirSwarm._m.erase("pack")   # (it's no longer one of this player's)
++				_s(f, X_SHUT, 0)
++				return
++
++
++# ---- its swing ----
++
++## Whether the next swing of enemy f at P would be a shot.
++static func aims(S: SimState, f) -> bool:
++	return on() and is_(f) and DirSwarm.post(S, S.fighters.find(f)) == CORNER
++
++
++## How long the light grows.
++static func light(S: SimState) -> int:
++	return int(cfg().lightTicks.slower if S.pace == "slower" else cfg().lightTicks.normal)
++
++
++static func _flies() -> int:
++	return int(cfg().flyTicks) / 2 if skipForTests == "fast" else int(cfg().flyTicks)
++
++
++## The tick an ordinary swing would start to land when this one's shot does: what the gap between two from one side goes by.
++static func like(S: SimState, land: int) -> int:
++	return land - DirSwarm.warning(S, 1, false)
++
++
++## Whether a shot is on its way to P, or a light is growing at it.
++static func coming(S: SimState, P) -> bool:
++	return _g(P, X_LAND) - 1 >= S.tick
++
++
++## What DirSwarm._may asks besides its own: for a fast one, that no shot is coming (one fast line at a time); for a shooter in its corner, a line, none of its shots in the air, no other shot coming, and no
++## fast one swooping at the same player.
++static func may(S: SimState, f, P) -> bool:
++	if not on():
++		return true
++	if f.hd.kind == 3 and coming(S, P):
++		return false
++	if not aims(S, f):
++		return true
++	var k: int = S.fighters.find(f)
++	if _others(S, S.fighters.find(P), k) < 1 and skipForTests != "last":
++		return false   # (the last one leaves its corner first)
++	if coming(S, P) or _g(f, X_SHUT) != 0 or DirBands.dist(f, P) < float(cfg().fromBh) * DirBands.BH or S.shots.any(func(q): return q.owner == k and not q.dead):
++		return false
++	for j in DirSwarm._pack(S, S.fighters.find(P)):
++		var q = S.fighters[j]
++		if q.hd.kind == 3 and (q.hd.phase == 3 or _g(q, DirSwarm.W_START) != 0):
++			return false
++	return true   # (its line: lines has just looked, X_SHUT)
++
++
++## Its light would start now, and a friend may have come between since the choice, or P has come close: whether it still has its line (DirSwarm._due).
++static func still(S: SimState, f, P) -> bool:
++	return DirBands.dist(f, P) >= float(cfg().fromBh) * DirBands.BH and _line(S, f, P)
++
++
++## Whether f is inside what the picture shows, or within leaveBh outside it.
++static func _in(f, P) -> bool:
++	var m: float = float(cfg().leaveBh) * DirBands.BH
++	var x: float = SimWrap.sdx(P.x, f.x)
++	var y: float = f.y - P.y
++	return not DirSwarm._past(P, maxf(0.0, absf(x) - m), (1.0 if y >= 0.0 else -1.0) * maxf(0.0, absf(y) - m))
++
++
++## Whether nothing stands between the shooter's hand and P: no friend (roomBh wider than the shot), no house, no ground.
++static func _line(S: SimState, f, P) -> bool:
++	if skipForTests == "line":
++		return true
++	var h: PackedFloat64Array = _hand(f, P)
++	var x: float = SimWrap.sdx(h[0], P.x)
++	var y: float = P.y + SimShots.chest - h[1]
++	var r: float = _touch() + float(cfg().roomBh) * DirBands.BH
++	for j in range(SimHorde.seats, SimHorde.placeEnd()):
++		var q = S.fighters[j]
++		if q != f and not q.out and q.hd.phase >= 1 and q.hd.phase <= 6 and _off(q, h[0], h[1], x, y) <= r:
++			return false
++	var n: int = maxi(1, int(ceil(SimDetMath.hypot(x, y) / (0.5 * DirBands.BH))))
++	for i in range(n):
++		var t: float = float(i) / float(n)
++		var gx: float = SimWrap.wrap(h[0] + x * t)
++		var gy: float = h[1] + y * t
++		if gy <= maxf(WorldTerrain.groundY(S, gx, f.z), WorldWater.surfaceAt(S, gx)) or not DirWalls.openAt(S, gx, gy, f.z):
++			return false
++	return true
++
++
++## Where the light is: its open hand, stretched out at P.
++static func _hand(f, P) -> PackedFloat64Array:
++	var x: float = SimWrap.sdx(f.x, P.x)
++	var y: float = P.y - f.y
++	var l: float = maxf(1.0, SimDetMath.hypot(x, y))
++	var d: float = minf(float(cfg().handBh) * DirBands.BH, 0.5 * l)
++	return PackedFloat64Array([SimWrap.wrap(f.x + x / l * d), f.y + SimShots.chest + y / l * d])
++
++
++## How near the middle of the shot comes to a fighter's when it touches it.
++static func _touch() -> float:
++	SimShots._ensure()
++	return float(SimShots.kinds[String(cfg().kind)].r) + SimShots.bodyR
++
++
++## How near fighter q's middle is to the stretch from (x0, y0) by (x, y).
++static func _off(q, x0: float, y0: float, x: float, y: float) -> float:
++	var fx: float = SimWrap.sdx(x0, q.x)
++	var fy: float = q.y + SimShots.chest - y0
++	var l: float = x * x + y * y
++	var t: float = clampf((fx * x + fy * y) / l, 0.0, 1.0) if l > 0.0 else 0.0
++	return SimDetMath.hypot(fx - x * t, fy - y * t)
++
++
++## The tick a shot decided on now is due, the light starting at start: shown for its whole time, in the air for flyTicks, and behind the last blow given out.
++static func due(S: SimState, start: int, P) -> int:
++	var d: int = start + light(S) + _flies()
++	return d if skipForTests == "space" else maxi(d, P.hd.due + int(SimHorde.data().play.spacingTicks))
++
++
++## It's decided (DirSwarm._decide).
++static func decided(f, P, land: int) -> void:
++	_s(f, X_GO, 1)
++	_s(P, X_LAND, land + 1)
++	_s(P, X_WHO, 0)
++
++
++## Another enemy's blow due at P at that tick: behind the shot that's coming, if it would be too near it.
++static func clear(S: SimState, P, d: int) -> int:
++	if not on() or not coming(S, P) or skipForTests == "space":
++		return d
++	var gap: int = int(SimHorde.data().play.spacingTicks)
++	return _g(P, X_LAND) - 1 + gap if absi(d - (_g(P, X_LAND) - 1)) < gap else d
++
++
++## Its light starts to grow (DirSwarm._start): the tick the shot leaves.
++static func starts(S: SimState, f, P) -> int:
++	var leaves: int = _g(f, DirSwarm.W_LAND) - _flies()
++	SimFx.cue(S, f, "horde_light", String(P.keys), "")
++	S.out.fx[S.out.fx.size() - 1].n = leaves - S.tick   # (view fields: for how many ticks it grows)
++	return leaves
++
++
++## Its swing is over, spoiled or called off: a shot that never left isn't due any more.
++static func done(S: SimState, f) -> void:
++	if _g(f, X_GO) == 1:
++		var P = S.fighters[_g(f, DirSwarm.W_TO) - 1]
++		_s(P, X_LAND, 0)
++		if f.hd.phase == 3:
++			SimFx.cue(S, f, "horde_light", String(P.keys), "out")
++	_s(f, X_GO, 0)
++
++
++## The rest after a shot, before the seed's quarter: less with two players up.
++static func rest(S: SimState) -> int:
++	var c: Dictionary = cfg().restTicks
++	return int((c.two if DirHorde.two(S) and skipForTests != "rest" else c.one)[DirHorde.level()])
++
++
++## The light is whole: the shot leaves for where its player is now (DirHorde._strike, in place of the blow), and the shooter hangs open. No shot leaves from outside the picture, nor at one who has come nearer
++## than fromBh, as it would be there at once: the light goes out ("lost").
++static func fire(S: SimState, f) -> void:
++	var c: Dictionary = cfg()
++	var P = S.fighters[_g(f, DirSwarm.W_TO) - 1]
++	f.hd.at = 0
++	f.hd.phase = 4
++	f.hd.t = S.tick + int(c.openTicks)
++	var h: PackedFloat64Array = _hand(f, P)
++	var x: float = SimWrap.sdx(h[0], P.x)
++	var y: float = P.y + SimShots.chest - h[1]
++	if skipForTests == "ahead":
++		x += P.vx * SimConst.DT * float(_flies())
++		y += P.vy * SimConst.DT * float(_flies())
++	var l: float = maxf(1.0, SimDetMath.hypot(x, y))
++	var sh = null
++	if (skipForTests != "near" and DirBands.dist(f, P) < float(c.fromBh) * DirBands.BH) or (skipForTests != "box" and not _in(f, P)):
++		SimFx.cue(S, f, "horde_light", String(P.keys), "lost")
++	elif not P.out and P.hd.phase == 2:
++		sh = SimShots.fire(S, S.fighters.find(f), String(c.kind), {"x": h[0], "y": h[1], "ux": x, "uy": y, "dmg": DirSwarm.damage(S, f)})
++	if sh == null:
++		DirSwarm.over(S, f, int(c.openTicks))   # (or its player went down meanwhile: no shot)
++		SimFx.cue(S, f, "horde_pack", "miss", String(P.keys))
++		return
++	_s(f, X_GO, 2)
++	DirSwarm.over(S, f, int(c.openTicks))
++	var go: float = maxf(1.0, l - _touch())   # as far as it goes until it touches one who stands there
++	go += minf(1.0, go / 48.0)   # ... and a hair further, less than it flies in a tick, so that it does on its last one and not before
++	sh.px = SimWrap.wrap(sh.x + x / l * go)
++	sh.py = sh.y + y / l * go
++	sh.total = _flies() + int(c.onTicks)
++	sh.left = sh.total
++	sh.passed = ALL
++	_s(P, X_WHO, sh.id + 1)
++	_steer(sh)
++	SimFx.cue(S, f, "horde_shot", String(P.keys), "")
++
++
++## A straight one's way on this tick: to its point on time, and past it as it flew. Worked out anew each tick, so a shot's weight (shots.json ballistic) doesn't bend it.
++static func _steer(sh) -> void:
++	var n: int = sh.left - int(cfg().onTicks)
++	if n > 0:
++		sh.vx = SimWrap.sdx(sh.x, sh.px) / (float(n) * SimConst.DT)
++		sh.vy = (sh.py - sh.y) / (float(n) * SimConst.DT)
++
++
++## For whoever draws and sounds it (read only): [how far the light in f's hand has grown, 0 to 1; where it is]; 0 with no light.
++static func lit(S: SimState, f) -> PackedFloat64Array:
++	if f.out or f.hd == null or f.hd.phase != 3 or _g(f, X_GO) != 1:
++		return PackedFloat64Array([0.0, f.x, f.y + SimShots.chest])
++	var h: PackedFloat64Array = _hand(f, S.fighters[_g(f, DirSwarm.W_TO) - 1])
++	return PackedFloat64Array([clampf(1.0 - float(f.hd.at - S.tick) / float(light(S)), 0.0, 1.0), h[0], h[1]])
++
++
++# ---- once a tick (DirHorde.tick), before anybody's blow lands and the shots move ----
++
++static func tick(S: SimState) -> void:
++	if not on():
++		return
++	var K = DirHorde._keeper(S)
++	var live: int = 0
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		live |= (1 << k) if _living(S, k) else 0
++	if _g(K, X_LIVE) & ~live != 0:
++		_s(K, X_FELL, S.tick + 1)
++	if live != _g(K, X_LIVE):
++		_s(K, X_LIVE, live)
++	for s in range(SimHorde.seats):
++		var P = S.fighters[s]
++		if not P.out and (P.input.light or P.input.heavy or P.input.sig or P.input.rsRelease):
++			_s(P, X_CLEAN, 1 if _g(P, X_PRESS) == 0 or S.tick - (_g(P, X_PRESS) - 1) > int(cfg().knock.quietTicks) else 0)
++			_s(P, X_PRESS, S.tick + 1)
++	for sh in S.shots:
++		if not sh.dead and sh.owner >= SimHorde.seats:
++			_meets(S, sh)
++	for s in range(SimHorde.seats):
++		var P = S.fighters[s]
++		if _g(P, X_WHO) != 0 and not S.shots.any(func(q): return q.id == _g(P, X_WHO) - 1 and not q.dead and q.deflected == 0):
++			_s(P, X_WHO, 0)
++			_s(P, X_LAND, 0)   # (the shot at this player has ended, on whomever, or was knocked off, by whomever)
++
++
++## Player P changes form (DirSwarm.changes): a shot on its way at them goes out, as every swing at them breaks off.
++static func changed(S: SimState, P) -> void:
++	if not on() or _g(P, X_WHO) == 0:
++		return
++	for sh in S.shots:
++		if sh.id == _g(P, X_WHO) - 1 and not sh.dead and sh.deflected == 0:
++			SimShots.end(S, sh, "life")
++	_s(P, X_WHO, 0)
++	_s(P, X_LAND, 0)
++
++
++## Whom the shot meets on this tick, the nearest to where it is first. A straight one by the way it's about to go; one that was knocked off by the way it has just come, as its arc is SimShots' own.
++static func _meets(S: SimState, sh) -> void:
++	var wild: bool = sh.deflected > 0
++	if not wild and not sh.fresh:
++		_steer(sh)
++	var x: float = sh.vx * SimConst.DT
++	var y: float = sh.vy * SimConst.DT
++	var x0: float = SimWrap.wrap(sh.x - x) if wild else sh.x
++	var y0: float = sh.y - y if wild else sh.y
++	sh.passed = ALL
++	var list: Array = []   # [how far off along its way, slot]
++	for j in range(S.fighters.size()):
++		var q = S.fighters[j]
++		if q.out or q.hd == null or (j == sh.owner and not wild) or j == sh.safe:
++			continue
++		if (q.hd.phase != 2 if q.hd.kind == 0 else (q.hd.phase < 1 or q.hd.phase > 5)):
++			continue
++		if q.hd.kind != 0 and skipForTests == "friend":
++			continue
++		if _off(q, x0, y0, x, y) <= _touch():
++			list.append([int(round(SimDetMath.hypot(SimWrap.sdx(x0, q.x), q.y + SimShots.chest - y0))), j])
++	list.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
++	if not wild:
++		for s in range(SimHorde.seats):
++			if _knocks(S, S.fighters[s], s, sh, x0, y0, x, y) and (list.is_empty() or list[0][1] == s):
++				_knocked(S, sh, s, "knocked")
++				return
++	for e in list:
++		var q = S.fighters[e[1]]
++		if q.hd.kind != 0:
++			SimFx.shotHit(S, sh, q, "hit")   # a friend in its way: it costs that one what a player's bolt does, and its swing (DirHorde.shots reads the event)
++			SimShots.end(S, sh, "hit")
++			return
++		said = 1
++		DirHorde._strike(S, S.fighters[sh.owner], sh, q)
++		if said == 2:
++			_knocked(S, sh, e[1], "blocked")
++			return
++		if said == 1:
++			SimFx.shotHit(S, sh, q, "guard" if q.act.guardSince >= 0 else "hit")
++			SimShots.end(S, sh, "hit")
++			return
++		sh.safe = e[1]   # a clean dodge: it flies on, and isn't offered to that player again
++
++
++## Whether player P's blow meets the shot: it comes within knock.bh of them from the front as a blow of theirs lands, give or take knock.landTicks, or within knock.pressTicks of a press that came after a pause.
++## So one press at the right time does it, and a string doesn't just by going on.
++static func _knocks(S: SimState, P, s: int, sh, x0: float, y0: float, x: float, y: float) -> bool:
++	var c: Dictionary = cfg().knock
++	if skipForTests == "knock" or P.out or P.hd.phase != 2 or s == sh.safe or _off(P, x0, y0, x, y) > float(c.bh) * DirBands.BH or SimWrap.sdx(P.x, x0) * float(P.face) < 0.0:
++		return false
++	if P.hd.at != 0 and absi(P.hd.at - S.tick) <= int(c.landTicks):
++		return true
++	if _g(P, DirSwarm.W_ST) != 0 and S.tick - (_g(P, DirSwarm.W_ST) - 1) <= int(c.landTicks):
++		return true
++	return _g(P, X_CLEAN) == 1 and S.tick - (_g(P, X_PRESS) - 1) <= int(c.pressTicks)
++
++
++## Seat s sends the shot off: it flies wild and blows up somewhere else (SimShots.deflect), and whoever is in its way gets it.
++static func _knocked(S: SimState, sh, s: int, how: String) -> void:
++	var P = S.fighters[s]
++	SimFx.shotHit(S, sh, P, "deflect")
++	SimShots.deflect(S, sh, s)
++	sh.passed = ALL
++	sh.safe = s
++	SimFx.cue(S, P, "horde_shot", String(S.fighters[sh.owner].keys), how)
++
++
++## A blow's hit-stop held everybody for that many ticks (DirSwarm._held).
++static func held(S: SimState, P, by: int) -> void:
++	if _g(P, X_LAND) - 1 > S.tick - by:
++		_s(P, X_LAND, _g(P, X_LAND) + by)
++	if _g(P, X_PRESS) != 0:
++		_s(P, X_PRESS, _g(P, X_PRESS) + by)
+diff --git a/sim/director/swarm.gd b/sim/director/swarm.gd
+index 75fa662..f9399b9 100644
+--- a/sim/director/swarm.gd
++++ b/sim/director/swarm.gd
+@@ -116,7 +116,7 @@ static func warning(S: SimState, kind: int, behind: bool) -> int:
+ static func _rest(S: SimState, f) -> int:
+ 	var c: Dictionary = cfg().restTicks
+ 	var two: bool = DirHorde.two(S)
+-	var n: int = int(_lv((c.fourSlower if DirSwarmFour.on(S) and S.pace == "slower" else c.two) if two else c.one))
++	var n: int = int(_lv((c.fourSlower if DirSwarmFour.on(S) and S.pace == "slower" else c.two) if two else c.one)) if not DirShooter.shoots(f) else DirShooter.rest(S)
+ 	var part: int = int(round(float(n) * float(c.part)))
+ 	return n - part + _draw(S, "swarm.rest", 2 * part + 1, S.fighters.find(f))
+ 
+@@ -202,6 +202,7 @@ static func _owes(P, k: int, v: int) -> void:
+ ## A wave starts: nobody in it comes in for one of the last wave's.
+ static func wave(S: SimState) -> void:
+ 	DirSwarmFour.wave(S)
++	DirShooter.wave(S)
+ 	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		_forget(S, k)
+ 
+@@ -214,6 +215,8 @@ static func over(S: SimState, f, open: int) -> void:
+ 	f.hd.ready = rest
+ 	_s(f, W_SINCE, S.tick + open + 1)
+ 	_s(f, W_AGAIN, 1)
++	if DirShooter.shoots(f):
++		DirShooter.done(S, f)
+ 
+ 
+ ## Enemy f has arrived beside its player: it takes a post, and with payback it attacks at once, or as soon as the rules let it.
+@@ -222,7 +225,7 @@ static func arrived(S: SimState, f) -> void:
+ 	_s(f, W_SINCE, S.tick + 1)
+ 	var P = DirBrawl.rivalOf(S, f)
+ 	_take(S, P, S.fighters.find(P), f)
+-	if _g(f, W_COMES) == S.fighters.find(P) + 1 and _may(S, f, P):   # (not at the other player, if it was sent there on its way in)
++	if _g(f, W_COMES) == S.fighters.find(P) + 1 and not DirShooter.aims(S, f) and _may(S, f, P):   # (not at the other player, if it was sent there on its way in)
+ 		_decide(S, f, P, 4)
+ 
+ 
+@@ -232,6 +235,7 @@ static func changes(S: SimState, P, ticks: int) -> void:
+ 	if P.hd == null or P.hd.kind != 0 or skipForTests == "form":
+ 		return
+ 	_s(P, W_FORM, S.tick + ticks + 2)
++	DirShooter.changed(S, P)
+ 	var s: int = S.fighters.find(P)
+ 	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var f = S.fighters[k]
+@@ -240,6 +244,8 @@ static func changes(S: SimState, P, ticks: int) -> void:
+ 		_goesBack(f)
+ 		if f.hd.phase != 3 and _g(f, W_START) == 0:
+ 			continue
++		if DirShooter.shoots(f):
++			DirShooter.done(S, f)
+ 		if _g(f, W_REAR) == 1:
+ 			P.hd.ready = mini(P.hd.ready, S.tick)   # (its turn from behind wasn't used)
+ 		if f.hd.phase == 3:
+@@ -273,6 +279,7 @@ static func tick(S: SimState) -> void:
+ 		if grid:
+ 			_ahead(S, P, s)
+ 			_posts(S, P, s)
++			DirShooter.lines(S, P, s)   # (the shooter: whether it has a line to this player)
+ 			_steps(S, P, s)
+ 		if grid or _cutDue(S, P):
+ 			_pick(S, P, s, grid)
+@@ -315,6 +322,7 @@ static func _held(S: SimState) -> void:
+ 			if _g(P, W_RING + n * 3) - 1 > S.tick - by:
+ 				_s(P, W_RING + n * 3, _g(P, W_RING + n * 3) + by)
+ 		P.hd.due += by if any else 0
++		DirShooter.held(S, P, by)
+ 		P.hd.ready += by if P.hd.ready > S.tick - by else 0
+ 
+ 
+@@ -333,7 +341,7 @@ static func _due(S: SimState, k: int) -> void:
+ 		if bool(cfg().seen.lookAgain) and skipForTests != "late" and not (_inBox(f, P, 0.0) and _inBox(f, P, SimConst.DT)):
+ 			off(S, f)
+ 			return
+-		if not _sideAgain(S, f, P):
++		if (DirShooter.shoots(f) and not DirShooter.still(S, f, P)) or not _sideAgain(S, f, P):
+ 			off(S, f)
+ 			return
+ 		_s(f, W_START, 0)
+@@ -346,10 +354,13 @@ static func off(S: SimState, f) -> void:
+ 	if _g(f, W_START) == 0:
+ 		return
+ 	var P = S.fighters[_g(f, W_TO) - 1]
+-	var mine: Array = range(RING).filter(func(n): return _g(P, W_RING + n * 3) == _g(f, W_START))
++	var at_: int = _g(f, W_START) if not DirShooter.shoots(f) else DirShooter.like(S, _g(f, W_LAND)) + 1
++	var mine: Array = range(RING).filter(func(n): return _g(P, W_RING + n * 3) == at_)
+ 	if mine.size() == 1:   # (nor does it keep another from that side waiting; with a second one due on the same tick it can't be told whose is whose, and both stay)
+ 		_s(P, W_RING + int(mine[0]) * 3, 0)
+ 	_s(f, W_START, 0)
++	if DirShooter.shoots(f):
++		DirShooter.done(S, f)
+ 	if _g(f, W_REAR) == 1:
+ 		P.hd.ready = mini(P.hd.ready, S.tick)
+ 	if _g(f, W_CUTS) == 1:
+@@ -400,6 +411,8 @@ static func _goesBack(f) -> void:
+ 
+ ## Whether enemy f is as far from P as post n is on open ground, less backBh.
+ static func _back(f, P, n: int) -> bool:
++	if n == DirShooter.CORNER:
++		return false
+ 	var p: Dictionary = cfg().posts[POSTS[n]]
+ 	return DirBands.dist(f, P) >= (SimDetMath.hypot(float(p.at[0]), float(p.at[1])) - float(cfg().stepIn.backBh)) * DirBands.BH
+ 
+@@ -492,7 +505,7 @@ static func _idle(f) -> bool:
+ static func _posts(S: SimState, P, s: int) -> void:
+ 	var all: Array = _pack(S, s)
+ 	for k in all:
+-		if post(S, k) < 0 or (_g(S.fighters[k], W_SIDE) != _g(P, W_AHEAD) and _idle(S.fighters[k])):   # (none yet, or one left over from before the player turned)
++		if post(S, k) < 0 or (_g(S.fighters[k], W_SIDE) != _g(P, W_AHEAD) and _idle(S.fighters[k]) and post(S, k) != DirShooter.CORNER):   # (none yet, or one left over from before the player turned)
+ 			_take(S, P, s, S.fighters[k])
+ 	if S.tick < _g(P, W_CHG) - 1:
+ 		return
+@@ -517,6 +530,8 @@ static func post(S: SimState, k: int) -> int:
+ ## ... and where that is, one number for each of the twelve places (six, on either side): what no two share.
+ static func spot(S: SimState, k: int) -> int:
+ 	var n: int = post(S, k)
++	if n == DirShooter.CORNER:
++		return 2 * POSTS.size() + (1 if _g(S.fighters[k], W_SIDE) == 2 else 0)
+ 	return n + (POSTS.size() if _g(S.fighters[k], W_SIDE) == 2 else 0) if n >= 0 else -1
+ 
+ 
+@@ -534,6 +549,8 @@ static func _used(S: SimState, P, s: int, but: int, busy: bool = false) -> Array
+ ## Enemy f takes the best post no other enemy of this player holds: what its kind likes (likes, the first best), less for the one it has just held, and a little by chance. Whole numbers; the earlier
+ ## in its kind's list on a tie. A shut post counts for less than any open one, so there's always one: three enemies and six posts.
+ static func _take(S: SimState, P, s: int, f) -> void:
++	if DirShooter.takes(S, P, s, f):
++		return
+ 	var k: int = S.fighters.find(f)
+ 	var c: Dictionary = cfg().score
+ 	var likes: Array = cfg().likes[SimHorde.KINDS[f.hd.kind]]
+@@ -572,12 +589,12 @@ static func _sets(S: SimState, P, s: int, f, n: int) -> void:
+ 	var per: Array = cfg().moveTicks
+ 	_s(f, W_MOVE, int(per[0]) + _draw(S, "swarm.move", int(per[1]) - int(per[0]) + 1, k))
+ 	_s(f, W_PHASE, _draw(S, "swarm.phase", 64, k))
+-	SimFx.cue(S, f, "horde_post", POSTS[n] if n >= 0 else "", String(P.keys))   # (for the waiting poses)
++	SimFx.cue(S, f, "horde_post", ("corner" if n == DirShooter.CORNER else POSTS[n]) if n >= 0 else "", String(P.keys))   # (for the waiting poses)
+ 
+ 
+ ## The player has turned round: the posts are dealt out again among those who aren't attacking, the nearest pair of an enemy and a post first, so nobody goes further than it has to.
+ static func _deal(S: SimState, P, s: int) -> void:
+-	var who: Array = _pack(S, s).filter(func(k): return _idle(S.fighters[k]))
++	var who: Array = _pack(S, s).filter(func(k): return _idle(S.fighters[k]) and post(S, k) != DirShooter.CORNER)   # (the shooter stays in its corner)
+ 	var pairs: Array = []   # [what it's sorted by: shut or not, then whole units off, then slot and post; slot; post]
+ 	for k in who:
+ 		var f = S.fighters[k]
+@@ -666,6 +683,8 @@ static func _apart(S: SimState, P, s: int) -> void:
+ 
+ ## Whether post n lies outside that box: who holds it has to step in to strike.
+ static func _outside(S: SimState, P, n: int, k: int) -> bool:
++	if n == DirShooter.CORNER:
++		return false   # (the corner of the picture: inside it, or the shooter doesn't hold it)
+ 	var v: PackedFloat64Array = _rests(S, P, n, k)
+ 	return _past(P, v[0] - P.x, v[1] - P.y)
+ 
+@@ -728,6 +747,8 @@ static func _clear(S: SimState, P, n: int, k: int) -> bool:
+ 
+ 
+ static func _free(S: SimState, P, n: int, k: int) -> bool:
++	if n == DirShooter.CORNER:
++		return DirShooter.holds(S, P, k)
+ 	var p: Dictionary = cfg().posts[POSTS[n]]
+ 	if bool(p.get("notHigh", false)) and (_g(P, W_HIGH) == 1 or _lower(S, P, k) > 0.0):
+ 		return false
+@@ -756,7 +777,7 @@ static func _may(S: SimState, f, P, early: int = 0) -> bool:
+ 		return false
+ 	if f.hd.phase != 2 and not (f.hd.phase == 4 and f.hd.t < start):
+ 		return false
+-	if not _seen(f, P) or _sided(f, P, start) or not _from(S, f, P, start):
++	if not _seen(f, P) or _sided(f, P, start if not DirShooter.aims(S, f) else DirShooter.like(S, DirShooter.due(S, start, P))) or not _from(S, f, P, start) or not DirShooter.may(S, f, P):
+ 		return false
+ 	return not (_rear(f, P) and start < P.hd.ready and skipForTests != "gap")
+ 
+@@ -813,7 +834,7 @@ static func _pick(S: SimState, P, s: int, any: bool) -> void:
+ 	var list: Array = []   # [score, slot, how, whether it's one who cuts in]
+ 	for k in _pack(S, s):
+ 		var f = S.fighters[k]
+-		var cuts: bool = cut and k != _g(P, W_SB) - 1 and POSTS[maxi(0, post(S, k))] != "close"   # (one who would cut in may leave the last part of its rest out: cutIn.restMul)
++		var cuts: bool = cut and k != _g(P, W_SB) - 1 and not DirShooter.aims(S, f) and POSTS[maxi(0, post(S, k))] != "close"   # (one who would cut in may leave the last part of its rest out: cutIn.restMul)
+ 		if not (any or cuts) or not _may(S, f, P, int(float(f.hd.ready - (_g(f, W_SINCE) - 1)) * (1.0 - float(cfg().cutIn.restMul))) if cuts else 0):
+ 			continue
+ 		var waited: int = S.tick - (_g(f, W_SINCE) - 1)
+@@ -854,12 +875,18 @@ static func _decide(S: SimState, f, P, how: int, cuts: bool = false) -> void:
+ 	var due: int = start + maxi(w, _way(S, f, P) if skipForTests != "warning" else 0)
+ 	if skipForTests != "space":
+ 		due = maxi(due, P.hd.due + int(SimHorde.data().play.spacingTicks))
+-	P.hd.due = due
++	var shot: bool = DirShooter.aims(S, f)
++	if shot:   # (the shooter: its shot lands then. It keeps nobody waiting who can land before it)
++		due = DirShooter.due(S, start, P)
++		DirShooter.decided(f, P, due)
++	else:
++		due = DirShooter.clear(S, P, due)
++		P.hd.due = due
+ 	if rear:
+ 		P.hd.ready = due + DirHorde.rearGap() - int(DirHorde._rearCfg().windupTicks)   # (as DirHorde has it: _strike reads from it that this blow was warned)
+ 	_s(P, W_LAST, S.fighters.find(f) + 1)
+ 	var n: int = W_RING + _g(P, W_RN) % RING * 3
+-	_s(P, n, start + 1)
++	_s(P, n, (start if not shot else DirShooter.like(S, due)) + 1)
+ 	_s(P, n + 1, int(round(SimWrap.sdx(P.x, f.x))))
+ 	_s(P, n + 2, int(round(f.y - P.y)))
+ 	_s(P, W_RN, (_g(P, W_RN) + 1) % RING)
+@@ -880,11 +907,16 @@ static func _sideAgain(S: SimState, f, P) -> bool:
+ 		return true
+ 	if rear and S.tick < P.hd.ready and skipForTests != "gap":
+ 		return false
++	if DirShooter.shoots(f):   # (a shot is shown for longer than any blow from behind, and lands when it was given)
++		_s(f, W_REAR, 1 if rear else 0)
++		P.hd.ready = _g(f, W_LAND) + DirHorde.rearGap() - int(DirHorde._rearCfg().windupTicks) if rear else mini(P.hd.ready, S.tick)
++		return true
+ 	var due: int = S.tick + (maxi(warning(S, f.hd.kind, rear), _way(S, f, P)) if skipForTests != "warning" else 10)
+ 	if skipForTests != "space":   # never before the tick it was given at the choice: a blow may have been due just ahead of that one; and if later, behind the last one given out, as every choice is
+ 		if due > _g(f, W_LAND) and P.hd.due > _g(f, W_LAND):
+ 			due = maxi(due, P.hd.due + int(SimHorde.data().play.spacingTicks))
+ 		due = maxi(due, _g(f, W_LAND))
++		due = DirShooter.clear(S, P, due)
+ 	_s(f, W_REAR, 1 if rear else 0)
+ 	_s(f, W_LAND, due)
+ 	P.hd.due = maxi(P.hd.due, due)
+@@ -896,7 +928,7 @@ static func _sideAgain(S: SimState, f, P) -> bool:
+ static func _start(S: SimState, f, P) -> void:
+ 	f.hd.phase = 3
+ 	f.hd.ln = -1
+-	f.hd.at = _g(f, W_LAND)
++	f.hd.at = _g(f, W_LAND) if not DirShooter.shoots(f) else DirShooter.starts(S, f, P)
+ 	for w in [W_GO, W_STEP, W_BACK]:   # (one that stepped in stays where it is, W_THERE, and the next may set off)
+ 		_s(f, w, 0)
+ 	var owed: int = _g(f, W_COMES)
+@@ -914,7 +946,7 @@ static func play(S: SimState, f, P, i: SimIntent) -> void:
+ 	if DirSwarmFour.leaving(f):
+ 		DirSwarmFour.fly(S, f, P, i)
+ 		return
+-	if f.hd.phase == 3 and _in(S, f, P, i):
++	if f.hd.phase == 3 and not DirShooter.shoots(f) and _in(S, f, P, i):
+ 		return
+ 	var k: int = S.fighters.find(f)
+ 	var n: int = post(S, k)
+@@ -922,7 +954,7 @@ static func play(S: SimState, f, P, i: SimIntent) -> void:
+ 		return
+ 	var u: float = SimDetMath.sin(2.0 * SimMathx.PI * (float(S.tick % maxi(1, _g(f, W_MOVE))) / float(maxi(1, _g(f, W_MOVE))) + float(_g(f, W_PHASE)) / 64.0))
+ 	_m = {} if skipForTests != "kept" else null
+-	var to: PackedFloat64Array = at(S, P, n, u, k, _g(f, W_SIDE))
++	var to: PackedFloat64Array = at(S, P, n, u, k, _g(f, W_SIDE)) if n != DirShooter.CORNER else DirShooter.at(S, P, k, u)
+ 	_m = null
+ 	if _g(f, W_STEP) != 0 or _g(f, W_THERE) == 1:
+ 		to = _within(S, P, to, f.z)   # (along its own line, to just inside the picture)
+diff --git a/sim/director/tools/shooter_check.gd b/sim/director/tools/shooter_check.gd
+new file mode 100644
+index 0000000..91f5d27
+--- /dev/null
++++ b/sim/director/tools/shooter_check.gd
+@@ -0,0 +1,509 @@
++extends SceneTree
++## The shooter in Pile-On's swarm (data/fight/horde.json swarm.shooter; DirShooter; docs/design/crowd-kinds.md sections 1, 2 and 7). Staged scenes: one player, a shooter in its corner, and two others held
++## where they're put. Then whole matches. Each rule has a control: the same with that one rule left out (DirShooter.skipForTests) has to break its row.
++##   godot --headless --path . --script res://sim/director/tools/shooter_check.gd
++
++const BH: float = 75.0
++
++var failed: int = 0
++
++
++func _ok(good: bool, what: String) -> void:
++	print(("ok   " if good else "FAIL ") + what)
++	if not good:
++		failed += 1
++
++
++func _match(seed_: int, two: bool, waves: int, on: int = 1, level: String = "medium", pace: String = "") -> SimState:
++	DirSwarm.setForce(1)
++	DirSwarm.skipForTests = ""
++	DirShooter.setForce(on)
++	var S := SimCore.createSim()
++	var su := {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": level, "waves": waves, "intro": false, "planet": 5, "planetGen": 3, "places": 4 if two else 3}
++	if pace != "":
++		su["pace"] = pace
++	SimCore.newMatch(S, seed_, {"p1": false, "p2": not two}, su)
++	return S
++
++
++func _clean(S: SimState) -> Array:
++	var ev: Array = S.out.fx.duplicate()
++	S.out.fx.clear()
++	S.out.feed.clear()
++	return ev
++
++
++## A player h body heights over the ground, and three enemies in the fight: the first a shooter.
++func _scene(h: float, skip: String = "", pace: String = "") -> SimState:
++	var S := _match(11, false, 1, 1, "medium", pace)
++	DirShooter.skipForTests = skip
++	var ins: Array = []
++	ins.resize(S.fighters.size())
++	var P = S.fighters[0]
++	for t in range(1200):
++		P.hp = P.maxhp
++		SimCore.step(S, ins)
++		_clean(S)
++		if t >= 200 and range(SimHorde.seats, SimHorde.placeEnd()).all(func(k): return not S.fighters[k].out and S.fighters[k].hd.phase == 2 and S.fighters[k].rush == null):
++			break
++	for n in range(200):   # (a place with no house or hill round it)
++		var x: float = SimWrap.wrap(P.x + 2.0 * float(n) * BH)
++		var g: float = WorldTerrain.groundY(S, x, P.z)
++		var open: bool = true
++		for a in range(-14, 15):
++			var ax: float = SimWrap.wrap(x + 0.5 * float(a) * BH)
++			open = open and absf(WorldTerrain.groundY(S, ax, P.z) - g) < 0.5 * BH and range(1, 8).all(func(u): return DirWalls.openAt(S, ax, g + float(u) * BH, P.z))
++		if open:
++			P.x = x
++			break
++	P.y = WorldTerrain.groundY(S, P.x, P.z) + h * BH
++	P.vx = 0.0
++	P.vy = 0.0
++	for n in range(DirSwarm.RING):
++		DirSwarm._s(P, DirSwarm.W_RING + n * 3, 0)
++	var f = S.fighters[SimHorde.seats]
++	f.hd.kind = 1
++	DirShooter._s(f, DirShooter.X_IS, 1)
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		for w in [DirSwarm.W_START, DirSwarm.W_COMES, DirSwarm.W_STEP, DirSwarm.W_THERE, DirSwarm.W_POST]:
++			DirSwarm._s(S.fighters[k], w, 0)
++		S.fighters[k].hd.phase = 2
++		S.fighters[k].hd.at = 0
++		S.fighters[k].hd.ready = 0
++	f.x = SimWrap.wrap(P.x + 4.6 * BH)
++	f.y = P.y + (-1.9 if h >= 4.0 else 3.0) * BH
++	f.vx = 0.0
++	f.vy = 0.0
++	return S
++
++
++## The two others, held behind the player, and never ready.
++func _hold(S: SimState, P, but: int = -1) -> void:
++	for n in [1, 2]:
++		var k: int = SimHorde.seats + n
++		if k == but or S.fighters[k].out:
++			continue
++		var q = S.fighters[k]
++		q.x = SimWrap.wrap(P.x - (1.5 + 1.0 * float(n)) * BH)
++		q.y = P.y
++		q.vx = 0.0
++		q.vy = 0.0
++		q.hd.ready = S.tick + 100000
++
++
++## One scene. way: what the player does: "" stands; "across" flies up or down past the shooter's height, a third of full speed, from 20 ticks before the shot leaves; "away" flies off from it at full speed as the
++## light shows; "near" goes to 1.2 bh from it as the light shows, and stands; "drift" stands, and another enemy comes between once the swing is decided on and before the light; "form" stands, and changes form as
++## the shot is halfway; "reach" presses X with the stick at the shooter, once in 90 ticks; "press" presses X once, pressAt ticks before the shot is due; "guard" presses guard then;
++## "string" presses X every 9 ticks; "friend" stands, and another enemy is put halfway once the light is growing; "wall" stands, and that enemy is there all along; "spoil" stands, and the shooter is hit as
++## its light grows.
++func _run(way: String, skip: String = "", ticks: int = 1500, h: float = 8.0, pressAt: int = 5, pace: String = "") -> Dictionary:
++	var S := _scene(h, skip, pace)
++	var P = S.fighters[0]
++	var k0: int = SimHorde.seats
++	var f = S.fighters[k0]
++	var r := {"lights": 0, "shots": 0, "hits": 0, "least": 1 << 20, "knocked": 0, "blocked": 0, "friend": 0, "out": 0, "off": INF, "two": 0, "outside": 0, "left_out": 0, "corner": 0, "bent": 0.0, "lost": 0, "decided": 0, "presses": 0, "reached": 0}
++	var light: int = -1
++	var chosen: bool = false
++	var pressed: int = -1
++	var home: Array = [P.x, P.y]
++	var at0: Array = []
++	var wild: Dictionary = {}
++	var ins: Array = []
++	ins.resize(S.fighters.size())
++	for t in range(ticks):
++		P.hp = P.maxhp
++		P.ki = 60.0
++		f.hd.worth = 50.0   # (it lives through what the scene throws at it)
++		P.face = 1.0 if SimWrap.sdx(P.x, f.x) >= 0.0 else -1.0
++		var i := SimIntent.new()
++		var sh = null
++		for q in S.shots:
++			if q.owner == k0 and not q.dead and q.deflected == 0:
++				r.two += 1 if sh != null else 0
++				sh = q
++		var dec: bool = DirSwarm.startsAt(f) >= 0
++		r.decided += 1 if dec and not chosen else 0
++		chosen = dec
++		var mid: int = k0 + 1 if way == "wall" or (way == "friend" and (f.hd.phase == 3 or sh != null)) or (way == "drift" and dec) else -1
++		_hold(S, P, mid)
++		if mid >= 0 and not S.fighters[mid].out and S.fighters[mid].hd.phase != 5:
++			var q = S.fighters[mid]
++			q.x = SimWrap.wrap(P.x + 0.5 * SimWrap.sdx(P.x, f.x))
++			q.y = P.y + 0.5 * (f.y - P.y)
++			q.vx = 0.0
++			q.vy = 0.0
++			q.hd.ready = S.tick + 100000
++			q.hd.worth = 50.0
++		if f.hd.phase != 3 and sh == null and (P.hd.at == 0 or way == "string") and way != "reach":   # between two shots: back where the scene began
++			P.x = float(home[0])
++			P.y = float(home[1])
++			P.vx = 0.0
++			P.vy = 0.0
++		if way == "across" and ((f.hd.phase == 3 and f.hd.at - S.tick <= 20) or sh != null):
++			i.my = 0.35 if f.y > float(home[1]) else -0.35
++		elif way == "away" and (f.hd.phase == 3 or sh != null):
++			i.mx = -SimMathx.jsign(SimWrap.sdx(float(home[0]), f.x))
++		elif way == "near" and f.hd.phase == 3:
++			P.x = SimWrap.wrap(f.x - 1.2 * BH * SimMathx.jsign(SimWrap.sdx(float(home[0]), f.x)))
++			P.y = f.y
++			P.vx = 0.0
++			P.vy = 0.0
++		elif way == "reach":
++			f.hd.ready = S.tick + 100000
++			if t % 90 == 0:
++				P.x = float(home[0])
++				P.y = float(home[1])
++				f.x = SimWrap.wrap(P.x + 4.6 * BH)
++				f.y = P.y - 1.9 * BH
++				for q in [P, f]:
++					q.vx = 0.0
++					q.vy = 0.0
++				f.hd.phase = 2
++			if t % 90 >= 30:
++				var l: float = maxf(1.0, sqrt(pow(SimWrap.sdx(P.x, f.x), 2.0) + pow(f.y - P.y, 2.0)))
++				i.mx = SimWrap.sdx(P.x, f.x) / l if t % 90 < 34 else 0.0
++				i.my = (f.y - P.y) / l if t % 90 < 34 else 0.0
++				i.light = t % 90 == 32
++				if i.light:
++					r.presses += 1
++					pressed = t
++			else:
++				P.vx = 0.0
++				P.vy = 0.0
++		elif way in ["", "friend", "wall", "spoil", "drift", "form", "near", "across", "away"] or (way in ["press", "guard"] and sh == null):
++			P.vx = 0.0
++			P.vy = 0.0
++		if way == "string" and t % 9 == 0:
++			i.light = true
++		if sh != null and way in ["press", "guard"] and sh.left - int(DirShooter.cfg().onTicks) == pressAt:
++			i.light = way == "press"
++			i.mx = SimMathx.jsign(SimWrap.sdx(P.x, f.x)) if i.light else 0.0
++			i.guard = way == "guard"
++			i.guardPress = i.guard
++		if way == "guard" and sh != null and sh.left - int(DirShooter.cfg().onTicks) < pressAt:
++			i.guard = true
++		if way == "spoil" and f.hd.phase == 3 and f.hd.at - S.tick == 5:
++			DirHorde._spoil(S, f)
++		if way == "form" and sh != null and sh.left - int(DirShooter.cfg().onTicks) == 12:
++			DirSwarm.changes(S, P, 30)
++		ins[0] = i
++		SimCore.step(S, ins)
++		r.corner += 1 if DirSwarm.post(S, k0) == DirShooter.CORNER else 0
++		if sh != null and not at0.is_empty() and sh.deflected == 0 and not sh.dead:   # off the straight line from where it left to where the player was
++			var ax: float = SimWrap.sdx(float(at0[0]), float(at0[2]))
++			var ay: float = float(at0[3]) - float(at0[1])
++			var bx: float = SimWrap.sdx(float(at0[0]), sh.x)
++			r.bent = maxf(r.bent, absf(ax * (sh.y - float(at0[1])) - ay * bx) / maxf(1.0, sqrt(ax * ax + ay * ay)))
++		for e in _clean(S):
++			if e.type == "cue" and String(e.kind) == "horde_light" and int(e.actor) == k0:
++				if String(e.source) != "":
++					r[String(e.source)] += 1
++				else:
++					r.lights += 1
++					light = S.tick
++					r.outside += 0 if DirSwarm._inBox(f, P, 0.0) else 1
++			elif e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "land" and int(e.actor) == 0 and String(e.source) == String(f.keys) and pressed >= 0:
++				r.reached += 1
++				pressed = -1
++			elif e.type == "cue" and String(e.kind) == "horde_shot" and String(e.source) == "":
++				r.shots += 1
++				r.left_out += 0 if DirSwarm._inBox(f, P, 0.0) else 1
++				var q = S.shots[S.shots.size() - 1]
++				at0 = [q.x, q.y, P.x, P.y + SimShots.chest]
++			elif e.type == "cue" and String(e.kind) == "horde_shot":
++				r[String(e.source)] += 1
++			elif e.type == "shot_hit" and int(e.victim) == 0 and String(e.outcome) in ["hit", "guard"]:
++				r.hits += 1
++				r.least = mini(r.least, S.tick - light)
++			elif e.type == "shot_hit" and int(e.victim) == k0 + 1 and String(e.outcome) == "hit":
++				r.friend += 1
++			elif e.type == "shot_deflect":
++				wild[int(e.id)] = true
++			elif e.type == "shot_end":
++				if wild.has(int(e.id)):
++					r.off = minf(r.off, sqrt(pow(SimWrap.sdx(P.x, e.x), 2.0) + pow(e.y - P.y, 2.0)) / BH)
++	for q in S.shots:
++		r.shots -= 1 if q.owner == k0 and not q.dead and q.deflected == 0 else 0   # (one still on its way as the scene ends)
++	SimCore.dispose(S)
++	DirShooter.skipForTests = ""
++	return r
++
++
++## The player comes to 2 bh from the shooter twice, and the shooter goes off each time as it may: [how far it went in 30 ticks the first time, the second time], in body heights.
++func _comes(skip: String) -> Array:
++	var S := _scene(8.0, skip)
++	var P = S.fighters[0]
++	var f = S.fighters[SimHorde.seats]
++	var ins: Array = []
++	ins.resize(S.fighters.size())
++	var out: Array = []
++	for t in range(40):
++		_hold(S, P)
++		f.hd.ready = S.tick + 100000
++		SimCore.step(S, ins)
++		_clean(S)
++	for n in range(2):
++		P.x = SimWrap.wrap(f.x - 2.0 * BH)
++		P.y = f.y
++		P.vx = 0.0
++		P.vy = 0.0
++		f.vx = 0.0
++		f.vy = 0.0
++		var x0: float = f.x
++		var y0: float = f.y
++		for t in range(30):
++			_hold(S, P)
++			f.hd.ready = S.tick + 100000
++			SimCore.step(S, ins)
++			_clean(S)
++		out.append(snappedf(sqrt(pow(SimWrap.sdx(x0, f.x), 2.0) + pow(f.y - y0, 2.0)) / BH, 0.01))
++	SimCore.dispose(S)
++	DirShooter.skipForTests = ""
++	return out
++
++
++## The two others are gone: whether the shooter is still in its corner 200 ticks on, and the swings and the shots it has begun by then.
++func _last(skip: String) -> Array:
++	var S := _scene(8.0, skip)
++	var P = S.fighters[0]
++	var f = S.fighters[SimHorde.seats]
++	var ins: Array = []
++	ins.resize(S.fighters.size())
++	for n in [1, 2]:
++		S.fighters[SimHorde.seats + n].out = true
++		S.fighters[SimHorde.seats + n].hd.t = 0
++	var near: float = INF
++	var winds: int = 0
++	var lights: int = 0
++	for t in range(200):
++		P.hp = P.maxhp
++		SimCore.step(S, ins)
++		near = minf(near, DirBands.dist(f, P) / BH)
++		for e in _clean(S):
++			if e.type == "cue" and int(e.actor) == SimHorde.seats:
++				winds += 1 if String(e.kind) == "horde_wind" else 0
++				lights += 1 if String(e.kind) == "horde_light" else 0
++	var r: Array = [DirSwarm.post(S, SimHorde.seats) == DirShooter.CORNER, winds, lights, snappedf(near, 0.1)]
++	SimCore.dispose(S)
++	DirShooter.skipForTests = ""
++	return r
++
++
++## The scripted player of the whole matches: X at its nearest enemy every 15 ticks, every fourth a B, and flies at one out of reach.
++func _pad(S: SimState, s: int, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var A = S.fighters[s]
++	var M = null
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var f = S.fighters[k]
++		if not f.out and f.hd.phase != 6 and S.horde.mark[k] == s and (M == null or DirBands.dist(A, f) < DirBands.dist(A, M)):
++			M = f
++	if M == null or A.out or A.hd.phase != 2:
++		return i
++	if DirBands.dist(A, M) > 4.0 * BH:
++		i.mx = SimMathx.jsign(SimWrap.sdx(A.x, M.x))
++		i.my = clampf((M.y - A.y) / 300.0, -1.0, 1.0)
++	elif (t + 7 * s) % 15 == 0:
++		i.sig = (t / 15) % 4 == 3
++		i.light = not i.sig
++	return i
++
++
++## A whole stretch: wave 1 is cut to a few bodies, and then the second wave, ticks long.
++func _whole(seed_: int, two: bool, ticks: int, skip: String = "", on: int = 1) -> Dictionary:
++	var S := _match(seed_, two, 3, on)
++	DirShooter.skipForTests = skip
++	var r := {"one": 0, "came": 0, "late": 0, "field": 0, "same": 0, "shots": 0, "hits": 0, "knocked": 0, "friend": 0, "outside": 0, "twoAir": 0, "near": 0, "apart": 1 << 20, "wave2": 0, "first": -1, "fell": 0, "five": 0, "going": 0, "blind": 0}
++	var cut: bool = false
++	var gone: int = -(1 << 20)
++	var was: Array = []
++	var inside: Array = []
++	for t in range(ticks):
++		if not cut and S.horde.wave == 1 and S.horde.rest == 0:
++			cut = true
++			S.horde.mix = PackedInt32Array([2, 0, 0])
++			S.horde.up = 2 + range(SimHorde.seats, SimHorde.placeEnd()).filter(func(k): return not S.fighters[k].out).size()
++		var ins: Array = []
++		ins.resize(S.fighters.size())
++		for s in range(SimHorde.seats):
++			S.fighters[s].hp = S.fighters[s].maxhp
++			if s == 0 or two:
++				ins[s] = _pad(S, s, t)
++		SimCore.step(S, ins)
++		r.wave2 += 1 if S.horde.wave == 2 else 0
++		r.five += 1 if S.horde.wave == 2 and DirHorde._left(S.horde) <= 4 else 0
++		var who: Array = range(SimHorde.seats, SimHorde.placeEnd()).filter(func(k): return DirShooter._living(S, k))
++		r.field = maxi(r.field, who.size())
++		for k in was:
++			if not who.has(k):
++				gone = S.tick
++				r.fell += 1
++		var entered: int = range(SimHorde.seats, SimHorde.placeEnd()).filter(func(k): return not S.fighters[k].out and not inside.has(k)).size()
++		inside = range(SimHorde.seats, SimHorde.placeEnd()).filter(func(k): return not S.fighters[k].out)
++		for k in who:
++			if not was.has(k):
++				r.one += 1 if S.horde.wave == 1 else 0
++				r.came += 1
++				r.late += 1 if DirHorde._left(S.horde) + maxi(1, entered) <= 5 else 0   # (the largest number it can have been as this one came in: others may have come on the same tick)
++				r.apart = mini(r.apart, S.tick - gone)
++				r.first = DirHorde._left(S.horde) + 1 if r.first < 0 else r.first
++			for j in who:
++				r.same += 1 if j > k and S.horde.mark[j] == S.horde.mark[k] else 0
++			r.twoAir += 1 if S.shots.filter(func(q): return q.owner == k and not q.dead and q.deflected == 0).size() > 1 else 0
++		was = who
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):   # a light that grows at somebody is known at that player, whatever became of another shot
++			var f = S.fighters[k]
++			if not f.out and f.hd.phase == 3 and DirShooter._g(f, DirShooter.X_GO) == 1:
++				r.going += 1
++				r.blind += 0 if DirShooter.coming(S, S.fighters[DirSwarm._g(f, DirSwarm.W_TO) - 1]) else 1
++		for s in range(SimHorde.seats):
++			var P = S.fighters[s]
++			if P.out or not DirShooter.coming(S, P):
++				continue
++			for k in range(SimHorde.seats, SimHorde.placeEnd()):
++				var f = S.fighters[k]
++				if f.out or DirShooter.shoots(f) or S.horde.mark[k] != s:
++					continue
++				var due: int = DirSwarm._g(f, DirSwarm.W_LAND) if DirSwarm._g(f, DirSwarm.W_START) != 0 else (f.hd.at if f.hd.phase == 3 else -1)
++				r.near += 1 if due >= 0 and absi(due - (DirShooter._g(P, DirShooter.X_LAND) - 1)) < 8 else 0
++		for e in _clean(S):
++			if e.type == "cue" and String(e.kind) == "horde_light" and String(e.source) == "":
++				var f = S.fighters[int(e.actor)]
++				r.outside += 0 if DirSwarm._inBox(f, S.fighters[S.horde.mark[int(e.actor)]], 0.0) else 1
++			elif e.type == "cue" and String(e.kind) == "horde_shot":
++				r.shots += 1 if String(e.source) == "" else 0
++				r.knocked += 0 if String(e.source) == "" else 1
++			elif e.type == "shot_hit" and int(e.actor) >= SimHorde.seats and String(e.outcome) in ["hit", "guard"]:
++				r["hits" if int(e.victim) < SimHorde.seats else "friend"] += 1
++		if S.horde.over != 0:
++			break
++	r.hash = SimHash.stateHash(S).gameplay
++	SimCore.dispose(S)
++	DirShooter.skipForTests = ""
++	return r
++
++
++func _sum(two: bool, seeds: Array, ticks: int, skip: String = "") -> Dictionary:
++	var all: Dictionary = {}
++	for sd in seeds:
++		var r: Dictionary = _whole(sd, two, ticks, skip)
++		for key in r:
++			if key in ["hash", "first"]:
++				continue
++			if key == "field":
++				all[key] = maxi(int(all.get(key, 0)), int(r[key]))
++			elif key == "apart":
++				all[key] = mini(int(all.get(key, 1 << 20)), int(r[key]))
++			else:
++				all[key] = int(all.get(key, 0)) + int(r[key])
++		all["most"] = maxi(int(all.get("most", 0)), int(r.came))
++	return all
++
++
++func _init() -> void:
++	print("as found in the data: the swarm %s, the shooter %s, places %d, shots that fly %s" % [SimHorde.data().swarm.enabled, DirShooter.cfg().enabled, int(SimHorde.data().places), SimShots.ballistic()])
++	# one who stands still, high up and low down; and one who flies across
++	for h in [8.0, 3.5]:
++		var st: Dictionary = _run("", "", 1500, h)
++		_ok(st.shots >= 5 and st.hits * 10 >= st.shots * 9, "%.1f bh up, a player who stands still is hit by at least 9 shots in 10: %d of %d (%d ticks in the corner of 1500)" % [h, st.hits, st.shots, st.corner])
++		_ok(st.least >= 64 and st.hits > 0, "  from the first light to the hit at least 64 ticks: %d at the least" % st.least)
++		_ok(st.outside == 0 and st.two == 0 and st.lights >= st.shots, "  every light starts inside the picture's box (%d outside), and it never has two shots in the air (%d ticks); %d of %d lights went out by themselves" % [st.outside, st.two, st.lost, st.lights])
++		_ok(st.bent < 2.0 and st.shots > 0, "  the shot flies straight at where the player was: %.2f units off that line at the most" % st.bent)
++	var fast: Dictionary = _run("", "fast")
++	_ok(fast.least < 64, "  control, a shot twice as fast: %d ticks" % fast.least)
++	var slow: Dictionary = _run("", "", 1500, 8.0, 5, "slower")
++	_ok(slow.least >= 72 and slow.hits > 0, "with slower attacks at least 72 ticks: %d" % slow.least)
++	var ac: Dictionary = _run("across")
++	_ok(ac.shots >= 4 and ac.hits * 10 <= ac.shots, "one who flies across, at a third of full speed and only for the light's last 20 ticks, is hit by at most 1 in 10: %d of %d (%d of %d lights went out)" % [ac.hits, ac.shots, ac.lost, ac.lights])
++	var ahead: Dictionary = _run("across", "ahead")
++	_ok(ahead.hits * 10 > ahead.shots and ahead.shots > 0, "  control, the shot aimed ahead: %d of %d" % [ahead.hits, ahead.shots])
++	# out of the picture, and close by
++	var aw: Dictionary = _run("away")
++	_ok(aw.lights >= 4 and aw.left_out == 0 and aw.lost > 0 and aw.hits == 0, "a player who flies off as the light shows: no shot leaves from outside the box (%d of %d), the light goes out (%d of %d), %d hits" % [aw.left_out, aw.shots, aw.lost, aw.lights, aw.hits])
++	var aw0: Dictionary = _run("away", "box")
++	_ok(aw0.left_out > 0, "  control, without asking as it leaves: %d of %d from outside" % [aw0.left_out, aw0.shots])
++	var ne: Dictionary = _run("near")
++	_ok(ne.lights >= 4 and ne.hits == 0 and ne.lost > 0, "a player who goes to 1.2 bh from it as the light shows, and stands there, isn't hit early: %d shots, %d hits, %d of %d lights go out" % [ne.shots, ne.hits, ne.lost, ne.lights])
++	var ne0: Dictionary = _run("near", "near")
++	_ok(ne0.hits > 0 and ne0.least < 64, "  control, without asking how near: %d hits, the earliest after %d ticks" % [ne0.hits, ne0.least])
++	# a change of form
++	var fo: Dictionary = _run("form")
++	_ok(fo.shots >= 2 and fo.hits == 0, "a player who changes form with the shot on its way isn't hit by it: %d shots, %d hits (the same scene without the change is the first row: nearly all hit)" % [fo.shots, fo.hits])
++	# a press that reaches it
++	var re: Dictionary = _run("reach")
++	_ok(re.presses >= 10 and re.reached * 10 >= re.presses * 9, "one X with the stick at it reaches it in its corner at least 9 times in 10: %d of %d" % [re.reached, re.presses])
++	# a friend in the way
++	var fr: Dictionary = _run("friend")
++	_ok(fr.friend > 0 and fr.hits == 0, "an enemy put in the way once the light is growing gets the shot: %d of %d, and the player %d" % [fr.friend, fr.shots, fr.hits])
++	var fr0: Dictionary = _run("friend", "friend")
++	_ok(fr0.friend == 0 and fr0.hits > 0, "  control, shots that pass a friend: the player is hit by %d of %d" % [fr0.hits, fr0.shots])
++	var wall: Dictionary = _run("wall")
++	_ok(wall.lights == 0 and wall.corner > 300, "with a friend in the way it doesn't begin (%d lights in 1500 ticks, %d of them in the corner)" % [wall.lights, wall.corner])
++	var wall0: Dictionary = _run("wall", "line")
++	_ok(wall0.lights > 0, "  control, without looking along the line: %d lights" % wall0.lights)
++	var dr: Dictionary = _run("drift")
++	_ok(dr.decided >= 3 and dr.lights == 0, "nor does it when the friend comes between after the choice: chosen %d times, %d lights" % [dr.decided, dr.lights])
++	var dr0: Dictionary = _run("drift", "line")
++	_ok(dr0.lights > 0, "  control, without looking along the line: %d lights" % dr0.lights)
++	# one press, a strong block, a string, a hit
++	for at_ in [3, 6, 10]:
++		var kn: Dictionary = _run("press", "", 1500, 8.0, at_)
++		_ok(kn.shots >= 4 and kn.knocked == kn.shots and kn.hits == 0 and kn.off > 2.0, "one X %d ticks before it arrives knocks it off: %d of %d, %d hits, and it blows up %.1f bh off at the nearest" % [at_, kn.knocked, kn.shots, kn.hits, kn.off])
++	var kn0: Dictionary = _run("press", "knock")
++	_ok(kn0.knocked == 0 and kn0.hits > 0, "  control, no blow meets a shot: %d knocked off, %d hits" % [kn0.knocked, kn0.hits])
++	var gu: Dictionary = _run("guard")
++	_ok(gu.shots >= 4 and gu.blocked == gu.shots and gu.hits == 0, "so does a strong block: %d of %d, %d hits (the same scene without the guard is the first row)" % [gu.blocked, gu.shots, gu.hits])
++	var mash: Dictionary = _run("string")
++	print("      X every 9 ticks: %d shots, %d knocked off, %d hits (no verdict)" % [mash.shots, mash.knocked, mash.hits])
++	var sp: Dictionary = _run("spoil")
++	_ok(sp.lights > 1 and sp.shots == 0 and sp.out >= sp.lights - 1, "a hit before the shot leaves spoils it: %d lights, %d of them out, %d shots (the same scene without the hit is the first row)" % [sp.lights, sp.out, sp.shots])
++	# where it waits
++	var co: Array = _comes("")
++	_ok(co[0] >= 1.2 and co[0] <= 3.0 and co[1] < 0.5, "when the player comes close it backs off once, about 2 bh, and then it stays: %.2f bh, then %.2f" % co)
++	var co0: Array = _comes("back")
++	_ok(co0[1] >= 1.2, "  control, backing off as often as it likes: %.2f bh the second time" % co0[1])
++	var la: Array = _last("")
++	_ok(not la[0] and la[1] > 0 and la[2] == 0 and la[3] < 1.6, "the last enemy left comes in and fights with its fists: in the corner %s, %d swings, %d lights, %.1f bh at the nearest" % la)
++	var la0: Array = _last("last")
++	_ok(la0[0] and la0[2] > 0, "  control, without the rule: in the corner %s, %d swings, %d lights, %.1f bh" % la0)
++	# its rest
++	var rests: Array = []
++	for two in [false, true]:
++		var S := _match(3, two, 1)
++		rests.append(DirShooter.rest(S))
++		DirShooter.skipForTests = "rest"
++		rests.append(DirShooter.rest(S))
++		DirShooter.skipForTests = ""
++		SimCore.dispose(S)
++	_ok(rests[0] == 2 * rests[2] and rests[3] == rests[0], "it rests half as long with two players: %d ticks and %d; control, without the rule: %d" % [rests[0], rests[2], rests[3]])
++	# whole matches
++	for two in [false, true]:
++		var w: Dictionary = _sum(two, [21, 22] if two else [21, 22, 23], 4200)
++		print("      %s: %d ticks of wave 2, %d shooters came and %d fell, %d shots, %d hit a player, %d hit an enemy, %d knocked off" % ["two players" if two else "alone", w.wave2, w.came, w.fell, w.shots, w.hits, w.friend, w.knocked])
++		_ok(w.came >= 3 and w.one == 0 and w.late == 0 and w.most <= (6 if two else 4), "  none in the first wave (%d), none among a wave's last five (%d; %d ticks with so few left), and no more than the page's in a wave (%d)" % [w.one, w.late, w.five, w.most])
++		_ok(w.field <= 2 and w.same == 0 and w.apart >= 600 and w.came > 0, "  never more than two on the field (%d) or one at a player (%d ticks), and 10 s from one that fell to the next (%d ticks at the least)" % [w.field, w.same, w.apart])
++		_ok(w.going > 0 and w.blind == 0, "  while a light grows at a player, the rules that keep others off that moment know it (%d ticks of %d not)" % [w.blind, w.going])
++		_ok(w.shots > 0 and w.outside == 0 and w.twoAir == 0 and w.near == 0, "  every light starts inside the box (%d outside), no two shots of one in the air (%d), and no blow due within 8 ticks of a shot (%d ticks)" % [w.outside, w.twoAir, w.near])
++	var sp0: Dictionary = _sum(true, [21, 22], 4200, "space")
++	_ok(sp0.near > 0, "  control, without the gap: %d ticks" % sp0.near)
++	var de: Dictionary = _sum(true, [21], 6000, "deal")
++	_ok(de.most > 6 and de.late > 0 and de.same > 0 and de.field > 2 and de.apart < 600, "  control, every small one a shooter: %d in a wave, %d among the last five, %d ticks with two at one player, %d on the field, %d ticks after one that fell" % [de.most, de.late, de.same, de.field, de.apart])
++	# off, not one bit different, whatever its numbers say
++	var c: Dictionary = DirShooter.cfg()
++	var was: Array = [c.fromWave, c.firstShare, c.flyTicks]
++	var off: Dictionary = _whole(21, false, 3600, "", 0)
++	c.fromWave = 1
++	c.firstShare = 0.0
++	c.flyTicks = 5
++	var off2: Dictionary = _whole(21, false, 3600, "", 0)
++	c.fromWave = was[0]
++	c.firstShare = was[1]
++	c.flyTicks = was[2]
++	var on: Dictionary = _whole(21, false, 3600)
++	var on2: Dictionary = _whole(21, false, 3600)
++	_ok(off.hash == off2.hash and off.came == 0, "off: none of its numbers is read, the match ends in the same state with others (%s; that it is the match from before this patch, shooter_same.gd shows)" % off.hash)
++	_ok(on.hash != off.hash and on.hash == on2.hash and on.came > 0, "  control: on, it ends in another, and the same again from the same seed (%d came)" % on.came)
++	DirShooter.setForce(-1)
++	DirSwarm.setForce(-1)
++	print("SHOOTER CHECK: %d check(s) failed" % failed)
++	quit(1 if failed > 0 else 0)
+diff --git a/sim/director/tools/swarm_check.gd b/sim/director/tools/swarm_check.gd
+index 3e0e605..1c38680 100644
+--- a/sim/director/tools/swarm_check.gd
++++ b/sim/director/tools/swarm_check.gd
+@@ -808,6 +808,7 @@ func _waited(skip: String) -> Array:
+ 
+ func _init() -> void:
+ 	SimInputData.load_and_apply()
++	DirShooter.setForce(0)   # (the shooter keeps a place of its own: shooter_check)
+ 	var d: Dictionary = SimHorde.data()
+ 	print("as found in the data: the swarm %s, the rear third %s, roofs (row roof_send) %s, flight slots (row fall_flight) %s" % [d.swarm.enabled, d.play.rear.enabled, WorldBrunt.roofOn(), SimHorde.flightOn_])
+ 	var rear0: bool = d.play.rear.enabled
+diff --git a/sim/director/tools/swarm_four_check.gd b/sim/director/tools/swarm_four_check.gd
+index 132335a..48525f7 100644
+--- a/sim/director/tools/swarm_four_check.gd
++++ b/sim/director/tools/swarm_four_check.gd
+@@ -238,6 +238,7 @@ func _some(a: int, n: int, done: Callable, skip: String = "", then_: String = ""
+ 
+ 
+ func _init() -> void:
++	DirShooter.setForce(0)   # (the shooter: shooter_check)
+ 	var d: Dictionary = SimHorde.data()
+ 	print("as found in the data: the swarm %s, places %d, roofs %s, flight slots %s" % [d.swarm.enabled, int(d.places), DirHorde.roofOn(), bool(d.get("flight", {}).get("enabled", false))])
+ 	# two players, both up
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 6d7c17c..f2b2c3d 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -775,7 +775,7 @@
+     "swarm": {
+       "type": "object",
+       "description": "Pile-On as a swarm, in place of the lanes and the circle (sim/director/swarm.gd; docs/design/swarm.md). Off on main. A pair of whole numbers is a range a draw picks from, the least first; a post's pairs are body heights ahead of its player and above.",
+-      "required": ["enabled", "everyTicks", "warningTicks", "restTicks", "waitTicks", "rearGapTicks", "damageMul", "damageMulTwo", "four", "cutIn", "payback", "posts", "likes", "moveTicks", "easeBh", "change", "score", "comeIn", "seen", "stepIn", "rowMost", "high", "openTicks", "sameSide"],
++      "required": ["enabled", "everyTicks", "warningTicks", "restTicks", "waitTicks", "rearGapTicks", "damageMul", "damageMulTwo", "four", "shooter", "cutIn", "payback", "posts", "likes", "moveTicks", "easeBh", "change", "score", "comeIn", "seen", "stepIn", "rowMost", "high", "openTicks", "sameSide"],
+       "additionalProperties": false,
+       "properties": {
+         "enabled": { "type": "boolean" },
+@@ -898,6 +898,316 @@
+             "goneBh": { "type": "number", "minimum": 10, "maximum": 100 }
+           }
+         },
++        "shooter": {
++          "type": "object",
++          "required": [
++            "enabled",
++            "fromWave",
++            "inWave",
++            "firstShare",
++            "lastNone",
++            "apartTicks",
++            "asideBh",
++            "upBh",
++            "move",
++            "lightTicks",
++            "flyTicks",
++            "onTicks",
++            "openTicks",
++            "handBh",
++            "roomBh",
++            "fromBh",
++            "leaveBh",
++            "turnTicks",
++            "kind",
++            "restTicks",
++            "back",
++            "knock"
++          ],
++          "additionalProperties": false,
++          "properties": {
++            "enabled": {
++              "type": "boolean"
++            },
++            "fromWave": {
++              "type": "integer",
++              "minimum": 1,
++              "maximum": 12
++            },
++            "inWave": {
++              "type": "array",
++              "minItems": 2,
++              "maxItems": 2,
++              "items": {
++                "type": "integer",
++                "minimum": 0,
++                "maximum": 20
++              }
++            },
++            "firstShare": {
++              "type": "number",
++              "minimum": 0,
++              "maximum": 1
++            },
++            "lastNone": {
++              "type": "integer",
++              "minimum": 0,
++              "maximum": 40
++            },
++            "apartTicks": {
++              "type": "integer",
++              "minimum": 0,
++              "maximum": 3600
++            },
++            "asideBh": {
++              "type": "object",
++              "required": [
++                "near",
++                "apart"
++              ],
++              "additionalProperties": false,
++              "properties": {
++                "near": {
++                  "type": "number",
++                  "minimum": 1,
++                  "maximum": 10
++                },
++                "apart": {
++                  "type": "number",
++                  "minimum": 1,
++                  "maximum": 10
++                }
++              }
++            },
++            "upBh": {
++              "type": "object",
++              "required": [
++                "low",
++                "high"
++              ],
++              "additionalProperties": false,
++              "properties": {
++                "low": {
++                  "type": "number",
++                  "minimum": -5,
++                  "maximum": 5
++                },
++                "high": {
++                  "type": "number",
++                  "minimum": -5,
++                  "maximum": 5
++                }
++              }
++            },
++            "move": {
++              "type": "array",
++              "minItems": 2,
++              "maxItems": 2,
++              "items": {
++                "type": "number",
++                "minimum": 0,
++                "maximum": 2
++              }
++            },
++            "lightTicks": {
++              "type": "object",
++              "required": [
++                "normal",
++                "slower"
++              ],
++              "additionalProperties": false,
++              "properties": {
++                "normal": {
++                  "type": "integer",
++                  "minimum": 14,
++                  "maximum": 120
++                },
++                "slower": {
++                  "type": "integer",
++                  "minimum": 14,
++                  "maximum": 120
++                }
++              }
++            },
++            "flyTicks": {
++              "type": "integer",
++              "minimum": 2,
++              "maximum": 120
++            },
++            "onTicks": {
++              "type": "integer",
++              "minimum": 0,
++              "maximum": 120
++            },
++            "openTicks": {
++              "type": "integer",
++              "minimum": 0,
++              "maximum": 120
++            },
++            "handBh": {
++              "type": "number",
++              "minimum": 0,
++              "maximum": 2
++            },
++            "roomBh": {
++              "type": "number",
++              "minimum": 0,
++              "maximum": 3
++            },
++            "fromBh": {
++              "type": "number",
++              "minimum": 0,
++              "maximum": 10
++            },
++            "leaveBh": {
++              "type": "number",
++              "minimum": 0,
++              "maximum": 10
++            },
++            "turnTicks": {
++              "type": "integer",
++              "minimum": 1,
++              "maximum": 600
++            },
++            "kind": {
++              "type": "string",
++              "enum": [
++                "bolt",
++                "arc",
++                "charged"
++              ]
++            },
++            "restTicks": {
++              "type": "object",
++              "required": [
++                "one",
++                "two"
++              ],
++              "additionalProperties": false,
++              "properties": {
++                "one": {
++                  "type": "object",
++                  "required": [
++                    "easy",
++                    "medium",
++                    "hard"
++                  ],
++                  "additionalProperties": false,
++                  "properties": {
++                    "easy": {
++                      "type": "integer",
++                      "minimum": 0,
++                      "maximum": 600
++                    },
++                    "medium": {
++                      "type": "integer",
++                      "minimum": 0,
++                      "maximum": 600
++                    },
++                    "hard": {
++                      "type": "integer",
++                      "minimum": 0,
++                      "maximum": 600
++                    }
++                  }
++                },
++                "two": {
++                  "type": "object",
++                  "required": [
++                    "easy",
++                    "medium",
++                    "hard"
++                  ],
++                  "additionalProperties": false,
++                  "properties": {
++                    "easy": {
++                      "type": "integer",
++                      "minimum": 0,
++                      "maximum": 600
++                    },
++                    "medium": {
++                      "type": "integer",
++                      "minimum": 0,
++                      "maximum": 600
++                    },
++                    "hard": {
++                      "type": "integer",
++                      "minimum": 0,
++                      "maximum": 600
++                    }
++                  }
++                }
++              }
++            },
++            "back": {
++              "type": "object",
++              "required": [
++                "nearBh",
++                "bh",
++                "ticks",
++                "awayBh"
++              ],
++              "additionalProperties": false,
++              "properties": {
++                "nearBh": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 10
++                },
++                "bh": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 10
++                },
++                "ticks": {
++                  "type": "integer",
++                  "minimum": 0,
++                  "maximum": 120
++                },
++                "awayBh": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 20
++                }
++              }
++            },
++            "knock": {
++              "type": "object",
++              "required": [
++                "bh",
++                "landTicks",
++                "pressTicks",
++                "quietTicks"
++              ],
++              "additionalProperties": false,
++              "properties": {
++                "bh": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 5
++                },
++                "landTicks": {
++                  "type": "integer",
++                  "minimum": 0,
++                  "maximum": 30
++                },
++                "pressTicks": {
++                  "type": "integer",
++                  "minimum": 0,
++                  "maximum": 60
++                },
++                "quietTicks": {
++                  "type": "integer",
++                  "minimum": 0,
++                  "maximum": 120
++                }
++              }
++            },
++            "_": {
++              "type": "string"
++            }
++          }
++        },
+         "cutIn": {
+           "type": "object",
+           "required": ["enabled", "strikes", "withinTicks", "restTicks", "restMul"],
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 4522919..e1955eb 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -871,6 +871,16 @@
+       "to": 4,
+       "needs": ["pile_swarm"]
+     },
++    {
++      "id": "pile_shooter",
++      "what": "In Pile-On from the second wave on, one of the small enemies hangs up in the corner of the picture and shoots. A light grows in its hand for two thirds of a second, and the shot flies to where you were. Move aside, fly at it, or knock the shot away with one press. An enemy in the way gets the shot.",
++      "owner": "Encounter (docs/director/pending/shooter/)",
++      "file": "data/fight/horde.json",
++      "path": ["swarm", "shooter", "enabled"],
++      "from": false,
++      "to": true,
++      "needs": ["pile_swarm"]
++    },
+     {
+       "id": "rest_lens",
+       "what": "In Pile-On on medium and larger planets, the turn between waves brings a town, a skyline or a mountain into view behind the fight, one you haven't seen yet where there is one. On the small planet it's off.",

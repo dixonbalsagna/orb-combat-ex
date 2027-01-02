@@ -1,0 +1,43 @@
+diff --git a/shooter_same.gd b/shooter_same.gd
+new file mode 100644
+--- /dev/null
++++ b/shooter_same.gd
+@@ -0,0 +1,38 @@
++extends SceneTree
++# Whether the tree with the shooter in it, off, plays the match from before it, to the last bit. Nothing here names the shooter, so it runs on both trees. Run it on joined-17 and on joined-17 with the patch:
++# the SAME lines have to read alike. The last one is the control: another seed, which has to read otherwise.
++#   godot --headless --path . --script res://shooter_same.gd
++
++
++func _init() -> void:
++	for swarm in [1, 0]:
++		for two in [false, true]:
++			_play(21, swarm, two)
++	_play(22, 1, false)
++	quit(0)
++
++
++func _play(seed_: int, swarm: int, two: bool) -> void:
++	DirSwarm.setForce(swarm)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed_, {"p1": false, "p2": not two}, {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium", "waves": 3, "intro": false, "planet": 5, "planetGen": 3, "places": 4 if two else 3})
++	var hashes: Array = []
++	for t in range(5400):
++		var ins: Array = []
++		ins.resize(S.fighters.size())
++		for s in range(2 if two else 1):
++			var A = S.fighters[s]
++			A.hp = A.maxhp
++			var i := SimIntent.new()
++			i.light = (t + 7 * s) % 15 == 0
++			i.sig = (t + 7 * s) % 60 == 52
++			i.mx = 1.0 if (t / 120 + s) % 3 == 0 else (-1.0 if (t / 120 + s) % 3 == 1 else 0.0)
++			ins[s] = i
++		SimCore.step(S, ins)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if t % 900 == 899:
++			hashes.append(str(SimHash.stateHash(S).gameplay))
++	print("SAME seed %d, swarm %s, %s, wave %d at the end: %s" % [seed_, "on" if swarm == 1 else "off", "two players" if two else "alone", S.horde.wave, " ".join(hashes)])
++	SimCore.dispose(S)
++	DirSwarm.setForce(-1)
