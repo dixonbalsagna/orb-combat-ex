@@ -24,6 +24,7 @@ var _shell_blocked: bool = false
 var _lowpass: Dictionary = {}  # bus name -> its low-pass (Hz) from mix.json, for the page's muffled voices
 const WEB_TRIM_DB := -3.0      # measured: with no trim the page's one-shots sit 5.5 to 6 dB above the same cues through Godot's mixer (docs/audio/crackle.md), +3 dB were wrong; -3 puts them within 1 dB
 static var _inst: AudioVoices = null
+var _notice: AudioStreamPlayer = null    # the report notice's player (_notice_play)
 var _pool: Array = []          # AudioStreamPlayer2D
 var _meta: Array = []          # per player: {priority, group, t}
 var _tweens: Array = []        # per player: the tween moving a looped voice, or null
@@ -323,6 +324,8 @@ static func ui(name: String) -> bool:
 	var M: Dictionary = _inst.bank.scene.get("menu", {})
 	if not bool(M.get("enabled", false)) or not M.has(name) or typeof(M[name]) != TYPE_DICTIONARY:
 		return false
+	if bool(M[name].get("own_player", false)):
+		return _inst._notice_play(String(M[name].sound), float(M[name].gain_db), String(M.bus))
 	var c := AudioCues.Cue.new()
 	c.sound = String(M[name].sound)
 	c.gain_db = float(M[name].gain_db)
@@ -331,6 +334,20 @@ static func ui(name: String) -> bool:
 	c.cls = String(M.cls)
 	c.cap = int(M.cap)
 	return _inst.play(c, 0.0, 1.0)      # x 0 heard from 0: in the middle, at full level
+
+
+## The report notice ("saved", "not_saved"): a player of its own, outside the pool, so it takes no voice from a warning and
+## none can take it from the notice. It is heard while the match is paused or a menu is up.
+func _notice_play(sound: String, gain_db: float, bus: String) -> bool:
+	if _notice == null:
+		_notice = AudioStreamPlayer.new()
+		_notice.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(_notice)
+	_notice.stream = bank.stream(sound, 0)
+	_notice.bus = bus
+	_notice.volume_db = gain_db
+	_notice.play()
+	return true
 
 
 ## One line of what the audio is doing, for the page's audio log (?audiolog=1). Read-only: it changes nothing and is safe to call

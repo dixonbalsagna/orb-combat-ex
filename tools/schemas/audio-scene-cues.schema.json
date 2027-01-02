@@ -455,6 +455,8 @@
         "back"
       ],
       "properties": {
+        "saved": {"type": "object", "required": ["sound", "gain_db", "own_player"], "properties": {"sound": {"type": "string", "minLength": 1}, "gain_db": {"type": "number"}, "own_player": {"type": "boolean"}}, "additionalProperties": false},
+        "not_saved": {"type": "object", "required": ["sound", "gain_db", "own_player"], "properties": {"sound": {"type": "string", "minLength": 1}, "gain_db": {"type": "number"}, "own_player": {"type": "boolean"}}, "additionalProperties": false},
         "enabled": {
           "type": "boolean"
         },

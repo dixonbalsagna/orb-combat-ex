@@ -280,6 +280,43 @@ static func split_caption_rect(lay: UiLayout, dir: int, y: float, eff: Dictionar
 	return out
 
 
+## The caption as draw() lays it: its words, its answers' glyphs and how wide its two lines are.
+static func caption_parts(lay: UiLayout, alert: Dictionary, eff: Dictionary, preset: String, slot: int, device: String) -> Dictionary:
+	var p: Dictionary = pieces(alert)
+	var sc: float = float(CAPTION_SCALE.get(str(eff.get("caption_size", "medium")), 1.0))
+	var fs: int = UiText.px(18.0 * sc, lay.s)
+	var gh: float = maxf(20.0 * lay.s * sc, 16.0)
+	var title: String = str(p["title"])
+	var title_w: float = UiText.width(title, fs)
+	var row_w: float = 0.0
+	var rows: Array = []
+	for a in p["answers"]:
+		var fam: String = device if device != "" else "kbd"
+		var specs: Array = UiGlyphs.specs_for(str(a["action"]), fam, slot, "neutral", preset)
+		if a.has("aim") and UiData.feature("right_hand") and UiGlyphs.bound(preset, str(a["aim"]), slot):
+			specs = specs + [{"kind": "plus", "label": "+"}] + UiGlyphs.specs_for(str(a["aim"]), fam, slot, "neutral", preset)
+		var sw := 0.0
+		for sp in specs:
+			sw += UiGlyphs.width_spec(sp, gh) + gh * 0.08
+		rows.append({"a": a, "specs": specs, "sw": sw})
+		row_w += sw + UiText.width(str(a["word"]), fs) + 14.0 * lay.s * sc
+	return {"sc": sc, "fs": fs, "gh": gh, "title": title, "title_w": title_w, "rows": rows, "row_w": row_w}
+
+
+## Where draw() puts the caption, for what must keep off it: Rect2() when this alert has none. (draw() also leaves it out where a fighter is.)
+static func caption_box(lay: UiLayout, alert: Dictionary, eff: Dictionary, d: Dictionary, preset: String, slot: int, device: String, split: Dictionary = {}) -> Rect2:
+	if not bool(eff.get("caption", false)) or alert.has("end_t"):
+		return Rect2()
+	var cp: Dictionary = caption_parts(lay, alert, eff, preset, slot, device)
+	var dir: int = int(d["dir"])
+	var cr: Rect2 = caption_rect(lay, dir, float(d["y"]), eff, float(cp["title_w"]), float(cp["row_w"])) if split.is_empty() else split_caption_rect(lay, dir, float(d["y"]), eff, float(cp["title_w"]), float(cp["row_w"]), split, slot)
+	if cr.size.x <= 0.0 and str(eff.get("caption_size", "medium")) != "small":
+		var small: Dictionary = eff.duplicate()
+		small["caption_size"] = "small"
+		return caption_box(lay, alert, small, d, preset, slot, device, split)
+	return cr
+
+
 ## Draw the line and the caption for a target. `bodies` are the fighters' torso boxes (UiHints.body_box): a mark that would meet one is not drawn.
 static func draw(ci: CanvasItem, lay: UiLayout, alert: Dictionary, eff: Dictionary, d: Dictionary, shooter_col: Color, bodies: Array, reduced: bool, preset: String, slot: int, device: String, split: Dictionary = {}) -> void:
 	var dir: int = int(d["dir"])
@@ -311,24 +348,14 @@ static func draw(ci: CanvasItem, lay: UiLayout, alert: Dictionary, eff: Dictiona
 			ci.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2]]), back, 2.0, true)
 	if not bool(eff.get("caption", false)) or alert.has("end_t"):
 		return   # the caption goes the moment the window ends; only the line ramps out
-	var p: Dictionary = pieces(alert)
-	var sc: float = float(CAPTION_SCALE.get(str(eff.get("caption_size", "medium")), 1.0))
-	var fs: int = UiText.px(18.0 * sc, lay.s)
-	var gh: float = maxf(20.0 * lay.s * sc, 16.0)
-	var title: String = str(p["title"])
-	var title_w: float = UiText.width(title, fs)
-	var row_w: float = 0.0
-	var rows: Array = []
-	for a in p["answers"]:
-		var fam: String = device if device != "" else "kbd"
-		var specs: Array = UiGlyphs.specs_for(str(a["action"]), fam, slot, "neutral", preset)
-		if a.has("aim") and UiData.feature("right_hand") and UiGlyphs.bound(preset, str(a["aim"]), slot):
-			specs = specs + [{"kind": "plus", "label": "+"}] + UiGlyphs.specs_for(str(a["aim"]), fam, slot, "neutral", preset)
-		var sw := 0.0
-		for sp in specs:
-			sw += UiGlyphs.width_spec(sp, gh) + gh * 0.08
-		rows.append({"a": a, "specs": specs, "sw": sw})
-		row_w += sw + UiText.width(str(a["word"]), fs) + 14.0 * lay.s * sc
+	var cp: Dictionary = caption_parts(lay, alert, eff, preset, slot, device)
+	var sc: float = cp["sc"]
+	var fs: int = cp["fs"]
+	var gh: float = cp["gh"]
+	var title: String = cp["title"]
+	var title_w: float = cp["title_w"]
+	var row_w: float = cp["row_w"]
+	var rows: Array = cp["rows"]
 	var cr: Rect2 = caption_rect(lay, dir, float(d["y"]), eff, title_w, row_w) if split.is_empty() else split_caption_rect(lay, dir, float(d["y"]), eff, title_w, row_w, split, slot)
 	if cr.size.x <= 0.0 and str(eff.get("caption_size", "medium")) != "small":
 		# A half too narrow for the chosen size takes the small caption rather than none.

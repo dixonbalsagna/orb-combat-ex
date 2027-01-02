@@ -207,6 +207,20 @@ var _set_axis: Dictionary = {}        # pad stick axis -> -1, 0 or 1 (a push is 
 var _set_device := "kbd"              # the last device that drove the screen ("kbd" or "pad"): which key hint it shows
 var _saved_opts: Dictionary = {}      # the options the player changed on the Settings screen (kept in UiPrefs, applied by load_saved_options)
 var _l_fb: UiLayer
+const ReportNote := preload("res://ui/widgets/ui_report_note.gd")   # report_notice: the report notice's plate
+var _l_rnote: UiLayer
+var _rn_text: String = ""          # what it says; "" when there is none
+var _rn_ok: bool = false           # saved (a tick) or not (a cross)
+var _rn_slot: int = 0              # whose press: in a split it stands in that pane first
+var _rn_rect := Rect2()            # where it stands now; empty while no place is clear
+var _rn_plan: Dictionary = {}
+var rn_cues: int = 0              # how often the notice has rung (for the checks)
+var _rn_rang: float = -100.0      # _ut when it last rang, and with which words
+var _rn_rang_text: String = ""
+var _rn_born: float = 0.0          # the menus' clock (_ut): it runs while the game is held
+var _rn_ut: float = 0.0
+var _rn_shown: float = 0.0         # seconds it has been on the screen
+var _rn_waited: float = 0.0        # seconds it has had no clear place
 var _l_hints: Array = []
 var _l_you: UiLayer
 # The control legend is a block of about 30,000 px that the photosensitivity check reads as a flash each time it appears or goes. It is driven by presses (a refused press, a wind-up, a
@@ -480,6 +494,7 @@ func _ready() -> void:
 	_l_turn = _layer(_paint_turn)
 	_l_loading = _layer(_paint_loading)   # the planet's loading screen: over every menu and the match, under the notice (a gate that is still up shows first)
 	_l_notice = _layer(_paint_notice)   # last: over everything
+	_l_rnote = _layer(_paint_report_note)   # but for this one small plate: it may have to say why a press under a screen saved nothing
 	_fb_text = TextEdit.new()        # the free-text box and the report preview are real text controls, placed by the panel's plan
 	_fb_text.visible = false
 	_fb_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
@@ -540,7 +555,7 @@ func _chip_layer(slot: int) -> UiLayer:
 
 
 func _all_layers() -> Array:
-	return [_l_caption, _l_inset, _l_letter, _l_strip_base, _l_crown, _l_beat, _l_struggle, _l_damage, _l_strip_marks, _l_ring_base, _l_ring, _l_globe, _l_alert, _l_many, _l_tug, _l_events, _l_feed, _l_debug] + _l_plate + _l_sil + _l_prompts + _l_hints + _l_form + [_l_you, _l_intro, _l_touchctl] + _l_chips + [_l_pause, _l_tele, _l_hint, _l_fbpill, _l_join, _l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_turn, _l_loading, _l_notice, _l_gate_back]
+	return [_l_caption, _l_inset, _l_letter, _l_strip_base, _l_crown, _l_beat, _l_struggle, _l_damage, _l_strip_marks, _l_ring_base, _l_ring, _l_globe, _l_alert, _l_many, _l_tug, _l_events, _l_feed, _l_debug] + _l_plate + _l_sil + _l_prompts + _l_hints + _l_form + [_l_you, _l_intro, _l_touchctl] + _l_chips + [_l_pause, _l_tele, _l_hint, _l_fbpill, _l_join, _l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_turn, _l_loading, _l_notice, _l_gate_back, _l_rnote]
 
 
 ## Total redraws of every layer so far, for the perf counters.
@@ -795,6 +810,7 @@ func _advance(dt: float) -> void:
 		_touch_pending = null
 		set_option("touch_ui", tp)
 	_update_layers()
+	_report_note_step()
 
 
 ## Which fighter is on the left of the screen. By default the panels are FIXED (Orb, 2026-10-06): slot 0's plate, wound cards and bark lane stay in the left column and slot 1's in the right,
@@ -3377,7 +3393,11 @@ func net_state(d: Dictionary) -> void:
 	var was_card: String = lan.card
 	var was_line: String = lan.line
 	var st: String = str(d.get("state", ""))
+	var lit: String = _pm_lit()
+	var quiet_was: bool = lan.quiet
 	var show: bool = lan.take(d)
+	if lan.quiet != quiet_was:
+		_l_pmenu.invalidate()
 	if st == "starting" and lan.in_match:
 		_lan_lock(true)
 		# The match is on: the menus go (a rematch closes the match-over card), and the tags and lines start clean.
@@ -3395,6 +3415,7 @@ func net_state(d: Dictionary) -> void:
 	if lan.in_match:
 		_lan_line(was_line)
 		if _pm_open:
+			_pm_relight(lit)
 			_l_pmenu.invalidate()
 
 
@@ -3418,6 +3439,10 @@ func _lan_show(was_card: String) -> void:
 				_menu_cfg["planet_size"] = str(lan.match_info.get("planet_size", ""))
 			_menu_cfg["join_waves"] = UiData.waves_of(lan.match_info["waves"]) if lan.match_info.has("waves") else 0
 			_menu_cfg["join_pace"] = str(lan.match_info.get("pace", ""))
+			if lan.match_info.has("level"):
+				_menu_cfg["join_level"] = str(lan.match_info["level"])   # the host's level, for the card to say (start_level_mark)
+			else:
+				_menu_cfg.erase("join_level")
 			var join_from: String = str(lan.match_info.get("start", ""))
 			_menu_cfg["join_start"] = "" if join_from == UiStarts.SURPRISE else join_from   # "surprise": they start by a town, so no ground is named
 			_menu_cfg["join_mode"] = str(lan.match_info.get("mode", "pile_on"))   # the host's "Match"; a host that sends none plays Pile-On
@@ -3737,6 +3762,8 @@ func _lan_slot() -> int:
 
 ## Every frame of a network match: the two plates' tags.
 func _lan_step() -> void:
+	if lan.in_match and lan_link != null and lan_link.get("lan") != null:
+		(lan_link.get("lan") as Object).set("endQuiet", UiData.feature("lan_gone_after_end"))   # Netcode's banner, by the same switch
 	if lan.card == "onmaking":   # no percent to show: how long it has been up, for its mark and its second line
 		if lan.since < 0.0:
 			lan.since = _ut
@@ -3752,6 +3779,8 @@ func _lan_step() -> void:
 		m.no_tag = left_alone
 	if lan.in_match and (lan.line == "silent" or lan.line == "paused"):
 		_lan_line(lan.line)
+	if lan.in_match and lan_link != null and lan_link.get("lan") != null:
+		(lan_link.get("lan") as Object).set("cardDrop", UiData.feature("lan_card_drop"))   # Netcode: a silent friend is gone at the match-over card too
 
 
 ## The one network line, in the legend's teaching row (where "Report saved" shows). It stays while the link says so; "gone" shows for 6 s.
@@ -3763,7 +3792,7 @@ func _lan_line(was: String) -> void:
 		if m.teach != UiLanFlow.word(lan.line) or m.teach_left < 0.5:
 			hub.say(m, UiLanFlow.word(lan.line), 2.0)
 	elif lan.line == "gone":
-		if was != "gone" and not _lan_gone_down:
+		if was != "gone" and not _lan_gone_down and not (hub.match_over and UiData.feature("lan_gone_after_end")):   # nobody plays on in a finished match
 			hub.say(m, UiLanFlow.word("gone_alone" if UiData.name_mode == "horde" else "gone"), 6.0)
 	elif m.teach == UiLanFlow.word("silent") or m.teach == UiLanFlow.word("paused"):
 		m.teach = ""
@@ -3779,11 +3808,13 @@ func _lan_pause_lines() -> Array:
 			return [UiLanFlow.word("gone_again")]
 		match lan.over:
 			"waiting":
+				if lan.quiet:
+					return [UiLanFlow.word("still_waiting")]
 				return [UiData.t("prompt.card_waiting") if _card_on() else UiLanFlow.word("wait_again")]
 			"wants":
 				return [UiData.t("prompt.card_friend_ready") if _card_on() else UiLanFlow.word("wants_again")]
 			"left":
-				return [UiLanFlow.word("left_menu")]
+				return [UiLanFlow.word("left_or_dropped" if UiData.feature("lan_card_drop") else "left_menu")]   # with the silent drop, our goodbye reaches a friend who never chose to go (RL-599)
 		return []
 	if lan.gone:
 		return [UiLanFlow.word("gone_again")]
@@ -3807,6 +3838,29 @@ func _pm_focus_harmless() -> void:
 		if not ["again", "over_new", "fighter", "menu", "quit"].has(str(ids[i])):
 			_pm_focus = i
 			return
+
+
+## The entry lit on the pause or match-over card, by name ("" with no card): what the link says can take entries away. Either switch holds it
+## (lan_card_hold, and lan_card_drop, whose drop takes Play again away).
+func _pm_lit() -> String:
+	if not (_pm_open and (UiData.feature("lan_card_hold") or UiData.feature("lan_card_drop"))):
+		return ""
+	var ids: Array = _pm_ids()
+	return str(ids[clampi(_pm_focus, 0, ids.size() - 1)]) if not ids.is_empty() else ""
+
+
+## The same entry stays lit; one that has gone gives way to a harmless one. A fighter pick for a friend who has gone closes.
+func _pm_relight(id: String) -> void:
+	if id == "":
+		return
+	if _pm_pick and _card_lan_gone():
+		_pm_pick = false
+		_card_note = ""
+	var at: int = _pm_ids().find(id)
+	if at >= 0:
+		_pm_focus = at
+	else:
+		_pm_focus_harmless()
 
 
 ## The pause card's entries as shown.
@@ -6077,7 +6131,8 @@ func _report_input(event: InputEvent) -> void:
 		down["back" if event.button_index == JOY_BUTTON_BACK else "rb"] = event.pressed
 		_pad_down[event.device] = down
 		if event.pressed and bool(down.get("back", false)) and bool(down.get("rb", false)):
-			report_now(_report_slot(event.device))
+			var who: int = _report_slot(event.device)
+			report_now(who if who >= 0 else _report_slot(-1))   # a pad with no seat saves too, as F9 does
 
 
 ## A match file is written after the card or the line that names it (MatchRecorder's worker). One a player asked for that could not be written is then said so, in place of "saved"; the cards' own files say nothing, as before.
@@ -6087,6 +6142,10 @@ func _save_failed(names: Array) -> void:
 	var line: String = UiData.t("prompt.report_failed")
 	_save_status = line
 	_save_until = _t + 8.0
+	if UiData.feature("report_notice"):   # the notice says it, in place of the legend's row
+		_report_note_show(line, false, -1)
+		_l_pmenu.invalidate()
+		return
 	for m in hub.models:
 		if m != null and not m.ai:
 			hub.say(m, line, 3.5)
@@ -6139,12 +6198,21 @@ func report_where() -> String:
 
 ## Save a report now for this person; returns the file name ("" when nothing was saved or it was not a moment to: a computer, a screen open, loading, or a second press inside a second).
 func report_now(slot: int) -> String:
-	if not UiData.feature("report_this") or is_loading() or _notice_open or _pm_open or _set_open or _howto_open or _fb_open or _rm_open or _t - _report_t < REPORT_GAP:
+	# Saved whenever a match is there: under a menu or a card too. The gap runs on the menus' clock (_ut), which goes on while
+	# the game is held. A second press inside it says nothing: the first one's line is still up.
+	if not UiData.feature("report_this") or _ut - _report_t < REPORT_GAP:
 		return ""
-	var m: UiFighterModel = hub.model(slot)
-	if m == null or m.ai:
+	if is_loading():
+		report_refused("loading", slot)
 		return ""
-	_report_t = _t
+	var m: UiFighterModel = hub.model(slot) if slot >= 0 else null
+	if m == null or m.ai:   # no seat, or the computer's: the first person's, else the first fighter there is
+		slot = _report_slot(-1)
+		m = hub.model(slot)
+	if m == null:
+		report_refused("seat", slot)
+		return ""
+	_report_t = _ut
 	var file: String = ""
 	var line: String
 	if lan_report_fn.is_valid():
@@ -6156,8 +6224,154 @@ func report_now(slot: int) -> String:
 		line = UiData.t("prompt.report_saved_web")
 	else:
 		line = UiData.t("prompt.report_none")
-	hub.say(m, line, 3.5)
+	if UiData.feature("report_notice"):
+		_report_note_show(line.replace(file, file.get_file()) if file != "" else line, file != "", slot)   # the notice shows the file's name only, never its folder (RL-599)
+	else:
+		hub.say(m, line, 3.5)
 	return file
+
+
+## The reasons a refused press may give, each one of our own short lines (RL-599: never the computer's error text, which can show an account name on a stream).
+const REPORT_WHY: Array = ["menu", "loading", "seat"]
+
+
+## Say that a press saved nothing, and why: `why` is a key of REPORT_WHY ("Report not saved: {why}"); anything else says "Could not save the report" and shows none of it. False with the notice switched off,
+## so the caller can say it some other way. Inside a second of a save it says nothing new: the second half of a held chord must not take "saved" away.
+func report_refused(why: String, slot: int = -1) -> bool:
+	if not UiData.feature("report_notice"):
+		return false
+	if not (_rn_ok and _rn_text != "" and _ut - _rn_born < REPORT_GAP):
+		_report_note_show(UiData.fmt("prompt.report_not_saved", {"why": UiData.t("prompt.report_why_" + why)}) if REPORT_WHY.has(why) else UiData.t("prompt.report_failed"), false, slot)
+	return true
+
+
+## The report notice as it is on the screen (for the checks): {rect, text, ok, lines}, or {} when it is not drawn.
+func report_note() -> Dictionary:
+	if _rn_text == "" or _rn_rect.size.x <= 0.0:
+		return {}
+	return {"rect": _rn_rect, "text": _rn_text, "ok": _rn_ok, "lines": _rn_plan["lines"]}
+
+
+func _report_note_show(text: String, ok: bool, slot: int) -> void:
+	_rn_text = text
+	_rn_ok = ok
+	_rn_slot = clampi(slot if slot >= 0 else _report_slot(-1), 0, 1)
+	_rn_born = _ut
+	_rn_ut = _ut
+	_rn_shown = 0.0
+	_rn_waited = 0.0
+	_rn_rect = Rect2()
+	_report_note_step()   # up on this frame
+	# Its sound, for a player who isn't looking, under a pause or a menu too. The same words inside a second (a held chord) do not ring twice.
+	if text != _rn_rang_text or _ut - _rn_rang >= REPORT_GAP:
+		_rn_rang = _ut
+		_rn_rang_text = text
+		rn_cues += 1
+		AudioVoices.ui(ReportNote.CUE_SAVED if ok else ReportNote.CUE_NOT_SAVED)
+
+
+## The fighters as the notice keeps clear of them: every body the host draws, in either half of a split. `wide` also covers one thrown or floored (_legend_body).
+func _report_note_bodies(wide: bool) -> Array:
+	var out: Array = []
+	if not anchor_fn.is_valid():
+		return out
+	for k in range(hub.models.size()):
+		if k >= 2 and hub.horde_away(k):
+			continue
+		var an: Dictionary = _anchor(k)
+		var seen: Array = an["halves"] if an.has("halves") else [an]
+		if an.has("other"):
+			seen = seen + [an["other"]]
+		for one in seen:
+			var bb: Rect2 = _legend_body(one, wide)
+			if bb.size.x > 0.0:
+				out.append(bb)
+	return out
+
+
+## The HUD's own boxes the notice keeps off. Under a menu or a card the HUD is behind it: only the pause menu's own boxes count (its card, and on the Rail the detail card
+## and the join or unplug chip).
+func _report_note_boxes() -> Array:
+	if _pm_open:
+		var pp: Dictionary = pause_menu_plan()
+		return [pp.get("card", Rect2()), pp.get("detail_card", Rect2()), pp.get("chip", Rect2())]
+	if _notice_open or _set_open or _howto_open or _fb_open or _rm_open or is_loading() or hub.models.is_empty():
+		return []
+	var out: Array = layout.hud_rects()
+	out.append_array([layout.hints[0], layout.hints[1]])
+	for p in _form_plan:
+		out.append((p as Dictionary).get("rect", Rect2()))
+	if _pill_visible():
+		out.append(layout.feedback_btn)
+	if bool(opts["touch_ui"]):
+		for k in layout.touch_keys():
+			var c: Dictionary = layout.touch_ctrl.get(k, {})
+			if not c.is_empty():
+				out.append(Rect2(float(c.x) - float(c.r), float(c.y) - float(c.r), float(c.r) * 2.0, float(c.r) * 2.0))
+	if not hub.banner.is_empty():
+		out.append(UiCenter.banner_box(layout, layout.s, str(hub.banner.get("text", ""))))
+	if hub.world_card != null:
+		out.append(layout.world_card)
+	if _l_tele.sig != null or _l_hint.sig != null:
+		out.append(layout.read_slot)
+	var halved: bool = _alert_split()
+	for mk in _alert_marks:   # a live beam alert's caption (its bottom place is where the notice would stand first)
+		var t: int = int(mk["a"]["target"])
+		var am: UiFighterModel = hub.models[t]
+		out.append(UiAnswerAlert.caption_box(layout, mk["a"], mk["eff"], mk["d"], UiHints.preset_id(am, _o()), t, am.device, _split if halved and t < 2 else {}))
+	if _l_caption.sig != null:
+		for line in caption_stack():
+			out.append(line["rect"])
+	var pf: Dictionary = _inset_frame()
+	if UiPartnerInset.shown(pf):
+		out.append(pf["rect"])
+	for chip in _l_chips:
+		if (chip as UiLayer).visible:
+			out.append(Rect2((chip as UiLayer).position, (chip as UiLayer).size))
+	for foe in _many_marks:   # the enemies out of the picture (UiMany): their numbered edge markers
+		out.append(Rect2((foe["pos"] as Vector2) - (foe["size"] as Vector2) * 0.5, foe["size"]))
+	return out
+
+
+## Each frame: its time (counted only while it is on the screen), its size and its place.
+func _report_note_step() -> void:
+	var gone: float = maxf(_ut - _rn_ut, 0.0)
+	_rn_ut = _ut
+	if _l_rnote == null:
+		return
+	if _rn_text != "":
+		if _rn_rect.size.x > 0.0:
+			_rn_shown += gone
+		else:
+			_rn_waited += gone
+		if _rn_shown >= (ReportNote.SHOW_S if _rn_ok else ReportNote.SHOW_BAD_S) or _rn_waited >= ReportNote.WAIT_S:
+			_rn_text = ""
+	if _rn_text == "":
+		_rn_rect = Rect2()
+		_l_rnote.update_sig(null)
+		return
+	var split: bool = split_open()
+	var band: Vector2 = ReportNote.span(layout)
+	var room: float = band.y - band.x
+	var half: float = layout.vp.x * 0.5 - band.x - 12.0 * layout.s
+	if split and not layout.portrait and half >= ReportNote.HALF_LEAST * float(UiText.px(1.0, layout.s)):
+		room = half
+	_rn_plan = ReportNote.plan(_rn_text, layout.s, room)
+	var list: Array = ReportNote.places(layout, _rn_plan["size"], _split if split else {}, _rn_slot)
+	var boxes: Array = _report_note_boxes()
+	var slack: float = ReportNote.SLACK * layout.s
+	var at: Rect2 = ReportNote.pick(list, boxes + _report_note_bodies(true), _rn_rect, slack)
+	if at.size.x <= 0.0:   # the wide boxes leave no room: the bodies as the chips read them
+		at = ReportNote.pick(list, boxes + _report_note_bodies(false), _rn_rect, slack)
+	if at.size.x <= 0.0 and _pm_open:   # a pause card that fills the screen: over its edge rather than unseen, still never over a fighter
+		at = ReportNote.pick(list, _report_note_bodies(false), _rn_rect, slack)
+	_rn_rect = at
+	_l_rnote.update_sig([at, _rn_text, _rn_ok, _rn_plan["fs"]] if at.size.x > 0.0 else null)
+
+
+func _paint_report_note(ci: CanvasItem) -> void:
+	if _rn_text != "" and _rn_rect.size.x > 0.0:
+		ReportNote.draw(ci, _rn_plan, _rn_rect, _rn_ok, layout.s)
 
 
 ## The panel's SAVE REPORT: the host saves the match with the ticked tags (their ids, joined by commas) and the note; then, in a program on a computer, the report folder is written as one cleaned zip
@@ -6775,6 +6989,7 @@ func _touch_intro_alpha() -> float:
 func _play_layers() -> Array:
 	var skip: Array = [_l_pmenu, _l_overcard, _l_overmap, _l_howto, _l_settings, _l_remap, _l_fb, _l_intro, _l_events]   # the events layer keeps the captions of the intro's spoken lines
 	skip.append_array(_l_form)   # the chips fold the intro alpha into their holders
+	skip.append(_l_rnote)        # the report notice is not part of the fight's HUD: a press in the intro is answered
 	var out: Array = []
 	for l in _all_layers():
 		if l != null and not skip.has(l):
@@ -7371,6 +7586,14 @@ func _update_form(reduced: bool) -> void:
 			if UiLayout.second_place and bool(layout.form_taken[i]):   # no room under this column: no sign anywhere; a ready form's chip says it
 				up_box = box
 				bodies.append(box)
+			# sign_off_globe: the planet map is drawn over the sign, and the second place (16% down) is where the map stands. The map (grown by what the pulse swells the chip) is then one more thing the sign may not stand on, and where it lies on the second place that place moves to just under it, over the column's own cards and prompt row. Off the screen or onto the first place, it does not move, so there is none.
+			if UiData.feature("sign_off_globe") and layout.map.size.y > 0.0:
+				var swollen: Rect2 = layout.map.grow(box.size.x * UiFormPrompt.PULSE_SCALE * 0.5)
+				if swollen.intersects(up_box):
+					var below := Rect2(Vector2(up_box.position.x, layout.map.end.y + 12.0 * layout.s), up_box.size)
+					if Rect2(Vector2.ZERO, layout.vp).encloses(below) and not below.intersects(box):
+						up_box = below
+				bodies.append(swollen)
 			at = UiFormPrompt.place([box, up_box], bodies, _form_at[i], _form_since[i], _form_pushed[i])
 			if at == 1:
 				box = up_box
