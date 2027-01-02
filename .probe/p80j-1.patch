@@ -1,0 +1,274 @@
+--- a/net/session.gd
++++ b/net/session.gd
+@@ -47,6 +47,11 @@
+ var delay: int = 2            # input delay, ticks
+ var saveEvery: int = 1        # at most one snapshot every this many ticks (1: before every predicted tick)
+ var maxAhead: int = 20        # ticks the session may run past the confirmed frontier before it waits
++## Cue kinds that a re-run may still hand to the game (NetLan sets it from data/net/lan.json's lateWarnings); empty: none.
++var lateCues: Array = []
++var _givenCues: Array = []    # [tick, fight, kind, actor, text] of those cues already given to the game
++var _heldCues: Array = []     # [fight, event] a re-run found that was never given: the next new tick carries it
++const LATE_NEAR: int = 8      # the same cue (fight, kind, actor, text) this near in ticks is the one already given
+ var presentOut: bool = false  # a game is drawing this session: it drains each new tick's feed and fx itself (NetLan)
+ var verify: bool = false      # save before every tick and report every confirmed tick's state (the test harness)
+ var onConfirmed: Callable     # (tick: int, state: SimState or null, out: String) -> void: the state after `tick` ticks once final
+@@ -428,7 +433,11 @@
+ 		outLog[t] = outDigest(S)
+ 	if keepFn.is_valid() and not (keepFirstOnly and kept.has(t)):
+ 		kept[t] = keepFn.call(S, t)   # before the tick's events are dropped below; a re-run's record replaces the run before's
++	if presentOut and t == frame and not lateCues.is_empty():
++		_giveLate(t)
+ 	if not (presentOut and t == frame):   # a game's new tick keeps every fight's feed and fx for the game to draw (the other fight's too: docs/architecture/cross-fights.md); a re-run's are dropped, as the first run's were drawn
++		if presentOut and not lateCues.is_empty():
++			_holdLate(t)
+ 		S.out.feed.clear()
+ 		S.out.fx.clear()
+ 		if S.stage != null:
+@@ -725,3 +734,46 @@
+ 		h.text(l.sub)
+ 	SimHash.hashFx(h, S_.out.fx)
+ 	return h.hex()
++
++
++## A re-run tick's events are dropped, so a warning its first run didn't have (the other player's press came late) would
++## never be heard or seen. Those are held for the next new tick. Presentation only: nothing of the sim's state is touched.
++func _holdLate(t: int) -> void:
++	for fi in range(_fightCount()):
++		for e in _outOf(fi).fx:
++			if e.type == "cue" and lateCues.has(e.kind) and not _given(fi, e, t):
++				_givenCues.append([t, fi, e.kind, e.actor, e.text])
++				_heldCues.append([fi, e])
++
++
++## A new tick's own cues are noted as given; the held ones go out ahead of them, so a "start" never follows its "end".
++func _giveLate(t: int) -> void:
++	for fi in range(_fightCount()):
++		var o = _outOf(fi)
++		for e in o.fx:
++			if e.type == "cue" and lateCues.has(e.kind):
++				_givenCues.append([t, fi, e.kind, e.actor, e.text])
++		var at: int = 0
++		for h in _heldCues:
++			if h[0] == fi:
++				o.fx.insert(at, h[1])
++				at += 1
++	_heldCues.clear()
++	if _givenCues.size() > 64:
++		_givenCues = _givenCues.filter(func(r): return r[0] > t - 4 * LATE_NEAR)
++
++
++func _fightCount() -> int:
++	return S.stage.fights.size() if S.stage != null else 1
++
++
++## Fight i's output list: the current fight's is S.out.
++func _outOf(i: int):
++	return S.out if S.stage == null or i == S.stage.cur else S.stage.fights[i].out
++
++
++func _given(fi: int, e, t: int) -> bool:
++	for r in _givenCues:
++		if r[1] == fi and r[2] == e.kind and r[3] == e.actor and r[4] == e.text and absi(int(r[0]) - t) <= LATE_NEAR:
++			return true
++	return false
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -427,6 +427,7 @@
+ ## The LAN's session and time sync (LAN_AHEAD or aheadFor's lower one, SAVE_EVERY, SYNC_MAX_WAIT, SYNC_EVERY): neither changes what the sim does, only when a PC waits and what a rollback costs.
+ static func tune(sess: NetSession, host: NetHost) -> void:
+ 	sess.maxAhead = aheadFor(float(host.hs.mine.get("highMs", -1.0)) if host != null else -1.0)
++	sess.lateCues = lateWarnings()
+ 	sess.saveEvery = SAVE_EVERY
+ 	if host != null:
+ 		host.sync.maxWait = SYNC_MAX_WAIT
+@@ -445,6 +446,19 @@
+ 	return LAN_AHEAD
+ 
+ 
++## The warning cues a re-run may still hand to the game (NetSession.lateCues): data/net/lan.json's lateWarnings; [] off.
++static var lateForce: int = -1   # tests: 1 on, 0 off, -1 as the data
++static var _lateData = null
++
++
++static func lateWarnings() -> Array:
++	if _lateData == null:
++		var j = JSON.parse_string(FileAccess.get_file_as_string(HOLD_PATH)) if FileAccess.file_exists(HOLD_PATH) else null
++		_lateData = j.lateWarnings if j is Dictionary and j.get("lateWarnings") is Dictionary else {}
++	var on: bool = _lateData.get("enabled", false) == true if lateForce < 0 else lateForce == 1
++	return _lateData.get("cues", []) if on else []
++
++
+ ## data/net/lan.json's holdSooner block, read once; {} when the file can't be read (then it is off).
+ static func holdSooner() -> Dictionary:
+ 	if _hold == null:
+--- a/data/net/lan.json
++++ b/data/net/lan.json
+@@ -6,5 +6,10 @@
+     "enabled": false,
+     "nearRttMs": 120,
+     "nearAhead": 5
++  },
++  "lateWarnings": {
++    "_note": "Two PCs: a warning set off by the other player's press can arrive after its tick was shown, and its sound or effect is dropped with the re-run. On: these cues, found only by the re-run, go to the game with the next tick. Presentation only.",
++    "enabled": false,
++    "cues": ["horde_wind", "horde_charge", "beam_charge", "beam_aim", "beam_warn", "blast_charge", "charge_plant", "charge_full", "charge_drop", "charge_stopped", "windup", "beam_window", "stick_stage", "blast_full", "blast_cancel"]
+   }
+ }
+--- a/tools/schemas/net-lan.schema.json
++++ b/tools/schemas/net-lan.schema.json
+@@ -19,6 +19,16 @@
+         "nearRttMs": { "type": "number", "minimum": 0, "maximum": 500 },
+         "nearAhead": { "type": "integer", "minimum": 1, "maximum": 8 }
+       }
++    },
++    "lateWarnings": {
++      "type": "object",
++      "patternProperties": { "^_": {} },
++      "additionalProperties": false,
++      "required": ["enabled", "cues"],
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "cues": { "type": "array", "items": { "type": "string" } }
++      }
+     }
+   }
+ }
+--- /dev/null
++++ b/net/tools/late_cue_check.gd
+@@ -0,0 +1,136 @@
++## Warnings on two PCs (docs/net/pending/late-warnings). Two bots over the in-memory loopback: a run with no lag gives
++## the true warnings; the same inputs over a slow link must give each of them to BOTH games, at most NEAR ticks out.
++## No sockets. --negative-control turns the mend off and passes only if warnings are then missing.
++##   godot --headless --path . --script res://net/tools/late_cue_check.gd -- [--ticks=3600] [--seed=1] [--profile=p160] [--pileon] [--negative-control]
++extends SceneTree
++
++const NEAR: int = 8
++
++## The bots hold no button, so no charge would ever be built: this holds heavy, then the signature, on a fixed round.
++class Holder extends RefCounted:
++	var inner
++	var n: int = 0
++	var who: int = 0
++	var word: int = 0
++
++	func next() -> int:
++		var i: SimIntent = SimIntent.unpack(inner.next())
++		var w = inner.get("word")
++		word = int(w) if w != null else 0
++		var at: int = (n + who * 131) % 300
++		n += 1
++		if at < 100:
++			i.heavy = at == 0
++			i.heavyHeld = true
++		elif at >= 150 and at < 250:
++			i.sig = at == 150
++			i.sigHeld = true
++		return SimIntent.pack(i)
++
++
++var ticks: int = 3600
++var seed_: int = 1
++var setup: Dictionary = {}
++
++
++func _init() -> void:
++	var profile: String = "p160"
++	var pile: bool = false
++	var control: bool = false
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a.begins_with("--seed="):
++			seed_ = int(a.substr(7))
++		elif a.begins_with("--profile="):
++			profile = a.substr(10)
++		elif a == "--pileon":
++			pile = true
++		elif a == "--negative-control":
++			control = true
++	setup = NetLan.SETUP.duplicate(true)
++	setup["horde"] = pile
++	NetBot.brawler = pile
++	NetLan.lateForce = 1
++	var cues: Array = NetLan.lateWarnings()
++	var truth: Dictionary = _run("lan", cues, [])
++	var slow: Dictionary = _run(profile, cues, [] if control else cues)
++	var want: Array = truth.got[0].filter(func(r): return r[0] < ticks - 4 * NEAR)
++	var missing: Array = [0, 0]
++	var doubles: Array = [0, 0]
++	var kinds: Dictionary = {}   # kind: [true, missing on either PC]
++	for w in want:
++		if not kinds.has(w[1]):
++			kinds[w[1]] = [0, 0]
++		kinds[w[1]][0] += 1
++	for k in range(2):
++		var used: Array = []
++		used.resize(slow.got[k].size())
++		used.fill(false)
++		for w in want:
++			var found: bool = false
++			for i in range(slow.got[k].size()):
++				if not used[i] and _same(slow.got[k][i], w):
++					used[i] = true
++					found = true
++					break
++			if not found:
++				missing[k] += 1
++				kinds[w[1]][1] += 1
++		for i in range(slow.got[k].size()):
++			if not used[i]:
++				for j in range(slow.got[k].size()):
++					if used[j] and _same(slow.got[k][i], slow.got[k][j]):
++						doubles[k] += 1
++						break
++	var lost: int = missing[0] + missing[1]
++	print("late_cue_check  %s  seed %d  %d ticks  %s, mend %s" % ["Pile-On" if pile else "duel", seed_, ticks, profile, "OFF (control)" if control else "on"])
++	print("  true warnings %d   with no lag rollbacks %d   slow link rollbacks %d, deepest %d   missing: PC 1 %d, PC 2 %d   given twice: %d, %d" % [
++		want.size(), truth.rollbacks, slow.rollbacks, slow.deepest, missing[0], missing[1], doubles[0], doubles[1]])
++	for kind in kinds:
++		print("  %-16s true %d, missing %d" % [kind, kinds[kind][0], kinds[kind][1]])
++	var staged: bool = want.size() > 0 and slow.rollbacks > 0
++	var good: bool = staged and ((lost > 0) if control else (lost == 0 and doubles[0] + doubles[1] == 0))
++	if not staged:
++		print("  nothing was tested: no warning happened, or the slow link never rolled back")
++	print("late_cue_check: %s" % ("PASS" if good else "FAIL"))
++	quit(0 if good else 1)
++
++
++## [tick, kind, actor, text]: the same warning, at most NEAR ticks out.
++static func _same(a: Array, b: Array) -> bool:
++	return a[1] == b[1] and a[2] == b[2] and a[3] == b[3] and absi(a[0] - b[0]) <= NEAR
++
++
++## One match. `cues` are the kinds read off each game's output; `mend` is what the sessions may hand over late.
++func _run(profile: String, cues: Array, mend: Array) -> Dictionary:
++	var L := NetLoopback.make(seed_, setup, NetLoopback.PROFILES[profile], 2, seed_, seed_ * 31 + 7)
++	var got: Array = [[], []]
++	for k in range(2):
++		var h := Holder.new()
++		h.inner = L.peers[k].bot
++		h.who = k
++		L.peers[k].bot = h
++	for p in L.peers:
++		p.session.presentOut = true
++		p.session.lateCues = mend
++	while L.frames < ticks * 4 + 600:
++		L.step(ticks)
++		var done: bool = true
++		for k in range(2):
++			var s: NetSession = L.peers[k].session
++			for e in s.S.out.fx:
++				if e.type == "cue" and cues.has(e.kind):
++					got[k].append([e.tick, e.kind, e.actor, e.text])
++			s.S.out.fx.clear()
++			s.S.out.feed.clear()
++			if s.frame < ticks or s.finalTo < ticks:
++				done = false
++		if done:
++			break
++	var out: Dictionary = {"got": got, "rollbacks": 0, "deepest": 0}
++	for p in L.peers:
++		out.rollbacks += p.session.rollbacks
++		out.deepest = maxi(out.deepest, p.session.maxDepth)
++	L.close()
++	return out

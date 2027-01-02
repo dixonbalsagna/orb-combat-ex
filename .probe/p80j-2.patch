@@ -1,0 +1,121 @@
+--- a/net/session.gd
++++ b/net/session.gd
+@@ -49,9 +49,12 @@
+ var maxAhead: int = 20        # ticks the session may run past the confirmed frontier before it waits
+ ## Cue kinds that a re-run may still hand to the game (NetLan sets it from data/net/lan.json's lateWarnings); empty: none.
+ var lateCues: Array = []
+-var _givenCues: Array = []    # [tick, fight, kind, actor, text] of those cues already given to the game
++var _givenCues: Array = []    # [tick, fight, kind, actor, text, source, pass] of those cues already given to the game
++var _latePass: int = 1        # which run over past ticks this is: each given cue answers for one of its events in each
++var _lateAt: int = -1         # the last tick re-run in it
++var _passFrom: int = 0        # its first: a cue given for an earlier tick is not run again, so it answers for nothing
+ var _heldCues: Array = []     # [fight, event] a re-run found that was never given: the next new tick carries it
+-const LATE_NEAR: int = 8      # the same cue (fight, kind, actor, text) this near in ticks is the one already given
++const LATE_NEAR: int = 8      # a cue alike in fight, kind, actor, text and source, this near in ticks, may be the one given
+ var presentOut: bool = false  # a game is drawing this session: it drains each new tick's feed and fx itself (NetLan)
+ var verify: bool = false      # save before every tick and report every confirmed tick's state (the test harness)
+ var onConfirmed: Callable     # (tick: int, state: SimState or null, out: String) -> void: the state after `tick` ticks once final
+@@ -739,10 +742,14 @@
+ ## A re-run tick's events are dropped, so a warning its first run didn't have (the other player's press came late) would
+ ## never be heard or seen. Those are held for the next new tick. Presentation only: nothing of the sim's state is touched.
+ func _holdLate(t: int) -> void:
++	if _lateAt < 0 or t <= _lateAt:   # the first re-run since a new tick, or back over ticks already re-run: a new pass
++		_latePass += 1
++		_passFrom = t
++	_lateAt = t
+ 	for fi in range(_fightCount()):
+ 		for e in _outOf(fi).fx:
+ 			if e.type == "cue" and lateCues.has(e.kind) and not _given(fi, e, t):
+-				_givenCues.append([t, fi, e.kind, e.actor, e.text])
++				_givenCues.append([t, fi, e.kind, e.actor, e.text, e.source, _latePass])
+ 				_heldCues.append([fi, e])
+ 
+ 
+@@ -752,13 +759,15 @@
+ 		var o = _outOf(fi)
+ 		for e in o.fx:
+ 			if e.type == "cue" and lateCues.has(e.kind):
+-				_givenCues.append([t, fi, e.kind, e.actor, e.text])
++				_givenCues.append([t, fi, e.kind, e.actor, e.text, e.source, _latePass])
+ 		var at: int = 0
+ 		for h in _heldCues:
+ 			if h[0] == fi:
+ 				o.fx.insert(at, h[1])
+ 				at += 1
+ 	_heldCues.clear()
++	_latePass += 1
++	_lateAt = -1
+ 	if _givenCues.size() > 64:
+ 		_givenCues = _givenCues.filter(func(r): return r[0] > t - 4 * LATE_NEAR)
+ 
+@@ -772,8 +781,19 @@
+ 	return S.out if S.stage == null or i == S.stage.cur else S.stage.fights[i].out
+ 
+ 
++## Whether a cue a re-run found is one already given: alike, and near. Each given one answers once in a pass, its own
++## tick's event first, so two that are alike and close (an aim moved and back, a strike wound up twice) are both kept.
+ func _given(fi: int, e, t: int) -> bool:
++	var hit = null
+ 	for r in _givenCues:
+-		if r[1] == fi and r[2] == e.kind and r[3] == e.actor and r[4] == e.text and absi(int(r[0]) - t) <= LATE_NEAR:
+-			return true
+-	return false
++		if r[6] != _latePass and r[1] == fi and r[2] == e.kind and r[3] == e.actor and r[4] == e.text and r[5] == e.source and int(r[0]) >= _passFrom and absi(int(r[0]) - t) <= LATE_NEAR:
++			if int(r[0]) == t:
++				hit = r
++				break
++			if hit == null:
++				hit = r
++	if hit == null:
++		return false
++	hit[0] = t   # where the match now has it
++	hit[6] = _latePass
++	return true
+--- a/net/tools/late_cue_check.gd
++++ b/net/tools/late_cue_check.gd
+@@ -68,15 +68,18 @@
+ 		used.resize(slow.got[k].size())
+ 		used.fill(false)
+ 		for w in want:
+-			var found: bool = false
++			var found: int = -1   # the nearest of the alike ones still unused: late cues arrive out of order
+ 			for i in range(slow.got[k].size()):
+-				if not used[i] and _same(slow.got[k][i], w):
+-					used[i] = true
+-					found = true
+-					break
+-			if not found:
++				if not used[i] and _same(slow.got[k][i], w) and (found < 0 or absi(slow.got[k][i][0] - w[0]) < absi(slow.got[k][found][0] - w[0])):
++					found = i
++			if found >= 0:
++				used[found] = true
++			else:
+ 				missing[k] += 1
+ 				kinds[w[1]][1] += 1
++				if not control and missing[k] <= 6:   # name them, so a red row says which
++					var near: Array = slow.got[k].filter(func(r): return r[1] == w[1] and r[2] == w[2] and absi(r[0] - w[0]) <= 4 * NEAR)
++					print("  PC %d lacks %s  (it got of that kind and fighter near then: %s)" % [k + 1, str(w), str(near)])
+ 		for i in range(slow.got[k].size()):
+ 			if not used[i]:
+ 				for j in range(slow.got[k].size()):
+@@ -97,9 +100,9 @@
+ 	quit(0 if good else 1)
+ 
+ 
+-## [tick, kind, actor, text]: the same warning, at most NEAR ticks out.
++## [tick, kind, actor, text, source]: the same warning, at most NEAR ticks out.
+ static func _same(a: Array, b: Array) -> bool:
+-	return a[1] == b[1] and a[2] == b[2] and a[3] == b[3] and absi(a[0] - b[0]) <= NEAR
++	return a[1] == b[1] and a[2] == b[2] and a[3] == b[3] and a[4] == b[4] and absi(a[0] - b[0]) <= NEAR
+ 
+ 
+ ## One match. `cues` are the kinds read off each game's output; `mend` is what the sessions may hand over late.
+@@ -121,7 +124,7 @@
+ 			var s: NetSession = L.peers[k].session
+ 			for e in s.S.out.fx:
+ 				if e.type == "cue" and cues.has(e.kind):
+-					got[k].append([e.tick, e.kind, e.actor, e.text])
++					got[k].append([e.tick, e.kind, e.actor, e.text, e.source])
+ 			s.S.out.fx.clear()
+ 			s.S.out.feed.clear()
+ 			if s.frame < ticks or s.finalTo < ticks:
