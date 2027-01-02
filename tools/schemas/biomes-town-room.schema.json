@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/biomes-town-room",
+  "title": "biomes.town-room/1",
+  "description": "data/biomes/town-room.json: room between buildings and the towns' three looks (WorldTownRoom). Policy: every key required, closed except notes.",
+  "type": "object",
+  "required": ["schema", "_about", "enabled", "look", "gapFloorBh", "cityGapMul", "frontMaxBh", "frontLandmarkRow", "rearDepth", "shortShare", "minHouses", "looks"],
+  "additionalProperties": false,
+  "patternProperties": { "^_": true },
+  "properties": {
+    "schema": { "const": "biomes.town-room/1" },
+    "_about": { "type": "string" },
+    "enabled": { "type": "boolean" },
+    "look": { "type": "integer", "minimum": -1, "maximum": 2 },
+    "gapFloorBh": { "$ref": "#/$defs/byKind" },
+    "cityGapMul": { "type": "number", "minimum": 0.1, "maximum": 4 },
+    "frontMaxBh": { "type": "number", "minimum": 4, "maximum": 80 },
+    "frontLandmarkRow": { "type": "integer", "minimum": 2, "maximum": 3 },
+    "shortShare": { "type": "number", "minimum": 0, "maximum": 1 },
+    "minHouses": { "type": "integer", "minimum": 0, "maximum": 400 },
+    "rearDepth": { "type": "number", "minimum": 0.25, "maximum": 1 },
+    "looks": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["name", "gapBh", "blockMul", "parkShare", "streetBh"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "gapBh": { "$ref": "#/$defs/byKind" },
+          "blockMul": { "type": "number", "minimum": 0.5, "maximum": 2 },
+          "parkShare": { "type": "number", "minimum": 0, "maximum": 0.6 },
+          "streetBh": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 5, "maximum": 10 } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "byKind": {
+      "type": "object",
+      "required": ["city", "town"],
+      "additionalProperties": false,
+      "properties": { "city": { "type": "number", "minimum": 0, "maximum": 20 }, "town": { "type": "number", "minimum": 0, "maximum": 20 } }
+    }
+  }
+}

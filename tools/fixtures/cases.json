@@ -320185,6 +320185,48 @@
       }
     },
     {
+      "id": "render-streets-kerb-required",
+      "schema": "render-streets.schema.json",
+      "mutate": [
+        {
+          "del": ["/kerbLine"],
+          "file": "data/render/streets.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-streets-road-type",
+      "schema": "render-streets.schema.json",
+      "mutate": [
+        {
+          "set": {"/roadLeast": "95"},
+          "file": "data/render/streets.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/roadLeast"
+      }
+    },
+    {
+      "id": "render-streets-kerb-wide",
+      "schema": "render-streets.schema.json",
+      "mutate": [
+        {
+          "set": {"/kerbLine": 90},
+          "file": "data/render/streets.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/kerbLine"
+      }
+    },
+    {
       "id": "render-ground-scars-enabled-required",
       "schema": "render-ground-scars.schema.json",
       "mutate": [
@@ -323396,7 +323438,21 @@
         "rule": "exclusiveMinimum",
         "pointer": "/sizes/4800/1/0/4"
       }
-    }
+    },
+    {"id":"art-city-ground-valid","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","set":{"/version":1}}],"expect":null},
+    {"id":"art-city-ground-tone-not-a-colour","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","set":{"/looks/pale/paving":"#a49a8"}}],"expect":{"rule":"pattern","pointer":"/looks/pale/paving"}},
+    {"id":"art-city-ground-roof-tone-name","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","set":{"/looks/brick/roof":"red"}}],"expect":{"rule":"pattern","pointer":"/looks/brick/roof"}},
+    {"id":"art-city-ground-look-missing","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","del":["/looks/brick"]}],"expect":{"rule":"required","pointer":"/looks"}},
+    {"id":"art-city-ground-tree-unknown","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","set":{"/looks/garden/tree":"palm"}}],"expect":{"rule":"enum","pointer":"/looks/garden/tree"}},
+    {"id":"art-city-ground-awning-one-tone","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","del":["/looks/pale/awning/1"]}],"expect":{"rule":"minItems","pointer":"/looks/pale/awning"}},
+    {"id":"biomes-town-streets-valid","schema":"biomes-town-streets.schema.json","mutate":[{"file":"data/biomes/town-streets.json","set":{"/enabled":true}}],"expect":null},
+    {"id":"biomes-town-streets-style-range","schema":"biomes-town-streets.schema.json","mutate":[{"file":"data/biomes/town-streets.json","set":{"/styleForce":3}}],"expect":{"rule":"maximum","pointer":"/styleForce"}},
+    {"id":"biomes-town-streets-neighbours-missing","schema":"biomes-town-streets.schema.json","mutate":[{"file":"data/biomes/town-streets.json","del":["/styleNeighbours"]}],"expect":{"rule":"required","pointer":""}},
+    {"id":"biomes-town-streets-unknown-key","schema":"biomes-town-streets.schema.json","mutate":[{"file":"data/biomes/town-streets.json","set":{"/lamps":true}}],"expect":{"rule":"additionalProperties","pointer":"/lamps"}},
+    {"id":"biomes-town-room-valid","schema":"biomes-town-room.schema.json","mutate":[{"file":"data/biomes/town-room.json","set":{"/enabled":true}}],"expect":null},
+    {"id":"biomes-town-room-look-range","schema":"biomes-town-room.schema.json","mutate":[{"file":"data/biomes/town-room.json","set":{"/look":3}}],"expect":{"rule":"maximum","pointer":"/look"}},
+    {"id":"biomes-town-room-floor-missing","schema":"biomes-town-room.schema.json","mutate":[{"file":"data/biomes/town-room.json","del":["/gapFloorBh"]}],"expect":{"rule":"required","pointer":""}},
+    {"id":"biomes-town-room-unknown-key","schema":"biomes-town-room.schema.json","mutate":[{"file":"data/biomes/town-room.json","set":{"/lamps":true}}],"expect":{"rule":"additionalProperties","pointer":"/lamps"}}
   ],
   "text": [
     {

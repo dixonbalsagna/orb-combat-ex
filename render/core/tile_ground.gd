@@ -322,6 +322,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 	mat.set_shader_parameter("hd0", _hd0)
 	mat.set_shader_parameter("sd0", _sd0)
 	mat.set_shader_parameter("strip_x", SimWrap.wrap(cam_x))
+	_paint_towns(S)
 	if street_laid:
 		_pick_streets(S, wcx)
 	elif _street_s != null:   # the switch turned off: the strip's frame and the strip ground's districts again
@@ -1173,6 +1174,26 @@ func _pick_streets(S: SimState, _wcx: float) -> void:
 		av.append(Vector4.ZERO)
 	mat.set_shader_parameter("street_spans", spans)
 	mat.set_shader_parameter("avenues", av)
+
+
+## The towns off the match's line (RenderTownPaint): World's table and each tile's list of towns, sent once it's there, once a match. Only with the streets laid on the planet: the shader tells the line's
+## own streets from theirs by the laid line.
+var town: RenderTownPaint = null
+var _town_s: SimState = null
+func _paint_towns(S: SimState) -> void:
+	if is_same(S, _town_s):
+		return
+	var tab: PackedFloat32Array = WorldTownStreets.table(S) if street_laid and PlanetView.streets else PackedFloat32Array()
+	if tab.is_empty() and town != null:
+		town = null   # (the last match's)
+		mat.set_shader_parameter("tp_n", 0)
+	if tab.is_empty() and street_laid and WorldTownStreets.on() and S.tick == 0:
+		return   # the match is still being made: asked again
+	_town_s = S
+	if tab.is_empty():
+		return
+	town = RenderTownPaint.make(tab, RenderTileField.LEVEL0, field.R)
+	town.send(mat, tab, field.R)
 
 
 ## The left-out chunks of the crowd and the cover: the turn needs their boxes gone, not the culling, so they go by reach.
