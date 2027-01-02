@@ -1,0 +1,15 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index ca34dfb94..c167994a2 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -168,8 +168,8 @@
+     "waitTicks": {"easy": 200, "medium": 140, "hard": 140},
+     "sameSide": {"ticks": 24, "deg": 35},
+     "rearGapTicks": {"easy": 240, "medium": 180, "hard": 120},
+-    "damageMul": {"easy": [1], "medium": [1], "hard": [1]},
+-    "damageMulTwo": {"easy": [1], "medium": [1], "hard": [1]},
++    "damageMul": {"easy": [0.86, 0.86, 0.58, 0.5], "medium": [1.16, 1.16, 0.77, 0.55], "hard": [1.16, 1.16, 0.77, 0.55]},
++    "damageMulTwo": {"easy": [1.15, 1.15, 0.71, 0.54], "medium": [1.64, 1.64, 1.02, 0.85], "hard": [1.64, 1.64, 1.02, 0.85]},
+     "four": {"crossTicks": 60, "crossBh": 20, "hitTicks": 60, "goneBh": 30},
+     "cutIn": {"enabled": true, "strikes": 2, "withinTicks": 40, "restTicks": [90, 180], "restMul": 0.5},
+     "payback": {"enabled": true},
