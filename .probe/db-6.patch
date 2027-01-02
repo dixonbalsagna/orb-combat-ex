@@ -1,0 +1,134 @@
+World: on 0 to 5. A role's sign with no place takes a standing plain house (its district's outermost, else toward the other end, else any), judged by the same ground rules; the bar is unchanged. The check says which places still lack one and whether the plan had none or water or slope refused it; survey_check prints the reading's share of the cold time (no trim: by reading I do not see where). NOT parsed, not run.
+diff --git a/sim/world/plan.gd b/sim/world/plan.gd
+index 7e90ff2..cc28a6f 100644
+--- a/sim/world/plan.gd
++++ b/sim/world/plan.gd
+@@ -822,7 +822,64 @@ class LayFreeJob extends RefCounted:
+ 		b["v"] = float(e.z)
+ 		kept.append(b)
+ 
++	## A role's sign that got no place (no house of its district could hold it, or water or slope refused the one that did) takes a standing plain house:
++	## one of its own district, the outermost first, else one toward the other end of the street, else any. The same ground rules judge it.
++	func _signRetry() -> void:
++		var want: Dictionary = WorldSurvey.signOf(P, id)
++		if want.is_empty():
++			return
++		var li: int = WorldSettle.landmarkIndex(want.key)
++		if li <= 0:
++			return
++		var side: float = 0.0   # which end the role's district is on
++		var own: Dictionary = {}
++		for e in geo.b:
++			if String(geo.dist[int(e.district)].name) == want.district:
++				own[int(e.district)] = true
++				side += float(e.x) - float(geo.xc)
++		var order: Array = []
++		for i in range(kept.size()):
++			var c: Dictionary = kept[i]
++			if int(c.landmark) == li:
++				return
++			if int(c.landmark) != 0:
++				continue
++			var rank: int = 0 if own.has(int(c.district)) else (1 if float(c.u) * side < 0.0 else 2)
++			order.append([rank, -absf(float(c.u)), i])
++		order.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and (p[1] < q[1] or (p[1] == q[1] and p[2] < q[2]))))
++		var lm: Dictionary = WorldSettle.data().landmarks[li - 1]
++		var art: String = String(WorldSurvey.data().get("signShapes", {}).get(want.key, ""))
++		var were: Array = [drowned, cliffed]
++		for o in order.slice(0, 24):
++			var c: Dictionary = kept[int(o[2])]
++			var e: Dictionary = c.duplicate()
++			e["x"] = float(c.u) + float(geo.xc)
++			e["z"] = float(c.v)
++			e["landmark"] = li
++			e["shape"] = art if art != "" and (WorldSettle.data().get("shapes", []) as Array).has(art) else lm.shape
++			e["h"] = float(lm.height_bh) * BH
++			e["w"] = float(lm.width_bh) * BH
++			e["kind"] = "tower" if float(lm.height_bh) >= 12.0 else "house"
++			e["hp_mult"] = float(lm.hp_mult)
++			e["pop_mult"] = float(lm.pop_mult)
++			WorldSettle.sizeUp(e)
++			var free: bool = true
++			for other in kept:
++				if not is_same(other, c) and absf(WorldPlan.sdx(float(other.x), float(c.x), span)) < (float(other.w) + float(e.w)) * 0.5 and absf(float(other.z) - float(c.z)) < (float(other.d) + float(e.d)) * 0.5:
++					free = false
++					break
++			if not free:
++				continue
++			var had: int = kept.size()
++			_building(e)
++			if kept.size() > had:
++				kept.remove_at(int(o[2]))
++				break
++		drowned = were[0]   # the tries are not refusals of the plan
++		cliffed = were[1]
++
+ 	func _post() -> void:
++		_signRetry()
+ 		var stood: Array = []
+ 		var clear: Dictionary = {}
+ 		for i in WorldPlan._claims(kept):
+diff --git a/sim/world/survey.gd b/sim/world/survey.gd
+index b6a6cf8..9e511a7 100644
+--- a/sim/world/survey.gd
++++ b/sim/world/survey.gd
+@@ -243,6 +243,19 @@ static func applyRole(sd: Dictionary, P: WorldPlanet.Planet, id: int, city: bool
+ 		list.insert(0, d)
+ 
+ 
++## The sign place id is to have by its role, and the district it stands in: {"key", "district"}, or {} where it gets none.
++static func signOf(P: WorldPlanet.Planet, id: int) -> Dictionary:
++	if not rolesOn():
++		return {}
++	var T: Dictionary = of(P)
++	if T.is_empty() or id < 0 or id >= int(T["n"]):
++		return {}
++	var row = data().get("roleRows", {}).get(SV_ROLES[int(T["tRole"][id])])
++	if row == null or row.has("shopWeight") or float(row.shareCity if int(P.kind[id]) == WorldPlanet.KIND_CITY else row.shareTown) <= 0.0:
++		return {}
++	return {"key": String(row.sign), "district": String(row.name)}
++
++
+ static func _dropSign(list: Array, key: String) -> void:
+ 	for dd in list:
+ 		if dd.has("landmarks"):
+diff --git a/sim/world/tools/survey_check.gd b/sim/world/tools/survey_check.gd
+index 6ce5b10..c8daa5f 100644
+--- a/sim/world/tools/survey_check.gd
++++ b/sim/world/tools/survey_check.gd
+@@ -52,6 +52,9 @@ func _one(planet: int) -> void:
+ 	var other: Dictionary = inp.duplicate()
+ 	other["seed"] = int(inp["seed"]) + 1
+ 	ok(WorldSurvey.svPack(WorldSurvey.svMake(other)) != a, "%s: control: another seed's table differs" % tag)
++	var i0: int = Time.get_ticks_usec()
++	WorldSurvey._inputs(P2, WorldDeep.of(P2))
++	print("  info %s: of that, reading the planet takes %.0f ms (the rest is the survey's own arithmetic)" % [tag, _ms(i0)])
+ 	ok(coldMs <= BAR_MS, "%s: cold %.0f ms (bar %.0f); beside it the planet and its seas took %.0f ms" % [tag, coldMs, BAR_MS, madeMs])
+ 	WorldFieldCache.enabledOverride = 1
+ 	WorldSurvey.forget()
+diff --git a/sim/world/tools/survey_looks_check.gd b/sim/world/tools/survey_looks_check.gd
+index 8f671d3..3457701 100644
+--- a/sim/world/tools/survey_looks_check.gd
++++ b/sim/world/tools/survey_looks_check.gd
+@@ -223,6 +223,8 @@ func _roles(S: SimState, planet: int, today: Dictionary) -> void:
+ 	for role in SIGNS:
+ 		var li: int = WorldSettle.landmarkIndex(SIGNS[role])
+ 		var towns: int = 0
++		var unplanned: Array = []   # no sign in the plan: no house of its district could hold it
++		var refused: Array = []   # in the plan, not standing: water or slope
+ 		var have: int = 0
+ 		for id in range(int(T["n"])):
+ 			if WorldSurvey.SV_ROLES[int(T["tRole"][id])] != role or (role == "market town" and int(P.kind[id]) == WorldPlanet.KIND_CITY):   # a market city keeps its ledger hall
+@@ -230,6 +232,12 @@ func _roles(S: SimState, planet: int, today: Dictionary) -> void:
+ 			towns += 1
+ 			if (at.get(id, []) as Array).has(li):
+ 				have += 1
++			elif WorldPlan.geometry(P, id, 0.0, true).b.any(func(e): return int(e.get("landmark", 0)) == li):
++				refused.append(id)
++			else:
++				unplanned.append(id)
++		if have < towns:
++			print("     planet %d: no %s at places %s (none in the plan) and %s (in the plan, refused by water or slope)" % [planet, SIGNS[role], str(unplanned), str(refused)])
+ 		_say(towns == 0 or have * 10 >= towns * 8, "planet %d roles: %d of %d places of the role %s have their %s standing (bar 8 in 10)" % [planet, have, towns, role, SIGNS[role]])
+ 	var crowns: int = 0
+ 	for list in at.values():

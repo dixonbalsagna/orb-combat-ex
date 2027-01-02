@@ -1,0 +1,1846 @@
+World: the living world, part 1: the survey of a planet as game code (sim/world/survey.gd; data/biomes/survey.json, enabled and looks both false, so nothing asks for it and no town changes). The logic is survey-count-4's, copied as it was; the farm limit is a data row (100; I read 'farm limit 100' as SV_FARM_STRONG, 75 in the count). Own blob, revision and key; new planets only. Check: sim/world/tools/survey_check.gd (apply survey-count-4.patch beside it and it also compares the tables byte for byte at 75). NOT parsed, not run.
+diff --git a/data/biomes/survey.json b/data/biomes/survey.json
+new file mode 100644
+index 0000000..84135de
+--- /dev/null
++++ b/data/biomes/survey.json
+@@ -0,0 +1,7 @@
++{
++  "schema": "biomes.survey/1",
++  "_about": "The survey of a planet (the living world, slices 2b and 3; .private design, docs/world/pending/survey/). Once the towns are placed it gives each town a landmass, a role and a culture's numbers. Read by sim/world/survey.gd, on a new planet only. enabled: the table is made when first asked for (nothing asks yet). looks: a town's gap, block length and street width come from the table and not from a draw per town (needs town_room; turns the table on by itself). farmStrong: units, a farm town asked before mining and timber has its flatter street end within this of its own ground.",
++  "enabled": false,
++  "looks": false,
++  "farmStrong": 100
++}
+diff --git a/sim/world/survey.gd b/sim/world/survey.gd
+new file mode 100644
+index 0000000..f6a6366
+--- /dev/null
++++ b/sim/world/survey.gd
+@@ -0,0 +1,1624 @@
++class_name WorldSurvey
++extends RefCounted
++## The survey of a planet (data/biomes/survey.json; docs/world/pending/survey/): once the planet's towns are placed it gives every town its landmass,
++## region, compass bytes, role and culture's four numbers, and one small table holds them. Made the first time it is asked for, kept in a blob of its own
++## (SV_REV and the planet's data in the key) and read back after. The logic is the Stand-in's counted script (survey count, fourth count), copied as it
++## was; the farm limit is the one number moved to the data. Whole numbers wherever a choice is made. New planets only (generation 3, deep seas).
++## Off (enabled and looks both false): nothing asks for it, nothing is made and nothing here is hashed.
++
++const PATH := "res://data/biomes/survey.json"
++const FOREST_FINE: Array = [2, 7, 10]   # WorldClimate.F_FOREST, F_JUNGLE, F_TAIGA
++
++static var _d: Dictionary = {}
++static var _for: WorldPlanet.Planet = null   # the planet _t was made for: a planet forgotten and made again is another object
++static var _t: Dictionary = {}
++
++
++static func data() -> Dictionary:
++	if _d.is_empty():
++		var j = JSON.parse_string(FileAccess.get_file_as_string(PATH))
++		_d = j if j is Dictionary else {"enabled": false, "looks": false}
++	return _d
++
++
++## The towns take their gap, block length and street width from the survey (part 2).
++static func looksOn() -> bool:
++	return data().get("looks", false) == true
++
++
++static func on() -> bool:
++	return data().get("enabled", false) == true or looksOn()
++
++
++static func farmStrong() -> int:
++	return int(data().get("farmStrong", 100))
++
++
++static func forget() -> void:
++	_for = null
++	_t = {}
++
++
++## For checks.
++static func setOn(v: bool) -> void:
++	data()["enabled"] = v
++	forget()
++
++
++static func setLooks(v: bool) -> void:
++	data()["looks"] = v
++	forget()
++
++
++static func keyOf(P: WorldPlanet.Planet) -> String:
++	return "%s|survey|rev %d|farm %d|seed %d|cols %d|%s%s" % [WorldFieldCache.baseKey(), SV_REV, farmStrong(), P.seed, SimConst.PLANET_NC, WorldPlanet.dataHash(3), WorldPlacesTable.tag()]
++
++
++## P's table (svMake's answer), or {} where there is none: the survey off, an older planet, or a grid too fine to hold.
++static func of(P: WorldPlanet.Planet) -> Dictionary:
++	if not on() or P == null:
++		return {}
++	if P == _for:
++		return _t
++	var T: Dictionary = {}
++	if P.gen >= 3 and P.deepSea and P.n >= 2:
++		var G: WorldClimate.Grid = WorldClimate.gridOf(P)
++		if G.w * G.h <= 65535:
++			var key: String = keyOf(P) if WorldFieldCache.enabled() else ""
++			if key != "":
++				var b: PackedByteArray = WorldFieldCache.readBlob(key)
++				if not b.is_empty():
++					var v = bytes_to_var(b)
++					if v is Dictionary and int(v.get("rev", -1)) == SV_REV:
++						T = v
++			if T.is_empty():
++				T = make(P)
++				if key != "":
++					WorldFieldCache.writeBlob(key, var_to_bytes(T))
++	_for = P
++	_t = T
++	return T
++
++
++static func make(P: WorldPlanet.Planet) -> Dictionary:
++	return svMake(_inputs(P, WorldDeep.of(P)))
++
++
++# ===================================================================== the survey (pure: plain numbers in, plain numbers out)
++
++const SV_REV: int = 4                   # the table's revision
++
++# --- landmasses
++const SV_JOIN_GAP: int = 2              # land parted by this many sea cells or fewer is one landmass
++const SV_STRAIT_GAP: int = 6            # landmasses parted by this many sea cells or fewer are across a strait, else across an ocean
++# --- regions
++const SV_REGIONS_MIN: int = 5           # a planet with this many cities or more is cut into at least this many regions (the bar; the rule below takes what the cities give)
++const SV_REGIONS_MAX: int = 8           # chief cities a planet, at most
++const SV_CHIEF_APART: int = 12          # grid cells: a city this near a chief already taken is not a chief
++const SV_OWN_REGION_TOWNS: int = 4      # a landmass with no chief city forms its own region if it has this many towns or more; with fewer its towns take the nearest region over the water
++const SV_BORDER_CELLS: int = 6          # regions whose land touches along this many cell sides or more are land neighbours
++const SV_WATER_GAP: int = 6             # regions that are not land neighbours, parted by this many cells or fewer, are across the water from each other
++
++# --- directions: 0 north (toward +y), then clockwise on a map with east to the right; 2 is east, toward + longitude as the climate grid's columns count
++const SV_DIRS: Array = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
++const SV_NO_DIR: int = 255              # a compass byte with no direction
++
++# --- compass bytes, the two bits against the street, and the coarse steep share
++const SV_WIND_CALM: int = 20            # per thousand either side of 500 of WorldClimate.westerly: no downwind
++const SV_UPHILL_RISE: int = 75          # units, a body height: uphill is named only if the highest read rises more than this; a side of the street is uphill only if it rises this much
++const SV_TURN: int = 36000              # hundredths of a degree in a whole turn: a town's street heading is given in these, 0 to 17,999, from the game's east toward north
++const SV_STEEP_SLOPE: int = 20          # in 100, rise over run: a segment steeper than this is steep
++const SV_STEEP_TOWN: int = 60           # a town with this share of steep segments or more reads as steep at this coarse scale (printed only: no role depends on it)
++
++# --- roles (first match wins, in this order)
++const SV_ROLE_CAPITAL: int = 0
++const SV_ROLE_PORT: int = 1
++const SV_ROLE_FISHING: int = 2
++const SV_ROLE_MINING: int = 3
++const SV_ROLE_TIMBER: int = 4
++const SV_ROLE_FARM: int = 5
++const SV_ROLE_RESORT: int = 6
++const SV_ROLE_MARKET: int = 7
++const SV_ROLES: Array = ["capital", "port", "fishing town", "mining town", "timber town", "farm town", "resort", "market town"]
++const SV_KIND_CITY: int = 0             # WorldPlanet.KIND_CITY
++const SV_CAPITAL_IS_CITY: bool = false  # true: the capital stands for a city where a chain needs one, whatever its kind
++const SV_PORT_MAX_DIRS: int = 3         # a sheltered shore: sea at its radius in 1 to this many neighbouring directions of the eight
++const SV_PORT_STRETCH: int = 16         # grid cells: a stretch of coast; its largest coastal place is a port
++const SV_MINING_RISE: int = 1500        # units: a read this much above the town's own ground within twice its radius
++const SV_TIMBER_READS: int = 9          # of the sixteen reads round it: forest in this many or more (more than half)
++const SV_FARM_FLAT: int = 150           # units: the three directions nearest its flatter street end are, in the mean, within this of its own ground at the radius
++const SV_FARM_MOIST_MIN: int = 250      # per thousand of climateAt's moisture: watered
++const SV_FARM_MOIST_MAX: int = 780      # ... and not a marsh (climate.json wetland.moistMin)
++const SV_FARM_TEMP_MIN: int = 300       # per thousand of climateAt's temperature: mild (a farm town and a resort)
++const SV_FARM_TEMP_MAX: int = 800
++const SV_RESORT_MAX_DIRS: int = 4       # a resort: sea within twice its radius on one side only, in at most this many neighbouring directions
++const SV_RESORT_CLEAR_CELLS: int = 8    # ... and no mining or timber town within this many grid cells
++const SV_RESORT_REGION: int = 2         # a fishing town that passes the resort test becomes a resort while its region has fewer resorts than this
++
++# --- goods (a bit each) and the chains: where each is seen again
++const SV_GOODS: Array = ["grain", "timber", "ore", "stone", "fish", "made goods"]
++const SV_G_GRAIN: int = 1
++const SV_G_TIMBER: int = 2
++const SV_G_ORE: int = 4
++const SV_G_STONE: int = 8
++const SV_G_FISH: int = 16
++const SV_G_MADE: int = 32
++const SV_NEEDS_PORT: int = 35           # grain, timber and made goods are seen again at a port
++const SV_NEEDS_CITY: int = 28           # ore, stone and fish are seen again in a city
++const SV_SIGNS: Array = ["none", "silo", "log stacks", "shaft tower", "stepped cut", "boats on the quay", "saw-toothed roof"]
++
++# --- culture: four numbers a region, in hundredths (street width, gap, block length, height habit); the set (Art's three) follows a town's street width
++const SV_SETS: Array = ["A", "B", "C"]
++const SV_SET_LOOKS: Array = ["pale and open", "old brick", "garden"]
++const SV_SET_B_UNDER: int = 625         # a street narrower than this: set B
++const SV_SET_A_OVER: int = 875          # a street wider than this: set A; between the two: set C
++const SV_NUM_LO: Array = [500, 200, 1000, 80]      # the design's whole ranges: no number ever leaves them
++const SV_NUM_HI: Array = [1000, 300, 1400, 120]
++const SV_STEP_PARTS: int = 8            # a land neighbour's number is one step away: the number's range over this
++const SV_WATER_STEPS: int = 3           # across the water: this many steps or more
++const SV_FRESH_FAR: int = 2             # a second landmass draws afresh: this many of its four numbers stand SV_WATER_STEPS steps or more from the chief region's
++const SV_APART_TRIES: int = 16          # draws tried before a region across the water or on a second landmass is left nearer than that
++
++# --- candidate starts
++const SV_SMOOTH_STREET: int = 2        # times the street width and the height habit are drawn toward a town's three nearest towns on its landmass
++const SV_SMOOTH_GAP: int = 4           # ... and the gap and the block length
++const SV_LOOK_SHARE: int = 5           # a look that appears on a planet is on at least one town in this many
++const SV_SEA_MUL: int = 3              # two towns are parted by water when their ways over land to a pole differ by more than this many times the cells between them ...
++const SV_SEA_ADD: int = 6              # ... and this many cells more
++const SV_START_LEVEL: int = 150         # units: open, level land outside a town is within this of the town's own ground
++
++
++## 32 bits of a times b (b under 2^32), with no step past 2^63.
++static func svMul(a: int, b: int) -> int:
++	var low: int = (a & 0xFFFF) * b
++	var high: int = ((((a >> 16) & 0xFFFF) * b) & 0xFFFF) << 16
++	return (low + high) & 0xFFFFFFFF
++
++
++## A 32-bit mix of three whole numbers: every draw of the survey. No state.
++static func svHash(a: int, b: int, c: int) -> int:
++	var x: int = (svMul(a & 0xFFFFFFFF, 0x9E3779B1) + svMul(b & 0xFFFFFFFF, 0x85EBCA77) + svMul(c & 0xFFFFFFFF, 0xC2B2AE3D) + 0x27D4EB2F) & 0xFFFFFFFF
++	x = x ^ (x >> 15)
++	x = svMul(x, 0x2C1B3C6D)
++	x = x ^ (x >> 12)
++	x = svMul(x, 0x297A2D39)
++	x = x ^ (x >> 15)
++	return x
++
++
++## The whole square root of a whole number.
++static func svIsqrt(v: int) -> int:
++	if v <= 0:
++		return 0
++	var x: int = v
++	var y: int = (x + 1) / 2
++	while y < x:
++		x = y
++		y = (x + v / x) / 2
++	return x
++
++
++## How many of a ring's eight bits are set.
++static func svCount(bits: int) -> int:
++	var c: int = 0
++	for d in range(8):
++		if ((bits >> d) & 1) == 1:
++			c += 1
++	return c
++
++
++## Whether the set bits of a ring of eight are neighbours: one unbroken run (all eight set counts as one).
++static func svIsArc(bits: int) -> bool:
++	if (bits & 255) == 0:
++		return false
++	var rises: int = 0
++	for d in range(8):
++		if ((bits >> d) & 1) == 1 and ((bits >> ((d + 7) % 8)) & 1) == 0:
++			rises += 1
++	return rises <= 1
++
++
++## The middle direction of the longest run of set bits on a ring of eight (the first such run from north); SV_NO_DIR when none is set.
++static func svArcMid(bits: int) -> int:
++	if (bits & 255) == 0:
++		return SV_NO_DIR
++	if (bits & 255) == 255:
++		return 0
++	var best: int = 0
++	var bestRun: int = 0
++	for d in range(8):
++		if ((bits >> d) & 1) == 1 and ((bits >> ((d + 7) % 8)) & 1) == 0:
++			var run: int = 0
++			while run < 8 and ((bits >> ((d + run) % 8)) & 1) == 1:
++				run += 1
++			if run > bestRun:
++				bestRun = run
++				best = d
++	return (best + (bestRun - 1) / 2) % 8
++
++
++## The eight directions whose read is under the sea, a bit a direction.
++static func svSeaBits(hh: PackedInt32Array, off: int) -> int:
++	var bits: int = 0
++	for d in range(8):
++		if hh[off + d] < 0:
++			bits = bits | (1 << d)
++	return bits
++
++
++## Downwind from the climate's wind at the town's latitude (per thousand of WorldClimate.westerly: over 500 the wind blows toward + longitude): east, west or none.
++static func svDownwind(windP: int) -> int:
++	if windP > 500 + SV_WIND_CALM:
++		return 2
++	if windP < 500 - SV_WIND_CALM:
++		return 6
++	return SV_NO_DIR
++
++
++## Which of the 2 * cnt reads is the highest, if it rises more than a body height above the town's own ground: 0 to cnt - 1 at the radius, cnt to 2 cnt - 1 at twice the radius; -1 when none does.
++static func svUphillAt(own: int, hR: PackedInt32Array, h2: PackedInt32Array, off: int, cnt: int) -> int:
++	var best: int = -1
++	var top: int = own + SV_UPHILL_RISE
++	for i in range(cnt):
++		if hR[off + i] > top:
++			top = hR[off + i]
++			best = i
++	for i in range(cnt):
++		if h2[off + i] > top:
++			top = h2[off + i]
++			best = cnt + i
++	return best
++
++
++## The first of the cnt * 3 / 8 neighbouring directions (of cnt round the town: 0 north, then clockwise) nearest the + end of a street whose heading is `yaw` hundredths of a degree from the game's east toward
++## north. The game's east is toward - longitude, so on the survey's compass the + end bears yaw less a quarter turn. The - end's directions start cnt / 2 further on; the + side's (across the street,
++## the plan's v over 0: a quarter turn anticlockwise of the + end on a map with east to the right) cnt * 3 / 4 further on; the - side's cnt / 4 further on.
++static func svEndStart(yaw: int, cnt: int) -> int:
++	var bear: int = (yaw + (SV_TURN * 3) / 4) % SV_TURN
++	var span: int = SV_TURN / cnt
++	var k: int = (cnt * 3) / 8
++	return ((2 * bear - (k - 2) * span + 2 * SV_TURN) / (2 * span)) % cnt
++
++
++## How level the cnt * 3 / 8 directions from `start` are: the mean difference of their reads on land (at the radius and at twice the radius) from the town's own ground, whole units; -1 when none is on land.
++static func svEndLevel(own: int, hR: PackedInt32Array, h2: PackedInt32Array, off: int, cnt: int, start: int) -> int:
++	var total: int = 0
++	var reads: int = 0
++	for e in range((cnt * 3) / 8):
++		var d: int = (start + e) % cnt
++		if hR[off + d] >= 0:
++			total += absi(hR[off + d] - own)
++			reads += 1
++		if h2[off + d] >= 0:
++			total += absi(h2[off + d] - own)
++			reads += 1
++	if reads == 0:
++		return -1
++	return total / reads
++
++
++## Which end of the town's street is flatter: 1 the + end, 0 the - end (an end with no read on land is never the flatter; equal: the + end).
++static func svFlatEnd(own: int, hR: PackedInt32Array, h2: PackedInt32Array, off: int, cnt: int, yaw: int) -> int:
++	var first: int = svEndStart(yaw, cnt)
++	var a: int = svEndLevel(own, hR, h2, off, cnt, first)
++	var b: int = svEndLevel(own, hR, h2, off, cnt, (first + cnt / 2) % cnt)
++	if a < 0:
++		return 0 if b >= 0 else 1
++	if b < 0:
++		return 1
++	return 1 if a <= b else 0
++
++
++## How high the cnt * 3 / 8 directions from `start` stand above the town's own ground: the mean of their reads (the sea reads as 0) less its own, whole units.
++static func svSideRise(own: int, hR: PackedInt32Array, h2: PackedInt32Array, off: int, cnt: int, start: int) -> int:
++	var total: int = 0
++	var k: int = (cnt * 3) / 8
++	for e in range(k):
++		var d: int = (start + e) % cnt
++		total += maxi(hR[off + d], 0) + maxi(h2[off + d], 0)
++	return total / (2 * k) - own
++
++
++## Which side of the town's street is uphill: 1 the + side, 2 the - side, 0 when neither rises SV_UPHILL_RISE above the town's own ground (equal: the + side).
++static func svUpSide(own: int, hR: PackedInt32Array, h2: PackedInt32Array, off: int, cnt: int, yaw: int) -> int:
++	var first: int = svEndStart(yaw, cnt)
++	var a: int = svSideRise(own, hR, h2, off, cnt, (first + (cnt * 3) / 4) % cnt)
++	var b: int = svSideRise(own, hR, h2, off, cnt, (first + cnt / 4) % cnt)
++	if maxi(a, b) < SV_UPHILL_RISE:
++		return 0
++	return 1 if a >= b else 2
++
++
++## The share, in 100, of the land segments (centre to the radius read, radius read to the twice-radius read, each `run` units long) whose slope is over SV_STEEP_SLOPE in 100.
++static func svSteep(own: int, hR: PackedInt32Array, h2: PackedInt32Array, off: int, cnt: int, run: int) -> int:
++	var segs: int = 0
++	var steep: int = 0
++	for d in range(cnt):
++		var a: int = hR[off + d]
++		if a < 0:
++			continue
++		segs += 1
++		if absi(a - own) * 100 > SV_STEEP_SLOPE * run:
++			steep += 1
++		var b: int = h2[off + d]
++		if b < 0:
++			continue
++		segs += 1
++		if absi(b - a) * 100 > SV_STEEP_SLOPE * run:
++			steep += 1
++	if segs <= 0:
++		return 0
++	return (steep * 100) / segs
++
++
++## The direction of the nearest sea: at the radius if any read there is sea, else at twice the radius; SV_NO_DIR when neither ring has any.
++static func svSeaDir(seaR: int, sea2: int) -> int:
++	if seaR != 0:
++		return svArcMid(seaR)
++	return svArcMid(sea2)
++
++
++# ---------------------------------------------------------------------------------------------------------------- the role tests, one small function each
++
++## A port, the first way: a city on a sheltered shore (sea at its radius in 1 to SV_PORT_MAX_DIRS neighbouring directions).
++static func svIsPort(kind: int, seaR: int) -> bool:
++	var c: int = svCount(seaR)
++	return kind == SV_KIND_CITY and c >= 1 and c <= SV_PORT_MAX_DIRS and svIsArc(seaR)
++
++
++## Whether cells a and b of a grid w wide are within `reach` cells of each other (the larger of the row and column steps, round in longitude).
++static func svCellsNear(a: int, b: int, w: int, reach: int) -> bool:
++	var dr: int = absi(a / w - b / w)
++	var dk: int = absi(a % w - b % w)
++	dk = mini(dk, w - dk)
++	return maxi(dr, dk) <= reach
++
++
++## A port, the second way: the largest coastal place on its stretch of coast. Town t has the sea within its radius, and no place with the sea within its radius and more people (equal: a lower
++## number) stands within SV_PORT_STRETCH grid cells.
++static func svIsCoastHead(t: int, seaR: PackedByteArray, people: PackedInt32Array, cell: PackedInt32Array, w: int, tBody: PackedInt32Array) -> bool:
++	if seaR[t] == 0:
++		return false
++	for u in range(cell.size()):
++		if u == t or seaR[u] == 0 or tBody[u] != tBody[t] or not svCellsNear(cell[u], cell[t], w, SV_PORT_STRETCH):
++			continue
++		if people[u] > people[t] or (people[u] == people[t] and u < t):
++			return false
++	return true
++
++
++## A fishing town: any other town (not a city) with the sea within its radius.
++static func svIsFishing(kind: int, seaR: int) -> bool:
++	return kind != SV_KIND_CITY and seaR != 0
++
++
++## A mining town: a mountain or high ground near, a read at least SV_MINING_RISE above its own within twice its radius.
++static func svIsMining(own: int, hR: PackedInt32Array, h2: PackedInt32Array, off: int) -> bool:
++	for d in range(8):
++		if hR[off + d] - own >= SV_MINING_RISE or h2[off + d] - own >= SV_MINING_RISE:
++			return true
++	return false
++
++
++## A timber town: forest in more than half of its sixteen reads.
++static func svIsTimber(forestReads: int) -> bool:
++	return forestReads >= SV_TIMBER_READS
++
++
++## A town that reads as steep at the survey's coarse scale. No role depends on it (the steep share a role may use comes from World's fine reads when the town is laid); the count prints it.
++static func svIsSteepTown(steep: int) -> bool:
++	return steep >= SV_STEEP_TOWN
++
++
++## A farm town: its flatter street end is level at the radius (the three directions nearest that end, those on land, are in the mean within SV_FARM_FLAT of its own ground), and it is watered and mild.
++static func svIsFarm(own: int, hR: PackedInt32Array, off: int, flatEnd: int, yaw: int, tempP: int, moistP: int) -> bool:
++	var first: int = svEndStart(yaw, 8)
++	if flatEnd == 0:
++		first = (first + 4) % 8
++	var total: int = 0
++	var reads: int = 0
++	for e in range(3):
++		var a: int = hR[off + (first + e) % 8]
++		if a >= 0:
++			total += absi(a - own)
++			reads += 1
++	if reads == 0 or total > SV_FARM_FLAT * reads:
++		return false
++	return moistP >= SV_FARM_MOIST_MIN and moistP <= SV_FARM_MOIST_MAX and tempP >= SV_FARM_TEMP_MIN and tempP <= SV_FARM_TEMP_MAX
++
++
++## A resort: a sheltered shore (sea on one side only within twice its radius), mild, and no works near.
++static func svIsResort(seaAny: int, worksNear: bool, tempP: int) -> bool:
++	return seaAny != 0 and svIsArc(seaAny) and svCount(seaAny) <= SV_RESORT_MAX_DIRS and not worksNear and tempP >= SV_FARM_TEMP_MIN and tempP <= SV_FARM_TEMP_MAX
++
++
++## Whether a mining or timber town stands within SV_RESORT_CLEAR_CELLS grid cells of town t (the larger of the row and column steps, round in longitude).
++static func svWorksNear(t: int, role: PackedByteArray, cell: PackedInt32Array, w: int) -> bool:
++	for u in range(cell.size()):
++		if u == t or (role[u] != SV_ROLE_MINING and role[u] != SV_ROLE_TIMBER):
++			continue
++		var dr: int = absi(cell[u] / w - cell[t] / w)
++		var dk: int = absi(cell[u] % w - cell[t] % w)
++		dk = mini(dk, w - dk)
++		if maxi(dr, dk) <= SV_RESORT_CLEAR_CELLS:
++			return true
++	return false
++
++
++## Whether town a is a better capital than b: cities first, then the most people (equal: the one already held, so the lowest id).
++static func svBetterHead(kindA: int, peopleA: int, kindB: int, peopleB: int) -> bool:
++	if (kindA == SV_KIND_CITY) != (kindB == SV_KIND_CITY):
++		return kindA == SV_KIND_CITY
++	return peopleA > peopleB
++
++
++# ---------------------------------------------------------------------------------------------------------------- landmasses
++
++static func svTop(top: PackedInt32Array, i: int) -> int:
++	var j: int = i
++	while top[j] != j:
++		j = top[j]
++	return j
++
++
++## The landmasses of a grid of w by h cells (rows do not wrap, columns do). water: 1 a sea cell, 0 land. townCell: each town's cell.
++## Land is flooded four ways; pieces parted by SV_JOIN_GAP sea cells or fewer are one landmass. Numbered from 0: those with towns first, then by size, then by their first cell.
++## Returns n, cellLand (0 sea, else the number + 1, at most 255), cellNear (the landmass nearest each cell, its own on land), cells and towns a landmass, strait (for each, the numbers of
++## those across a strait, ascending) and group (the lowest number of those joined by straits, itself when alone).
++static func svLandmasses(water: PackedByteArray, w: int, h: int, townCell: PackedInt32Array) -> Dictionary:
++	var n: int = w * h
++	# 1. the pieces of land
++	var piece := PackedInt32Array()
++	piece.resize(n)
++	piece.fill(-1)
++	var pieceCells := PackedInt32Array()
++	var pieceFirst := PackedInt32Array()
++	var stack := PackedInt32Array()
++	for i0 in range(n):
++		if water[i0] != 0 or piece[i0] >= 0:
++			continue
++		var pid: int = pieceCells.size()
++		var count: int = 0
++		piece[i0] = pid
++		stack.clear()
++		stack.append(i0)
++		while not stack.is_empty():
++			var a: int = stack[stack.size() - 1]
++			stack.resize(stack.size() - 1)
++			count += 1
++			var r: int = a / w
++			var k: int = a - r * w
++			for b in [r * w + (k + 1) % w, r * w + (k + w - 1) % w, a - w, a + w]:
++				if b >= 0 and b < n and water[b] == 0 and piece[b] < 0:
++					piece[b] = pid
++					stack.append(b)
++		pieceCells.append(count)
++		pieceFirst.append(i0)
++	var np: int = pieceCells.size()
++	if np == 0:
++		var noCells := PackedByteArray()
++		noCells.resize(n)
++		noCells.fill(0)
++		var noNear := PackedInt32Array()
++		noNear.resize(n)
++		noNear.fill(-1)
++		return {"n": 1, "cellLand": noCells, "cellNear": noNear, "cells": PackedInt32Array([0]), "towns": PackedInt32Array([townCell.size()]), "strait": [[]], "group": PackedInt32Array([0])}
++	# 2. the sea, outward from the land: each sea cell's nearest piece and how many sea cells out it is
++	var dist := PackedInt32Array()
++	dist.resize(n)
++	dist.fill(0)
++	var near := PackedInt32Array()
++	near.resize(n)
++	var queue := PackedInt32Array()
++	for i1 in range(n):
++		near[i1] = piece[i1]
++		if piece[i1] >= 0:
++			queue.append(i1)
++	var head: int = 0
++	while head < queue.size():
++		var qa: int = queue[head]
++		head += 1
++		var qr: int = qa / w
++		var qk: int = qa - qr * w
++		for qb in [qr * w + (qk + 1) % w, qr * w + (qk + w - 1) % w, qa - w, qa + w]:
++			if qb >= 0 and qb < n and near[qb] < 0:
++				near[qb] = near[qa]
++				dist[qb] = dist[qa] + 1
++				queue.append(qb)
++	# 3. the fewest sea cells between each two pieces that meet in the sea
++	var gaps: Dictionary = {}   # low piece * np + high piece -> sea cells between
++	for i2 in range(n):
++		var gr: int = i2 / w
++		var gk: int = i2 - gr * w
++		var pa: int = near[i2]
++		for gb in [gr * w + (gk + 1) % w, i2 + w]:
++			if gb >= n:
++				continue
++			var pb: int = near[gb]
++			if pa == pb:
++				continue
++			var key: int = mini(pa, pb) * np + maxi(pa, pb)
++			var g: int = dist[i2] + dist[gb]
++			if not gaps.has(key) or g < int(gaps[key]):
++				gaps[key] = g
++	# 4. pieces across a narrow gap are one landmass
++	var top := PackedInt32Array()
++	top.resize(np)
++	for p0 in range(np):
++		top[p0] = p0
++	for key1 in gaps:
++		if int(gaps[key1]) <= SV_JOIN_GAP:
++			var ja: int = svTop(top, int(key1) / np)
++			var jb: int = svTop(top, int(key1) % np)
++			if ja != jb:
++				top[maxi(ja, jb)] = mini(ja, jb)
++	# 5. their sizes and towns, and their numbers
++	var cellsOf := PackedInt32Array()
++	cellsOf.resize(np)
++	cellsOf.fill(0)
++	var townsOf := PackedInt32Array()
++	townsOf.resize(np)
++	townsOf.fill(0)
++	var firstOf := PackedInt32Array()
++	firstOf.resize(np)
++	firstOf.fill(n)
++	for p1 in range(np):
++		var t1: int = svTop(top, p1)
++		cellsOf[t1] = cellsOf[t1] + pieceCells[p1]
++		firstOf[t1] = mini(firstOf[t1], pieceFirst[p1])
++	for ti in range(townCell.size()):
++		var tc: int = townCell[ti]
++		if tc >= 0 and tc < n and near[tc] >= 0:
++			var t2: int = svTop(top, near[tc])
++			townsOf[t2] = townsOf[t2] + 1
++	var keys: Array = []
++	for p2 in range(np):
++		if top[p2] == p2:
++			keys.append(((0 if townsOf[p2] > 0 else 1) << 40) + ((1048575 - cellsOf[p2]) << 16) + firstOf[p2])
++	keys.sort()
++	var nl: int = keys.size()
++	var numberOfFirst: Dictionary = {}
++	for j0 in range(nl):
++		numberOfFirst[int(keys[j0]) & 0xFFFF] = j0
++	var numberOf := PackedInt32Array()   # a piece's landmass
++	numberOf.resize(np)
++	var lCells := PackedInt32Array()
++	lCells.resize(nl)
++	var lTowns := PackedInt32Array()
++	lTowns.resize(nl)
++	for p3 in range(np):
++		var t3: int = svTop(top, p3)
++		var num: int = int(numberOfFirst[firstOf[t3]])
++		numberOf[p3] = num
++		lCells[num] = cellsOf[t3]
++		lTowns[num] = townsOf[t3]
++	var cellLand := PackedByteArray()
++	cellLand.resize(n)
++	var cellNear := PackedInt32Array()
++	cellNear.resize(n)
++	for i3 in range(n):
++		cellNear[i3] = numberOf[near[i3]] if near[i3] >= 0 else -1
++		cellLand[i3] = mini(numberOf[piece[i3]] + 1, 255) if piece[i3] >= 0 else 0
++	# 6. straits and the groups they make
++	var strait: Array = []
++	for j1 in range(nl):
++		strait.append([])
++	var grp := PackedInt32Array()
++	grp.resize(nl)
++	for j2 in range(nl):
++		grp[j2] = j2
++	for key2 in gaps:
++		if int(gaps[key2]) > SV_STRAIT_GAP:
++			continue
++		var la: int = numberOf[int(key2) / np]
++		var lb: int = numberOf[int(key2) % np]
++		if la == lb:
++			continue
++		if not (strait[la] as Array).has(lb):
++			(strait[la] as Array).append(lb)
++			(strait[lb] as Array).append(la)
++		var ga: int = svTop(grp, la)
++		var gb2: int = svTop(grp, lb)
++		if ga != gb2:
++			grp[maxi(ga, gb2)] = mini(ga, gb2)
++	var group := PackedInt32Array()
++	group.resize(nl)
++	for j3 in range(nl):
++		group[j3] = svTop(grp, j3)
++		(strait[j3] as Array).sort()
++	return {"n": nl, "cellLand": cellLand, "cellNear": cellNear, "cells": lCells, "towns": lTowns, "strait": strait, "group": group}
++
++
++# ---------------------------------------------------------------------------------------------------------------- regions
++
++## The regions of a grid of w by h cells (water: 1 a sea cell). kind, cell, people and tLand a town; lTowns and lHead a landmass; capital: the planet's capital.
++## Chief cities: the capital, then the cities in order of people (equal: the lower number), skipping one within SV_CHIEF_APART cells of a chief already taken, SV_REGIONS_MAX at most; then the head of each
++## landmass that has no chief and SV_OWN_REGION_TOWNS towns or more. Each land cell belongs to the chief it reaches soonest over land (one spreading pass from all chiefs at once, four ways; ties go to
++## the lower chief number). A cell no chief reaches by land (sea, an islet, a piece across a narrow gap) takes the region nearest over any cells. Numbered as the chiefs were taken: the capital's is 0.
++## Returns nr, chief (a town a region), cellReg (a byte a cell: 0 sea, else the region + 1), tReg (a town's region), rLand (a region's landmass), rCells, rTowns and rCities, land and over (for each
++## region the numbers of its land neighbours and of those across the water, ascending), and for each town tIn (cells from its chief over land), tEdge (cells from the nearest land of another
++## region, 0 when it touches it; -1 when its cell was not reached by land or its region touches no other) and tOther (that region, or -1).
++static func svRegions(water: PackedByteArray, w: int, h: int, kind: PackedByteArray, cell: PackedInt32Array, people: PackedInt32Array, tLand: PackedInt32Array, lTowns: PackedInt32Array, lHead: PackedInt32Array, capital: int) -> Dictionary:
++	var nc: int = w * h
++	var n: int = cell.size()
++	var nl: int = lTowns.size()
++	# 1. the chief cities
++	var chief := PackedInt32Array()
++	var tried := PackedByteArray()
++	tried.resize(n)
++	tried.fill(0)
++	var hasChief := PackedByteArray()
++	hasChief.resize(nl)
++	hasChief.fill(0)
++	if capital >= 0:
++		chief.append(capital)
++		tried[capital] = 1
++		hasChief[tLand[capital]] = 1
++	while chief.size() < SV_REGIONS_MAX:
++		var pick: int = -1
++		for t in range(n):
++			if tried[t] == 1 or kind[t] != SV_KIND_CITY:
++				continue
++			if pick < 0 or people[t] > people[pick]:
++				pick = t
++		if pick < 0:
++			break
++		tried[pick] = 1
++		var tooNear: bool = false
++		for c in range(chief.size()):
++			if svCellsNear(cell[pick], cell[chief[c]], w, SV_CHIEF_APART):
++				tooNear = true
++		if not tooNear:
++			chief.append(pick)
++			hasChief[tLand[pick]] = 1
++	for l in range(nl):
++		if hasChief[l] == 0 and lTowns[l] >= SV_OWN_REGION_TOWNS and lHead[l] >= 0 and chief.size() < 250:
++			chief.append(lHead[l])
++			hasChief[l] = 1
++	var nr: int = chief.size()
++	# 2. the land, outward from every chief at once: each land cell's region and how many cells it is from its chief
++	var cellReg := PackedInt32Array()
++	cellReg.resize(nc)
++	cellReg.fill(-1)
++	var steps := PackedInt32Array()
++	steps.resize(nc)
++	steps.fill(0)
++	var queue := PackedInt32Array()
++	for r0 in range(nr):
++		var c0: int = cell[chief[r0]]
++		if cellReg[c0] < 0:
++			cellReg[c0] = r0
++			queue.append(c0)
++	var head: int = 0
++	while head < queue.size():
++		var qa: int = queue[head]
++		head += 1
++		var qr: int = qa / w
++		var qk: int = qa - qr * w
++		for qb in [qr * w + (qk + 1) % w, qr * w + (qk + w - 1) % w, qa - w, qa + w]:
++			if qb >= 0 and qb < nc and water[qb] == 0 and cellReg[qb] < 0:
++				cellReg[qb] = cellReg[qa]
++				steps[qb] = steps[qa] + 1
++				queue.append(qb)
++	var byLand: int = queue.size()
++	# 3. every other cell: the region nearest over any cells, and how many cells out from that region's land it is
++	var out := PackedInt32Array()
++	out.resize(nc)
++	out.fill(0)
++	head = 0
++	while head < queue.size():
++		var sa: int = queue[head]
++		head += 1
++		var sr: int = sa / w
++		var sk: int = sa - sr * w
++		for sb in [sr * w + (sk + 1) % w, sr * w + (sk + w - 1) % w, sa - w, sa + w]:
++			if sb >= 0 and sb < nc and cellReg[sb] < 0:
++				cellReg[sb] = cellReg[sa]
++				out[sb] = out[sa] + 1
++				queue.append(sb)
++	# 4. neighbours: the cell sides two regions share on land, and the fewest cells between two regions that meet off their land
++	var sides: Dictionary = {}   # low region * nr + high region -> shared cell sides
++	var gaps: Dictionary = {}    # the same key -> cells between
++	for i in range(nc):
++		var gr: int = i / w
++		var gk: int = i - gr * w
++		var ra: int = cellReg[i]
++		for gb in [gr * w + (gk + 1) % w, i + w]:
++			if gb >= nc:
++				continue
++			var rb: int = cellReg[gb]
++			if ra == rb or ra < 0 or rb < 0:
++				continue
++			var key: int = mini(ra, rb) * nr + maxi(ra, rb)
++			var g: int = out[i] + out[gb]
++			if g == 0 and water[i] == 0 and water[gb] == 0:
++				sides[key] = int(sides.get(key, 0)) + 1
++			elif g > 0 and (not gaps.has(key) or g < int(gaps[key])):
++				gaps[key] = g
++	var land: Array = []
++	var over: Array = []
++	for r1 in range(nr):
++		land.append([])
++		over.append([])
++	for key1 in sides:
++		if int(sides[key1]) >= SV_BORDER_CELLS:
++			(land[int(key1) / nr] as Array).append(int(key1) % nr)
++			(land[int(key1) % nr] as Array).append(int(key1) / nr)
++	for key2 in gaps:
++		var wa: int = int(key2) / nr
++		var wb: int = int(key2) % nr
++		if int(gaps[key2]) <= SV_WATER_GAP and not (land[wa] as Array).has(wb):
++			(over[wa] as Array).append(wb)
++			(over[wb] as Array).append(wa)
++	for r2 in range(nr):
++		(land[r2] as Array).sort()
++		(over[r2] as Array).sort()
++	# 5. how far each land cell is from another region's land (0: it touches it), and which region that is
++	var edge := PackedInt32Array()
++	edge.resize(nc)
++	edge.fill(-1)
++	var other := PackedInt32Array()
++	other.resize(nc)
++	other.fill(-1)
++	var ring := PackedInt32Array()
++	for i1 in range(byLand):
++		var ea: int = queue[i1]
++		if water[ea] != 0:
++			continue
++		var er: int = ea / w
++		var ek: int = ea - er * w
++		for eb in [er * w + (ek + 1) % w, er * w + (ek + w - 1) % w, ea - w, ea + w]:
++			if eb >= 0 and eb < nc and water[eb] == 0 and out[eb] == 0 and cellReg[eb] != cellReg[ea] and edge[ea] < 0:
++				edge[ea] = 0
++				other[ea] = cellReg[eb]
++				ring.append(ea)
++	head = 0
++	while head < ring.size():
++		var fa: int = ring[head]
++		head += 1
++		var fr: int = fa / w
++		var fk: int = fa - fr * w
++		for fb in [fr * w + (fk + 1) % w, fr * w + (fk + w - 1) % w, fa - w, fa + w]:
++			if fb >= 0 and fb < nc and water[fb] == 0 and out[fb] == 0 and cellReg[fb] == cellReg[fa] and edge[fb] < 0:
++				edge[fb] = edge[fa] + 1
++				other[fb] = other[fa]
++				ring.append(fb)
++	# 6. the cells as stored, the counts, and each town's region and distances
++	var cellOut := PackedByteArray()
++	cellOut.resize(nc)
++	var rCells := PackedInt32Array()
++	rCells.resize(nr)
++	rCells.fill(0)
++	for i2 in range(nc):
++		var rc: int = maxi(0, cellReg[i2])
++		if water[i2] == 0:
++			cellOut[i2] = mini(rc + 1, 255)
++			rCells[rc] = rCells[rc] + 1
++		else:
++			cellOut[i2] = 0
++	var rLand := PackedInt32Array()
++	rLand.resize(nr)
++	var rTowns := PackedInt32Array()
++	rTowns.resize(nr)
++	rTowns.fill(0)
++	var rCities := PackedInt32Array()
++	rCities.resize(nr)
++	rCities.fill(0)
++	for r3 in range(nr):
++		rLand[r3] = tLand[chief[r3]]
++	var tReg := PackedInt32Array()
++	tReg.resize(n)
++	var tIn := PackedInt32Array()
++	tIn.resize(n)
++	var tEdge := PackedInt32Array()
++	tEdge.resize(n)
++	var tOther := PackedInt32Array()
++	tOther.resize(n)
++	for t in range(n):
++		var rt: int = maxi(0, cellReg[cell[t]])
++		tReg[t] = rt
++		rTowns[rt] = rTowns[rt] + 1
++		if kind[t] == SV_KIND_CITY:
++			rCities[rt] = rCities[rt] + 1
++		tIn[t] = steps[cell[t]]
++		tEdge[t] = edge[cell[t]]
++		tOther[t] = other[cell[t]]
++	return {"nr": nr, "chief": chief, "cellReg": cellOut, "tReg": tReg, "rLand": rLand, "rCells": rCells, "rTowns": rTowns, "rCities": rCities, "land": land, "over": over, "tIn": tIn, "tEdge": tEdge, "tOther": tOther}
++
++
++# ---------------------------------------------------------------------------------------------------------------- culture
++
++## The set (Art's three) a street width belongs to: 1 (B) under SV_SET_B_UNDER, 0 (A) over SV_SET_A_OVER, 2 (C) between.
++static func svSetOf(street: int) -> int:
++	if street < SV_SET_B_UNDER:
++		return 1
++	if street > SV_SET_A_OVER:
++		return 0
++	return 2
++
++
++## How many of the four numbers of regions a and b stand SV_WATER_STEPS steps or more apart.
++static func svFarNumbers(num: PackedInt32Array, a: int, b: int) -> int:
++	var c: int = 0
++	for q in range(4):
++		if absi(num[a * 4 + q] - num[b * 4 + q]) * SV_STEP_PARTS >= SV_WATER_STEPS * (int(SV_NUM_HI[q]) - int(SV_NUM_LO[q])):
++			c += 1
++	return c
++
++
++## Whether number q, were it val, is inside its range and within one step of that number in every region of nbs that has its numbers already.
++static func svStepFits(num: PackedInt32Array, done: PackedByteArray, nbs: Array, q: int, val: int) -> bool:
++	if val < int(SV_NUM_LO[q]) or val > int(SV_NUM_HI[q]):
++		return false
++	var stepQ: int = (int(SV_NUM_HI[q]) - int(SV_NUM_LO[q])) / SV_STEP_PARTS
++	for o in nbs:
++		if done[int(o)] == 1 and absi(num[int(o) * 4 + q] - val) > stepQ:
++			return false
++	return true
++
++
++## The middle of number q among the regions of nbs that have their numbers already (where no single step fits them all).
++static func svBetween(num: PackedInt32Array, done: PackedByteArray, nbs: Array, q: int) -> int:
++	var least: int = int(SV_NUM_HI[q])
++	var most: int = int(SV_NUM_LO[q])
++	for o in nbs:
++		if done[int(o)] == 1:
++			least = mini(least, num[int(o) * 4 + q])
++			most = maxi(most, num[int(o) * 4 + q])
++	return (least + most) / 2
++
++
++## Four numbers for each region, from the planet's number and the regions' alone. The chief region (0) draws each number from its whole range. Each number then walks outward over land
++## neighbours in order of region number: one step (the range over SV_STEP_PARTS) up or down, the way drawn from the planet's number, the number's index and the two regions, turned round where it
++## would leave the range or stand more than a step from a land neighbour already given its numbers. A region the walk does not reach: on another landmass than the chief region's it draws afresh,
++## until SV_FRESH_FAR of its numbers stand SV_WATER_STEPS steps or more from the chief region's; across the water from a region that has its numbers it takes SV_WATER_STEPS steps or more from
++## that one's, until it stands that far from every such region in one number at least; else it draws afresh. The walk then goes on from it.
++static func svCulture(sd: int, nr: int, land: Array, over: Array, rLand: PackedInt32Array) -> PackedInt32Array:
++	var num := PackedInt32Array()
++	num.resize(nr * 4)
++	num.fill(0)
++	var done := PackedByteArray()
++	done.resize(nr)
++	done.fill(0)
++	var queue := PackedInt32Array()
++	var head: int = 0
++	for v in range(nr):
++		if done[v] == 1:
++			continue
++		var wet: Array = []
++		for o in (over[v] as Array):
++			if done[int(o)] == 1:
++				wet.append(int(o))
++		var afresh: bool = v == 0 or rLand[v] != rLand[0] or wet.is_empty()
++		for attempt in range(SV_APART_TRIES):
++			for q in range(4):
++				var lo: int = int(SV_NUM_LO[q])
++				var hi: int = int(SV_NUM_HI[q])
++				if afresh:
++					num[v * 4 + q] = lo + svHash(sd, v, 7100 + q + attempt * 16) % (hi - lo + 1)
++				else:
++					var big: int = ((SV_WATER_STEPS + svHash(sd, v, 7200 + q + attempt * 16) % 3) * (hi - lo) + SV_STEP_PARTS - 1) / SV_STEP_PARTS
++					var base: int = num[int(wet[0]) * 4 + q]
++					var up: int = 1 if (svHash(sd, v, 7250 + q + attempt * 16) & 1) == 1 else -1
++					var val: int = base + up * big
++					if val < lo or val > hi:
++						val = base - up * big
++					num[v * 4 + q] = clampi(val, lo, hi)
++			var good: bool = true
++			if v != 0 and rLand[v] != rLand[0] and svFarNumbers(num, v, 0) < SV_FRESH_FAR:
++				good = false
++			for o2 in wet:
++				if svFarNumbers(num, v, int(o2)) < 1:
++					good = false
++			if good:
++				break
++		done[v] = 1
++		queue.append(v)
++		while head < queue.size():
++			var a: int = queue[head]
++			head += 1
++			for o3 in (land[a] as Array):
++				var b: int = int(o3)
++				if done[b] == 1:
++					continue
++				for q2 in range(4):
++					var stepQ: int = (int(SV_NUM_HI[q2]) - int(SV_NUM_LO[q2])) / SV_STEP_PARTS
++					var way: int = 1 if (svHash(sd, 7300 + q2, a * 256 + b) & 1) == 1 else -1
++					var tryV: int = num[a * 4 + q2] + way * stepQ
++					if not svStepFits(num, done, land[b], q2, tryV):
++						tryV = num[a * 4 + q2] - way * stepQ
++					if not svStepFits(num, done, land[b], q2, tryV):
++						tryV = num[a * 4 + q2]
++					if not svStepFits(num, done, land[b], q2, tryV):
++						tryV = svBetween(num, done, land[b], q2)
++					num[b * 4 + q2] = tryV
++				done[b] = 1
++				queue.append(b)
++	return num
++
++
++## The cell one step from cell a: k 0 and 1 a row down and up, 2 and 3 a column on and back (round in longitude); -1 past a pole.
++static func svStep(a: int, k: int, w: int, h: int) -> int:
++	var row: int = a / w
++	var col: int = a % w
++	if k == 0:
++		row = row - 1
++	elif k == 1:
++		row = row + 1
++	elif k == 2:
++		col = (col + 1) % w
++	else:
++		col = (col + w - 1) % w
++	if row < 0 or row >= h:
++		return -1
++	return row * w + col
++
++
++## Steps over LAND from one cell to every land cell (one spreading pass, four ways); -1 where land does not lead. The start counts even if its own cell is sea (a place on the shore).
++static func svLandWay(water: PackedByteArray, w: int, h: int, start: int) -> PackedInt32Array:
++	var dist := PackedInt32Array()
++	dist.resize(w * h)
++	dist.fill(-1)
++	var queue := PackedInt32Array()
++	queue.append(start)
++	dist[start] = 0
++	var head: int = 0
++	while head < queue.size():
++		var a: int = queue[head]
++		head += 1
++		for k in range(4):
++			var b: int = svStep(a, k, w, h)
++			if b < 0 or dist[b] >= 0 or water[b] == 1:
++				continue
++			dist[b] = dist[a] + 1
++			queue.append(b)
++	return dist
++
++
++## A place's way over land from a spreading pass: its own cell's, or the least of the cells one and then two steps round it and that many more; -1 if land does not lead to it.
++static func svWayAt(dist: PackedInt32Array, cell: int, w: int, h: int) -> int:
++	for reach in range(3):
++		var least: int = -1
++		for dr in range(-reach, reach + 1):
++			for dk in range(-reach, reach + 1):
++				if maxi(absi(dr), absi(dk)) != reach:
++					continue
++				var row: int = cell / w + dr
++				if row < 0 or row >= h:
++					continue
++				var b: int = row * w + (cell % w + dk + w) % w
++				if dist[b] >= 0 and (least < 0 or dist[b] < least):
++					least = dist[b]
++		if least >= 0:
++			return least + reach
++	return -1
++
++
++## Each sea cell's water: a number a connected water (four ways, round in longitude), -1 on land.
++static func svWaterBodies(water: PackedByteArray, w: int, h: int) -> PackedInt32Array:
++	var body := PackedInt32Array()
++	body.resize(w * h)
++	body.fill(-1)
++	var count: int = 0
++	for s in range(w * h):
++		if water[s] != 1 or body[s] >= 0:
++			continue
++		var queue := PackedInt32Array()
++		queue.append(s)
++		body[s] = count
++		var head: int = 0
++		while head < queue.size():
++			var a: int = queue[head]
++			head += 1
++			for k in range(4):
++				var b: int = svStep(a, k, w, h)
++				if b < 0 or water[b] != 1 or body[b] >= 0:
++					continue
++				body[b] = count
++				queue.append(b)
++		count += 1
++	return body
++
++
++## The water a place stands on: that of the nearest sea cell within two cells of its own (its own first, then the ring round it, then the next), -1 if none (a water smaller than the grid sees).
++static func svBodyAt(body: PackedInt32Array, cell: int, w: int, h: int) -> int:
++	for reach in range(3):
++		for dr in range(-reach, reach + 1):
++			for dk in range(-reach, reach + 1):
++				if maxi(absi(dr), absi(dk)) != reach:
++					continue
++				var row: int = cell / w + dr
++				if row < 0 or row >= h:
++					continue
++				var b: int = row * w + (cell % w + dk + w) % w
++				if body[b] >= 0:
++					return body[b]
++	return -1
++
++
++## A farm town asked before mining and timber: the plain farm test, and its flatter street end within farmStrong() (data/biomes/survey.json) of its own ground.
++static func svIsFarmStrong(own: int, hR: PackedInt32Array, off: int, flatEnd: int, yaw: int, tempP: int, moistP: int) -> bool:
++	if not svIsFarm(own, hR, off, flatEnd, yaw, tempP, moistP):
++		return false
++	var first: int = svEndStart(yaw, 8)
++	if flatEnd == 0:
++		first = (first + 4) % 8
++	var total: int = 0
++	var reads: int = 0
++	for e in range(3):
++		var a: int = hR[off + (first + e) % 8]
++		if a >= 0:
++			total += absi(a - own)
++			reads += 1
++	return reads > 0 and total <= farmStrong() * reads
++
++
++## Each value's place in order: how many values are less (equal values share a place).
++static func svRanks(vals: PackedInt32Array) -> PackedInt32Array:
++	var out := PackedInt32Array()
++	out.resize(vals.size())
++	for t in range(vals.size()):
++		var below: int = 0
++		for u in range(vals.size()):
++			if vals[u] < vals[t]:
++				below += 1
++		out[t] = below
++	return out
++
++
++## Values drawn toward their neighbours: each becomes the mean of itself and its up to three nearest towns (near3: three a town, -1 for none), `rounds` times over, every town from the round before.
++static func svSmooth(vals: PackedInt32Array, near3: PackedInt32Array, rounds: int) -> PackedInt32Array:
++	var cur: PackedInt32Array = vals.duplicate()
++	for turn in range(rounds):
++		var nxt := PackedInt32Array()
++		nxt.resize(cur.size())
++		for t in range(cur.size()):
++			var total: int = cur[t]
++			var count: int = 1
++			for slot in range(3):
++				var u: int = near3[t * 3 + slot]
++				if u >= 0:
++					total += cur[u]
++					count += 1
++			nxt[t] = total / count
++		cur = nxt
++	return cur
++
++
++# ---------------------------------------------------------------------------------------------------------------- the whole survey
++
++## The table from the reads. inp: seed, w, h, water (a byte a cell: 1 sea), n (towns), kind, cell, pos (three a town: its unit place times 10,000), people, rad, own (its ground, whole units),
++## hR and h2 (eight a town: the ground at its radius and at twice its radius, north first then clockwise; under 0 is sea), forest (how many of the sixteen reads are forest),
++## wind, temp and moist (per thousand), yaw (its street's heading: hundredths of a degree from the game's east toward north, 0 to 17,999). Returns the table as arrays (svPack stores it).
++static func svMake(inp: Dictionary) -> Dictionary:
++	var sd: int = int(inp["seed"])
++	var w: int = int(inp["w"])
++	var h: int = int(inp["h"])
++	var n: int = int(inp["n"])
++	var water: PackedByteArray = inp["water"]
++	var kind: PackedByteArray = inp["kind"]
++	var cell: PackedInt32Array = inp["cell"]
++	var pos: PackedInt32Array = inp["pos"]
++	var people: PackedInt32Array = inp["people"]
++	var rad: PackedInt32Array = inp["rad"]
++	var own: PackedInt32Array = inp["own"]
++	var hR: PackedInt32Array = inp["hR"]
++	var h2: PackedInt32Array = inp["h2"]
++	var forest: PackedByteArray = inp["forest"]
++	var wind: PackedInt32Array = inp["wind"]
++	var temp: PackedInt32Array = inp["temp"]
++	var moist: PackedInt32Array = inp["moist"]
++	var yaw: PackedInt32Array = inp["yaw"]
++	# 1. landmasses, and each town's
++	var L: Dictionary = svLandmasses(water, w, h, cell)
++	var nl: int = int(L["n"])
++	var cellNear: PackedInt32Array = L["cellNear"]
++	var lTowns: PackedInt32Array = L["towns"]
++	var group: PackedInt32Array = L["group"]
++	var tLand := PackedInt32Array()
++	tLand.resize(n)
++	var lCities := PackedInt32Array()
++	lCities.resize(nl)
++	lCities.fill(0)
++	var lHead := PackedInt32Array()
++	lHead.resize(nl)
++	lHead.fill(-1)
++	for t in range(n):
++		var l: int = maxi(0, cellNear[cell[t]])
++		tLand[t] = l
++		if kind[t] == SV_KIND_CITY:
++			lCities[l] = lCities[l] + 1
++		var c: int = lHead[l]
++		if c < 0 or svBetterHead(kind[t], people[t], kind[c], people[c]):
++			lHead[l] = t
++	# 2. regions: the capital (the best head of the main land) is the first chief; each town's region, the regions' neighbours, and how near each town is to another region's land
++	var capital: int = lHead[0]
++	var Rg: Dictionary = svRegions(water, w, h, kind, cell, people, tLand, lTowns, lHead, capital)
++	var nr: int = int(Rg["nr"])
++	var rChief: PackedInt32Array = Rg["chief"]
++	var tReg: PackedInt32Array = Rg["tReg"]
++	var rLandNb: Array = Rg["land"]
++	var rWaterNb: Array = Rg["over"]
++	var tIn: PackedInt32Array = Rg["tIn"]
++	var tEdge: PackedInt32Array = Rg["tEdge"]
++	var tOther: PackedInt32Array = Rg["tOther"]
++	# 3. each town's own reads: sea, compass bytes, the two bits against its own street, the coarse steep share
++	var seaR := PackedByteArray()
++	seaR.resize(n)
++	var sea2 := PackedByteArray()
++	sea2.resize(n)
++	var tDown := PackedByteArray()
++	tDown.resize(n)
++	var tUp := PackedByteArray()
++	tUp.resize(n)
++	var tUpAt := PackedInt32Array()
++	tUpAt.resize(n)
++	var tSea := PackedByteArray()
++	tSea.resize(n)
++	var tFlatEnd := PackedByteArray()
++	tFlatEnd.resize(n)
++	var tUpSide := PackedByteArray()
++	tUpSide.resize(n)
++	var tSteep := PackedByteArray()
++	tSteep.resize(n)
++	for t in range(n):
++		seaR[t] = svSeaBits(hR, t * 8)
++		sea2[t] = svSeaBits(h2, t * 8)
++		tDown[t] = svDownwind(wind[t])
++		var at: int = svUphillAt(own[t], hR, h2, t * 8, 8)
++		tUpAt[t] = at
++		tUp[t] = (at % 8) if at >= 0 else SV_NO_DIR
++		tSea[t] = svSeaDir(seaR[t], sea2[t])
++		tFlatEnd[t] = svFlatEnd(own[t], hR, h2, t * 8, 8, yaw[t])
++		tUpSide[t] = svUpSide(own[t], hR, h2, t * 8, 8, yaw[t])
++		tSteep[t] = svSteep(own[t], hR, h2, t * 8, 8, rad[t])
++	# 3b. the water each coastal place stands on, and whether it leads somewhere: coastal places of two regions or more stand on it
++	var body: PackedInt32Array = svWaterBodies(water, w, h)
++	var tBody := PackedInt32Array()
++	tBody.resize(n)
++	var bodyRegs: Dictionary = {}
++	for t in range(n):
++		tBody[t] = -1
++		if seaR[t] != 0:
++			tBody[t] = svBodyAt(body, cell[t], w, h)
++		if tBody[t] >= 0:
++			bodyRegs[tBody[t]] = int(bodyRegs.get(tBody[t], 0)) | (1 << tReg[t])
++	var tLeads := PackedByteArray()
++	tLeads.resize(n)
++	for t in range(n):
++		tLeads[t] = 0
++		if tBody[t] >= 0:
++			var regs: int = int(bodyRegs[tBody[t]])
++			if (regs & (regs - 1)) != 0:
++				tLeads[t] = 1
++	# 4. roles from the ground alone, first match wins
++	var role := PackedByteArray()
++	role.resize(n)
++	for t in range(n):
++		if t == capital:
++			role[t] = SV_ROLE_CAPITAL
++		elif tLeads[t] == 1 and (svIsPort(kind[t], seaR[t]) or svIsCoastHead(t, seaR, people, cell, w, tBody)):
++			role[t] = SV_ROLE_PORT
++		elif svIsFishing(kind[t], seaR[t]):
++			role[t] = SV_ROLE_FISHING
++		elif svIsFarmStrong(own[t], hR, t * 8, tFlatEnd[t], yaw[t], temp[t], moist[t]):
++			role[t] = SV_ROLE_FARM
++		elif svIsMining(own[t], hR, h2, t * 8):
++			role[t] = SV_ROLE_MINING
++		elif svIsTimber(forest[t]):
++			role[t] = SV_ROLE_TIMBER
++		elif svIsFarm(own[t], hR, t * 8, tFlatEnd[t], yaw[t], temp[t], moist[t]):
++			role[t] = SV_ROLE_FARM
++		else:
++			role[t] = SV_ROLE_MARKET
++	var resort := PackedByteArray()
++	resort.resize(n)
++	resort.fill(0)
++	var rResorts := PackedInt32Array()
++	rResorts.resize(nr)
++	rResorts.fill(0)
++	for t in range(n):
++		if role[t] == SV_ROLE_MARKET and svIsResort(seaR[t] | sea2[t], svWorksNear(t, role, cell, w), temp[t]):
++			resort[t] = 1
++			rResorts[tReg[t]] = rResorts[tReg[t]] + 1
++	for t in range(n):
++		if role[t] == SV_ROLE_FISHING and rResorts[tReg[t]] < SV_RESORT_REGION and svIsResort(seaR[t] | sea2[t], svWorksNear(t, role, cell, w), temp[t]):
++			resort[t] = 1
++			rResorts[tReg[t]] = rResorts[tReg[t]] + 1
++	for t in range(n):
++		if resort[t] == 1:
++			role[t] = SV_ROLE_RESORT
++	var tFirst: PackedByteArray = role.duplicate()   # the role before anything is taken back
++	# 5. chains: a role whose goods are seen again neither in its region nor in a land-neighbouring one is taken back
++	var hasPort := PackedByteArray()
++	hasPort.resize(nr)
++	hasPort.fill(0)
++	var hasCity := PackedByteArray()
++	hasCity.resize(nr)
++	hasCity.fill(0)
++	for t in range(n):
++		if role[t] == SV_ROLE_PORT:
++			hasPort[tReg[t]] = 1
++		if kind[t] == SV_KIND_CITY or (SV_CAPITAL_IS_CITY and role[t] == SV_ROLE_CAPITAL):
++			hasCity[tReg[t]] = 1
++	var nearPort := PackedByteArray()
++	nearPort.resize(nr)
++	var nearCity := PackedByteArray()
++	nearCity.resize(nr)
++	for r in range(nr):
++		nearPort[r] = hasPort[r]
++		nearCity[r] = hasCity[r]
++		for o in (rLandNb[r] as Array):
++			if hasPort[int(o)] == 1:
++				nearPort[r] = 1
++			if hasCity[int(o)] == 1:
++				nearCity[r] = 1
++	var takenBack: int = 0
++	var goodsDropped: int = 0
++	var tGoods := PackedByteArray()
++	tGoods.resize(n)
++	var tSign := PackedByteArray()
++	tSign.resize(n)
++	for t in range(n):
++		var port: bool = nearPort[tReg[t]] == 1
++		var city: bool = nearCity[tReg[t]] == 1
++		if ((role[t] == SV_ROLE_FARM or role[t] == SV_ROLE_TIMBER) and not port) or ((role[t] == SV_ROLE_MINING or role[t] == SV_ROLE_FISHING) and not city):
++			role[t] = SV_ROLE_MARKET
++			takenBack += 1
++		var goods: int = 0
++		var sg: int = 0
++		if role[t] == SV_ROLE_FARM:
++			goods = SV_G_GRAIN
++			sg = 1
++		elif role[t] == SV_ROLE_TIMBER:
++			goods = SV_G_TIMBER
++			sg = 2
++		elif role[t] == SV_ROLE_MINING:
++			goods = SV_G_ORE | SV_G_STONE
++			sg = 3
++		elif role[t] == SV_ROLE_FISHING:
++			goods = SV_G_FISH
++			sg = 5
++		elif role[t] == SV_ROLE_PORT and kind[t] != SV_KIND_CITY:
++			if city:
++				goods = SV_G_FISH
++				sg = 5
++			else:
++				goodsDropped += 1
++		elif kind[t] == SV_KIND_CITY and (role[t] == SV_ROLE_CAPITAL or role[t] == SV_ROLE_PORT or role[t] == SV_ROLE_MARKET):
++			if port:
++				goods = SV_G_MADE
++				sg = 6
++			else:
++				goodsDropped += 1
++		tGoods[t] = goods
++		tSign[t] = sg
++	# 6. culture by the way over land between two far-apart cities (the poles). Pole A is the capital; pole B the city furthest from it over land.
++	#    A town's place between A and B sets its street width and its height habit; the warmth of its climate sets its gap and its block length. Each of the two is turned into the town's
++	#    place in order among all towns, so every planet uses each number's whole range; whether a number rises or falls along its line is drawn from the planet's number.
++	#    Towns that land does not join to both poles take one draw a landmass for the first. A region's four numbers are the means of its towns'.
++	var wayA: PackedInt32Array = svLandWay(water, w, h, cell[capital])
++	var tA := PackedInt32Array()
++	tA.resize(n)
++	var tB := PackedInt32Array()
++	tB.resize(n)
++	tB.fill(-1)
++	var poleB: int = -1
++	for t in range(n):
++		tA[t] = svWayAt(wayA, cell[t], w, h)
++		if kind[t] == SV_KIND_CITY and t != capital and tA[t] >= 0 and (poleB < 0 or tA[t] > tA[poleB]):
++			poleB = t
++	if poleB >= 0:
++		var wayB: PackedInt32Array = svLandWay(water, w, h, cell[poleB])
++		for t in range(n):
++			tB[t] = svWayAt(wayB, cell[t], w, h)
++	var place1 := PackedInt32Array()
++	place1.resize(n)
++	var place2 := PackedInt32Array()
++	place2.resize(n)
++	for t in range(n):
++		if poleB < 0 or tA[t] < 0 or tB[t] < 0:
++			place1[t] = svHash(sd, tLand[t], 7400) % 1001
++			place2[t] = svHash(sd, tLand[t], 7401) % 1001
++		else:
++			place1[t] = (1000 * tA[t]) / maxi(1, tA[t] + tB[t])
++			place2[t] = tA[t] + tB[t]   # how far off the way between the two poles the town lies
++	var rank1: PackedInt32Array = svRanks(place1)
++	var rank2: PackedInt32Array = svRanks(place2)
++	var den: int = maxi(1, n - 1)
++	# each town's three nearest towns on its landmass (straight distance; equal: the lower number), and the two values drawn toward them
++	var near3 := PackedInt32Array()
++	near3.resize(n * 3)
++	near3.fill(-1)
++	for t in range(n):
++		for slot in range(3):
++			var best: int = -1
++			var bestFar: int = 0
++			for u in range(n):
++				if u == t or tLand[u] != tLand[t] or u == near3[t * 3] or u == near3[t * 3 + 1]:
++					continue
++				var dx: int = pos[t * 3] - pos[u * 3]
++				var dy: int = pos[t * 3 + 1] - pos[u * 3 + 1]
++				var dz: int = pos[t * 3 + 2] - pos[u * 3 + 2]
++				var far: int = dx * dx + dy * dy + dz * dz
++				if best < 0 or far < bestFar:
++					best = u
++					bestFar = far
++			near3[t * 3 + slot] = best
++	var val1 := PackedInt32Array()
++	val1.resize(n)
++	var val2 := PackedInt32Array()
++	val2.resize(n)
++	for t in range(n):
++		val1[t] = (1000 * rank1[t]) / den
++		val2[t] = (1000 * rank2[t]) / den
++	val1 = svSmooth(val1, near3, SV_SMOOTH_STREET)
++	val2 = svSmooth(val2, near3, SV_SMOOTH_GAP)
++	var tNum := PackedInt32Array()
++	tNum.resize(n * 4)
++	var tSet := PackedByteArray()
++	tSet.resize(n)
++	for t in range(n):
++		for q in range(4):
++			var span: int = int(SV_NUM_HI[q]) - int(SV_NUM_LO[q])
++			var vq: int = val1[t] if (q == 0 or q == 3) else val2[t]
++			if (svHash(sd, 7500, q) & 1) == 1:
++				vq = 1000 - vq
++			tNum[t * 4 + q] = int(SV_NUM_LO[q]) + (span * vq) / 1000
++		tSet[t] = svSetOf(tNum[t * 4])
++	var rNum := PackedInt32Array()
++	rNum.resize(nr * 4)
++	rNum.fill(0)
++	var rCount := PackedInt32Array()
++	rCount.resize(nr)
++	rCount.fill(0)
++	for t in range(n):
++		rCount[tReg[t]] = rCount[tReg[t]] + 1
++		for q in range(4):
++			rNum[tReg[t] * 4 + q] = rNum[tReg[t] * 4 + q] + tNum[t * 4 + q]
++	for r in range(nr):
++		if rCount[r] > 0:
++			for q in range(4):
++				rNum[r * 4 + q] = rNum[r * 4 + q] / rCount[r]
++	# 7. candidate starts, from the same reads
++	var tOpen := PackedByteArray()
++	tOpen.resize(n)
++	var tShore := PackedByteArray()
++	tShore.resize(n)
++	var tOff := PackedByteArray()
++	tOff.resize(n)
++	for t in range(n):
++		var bits: int = 0
++		for d in range(8):
++			var hh: int = h2[t * 8 + d]
++			if hh >= 0 and absi(hh - own[t]) <= SV_START_LEVEL:
++				bits = bits | (1 << d)
++		tOpen[t] = bits
++		tShore[t] = tSea[t] if (seaR[t] == 0 and sea2[t] != 0) else SV_NO_DIR
++		tOff[t] = tSea[t] if role[t] == SV_ROLE_PORT else SV_NO_DIR
++	return {"rev": SV_REV, "seed": sd, "w": w, "h": h, "nl": nl, "cellLand": L["cellLand"], "lCells": L["cells"], "lTowns": lTowns, "lCities": lCities, "lGroup": group, "lHead": lHead, "lStrait": L["strait"],
++		"nr": nr, "capital": capital, "cellReg": Rg["cellReg"], "rChief": rChief, "rLand": Rg["rLand"], "rCells": Rg["rCells"], "rTowns": Rg["rTowns"], "rCities": Rg["rCities"], "rNum": rNum, "rLandNb": rLandNb,
++		"rWaterNb": rWaterNb, "n": n, "tLand": tLand, "tReg": tReg, "tRole": role, "tFirst": tFirst, "tGoods": tGoods, "tSign": tSign, "tDown": tDown, "tUp": tUp, "tUpAt": tUpAt, "tSea": tSea,
++		"tFlatEnd": tFlatEnd, "tUpSide": tUpSide, "tSteep": tSteep, "tNum": tNum, "tSet": tSet, "tOpen": tOpen, "tShore": tShore, "tOff": tOff, "takenBack": takenBack, "goodsDropped": goodsDropped,
++		"poles": [capital, poleB], "tWay": [tA, tB], "tLeads": tLeads, "tBody": tBody, "tIn": tIn, "tEdge": tEdge, "tOther": tOther}
++
++
++static func svPut16(out: Array, v: int) -> void:
++	out.append(v & 255)
++	out.append((v >> 8) & 255)
++
++
++## The table as it would be stored. A head of 20 bytes; a row a landmass (8 bytes and a byte a strait neighbour), for at most 255; a row a region (17 bytes and a byte a neighbour, by land and across
++## the water), for at most 255; a row of 19 bytes a town; a byte a cell (0 sea, else its region + 1). The old flattest and uphill bytes are gone: two bits stand in their place.
++static func svPack(T: Dictionary) -> PackedByteArray:
++	var out: Array = [83, 86, 89, 49]   # "SVY1"
++	var nl: int = mini(int(T["nl"]), 255)
++	var nr: int = mini(int(T["nr"]), 255)
++	var n: int = int(T["n"])
++	svPut16(out, int(T["rev"]))
++	svPut16(out, int(T["seed"]) & 0xFFFF)
++	svPut16(out, (int(T["seed"]) >> 16) & 0xFFFF)
++	svPut16(out, int(T["w"]))
++	svPut16(out, int(T["h"]))
++	svPut16(out, nl)
++	svPut16(out, nr)
++	svPut16(out, n)
++	var lCells: PackedInt32Array = T["lCells"]
++	var lTowns: PackedInt32Array = T["lTowns"]
++	var lCities: PackedInt32Array = T["lCities"]
++	var lGroup: PackedInt32Array = T["lGroup"]
++	var lHead: PackedInt32Array = T["lHead"]
++	var lStrait: Array = T["lStrait"]
++	for l in range(nl):
++		svPut16(out, mini(lCells[l], 65535))
++		out.append(mini(lTowns[l], 255))
++		out.append(mini(lCities[l], 255))
++		out.append(mini(lGroup[l], 255))
++		svPut16(out, lHead[l] if lHead[l] >= 0 else 65535)
++		var near: Array = []
++		for o in (lStrait[l] as Array):
++			if int(o) < 255 and near.size() < 255:
++				near.append(int(o))
++		out.append(near.size())
++		out.append_array(near)
++	var rChief: PackedInt32Array = T["rChief"]
++	var rLand: PackedInt32Array = T["rLand"]
++	var rCells: PackedInt32Array = T["rCells"]
++	var rTowns: PackedInt32Array = T["rTowns"]
++	var rCities: PackedInt32Array = T["rCities"]
++	var rNum: PackedInt32Array = T["rNum"]
++	var rLandNb: Array = T["rLandNb"]
++	var rWaterNb: Array = T["rWaterNb"]
++	for r in range(nr):
++		svPut16(out, rChief[r])
++		out.append(mini(rLand[r], 255))
++		svPut16(out, mini(rCells[r], 65535))
++		out.append(mini(rTowns[r], 255))
++		out.append(mini(rCities[r], 255))
++		for q in range(4):
++			svPut16(out, rNum[r * 4 + q])
++		var byLand: Array = []
++		for o in (rLandNb[r] as Array):
++			if int(o) < 255:
++				byLand.append(int(o))
++		out.append(byLand.size())
++		out.append_array(byLand)
++		var byWater: Array = []
++		for o in (rWaterNb[r] as Array):
++			if int(o) < 255:
++				byWater.append(int(o))
++		out.append(byWater.size())
++		out.append_array(byWater)
++	var tLand: PackedInt32Array = T["tLand"]
++	var tReg: PackedInt32Array = T["tReg"]
++	var tRole: PackedByteArray = T["tRole"]
++	var tGoods: PackedByteArray = T["tGoods"]
++	var tDown: PackedByteArray = T["tDown"]
++	var tSea: PackedByteArray = T["tSea"]
++	var tFlatEnd: PackedByteArray = T["tFlatEnd"]
++	var tUpSide: PackedByteArray = T["tUpSide"]
++	var tSteep: PackedByteArray = T["tSteep"]
++	var tSign: PackedByteArray = T["tSign"]
++	var tNum: PackedInt32Array = T["tNum"]
++	var tOpen: PackedByteArray = T["tOpen"]
++	var tShore: PackedByteArray = T["tShore"]
++	var tOff: PackedByteArray = T["tOff"]
++	for t in range(n):
++		out.append(mini(tLand[t], 255))
++		out.append(mini(tReg[t], 255))
++		out.append(tRole[t])
++		out.append(tGoods[t])
++		out.append(tDown[t])
++		out.append(tSea[t])
++		out.append(tFlatEnd[t] | (tUpSide[t] << 1) | ((1 if rChief[tReg[t]] == t else 0) << 3))
++		out.append(tSteep[t])
++		out.append(tSign[t])
++		for q in range(4):
++			svPut16(out, tNum[t * 4 + q])
++		out.append(tOpen[t])
++		out.append(((tShore[t] + 1) if tShore[t] != SV_NO_DIR else 0) | (((tOff[t] + 1) if tOff[t] != SV_NO_DIR else 0) << 4))
++	var bytes := PackedByteArray(out)
++	bytes.append_array(T["cellReg"])
++	return bytes
++
++
++# ===================================================================== what the survey reads from the game
++
++## The unit point `way` units from p toward direction j of n on a ring: 0 north (toward +y), then clockwise with east toward + longitude (the climate grid's columns).
++static func _toward(px: float, py: float, pz: float, j: int, n: int, way: float, R: float) -> Array:
++	var c: float = sqrt(px * px + pz * pz)
++	var ex: float = 1.0
++	var ez: float = 0.0
++	var nx: float = 0.0
++	var ny: float = 0.0
++	var nz: float = 1.0
++	if c > 1.0e-9:
++		ex = -pz / c
++		ez = px / c
++		nx = -px * py / c
++		ny = c
++		nz = -py * pz / c
++	var a: float = SimMathx.TAU * float(j) / float(n)
++	var ca: float = SimDetMath.cos(a)
++	var sa: float = SimDetMath.sin(a)
++	var tx: float = ca * nx + sa * ex
++	var ty: float = ca * ny
++	var tz: float = ca * nz + sa * ez
++	var al: float = way / R
++	var cl: float = SimDetMath.cos(al)
++	var sl: float = SimDetMath.sin(al)
++	return [px * cl + tx * sl, py * cl + ty * sl, pz * cl + tz * sl]
++
++
++## One read of the planet: [the ground's height as a whole number (floored; sea ice reads as sea), the fine biome].
++static func _read(P: WorldPlanet.Planet, q: Array) -> Array:
++	WorldPlanet.surfAt(P, float(q[0]), float(q[1]), float(q[2]))
++	var hh: int = int(floor(P.outH))
++	if P.outB == WorldPlanet.BIO_SEA_ICE and hh >= 0:
++		hh = -1
++	return [hh, P.outF if P.outF >= 0 else P.outB]
++
++
++static func _cellOf(px: float, py: float, pz: float, w: int, h: int) -> int:
++	var r: int = clampi(int(floor((py + 1.0) * 0.5 * float(h))), 0, h - 1)
++	var k: int = posmod(int(floor(WorldClimate._lon(pz, px) / SimMathx.TAU * float(w))), w)
++	return r * w + k
++
++
++## What the survey reads, taken from the game. Sea cells: outside the polar zone the climate grid's ground under 0 (what WorldDeep._isWater reads there); in the polar zone the sea-distance
++## grid over 0 (the surface there is ice and floes, and reading it cell by cell is too dear for this budget).
++static func _inputs(P: WorldPlanet.Planet, S: WorldDeep.Sea) -> Dictionary:
++	var G: WorldClimate.Grid = WorldClimate.gridOf(P)
++	var w: int = G.w
++	var h: int = G.h
++	var polar: float = float(P.c["polarY"]) - WorldDeep.POLAR_MARGIN
++	var water := PackedByteArray()
++	water.resize(w * h)
++	for r in range(h):
++		var y: float = -1.0 + (float(r) + 0.5) * 2.0 / float(h)
++		var inPolar: bool = absf(y) >= polar
++		for k in range(w):
++			var i: int = r * w + k
++			if inPolar:
++				water[i] = 1 if S.dist[i] > 0.0 else 0
++			else:
++				water[i] = 1 if G.ht[i] < 0.0 else 0
++	var n: int = P.n
++	var kind := PackedByteArray()
++	kind.resize(n)
++	var cell := PackedInt32Array()
++	cell.resize(n)
++	var pos := PackedInt32Array()
++	pos.resize(n * 3)
++	var people := PackedInt32Array()
++	people.resize(n)
++	var rad := PackedInt32Array()
++	rad.resize(n)
++	var own := PackedInt32Array()
++	own.resize(n)
++	var hR := PackedInt32Array()
++	hR.resize(n * 8)
++	var h2 := PackedInt32Array()
++	h2.resize(n * 8)
++	var forest := PackedByteArray()
++	forest.resize(n)
++	var wind := PackedInt32Array()
++	wind.resize(n)
++	var temp := PackedInt32Array()
++	temp.resize(n)
++	var moist := PackedInt32Array()
++	moist.resize(n)
++	var yaw := PackedInt32Array()
++	yaw.resize(n)
++	for t in range(n):
++		var px: float = P.px[t]
++		var py: float = P.py[t]
++		var pz: float = P.pz[t]
++		kind[t] = P.kind[t]
++		cell[t] = _cellOf(px, py, pz, w, h)
++		pos[t * 3] = int(floor(px * 10000.0 + 0.5))
++		pos[t * 3 + 1] = int(floor(py * 10000.0 + 0.5))
++		pos[t * 3 + 2] = int(floor(pz * 10000.0 + 0.5))
++		people[t] = P.people[t]
++		rad[t] = int(floor(P.rad[t]))
++		WorldPlanet.surfAt(P, px, py, pz)
++		var ownH: float = P.outH
++		own[t] = int(floor(ownH))
++		var trees: int = 0
++		for d in range(8):
++			var a: Array = _read(P, _toward(px, py, pz, d, 8, P.rad[t], P.R))
++			hR[t * 8 + d] = int(a[0])
++			if FOREST_FINE.has(int(a[1])):
++				trees += 1
++			var b: Array = _read(P, _toward(px, py, pz, d, 8, 2.0 * P.rad[t], P.R))
++			h2[t * 8 + d] = int(b[0])
++			if FOREST_FINE.has(int(b[1])):
++				trees += 1
++		forest[t] = trees
++		wind[t] = int(floor(WorldClimate.westerly(py) * 1000.0 + 0.5))
++		var tm: Array = WorldClimate.climateAt(P, px, py, pz, ownH)
++		temp[t] = int(floor(float(tm[0]) * 1000.0 + 0.5))
++		moist[t] = int(floor(float(tm[1]) * 1000.0 + 0.5))
++		yaw[t] = posmod(int(floor(WorldPlan.yawOf(P, t) * 18000.0 / SimMathx.PI + 0.5)), 18000)
++	return {"seed": P.seed, "w": w, "h": h, "water": water, "n": n, "kind": kind, "cell": cell, "pos": pos, "people": people, "rad": rad, "own": own, "hR": hR, "h2": h2, "forest": forest,
++		"wind": wind, "temp": temp, "moist": moist, "yaw": yaw}
+diff --git a/sim/world/tools/survey_check.gd b/sim/world/tools/survey_check.gd
+new file mode 100644
+index 0000000..6ce5b10
+--- /dev/null
++++ b/sim/world/tools/survey_check.gd
+@@ -0,0 +1,101 @@
++extends "res://sim/world/tools/check_base.gd"
++## survey_check: the survey as game code (sim/world/survey.gd) on big new planets. Same seed, same table; its cost cold and read back; and, where the
++## counted script (the Stand-in's survey_count.gd, not in the repo) lies beside this one, the same table byte for byte at that script's farm limit.
++##   godot --headless --path . --script res://sim/world/tools/survey_check.gd -- [--planets=7,4,5,9]
++
++const BAR_MS: float = 500.0
++const BAR_BACK_MS: float = 10.0
++const COUNT := "res://sim/world/tools/survey_count.gd"
++
++var fails: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", what])
++	if not c:
++		fails += 1
++
++
++func _make(planet: int) -> WorldPlanet.Planet:
++	SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": planet, "planetGen": 3, "planetSize": "big"}))
++	WorldClimate.useGen(3)
++	WorldPlanet.forget()
++	return WorldPlanet.make(planet)
++
++
++func _ms(since: int) -> float:
++	return float(Time.get_ticks_usec() - since) / 1000.0
++
++
++func _one(planet: int) -> void:
++	var tag: String = "planet %d" % planet
++	WorldFieldCache.enabledOverride = 0
++	var m0: int = Time.get_ticks_usec()
++	var P: WorldPlanet.Planet = _make(planet)
++	WorldDeep.of(P)   # the game makes the sea grid anyway: outside the survey's time
++	var madeMs: float = _ms(m0)
++	ok(P.gen == 3 and P.deepSea and P.n >= 2, "%s: a new planet with the deep seas, %d places" % [tag, P.n])
++	WorldSurvey.setOn(false)
++	ok(WorldSurvey.of(P).is_empty(), "%s: the switch off, there is no table" % tag)
++	WorldSurvey.setOn(true)
++	var c0: int = Time.get_ticks_usec()
++	var T: Dictionary = WorldSurvey.of(P)
++	var coldMs: float = _ms(c0)
++	if T.is_empty():
++		ok(false, "%s: the switch on, there is a table" % tag)
++		return
++	var a: PackedByteArray = WorldSurvey.svPack(T)
++	var P2: WorldPlanet.Planet = _make(planet)
++	WorldDeep.of(P2)
++	ok(WorldSurvey.svPack(WorldSurvey.of(P2)) == a, "%s: the same seed gives the same table twice (%d bytes)" % [tag, a.size()])
++	var inp: Dictionary = WorldSurvey._inputs(P2, WorldDeep.of(P2))
++	var other: Dictionary = inp.duplicate()
++	other["seed"] = int(inp["seed"]) + 1
++	ok(WorldSurvey.svPack(WorldSurvey.svMake(other)) != a, "%s: control: another seed's table differs" % tag)
++	ok(coldMs <= BAR_MS, "%s: cold %.0f ms (bar %.0f); beside it the planet and its seas took %.0f ms" % [tag, coldMs, BAR_MS, madeMs])
++	WorldFieldCache.enabledOverride = 1
++	WorldSurvey.forget()
++	WorldSurvey.of(P2)   # written here
++	WorldSurvey.forget()
++	var r0: int = Time.get_ticks_usec()
++	var R: Dictionary = WorldSurvey.of(P2)
++	var backMs: float = _ms(r0)
++	ok(WorldSurvey.svPack(R) == a and backMs <= BAR_BACK_MS, "%s: read back in %.1f ms (bar %.0f), byte for byte" % [tag, backMs, BAR_BACK_MS])
++	WorldFieldCache.enabledOverride = 0
++	if ResourceLoader.exists(COUNT):
++		var C = load(COUNT)
++		var was: int = WorldSurvey.farmStrong()
++		WorldSurvey.data()["farmStrong"] = 75
++		var mine: PackedByteArray = WorldSurvey.svPack(WorldSurvey.make(P2))
++		WorldSurvey.data()["farmStrong"] = was
++		ok(mine == C.svPack(C.svMake(inp)), "%s: at the counted script's farm limit (75) the table is that script's, byte for byte" % tag)
++	else:
++		print("  info %s: the counted script is not here, not compared" % tag)
++	var roles: Array = []
++	roles.resize(WorldSurvey.SV_ROLES.size())
++	roles.fill(0)
++	for r in T["tRole"]:
++		roles[r] += 1
++	var said := PackedStringArray()
++	for i in range(roles.size()):
++		said.append("%d %s" % [roles[i], WorldSurvey.SV_ROLES[i]])
++	print("  info %s: %d landmasses, %d regions; roles at farm limit %d: %s" % [tag, int(T["nl"]), int(T["nr"]), WorldSurvey.farmStrong(), ", ".join(said)])
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	for a in OS.get_cmdline_user_args():
++		if str(a).begins_with("--planets="):
++			planets = []
++			for p in str(a).substr(10).split(",", false):
++				planets.append(p.to_int())
++	var G = load("res://sim/world/tools/gen3_ground.gd")
++	var was: Dictionary = G.begin()   # the planet change and its giants on in memory
++	WorldClimate.useGen(3)
++	for planet in planets:
++		_one(int(planet))
++	WorldFieldCache.enabledOverride = -1
++	WorldSurvey.setOn(false)
++	G.finish(was)
++	print("SURVEY: %d check(s) failed" % fails)
++	end_check(1 if fails > 0 else 0)
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 50524b3..663f37e 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -44,6 +44,7 @@
+     "sim/director/tools/pile_chase_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/director/pending/pile-chase, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "sim/world/tools/lake_front_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/world/pending/lake-front, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "sim/core/tools/horde_places_check.gd": "Simulation's, for a match that asks for more horde places than three. Not yet a CI step; run it when sim/core/horde.gd changes.",
++    "sim/world/tools/survey_check.gd": "World's: the survey's switches are off in the shipped data; it runs on GitHub by hand (docs/world/pending/survey); gets a CI step when the towns' looks go on in main",
+     "sim/world/tools/town_room_check.gd": "World's: its switch is off in the shipped data; it runs on GitHub by hand (docs/world/pending/town-room); gets a CI step when the switch is on in main",
+     "sim/world/tools/town_streets_check.gd": "World's: its switch is off in the shipped data; it runs on GitHub by hand (docs/world/pending/town-streets); gets a CI step when the switch is on in main",
+     "sim/world/tools/lake_front_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/world/pending/lake-front, 29 December 2026) and gets its CI step in the commit that turns the switch on"
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 53a6a42..4a2e51c 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -323548,7 +323548,11 @@
+     {"id":"biomes-town-room-valid","schema":"biomes-town-room.schema.json","mutate":[{"file":"data/biomes/town-room.json","set":{"/enabled":true}}],"expect":null},
+     {"id":"biomes-town-room-look-range","schema":"biomes-town-room.schema.json","mutate":[{"file":"data/biomes/town-room.json","set":{"/look":3}}],"expect":{"rule":"maximum","pointer":"/look"}},
+     {"id":"biomes-town-room-floor-missing","schema":"biomes-town-room.schema.json","mutate":[{"file":"data/biomes/town-room.json","del":["/gapFloorBh"]}],"expect":{"rule":"required","pointer":""}},
+-    {"id":"biomes-town-room-unknown-key","schema":"biomes-town-room.schema.json","mutate":[{"file":"data/biomes/town-room.json","set":{"/lamps":true}}],"expect":{"rule":"additionalProperties","pointer":"/lamps"}}
++    {"id":"biomes-town-room-unknown-key","schema":"biomes-town-room.schema.json","mutate":[{"file":"data/biomes/town-room.json","set":{"/lamps":true}}],"expect":{"rule":"additionalProperties","pointer":"/lamps"}},
++    {"id":"biomes-survey-valid","schema":"biomes-survey.schema.json","mutate":[{"file":"data/biomes/survey.json","set":{"/looks":true}}],"expect":null},
++    {"id":"biomes-survey-farm-range","schema":"biomes-survey.schema.json","mutate":[{"file":"data/biomes/survey.json","set":{"/farmStrong":151}}],"expect":{"rule":"maximum","pointer":"/farmStrong"}},
++    {"id":"biomes-survey-looks-missing","schema":"biomes-survey.schema.json","mutate":[{"file":"data/biomes/survey.json","del":["/looks"]}],"expect":{"rule":"required","pointer":""}},
++    {"id":"biomes-survey-unknown-key","schema":"biomes-survey.schema.json","mutate":[{"file":"data/biomes/survey.json","set":{"/lamps":true}}],"expect":{"rule":"additionalProperties","pointer":"/lamps"}}
+   ],
+   "text": [
+     {
+diff --git a/tools/schemas/biomes-survey.schema.json b/tools/schemas/biomes-survey.schema.json
+new file mode 100644
+index 0000000..4d45f9d
+--- /dev/null
++++ b/tools/schemas/biomes-survey.schema.json
+@@ -0,0 +1,17 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/biomes-survey",
++  "title": "biomes.survey/1",
++  "description": "data/biomes/survey.json: the survey of a planet's towns (WorldSurvey). Policy: every key required, closed except notes.",
++  "type": "object",
++  "required": ["schema", "_about", "enabled", "looks", "farmStrong"],
++  "additionalProperties": false,
++  "patternProperties": { "^_": true },
++  "properties": {
++    "schema": { "const": "biomes.survey/1" },
++    "_about": { "type": "string" },
++    "enabled": { "type": "boolean" },
++    "looks": { "type": "boolean" },
++    "farmStrong": { "type": "integer", "minimum": 0, "maximum": 150 }
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 7e5367c..137d57f 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -1098,6 +1098,10 @@
+     {
+       "match": "data/biomes/town-room.json",
+       "schema": "biomes-town-room.schema.json"
++    },
++    {
++      "match": "data/biomes/survey.json",
++      "schema": "biomes-survey.schema.json"
+     }
+   ]
+ }
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 6283bac..9b887c2 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -230,6 +230,7 @@
+     "beam_reach_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/beam-ground)",
+     "landing_reach_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/landing-reach)",
+     "many_starts_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/many-starts)",
++    "survey_check": "World: the survey of a planet, its switches off in main; big planets, run by hand (docs/world/pending/survey)",
+     "town_digest": "probe, no verdict: prints a digest a town to compare two trees",
+     "town_room_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/town-room)",
+     "town_streets_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/town-streets)",
+diff --git a/tools/world-statics.json b/tools/world-statics.json
+index ce3d5a3..8e5f2c6 100644
+--- a/tools/world-statics.json
++++ b/tools/world-statics.json
+@@ -314,6 +314,11 @@
+       "layingOf": "memo",
+       "gapOf": "memo"
+     },
++    "survey": {
++      "_d": "data",
++      "_for": "memo",
++      "_t": "memo"
++    },
+     "plateb": {
+       "_loaded": "data",
+       "_errors": "data",

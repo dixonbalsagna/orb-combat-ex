@@ -1,0 +1,46 @@
+World: continents, step 1 (on joined-15 + survey 0 to 6). Two or three broad lands by seed (now and then one or four), parted by sea, with town quotas; data/biomes/continents.json enabled FALSE (trial continents, needs planet_change). A switch, not a new generation number: it goes into the data hash by itself, so saves and the network need no new rule, and no gen check changes. Off: ground() returns the ground unchanged. Count: sim/world/tools/continents_count.gd; off-is-unchanged: continents_digest.gd on both trees. Lines not World's own: tools/trial-switches.json, net/tools/trial.gd. NOT parsed, not run.
+diff --git a/sim/world/tools/continents_digest.gd b/sim/world/tools/continents_digest.gd
+new file mode 100644
+index 0000000..56cf86e
+--- /dev/null
++++ b/sim/world/tools/continents_digest.gd
+@@ -0,0 +1,39 @@
++extends "res://sim/world/tools/check_base.gd"
++## continents_digest: one line a planet, of its ground grid, its places, 400 surface reads and its data hash. It names nothing of the continents, so
++## it runs on a tree without them too: the two logs' DIGEST lines are equal where the switch off changes nothing.
++##   godot --headless --path . --script res://sim/world/tools/continents_digest.gd -- [--planets=1,...,12] [--sizes=medium,big]
++
++
++func _init() -> void:
++	var planets: Array = range(1, 13)
++	var sizes: Array = ["medium", "big"]
++	for a in OS.get_cmdline_user_args():
++		if str(a).begins_with("--planets="):
++			planets = Array(str(a).substr(10).split(",", false)).map(func(v): return v.to_int())
++		elif str(a).begins_with("--sizes="):
++			sizes = Array(str(a).substr(8).split(",", false))
++	var G = load("res://sim/world/tools/gen3_ground.gd")
++	var was: Dictionary = G.begin()
++	WorldFieldCache.enabledOverride = 0
++	for size in sizes:
++		for planet in planets:
++			SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": planet, "planetGen": 3, "planetSize": size}))
++			WorldClimate.useGen(3)
++			WorldPlanet.forget()
++			var P: WorldPlanet.Planet = WorldPlanet.make(int(planet))
++			var reads := PackedFloat64Array()
++			for i in range(400):
++				var y: float = -0.999 + float(i) * 1.998 / 399.0
++				var lon: float = float(i) * 2.399963
++				var c: float = sqrt(1.0 - y * y)
++				WorldPlanet.surfAt(P, c * SimDetMath.cos(lon), y, c * SimDetMath.sin(lon))
++				reads.append(P.outH)
++				reads.append(float(P.outB))
++			var h := HashingContext.new()
++			h.start(HashingContext.HASH_MD5)
++			for part in [WorldClimate.gridOf(P).ht.to_byte_array(), P.px.to_byte_array(), P.py.to_byte_array(), P.pz.to_byte_array(), P.kind, reads.to_byte_array()]:
++				h.update(part)
++			print("DIGEST planet %d %s: %s, %d places, data %s" % [int(planet), size, h.finish().hex_encode(), P.n, WorldPlanet.dataHash(3).md5_text()])
++	WorldFieldCache.enabledOverride = -1
++	G.finish(was)
++	end_check(0)
