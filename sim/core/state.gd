@@ -85,6 +85,7 @@ var shotSeq: int = 0                  # the last shot id given this match
 var mood := MoodState.new()           # M1 (sim/core/mood.gd): the fight's mood, the act and the outputs
 var pause := PauseState.new()         # Q10 (sim/core/pause.gd): the pausing set pieces' bank and the running pause
 var intro := IntroState.new()         # the intro phase (sim/core/intro.gd): the pre-clock ticks of a match that asks for it
+var startAir: float = 0.0              # both start this high over the ground or the water, units (a setup's startHeight); 0 on the ground
 var depthOn: bool = false             # fight lanes: depth is physical (the director's depth.json switch, or the setup's "depth"); off until L4
 var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/fight/rings.json's switch, or the setup's "rings", in a match of two fights on a field world
 var wallsOn: bool = false             # ADR 0015, buildings collide: depth.json's "walls", or the setup's; the contact runs for every body, depth on or off

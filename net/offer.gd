@@ -61,6 +61,15 @@ static func check(o) -> String:
 	for k in su:   # the planet's dials (WorldDials; data/biomes/dials.json): a key that begins "dial" is one of the game's own, its step one the data's table holds. WorldDials clamps and casts what it reads, so anything else is refused here, never built as another step
 		if String(k).begins_with("dial") and not _step(String(k), su[k]):
 			return "the planet's dials"
+	if su.has("manyStarts") and not (su.manyStarts is bool):   # many starts for this match (SimIntro)
+		return "the start"
+	if su.has("startHeight"):   # both start this high (body heights): a number in data/fight/intro.json's range, or no match
+		SimIntro._ensure()
+		var h = su.startHeight
+		if not ((h is int or h is float) and is_finite(float(h)) and float(h) >= 0.0 and float(h) <= SimIntro.manyMax):
+			return "the start height"
+	if su.has("places"):   # the enemies' places: each PC takes them from data/fight/horde.json, never from the other PC
+		return "the places"
 	if su.has("fights"):
 		var f = su.fights
 		if not ((f is int or f is float) and [1, 2].has(int(f))):
@@ -125,7 +134,7 @@ static func _step(k: String, v) -> bool:
 ## A key from the other PC is named in the log only if it is one of the game's setup keys: any other text it sends stays out (Legal's
 ## rule for the LAN log, game numbers only).
 static func _name(k) -> String:
-	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or WorldDials.KEYS.has(k) or ["planetSize", "arena", "startKind", "startPicked", "flee", "beamSeg", "cross", "outside", "waves", "pace"].has(k)):
+	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or WorldDials.KEYS.has(k) or ["planetSize", "arena", "startKind", "startPicked", "flee", "beamSeg", "cross", "outside", "waves", "pace", "manyStarts", "startHeight"].has(k)):
 		return String(k)
 	return "keys"
 
