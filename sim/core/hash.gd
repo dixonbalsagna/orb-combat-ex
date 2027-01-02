@@ -125,6 +125,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		for v in S.hs.sec:
 			out.append(float(v))
 	_obj(out, S.intro, ["left", "t", "landed", "scenario", "first", "gap", "picks", "clock", "dug"])   # the intro phase
+	if S.startAir > 0.0:   # a start in the air, which the entrance's ticks read: only then, so every other match hashes as before
+		out.append(S.startAir)
 	if g.clash != null:
 		out.append(_idx(fs, g.clash.A))
 		out.append(_idx(fs, g.clash.D))
