@@ -1,0 +1,48 @@
+World: beam_reach_check: a house that comes down inside the circle of the body's own skid on that tick is the body's (the skid's place and width from its slide_dust, times the attacker's reachStructure, as structures.gd reaches). Check only, on perf/joined-9 + 11-body-2 + 12-cause (13 not needed). NOT parsed, not run.
+diff --git a/sim/world/tools/beam_reach_check.gd b/sim/world/tools/beam_reach_check.gd
+index c782cea..9ba9fbf 100644
+--- a/sim/world/tools/beam_reach_check.gd
++++ b/sim/world/tools/beam_reach_check.gd
+@@ -42,6 +42,8 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	var hit := {}
+ 	var went: bool = false
+ 	var up: Array = stood.filter(func(b): return absf(SimWrap.sdx(x0, b.x)) < 250.0 * BH)
++	var skid: Dictionary = {}   # house -> true: it came down inside the circle of the body's skid on that tick (contact.gd: packArea, as its slide_dust says)
++	var tf: float = float(A.ld.reachStructure[clampi(int(A.tier), 1, 4) - 1])
+ 	var splash: Dictionary = {}   # house -> true: a neighbour of a house the body hit (fighter.splashed, brunt.gd)
+ 	var beside: Dictionary = {}   # house -> how far the enemy's body was, in bh, on the tick it came down
+ 	for t in range(360):
+@@ -57,6 +59,7 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 		for e in S.out.fx:
+ 			if e.type == "building_hit" and int(e.actor) >= 0 and S.fighters[int(e.actor)] == M:
+ 				hit[int(e.b)] = true
++		var marks: Array = S.out.fx.filter(func(e): return e.type == "slide_dust")
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 		for bi in M.splashed:
+@@ -64,12 +67,15 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 		for u in range(up.size() - 1, -1, -1):
+ 			var h = up[u]
+ 			if not h.alive:
++				for e in marks:
++					if SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(e.x, h.x)) - SimBox.halfX(h)), maxf(0.0, absf(h.z - (float(e.z) if S.depthOn else 0.0)) - SimBox.halfZ(h))) <= float(e.w) * tf:
++						skid[int(h.idx)] = true
+ 				beside[int(h.idx)] = SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(M.x, h.x)) - SimBox.halfX(h)), maxf(0.0, absf(h.z - (float(M.z) if S.depthOn else 0.0)) - SimBox.halfZ(h))) / BH
+ 				up.remove_at(u)
+ 	var out: Array = []
+ 	for b in stood:
+ 		if not b.alive and not hit.has(int(b.idx)):
+-			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, (-1.0 if splash.has(int(b.idx)) else float(beside.get(int(b.idx), INF)))])
++			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, (-2.0 if skid.has(int(b.idx)) else (-1.0 if splash.has(int(b.idx)) else float(beside.get(int(b.idx), INF))))])
+ 	SimCore.dispose(S)
+ 	return out
+ 
+@@ -117,7 +123,7 @@ func _runs() -> void:
+ 					if near or d[2] > BODY_BH:
+ 						row[2 if near else 3] += 1
+ 					if not near:
+-						print("    past%s: form %d, flash %d, street x %.0f: %.1f bh, his body %.1f bh off (-1: splashed)" % [" (splash of a house he hit)" if d[2] < 0.0 else (" (by his body: landing or slide)" if d[2] <= BODY_BH else " (the beam's)"), tier, st, float(p[0]), d[0], d[2]])
++						print("    past%s: form %d, flash %d, street x %.0f: %.1f bh, his body %.1f bh off (-1: splashed, -2: skid)" % [" (his skid)" if d[2] < -1.5 else " (splash of a house he hit)" if d[2] < 0.0 else (" (by his body: landing or slide)" if d[2] <= BODY_BH else " (the beam's)"), tier, st, float(p[0]), d[0], d[2]])
+ 		print("  form %d, reach %d bh: fell on allowed ground / past it, off %d / %d, on %d / %d" % [tier, int(reach[tier - 1]), row[0], row[1], row[2], row[3]])
+ 		withinOff += row[0]
+ 		pastOff += row[1]
