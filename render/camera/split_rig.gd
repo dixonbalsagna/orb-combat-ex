@@ -1962,6 +1962,8 @@ func _slam_step(S: SimState) -> bool:
 			var rem: float = f.rush.end - S.T
 			if _tw_slot >= 0 and rem < CamParams.SLAM_TIME - 1.5 * DT:
 				continue   # (after a struggle's throw: a rush shorter than the door began it part way, a jump of a quarter of the width. The halves join by the ordinary ease)
+			if door_whole and rem < (CamParams.SLAM_TIME_REDUCED if reduced_motion else CamParams.SLAM_TIME) - 1.5 * DT:
+				continue   # (a rush shorter than the door began it part way: 0.38 of the width in a tick. The halves join by the ordinary ease)
 			if rem <= CamParams.SLAM_WINDOW and rem >= -DT:
 				_slam_slot = k
 				_slam_sep0 = sep
@@ -1976,7 +1978,7 @@ func _slam_run(S: SimState) -> void:
 	var window: float = CamParams.SLAM_WINDOW
 	var slam_time: float = CamParams.SLAM_TIME_REDUCED if reduced_motion else CamParams.SLAM_TIME   # reduced motion: a near-cut
 	var rem: float = _slam_last_rem
-	var alive: bool = f.rush != null and _rt(f.rush) != null
+	var alive: bool = f.rush != null and _rt(f.rush) != null and not (door_whole and _slam_last_rem <= 0.0)   # (landed with the door still on its way: his next rush isn't this door's)
 	if alive:
 		rem = f.rush.end - S.T
 		_slam_last_rem = rem
@@ -1987,6 +1989,8 @@ func _slam_run(S: SimState) -> void:
 		return
 	else:
 		rem = 0.0   # the rush ended on contact this tick
+		if door_whole:
+			_slam_last_rem = 0.0
 	if rem > slam_time and not (slam_door_holds and _slam_p > 0.0):
 		var pr: float = clampf(1.0 - (rem - slam_time) / maxf(window - slam_time, 0.001), 0.0, 1.0)
 		sep = move_toward(sep, 1.0 - CamParams.SLAM_LEAN * pr, DT / 0.3)
@@ -2000,6 +2004,13 @@ func _slam_run(S: SimState) -> void:
 		if p < _slam_p:
 			slam_door_held += 1
 		p = maxf(p, _slam_p)
+	if door_whole:
+		var tick_p: float = DT / slam_time
+		if _slam_p <= 0.0 and p > 2.5 * tick_p:
+			_slam_slot = -1   # the rush's end came nearer before the door had begun: no door, as for a rush too short for one
+			e_target = 0.0
+			return
+		p = minf(p, _slam_p + 1.5 * tick_p)   # ... and one that comes nearer with the door on its way never makes it skip: it shuts a few ticks after the contact
 	_slam_p = p
 	e_slot = _slam_slot
 	sliver = 0.0
@@ -2008,7 +2019,7 @@ func _slam_run(S: SimState) -> void:
 	e = _smootherstep(p)
 	e_target = 1.0
 	sep = lerpf(_slam_sep0, 0.0, _smootherstep(p))
-	if p >= 1.0 or rem <= 0.0:
+	if p >= 1.0 or (rem <= 0.0 and not door_whole):
 		_slam_heir = _slam_slot if (slam_door_holds and e >= CamParams.SLAM_HEIR_E) else -1   # (a contact before the door had shut leaves both panes on the screen: no handover)
 		_slam_slot = -1
 		sep = 0.0
@@ -7315,6 +7326,8 @@ var slam_door_holds: bool = true                       # the slam's door never o
                                                        # where it is until the contact (docs/camera/pending/gw1c-door-holds). Off: the door's place is the rush's time left, every tick
 var _slam_p: float = 0.0                               # how far the door has shut, 0..1 (it only grows while slam_door_holds)
 var _handed: int = -1                                  # this tick's handover (the pane whose picture the one view took), for the frame below
+var cut_aim: bool = CamPlaces.piece("cutAim")           # cut-aim (data/camera/swing.json pieces, off on main; docs/camera/pending/jolt-mend): _mass_stage
+var door_whole: bool = CamPlaces.piece("doorWhole")     # door-whole (the same): _slam_step, _slam_run
 var _slam_heir: int = -1                               # the pane that had the screen as the door shut: the one view (pane 0) goes on from its drawn camera
 var slam_door_held: int = 0                            # ticks a door was held against a re-timed rush (for the tests)
 var merge_zoom_limit: bool = false                      # the zoom comes in slowly while the panes merge (docs/camera/buildings-in-frame.md section 13); off by default
@@ -10806,6 +10819,11 @@ func _mass_stage(was_cut: bool) -> void:
 		if _mp[i] == null or was_cut:
 			_mp[i] = aim
 			_mv[i] = Vector2.ZERO
+			if cut_aim:
+				# the aim of the tick before was on somebody else: read as a speed, the whole way of the cut threw the soft catch to its limit (SPEED_EXCURSION) a tick later
+				_ma[i] = aim
+				_mav[i] = Vector2.ZERO
+				_mavs[i] = Vector2.ZERO
 			continue
 		var pp: Vector2 = _mp[i]
 		var aim_v: Vector2 = Vector2.ZERO if _ma[i] == null else Vector2(SimWrap.sdx(_ma[i].x, aim.x), aim.y - _ma[i].y)
