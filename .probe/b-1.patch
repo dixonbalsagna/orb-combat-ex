@@ -1,0 +1,77 @@
+diff --git a/tools/gate-selftest.mjs b/tools/gate-selftest.mjs
+index f7e78811a..456bd0a9d 100644
+--- a/tools/gate-selftest.mjs
++++ b/tools/gate-selftest.mjs
+@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
+ import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+-import { scriptErrors, verdictProblems } from './gate.mjs';
++import { endOf, scriptErrors, verdictProblems } from './gate.mjs';
+ import { verifyProblems } from './world-checks.mjs';
+ 
+ let ran = 0, failed = 0;
+@@ -53,6 +53,14 @@ check('world checks: the real classification holds', verifyProblems().length ===
+ check('world checks: an unclassified script is reported', verifyProblems({ run: ['a_check'], leaveOut: { p: 'a probe' } }, ['a_check.gd', 'p.gd', 'new_check.gd']).some((m) => /new_check.gd is in neither/.test(m)));
+ check('world checks: a listed script that is gone is reported', verifyProblems({ run: ['a_check', 'gone_check'], leaveOut: {} }, ['a_check.gd']).some((m) => /gone_check/.test(m)));
+ check('world checks: a script in both lists, one listed twice and a leaveOut with no reason are reported', verifyProblems({ run: ['a', 'a', 'b'], leaveOut: { b: 'x', c: ' ' } }, ['a.gd', 'b.gd', 'c.gd']).length === 3);
++// a command with no exit code (killed by a signal) is a failure. Windows has no signals: there a self-kill is exit 1, so the signal's name is checked where signals exist, and the decision on every machine
++check('a signal is a failure whatever was printed', endOf(null, 'SIGSEGV') !== 0 && endOf(null, 'SIGABRT', 0) !== 0 && endOf(null, null) !== 0);
++check('an exit code is kept, and 0 stands only with nothing said against it', endOf(3, null, 1) === 3 && endOf(0, null, 1) === 1 && endOf(0, null, 0) === 0);
++const killed = gate(['--', process.execPath, '-e', "console.log('A: 5 check(s), 0 failed'); process.kill(process.pid, 'SIGKILL')"]);
++check('a child that kills itself fails the gate', killed.status !== 0 && killed.status !== null, `status ${killed.status}`);
++if (process.platform !== 'win32') check('and the line names the signal', /KILLED by SIGKILL/.test(killed.stderr), killed.stderr);
++const clean = gate(['--', process.execPath, '-e', 'process.exit(0)']);
++check('a child that ends 0 passes', clean.status === 0, `status ${clean.status}`);
+ check('a command that is not there exits 2', gate(['--', 'no-such-command-xyz']).status === 2);
+ console.log(failed ? `gate self-test FAILED: ${failed} of ${ran} checks` : `gate self-test ok: ${ran} checks`);
+ process.exit(failed ? 1 : 0);
+diff --git a/tools/gate.mjs b/tools/gate.mjs
+index 97336069f..ebaa88f7e 100644
+--- a/tools/gate.mjs
++++ b/tools/gate.mjs
+@@ -6,11 +6,13 @@
+ //   World's checks end on a plain quit() (exit 0) whatever they found, so for them the verdict line IS the result; a run that quits early prints none and fails here too.
+ // Counted: lines that start (after spaces) with "SCRIPT ERROR:" or "Parse Error:", and "ERROR: Failed to load script". Not counted: warnings, "ERROR: ... resources still in use at exit" and the
+ // like, which Godot prints at exit. --allow names a JSON file { "allow": [ { "match": "<substring of the line>", "why": "<reason>" } ] } for the rare error that is known and accepted;
+-// default tools/gate-allow.json (none today). Exit: the command's exit code if it is not 0, else 1 when there are more counted lines than --max (default 0), else 0.
++// default tools/gate-allow.json (none today). Exit: the command's exit code if it is not 0, else 1 when there are more counted lines than --max (default 0), else 0. A command KILLED by a
++// signal has no exit code and fails (128 + the signal's number), whatever it printed: a crashed Godot on Linux ends that way, and the gate passed it until 2027-01-02.
+ import { spawn } from 'node:child_process';
+ import { existsSync, readFileSync } from 'node:fs';
+ import { join, resolve } from 'node:path';
+ import { fileURLToPath } from 'node:url';
++import { constants } from 'node:os';
+ 
+ const COUNTED = [/^\s*SCRIPT ERROR:/, /^\s*Parse Error:/, /^\s*ERROR: Failed to load script/];
+ 
+@@ -55,6 +57,13 @@ function reportTowns(text, label) {
+   return 1;
+ }
+ 
++/** The gate's exit for a command that ended. No exit code (a signal) is a failure; `said` is what the output earned. Pure. */
++export function endOf(code, signal, said = 0) {
++  if (signal) return 128 + (constants.signals[signal] || 1);
++  if (code === null || code === undefined) return 1;
++  return code || said;
++}
++
+ function loadAllow(file) {
+   const f = file ? resolve(file) : join(import.meta.dirname, 'gate-allow.json');
+   if (!existsSync(f)) { if (file) throw new Error(`${f} does not exist`); return []; }
+@@ -103,12 +112,13 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
+   const tee = (stream, sink) => stream.on('data', (d) => { sink.write(d); buf += d.toString('utf8'); });
+   tee(child.stdout, process.stdout); tee(child.stderr, process.stderr);
+   child.on('error', (e) => { console.error(`gate: could not run ${cmd}: ${e.message}`); process.exit(2); });
+-  child.on('close', (code) => {
++  child.on('close', (code, signal) => {
+     const label = `${cmd} ${cargs.slice(-2).join(' ')}`.trim();
+     const rc = report(scriptErrors(buf, allow), max, label);
+     const vc = wantVerdict ? reportVerdict(buf, label) : 0;
+     noteRefused(buf, label);
+     const tc = reportTowns(buf, label);
+-    process.exit(code ? code : rc || vc || tc);
++    if (signal || code === null) console.error(`gate: ${label}: the program was KILLED by ${signal || 'an unknown signal'} and has no exit code: counted as a failure (rows after the crash never ran)`);
++    process.exit(endOf(code, signal, rc || vc || tc));
+   });
+ }
