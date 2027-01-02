@@ -1,0 +1,13 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 6bfc64d..23071e1 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -2010,7 +2010,7 @@ func _slam_run(S: SimState) -> void:
+ 			_slam_slot = -1   # the rush's end came nearer before the door had begun: no door, as for a rush too short for one
+ 			e_target = 0.0
+ 			return
+-		p = minf(p, _slam_p + 1.5 * tick_p)   # ... and one that comes nearer with the door on its way never makes it skip: it shuts a few ticks after the contact
++		p = minf(p, _slam_p + 2.5 * tick_p)   # (a contact a tick early still ends the door on its own tick: one tick late, the one view came in with a step of 0.15) ... and one that comes nearer with the door on its way never makes it skip: it shuts a few ticks after the contact
+ 	_slam_p = p
+ 	e_slot = _slam_slot
+ 	sliver = 0.0

@@ -1,0 +1,88 @@
+diff --git a/render/camera/tests/jolt_count.gd b/render/camera/tests/jolt_count.gd
+index 713a1b1..6986021 100644
+--- a/render/camera/tests/jolt_count.gd
++++ b/render/camera/tests/jolt_count.gd
+@@ -69,11 +69,29 @@ func _init() -> void:
+ 			print("KIND %s: %s: %d jolts, %.2f a minute; in %s %d, in %s %d, in %s %d; %d pictures, the most %.4f; %d jolts over 0.120; in %d the player went the same way at least 0.8 as fast" % [
+ 				who, KINDS[k], of, float(of) / mins, WHERE[0], n[0], WHERE[1], n[1], WHERE[2], n[2], s.pics[k], s.most[k], s.big[k], s.goes[k]])
+ 		print("ALL %s: %d jolts in %.1f minutes of fight, %.2f a minute; a struggle's throw was on for %.1f of those minutes; %d ticks weren't asked (a cut, or a shot composed beforehand)" % [who, all, mins, float(all) / mins, float(s.thrown) / 3600.0, s.not_asked])
++		print("LANDS %s: %d rushes landed, %d of them with the halves still open; they stayed open %d ticks in all after it, at most %d (counted to 120)" % [who, s.lands, s.open, s.open_ticks, s.open_most])
+ 	print("jolt_count: %d of %d matches played in %.1f minutes; NOT played: %s; tt2's tallies %s" % [seeds.size() - left.size(), seeds.size(), float(Time.get_ticks_msec() - t0) / 60000.0, str(left), "weren't asked" if known == 0 else ("came out again" if right else "did NOT come out")])
+ 	var good: bool = _verdict() if mend else true
+ 	quit(0 if left.is_empty() and right and known > 0 and good else 1)
+ 
+ 
++## A rush has landed: were the two halves still open (split over a half), and for how long after?
++func _land(c: Dictionary, t: int, landed: bool) -> void:
++	if not c.today:
++		return
++	var s: Dictionary = sums[_who(c)]
++	if landed:
++		s.lands += 1
++		if c.rig.sep > 0.5:
++			s.open += 1
++			if int(c.landed) < 0:
++				c.landed = t
++	if int(c.landed) >= 0 and (c.rig.sep <= 0.001 or t - int(c.landed) >= 120):
++		s.open_ticks += t - int(c.landed)
++		s.open_most = maxi(int(s.open_most), t - int(c.landed))
++		c.landed = -1
++
++
+ ## --mend: what has to hold, each line OK or FAIL.
+ func _verdict() -> bool:
+ 	var good: bool = true
+@@ -111,7 +129,7 @@ func _cam(S: SimState, who: int, red: bool, today: bool, mended: bool = false) -
+ 	r.cut_aim = mended
+ 	r.door_whole = mended
+ 	r.reset(S, VW, VH)
+-	return {"mended": mended, "cut_at": -9, "door": 0.0, "who": who, "rig": r, "today": today, "prev": null, "was_on": false, "slam": false, "sep": 0.0, "open": [null, null], "past": [], "after": 0, "dumps": 0, "over": 0, "rows": [], "more": 0}
++	return {"mended": mended, "cut_at": -9, "landed": -1, "door": 0.0, "who": who, "rig": r, "today": today, "prev": null, "was_on": false, "slam": false, "sep": 0.0, "open": [null, null], "past": [], "after": 0, "dumps": 0, "over": 0, "rows": [], "more": 0}
+ 
+ 
+ func _match(sd: int) -> void:
+@@ -128,9 +146,10 @@ func _match(sd: int) -> void:
+ 			var n: Array = []
+ 			for _k in KINDS:
+ 				n.append([0, 0, 0])
+-			sums[_who(c)] = {"ticks": 0, "thrown": 0, "not_asked": 0, "n": n, "pics": _noughts(), "most": _noughts(), "big": _noughts(), "goes": _noughts(), "after_cut": 0, "part_door": 0, "doors": 0}
++			sums[_who(c)] = {"ticks": 0, "thrown": 0, "not_asked": 0, "n": n, "pics": _noughts(), "most": _noughts(), "big": _noughts(), "goes": _noughts(), "after_cut": 0, "part_door": 0, "doors": 0, "lands": 0, "open": 0, "open_ticks": 0, "open_most": 0}
+ 	var at: Array = [Vector2(S.fighters[0].x, S.fighters[0].y), Vector2(S.fighters[1].x, S.fighters[1].y)]
+ 	var flown: Array = [-100000, -100000]   # one player, two people: the last tick somebody flew from a blow or lay there, a struggle's throw aside
++	var rem_was: Array = [-1.0, -1.0]   # the time left of each fighter's rush a tick ago; -1: none
+ 	var t: int = 0
+ 	while t < MOST and not (S.game.ko != null and S.game.koT > 3.0):
+ 		SimCore.step(S)
+@@ -143,6 +162,12 @@ func _match(sd: int) -> void:
+ 			var f = S.fighters[k]
+ 			went.append(Vector2(SimWrap.sdx(at[k].x, f.x), float(f.y) - at[k].y))
+ 			at[k] = Vector2(f.x, f.y)
++		var landed: bool = false
++		for k in range(2):
++			var ru = S.fighters[k].rush
++			var rem: float = -1.0 if ru == null else maxf(float(ru.end) - S.T, 0.0)
++			landed = landed or (float(rem_was[k]) >= 0.0 and float(rem_was[k]) <= 0.06 and (rem < 0.0 or rem > float(rem_was[k]) + 0.001))   # (it's over, or its end was set anew as the two lock)
++			rem_was[k] = rem
+ 		var hurt: bool = S.fighters[0].state in ["launched", "down"] or S.fighters[1].state in ["launched", "down"]
+ 		var ai: Array = [S.fighters[0].ai, S.fighters[1].ai]
+ 		var thrown: bool = false
+@@ -158,6 +183,7 @@ func _match(sd: int) -> void:
+ 					flown[int(c.who == 2)] = t
+ 			if c.today and why > 0.0:
+ 				_trace(c, t, sd, S, went)
++			_land(c, t, landed)
+ 			_see(c, t, sd, went, 0 if thrown else (1 if t - int(flown[int(c.who == 2)]) <= AFTER else 2))
+ 		S.fighters[0].ai = ai[0]
+ 		S.fighters[1].ai = ai[1]
+@@ -198,9 +224,9 @@ func _trace(c: Dictionary, t: int, sd: int, S: SimState, went: Array) -> void:
+ 	var prev: SplitFrame = c.prev
+ 	var most: float = 0.0
+ 	var skipped: bool = fr.cut or r._ov_kind != "" or r.intro_active or r.fold_active or r._lg_slot >= 0 or r._lg_rel   # (the ticks _see doesn't ask)
+-	var l: String = "  WHY seed %d, %s, t=%.3f s:%s%s shot %s %s of %d, weight %.3f, %.2f s old; split %.3f, one half's share %.3f of half %d, sides turning %.2f; door of half %d at %.4f, from %.3f; time left %.3f; cut-in '%s', blown high '%s'; beaten %s %.2f" % [
++	var l: String = "  WHY seed %d, %s, t=%.3f s:%s%s shot %s %s of %d, weight %.3f, %.2f s old; split %.3f, one half's share %.3f of half %d, sides turning %.2f; door of half %d at %.4f, from %.3f; time left %.3f, the pair's size %.4f (no door under %.4f); cut-in '%s', blown high '%s'; beaten %s %.2f" % [
+ 		sd, _who(c), float(t) / 60.0, " CUT" if fr.cut else "", " (not asked)" if skipped else "", "'" + r.solo_kind + "'", r.solo_phase, r.solo_slot + 1, r.solo_w, r.solo_t,
+-		r.sep, r.e, r.e_slot + 1, r.swing_t, r._slam_slot + 1, r._slam_p, r._slam_sep0, r._slam_last_rem, r._ov_kind, r._pk_phase, "nobody" if S.game.ko == null else str(S.fighters.find(S.game.ko) + 1), S.game.koT]
++		r.sep, r.e, r.e_slot + 1, r.swing_t, r._slam_slot + 1, r._slam_p, r._slam_sep0, r._slam_last_rem, r.r_now, maxf(CamParams.R_FLOOR, CamParams.MIN_PX / VH), r._ov_kind, r._pk_phase, "nobody" if S.game.ko == null else str(S.fighters.find(S.game.ko) + 1), S.game.koT]
+ 	for i in range(2):
+ 		var f = S.fighters[i]
+ 		var z: float = float(fr.cam_z[i])
