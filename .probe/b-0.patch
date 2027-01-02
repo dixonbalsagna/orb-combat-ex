@@ -1,0 +1,140 @@
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index d09d126282046b4774753e4ef02306a0a44f00d7..f65634cffc67397cb74154d10c0850db9745b618 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -19,6 +19,7 @@ extends SceneTree
+ ## --catch (one spot a run): --after=12 ticks into the slide he's taken out of it (his launch ended, as a catch does): nothing drawn that the match hasn't cut, once the ground has eased. --off, --late (the opening drawn from
+ ## the body's place a tick ago) and --deep (he isn't let lie in it: the trench at full depth under him) must fail.
+ ## --dip=150 [--at=700]: a hole that deep on his way, its middle that far from the throw: he goes through it, or rides down into it and leaves the ground at its far side. Rows 3 and 4 are allowed 5 units more there: the depth hangs on the line World gives him out of it.
++## --next: the match after a match (_next): nothing of a slide that was in progress is in the next one's first pictures, which come before its first tick. --next --keep: the slides kept, as until 2 January 2027: must fail.
+ ## --redraw=12, --level=4: the data's two ways to save time, tried.
+ ## --time [--runs=4]: no checks; the whole frame's time over the first spot's slide, with it and without, each frame at its best of the runs.
+ 
+@@ -619,6 +620,115 @@ func _throw_whole(S: SimState, snap: NetSnapshot, word: SimIntent, what: String)
+ 	_same(S, snap, word, 0, what)
+ 
+ 
++## As until 2 January 2027: a new match let go of nothing.
++class Kept extends RenderPlough:
++	func reset() -> void:
++		pass
++
++
++## --next: a match is stopped with a slide in progress and the next is started on the same planet, as a player does. Its first picture is made in the start itself, and a fast screen draws some more before its first tick; the slides were
++## let go only in that tick. So until 2 January 2027 those pictures were handed the old slide, with the place the body has in the new match: its trench to open, and every tile from there to that place to mark as reached by a trench
++## (RenderTileField._plough; such a tile comes as a copy of the wider one and stays so as long as it's in view). How much of that there was, --keep prints.
++##   1. a Pile-On, then a duel: the sliding body's number is one the duel hasn't got, and the host's list was read past its end: a SCRIPT ERROR in the run, which tools/gate.mjs counts;
++##   2. a duel, then the same duel again: the number is one of the two fighters', so nothing complained.
++## The rows compare with the same duel played first in the process, with no match before it.
++func _next() -> void:
++	if not WorldTrench.on():
++		_row(false, "World's trench is off in the data: no body ploughs, and this proves nothing")
++		return
++	var pad = load("res://render/camera/tests/slide_hold_check.gd")   # Camera's scripted player in a Pile-On
++	DirInterrupt.data().target.enabled = true   # ... and its finishes along the ground, as its second_match_check.gd has them
++	DirFinish.force = 1
++	DirFinish.cfg().line.slide.enabled = true
++	DirFinish.cfg().line.slide.set = "near"
++	if has.has("keep"):
++		main.host.plough = Kept.new()
++	_next_start(1471, false)
++	var fresh: Array = _next_pictures()
++	print("     the duel with no match before it: %d tiles of land marked for a trench in its first pictures" % fresh[3])
++	for pile in [true, false]:
++		var what: String = "a Pile-On, then a duel" if pile else "a duel, then the same again"
++		var body: int = -1
++		var said: String = ""
++		for sd in ([1470, 1472, 1474] if pile else [1471, 1473, 1475, 1477, 1479]):
++			_next_start(sd, pile)
++			body = _next_slide(pad if pile else null)
++			if body >= 0:
++				var c = main.host.plough.cuts[body]
++				said = "seed %d, tick %d, body %d of %d%s, %.1f body heights into its slide at %.0f units a second, %d pieces" % [sd, main.host.S.tick, body, main.host.S.fighters.size(),
++						", parked out of the fight by now" if main.host.away(body) else "", (c.s - c.start) / WorldTrench.BH, c.v, c.segs.size() / 4]
++				break
++		_row(body >= 0, "%s: the first was stopped with a body sliding: %s" % [what, said])
++		if body < 0:
++			continue
++		_next_start(1471, false)
++		var left: int = _next_left()
++		_row(main.host.ticks == 0 and left == 0, "%s: the next has only begun (tick %d) and keeps %d slides of the one before (0)" % [what, main.host.ticks, left])
++		var got: Array = _next_pictures()
++		_row(main.host.ticks == 0 and got[0] == 0 and got[2] == 0, "%s: nothing of it in the pictures before the first tick (%d): %d tiles of land open (0), %.1f units deep at most, %d things taken out (0)" % [what, main.host.ticks, got[0], got[1], got[2]])
++		_row(got[3] == fresh[3], "%s: ... and no land marked for a trench: %d tiles, with no match before it %d" % [what, got[3], fresh[3]])
++
++
++func _next_start(sd: int, pile: bool) -> void:
++	var su: Dictionary = {"horde": pile, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "big"}
++	if pile:
++		su.merge({"aiLevel": "medium", "v2": [true, true], "assists": [[], []]})
++	main.start_match(sd, {"p1": not pile, "p2": true}, su)
++	var g: int = 0
++	while (main.host.loading() or not main._build_queue.is_empty()) and g < 100000:
++		main.frame(1.0 / 60.0)
++		g += 1
++
++
++## The match played on until a body slides with ground open before it (in a Pile-On one past the two seats): which, or -1.
++func _next_slide(pad) -> int:
++	var p: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
++	var S: SimState = main.host.S
++	for _k in range(3600):
++		if pad != null:
++			main.host.film_in = [pad._pad(S, 0, p, main.host.ticks), null]
++			S.fighters[0].hp = S.fighters[0].maxhp
++			S.fighters[0].ki = maxf(S.fighters[0].ki, 60.0)
++		else:
++			main.host.film_in = [null, null]
++		var was: int = main.host.ticks
++		for _g in range(10):
++			main.frame(1.0 / 60.0)
++			if main.host.ticks != was:
++				break
++		for i in range(2 if pad != null else 0, main.host.plough.cuts.size()):
++			if main.host.plough.cuts[i] != null and not main.host.plough.cuts[i].segs.is_empty():
++				main.host.film_in = [null, null]
++				return i
++	main.host.film_in = [null, null]
++	return -1
++
++
++func _next_left() -> int:
++	var p: RenderPlough = main.host.plough
++	return p.cuts.filter(func(c) -> bool: return c != null).size() + p.closing.size() + p._lately.size()
++
++
++## The first picture as it stands, and three more before the first tick, the most of each: [tiles of land open, how deep, things out of the picture, tiles marked for a trench or copied from a wider one].
++func _next_pictures() -> Array:
++	var most: Array = [0, 0.0, 0, 0]
++	for k in range(4):
++		if k > 0:
++			main.frame(1.0 / 200.0)
++		var tf = main.pane.planet.tile_field
++		var deep: float = 0.0
++		for key in tf._pl:
++			var was: PackedFloat32Array = tf._pl[key][1]
++			var now: PackedFloat32Array = tf._hs[int(tf._pl[key][0])]
++			for q in range(was.size()):
++				deep = maxf(deep, was[q] - now[q])
++		var out: int = 0
++		for mm in tf._pl_out:
++			out += (tf._pl_out[mm] as Dictionary).size()
++		most = [maxi(most[0], tf._pl.size()), maxf(most[1], deep), maxi(most[2], out), maxi(most[3], tf._dug.size() + tf._dug_seen.size() + tf._drafts.size())]
++	return most
++
++
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+@@ -639,6 +749,11 @@ func _run() -> void:
+ 		main.add_child(main.split_view)
+ 		main.split_view.attach(main)
+ 	print("World's trench: %s; %s Hz" % ["on" if WorldTrench.on() else "off in the data, so there is nothing to plough and nothing may be drawn open", opt.hz])
++	if has.has("next"):
++		_next()
++		print("plough check %s" % ("passed" if bad == 0 and rows > 0 else "FAILED (%d of %d rows)" % [bad, rows]))
++		quit(0 if bad == 0 and rows > 0 else 1)
++		return
+ 	if has.has("time"):
+ 		for t in str(opt.tiers).split(","):
+ 			var got: Array = [[], []]
