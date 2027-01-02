@@ -1,0 +1,88 @@
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index f353005..3d82ced 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -1694,7 +1694,12 @@ static func _thrownTail(S: SimState, f, by, b: Body, end: float) -> void:
+ 
+ 
+ ## One piece from d0 to d1 along the slide. In a stretch that began with a landing after a hop, its round end reaches no further back than that landing: narrower and shallower next to it.
++static var sizedRaised: bool = false   # tests only (trench_check's control): a sized body raised to the least width, as before
++
++
+ static func _thrownPiece(S: SimState, f, by, b: Body, d0: float, d1: float, share: float, start: float) -> void:
++	if b.sized and not sizedRaised:   # a body with its own trench size (sizedTrench) has dug it: no least width or depth by the thrower's form
++		return
+ 	if d1 - d0 < SimConst.COL:
+ 		return
+ 	var x0: float = SimWrap.wrap(f.slideX0 + b.dir * d0)
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index c59577f..77566f1 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -153,7 +153,7 @@ func _entry(planet: int, intro = "skip") -> SimState:
+ var _unjudged: Dictionary = {}   # entrance throws the stay-down rule lets go, by way and tier
+ 
+ 
+-func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array = [], lift: float = 0.0) -> Dictionary:
++func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array = [], lift: float = 0.0, sized: float = 0.0) -> Dictionary:
+ 	var by = S.fighters[0]
+ 	var f = S.fighters[1]
+ 	by.tier = tier
+@@ -182,6 +182,8 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array
+ 	f.stateT = 0.0
+ 	f.aimB = -1
+ 	f.splashed = PackedInt32Array([WorldBrunt.MARK_THROWN] if mark else [])
++	if sized > 0.0:
++		f.splashed.append(WorldBrunt.MARK_SIZED - int(round(sized * 100.0)))
+ 	var y0: float = f.y
+ 	var n0: int = S.storeN
+ 	var r: Dictionary = {"up": 0.0, "apex": 0.0, "len": 0.0, "trench": 0.0, "how": "", "v": 0.0, "end": Vector2.ZERO, "over": 0.0, "hopped": 0, "under": 0.0, "underT": 0, "wetFirst": false, "path": [], "down": [], "rise": 0.0}
+@@ -952,8 +954,48 @@ func _stay(kind: String, on_: bool) -> Dictionary:
+ 	return r
+ 
+ 
++## A finish slide's own trench size (trench.json sized; 2027-01-02): the widths as dug for 0.56, 0.75 and 1.0 of a full throw's,
++## each at least 1.3 times the one before, at form 1 and form 3. The width is the half width written in the trench's own records
++## (a gen 3 trench is a record, and the line turns as a match runs, so two matches' grounds cannot be compared). The control turns
++## the mend off; it is judged at form 1, where the least width is wider than the smaller two, and only printed at form 3.
++func _sizedWidths() -> void:
++	var had: bool = WorldTrench.sizedOn()
++	WorldTrench.setSized(true)
++	for tier in [1.0, 3.0]:
++		var mended: Array = []
++		for raised in [false, true]:
++			WorldContact.sizedRaised = raised
++			var w: Array = []
++			for share in [0.56, 0.75, 1.0]:
++				var S := _mk(false)
++				var x: float = _flat(S)
++				var n0: int = int(S.storeN)
++				_send(S, x, 1.0, tier, true, [], 0.0, share)
++				var wide: float = 0.0
++				for i in range(n0, int(S.storeN)):
++					if int(S.store[i * WorldStore.STRIDE]) == WorldStore.KIND_TRENCH:
++						wide = maxf(wide, 2.0 * S.store[i * WorldStore.STRIDE + 8])
++				w.append(wide)
++				SimCore.dispose(S)
++			var said: String = "form %d: %.0f, %.0f and %.0f wide" % [int(tier), w[0], w[1], w[2]]
++			if w[0] <= 0.0 or w[1] <= 0.0 or w[2] <= 0.0:
++				ok(false, "NOTHING MEASURED, a slide left no trench record (%s%s)" % ["control, " if raised else "", said])
++				continue
++			if not raised:
++				mended = w
++				ok(w[1] >= 1.3 * w[0] and w[2] >= 1.3 * w[1], "sized slides dig wider by a third each, " + said)
++			elif tier == 1.0:
++				ok(not (w[1] >= 1.3 * w[0] and w[2] >= 1.3 * w[1]), "CONTROL, raised to the least width they do not, " + said)
++			else:
++				print("      control at form 3, printed only: %s (mended %s)" % [said, str(mended)])
++	WorldContact.sizedRaised = false
++	WorldTrench.setSized(had)
++
++
+ func _init() -> void:
+ 	control = OS.get_cmdline_user_args().has("--negative-control")
++	if not control:
++		_sizedWidths()
+ 	ok(WorldTrench.dataErrors().is_empty(), "trench.json loads (%s)" % ", ".join(WorldTrench.dataErrors()))
+ 
+ 	print("off: as before")
