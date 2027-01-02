@@ -1,0 +1,40 @@
+diff --git a/render/tools/town_paint_check.gd b/render/tools/town_paint_check.gd
+index b233f700cb226b30bd806843113c527f839c3b4c..f3e72a8a89c20f2a8db656acf1cdf6c0838948c9 100644
+--- a/render/tools/town_paint_check.gd
++++ b/render/tools/town_paint_check.gd
+@@ -110,9 +110,35 @@ func _wrong(places: Dictionary) -> Dictionary:
+ 		for x in places[b][1]:
+ 			if RenderBiomeLook.name_of(fd.palette_at(fd.dir_at(x, 0.0, S.frame0))) != places[b][0]:
+ 				out[places[b][0]] += 1
++				_say_column(float(x), str(places[b][0]))
+ 	return out
+ 
+ 
++## (reads only) Where a wrongly named column lies: how far outside (or inside, below 0) the nearest village's and city's circle, along the ground and straight through it; its ground; the nearest house.
++func _say_column(x: float, want: String) -> void:
++	var d: Vector3 = fd.dir_at(x, 0.0, S.frame0)
++	var near: Dictionary = {}
++	for r in S.fieldRecs:
++		if str(r.k) != "platform":
++			continue
++		var of: String = "city" if int(fd.P.kind[int(r.id)]) == WorldPlanet.KIND_CITY else "village"
++		var dx: float = float(d.x) - float(r.px)
++		var dy: float = float(d.y) - float(r.py)
++		var dz: float = float(d.z) - float(r.pz)
++		var straight: float = sqrt(dx * dx + dy * dy + dz * dz)
++		var off: float = 2.0 * asin(minf(straight * 0.5, 1.0)) * fd.R - float(r.r)
++		if not near.has(of) or off < float(near[of][1]):
++			near[of] = [int(r.id), off, straight * fd.R - float(r.r), float(r.r)]
++	var house: float = INF
++	for b in S.buildings:
++		house = minf(house, maxf(absf(SimWrap.sdx(x, float(b.g.x))) - float(b.g.w) * 0.5, absf(float(b.g.z)) - float(b.g.d) * 0.5))
++	var said: Array = []
++	for of in near:
++		said.append("%s %d (radius %.0f) %.1f along the ground, %.1f straight" % [of, near[of][0], near[of][3], near[of][1], near[of][2]])
++	print("     column x %.0f: %s by its record, drawn as %s; past the edge of %s; the line's biome %s; the ground %.1f high, the band %.3f, the nearest house %.0f units" % [x, want,
++		RenderBiomeLook.name_of(fd.palette_at(d)), "; of ".join(said), WorldBiomes.biomeAt(x), fd.height_at(d), fd.place_at(x, 0.0), house])
++
++
+ ## The finest tile at x, its points' heights and kinds as the field works them out now.
+ func _tile(x: float) -> Array:
+ 	var k: int = fd.key_at(fd.dir_at(x, 0.0, S.frame0), RenderTileField.LEVELS - 1)
