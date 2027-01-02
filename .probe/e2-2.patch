@@ -1,0 +1,151 @@
+diff --git a/pile_behind.gd b/pile_behind.gd
+new file mode 100644
+index 0000000..c15bb13
+--- /dev/null
++++ b/pile_behind.gd
+@@ -0,0 +1,77 @@
++extends RefCounted
++## Blows from behind in a swarm run (docs/design/swarm.md sections 3 and 5: marked 30 ticks ahead, and one that wasn't can't land there), for swarm_count. Reads the sim, writes nothing into it. It works out
++## the place itself, from the bodies as they stand at the end of the tick the cue came on: the pack acts after they've moved. Behind: within play.rear.coneDeg of straight behind the way the player faces.
++## Made with AI assistance.
++
++const EDGE: float = 3.0   # a place this near the cone's edge, in degrees, isn't judged: something may still move a body a little after the pack has acted
++const KEYS: Array = ["swings", "marked", "missing", "extra", "edge", "marked_far", "landed", "marked_hit", "marked_rule", "at_start_hit", "at_start_rule", "moved_hit", "moved_rule", "other_rule"]
++var n: Dictionary = {}
++var _said: Dictionary = {}   # an enemy's keys -> [marked, behind as its warning showed]
++
++
++func _init() -> void:
++	for k in KEYS:
++		n[k] = 0
++
++
++## How far round from straight behind P the enemy stands, in degrees (180: straight ahead).
++static func _off(f, P) -> float:
++	return rad_to_deg(atan2(absf(f.y - P.y), SimWrap.sdx(f.x, P.x) * float(P.face)))
++
++
++static func _by(S: SimState, keys: String):
++	for f in S.fighters:
++		if String(f.keys) == keys:
++			return f
++	return null
++
++
++func tick(S: SimState) -> void:
++	var c: Dictionary = SimHorde.data().play.rear
++	for e in S.out.fx:
++		if e.type != "cue" or not String(e.kind) in ["horde_wind", "horde_pack"]:
++			continue
++		var who = S.fighters[int(e.actor)]
++		if String(e.kind) == "horde_wind":
++			var P = _by(S, String(e.text))
++			var marked: bool = String(e.source) == "behind"
++			var off: float = _off(who, P)
++			var at_: bool = off <= float(c.coneDeg)
++			n.swings += 1
++			n.marked += 1 if marked else 0
++			n.marked_far += 1 if marked and DirBands.dist(who, P) > float(c.bh) * DirBands.BH else 0
++			if marked != at_ and absf(off - float(c.coneDeg)) < EDGE:
++				n.edge += 1
++				at_ = marked
++			n.missing += 1 if at_ and not marked else 0
++			n.extra += 1 if marked and not at_ else 0
++			_said[String(who.keys)] = [marked, at_]
++			continue
++		var lands: bool = String(e.text) in ["hit", "guarded", "blocked"]   # (the cue is the player's then, and its source the enemy's keys; a miss is the other way round)
++		var ruled: bool = String(e.text) == "miss" and str(e.get("reason")) == "rear"
++		if not lands and not ruled:
++			continue
++		var f = _by(S, String(e.source)) if lands else who
++		var Q = who if lands else _by(S, String(e.source))
++		n.landed += 1 if lands else 0
++		if f == null or not _said.has(String(f.keys)):
++			n.other_rule += 1 if ruled else 0
++			continue
++		if lands and (_off(f, Q) > float(c.coneDeg) or DirBands.dist(f, Q) > float(c.bh) * DirBands.BH):
++			continue
++		var w: Array = _said[String(f.keys)]
++		n[("marked" if w[0] else ("at_start" if w[1] else "moved")) + ("_hit" if lands else "_rule")] += 1
++
++
++func add(o: Dictionary) -> void:
++	for k in KEYS:
++		n[k] += int(o[k])
++
++
++func line() -> String:
++	return "swings %d, marked behind %d (%d of them from past the rear third's reach); at the warning: mark missing %d, mark extra %d, too near the edge to judge %d | blows landed %d; from behind: marked %d landed, %d missed by rule; UNMARKED AND BEHIND AT THE WARNING %d landed, %d missed by rule; unmarked, moved there after %d landed, %d missed by rule; not traced %d" % [
++		n.swings, n.marked, n.marked_far, n.missing, n.extra, n.edge, n.landed, n.marked_hit, n.marked_rule, n.at_start_hit, n.at_start_rule, n.moved_hit, n.moved_rule, n.other_rule]
++
++
++func clean() -> bool:
++	return n.missing == 0 and n.extra == 0 and n.at_start_hit + n.at_start_rule == 0
+diff --git a/swarm_count.gd b/swarm_count.gd
+index b9e0bbb..6ad9485 100644
+--- a/swarm_count.gd
++++ b/swarm_count.gd
+@@ -1,11 +1,13 @@
+ extends SceneTree
+ # A count with scripted players: runs of Pile-On with the swarm off (arm 0, today's game) and on (arm 1), the same seeds, one line of text a body a tick (pile_row.gd), read by swarm_read.py.
+ #   -- <out folder> --level=easy --pace=slower --pad=mixed --planets=7,4,5,9 --seeds=1 --base=1001 --waves=2 --players=1 --arms=0,1 [--keep] [--set=cutIn.restMul:0.5]
+-# --arms: 0 today's game, 1 the swarm, 2 the swarm with its cut-ins off.
++# --arms: 0 today's game, 1 the swarm, 2 the swarm with its cut-ins off, 3 the swarm without the place asked again as a warning shows (the control of the BEHIND lines).
+ # --pad: mixed, open (never guards), mash, react (guards every swing from 18 ticks after it's shown), fly (flies on at full speed for a second and a half of every two).
+ # --keep: the player's body is filled up every tick, so every run is as long as its enemies last; what was lost is added up from the blows.
+ const Pads = preload("res://pile_pads.gd")
+ const Row = preload("res://pile_row.gd")
++const Behind = preload("res://pile_behind.gd")
++var behind: Dictionary = {}   # arm -> pile_behind, all its runs
+ 
+ 
+ func _init() -> void:
+@@ -39,14 +41,18 @@ func _init() -> void:
+ 	for planet in String(a.get("planets", "5")).split(","):
+ 		for seed_ in range(int(a.get("base", "1001")), int(a.get("base", "1001")) + int(a.get("seeds", "1"))):
+ 			for arm in String(a.get("arms", "0,1")).split(","):
+-				if not ["0", "1", "2"].has(arm):
++				if not ["0", "1", "2", "3"].has(arm):
+ 					print("SWARM no such arm: ", arm)
+ 					quit(3)
+ 					return
+ 				DirSwarm.setForce(mini(1, int(arm)))
++				DirSwarm.skipForTests = "label" if arm == "3" else ""
+ 				if arm != "0":   # (the data as it is read now: the copy of its pace, once a match has made one)
+-					SimHorde.data().swarm.cutIn.enabled = arm == "1" and cuts
++					SimHorde.data().swarm.cutIn.enabled = arm != "2" and cuts
+ 				_run(seed_, int(planet), int(arm), outd, a)
++	for arm in behind:
++		print("BEHIND ALL arm %d, level %s, pace '%s', players %s, play.rear %s: %s | %s" % [arm, a.get("level", "easy"), a.get("pace", ""), a.get("players", "1"), "on" if DirHorde.rearOn() else "OFF", behind[arm].line(),
++			("clean" if behind[arm].clean() else "NOT CLEAN") if arm != 3 else ("the control sees it" if behind[arm].n.missing > 0 else "THE CONTROL SEES NOTHING: the clean line proves nothing")])
+ 	quit(0)
+ 
+ 
+@@ -83,6 +89,7 @@ func _run(seed_: int, planet: int, arm: int, outd: String, a: Dictionary) -> voi
+ 	ins.resize(S.fighters.size())
+ 	var t: int = 0
+ 	var lost: float = 0.0
++	var rear = Behind.new()
+ 	while t < 60 * 60 * 9 and S.horde.over == 0:
+ 		for p in pads:
+ 			if a.keep:
+@@ -92,6 +99,7 @@ func _run(seed_: int, planet: int, arm: int, outd: String, a: Dictionary) -> voi
+ 		SimCore.step(S, ins)
+ 		for s in range(pads.size()):
+ 			Row.write(S, out[s], t, s)
++		rear.tick(S)
+ 		for e in S.out.fx:
+ 			if e.type == "damage" and int(e.victim) == 0 and int(e.attacker) >= 2:
+ 				lost += float(e.amount)
+@@ -100,6 +108,11 @@ func _run(seed_: int, planet: int, arm: int, outd: String, a: Dictionary) -> voi
+ 		t += 1
+ 	# what it really played: the switch as the game reads it, the numbers of the level and the pace, and how it ended
+ 	print("SWARM run %s: places %d, swarm on %s, cut-ins %s, level %s, pace '%s', lanes %d, gap %d, columns %d, players %d, kept whole %s | ended %d in wave %d of %d at %.0f s, body lost %.0f of %.0f, hash %s" % [name_, SimHorde.placeEnd() - SimHorde.seats, str(DirSwarm.on()), str(DirSwarm.on() and bool(DirSwarm.cfg().cutIn.enabled)), DirHorde.level(), S.pace, DirHorde.perPlayer(), DirHorde.gapTicks(S), WorldPlanetSize.colsOf(su), DirHorde.pads(S), str(a.keep), S.horde.over, S.horde.wave, DirHorde.runCount(S), float(t) / 60.0, lost, S.fighters[0].maxhp, SimHash.stateHash(S).gameplay])
++	if arm != 0:
++		print("BEHIND run %s: %s" % [name_, rear.line()])
++		if not behind.has(arm):
++			behind[arm] = Behind.new()
++		behind[arm].add(rear.n)
+ 	for o in out:
+ 		o.close()
+ 	SimCore.dispose(S)
