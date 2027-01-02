@@ -1,0 +1,91 @@
+diff --git a/net/lan.gd b/net/lan.gd
+index c0fbe9f..1b29df4 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -476,6 +476,11 @@ static func helloOpts(args_: Dictionary) -> Dictionary:
+ 	return o
+ 
+ 
++const CARD_DROP_MS: float = 20000.0   # nothing from the other PC this long at the match-over card: it's gone (longer than DROP_MS: nothing waits on it, and gone takes Play again away)
++var cardDrop: bool = false             # UI's switch (features.json lan_card_drop)
++var _cardGone: bool = false            # the other PC was dropped at the card: it's told goodbye each frame, so that one that comes back isn't left offering Play again
++
++
+ ## A frame while the game is paused (SimHost.advance, as the kit patches it): the link and the packets go on, no tick runs, and the other PC is told.
+ ## Before this PC's match has run a tick, the game is held by its card (the waiting card, the warning, the match-over card: UI's start menu and pause
+ ## menu hold the sim, as main.gd's _hold_for_overlay does), not paused in a match: the link and the hello go on and nothing is said, so the friend's
+@@ -490,6 +495,14 @@ func idle() -> void:
+ 		net.idle(now)
+ 	else:
+ 		net.frame(now, 0)   # the handshake, and the session's packets once it starts; frame 0 runs no tick
++	# The match-over card holds the game, so no tick runs the drop rule: ENet alone would take 3 to 5 minutes (PEER_TIMEOUT), with Play again waiting all that
++	# time. Judged here, after this frame's packets are in, so this PC's own long frame is never read as the friend's silence.
++	if cardDrop and net.session != null and SimCore.ended(gameHost.S) and net.heardAt >= 0.0 and now - net.heardAt > CARD_DROP_MS:
++		_checkDrop(now)
++		_cardGone = droppedAt >= 0
++		wantAgain = false   # a press from before the drop starts nothing: the other PC has been told goodbye
++	if _cardGone:
++		net.tr.send(now, {"hs": "bye"})
+ 	if peer != null:
+ 		peer.frame(now, FOREVER)
+ 	if two and entered and followInIdle:
+@@ -1503,6 +1516,7 @@ func _rematchOpen() -> void:
+ 	shareMatch(local == 0)
+ 	droppedAt = -1
+ 	_goneDown = false
++	_cardGone = false
+ 	_droppedMs = -1.0
+ 	desyncReport = ""
+ 	_savedOver = false
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+index 800b9de..4070867 100644
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -429,6 +429,7 @@ func _initialize() -> void:
+ 	await _cancelRow()
+ 	await _leaveRow()
+ 	await _dropRows()
++	await _silentCardRow()
+ 	await _buildRow()
+ 	await _progressRow()
+ 	await _lostRow()
+@@ -1103,6 +1104,39 @@ func _dropRows() -> void:
+ 	await _done([h, j])
+ 
+ 
++## The friend's PC goes quiet (no goodbye, the link still open) while this PC waits on its match-over card for Play again. With cardDrop on it is gone within
++## half a minute and the card stops waiting. Off (the control), the card still waits. Then the friend's PC runs again: it has been told goodbye, so its card
++## offers no Play again (without the goodbye it hears this PC's ordinary packets and still offers it).
++func _silentCardRow() -> void:
++	var was = UiData._feature_override.get("lan_card_drop")
++	for on in [true, false]:
++		UiData.set_feature("lan_card_drop", on)   # UI's switch, which its HUD hands on each frame
++		var p: Array = await _inMatch(_endHook(ONE_ON_ONE), _endHook(ONE_ON_ONE), {"held": true, "mode": ONE_ON_ONE})
++		var h: PC = p[0]
++		var j: PC = p[1]
++		_frames([h, j], PILE_ON_END_FRAMES, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
++		h.link.lan.cardDrop = on
++		h.hud.show_pause_menu(true)
++		j.hud.show_pause_menu(true)
++		_frames([h, j], 120)
++		h.hud.pause_menu_choose("again")
++		_frames([h, j], 30)
++		_frames([h], 600)    # 10 s of nothing from the friend: not yet
++		var early: bool = h.hud.lan.gone
++		_frames([h], 900)    # 25 s
++		var words: String = str(h.hud.pause_menu_plan()["facts_lines"])
++		if on:
++			ok(h.game.held and not early and h.hud.lan.gone and words.contains("start a new game") and not words.contains("press Play again") and not h.hud._pm_ids().has("again"),
++				"silent at the card: not after 10 s, gone by 25 s, and the card stops waiting (%s %s; %s)" % [early, h.hud.lan.gone, words])
++			_frames([h, j], 120)   # the friend's PC runs again
++			ok(j.hud.lan.over == "left" and not j.hud._pm_ids().has("again") and h.link.lan.rematches == 0 and j.link.lan.rematches == 0,
++				"silent at the card, and back: the friend was told goodbye, its card offers no Play again, and no match starts (over '%s', again %s, rematches %d and %d)" % [j.hud.lan.over, j.hud._pm_ids().has("again"), h.link.lan.rematches, j.link.lan.rematches])
++		else:
++			ok(h.game.held and not h.hud.lan.gone and h.hud.lan.over == "waiting", "silent at the card, switch off: 25 s on, Play again still waits for a friend who isn't there (%s '%s')" % [h.hud.lan.gone, h.hud.lan.over])
++		await _done([h, j])
++	UiData.set_feature("lan_card_drop", was)
++
++
+ ## The link lost before the match (Orb's LAN test of d0e047ef: ENet dropped the joiner during a big planet's last frame, and both cards said
+ ## "getting ready" for ever). The joiner has pressed I understand; both links close. Each PC's card fails, "lost", and neither waits on.
+ func _lostRow() -> void:

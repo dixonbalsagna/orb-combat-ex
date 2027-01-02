@@ -1,0 +1,202 @@
+diff --git a/ui/data/features.json b/ui/data/features.json
+index 160b6d1..7a5093d 100644
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": 1,
+-  "note": "Feature flags for HUD code that is written but not part of the base game. plates_own_half (off, needs legend_own_half): with two people against each other, each player's whole column (plate, cards, speech lines) stands on their half of a split; one cut, 0.3 s after the split has settled, never two within a second or in a hit's freeze; in one picture it stays where the last split left it; a new match starts by seat. Not in Pile-On, two against two, or against the computer (docs/ui/pending/skid-lists). hiding: Orb removed hiding from the base game and holds it for a future stealth-specialist fighter (docs/ep/vision.md). With it off the HUD ignores the hidden state and the lost-trail cue everywhere (plate chips, the eye-slash marker, the strip's ping and last-seen mark, the silhouette's fading); the code stays for that fighter. Turn it on in a fighter's data when that fighter exists. touch_full and remap: the Settings screen lists the Full touch layout and the Remap controls entry, dimmed and marked Soon, until Controls' touch-full layout and the remap screen exist; both are on now. about_music and about_voice: the About page's two sentences that are true only once they are (the music was generated with Suno; there is no voice acting) are shown only while their flag is on; both are off until the music ships and Orb confirms the voice sentence (docs/legal/go-to-market.md section 1). A page item whose icon is named about_music or about_voice is that sentence. three_strengths: the martial face buttons are X light, Y medium, B heavy and the signature is the power button held with B (docs/design/brawl-second-pass.md, docs/ui/hud-spec.md section 48); flipped with Encounter's slice C2a, and with it the legend, the Full touch words, the Remap and How to play words, the weight mark's third value and the latched-charge and charges-off settings follow. damage_facts: no running count in the fight (EP decision on Orb's homework 5): the top chip is one steady line, the structures and craters lost, and it does not brighten when they change; the exact counts are on the match-over card (docs/ui/damage-chip.md); off, the chip dims at rest and brightens on a change and the card has no counts. People are never counted anywhere (RL-257, 2026-11-07). partner_swing (off): the swing toward your partner on a tap of Up (rulings-2026-12-20 section 9.7) is not built, so the partner inset shows no Up chip and How to play does not promise the swing; on with the swing. launch_marks: the marks that teach the launch without the three-strength button names (docs/ui/launch-teaching.md): the run of four pips on the rival, the plate's LAUNCH or RESTING chip with the rest's ring, OPEN, a full gauge that lights B with the word LAUNCH, the once-only hint and the pad's pulse at an opening; on since Game Design's ruling of 2026-10-16; the run's pips, the full gauge and the hint stay dark until the blow cue carries run and run_to. three_strengths turns these on too. reduce_flashing: the Reduce flashing setting row and the flashing notice's reworded line (VFX's register); on when Legal has approved the words. planet_map: the planet map, a globe at the top left with a red line where you have flown, and its Settings row (docs/ui/planet-map.md); off on main, on in Orb's builds, and its default on main waits for Orb's yes. planet_map_over (off): on top of planet_map, the whole match's flight on the match-over card as two still globes, the side it ended on and the far side. swing: the World turning row in Settings, for when the camera's swing lands. destruction_meters (off): the plate's own meter is drawn for Menace and Anguish only while this is on; both are fed by destruction, nothing feeds them since Orb's decision 6 and pillar 5 of 18 December keeps destruction-fed meters out of fights, so the bars could never fill and are not drawn (docs/ui/hud-spec.md section 97); the campaign events these ideas return as turn it on. pile_on_teaching (off): a mode's own teaching (ui/data/mode_pages.json): in a Pile-On the first run's How to play opens on a Pile-On page then Controls, the full How to play lists the page first, the Controls page and the legend leave out what the mode refuses (the signature and the grab, and the beam line), and the first three warned swings from behind in a run say what to do (prompt.horde_behind_hint); off until Narrative and Legal have read the words (docs/ui/pile-on-teaching.md). horde_plate_stage (on): a Pile-On seat's plate says how worn its body is, from the director's own read (DirHorde.stage, Game Design's rulings of 18 December section 8): a quarter of the body or less left, WEARING DOWN (state.worn); last legs, NEARLY BEATEN (the brink's mark and words); steady, in words, nothing on a fighter; a rest's refill or a partner getting up takes the word down. Off, the plate does not read the stage. legend_clear (on): the control legend is not drawn over a fighter's body, and it comes and goes as a clean cut, never a fade (docs/ui/hud-spec.md section 73). lists_apart (on): two players' lists never lie on each other; the one with the chase line stays, else the one with any line, else the one nearer home, and the other is cut until they are clear. answer_alert: the beam answer alert (docs/ui/beam-answer-alert.md): the screen edge line, the caption and the Beam alerts section of Settings, driven by the beam_window and beam_charge cues; alert_vfx, alert_audio and alert_rumble list the glint and air rows, the sound rows and the rumble rows only once VFX, Audio and Controls have their part (a setting never does nothing). target_tap_live (off): the Target tap row in Controls is listed only once Controls' target-tap switch is on (docs/controls/target-tap.md), the same rule, so the row never does nothing. brink_read (on for the private page): the brink reads in the HUD after its card fades: the plate's mark is steady (no pulse) with the words NEARLY BEATEN where there is room, the narrowest plates keep it on the pips' row, and the card repeats with A finishing move can end it when the rival's set-up opens him (docs/ui/hud-spec.md section 75). versus_flow (on): playing a second match on a pad: the match-over card opens whenever a human played and Back on it goes to Play again instead of closing it, it names the winner, the left stick steps the cards like the D-pad, Up from the top of the start menu reaches Start in one press, and Start pressed on a pad with Player 1 on the keyboard plays as the controller (docs/ui/hud-spec.md section 76). forms_live, specials_live, brace_live, vanish_live (all off): the hints for a press that does nothing in this build are not shown (Game Design, docs/design/pad-first-press.md): the TRANSFORM chip, the legend's and How to play's Transform, Specials and Brace lines, and the first How to play line's transform sentences; each is switched on by whoever makes that press real (docs/ui/hud-spec.md section 77). quiet_hints (on): the full-charge line stays up only while the heavy is held full (2.5 s at most) and shows the first two times, then not. legend_quiet (on): the legend and the prompt row are not drawn during a beam struggle, and after the opening seconds go quiet when nothing about the buttons has changed for 4 s; no row is listed for a press that does nothing (no not yet rows); the pad's face glyph is the diamond alone (the letter beside it, W or N, read as a key). chip_clear (on): the distance chip keeps one chip's height from a fighter however small he is drawn, and slides to the side away from his flight (no fade). legend_beam (on): the legend stays while a stance button is held and goes 0.5 s after it is let go; with Energy held the strike stick's row says Beam (hold to charge) and a second row Blast (flick), B reads Driver, and How to play has a Beam line; with Power held the stick has no row and nothing says Signature. split_fit (on): while Camera's record says the split has a share (70/30), the edge columns and the bark lanes are capped to the small pane and the plates ride their pane, changing sides in one cut (docs/ui/split-unequal-fit.md). beam_teach (on): Game Design's beam teaching (docs/design/power-scale.md section 5): with Energy held the legend says Hold right stick: beam. Let go to fire.; once on its own after 45 s with no beam fired; Hold for a beam after a flick with Energy (the first three times); Needs energy when the stick press is refused for it; RB + right stick: fire back for the computer's first beam, once. cross_end (on): 2v2's finished fight (docs/architecture/cross-end.md): the sim's `ko` event carries `over`; false for a first KO, which marks that fighter out (his plate stays knocked out), says You're out. Your partner fights on in the legend and a card for a person, and does NOT open the match-over card; only `over` true (the last KO, SimCore.ended) does. No `over` key reads as true, so 1v1 and older hosts are as before. refusal_words (on): a refused press or release says why in a short word at the edge (prompt.refuse_<code>: No energy, Hit, Too soon, Cooling, Too late, Tap to chase, Stunned), the first 3 times per reason per match, then only the pad knock; unknown reasons are silent and counted. struggle_teach (on): in a match's first three beam struggles the legend of each person in it shows what to press on the beat for that person's own mode (the option struggle_push, per player: Right stick, the default, a flick toward them; Face buttons, X, Y and B), with a ring on the glyphs at each beat and Off the beat for a stray press. split_line_choice (on): the Settings row Split screen (Later, Standard, Sooner), which says how soon the screen splits; Standard, the default, is the split as it was; off, the row is not listed and the camera hears Standard (docs/ui/split-setting.md). pad_page (off): the pause menu has a Buttons entry, with its own short pages of every button, and How to play's Controls page becomes their first page; all printed from Combat's table (data/combat/buttons.json) for the mode being played and drawn with the bindings of the player's own layout; off, both are as before. pad_letters (off): an Xbox-layout or Steam Deck pad's face buttons are drawn with their letters and every stick glyph carries L or R; off, the neutral diamond and a plain stick. The right-hand attacks have no flag here: they follow Controls' timing.json switches.rightStick. cosmetics and recipe_live (both off): Settings lists no row for a setting that would change nothing (G20): Unlock all cosmetics waits for cosmetics, Show recipe for its readout to be drawn, tutorial_live (off) for the guided first match, whose hints Keep tutorial hints up holds; switch each on with the thing itself. By the same rule the damage-ring settings, the beat ring and Place names are not listed while minimal_hud is on, Info flashes waits for hiding, the Transform hold-or-toggle rows wait for forms_live, and the two touch layout rows are listed only to a player on touch. rematch_card (off): the match-over card offers Rematch on fresh ground, Change fighter and New match instead of Play again (docs/ui/rematch-card.md). full_sign (off): a ready chip says a held right stick is full and how to let go (docs/ui/hud-spec.md section 31b). pad_help: How to play shows the controller's words first wherever a pad is in use or was ever used on this PC, with the keyboard's a press away (Y, or Tab) and the other way round, and the pad's buttons beside the card's own (docs/ui/hud-spec.md section 17). Off until the trial switches it on.",
++  "note": "Feature flags for HUD code that is written but not part of the base game. plates_own_half (off, needs legend_own_half): with two people against each other, each player's whole column (plate, cards, speech lines) stands on their half of a split; one cut, 0.3 s after the split has settled, never two within a second or in a hit's freeze; in one picture it stays where the last split left it; a new match starts by seat. Not in Pile-On, two against two, or against the computer (docs/ui/pending/skid-lists). hiding: Orb removed hiding from the base game and holds it for a future stealth-specialist fighter (docs/ep/vision.md). With it off the HUD ignores the hidden state and the lost-trail cue everywhere (plate chips, the eye-slash marker, the strip's ping and last-seen mark, the silhouette's fading); the code stays for that fighter. Turn it on in a fighter's data when that fighter exists. touch_full and remap: the Settings screen lists the Full touch layout and the Remap controls entry, dimmed and marked Soon, until Controls' touch-full layout and the remap screen exist; both are on now. about_music and about_voice: the About page's two sentences that are true only once they are (the music was generated with Suno; there is no voice acting) are shown only while their flag is on; both are off until the music ships and Orb confirms the voice sentence (docs/legal/go-to-market.md section 1). A page item whose icon is named about_music or about_voice is that sentence. three_strengths: the martial face buttons are X light, Y medium, B heavy and the signature is the power button held with B (docs/design/brawl-second-pass.md, docs/ui/hud-spec.md section 48); flipped with Encounter's slice C2a, and with it the legend, the Full touch words, the Remap and How to play words, the weight mark's third value and the latched-charge and charges-off settings follow. damage_facts: no running count in the fight (EP decision on Orb's homework 5): the top chip is one steady line, the structures and craters lost, and it does not brighten when they change; the exact counts are on the match-over card (docs/ui/damage-chip.md); off, the chip dims at rest and brightens on a change and the card has no counts. People are never counted anywhere (RL-257, 2026-11-07). partner_swing (off): the swing toward your partner on a tap of Up (rulings-2026-12-20 section 9.7) is not built, so the partner inset shows no Up chip and How to play does not promise the swing; on with the swing. launch_marks: the marks that teach the launch without the three-strength button names (docs/ui/launch-teaching.md): the run of four pips on the rival, the plate's LAUNCH or RESTING chip with the rest's ring, OPEN, a full gauge that lights B with the word LAUNCH, the once-only hint and the pad's pulse at an opening; on since Game Design's ruling of 2026-10-16; the run's pips, the full gauge and the hint stay dark until the blow cue carries run and run_to. three_strengths turns these on too. reduce_flashing: the Reduce flashing setting row and the flashing notice's reworded line (VFX's register); on when Legal has approved the words. planet_map: the planet map, a globe at the top left with a red line where you have flown, and its Settings row (docs/ui/planet-map.md); off on main, on in Orb's builds, and its default on main waits for Orb's yes. planet_map_over (off): on top of planet_map, the whole match's flight on the match-over card as two still globes, the side it ended on and the far side. swing: the World turning row in Settings, for when the camera's swing lands. destruction_meters (off): the plate's own meter is drawn for Menace and Anguish only while this is on; both are fed by destruction, nothing feeds them since Orb's decision 6 and pillar 5 of 18 December keeps destruction-fed meters out of fights, so the bars could never fill and are not drawn (docs/ui/hud-spec.md section 97); the campaign events these ideas return as turn it on. pile_on_teaching (off): a mode's own teaching (ui/data/mode_pages.json): in a Pile-On the first run's How to play opens on a Pile-On page then Controls, the full How to play lists the page first, the Controls page and the legend leave out what the mode refuses (the signature and the grab, and the beam line), and the first three warned swings from behind in a run say what to do (prompt.horde_behind_hint); off until Narrative and Legal have read the words (docs/ui/pile-on-teaching.md). horde_plate_stage (on): a Pile-On seat's plate says how worn its body is, from the director's own read (DirHorde.stage, Game Design's rulings of 18 December section 8): a quarter of the body or less left, WEARING DOWN (state.worn); last legs, NEARLY BEATEN (the brink's mark and words); steady, in words, nothing on a fighter; a rest's refill or a partner getting up takes the word down. Off, the plate does not read the stage. legend_clear (on): the control legend is not drawn over a fighter's body, and it comes and goes as a clean cut, never a fade (docs/ui/hud-spec.md section 73). lists_apart (on): two players' lists never lie on each other; the one with the chase line stays, else the one with any line, else the one nearer home, and the other is cut until they are clear. answer_alert: the beam answer alert (docs/ui/beam-answer-alert.md): the screen edge line, the caption and the Beam alerts section of Settings, driven by the beam_window and beam_charge cues; alert_vfx, alert_audio and alert_rumble list the glint and air rows, the sound rows and the rumble rows only once VFX, Audio and Controls have their part (a setting never does nothing). target_tap_live (off): the Target tap row in Controls is listed only once Controls' target-tap switch is on (docs/controls/target-tap.md), the same rule, so the row never does nothing. brink_read (on for the private page): the brink reads in the HUD after its card fades: the plate's mark is steady (no pulse) with the words NEARLY BEATEN where there is room, the narrowest plates keep it on the pips' row, and the card repeats with A finishing move can end it when the rival's set-up opens him (docs/ui/hud-spec.md section 75). versus_flow (on): playing a second match on a pad: the match-over card opens whenever a human played and Back on it goes to Play again instead of closing it, it names the winner, the left stick steps the cards like the D-pad, Up from the top of the start menu reaches Start in one press, and Start pressed on a pad with Player 1 on the keyboard plays as the controller (docs/ui/hud-spec.md section 76). forms_live, specials_live, brace_live, vanish_live (all off): the hints for a press that does nothing in this build are not shown (Game Design, docs/design/pad-first-press.md): the TRANSFORM chip, the legend's and How to play's Transform, Specials and Brace lines, and the first How to play line's transform sentences; each is switched on by whoever makes that press real (docs/ui/hud-spec.md section 77). quiet_hints (on): the full-charge line stays up only while the heavy is held full (2.5 s at most) and shows the first two times, then not. legend_quiet (on): the legend and the prompt row are not drawn during a beam struggle, and after the opening seconds go quiet when nothing about the buttons has changed for 4 s; no row is listed for a press that does nothing (no not yet rows); the pad's face glyph is the diamond alone (the letter beside it, W or N, read as a key). chip_clear (on): the distance chip keeps one chip's height from a fighter however small he is drawn, and slides to the side away from his flight (no fade). legend_beam (on): the legend stays while a stance button is held and goes 0.5 s after it is let go; with Energy held the strike stick's row says Beam (hold to charge) and a second row Blast (flick), B reads Driver, and How to play has a Beam line; with Power held the stick has no row and nothing says Signature. split_fit (on): while Camera's record says the split has a share (70/30), the edge columns and the bark lanes are capped to the small pane and the plates ride their pane, changing sides in one cut (docs/ui/split-unequal-fit.md). beam_teach (on): Game Design's beam teaching (docs/design/power-scale.md section 5): with Energy held the legend says Hold right stick: beam. Let go to fire.; once on its own after 45 s with no beam fired; Hold for a beam after a flick with Energy (the first three times); Needs energy when the stick press is refused for it; RB + right stick: fire back for the computer's first beam, once. cross_end (on): 2v2's finished fight (docs/architecture/cross-end.md): the sim's `ko` event carries `over`; false for a first KO, which marks that fighter out (his plate stays knocked out), says You're out. Your partner fights on in the legend and a card for a person, and does NOT open the match-over card; only `over` true (the last KO, SimCore.ended) does. No `over` key reads as true, so 1v1 and older hosts are as before. refusal_words (on): a refused press or release says why in a short word at the edge (prompt.refuse_<code>: No energy, Hit, Too soon, Cooling, Too late, Tap to chase, Stunned), the first 3 times per reason per match, then only the pad knock; unknown reasons are silent and counted. struggle_teach (on): in a match's first three beam struggles the legend of each person in it shows what to press on the beat for that person's own mode (the option struggle_push, per player: Right stick, the default, a flick toward them; Face buttons, X, Y and B), with a ring on the glyphs at each beat and Off the beat for a stray press. split_line_choice (on): the Settings row Split screen (Later, Standard, Sooner), which says how soon the screen splits; Standard, the default, is the split as it was; off, the row is not listed and the camera hears Standard (docs/ui/split-setting.md). pad_page (off): the pause menu has a Buttons entry, with its own short pages of every button, and How to play's Controls page becomes their first page; all printed from Combat's table (data/combat/buttons.json) for the mode being played and drawn with the bindings of the player's own layout; off, both are as before. pad_letters (off): an Xbox-layout or Steam Deck pad's face buttons are drawn with their letters and every stick glyph carries L or R; off, the neutral diamond and a plain stick. The right-hand attacks have no flag here: they follow Controls' timing.json switches.rightStick. cosmetics and recipe_live (both off): Settings lists no row for a setting that would change nothing (G20): Unlock all cosmetics waits for cosmetics, Show recipe for its readout to be drawn, tutorial_live (off) for the guided first match, whose hints Keep tutorial hints up holds; switch each on with the thing itself. By the same rule the damage-ring settings, the beat ring and Place names are not listed while minimal_hud is on, Info flashes waits for hiding, the Transform hold-or-toggle rows wait for forms_live, and the two touch layout rows are listed only to a player on touch. rematch_card (off): the match-over card offers Rematch on fresh ground, Change fighter and New match instead of Play again (docs/ui/rematch-card.md). full_sign (off): a ready chip says a held right stick is full and how to let go (docs/ui/hud-spec.md section 31b). pad_help: How to play shows the controller's words first wherever a pad is in use or was ever used on this PC, with the keyboard's a press away (Y, or Tab) and the other way round, and the pad's buttons beside the card's own (docs/ui/hud-spec.md section 17). Off until the trial switches it on. sign_off_globe (off): the form-ready and full-charge sign never stands on the planet map: where the map lies on the second place (16% down), that place is just under the map instead, over the column's own cards and prompt row (docs/ui/hud-spec.md section 31).",
+   "features": {
+     "pad_help": false,
+     "hiding": false,
+@@ -53,6 +53,7 @@
+     "quiet_hints": true,
+     "forms_live": false,
+     "full_sign": false,
++    "sign_off_globe": false,
+     "specials_live": false,
+     "brace_live": false,
+     "vanish_live": false,
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 94208fb..6722809 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -7371,6 +7371,14 @@ func _update_form(reduced: bool) -> void:
+ 			if UiLayout.second_place and bool(layout.form_taken[i]):   # no room under this column: no sign anywhere; a ready form's chip says it
+ 				up_box = box
+ 				bodies.append(box)
++			# sign_off_globe: the planet map is drawn over the sign, and the second place (16% down) is where the map stands. The map (grown by what the pulse swells the chip) is then one more thing the sign may not stand on, and where it lies on the second place that place moves to just under it, over the column's own cards and prompt row. Off the screen or onto the first place, it does not move, so there is none.
++			if UiData.feature("sign_off_globe") and layout.map.size.y > 0.0:
++				var swollen: Rect2 = layout.map.grow(box.size.x * UiFormPrompt.PULSE_SCALE * 0.5)
++				if swollen.intersects(up_box):
++					var below := Rect2(Vector2(up_box.position.x, layout.map.end.y + 12.0 * layout.s), up_box.size)
++					if Rect2(Vector2.ZERO, layout.vp).encloses(below) and not below.intersects(box):
++						up_box = below
++				bodies.append(swollen)
+ 			at = UiFormPrompt.place([box, up_box], bodies, _form_at[i], _form_since[i], _form_pushed[i])
+ 			if at == 1:
+ 				box = up_box
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index d6812c6..c502679 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -66,6 +66,7 @@ func _pin_pad() -> void:
+ 	UiData.set_feature("rematch_card", false)   # its trial row too: the older rules read the card with Play again alone; _rematch_card_rules turns it on itself
+ 	UiData.set_feature("full_sign", false)   # its trial row too: _full_sign_rules turns it on itself
+ 	UiData.set_feature("forms_live", false)   # its trial row too: the older rules read a build that tells no transform; a rule that needs the sign turns it on itself
++	UiData.set_feature("sign_off_globe", false)   # its trial row too: _sign_globe_rules turns it on and off itself
+ 
+ 
+ func _reload() -> void:
+@@ -119,6 +120,7 @@ func _run() -> void:
+ 	await _form_prompt_rules()
+ 	_form_sign_rules()
+ 	await _full_sign_rules()
++	await _sign_globe_rules()
+ 	await _intro_laststand_rules()
+ 	await _energy_rules()
+ 	await _incoming_rules()
+@@ -10801,6 +10803,142 @@ func _full_sign_rules() -> void:
+ 	UiData.set_name_mode(mode_was)   # horde_charge is a Pile-On cue: the frames after it named the mode
+ 
+ 
++## sign_off_globe: the sign and the planet map, through the HUD, at many sizes: landscape and portrait, touch off and on, every map size, the split's narrow columns, both text sizes the columns grow with, the columns swapped.
++## (Whether the nameplates are drawn is not an input: the places come from the layout's rectangles, which are the same either way.) A sign is counted on the map when the chip, grown by its pulse, meets the map's box.
++func _sign_globe_rules() -> void:
++	var held: Dictionary = UiData._feature_override.duplicate()
++	var size_was: float = UiText.size_mult
++	var hud := UiHud.new()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	UiData.set_feature("planet_map", true)
++	UiData.set_feature("forms_live", true)
++	UiData.set_feature("full_sign", false)
++	var anchor_was: Callable = hud.anchor_fn
++	var shapes: Array = [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(2000, 1018), 1.0], [Vector2(1280, 800), 1.0], [Vector2(1024, 576), 1.0], [Vector2(960, 540), 1.0], [Vector2(1280, 1024), 1.0], [Vector2(2560, 1440), 1.0], [Vector2(2560, 1080), 1.0], [Vector2(3440, 1440), 1.0],
++		[Vector2(2400, 1080), 2.6], [Vector2(2560, 1600), 2.0], [Vector2(1170, 2532), 3.0], [Vector2(390, 844), 1.0]]
++	# Puts the HUD at one shape and one column's sign through one frame: {place, loud, rect, on_map, map_side}.
++	var lay_out := func(sz: Vector2, dpv: float, touch: bool, key: String, cap: bool, swapped: bool) -> void:
++		hud.size = sz
++		hud.dp = dpv
++		hud.opts["touch_ui"] = touch
++		hud.opts["planet_map"] = key
++		hud._swapped = swapped
++		hud.layout.col_cap = 0.0
++		hud.layout._map_held = []   # Auto forgets the size it stepped to, so each shape is laid as if met first
++		hud._last_size = Vector2.ZERO
++		hud._relayout()
++		if cap:
++			hud.layout.col_cap = UiSplit.col_cap(hud.layout)
++			hud.layout._map_held = []
++			hud._last_size = Vector2.ZERO
++			hud._relayout()
++	var sign_up := func(slot: int, in_way: bool) -> Dictionary:
++		var first: Rect2 = hud.layout.form[slot]
++		var body: Dictionary = {}
++		if in_way and first.has_area():
++			body = {"pos": first.get_center(), "h": first.size.y * 0.5, "visible": true}   # small, in the middle of the first place
++		hud.anchor_fn = func(_k): return body
++		var mm: UiFighterModel = hud.hub.models[slot]
++		mm.ai = false
++		mm.ko = false
++		mm.cinematic = ""
++		mm.form_free = true
++		mm.avail["transform"] = true
++		hud._form_at[slot] = -1
++		hud._form_pushed[slot] = false
++		hud._form_since[slot] = 9.0
++		hud._update_form(true)
++		var pl: Dictionary = hud._form_plan[slot]
++		var r: Rect2 = pl.get("rect", Rect2())
++		var map: Rect2 = hud.layout.map
++		var on_map: bool = not pl.is_empty() and map.size.y > 0.0 and r.grow(r.size.x * UiFormPrompt.PULSE_SCALE * 0.5).intersects(map)
++		return {"place": int(hud._form_at[slot]) if not pl.is_empty() else -1, "loud": mm.form_loud, "rect": r, "on_map": on_map, "map_side": first.position.x < hud.layout.vp.x * 0.5}
++	var runs: Array = []   # [with the switch, without it]
++	for mended in [true, false]:
++		UiData.set_feature("sign_off_globe", mended)
++		var t := {"cases": 0, "vp_bad": 0, "first": 0, "second": 0, "first_on": 0, "second_on": 0, "none": 0, "quiet": 0, "eg": "", "other": []}
++		for mult in [1.0, 1.5]:
++			UiText.size_mult = mult
++			for sh in shapes:
++				for touch in [false, true]:
++					for key in ["small", "medium", "large", "auto"]:
++						for cap in [false, true]:
++							for swapped in [false, true]:
++								lay_out.call(sh[0], sh[1], touch, key, cap, swapped)
++								if hud.layout.vp != sh[0]:
++									t["vp_bad"] += 1
++								for slot in range(2):
++									for in_way in [false, true]:
++										var got: Dictionary = sign_up.call(slot, in_way)
++										t["cases"] += 1
++										var place: int = got["place"]
++										if place == 0:
++											t["first"] += 1
++										elif place == 1:
++											t["second"] += 1
++										else:
++											t["none"] += 1
++											if hud.layout.form[slot].has_area() and not bool(got["loud"]):
++												t["quiet"] += 1
++										if bool(got["on_map"]):
++											t["first_on" if place == 0 else "second_on"] += 1
++											if t["eg"] == "":
++												t["eg"] = "%s touch=%s map=%s split=%s swapped=%s text=%.1f column %d: sign %s on map %s" % [sh[0], touch, key, cap, swapped, mult, slot + 1, got["rect"], hud.layout.map]
++										if not bool(got["map_side"]):
++											(t["other"] as Array).append([place, got["rect"]])
++		runs.append(t)
++	UiText.size_mult = 1.0
++	var on_t: Dictionary = runs[0]
++	var off_t: Dictionary = runs[1]
++	for run in [["on", on_t], ["off", off_t]]:
++		var d: Dictionary = run[1]
++		print("sign off globe %s: %d cases, placed first %d second %d none %d, on the map first %d second %d, no place and no chip asked %d%s" % [run[0], d["cases"], d["first"], d["second"], d["none"], d["first_on"], d["second_on"], d["quiet"], "" if d["eg"] == "" else " (first: " + str(d["eg"]) + ")"])
++	_ok(on_t["vp_bad"] == 0 and off_t["vp_bad"] == 0, "sign off globe: the HUD took every size it was given (%d, %d did not)" % [on_t["vp_bad"], off_t["vp_bad"]])
++	_ok(on_t["first_on"] == 0 and on_t["second_on"] == 0 and on_t["first"] > 0 and on_t["second"] > 0, "sign off globe: at every size, map size, touch, split and swap, neither place puts the sign on the planet map (first %d, second %d placed; %d and %d on the map)" % [on_t["first"], on_t["second"], on_t["first_on"], on_t["second_on"]])
++	_ok(on_t["quiet"] == 0, "sign off globe: wherever a column with room for a sign shows none, the prompt row's Transform chip is asked for (%d without it)" % on_t["quiet"])
++	_ok(off_t["first_on"] == 0 and off_t["second_on"] > 0, "sign off globe, control: with the switch off the second place puts the sign on the planet map %d times, the first place never (%d)" % [off_t["second_on"], off_t["first_on"]])
++	_ok(not (on_t["other"] as Array).is_empty() and on_t["other"] == off_t["other"], "sign off globe: the column without the map places its sign exactly as before (%d cases)" % (on_t["other"] as Array).size())
++	# The map's own column, at the playtest picture's size: with a body on the first place the sign takes the place just under the map. Without the switch it takes the 16% place, on the map.
++	var took: Array = []
++	for mended in [true, false]:
++		UiData.set_feature("sign_off_globe", mended)
++		lay_out.call(Vector2(2000, 1018), 1.0, false, "medium", false, false)
++		var got2: Dictionary = sign_up.call(0, true)
++		took.append([got2["place"], (got2["rect"] as Rect2).position.y, got2["on_map"]])
++	var under_map: float = hud.layout.map.end.y + 12.0 * hud.layout.s
++	_ok(took[0][0] == 1 and is_equal_approx(took[0][1], under_map) and not took[0][2], "sign off globe: the map's column takes the place just under the map (place %d, y %.1f for %.1f, on the map %s)" % [took[0][0], took[0][1], under_map, took[0][2]])
++	_ok(took[1][0] == 1 and is_equal_approx(took[1][1], 1018.0 * 0.16) and took[1][2], "sign off globe, control: with the switch off the same sign stands 16%% down, on the map (place %d, y %.1f, on the map %s)" % [took[1][0], took[1][1], took[1][2]])
++	# Bodies on both of that column's places: no sign, and the prompt row's Transform chip is asked for.
++	UiData.set_feature("sign_off_globe", true)
++	lay_out.call(Vector2(2000, 1018), 1.0, false, "medium", false, false)
++	var firsth: Rect2 = hud.layout.form[0]
++	var belowh := Rect2(Vector2(firsth.position.x, hud.layout.map.end.y + 12.0 * hud.layout.s), firsth.size)
++	hud.anchor_fn = func(k): return {"pos": (firsth if k == 0 else belowh).get_center(), "h": firsth.size.y * 0.5, "visible": true}
++	hud._form_at[0] = -1
++	hud._form_pushed[0] = false
++	hud._update_form(true)
++	_ok((hud._form_plan[0] as Dictionary).is_empty() and (hud.hub.models[0] as UiFighterModel).form_loud, "sign off globe: bodies on both places, no sign, and the Transform chip is asked for (place %d)" % int(hud._form_at[0]))
++	# A sign already up in the second place when the map comes back (the Planet map option, mid match) moves under it at once.
++	lay_out.call(Vector2(1280, 720), 1.0, false, "off", false, false)
++	var before: Dictionary = sign_up.call(0, true)
++	lay_out.call(Vector2(1280, 720), 1.0, false, "medium", false, false)
++	var under: Rect2 = hud.layout.form[0]
++	hud.anchor_fn = func(_k): return {"pos": under.get_center(), "h": under.size.y * 0.5, "visible": true}
++	hud._form_since[0] = 0.0
++	hud._update_form(true)
++	var after: Rect2 = (hud._form_plan[0] as Dictionary).get("rect", Rect2())
++	_ok(before["place"] == 1 and hud.layout.map.size.y > 0.0 and is_equal_approx(after.position.y, hud.layout.map.end.y + 12.0 * hud.layout.s), "sign off globe: a sign up in the second place with the map off moves under the map the moment it is on (before: place %d, y %.1f; after: y %.1f, map ends %.1f)" % [before["place"], (before["rect"] as Rect2).position.y, after.position.y, hud.layout.map.end.y])
++	hud.anchor_fn = anchor_was
++	hud.queue_free()
++	await process_frame
++	UiText.size_mult = size_was
++	for k in ["sign_off_globe", "planet_map", "forms_live", "full_sign"]:
++		UiData.set_feature(k, held.get(k))
++
++
+ func _form_prompt_rules() -> void:
+ 	var cases: Array = [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 576), 1.0], [Vector2(2400, 1080), 2.6], [Vector2(2532, 1170), 3.0], [Vector2(1560, 720), 2.0], [Vector2(2560, 1600), 2.0], [Vector2(3840, 2160), 1.0],
+ 		[Vector2(1170, 2532), 3.0], [Vector2(1080, 2340), 2.75], [Vector2(1125, 2436), 3.0], [Vector2(828, 1792), 2.0], [Vector2(750, 1334), 2.0], [Vector2(390, 844), 1.0], [Vector2(360, 640), 1.0]]

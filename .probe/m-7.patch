@@ -1,0 +1,25 @@
+diff --git a/ui/data/features.json b/ui/data/features.json
+index 160b6d1..6b449cc 100644
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -23,6 +23,7 @@
+     "text_warm": true,
+     "tug_rings": false,
+     "start_menu": true,
++    "lan_card_drop": false,
+     "launch_marks": true,
+     "damage_facts": true,
+     "planet_map": false,
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 94208fb..eeb203a 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -3752,6 +3752,8 @@ func _lan_step() -> void:
+ 		m.no_tag = left_alone
+ 	if lan.in_match and (lan.line == "silent" or lan.line == "paused"):
+ 		_lan_line(lan.line)
++	if lan.in_match and lan_link != null and lan_link.get("lan") != null:
++		(lan_link.get("lan") as Object).set("cardDrop", UiData.feature("lan_card_drop"))   # Netcode: a silent friend is gone at the match-over card too
+ 
+ 
+ ## The one network line, in the legend's teaching row (where "Report saved" shows). It stays while the link says so; "gone" shows for 6 s.
