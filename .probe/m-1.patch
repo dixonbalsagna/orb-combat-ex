@@ -1,0 +1,13 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index cd81538..8039d1d 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -123,7 +123,7 @@
+       "low": {"underBh": 1, "pressBh": 0, "groundDeg": 20, "slideBh": [3, 4, 6, 7], "speed": [910, 1080, 1380, 1500]}, "past": {"lowClearBh": 3},
+       "stick": {"enabled": false, "touchBh": 4, "viewBh": 11, "blendBh": 0, "offDeg": 25, "downDeg": 25, "upDeg": 20},
+       "slide": {"enabled": false, "atRest": 12, "set": "picture", "touchBh": 4, "toDeg": -25, "speed": [400, 4000], "turnTicks": 60,
+-        "sets": {"picture": {"bh": [5, 10, 11, 13], "withinBh": [7, 7, 9.5, 9.5], "trench": [0.5, 0.56, 0.75, 1.0], "steep": {"deg": 10, "fromBh": 2, "fullBh": 3, "goneDeg": 22, "leaveBh": 4, "leastBh": 3, "backBh": [1, 2], "gapBh": 1.2}}, "near": {"bh": [5, 10, 11, 13], "withinBh": 15}, "film": {"bh": [5, 10, 11, 24], "withinBh": 0}}}},
++        "sets": {"picture": {"bh": [5, 10, 11, 13], "withinBh": [7, 7, 9.5, 9.5], "trench": [0.5, 0.56, 0.75, 1.0], "steep": {"deg": 10, "fromBh": 2, "fullBh": 3, "goneDeg": 22, "leaveBh": 4, "leastBh": 3.3, "backBh": [1, 2], "gapBh": 1.2}}, "near": {"bh": [5, 10, 11, 13], "withinBh": 15}, "film": {"bh": [5, 10, 11, 24], "withinBh": 0}}}},
+     "riseDeg": {"up": [78, 84], "upAway": 52},
+     "high": {"fromBh": 4, "fullBh": 6, "sinkBh": 2, "ceilingBh": 0},
+     "_high": "what brings a high fight back down, now that no slam does: from fromBh over the ground or the water up to fullBh, growing evenly, the middle of the pack's circle round a player sinks sinkBh (it reaches crowdBh above and below it, never lower than roof.fold.floorBh over a house's roof), and the juggle's ceiling goes from juggle.ceilingBh to this ceilingBh. sinkBh 0, or a ceilingBh like the juggle's: that half is off",
