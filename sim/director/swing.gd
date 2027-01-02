@@ -126,6 +126,25 @@ static func _warm(S: SimState) -> void:
 	WorldLandmarks.warm(S)
 
 
+static var _loadForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on
+
+
+static func setLoadWarmForce(v: int) -> void:
+	_loadForce = v
+
+
+## The same work while the match loads (swing.json landmark.warmAtLoad): the match's job asks this once the world is laid, so the first live tick
+## finds it done. On a big new planet it is the scan for the giant peaks, which a player would otherwise sit through on a still picture. No state.
+static func warmAtLoad(S: SimState) -> void:
+	_ensure()
+	if _loadForce == 0 or (_loadForce < 0 and not bool(_d.get("landmark", {}).get("warmAtLoad", false))):
+		return
+	if on(S) and lmOn():
+		SimField.bindStep(S)
+		_warmedId = 0   # the game keeps one state for every match: its next world is warmed too
+		_warm(S)
+
+
 ## Tools: force the landmark switch. -1 goes back to the data's.
 static func setLmForce(v: int) -> void:
 	_lmForce = v
