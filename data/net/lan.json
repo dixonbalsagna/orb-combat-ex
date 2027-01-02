@@ -6,5 +6,10 @@
     "enabled": false,
     "nearRttMs": 120,
     "nearAhead": 5
+  },
+  "lateWarnings": {
+    "_note": "Two PCs: a warning set off by the other player's press can arrive after its tick was shown, and its sound or effect is dropped with the re-run. On: these cues, found only by the re-run, go to the game with the next tick. Presentation only.",
+    "enabled": false,
+    "cues": ["horde_wind", "horde_charge", "beam_charge", "beam_aim", "beam_warn", "blast_charge", "charge_plant", "charge_full", "charge_drop", "charge_stopped", "windup", "beam_window", "stick_stage", "blast_full", "blast_cancel"]
   }
 }
