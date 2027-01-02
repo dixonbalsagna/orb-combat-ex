@@ -915,7 +915,15 @@ func _shots2() -> String:
 	return res
 
 
+## These rows read flat shots: the switch shots.json "ballistic" is held off for them.
 func _shots2Run() -> String:
+	SimShots.ballisticOverride = 0
+	var why: String = _shots2Flat()
+	SimShots.ballisticOverride = -1
+	return why
+
+
+func _shots2Flat() -> String:
 	var dt: float = SimConst.DT
 	var bolt: Dictionary = SimShots.kinds.bolt
 	if not SimShots.kinds.has("mine") or SimShots.kinds.mine.mine == null:
@@ -1325,7 +1333,15 @@ func _agencyLines() -> String:
 ## Shots (sim/core/shots.gd): none in a default match; a straight shot's speed, its life, the ground, and the seam; a
 ## seeking shot arriving on its tick at a moving target, near and far, with its damage; the fire tick's rest; trades in
 ## pairs with the rest landing, and a charged shot eating bolts; a deflect; the cap; a lob's arc and landing.
+## These rows read flat shots: the switch shots.json "ballistic" is held off for them.
 func _shots() -> String:
+	SimShots.ballisticOverride = 0
+	var why: String = _shotsFlat()
+	SimShots.ballisticOverride = -1
+	return why
+
+
+func _shotsFlat() -> String:
 	if not SimShots.errors().is_empty():
 		return "; ".join(SimShots.errors())
 	# no shot comes from nowhere: a match in which nobody presses (two human slots, no input) never has one, and a new
@@ -2722,7 +2738,7 @@ func _rushArc() -> String:
 			r.end = S.T + 20.0 * SimConst.DT
 			r.arc = arc
 			f.rush = r
-			P.append({"S": S, "f": f, "o": o, "r": r, "x": [], "y": [], "x0": f.x, "y0": f.y})
+			P.append({"S": S, "f": f, "o": o, "r": r, "x": [], "y": [], "x0": f.x, "y0": f.y, "ox": o.x, "oy": o.y})
 		if SimHash.stateHash(P[0].S).gameplay == SimHash.stateHash(P[1].S).gameplay:
 			return label + ": the arc is not in the hash"
 		for q in P:   # before its first step: 0 is where he is, 1 is the target, and he has not moved along it
@@ -2736,7 +2752,17 @@ func _rushArc() -> String:
 			for t in range(60):
 				if q.f.rush == null:
 					break
+				if c[5]:   # the rival stands still, as this case says: held where he was put, before the step and after it
+					q.o.x = q.ox
+					q.o.y = q.oy
+					q.o.vx = 0.0
+					q.o.vy = 0.0
 				SimCore.step(q.S, [quiet, quiet])
+				if c[5]:
+					q.o.x = q.ox
+					q.o.y = q.oy
+					q.o.vx = 0.0
+					q.o.vy = 0.0
 				q.x.append(q.f.x)
 				q.y.append(q.f.y)
 				if t == 0 and q.f.rush != null and not (q.r.dur > 0.0 and q.r.x0 == q.x0 and q.r.y0 == q.y0):
@@ -4623,7 +4649,16 @@ func _hasPath(d, path: Array) -> bool:
 	return true
 
 
+## These rows read meters that wrecks and deaths feed, which data/director/plain_fight.json cuts (ADR 0014): it is held off for them.
 func _wiredNumbers() -> String:
+	var plain = load("res://sim/director/plain_fight.gd")
+	plain._force = 0
+	var why: String = _wiredNumbersFed()
+	plain._force = -1
+	return why
+
+
+func _wiredNumbersFed() -> String:
 	var files := {}
 	for id in ["PROTAGONIST", "RIVAL"]:   # the wired probes play the default pairing, in a roster of the two
 		for fname in ["fighter.json", "wounds.json", "meters.json", "ladder.json"]:
@@ -5314,7 +5349,16 @@ func _menaceCap() -> String:
 ## more a tier down, the opponent's commitments and the coil; a release picks once, the higher fill, a tie to his branch
 ## and the first tie to Trial, and empties it; a cross is told; the branch's extras reach the gains, his care and the
 ## director's two reads; the fills are hashed.
+## These rows read meters that wrecks and deaths feed, which data/director/plain_fight.json cuts (ADR 0014): it is held off for them.
 func _formBranches() -> String:
+	var plain = load("res://sim/director/plain_fight.gd")
+	plain._force = 0
+	var why: String = _formBranchesFed()
+	plain._force = -1
+	return why
+
+
+func _formBranchesFed() -> String:
 	var dt: float = SimConst.DT
 	var M := SimCore.createSim()
 	SimCore.newMatch(M, 5, {"p1": false, "p2": false}, {"forms": true, "power": false})
