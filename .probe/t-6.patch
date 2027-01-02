@@ -1,0 +1,170 @@
+diff --git a/sim/input/hub.gd b/sim/input/hub.gd
+index a1ec6de23..0a17ad603 100644
+--- a/sim/input/hub.gd
++++ b/sim/input/hub.gd
+@@ -754,6 +754,7 @@ func intent(slot: int) -> SimIntent:
+ 				pads[d].set_mode_style(style)
+ 				pads[d].set_stance_oneshot(stance_oneshot_of(slot))
+ 				pads[d].set_sent(bool(sent_pref[slot]))
++				pads[d].guard_down = bool(_guard_down[slot])
+ 				pads[d].set_send(int(send_pref[slot]))
+ 				pads[d].set_latch_charge(latch_charge_of(slot))
+ 				pads[d].set_charges_off(charges_off_of(slot))
+@@ -782,6 +783,7 @@ func intent(slot: int) -> SimIntent:
+ 			kl.set_mode_style(style)
+ 			kl.set_stance_oneshot(stance_oneshot_of(slot))
+ 			kl.set_sent(bool(sent_pref[slot]))
++			kl.guard_down = bool(_guard_down[slot])
+ 			kl.set_send(int(send_pref[slot]))
+ 			kl.set_latch_charge(latch_charge_of(slot))
+ 			kl.set_charges_off(charges_off_of(slot))
+@@ -1096,6 +1098,8 @@ func on_events(events: Array, S: SimState = null, end_sure: bool = true) -> void
+ 				_let_go_both()
+ 				return
+ 		return
++	for s in range(2):
++		_guard_down[s] = DirHorde.guardDown(S, S.fighters[s]) or DirFinish.holding(S.fighters[s])
+ 	if S.game.ko == null:
+ 		_ko_put = false
+ 	elif end_sure and not _ko_put:
+@@ -1103,6 +1107,7 @@ func on_events(events: Array, S: SimState = null, end_sure: bool = true) -> void
+ 		_let_go_both()
+ 
+ 
++var _guard_down: Array = [false, false]   # per slot, read after each step: own blow has the guard down, or a last hit holds them (a toggled guard pressed then stays on)
+ var _ko_put: bool = false   # this KO has put the toggled holds away (once: a toggle pressed after it is the player's own)
+ 
+ 
+diff --git a/sim/input/layout.gd b/sim/input/layout.gd
+index 63f91148f..e83a4de53 100644
+--- a/sim/input/layout.gd
++++ b/sim/input/layout.gd
+@@ -176,6 +176,7 @@ var hold_styles: Dictionary = {}
+ var _phys: Dictionary = {}         # control -> bool: the finger or key is down, whatever the layout feeds the code below (a toggled control stays "down" after it)
+ var _tog_action: Dictionary = {}   # control -> the toggleable action ("guard", "dodge", "power") it carries on its own, from the preset
+ var _tog_down: Dictionary = {}     # control -> true while a toggle holds it down
++var guard_down: bool = false       # the host says so each tick: a fresh guard press is wanted (Pile-On): own blow has the guard down (DirHorde.guardDown) or a last hit holds them (DirFinish.holding)
+ var _tf_latch: Dictionary = {}     # single transform control -> true while a toggled transform counts without the finger
+ var _swallow: Dictionary = {}      # control -> true: its press cancelled a toggled transform, so its release does nothing
+ var _wound: Dictionary = {}        # action -> true for an edge the Simple attack made on its release: the blow is already wound, its level is off
+@@ -619,6 +620,11 @@ func _press(c: String) -> bool:
+ 		return true
+ 	if _tog_on(c):
+ 		if _tog_down.get(c, false):
++			if guard_down and _tog_action[c] == "guard":   # their own blow or last hit: this press is a fresh guard press, and the toggle stays on
++				_aedge["guardPress"] = true
++				_other_new = true
++				_stance_press_t[SimStance.DEFENSIVE] = tick
++				return true
+ 			_tog_down.erase(c)
+ 			_finger_release(c)   # the stop press: the release a held button would have made now
+ 			return true
+diff --git a/sim/input/test/guard_toggle_blow_test.gd b/sim/input/test/guard_toggle_blow_test.gd
+new file mode 100644
+index 000000000..1885999b3
+--- /dev/null
++++ b/sim/input/test/guard_toggle_blow_test.gd
+@@ -0,0 +1,103 @@
++extends SceneTree
++## A toggled guard pressed in the middle of the player's own blow (Pile-On's guard-and-blows; docs/design/swarm.md 8): the
++## guard is down while the blow is on its way, and the press takes it back at once instead of switching the toggle off.
++## Press, press again, press in mid-blow: on the layout alone, then in a real Pile-On through the hub.
++##   godot --headless --path . --script res://sim/input/test/guard_toggle_blow_test.gd
++
++var fails: int = 0
++var checks: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	if not c:
++		fails += 1
++	print("%s  %s" % ["ok  " if c else "FAIL", what])
++
++
++func _tap(lay: SimLayout) -> SimIntent:
++	lay.press("pad:lb")
++	var i: SimIntent = lay.build()
++	lay.consumed()
++	lay.release("pad:lb")
++	lay.build()
++	lay.consumed()
++	return i
++
++
++func _layout_rows() -> void:
++	var lay := SimLayout.new(SimInputData.preset("arena"))
++	lay.set_hold_style("guard", "toggle")
++	var a: SimIntent = _tap(lay)
++	ok(a.guardPress and a.guard and lay.build().guard, "toggle: a press puts the guard up and it stays")
++	lay.consumed()
++	var b: SimIntent = _tap(lay)
++	ok(not b.guard, "toggle: a press again switches it off")
++	_tap(lay)
++	lay.guard_down = true
++	var c: SimIntent = _tap(lay)
++	ok(c.guardPress and c.guard and lay.build().guard, "mid-blow: the press is a fresh guard press and the toggle stays on")
++	lay.consumed()
++	lay.guard_down = false
++	ok(not _tap(lay).guard, "after the blow: a press switches it off as before")
++	var held := SimLayout.new(SimInputData.preset("arena"))
++	held.guard_down = true
++	var d: SimIntent = _tap(held)
++	ok(d.guardPress and d.guard and not held.build().guard, "hold, not toggle: unchanged")
++
++
++## The same through the game's own host, so the hub's read of DirHorde.guardDown is what is tested.
++func _match_row() -> void:
++	DirHorde.setSpoilsForce(1)
++	var h := SimHost.new()
++	h.new_match(7, {"p1": false, "p2": true}, {"world": "arena", "intro": false, "horde": true})
++	h.hub.set_pad_preset("arena", 0)
++	h.hub.set_hold_style("guard", "toggle", 0)
++	var pad := func(name: String, down: bool) -> void:
++		h.hub.pad_button(10, name, down)
++	var run := func(n: int) -> void:
++		for k in range(n):
++			h.tick(1280.0, 720.0)
++	run.call(30)
++	pad.call("lb", true)
++	run.call(2)
++	pad.call("lb", false)
++	run.call(30)
++	ok(h.S.fighters[0].input.guard, "match: the toggled guard is up")
++	pad.call("west", true)
++	run.call(1)
++	pad.call("west", false)
++	var blowing: bool = false
++	for k in range(40):
++		run.call(1)
++		blowing = DirHorde.guardDown(h.S, h.S.fighters[0])
++		if blowing:
++			break
++	ok(blowing, "match: the player's own blow has the guard down (without this the next row proves nothing)")
++	pad.call("lb", true)
++	run.call(1)
++	var i: SimIntent = h.S.fighters[0].input
++	ok(i.guardPress and i.guard, "match: pressed in mid-blow, it goes out as a fresh guard press with the guard on (press %s, guard %s)" % [str(i.guardPress), str(i.guard)])
++	pad.call("lb", false)
++	run.call(90)
++	ok(h.S.fighters[0].input.guard and not DirHorde.guardDown(h.S, h.S.fighters[0]), "match: and the toggle is still on after the blow")
++	pad.call("lb", false)
++	run.call(90)
++	var A = h.S.fighters[0]
++	DirFinish._hold(h.S, A, h.S.fighters[1], 60, 0, false, 0, 0)   # staged: the finish's hold, as a last hit leaves it
++	run.call(1)
++	ok(DirFinish.holding(A) and A.input.guard, "last hit: they stand in the finish's hold with the toggled guard on (without this the next row proves nothing)")
++	pad.call("lb", true)
++	run.call(1)
++	ok(not DirFinish.holding(A) and A.input.guard, "last hit: a press of the toggled guard frees them on that tick, the guard up (held %s, guard %s)" % [str(DirFinish.holding(A)), str(A.input.guard)])
++	pad.call("lb", false)
++	DirHorde.setSpoilsForce(-1)
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	SimInputData.clear_overrides()
++	_layout_rows()
++	_match_row()
++	print("guard_toggle_blow_test: %d checks, %d failed" % [checks, fails])
++	quit(1 if fails > 0 else 0)
