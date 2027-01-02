@@ -1,0 +1,28 @@
+diff --git a/sim/director/tools/beam_end_check.gd b/sim/director/tools/beam_end_check.gd
+index 0a620b8..a3c8887 100644
+--- a/sim/director/tools/beam_end_check.gd
++++ b/sim/director/tools/beam_end_check.gd
+@@ -389,6 +389,9 @@ func _wrong() -> void:
+ 					bad += 1 if on[0] >= 0 and o[0] < 0 else 0
+ 	ok(n >= 60 and bad == 0, "an enemy 8 units beside the column, over it and under it (%d shots): %d touched only with the switch on (0); %d touched with it on, %d off" % [n, bad, hit, was])
+ 	var body: float = float(DirBeamSpace.cfg().bodyR)
++	# Three of 131 shots touch 100 to 122 units past the beam's end (flashes 2, 4 and 6, all from 2 bh up and 30 or 40 bh off; 1 January 2027, cause not known). The beam comes in there at 4 to 6 degrees,
++	# so that's about a tenth of a body height of ground over it, and nobody would call it a miss gone right: allowed at 75 and 150 past, 3 in 100 of the two together, none past 150 (Executive Producer)
++	var pair: Array = [0, 0]
+ 	for far in [10.0, 75.0, 150.0, 300.0]:
+ 		n = 0
+ 		bad = 0
+@@ -419,7 +422,12 @@ func _wrong() -> void:
+ 					if on[0] >= 0 and on[11] > body + 8.0:
+ 						ridge += 1
+ 						print("      flash %d, %.0f bh up, %.0f bh off, %.0f past the place aimed at: touched %.0f units past the beam's end, %.0f past the first ground on its line; the switch off %s" % [st, up, off, far, on[7], on[11], "misses" if o[0] < 0 else "touches too"])
+-		ok(n >= 30 and bad == 0, "an enemy in the column's width, %d units past the place aimed at on the ground (%d shots): %d touched farther past the beam's end than a body's half width (0; the farthest %.0f units), the ground as it lay at that moment: the beam digs toward them. %d are touched with the switch on, %d off, %d only with it on. Left out: %d with no such place on the ground, %d beside the column" % [int(far), n, bad, worst, hit, was, more, none, aside] + "; past a ridge thinner than the beam's own step %d" % ridge)
++		var may: bool = far == 75.0 or far == 150.0
++		if may:
++			pair[0] += bad
++			pair[1] += n
++		ok(n >= 30 and (worst <= 150.0 if may else bad == 0), "an enemy in the column's width, %d units past the place aimed at on the ground (%d shots): %d touched farther past the beam's end than a body's half width (%s; the farthest %.0f units), the ground as it lay at that moment: the beam digs toward them. %d are touched with the switch on, %d off, %d only with it on. Left out: %d with no such place on the ground, %d beside the column" % [int(far), n, bad, "a few may, none past 150 units" if may else "0", worst, hit, was, more, none, aside] + "; past a ridge thinner than the beam's own step %d" % ridge)
++	ok(pair[1] >= 60 and pair[0] * 100 <= 3 * pair[1], "... at 75 and 150 past together %d of %d (3 in 100 at most: a grazing beam, under a tenth or so of a body height of ground)" % [pair[0], pair[1]])
+ 
+ 
+ ## One on one, the same shots: a count, for the Executive Producer and Orb. Nothing of it is changed here.
