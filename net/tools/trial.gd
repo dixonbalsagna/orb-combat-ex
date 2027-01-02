@@ -160,6 +160,18 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				builtBed(_held(id, on, WorldFill.K_BUILT_BED))   # a hole dug on dry ground is stood in, not on top of (World's data/biomes/water.json floor.builtBed): every match, duels and Pile-On alike
 			"slide_out":
 				WorldContact.setSlideOut(on, float(r.get("to", 900.0)))   # a fast body slides out past the journey's caps (World's data/biomes/contact.json tumble.endBelow): every match
+			"landing_reach":
+				WorldContact.errors()   # loaded first, or the load would put the file's value back
+				var lr: bool = _held(id, on, WorldContact.K_REACH > 0.0)   # a landing's blast harms houses only near it (World's data/biomes/contact.json area.reach): every match
+				WorldContact.K_REACH = float(WorldContact._parsed.get("area", {}).get("reach", {}).get("bh", 32.0)) * 75.0 if lr else 0.0
+			"beam_reach":
+				WorldStructures.setBeamReach(_held(id, on, WorldStructures.beamReachLive()))   # a beam fells houses only near its firer and where it strikes (World's data/biomes/stages.json beamReach): every match
+			"beam_groove":
+				craterBlock("beamGroove", on)   # a beam along the ground cuts a groove (World's data/biomes/craters.json beamGroove): every match
+			"beam_depth":
+				craterBlock("beamDepth", on)   # a beam harms what it passes near, not every row behind (the same file's beamDepth)
+			"many_starts":
+				pass   # data/fight/intro.json manyStarts only lets a setup ask a start height; no match here asks one, and the cards are the menu's
 			"bed_slide":
 				WorldContact.setBed(on)   # a body sliding on the sea bed is slowed by the water (data/biomes/contact.json water.bed; World's WorldContact): every match, duels and Pile-On alike
 			"people_run":
@@ -620,6 +632,19 @@ static func rimEase(on: bool) -> void:
 
 
 ## World's data/biomes/contact.json leave.crestBack: the flag the sim reads and the data its hash folds.
+## A block of craters.json that is read only while it is on: put in from the file, or taken out again.
+static func craterBlock(key: String, on: bool) -> void:
+	var p: Dictionary = WorldCraters.parsed()
+	if on:
+		if not p.has(key):
+			_was[key] = false
+			var block: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/craters.json")).get(key, {})
+			block["enabled"] = true
+			p[key] = block
+	elif _was.has(key):
+		_was.erase(key)
+		p.erase(key)
+
 static func faceCap(on: bool) -> void:
 	WorldContact.errors()   # loaded first, or the load would put the file's value back
 	WorldContact.K_FACECAP = on
