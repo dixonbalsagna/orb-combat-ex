@@ -1,0 +1,16 @@
+diff --git a/render/tools/town_paint_check.gd b/render/tools/town_paint_check.gd
+index f3e72a8a89c20f2a8db656acf1cdf6c0838948c9..79fec120aa44e53b8d64edec69b37a5434e3f745 100644
+--- a/render/tools/town_paint_check.gd
++++ b/render/tools/town_paint_check.gd
+@@ -49,7 +49,10 @@ func _run() -> void:
+ 	RenderTileField.town_paint = not as_before
+ 	RenderTileGround.rims = false
+ 	RenderTileStore.on = false
+-	print("     the switch in this run: townPaint %s, kept sizes off" % ("on" if RenderTileField.town_paint else "off"))
++	# A town's ground round its own houses only, as in every copy players get (places.json mask2d, row place_mask). Without it a town far off the line marks all its columns, and the line far from any house
++	# is drawn as a town's: its name there is that of whichever far town is nearer, by a few units in 20,000.
++	RenderTileField.mask2d = "--nomask" not in OS.get_cmdline_user_args()
++	print("     the switches in this run: townPaint %s, place mask %s, kept sizes off" % ["on" if RenderTileField.town_paint else "off", "on" if RenderTileField.mask2d else "off"])
+ 	for p in planets:
+ 		_one(int(p))
+ 	_ok(through == planets.size(), "%d of %d planets looked at to the end" % [through, planets.size()])
