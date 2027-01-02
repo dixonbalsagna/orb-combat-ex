@@ -1,0 +1,1077 @@
+diff --git a/sim/world/tools/room_count.gd b/sim/world/tools/room_count.gd
+new file mode 100644
+--- /dev/null
++++ b/sim/world/tools/room_count.gd
+@@ -0,0 +1,1061 @@
++extends "res://sim/world/tools/check_base.gd"
++## ROOM COUNT: a count for a design decision, with controls. It judges no feature and changes no file (the Stand-in's cities page, section 3.1; the EP's order of 1 January 2027).
++## Cities feel too dense: towers 18 to 40 body heights tall on a street 5 wide, with slivers between them. Before anything is built, this counts what some rules would leave standing.
++##   godot --headless --path . --script res://sim/world/tools/room_count.gd -- [--planets=7,4,5,9] [--size=big] [--options=T,G2,G3,F,B,G2FB,G3FB,Rh,G2F_Rh] [--widths=5,7.5,10] [--towns] [--detail]
++##
++## HOW IT COUNTS. For each planet and each option: the option's values are set IN MEMORY in the parsed data the game itself reads (settlements.json, density.json, lanes.json, field.json plans.pitchBH),
++## a match is started the game's own way (SimCore.beginMatch stepped to its end, generation 3, the new planets on, at the planet's baked first-fight start), and S.buildings is read: every place of the
++## planet, as the game laid it (WorldPlan.lay on the first line, WorldPlan.layFree and the claims everywhere else). Then the data is put back. Each standing building is joined to its plan entry
++## (WorldPlan's own memo, by place, plan index and seed) for its place in the town's own frame: u along the street, v across it, in true units (the strip's x is a map, stretched far from the line).
++## Nothing is read from or written to the field cache (WorldFieldCache.enabledOverride 0), and the plans' memo is emptied before every match: its key does not cover density.json or the pitch.
++##
++## OPTIONS (table 1). T today. G2, G3: a floor of 2 or 3 bh on the gap between two buildings of a row, and density.json's gapMul (0.4 for a city) gone. F: the row on the street at most 12 bh
++## (row_h[1] lowered; a front-row landmark over 12 moved to row 2). B, which is the same thing as R0: no rear rows, row 3 is not laid. Rh: the rear row's lane half as deep. Names join: G2FB, G2F_Rh.
++## WIDTHS (table 2). Streets 5, 7.5 and 10 bh wide, each with G2 + F + no rear rows (pitch 3W + 17) and with G2 + F + rear rows half as deep, directly behind the back street (pitch 3W + 21).
++## --towns: the gap floor and the rear-row rule also for towns (default: cities only; the lane table and the pitch are one for every place, so Rh and the widths reach towns whatever is asked).
++##
++## ROWS, per option: 1 buildings; 2 towers over 18 bh in cities; 3 skyline cover from the side; 4 buildings in a thrown body's way; 5 gaps; 6 reach into another band's streets.
++## CONTROLS (ok / FAIL rows): T laid twice is the same; T shows a gap under 1 bh; a gap floor holds; a low front row holds; no rear rows leaves none and no reach; T shows the reach the World team found.
++## Ends on "ROOM COUNT: N check(s) failed".
++
++const BH: float = 75.0
++const SEED: int = 12345
++const TOWER_BH: float = 18.0      # a tower: taller than this
++const LOW_BH: float = 12.0        # the low front row's limit, and the skyline's "tall"
++const SLIVER_BH: float = 1.0      # a gap a fighter standing sideways does not fit
++const CORRIDOR_BH: float = 1.0    # a thrown body's corridor, each side of its line
++const SHARED_BH: float = 1.0      # two buildings are side by side when their depths share at least this
++const FAR_BH: float = 40.0        # side by side: a neighbour further than this is none
++const MARGIN_BH: float = 0.01     # the controls' rounding margin
++const LABELW: int = 66
++const COLW: int = 20
++const DEFAULT_OPTIONS: Array = ["T", "G2", "G3", "F", "B", "G2FB", "G3FB", "Rh", "G2F_Rh"]
++const DEFAULT_WIDTHS: Array = [5.0, 7.5, 10.0]
++const STREETS: Array = ["front_street", "mid_street", "back_street"]
++const LANE_NAMES: Array = ["foreground", "front_street", "block_1", "mid_street", "block_2", "back_street", "background"]
++
++var fails: int = 0
++var towns: bool = false
++var detail: bool = false
++var keepArch: Dictionary = {}      # archetype id -> its deep copy, as the file has it
++var keepDen: Dictionary = {}       # "city", "town" -> density.json's entry
++var keepLanesS: Array = []         # WorldSettle's copy of the lane table
++var keepLanes: Array = []          # WorldLanes' copy
++var keepStrips: Array = []
++var keepZ: Array = [0.0, 0.0]
++var keepPitch = 32.0
++var street0: float = 5.0           # today's street width, bh
++var blocks0: float = 17.0          # today's two block rows together, bh
++var rear0: float = 8.0             # today's rear lane's depth, bh
++var pitch0: float = 32.0           # today's pitch, bh
++var lanesKnown: bool = false
++var finished: int = 0             # planets counted to their end: a script error inside a function stops only that function, and the run would go on to a verdict
++
++
++func ok(c: bool, what: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", what])
++	if not c:
++		fails += 1
++
++
++# ===================================================================== options
++
++func _mk(gap: float, front: bool, rear: int, w: float, wide: bool, label: String) -> Dictionary:
++	return {"known": true, "gap": gap, "front": front, "rear": rear, "w": w, "wide": wide, "label": label}
++
++
++## An option by its name: T, or [G2|G3][F][B|R0|Rh] with "_" anywhere. rear: 0 today's rear rows, 1 none (B and R0 are one thing), 2 half as deep.
++func _opt(text: String) -> Dictionary:
++	var s: String = text.replace("_", "")
++	var gap: float = 0.0
++	var front: bool = false
++	var rear: int = 0
++	if s == "T":
++		s = ""
++	else:
++		if s.begins_with("G2"):
++			gap = 2.0
++			s = s.substr(2)
++		elif s.begins_with("G3"):
++			gap = 3.0
++			s = s.substr(2)
++		if s.begins_with("F"):
++			front = true
++			s = s.substr(1)
++		if s == "B" or s == "R0":
++			rear = 1
++			s = ""
++		elif s == "Rh":
++			rear = 2
++			s = ""
++	var base: String = ("G%d" % int(gap) if gap > 0.0 else "") + ("F" if front else "")
++	var label: String = "T"
++	if rear == 1:
++		label = base + "B=" + ((base + "_R0") if base != "" else "R0")
++	elif rear == 2:
++		label = (base + "_Rh") if base != "" else "Rh"
++	elif base != "":
++		label = base
++	var o: Dictionary = _mk(gap, front, rear, 0.0, false, label)
++	o["known"] = s == "" and text != ""
++	return o
++
++
++## 0: the rear lane as today; 1: half as deep where it lies (its side toward the back street kept); 2: half as deep, directly behind the back street (the widths' table).
++func _laneMode(o: Dictionary) -> int:
++	if int(o.rear) != 2:
++		return 0
++	return 2 if bool(o.wide) else 1
++
++
++func _width(o: Dictionary) -> float:
++	return float(o.w) if bool(o.wide) else street0
++
++
++## The pitch an option lays its bands on, bh: today's, or for a width 3W + the two block rows + the rear row's depth under the option, never less than today's.
++func _pitch(o: Dictionary) -> float:
++	if not bool(o.wide):
++		return pitch0
++	return maxf(pitch0, 3.0 * float(o.w) + blocks0 + (0.5 * rear0 if int(o.rear) == 2 else 0.0))
++
++
++## What an option lays, as text: two options with one key are the same by construction and are laid once.
++func _key(o: Dictionary) -> String:
++	return "%.2f|%s|%d|%d|%.2f|%.2f" % [float(o.gap), str(bool(o.front)), int(o.rear), _laneMode(o), _width(o), _pitch(o)]
++
++
++# ===================================================================== the data, in memory
++
++func _archIndex(id: String) -> int:
++	var list: Array = WorldSettle.data().settlements
++	for i in range(list.size()):
++		if str(list[i].id) == id:
++			return i
++	return -1
++
++
++func _lane0(lane: String) -> Dictionary:
++	for l in keepLanes:
++		if str(l.name) == lane:
++			return l
++	return {}
++
++
++func _landmarkBh(key: String) -> float:
++	for lm in WorldSettle.data().landmarks:
++		if str(lm.key) == key:
++			return float(lm.height_bh)
++	return 0.0
++
++
++func _builds(dd: Dictionary, den: Dictionary, row: int) -> bool:
++	for r in dd.rows:
++		if int(r) == row:
++			return true
++	for r in den.rows:
++		if int(r) == row:
++			return true
++	return false
++
++
++## Today's values, kept before anything is changed.
++func _keep() -> void:
++	for id in [WorldPlanetWorld.ARCH_CITY, WorldPlanetWorld.ARCH_TOWN]:
++		keepArch[id] = (WorldSettle.data().settlements[_archIndex(id)] as Dictionary).duplicate(true)
++	for kind in ["city", "town"]:
++		keepDen[kind] = (WorldDensity.data()[kind] as Dictionary).duplicate(true)
++	WorldSettle.laneOfRow(1)   # loads WorldSettle's own copy of the lane table
++	keepLanesS = WorldSettle._lanes.duplicate(true)
++	var ld: Dictionary = WorldLanes.data()
++	keepLanes = (ld.get("lanes", []) as Array).duplicate(true)
++	keepStrips = (ld.get("strips", []) as Array).duplicate(true)
++	keepZ = [ld.get("z_front", 0.0), ld.get("z_back", 0.0)]
++	keepPitch = WorldField.data().get("plans", {}).get("pitchBH", 32.0)
++	pitch0 = float(keepPitch)
++	lanesKnown = true
++	for lane in LANE_NAMES:
++		if _lane0(lane).is_empty():
++			lanesKnown = false
++	if lanesKnown:
++		street0 = float(_lane0("front_street").top) - float(_lane0("front_street").bottom)
++		blocks0 = float(_lane0("block_1").top) - float(_lane0("block_1").bottom) + float(_lane0("block_2").top) - float(_lane0("block_2").bottom)
++		rear0 = float(_lane0("background").top) - float(_lane0("background").bottom)
++
++
++func _putBack() -> void:
++	var list: Array = WorldSettle.data().settlements
++	for id in keepArch:
++		list[_archIndex(str(id))] = (keepArch[id] as Dictionary).duplicate(true)
++	for kind in keepDen:
++		WorldDensity.data()[kind] = (keepDen[kind] as Dictionary).duplicate(true)
++	WorldSettle._lanes = keepLanesS.duplicate(true)
++	var ld: Dictionary = WorldLanes.data()
++	ld["lanes"] = keepLanes.duplicate(true)
++	ld["strips"] = keepStrips.duplicate(true)
++	ld["z_front"] = keepZ[0]
++	ld["z_back"] = keepZ[1]
++	var plans = WorldField.data().get("plans")
++	if plans is Dictionary:
++		plans["pitchBH"] = keepPitch
++
++
++## Everything this script may touch, as text: the same before the first run and after the last.
++func _dataText() -> String:
++	return JSON.stringify([WorldSettle.data(), WorldDensity.data(), WorldLanes.data(), WorldSettle._lanes, WorldField.data().get("plans", {})])
++
++
++## The lane table for streets `w` bh wide, written into both parsed copies (WorldSettle's, which generate reads, and WorldLanes', which a first-line place is laid by). The fight's line stays the front
++## street's middle and the block rows keep their depth. mode: _laneMode. Returns what it wrote, as text.
++func _setLanes(w: float, mode: int) -> String:
++	var f0: Dictionary = _lane0("front_street")
++	var mid: float = 0.5 * (float(f0.top) + float(f0.bottom))
++	var d1: float = float(_lane0("block_1").top) - float(_lane0("block_1").bottom)
++	var d2: float = float(_lane0("block_2").top) - float(_lane0("block_2").bottom)
++	var rearGap: float = float(_lane0("back_street").bottom) - float(_lane0("background").top)
++	var fgGap: float = float(_lane0("foreground").bottom) - float(f0.top)
++	var fgD: float = float(_lane0("foreground").top) - float(_lane0("foreground").bottom)
++	var t: Dictionary = {}
++	t["front_street"] = [mid + 0.5 * w, mid - 0.5 * w]
++	t["block_1"] = [float(t["front_street"][1]), float(t["front_street"][1]) - d1]
++	t["mid_street"] = [float(t["block_1"][1]), float(t["block_1"][1]) - w]
++	t["block_2"] = [float(t["mid_street"][1]), float(t["mid_street"][1]) - d2]
++	t["back_street"] = [float(t["block_2"][1]), float(t["block_2"][1]) - w]
++	var rearTop: float = float(t["back_street"][1]) - (0.0 if mode == 2 else rearGap)
++	t["background"] = [rearTop, rearTop - (rear0 if mode == 0 else 0.5 * rear0)]
++	t["foreground"] = [float(t["front_street"][0]) + fgGap + fgD, float(t["front_street"][0]) + fgGap]
++	var ld: Dictionary = WorldLanes.data()
++	for list in [WorldSettle._lanes, ld.get("lanes", [])]:
++		for l in list:
++			if t.has(str(l.name)):
++				l["top"] = t[str(l.name)][0]
++				l["bottom"] = t[str(l.name)][1]
++	var strips: Array = ld.get("strips", [])
++	for i in range(mini(strips.size(), keepStrips.size())):   # a street's pavement, kerbs and carriageway keep their shares of it
++		var s0: Dictionary = keepStrips[i]
++		var lane: String = str(s0.lane)
++		if not t.has(lane):
++			continue
++		var old: Dictionary = _lane0(lane)
++		var k: float = (float(t[lane][0]) - float(t[lane][1])) / maxf(float(old.top) - float(old.bottom), 0.001)
++		strips[i]["top"] = float(t[lane][0]) - (float(old.top) - float(s0.top)) * k
++		strips[i]["bottom"] = float(t[lane][0]) - (float(old.top) - float(s0.bottom)) * k
++	ld["z_front"] = t["front_street"][0]
++	ld["z_back"] = t["back_street"][1]
++	var text := PackedStringArray()
++	for lane in LANE_NAMES:
++		var was: Dictionary = _lane0(lane)
++		text.append("%s %s..%s -> %s..%s" % [lane, str(was.top), str(was.bottom), str(t[lane][0]), str(t[lane][1])])
++	return ", ".join(text)
++
++
++## Sets an option's values in memory, in the parsed data the game reads. Returns the lines that say what changed, before and after.
++func _apply(o: Dictionary) -> PackedStringArray:
++	var said := PackedStringArray()
++	var gap: float = float(o.gap)
++	var kinds: Array = [["city", WorldPlanetWorld.ARCH_CITY]]
++	if towns:
++		kinds.append(["town", WorldPlanetWorld.ARCH_TOWN])
++	for kn in kinds:
++		var kind: String = str(kn[0])
++		var sd: Dictionary = WorldSettle.data().settlements[_archIndex(str(kn[1]))]
++		var den: Dictionary = WorldDensity.data()[kind]
++		if gap > 0.0:
++			var gm: float = float(den.gapMul)
++			said.append("density.json %s.gapMul %s -> 1" % [kind, str(den.gapMul)])
++			den["gapMul"] = 1.0
++			for dd in sd.districts:
++				var g: Array = dd.gap_bh
++				var now: Array = [maxf(float(g[0]), gap), maxf(float(g[1]), gap)]
++				said.append("settlements.json %s/%s gap_bh %s (laid today as %.2f to %.2f) -> %s" % [str(sd.id), str(dd.name), str(g), float(g[0]) * gm, float(g[1]) * gm, str(now)])
++				dd["gap_bh"] = now
++		if bool(o.front):
++			for dd in sd.districts:
++				var tall: float = float(dd.height_bh.max)
++				for kd in dd.kinds:
++					if kd.has("height_bh"):
++						tall = maxf(tall, float(kd.height_bh.max))
++				var rh: Array = dd.row_h
++				var low: float = minf(float(rh[1]), LOW_BH / maxf(tall, 0.001))
++				if low < float(rh[1]):
++					var nowH: Array = rh.duplicate()
++					nowH[1] = low
++					said.append("settlements.json %s/%s row_h %s -> %s (its tallest kind is %.0f bh)" % [str(sd.id), str(dd.name), str(rh), str(nowH), tall])
++					dd["row_h"] = nowH
++				for lm in dd.get("landmarks", []):
++					if int(lm.row) == 1 and _landmarkBh(str(lm.key)) > LOW_BH and _builds(dd, den, 2):
++						said.append("settlements.json %s/%s landmark %s (%.0f bh) row 1 -> 2" % [str(sd.id), str(dd.name), str(lm.key), _landmarkBh(str(lm.key))])
++						lm["row"] = 2
++		if int(o.rear) == 1:
++			var dr: Array = []
++			for r in den.rows:
++				if int(r) != 3:
++					dr.append(r)
++			said.append("density.json %s.rows %s -> %s" % [kind, str(den.rows), str(dr)])
++			den["rows"] = dr
++			for dd in sd.districts:
++				var rr: Array = []
++				for r in dd.rows:
++					if int(r) != 3:
++						rr.append(r)
++				if rr.size() != (dd.rows as Array).size() and not rr.is_empty():
++					said.append("settlements.json %s/%s rows %s -> %s" % [str(sd.id), str(dd.name), str(dd.rows), str(rr)])
++					dd["rows"] = rr
++	var mode: int = _laneMode(o)
++	if lanesKnown and (mode != 0 or absf(_width(o) - street0) > 0.0001):
++		said.append("lanes.json, both parsed copies, every place (top..bottom, bh): " + _setLanes(_width(o), mode))
++	if absf(_pitch(o) - pitch0) > 0.0001:
++		var plans = WorldField.data().get("plans")
++		if plans is Dictionary:
++			said.append("field.json plans.pitchBH %s -> %s" % [str(keepPitch), str(_pitch(o))])
++			plans["pitchBH"] = _pitch(o)
++	if said.is_empty():
++		said.append("nothing: today's data")
++	return said
++
++
++# ===================================================================== reading a laid planet
++
++## The plans the match just laid its places from: WorldPlan's own memo, read by key (seed/place/kind/...). place -> [[the plan, its shift is 0], ...].
++func _plans(sd: int) -> Dictionary:
++	var out: Dictionary = {}
++	for key in WorldPlan._memo:
++		var parts: PackedStringArray = str(key).split("/")
++		if parts.size() < 6 or parts[0].to_int() != sd:
++			continue
++		var id: int = parts[1].to_int()
++		if not out.has(id):
++			out[id] = []
++		out[id].append([WorldPlan._memo[key], parts[5] == "0" or parts[5].begins_with("0|")])
++	return out
++
++
++## A standing building's plan entry: [the entry, its plan], or [] when no plan of its place has that index with that seed (a place laid by the chord's layout).
++func _entry(cands: Array, first: bool, pi: int, sd: float) -> Array:
++	var got: Array = []
++	for c in cands:
++		var list: Array = c[0].b
++		if pi < 0 or pi >= list.size() or float(list[pi].seed) != sd:
++			continue
++		if got.is_empty() or bool(c[1]) != first:   # of two plans of one place: a first-line place's is the shifted one, a far place's the unshifted
++			got = [list[pi], c[0]]
++	return got
++
++
++## Where a plan's bands lie across the street: the offset of band 0's lane table (shift), the worst disagreement among its buildings (dev, units), the bands it has.
++func _frame(geo: Dictionary, pitch: float) -> Dictionary:
++	var shift: float = 0.0
++	var dev: float = 0.0
++	var got: bool = false
++	var bands: Dictionary = {}
++	for e in geo.b:
++		var ln: Dictionary = WorldSettle.laneOfRow(int(e.row))
++		if ln.is_empty():
++			continue
++		var vk: float = float(e.z) - 0.5 * (float(ln.top) + float(ln.bottom)) * BH   # a scenery lane's building is centred in it
++		if str(ln.kind) == "block":
++			vk = float(e.z) + 0.5 * float(e.d) - float(ln.top) * BH   # a block's is flush to its street
++		var s: float = vk - float(int(e.band)) * pitch
++		if not got:
++			got = true
++			shift = s
++		else:
++			dev = maxf(dev, absf(s - shift))
++		bands[int(e.band)] = true
++	return {"shift": shift, "dev": dev, "bands": bands}
++
++
++## The length of the union of stretches [a, b] inside [lo, hi].
++func _cover(list: Array, lo: float, hi: float) -> float:
++	var cut: Array = []
++	for s in list:
++		var a: float = maxf(float(s[0]), lo)
++		var b: float = minf(float(s[1]), hi)
++		if b > a:
++			cut.append([a, b])
++	cut.sort_custom(func(p, q): return float(p[0]) < float(q[0]))
++	var total: float = 0.0
++	var upto: float = lo
++	for s in cut:
++		var a: float = maxf(float(s[0]), upto)
++		if float(s[1]) > a:
++			total += float(s[1]) - a
++			upto = float(s[1])
++	return total
++
++
++func _gapNew() -> Dictionary:
++	return {"n": 0, "under": 0, "neg": 0, "least": 1.0e30}
++
++
++func _gapAdd(acc: Dictionary, gap: float) -> void:
++	acc["n"] = int(acc["n"]) + 1
++	if gap < SLIVER_BH:
++		acc["under"] = int(acc["under"]) + 1
++	if gap < -MARGIN_BH:
++		acc["neg"] = int(acc["neg"]) + 1
++	if gap < float(acc["least"]):
++		acc["least"] = gap
++
++
++func _reachAdd(acc: Dictionary, street: String, reach: float) -> void:
++	if not acc.has(street):
++		acc[street] = [0.0, 0]
++	var a: Array = acc[street]
++	a[0] = maxf(float(a[0]), reach)
++	a[1] = int(a[1]) + 1
++
++
++func _reachMost(acc: Dictionary) -> float:
++	var most: float = 0.0
++	for street in acc:
++		most = maxf(most, float(acc[street][0]))
++	return most
++
++
++## The gaps between neighbours in the generator's own rows (one band's one row), bh: plain pairs, pairs across a district's edge, pairs with a landmark.
++func _rowGaps(recs: Array, plain: Dictionary, edge: Dictionary, lm: Dictionary) -> void:
++	var rows: Dictionary = {}
++	for r in recs:
++		var key: int = (int(r.band) + 16) * 8 + int(r.row)
++		if not rows.has(key):
++			rows[key] = []
++		rows[key].append(r)
++	for key in rows:
++		var line: Array = rows[key]
++		line.sort_custom(func(p, q): return float(p.l) < float(q.l))
++		for k in range(line.size() - 1):
++			var a: Dictionary = line[k]
++			var c: Dictionary = line[k + 1]
++			var gap: float = (float(c.l) - float(a.r)) / BH
++			if bool(a.lm) or bool(c.lm):
++				_gapAdd(lm, gap)
++			elif int(a.dist) != int(c.dist):
++				_gapAdd(edge, gap)
++			else:
++				_gapAdd(plain, gap)
++
++
++## The gaps between buildings that stand side by side on the ground, whatever band and row the plan gave them: each building and the next along the street whose depth shares SHARED_BH with its own.
++func _sideGaps(recs: Array, acc: Dictionary) -> void:
++	var all: Array = recs.duplicate()
++	all.sort_custom(func(p, q): return float(p.l) < float(q.l))
++	for k in range(all.size()):
++		var a: Dictionary = all[k]
++		for m in range(k + 1, all.size()):
++			var c: Dictionary = all[m]
++			if float(c.l) - float(a.r) > FAR_BH * BH:
++				break
++			if minf(float(a.f), float(c.f)) - maxf(float(a.k), float(c.k)) < SHARED_BH * BH:
++				continue
++			_gapAdd(acc, (float(c.l) - float(a.r)) / BH)
++			break
++
++
++func _blank() -> Dictionary:
++	return {
++		"n": 0, "nCity": 0, "nTown": 0, "joined": 0, "cityJoined": 0, "widthMiss": 0, "twoPlans": 0, "plans": 0,
++		"cities": 0, "empty": 0, "noMain": 0, "frontOver": 0, "laneFrontOver": 0, "row3City": 0, "towerLoose": 0,
++		"dev": 0.0, "frontTall": 0.0, "sig": "",
++		"towers": [], "towerRows": [0, 0, 0, 0], "sky": [], "wall": [], "stMain": [], "rowMain": [], "rowRate": [], "stAll": [], "rowAll": [], "bands": [],
++		"cityCount": {},
++		"gapPlain": _gapNew(), "gapEdge": _gapNew(), "gapLm": _gapNew(), "gapSide": _gapNew(), "tGap": _gapNew(),
++		"reach": {}, "reachPlan": {},
++	}
++
++
++## The figures of one laid planet (the options' values still in force: the lane table and the pitch read here are the ones it was laid with).
++func _measure(S: SimState, P: WorldPlanet.Planet, tag: String) -> Dictionary:
++	var pitch: float = float(WorldField.data().get("plans", {}).get("pitchBH", 32.0)) * BH
++	var plans: Dictionary = _plans(int(P.seed))
++	var nFirst: int = mini(int(S.bFirst), S.buildings.size())
++	var ring: Dictionary = {}
++	for i in range(nFirst):
++		ring[int(S.buildings[i].place)] = true
++	var lane1: Dictionary = WorldSettle.laneOfRow(1)
++	var top1: float = float(lane1.top) * BH
++	var bottom1: float = float(lane1.bottom) * BH
++	var rowMid: float = 0.5 * (top1 + bottom1)
++	var streets: Array = []   # [name, top, bottom], units, in a band's own frame
++	var streetMid: float = 0.0
++	for l in WorldLanes.data().get("lanes", []):
++		if str(l.kind) == "street":
++			streets.append([str(l.name), float(l.top) * BH, float(l.bottom) * BH])
++			if str(l.name) == "front_street":
++				streetMid = 0.5 * (float(l.top) + float(l.bottom)) * BH
++	var R: Dictionary = _blank()
++	for s in streets:
++		R["reach"][str(s[0])] = [0.0, 0]
++		R["reachPlan"][str(s[0])] = [0.0, 0]
++	for id in plans:
++		R["plans"] = int(R["plans"]) + 1
++		if (plans[id] as Array).size() > 1:
++			R["twoPlans"] = int(R["twoPlans"]) + 1
++	var by: Dictionary = {}         # place -> its joined buildings, in the town's frame
++	var geos: Dictionary = {}       # place -> the plan it was laid from
++	var towersBy: Dictionary = {}
++	var countBy: Dictionary = {}
++	var sig: int = S.buildings.size()
++	var towerRows: Array = R["towerRows"]
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		var id: int = int(b.place)
++		var hb: float = float(b.h) / BH
++		sig = (sig * 31 + id * 7 + int(b.plan) * 13 + int(hb * 16.0) + int(b.landmark) * 3) % 1000000007
++		var city: bool = id >= 0 and id < int(P.n) and int(P.kind[id]) == WorldPlanet.KIND_CITY
++		var tower: bool = hb > TOWER_BH + MARGIN_BH
++		R["n"] = int(R["n"]) + 1
++		countBy[id] = int(countBy.get(id, 0)) + 1
++		if city:
++			R["nCity"] = int(R["nCity"]) + 1
++			if tower:
++				towersBy[id] = int(towersBy.get(id, 0)) + 1
++			if i < nFirst and int(b.row) == 1 and hb > LOW_BH + MARGIN_BH:
++				R["laneFrontOver"] = int(R["laneFrontOver"]) + 1
++		else:
++			R["nTown"] = int(R["nTown"]) + 1
++		var hit: Array = _entry(plans.get(id, []), ring.has(id), int(b.plan), float(b.seed))
++		if hit.is_empty():
++			if city and tower:
++				R["towerLoose"] = int(R["towerLoose"]) + 1
++			continue
++		var e: Dictionary = hit[0]
++		var geo: Dictionary = hit[1]
++		R["joined"] = int(R["joined"]) + 1
++		if not geos.has(id):
++			geos[id] = geo
++		var tw: float = float(e.w)   # its true width: the plan's (a far building's w in the state is its width on the strip map)
++		if int(e.get("landmark", 0)) > 0 and int(b.landmark) == 0 and e.has("was"):
++			tw = minf(tw, float(e.was.w))   # a landmark that went back to the plain building it was (WorldPlan.oneSet)
++		if i < nFirst and absf(float(b.w) - tw) > 0.01:
++			R["widthMiss"] = int(R["widthMiss"]) + 1
++		var u: float = float(e.x) - float(geo.xc)
++		var v: float = float(e.z)
++		var d: float = float(b.d)
++		var prow: int = int(e.row)
++		if city:
++			R["cityJoined"] = int(R["cityJoined"]) + 1
++			if prow == 1:
++				R["frontTall"] = maxf(float(R["frontTall"]), hb)
++				if hb > LOW_BH + MARGIN_BH:
++					R["frontOver"] = int(R["frontOver"]) + 1
++			if prow == 3:
++				R["row3City"] = int(R["row3City"]) + 1
++			if tower and prow >= 0 and prow <= 3:
++				towerRows[prow] = int(towerRows[prow]) + 1
++		if not by.has(id):
++			by[id] = []
++		by[id].append({"l": u - 0.5 * tw, "r": u + 0.5 * tw, "f": v + 0.5 * d, "k": v - 0.5 * d, "v": v, "d": d, "h": hb, "band": int(e.band), "row": prow, "dist": int(e.district), "lm": int(e.get("landmark", 0)) > 0})
++	R["sig"] = "%d/%d" % [S.buildings.size(), sig]
++	for id in range(int(P.n)):
++		var recs: Array = by.get(id, [])
++		if int(P.kind[id]) != WorldPlanet.KIND_CITY:
++			_rowGaps(recs, R["tGap"], R["tGap"], R["tGap"])
++			continue
++		R["cities"] = int(R["cities"]) + 1
++		R["cityCount"]["%s/%d" % [tag, id]] = int(countBy.get(id, 0))
++		R["towers"].append(int(towersBy.get(id, 0)))
++		if not countBy.has(id):
++			R["empty"] = int(R["empty"]) + 1
++		var rad: float = float(P.rad[id])
++		var tall: Array = []
++		for r in recs:
++			if float(r.h) > LOW_BH + MARGIN_BH:
++				tall.append([r.l, r.r])
++		var sky: float = _cover(tall, -rad, rad) / (2.0 * rad)
++		R["sky"].append(sky)
++		_rowGaps(recs, R["gapPlain"], R["gapEdge"], R["gapLm"])
++		_sideGaps(recs, R["gapSide"])
++		if not geos.has(id):
++			R["noMain"] = int(R["noMain"]) + 1
++			continue
++		var geo: Dictionary = geos[id]
++		var fr: Dictionary = _frame(geo, pitch)
++		R["dev"] = maxf(float(R["dev"]), float(fr.dev))
++		var bandList: Array = []   # [band, where its lane table's 0 lies across the town, half its length]
++		for kb in fr.bands:
++			var vk: float = float(fr.shift) + float(int(kb)) * pitch
++			bandList.append([int(kb), vk, sqrt(maxf(rad * rad - vk * vk, 0.0))])
++		R["bands"].append(bandList.size())
++		var metMain: int = -1
++		var rowMain: int = -1
++		var wallShare: float = 0.0
++		for bd in bandList:
++			var vk: float = float(bd[1])
++			var halfLen: float = float(bd[2])
++			if halfLen < 10.0 * BH:
++				continue
++			var metS: int = 0
++			var metR: int = 0
++			for r in recs:
++				if float(r.r) <= -halfLen or float(r.l) >= halfLen:
++					continue
++				if absf(float(r.v) - (vk + streetMid)) <= 0.5 * float(r.d) + CORRIDOR_BH * BH:
++					metS += 1
++				if absf(float(r.v) - (vk + rowMid)) <= 0.5 * float(r.d) + CORRIDOR_BH * BH:
++					metR += 1
++			var per: float = 100.0 * BH / (2.0 * halfLen)
++			R["stAll"].append(float(metS) * per)
++			R["rowAll"].append(float(metR) * per)
++			if int(bd[0]) != 0:
++				continue
++			metMain = metS
++			rowMain = metR
++			R["stMain"].append(metS)
++			R["rowMain"].append(metR)
++			R["rowRate"].append(float(metR) * per)
++			var wall: Array = []   # over 12 bh, with at least SHARED_BH of its depth in the main street's first block row
++			for r in recs:
++				if float(r.h) > LOW_BH + MARGIN_BH and minf(float(r.f), vk + top1) - maxf(float(r.k), vk + bottom1) >= SHARED_BH * BH:
++					wall.append([r.l, r.r])
++			wallShare = _cover(wall, -halfLen, halfLen) / (2.0 * halfLen)
++			R["wall"].append(wallShare)
++		if metMain < 0:
++			R["noMain"] = int(R["noMain"]) + 1
++		# the reach of one band's buildings into another band's streets: those that stand, then every building of the plan
++		for r in recs:
++			for bd in bandList:
++				if int(bd[0]) == int(r.band) or float(r.r) <= -float(bd[2]) or float(r.l) >= float(bd[2]):
++					continue
++				for s in streets:
++					var reach: float = (minf(float(r.f), float(bd[1]) + float(s[1])) - maxf(float(r.k), float(bd[1]) + float(s[2]))) / BH
++					if reach > MARGIN_BH:
++						_reachAdd(R["reach"], str(s[0]), reach)
++		for e in geo.b:
++			var pu: float = float(e.x) - float(geo.xc)
++			for bd in bandList:
++				if int(bd[0]) == int(e.band) or pu + 0.5 * float(e.w) <= -float(bd[2]) or pu - 0.5 * float(e.w) >= float(bd[2]):
++					continue
++				for s in streets:
++					var reachP: float = (minf(float(e.z) + 0.5 * float(e.d), float(bd[1]) + float(s[1])) - maxf(float(e.z) - 0.5 * float(e.d), float(bd[1]) + float(s[2]))) / BH
++					if reachP > MARGIN_BH:
++						_reachAdd(R["reachPlan"], str(s[0]), reachP)
++		if detail:
++			print("      city %d%s: %d buildings (%d joined), %d towers, skyline %.0f%%, %d bands, main street: %d in its middle, %d in its block row, wall %.0f%%" % [id, " (on the first line)" if ring.has(id) else "", int(countBy.get(id, 0)), recs.size(), int(towersBy.get(id, 0)), 100.0 * sky, bandList.size(), metMain, rowMain, 100.0 * wallShare])
++	return R
++
++
++# ===================================================================== printing
++
++func _pct(vals: Array) -> Array:
++	var out: Array = []
++	for v in vals:
++		out.append(100.0 * float(v))
++	return out
++
++
++## least/middle/most of a list.
++func _lmm(vals: Array, fmt: String) -> String:
++	if vals.is_empty():
++		return "-"
++	var s: Array = vals.duplicate()
++	s.sort()
++	return "%s/%s/%s" % [fmt % s[0], fmt % s[s.size() / 2], fmt % s[s.size() - 1]]
++
++
++func _least(acc: Dictionary) -> String:
++	return ("%.2f" % float(acc["least"])) if int(acc["n"]) > 0 else "-"
++
++
++func _under(acc: Dictionary) -> String:
++	if int(acc["n"]) <= 0:
++		return "-"
++	return "%.0f%% of %d" % [100.0 * float(int(acc["under"])) / float(int(acc["n"])), int(acc["n"])]
++
++
++func _reach(acc: Dictionary, counts: bool) -> String:
++	var parts := PackedStringArray()
++	for street in STREETS:
++		var a: Array = acc.get(street, [0.0, 0])
++		parts.append(("%d" % int(a[1])) if counts else ("%.2f" % float(a[0])))
++	return "/".join(parts)
++
++
++## One option's column: [[the row's name, its cell], ...]. T: today's figures, for the row that sets a city against today.
++func _cells(R: Dictionary, T: Dictionary) -> Array:
++	var out: Array = []
++	var towers: int = 0
++	for t in R["towers"]:
++		towers += int(t)
++	var against: Array = []
++	var today: Dictionary = T.get("cityCount", {})
++	for key in R["cityCount"]:
++		var was: int = int(today.get(key, 0))
++		if was > 0:
++			against.append(100.0 * float(int(R["cityCount"][key])) / float(was))
++	var byRow: Array = R["towerRows"]
++	out.append(["1  buildings in all, every place of the planet", "%d" % int(R["n"])])
++	out.append(["   of them in cities | in towns", "%d | %d" % [int(R["nCity"]), int(R["nTown"])]])
++	out.append(["   a city holds: least/middle/most", _lmm((R["cityCount"] as Dictionary).values(), "%d")])
++	out.append(["   a city holds, against today (T is 100)", _lmm(against, "%.0f")])
++	out.append(["   a city's depth in bands: least/middle/most", _lmm(R["bands"], "%d")])
++	out.append(["2  towers (over 18 bh) in cities, total", "%d" % towers])
++	out.append(["   in a city: least/middle/most", _lmm(R["towers"], "%d")])
++	out.append(["   by the plan's row 1|2|3 (no plan found)", "%d|%d|%d (%d)" % [int(byRow[1]), int(byRow[2]), int(byRow[3]), int(R["towerLoose"])]])
++	out.append(["3  skyline cover from the side, share of the city's width in 100", _lmm(_pct(R["sky"]), "%.0f")])
++	out.append(["   wall on the main street: over 12 bh in its block row, in 100", _lmm(_pct(R["wall"]), "%.0f")])
++	out.append(["4  in a thrown body's way: the main street's middle", _lmm(R["stMain"], "%d")])
++	out.append(["   the main street's first block row", _lmm(R["rowMain"], "%d")])
++	out.append(["   the same, for each 100 bh of street", _lmm(R["rowRate"], "%.0f")])
++	out.append(["   every band's first block row, for each 100 bh", _lmm(R["rowAll"], "%.0f")])
++	out.append(["   every band's street middle, for each 100 bh", _lmm(R["stAll"], "%.0f")])
++	out.append(["5  narrowest gap in one row, bh (plain neighbours)", _least(R["gapPlain"])])
++	out.append(["   gaps under 1 bh in one row (of how many)", _under(R["gapPlain"])])
++	out.append(["   narrowest at a district's edge | beside a landmark", "%s | %s" % [_least(R["gapEdge"]), _least(R["gapLm"])]])
++	out.append(["   under 1 bh at a district's edge | beside a landmark", "%d | %d" % [int(R["gapEdge"]["under"]), int(R["gapLm"]["under"])]])
++	out.append(["   side by side on the ground: narrowest, bh", _least(R["gapSide"])])
++	out.append(["   side by side: under 1 bh (of how many)", _under(R["gapSide"])])
++	out.append(["   side by side: standing in one another, in the town's frame", "%d" % int(R["gapSide"]["neg"])])
++	out.append(["   towns, one row: narrowest | under 1 bh", "%s | %s" % [_least(R["tGap"]), _under(R["tGap"])]])
++	out.append(["6  reach into another band's street, bh: front/middle/back", _reach(R["reach"], false)])
++	out.append(["   buildings that reach: front/middle/back", _reach(R["reach"], true)])
++	out.append(["   the plan's reach, before overlaps are refused, bh", _reach(R["reachPlan"], false)])
++	return out
++
++
++func _table(title: String, labels: Array, runs: Array, T: Dictionary) -> void:
++	print(title)
++	var cols: Array = []
++	for R in runs:
++		cols.append(_cells(R, T))
++	var line: String = "  " + "option".rpad(LABELW)
++	for l in labels:
++		line += (str(l) + " ").rpad(COLW)
++	print(line)
++	if cols.is_empty():
++		return
++	for j in range((cols[0] as Array).size()):
++		line = "  " + str(cols[0][j][0]).rpad(LABELW)
++		for c in cols:
++			line += (str(c[j][1]) + " ").rpad(COLW)
++		print(line)
++
++
++## Adds one planet's figures to the figures of several.
++func _merge(into: Dictionary, R: Dictionary) -> void:
++	if into.is_empty():
++		for key in R:
++			var v0 = R[key]
++			into[key] = v0.duplicate(true) if (v0 is Array or v0 is Dictionary) else v0
++		return
++	for key in R:
++		var v = R[key]
++		if key == "sig":
++			into[key] = str(into[key]) + "+" + str(v)
++		elif key == "towerRows":
++			for i in range(4):
++				into[key][i] = int(into[key][i]) + int(v[i])
++		elif key == "cityCount":
++			(into[key] as Dictionary).merge(v)
++		elif key == "reach" or key == "reachPlan":
++			for street in v:
++				var a: Array = into[key].get(street, [0.0, 0])
++				into[key][street] = [maxf(float(a[0]), float(v[street][0])), int(a[1]) + int(v[street][1])]
++		elif v is Dictionary:   # a gap counter
++			var g: Dictionary = into[key]
++			g["n"] = int(g["n"]) + int(v["n"])
++			g["under"] = int(g["under"]) + int(v["under"])
++			g["neg"] = int(g["neg"]) + int(v["neg"])
++			g["least"] = minf(float(g["least"]), float(v["least"]))
++		elif v is Array:
++			(into[key] as Array).append_array(v)
++		elif v is float:
++			into[key] = maxf(float(into[key]), float(v))
++		elif v is int:
++			into[key] = int(into[key]) + int(v)
++
++
++func _switches() -> Array:
++	var ranges: bool = WorldRanges.isOn()
++	var bank = WorldLakes.data().get("bank")
++	return [
++		["ocean.json enabled", WorldDeep.on()],
++		["ranges.json enabled", ranges],
++		["giants.json enabled", not WorldRanges.rule.is_empty()],
++		["water.json flood.enabled", WorldFill.floodOn()],
++		["lakes.json bank.on", bank is Dictionary and bank.get("on", false) == true],
++		["craters.json globe.cutOnly", WorldCraters.globeCutOnly()],
++		["craters.json globe.flattenHeld", WorldCraters.globeFlattenHeld()],
++		["starts.json set new-planet", WorldStarts.setName() == "new-planet"],
++		["places-new-planet.json in use", WorldPlacesTable.used()],
++		["field.json plans.enabled", WorldPlan.enabled()],
++		["plans.everywhere", WorldPlan.everywhere()],
++		["plans.align", WorldPlan.aligning()],
++		["density.json enabled", WorldDensity.enabled()],
++	]
++
++
++## Prints the switches as the running game has them; true when every one is on.
++func _sayOn(at: String) -> bool:
++	var all: bool = true
++	var text := PackedStringArray()
++	for s in _switches():
++		text.append("%s %s" % [str(s[0]), "ON" if bool(s[1]) else "OFF"])
++		all = all and bool(s[1])
++	print("  SWITCHES %s, read back from the running game: %s" % [at, "; ".join(text)])
++	print("  SWITCHES %s: the towns' table differs from its data in %s (none: it is in date)" % [at, str(WorldPlacesTable.changed())])
++	return all
++
++
++func _commit() -> String:
++	var env: String = OS.get_environment("GITHUB_SHA")
++	if env != "":
++		return "%s (GITHUB_SHA: the commit GitHub checked out, the pushed one, not its base)" % env
++	var head: String = ""
++	if FileAccess.file_exists("res://.git/HEAD"):
++		head = FileAccess.get_file_as_string("res://.git/HEAD").strip_edges()
++		if head.begins_with("ref: ") and FileAccess.file_exists("res://.git/" + head.substr(5)):
++			head = FileAccess.get_file_as_string("res://.git/" + head.substr(5)).strip_edges()
++	return head if head != "" else "not known to the script (no GITHUB_SHA, no .git/HEAD it can read)"
++
++
++# ===================================================================== one run, one planet
++
++## One option on one planet: its values set, a match started the game's own way, the planet read, the data put back.
++func _run(G, fixed: Dictionary, o: Dictionary) -> Dictionary:
++	var t1: int = Time.get_ticks_msec()
++	_putBack()   # today's data first, whatever the run before left (a run stopped by a script error puts nothing back)
++	_apply(o)
++	WorldPlan._memo.clear()   # the plans are memoised under hashes that cover neither density.json nor the pitch (WorldField.dataHash is made once): every option lays its own
++	var S: SimState = SimCore.createSim()
++	var job = SimCore.beginMatch(S, SEED, {"p1": true, "p2": true}, fixed.duplicate(true))
++	while not job.step():
++		pass
++	var ringIds: Dictionary = {}
++	for i in range(mini(int(S.bFirst), S.buildings.size())):
++		ringIds[int(S.buildings[i].place)] = true
++	var out: Dictionary = {"R": {}, "setup": job.setup, "played": str(G.played(S)), "gen": int(S.planetGen), "cols": int(S.planetNC), "field": S.frame != null, "moved": int(S.startMoved), "wet": float(S.startWet),
++		"refused": bool(job.refused), "ring": ringIds.keys(), "memo": WorldPlan._memo.size(), "cities": 0, "towns": 0, "deep": false, "secs": 0.0}
++	if S.frame != null and int(S.planetGen) == 3:
++		var P: WorldPlanet.Planet = SimField._planet(int(S.frame.seed), int(S.frame.gen))
++		for id in range(int(P.n)):
++			if int(P.kind[id]) == WorldPlanet.KIND_CITY:
++				out["cities"] = int(out["cities"]) + 1
++			else:
++				out["towns"] = int(out["towns"]) + 1
++		out["deep"] = bool(P.deepSea)
++		out["R"] = _measure(S, P, str(int(P.seed)))
++	SimCore.dispose(S)
++	_putBack()
++	out["secs"] = float(Time.get_ticks_msec() - t1) / 1000.0
++	return out
++
++
++func _doPlanet(G, planet: int, size: String, order: Array, table1: Array, table2: Array, grand: Dictionary) -> void:
++	var t0: int = Time.get_ticks_msec()
++	var su: Dictionary = G.setup(planet, size)
++	var want: int = WorldPlanetSize.colsOf(su)
++	var tag: String = "planet %d, %s" % [planet, size]
++	print("")
++	print("PLANET %d, size %s (%d columns asked), generation 3 asked; first-fight start %s" % [planet, size, want, "named by the baked starts" if su.has("arena") else "NOT in the baked starts: the match is at the touch-down"])
++	ok(su.has("arena"), "%s: the baked starts file gives this planet a first-fight start (it is in date: %s)" % [tag, str(str(WorldStarts.bakedData().get("ground", "")) == WorldStarts.groundKey())])
++	var done: Dictionary = {}   # an option's key -> its figures
++	var fixed: Dictionary = su
++	var line0: String = ""
++	var T: Dictionary = {}
++	var again: Dictionary = {}
++	var moved: int = 0
++	for k in range(order.size() + 1):
++		var o: Dictionary = order[k] if k < order.size() else order[0]
++		var last: bool = k == order.size()
++		var key: String = _key(o)
++		if done.has(key) and not last:
++			continue
++		print("  ... %s: laying %s%s (%d of %d), %.0f s so far" % [tag, str(o.label), " a second time" if last else "", k + 1, order.size() + 1, float(Time.get_ticks_msec() - t0) / 1000.0])
++		var r: Dictionary = _run(G, fixed, o)
++		var line: String = str((r.setup as Dictionary).get("arena", "none"))
++		if k == 0:
++			fixed = (r.setup as Dictionary).duplicate(true)   # every option is laid on the line T ended on (the baked starts go out of date with the data an option changes)
++			line0 = line
++			print("  PLAYED %s: %s; SimConst.PLANET_NC %d; %d cities and %d towns (sizes.json asks %s); made with the deep seas %s; start moved %d, water under it %.1f; the first line's places %s" % [tag, str(r.played), SimConst.PLANET_NC, int(r.cities), int(r.towns), str(WorldPlanetSize.placesFor(want)), str(r.deep), int(r.moved), float(r.wet), str(r.ring)])
++			ok(_sayOn("after %s's first match" % tag), "%s: the new planets' switches are all on after the match was started" % tag)
++		if line != line0:
++			moved += 1
++		if bool(r.refused) or int(r.gen) != 3 or not bool(r.field) or int(r.cols) != want or (r.R as Dictionary).is_empty():
++			ok(false, "%s, %s: the match is a generation 3 field world of %d columns (it is generation %d, %d columns, %s): NOT COUNTED" % [tag, str(o.label), want, int(r.gen), int(r.cols), "a field world" if bool(r.field) else "no field world"])
++			continue
++		var R: Dictionary = r.R
++		print("      %s, %s: %s buildings, %d plans laid afresh, %d joined to their plan, %.0f s" % [tag, str(o.label), str(R["sig"]), int(r.memo), int(R["joined"]), float(r.secs)])
++		if last:
++			again = R
++		else:
++			done[key] = R
++			if k == 0:
++				T = R
++	if T.is_empty():
++		ok(false, "%s: today's planet was not counted, so nothing is" % tag)
++		return
++	# the tables
++	for tb in [["TABLE 1, %s: the options" % tag, table1], ["TABLE 2, %s: street widths (every column but T has the gap floor of 2 and the low front row; R0 no rear rows, Rh rear rows half as deep behind the back street)" % tag, table2]]:
++		var labels: Array = []
++		var runs: Array = []
++		for o in tb[1]:
++			if done.has(_key(o)):
++				labels.append(o.label)
++				runs.append(done[_key(o)])
++		if runs.size() > 1 or str(tb[0]).begins_with("TABLE 1"):
++			print("")
++			_table(str(tb[0]), labels, runs, T)
++	print("")
++	# the controls
++	var towers: int = 0
++	for t in T["towers"]:
++		towers += int(t)
++	ok(int(T["n"]) > 0 and int(T["cities"]) > 0 and towers > 0 and int(T["gapPlain"]["n"]) > 0, "%s, T: there is something to count: %d buildings, %d cities, %d towers, %d gaps" % [tag, int(T["n"]), int(T["cities"]), towers, int(T["gapPlain"]["n"])])
++	ok(not again.is_empty() and JSON.stringify(T) == JSON.stringify(again), "%s, T laid twice, before and after every other option: the same figures (%s and %s)" % [tag, str(T["sig"]), str(again.get("sig", "not laid"))])
++	ok(moved == 0, "%s: every option was laid on the same line as T (%d were not)" % [tag, moved])
++	if int(T["gapPlain"]["n"]) > 0 and float(T["gapPlain"]["least"]) < SLIVER_BH:
++		ok(true, "%s, T: the narrowest gap is under 1 bh (%.2f)" % [tag, float(T["gapPlain"]["least"])])
++	else:
++		ok(false, "%s, T: the narrowest gap is NOT under 1 bh (%s). THE SCRIPT IS NOT READING THE GAPS THE GAME USES: believe no gap figure of this run" % [tag, _least(T["gapPlain"])])
++	if _reachMost(T["reachPlan"]) > 0.5:
++		ok(true, "%s, T: a rear row reaches %.2f bh into another band's street in the plan, %.2f among the buildings that stand (front/middle/back %s)" % [tag, _reachMost(T["reachPlan"]), _reachMost(T["reach"]), _reach(T["reach"], false)])
++	else:
++		ok(false, "%s, T: no building of one band reaches into another band's street (%.2f bh). THE SCRIPT IS NOT MEASURING THE OVERLAP THE WORLD TEAM FOUND: believe no reach figure of this run" % [tag, _reachMost(T["reachPlan"])])
++	print("      %s, T: %d buildings over 12 bh stand on a plan's front row in cities (the tallest %.1f bh); %d of them in the first line's own front lane" % [tag, int(T["frontOver"]), float(T["frontTall"]), int(T["laneFrontOver"])])
++	for o in order:
++		var R: Dictionary = done.get(_key(o), {})
++		if R.is_empty():
++			continue
++		var name_: String = "%s, %s" % [tag, str(o.label)]
++		ok(int(R["nCity"]) > 0 and float(int(R["cityJoined"])) >= 0.98 * float(int(R["nCity"])) and float(R["dev"]) < 0.5 and int(R["widthMiss"]) == 0, "%s: the plan was found for %d of %d city buildings (98 in 100 or more), its bands lie where the lane table and the pitch in force say (worst %.3f units, under 0.5), the widths agree (%d differ)" % [name_, int(R["cityJoined"]), int(R["nCity"]), float(R["dev"]), int(R["widthMiss"])])
++		if int(R["twoPlans"]) + int(R["empty"]) + int(R["noMain"]) > 0:
++			print("      %s: %d places had two plans in the memo, %d cities stand no building, %d cities have no middle band" % [name_, int(R["twoPlans"]), int(R["empty"]), int(R["noMain"])])
++		if str(o.label) == "T":
++			continue
++		ok(str(R["sig"]) != str(T["sig"]), "%s: it is not T's planet again (buildings %s, T %s)" % [name_, str(R["sig"]), str(T["sig"])])
++		if float(o.gap) > 0.0:
++			ok(int(R["gapPlain"]["n"]) > 0 and float(R["gapPlain"]["least"]) >= float(o.gap) - MARGIN_BH, "%s: the narrowest gap between plain neighbours of a row is %s bh (%.0f or more, less %.2f), over %d gaps" % [name_, _least(R["gapPlain"]), float(o.gap), MARGIN_BH, int(R["gapPlain"]["n"])])
++		if bool(o.front):
++			ok(int(R["frontOver"]) == 0, "%s: no city building on a plan's front row is over 12 bh (%d are; the tallest %.2f)" % [name_, int(R["frontOver"]), float(R["frontTall"])])
++			print("      %s: %d buildings over 12 bh stand in the first line's own front lane (they come from the next band's rear row)" % [name_, int(R["laneFrontOver"])])
++		if int(o.rear) == 1:
++			ok(int(R["row3City"]) == 0 and _reachMost(R["reach"]) <= MARGIN_BH and _reachMost(R["reachPlan"]) <= MARGIN_BH, "%s: no rear row stands in a city (%d do) and nothing reaches into another band's street (%.2f bh standing, %.2f in the plan)" % [name_, int(R["row3City"]), _reachMost(R["reach"]), _reachMost(R["reachPlan"])])
++		elif int(o.rear) == 2 and bool(o.wide):
++			ok(_reachMost(R["reach"]) <= MARGIN_BH and _reachMost(R["reachPlan"]) <= MARGIN_BH, "%s: a rear row half as deep behind the back street reaches into no other band's street (%.2f bh standing, %.2f in the plan)" % [name_, _reachMost(R["reach"]), _reachMost(R["reachPlan"])])
++		elif int(o.rear) == 2:
++			print("      %s: the rear rows reach %.2f bh into another band's street (standing), %.2f in the plan" % [name_, _reachMost(R["reach"]), _reachMost(R["reachPlan"])])
++	for o in order:
++		if done.has(_key(o)):
++			if not grand.has(_key(o)):
++				grand[_key(o)] = {}
++			_merge(grand[_key(o)], done[_key(o)])
++	print("  info %s: %.0f s" % [tag, float(Time.get_ticks_msec() - t0) / 1000.0])
++	WorldPlan._memo.clear()
++	WorldPlanet.forget()   # the next planet's room
++	finished += 1
++
++
++func _init() -> void:
++	var t0: int = Time.get_ticks_msec()
++	var planets: Array = [7, 4, 5, 9]
++	var size: String = "big"
++	var names: Array = DEFAULT_OPTIONS.duplicate()
++	var widths: Array = DEFAULT_WIDTHS.duplicate()
++	for a in OS.get_cmdline_user_args():
++		var arg: String = str(a)
++		if arg.begins_with("--planets="):
++			planets = []
++			for p in arg.substr(10).split(",", false):
++				planets.append(p.to_int())
++		elif arg.begins_with("--size="):
++			size = arg.substr(7)
++		elif arg.begins_with("--options="):
++			names = Array(arg.substr(10).split(",", false))
++		elif arg.begins_with("--widths="):
++			widths = []
++			for p in arg.substr(9).split(",", false):
++				if p.is_valid_float():
++					widths.append(p.to_float())
++		elif arg == "--towns":
++			towns = true
++		elif arg == "--detail":
++			detail = true
++		else:
++			ok(false, "the argument %s is not one this script knows" % arg)
++	print("ROOM COUNT: what some rules for cities would leave standing. A count with controls; nothing in the game changes and no file is written.")
++	print("  commit: %s" % _commit())
++	print("  engine: %s" % str(Engine.get_version_info().get("string", "")))
++	ok(WorldSettle.errors().is_empty() and not WorldSettle.data().is_empty() and WorldDensity.errors().is_empty() and not WorldDensity.data().is_empty() and not WorldLanes.data().is_empty() and WorldField.data().get("plans") is Dictionary and _archIndex(WorldPlanetWorld.ARCH_CITY) >= 0 and _archIndex(WorldPlanetWorld.ARCH_TOWN) >= 0, "settlements.json, density.json, lanes.json and field.json load, and the city's and the town's archetypes are there")
++	if fails > 0:
++		print("ROOM COUNT: %d check(s) failed" % fails)
++		end_check(1)
++		return
++	_keep()
++	var text0: String = _dataText()
++	ok(lanesKnown, "lanes.json has the seven lanes this script moves for a street width (%s)" % str(LANE_NAMES))
++	# the options: T first, each thing laid once
++	var order: Array = [_opt("T")]
++	var table1: Array = [order[0]]
++	var table2: Array = [order[0]]
++	for nm in names:
++		var o: Dictionary = _opt(str(nm))
++		if not bool(o.known):
++			ok(false, "the option %s is not one this script knows (T, or G2 or G3, then F, then B or R0 or Rh, as in G2FB or G2F_Rh)" % str(nm))
++			continue
++		var seen: bool = false
++		for q in table1:
++			if _key(q) == _key(o):
++				seen = true
++		if not seen:
++			table1.append(o)
++			order.append(o)
++	if lanesKnown:
++		for rear in [1, 2]:
++			for w in widths:
++				var ow: Dictionary = _mk(2.0, true, rear, float(w), true, "W%s %s" % [str(w).trim_suffix(".0"), "R0" if rear == 1 else "Rh"])
++				var same: String = ""
++				for q in order:
++					if _key(q) == _key(ow):
++						same = str(q.label)
++				if same != "":
++					ow["label"] = "%s (=%s)" % [str(ow.label), same.get_slice("=", 0)]
++				else:
++					order.append(ow)
++				table2.append(ow)
++	# the header: what is asked, what the running game has
++	WorldFieldCache.enabledOverride = 0
++	var stores0: int = WorldFieldCache.stores
++	var G = load("res://sim/world/tools/gen3_ground.gd")
++	var was: Dictionary = G.begin()   # the planet change and its giants on in memory (WorldPin.newPlanet), the baked starts on
++	WorldClimate.useGen(3)
++	print("  asked: planets %s, size %s, generation 3, the new planets (planet_change, giant_peaks); towns %s" % [str(planets), size, "take the gap floor and the rear-row rule too" if towns else "keep today's data, but for the lane table and the pitch, which are one for every place"])
++	ok(_sayOn("before the first planet"), "the new planets' switches are all on, and the towns' table is in use (not out of date)")
++	print("  field cache: enabled() %s (off for this run: nothing is read from or written to user://); plans' memo emptied before every match" % str(WorldFieldCache.enabled()))
++	print("  today: streets %.1f bh wide, two block rows %.1f bh together, the rear lane %.1f bh deep, pitch %.1f bh, %d bands each side of a city's middle one" % [street0, blocks0, rear0, pitch0, int(WorldField.data().get("plans", {}).get("bandsCity", 2))])
++	print("  OPTIONS, and the data each changes in memory (before -> after):")
++	for o in order:
++		var said: PackedStringArray = _apply(o)
++		_putBack()
++		print("    %s  [streets %.1f bh, pitch %.1f bh]" % [str(o.label), _width(o), _pitch(o)])
++		for s in said:
++			print("        %s" % s)
++	for o in table2:
++		if str(o.label).contains("(="):
++			print("    %s  is laid once: the same values as the option it names" % str(o.label))
++	ok(_dataText() == text0, "after setting and putting back every option, the data in memory is as the files have it")
++	# the planets
++	var grand: Dictionary = {}
++	for planet in planets:
++		_doPlanet(G, int(planet), size, order, table1, table2, grand)
++	if planets.size() > 1 and grand.has(_key(order[0])):
++		var T: Dictionary = grand[_key(order[0])]
++		for tb in [["TABLE 1, planets %s together: the options" % str(planets), table1], ["TABLE 2, planets %s together: street widths" % str(planets), table2]]:
++			var labels: Array = []
++			var runs: Array = []
++			for o in tb[1]:
++				if grand.has(_key(o)):
++					labels.append(o.label)
++					runs.append(grand[_key(o)])
++			if runs.size() > 1:
++				print("")
++				_table(str(tb[0]), labels, runs, T)
++	print("")
++	_putBack()
++	ok(finished == planets.size(), "every planet was counted to its end, tables and controls (%d of %d): if not, look above for the planet that was not counted, or for the engine's error line that stopped one; its figures are void" % [finished, planets.size()])
++	ok(_dataText() == text0, "at the end the data in memory is as the files have it")
++	ok(WorldFieldCache.stores == stores0, "nothing was written to the field cache (%d stores)" % (WorldFieldCache.stores - stores0))
++	WorldFieldCache.enabledOverride = -1
++	G.finish(was)
++	print("  info %.0f s in all" % [float(Time.get_ticks_msec() - t0) / 1000.0])
++	print("ROOM COUNT: %d check(s) failed" % fails)
++	end_check(1 if fails > 0 else 0)
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -276,6 +276,7 @@
+     "lake_twice_check": "not in the world shards (they run with the planets off): run with the new planets on in ci.yml's new-planets job",
+     "lake_lower_check": "not in the world shards (they run with the planets off): run with the new planets on in orb-nightly.yml (new-planet-banks)",
+     "lake_front_check": "not in the world shards (they run with the planets off, and no band is flooded there): the lakes' one front against the old floods and the true distance on the new planets, four loads a planet; run by hand on GitHub, --why --planets=N",
++    "room_count": "probe, run by hand on GitHub, a planet a job (-- --planets=N): what some rules for cities would leave standing on the new planets at big (a gap floor, a low front row, the rear rows, street widths); prints tables with its own controls and judges no feature",
+     "lake_bank_count": "probe: how often the undug ground beside a lake falls under its level; prints, passes nothing",
+     "touch_prof": "profile (timing), no verdict",
+     "try_prof": "profile (timing), no verdict",
