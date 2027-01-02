@@ -1,0 +1,322 @@
+World: the living world, part 3 (on 0 to 3): roles, switch off (data/biomes/survey.json roles; trial town_roles, needs town_survey). Mining towns get a pit yard and a pit_head sign (on the shaft shape until Art draws it), fishing towns a quay and a signal_mast, ports a harbour with cranes and a lighthouse, city works go to the flat end. ONE CHANGE IS NOT BEHIND THE SWITCH: data/biomes/settlements.json gets two landmark rows (pit_head, signal_mast), so the settlement data hash moves: recorded matches and baked starts are remade with that landing. Lines not World's own: tools/trial-switches.json, net/tools/trial.gd. NOT parsed, not run.
+diff --git a/data/biomes/settlements.json b/data/biomes/settlements.json
+index ea98603..ec9aaaf 100644
+--- a/data/biomes/settlements.json
++++ b/data/biomes/settlements.json
+@@ -88,6 +88,22 @@
+       "height_bh": 46,
+       "hp_mult": 1.6,
+       "pop_mult": 1.2
++    },
++    {
++      "key": "pit_head",
++      "width_bh": 6,
++      "shape": "shaft",
++      "height_bh": 22,
++      "hp_mult": 1.5,
++      "pop_mult": 0.5
++    },
++    {
++      "key": "signal_mast",
++      "width_bh": 1.5,
++      "shape": "mast",
++      "height_bh": 14,
++      "hp_mult": 1.5,
++      "pop_mult": 0.5
+     }
+   ],
+   "settlements": [
+diff --git a/data/biomes/survey.json b/data/biomes/survey.json
+index 84135de..e9a44f6 100644
+--- a/data/biomes/survey.json
++++ b/data/biomes/survey.json
+@@ -3,5 +3,16 @@
+   "_about": "The survey of a planet (the living world, slices 2b and 3; .private design, docs/world/pending/survey/). Once the towns are placed it gives each town a landmass, a role and a culture's numbers. Read by sim/world/survey.gd, on a new planet only. enabled: the table is made when first asked for (nothing asks yet). looks: a town's gap, block length and street width come from the table and not from a draw per town (needs town_room; turns the table on by itself). farmStrong: units, a farm town asked before mining and timber has its flatter street end within this of its own ground.",
+   "enabled": false,
+   "looks": false,
+-  "farmStrong": 100
++  "farmStrong": 100,
++  "roles": false,
++  "worksAtFlatEnd": true,
++  "_roleRows": "Roles, the first three of the table (Orb's stand-in, 2 January): a town of the role gets one district at one end of its street, made from an archetype's district (from) with these buildings, and one sign at its outer end. Shares come out of the place's largest district. end: water (the flat end where the sea lies across the street or nowhere) or flat. Every number is a first value.",
++  "roleRows": {
++    "mining town": { "from": ["bellgate", "industrial"], "name": "pit_yard", "look": "industrial", "end": "flat", "shareTown": 0.25, "shareCity": 0.12, "height_bh": 5,
++      "kinds": [{ "kind": "house", "shape": "warehouse", "weight": 0.55 }, { "kind": "house", "shape": "shed", "weight": 0.45 }], "sign": "pit_head" },
++    "fishing town": { "from": ["netmend", "harbour"], "name": "fish_quay", "look": "harbour", "end": "water", "shareTown": 0.25, "shareCity": 0.0, "height_bh": 3.5,
++      "kinds": [{ "kind": "house", "shape": "shed", "weight": 0.6 }, { "kind": "house", "shape": "house", "weight": 0.4 }], "sign": "signal_mast" },
++    "port": { "from": ["netmend", "harbour"], "name": "port_harbour", "look": "harbour", "end": "water", "shareTown": 0.35, "shareCity": 0.14, "height_bh": 5,
++      "kinds": [{ "kind": "house", "shape": "warehouse", "weight": 0.6 }, { "kind": "house", "shape": "shed", "weight": 0.25 }, { "kind": "tower", "shape": "crane", "weight": 0.15, "height_bh": { "median": 18, "spread": 0.2, "min": 12, "max": 25 }, "width_bh": [1.5, 2.5] }], "sign": "lighthouse" }
++  }
+ }
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index bdfd932..29f3a4f 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -146,6 +146,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				rimEase(_held(id, on, WorldCraters.G_RIM_EASE))
+ 			"town_survey":
+ 				WorldSurvey.setLooks(_held(id, on, WorldSurvey.looksOn()))   # the towns' looks from the planet's survey (World's data/biomes/survey.json): every match's buildings
++			"town_roles":
++				WorldSurvey.setRoles(_held(id, on, WorldSurvey.rolesOn()))   # a district and a sign a town by its role (World's data/biomes/survey.json): every match's buildings
+ 			"town_room":
+ 				WorldTownRoom.setOn(_held(id, on, WorldTownRoom.on()))   # room between buildings and the towns' looks (World's data/biomes/town-room.json): every match's buildings
+ 			"trench":
+diff --git a/sim/world/plan.gd b/sim/world/plan.gd
+index 79e824e..7e90ff2 100644
+--- a/sim/world/plan.gd
++++ b/sim/world/plan.gd
+@@ -189,6 +189,7 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0, wide: b
+ 	for sd in WorldSettle.data().settlements:
+ 		arch[sd.id] = sd
+ 	var sd2: Dictionary = (arch[WorldPlanetWorld.ARCH_CITY] if city else arch[WorldPlanetWorld.ARCH_TOWN]).duplicate(true)
++	WorldSurvey.applyRole(sd2, P, id, city)
+ 	WorldDensity.apply(sd2, "city" if city else "town")
+ 	if WorldTownRoom.on():
+ 		WorldTownRoom.apply(sd2, city, WorldTownRoom.look(P, id), P.seed, WorldSurvey.townNums(P, id))
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index 2db2621..18103c0 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -136,6 +136,7 @@ class SettleJob extends RefCounted:
+ 			g = WorldPlan.lay(S, P, ch[0], circ, float(P.people[ch[0]]) / maxf(wsum, 1.0), taken)
+ 		if g.is_empty():
+ 			var sd: Dictionary = (arch[WorldPlanetWorld.ARCH_CITY] if ch[1] == WorldPlanet.KIND_CITY else arch[WorldPlanetWorld.ARCH_TOWN]).duplicate(true)
++			WorldSurvey.applyRole(sd, P, ch[0], ch[1] == WorldPlanet.KIND_CITY)
+ 			WorldDensity.apply(sd, "city" if ch[1] == WorldPlanet.KIND_CITY else "town")   # a gen 2 ring's places are built denser (density.json); gen 1 is laid as the archetype says
+ 			if WorldTownRoom.on():
+ 				WorldTownRoom.apply(sd, ch[1] == WorldPlanet.KIND_CITY, WorldTownRoom.look(P, ch[0]), P.seed, WorldSurvey.townNums(P, ch[0]))
+diff --git a/sim/world/survey.gd b/sim/world/survey.gd
+index b537ef1..e97972b 100644
+--- a/sim/world/survey.gd
++++ b/sim/world/survey.gd
+@@ -26,6 +26,17 @@ static func looksOn() -> bool:
+ 	return data().get("looks", false) == true
+ 
+ 
++## One district and one sign a town by its role (data/biomes/survey.json roles, roleRows); needs the looks.
++static func rolesOn() -> bool:
++	return data().get("roles", false) == true and looksOn()
++
++
++## For checks.
++static func setRoles(v: bool) -> void:
++	data()["roles"] = v
++	forget()
++
++
+ static func on() -> bool:
+ 	return data().get("enabled", false) == true or looksOn()
+ 
+@@ -137,6 +148,65 @@ static func townNums(P: WorldPlanet.Planet, id: int) -> Dictionary:
+ 		"blockMul": float(q[id * 4 + 2]) * 2.0 / float(int(SV_NUM_LO[2]) + int(SV_NUM_HI[2]))}
+ 
+ 
++## Puts town id's role into sd, the place's copy of its archetype, before it is laid: the works to the flat end, then the role's district at the water
++## or the flat end with its sign at the outer end. The list's last district is the street's + end (what the survey's flat-end bit calls 1).
++static func applyRole(sd: Dictionary, P: WorldPlanet.Planet, id: int, city: bool) -> void:
++	if not rolesOn():
++		return
++	var T: Dictionary = of(P)
++	if T.is_empty() or id < 0 or id >= int(T["n"]):
++		return
++	var plus: bool = int(T["tFlatEnd"][id]) == 1
++	var list: Array = sd.districts
++	if city and data().get("worksAtFlatEnd", false) == true:
++		for i in range(list.size()):
++			if String(list[i].name) == "industrial":
++				var works: Dictionary = list[i]
++				list.remove_at(i)
++				if plus:
++					list.append(works)
++				else:
++					list.insert(0, works)
++				break
++	var row = data().get("roleRows", {}).get(SV_ROLES[int(T["tRole"][id])])
++	if row == null:
++		return
++	var share: float = float(row.shareCity) if city else float(row.shareTown)
++	if share <= 0.0:
++		return
++	var at: bool = plus
++	var sea: int = int(T["tSea"][id])
++	if String(row.end) == "water" and sea >= 0 and sea < 8:
++		var yaw: int = posmod(int(floor(WorldPlan.yawOf(P, id) * 18000.0 / SimMathx.PI + 0.5)), 18000)
++		var off: int = posmod(sea - (svEndStart(yaw, 8) + 1), 8)
++		off = mini(off, 8 - off)
++		if off != 2:   # 2: the sea lies across the street, so the flat end decides
++			at = off < 2
++	var d: Dictionary = {}
++	for s in WorldSettle.data().settlements:
++		if s.id == row["from"][0]:
++			for dd in s.districts:
++				if dd.name == row["from"][1]:
++					d = (dd as Dictionary).duplicate(true)
++	if d.is_empty():
++		return
++	d.name = row.name
++	d.look = row.look
++	d.share = share
++	d.kinds = (row.kinds as Array).duplicate(true)
++	d["height_bh"]["median"] = float(row.height_bh)
++	d.landmarks = [{"key": row.sign, "place": "end" if at else "start", "row": 1}]
++	var big: int = 0
++	for i in range(list.size()):
++		if float(list[i].share) > float(list[big].share):
++			big = i
++	list[big].share = float(list[big].share) - share
++	if at:
++		list.append(d)
++	else:
++		list.insert(0, d)
++
++
+ static func make(P: WorldPlanet.Planet) -> Dictionary:
+ 	return svMake(_inputs(P, WorldDeep.of(P)))
+ 
+diff --git a/sim/world/tools/survey_looks_check.gd b/sim/world/tools/survey_looks_check.gd
+index 9b15890..2afc39f 100644
+--- a/sim/world/tools/survey_looks_check.gd
++++ b/sim/world/tools/survey_looks_check.gd
+@@ -2,6 +2,7 @@ extends "res://sim/world/tools/town_room_check.gd"
+ ## survey_looks_check: the towns' looks from the planet's survey (data/biomes/survey.json looks; docs/world/pending/survey/), with town_room on,
+ ## each match started as the game starts it. A city keeps half its buildings and 30; the switch off, the data hash and the towns are town_room's.
+ ##   godot --headless --path . --script res://sim/world/tools/survey_looks_check.gd -- [--planets=7,4,5,9] [--list]
++## --roles: also the roles (survey.json roles): signs stand, cities keep half and 30, off again nothing is left.
+ ## --cut: only the strangers rows, on planet 7 cut in two (a test cut: no planet anybody plays).
+ ## --list: only the survey of planets 1 to 12 (landmasses, regions, looks), to find the planets with more than one landmass.
+ 
+@@ -30,8 +31,11 @@ func _initialize() -> void:
+ 	var planets: Array = [7, 4, 5, 9]
+ 	var list: bool = false
+ 	var cut: bool = false
++	var roles: bool = false
+ 	for a in OS.get_cmdline_user_args():
+-		if str(a) == "--cut":
++		if str(a) == "--roles":
++			roles = true
++		elif str(a) == "--cut":
+ 			cut = true
+ 		elif str(a) == "--list":
+ 			list = true
+@@ -87,6 +91,8 @@ func _initialize() -> void:
+ 			least = minf(least, float(rec) / float(maxi(1, int(today[id][0]))))
+ 		_say(short.is_empty(), "planet %d: every city keeps half its buildings, rounded down, and 30 (%d cities, the least %.2f of today's): %s" % [planet, on.size(), least, str(short)])
+ 		print("     " + _table(int(planet)))
++		if roles:
++			_roles(S, int(planet), today)
+ 		WorldSurvey.setLooks(false)
+ 		_match(S, int(planet))
+ 		_say(WorldSettle.dataHash() == hashOff and _towns(S) == room, "planet %d: looks off again, the hash and every house are town_room's" % planet)
+@@ -167,3 +173,49 @@ func _alike(T: Dictionary, num: PackedInt32Array, at: PackedInt32Array) -> Array
+ 		if not pair.is_empty() and WorldSurvey.svSetOf(num[pair[0] * 4]) == WorldSurvey.svSetOf(num[pair[1] * 4]):
+ 			out.append(l)
+ 	return out
++
++
++const SIGNS: Dictionary = {"mining town": "pit_head", "fishing town": "signal_mast", "port": "lighthouse"}
++
++
++func _signs(S: SimState) -> Dictionary:   # place: [landmark indices standing]
++	var out: Dictionary = {}
++	for b in S.buildings:
++		if int(b.landmark) > 0:
++			if not out.has(int(b.place)):
++				out[int(b.place)] = []
++			out[int(b.place)].append(int(b.landmark))
++	return out
++
++
++func _roles(S: SimState, planet: int, today: Dictionary) -> void:
++	WorldSurvey.setRoles(true)
++	_match(S, planet)
++	var P: WorldPlanet.Planet = S.get_meta(WorldTownStreets.NOTE).P
++	var T: Dictionary = WorldSurvey.of(P)
++	var at: Dictionary = _signs(S)
++	for role in SIGNS:
++		var li: int = WorldSettle.landmarkIndex(SIGNS[role])
++		var towns: int = 0
++		var have: int = 0
++		for id in range(int(T["n"])):
++			if WorldSurvey.SV_ROLES[int(T["tRole"][id])] != role:
++				continue
++			towns += 1
++			if (at.get(id, []) as Array).has(li):
++				have += 1
++		_say(towns == 0 or have * 10 >= towns * 8, "planet %d roles: %d of %d places of the role %s have their %s standing (bar 8 in 10)" % [planet, have, towns, role, SIGNS[role]])
++	var on: Dictionary = _cities(S, P)
++	var short: Array = []
++	for id in on:
++		if today.has(id) and (int(on[id][0]) < 30 or int(on[id][1]) < 30 or int(on[id][0]) < int(today[id][0]) / 2 or int(on[id][1]) < int(today[id][1]) / 2):
++			short.append(id)
++	_say(short.is_empty(), "planet %d roles: every city still keeps half its buildings and 30: %s" % [planet, str(short)])
++	WorldSurvey.setRoles(false)
++	_match(S, planet)
++	var left: int = 0
++	var mast: int = WorldSettle.landmarkIndex("signal_mast")
++	var pit: int = WorldSettle.landmarkIndex("pit_head")
++	for list in _signs(S).values():
++		left += list.count(mast) + list.count(pit)
++	_say(mast > 0 and pit > 0 and left == 0, "planet %d control: roles off, no pit head or mast stands (%d)" % [planet, left])
+diff --git a/tools/schemas/biomes-survey.schema.json b/tools/schemas/biomes-survey.schema.json
+index 4d45f9d..3e3a118 100644
+--- a/tools/schemas/biomes-survey.schema.json
++++ b/tools/schemas/biomes-survey.schema.json
+@@ -4,7 +4,7 @@
+   "title": "biomes.survey/1",
+   "description": "data/biomes/survey.json: the survey of a planet's towns (WorldSurvey). Policy: every key required, closed except notes.",
+   "type": "object",
+-  "required": ["schema", "_about", "enabled", "looks", "farmStrong"],
++  "required": ["schema", "_about", "enabled", "looks", "farmStrong", "roles", "worksAtFlatEnd", "roleRows"],
+   "additionalProperties": false,
+   "patternProperties": { "^_": true },
+   "properties": {
+@@ -12,6 +12,27 @@
+     "_about": { "type": "string" },
+     "enabled": { "type": "boolean" },
+     "looks": { "type": "boolean" },
+-    "farmStrong": { "type": "integer", "minimum": 0, "maximum": 150 }
++    "farmStrong": { "type": "integer", "minimum": 0, "maximum": 150 },
++    "roles": { "type": "boolean" },
++    "worksAtFlatEnd": { "type": "boolean" },
++    "roleRows": { "type": "object", "additionalProperties": { "$ref": "#/$defs/role" }, "propertyNames": { "enum": ["capital", "port", "fishing town", "mining town", "timber town", "farm town", "resort", "market town"] } }
++  },
++  "$defs": {
++    "role": {
++      "type": "object",
++      "required": ["from", "name", "look", "end", "shareTown", "shareCity", "height_bh", "kinds", "sign"],
++      "additionalProperties": false,
++      "properties": {
++        "from": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 },
++        "name": { "type": "string" },
++        "look": { "type": "string" },
++        "end": { "enum": ["water", "flat"] },
++        "shareTown": { "type": "number", "minimum": 0, "maximum": 0.5 },
++        "shareCity": { "type": "number", "minimum": 0, "maximum": 0.5 },
++        "height_bh": { "type": "number", "minimum": 1, "maximum": 20 },
++        "kinds": { "type": "array", "minItems": 1, "items": { "type": "object" } },
++        "sign": { "type": "string" }
++      }
++    }
+   }
+ }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 18078d7..ca7053b 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -439,6 +439,16 @@
+       "to": true,
+       "needs": ["town_room", "planet_change"]
+     },
++    {
++      "id": "town_roles",
++      "what": "Mining towns have a pit yard with a pit head, fishing towns a quay with a mast, ports a harbour with cranes and a lighthouse; city works stand on the flat side.",
++      "owner": "World (docs/world/pending/survey/)",
++      "file": "data/biomes/survey.json",
++      "path": ["roles"],
++      "from": false,
++      "to": true,
++      "needs": ["town_survey"]
++    },
+     {
+       "id": "town_streets",
+       "what": "Streets are painted in every town you fly to, not only along the line the match started on.",

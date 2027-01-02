@@ -1,0 +1,209 @@
+World: continents 2, on 1-lands. The band between two lands sinks whatever stands in it (ground over 5000 was kept there and joined lands: fits the logs, not shown) and no pack ice or bergs lie in it. The second land's bar is the new one and the placing gives it. The count makes each seed off and on with both times, both highest grounds, and asks for the rivers. Switch still off. NOT parsed, not run.
+diff --git a/data/biomes/continents.json b/data/biomes/continents.json
+index 10f9186..191969a 100644
+--- a/data/biomes/continents.json
++++ b/data/biomes/continents.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "biomes.continents/1",
+-  "_about": "Two or three real continents (Orb, 1 January 2027; the EP's job of 2 January; docs/world/pending/continents/). Read by sim/world/continents.gd on a generation 3 planet. Off: nothing is read and every planet is as ever. The planet gets 1 to 4 broad lands by seed (odds, in their order); angles are radians on the globe. radius: a land's reach by how many there are. A band channel wide parts any two lands, so the survey tells them apart. coast: the slope down to it. lift raises a land toward its middle; inside core of the radius the ground is never under coreHeight (units). Ground above keepAbove is never sunk (the giants stay). townsSecond, citiesEach: the second land's least towns and the first two lands' least cities, given by the placing itself.",
++  "_about": "Two or three real continents (Orb, 1 January 2027; the EP's job of 2 January; docs/world/pending/continents/). Read by sim/world/continents.gd on a generation 3 planet. Off: nothing is read and every planet is as ever. The planet gets 1 to 4 broad lands by seed (odds, in their order); angles are radians on the globe. radius: a land's reach by how many there are. A band channel wide parts any two lands, so the survey tells them apart. coast: the slope down to it. lift raises a land toward its middle; inside core of the radius the ground is never under coreHeight (units). Ground above keepAbove is never sunk (the giants stay). citiesEach, secondShare, townsSecond: the first two lands' least cities, the second land's least share of an even share of all places, and its least towns on a planet larger than medium, all given by the placing itself.",
+   "enabled": false,
+   "odds": [0.1, 0.4, 0.4, 0.1],
+   "radius": [1.7, 1.3, 1.1, 0.95],
+@@ -13,6 +13,7 @@
+   "coreHeight": 140,
+   "keepAbove": 5000,
+   "warp": 0.16,
++  "secondShare": 0.6,
+   "townsSecond": 15,
+   "citiesEach": 2,
+   "forcedTries": 8
+diff --git a/sim/world/continents.gd b/sim/world/continents.gd
+index d7ace7c..6c9fef7 100644
+--- a/sim/world/continents.gd
++++ b/sim/world/continents.gd
+@@ -110,11 +110,13 @@ static func apply(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: flo
+ 	var q: Array = _near(P, px, py, pz)
+ 	var reach: float = of(P)[q[0]][4]
+ 	var s: float = float(q[1]) - reach   # radians into the sea: over 0 outside the land
++	var band: float = -99.0   # radians into the band between two lands
+ 	if of(P).size() > 1:
+-		s = maxf(s, (float(d.channel) - (float(q[2]) - float(q[1]))) * 0.5)
++		band = (float(d.channel) - (float(q[2]) - float(q[1]))) * 0.5
++		s = maxf(s, band)
+ 	var coast: float = float(d.coast)
+ 	if s > -coast:
+-		if h > float(d.keepAbove):
++		if band <= 0.0 and h > float(d.keepAbove):   # a high island in open sea stays; in the band nothing does, or a range would join two lands
+ 			return h
+ 		var t: float = clampf((s + coast) / coast, 0.0, 1.0)
+ 		var bed: float = -40.0 - float(d.seaDepth) * clampf(s / coast, 0.0, 1.0)
+@@ -138,15 +140,19 @@ static func between(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> b
+ static func inCore(P: WorldPlanet.Planet, p: Array, land: int) -> bool:
+ 	var q: Array = _near(P, p[0], p[1], p[2])
+ 	var d: Dictionary = data()
+-	return q[0] == land and float(q[1]) < float(of(P)[land][4]) * float(d.core) and float(q[2]) - float(q[1]) > float(d.channel) + 2.0 * float(d.coast)
++	return q[0] == land and float(q[1]) < float(of(P)[land][4]) * float(d.core) and float(q[2]) - float(q[1]) > float(d.channel) + float(d.coast)
+ 
+ 
+-## The land the i-th placed city or town must stand on (-1: wherever the placing likes): the first two lands their cities, the second its towns.
+-static func wantFor(P: WorldPlanet.Planet, i: int, cities: int) -> int:
++## The land the i-th placed city or town must stand on (-1: wherever the placing likes): the first two lands their cities; the second as many towns as
++## bring it to secondShare of an even share of all the places, and townsSecond at least on a planet larger than medium.
++static func wantFor(P: WorldPlanet.Planet, i: int, cities: int, towns: int) -> int:
+ 	if not live(P) or of(P).size() < 2:
+ 		return -1
+ 	var d: Dictionary = data()
+ 	var each: int = int(d.citiesEach)
+ 	if i < cities:
+ 		return 0 if i < each else (1 if i < 2 * each else -1)
+-	return 1 if i - cities < int(d.townsSecond) else -1
++	var need: int = int(ceil(float(d.secondShare) * float(cities + towns) / float(of(P).size()))) - each
++	if SimConst.PLANET_NC > SimConst.PLANET_NC_MEDIUM:
++		need = maxi(need, int(d.townsSecond))
++	return 1 if i - cities < need else -1
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index c1f5bae..7f451b5 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -748,7 +748,8 @@ static func surfRaw(P: Planet, px: float, py: float, pz: float) -> void:
+ 		var wN: float = _ss((y - polarY) / c.blend)
+ 		var sea: float = c.seaNorth + (_fbm(P.nm, P.R, px, py, pz, c.seaNoiseScale, int(c.seaNoiseOct), s + int(c.sSea)) - 0.5) * c.seaNoiseAmp
+ 		var conc: float = (y - c.packEdgeY) / c.packWidth + (_fbm(P.nm, P.R, px, py, pz, c.packNoiseScale, int(c.packNoiseOct), s + int(c.sPackEdge)) - 0.5) * c.packNoiseAmp
+-		if conc > c.packMin:
++		var parted: bool = WorldContinents.between(P, px, py, pz)   # no pack ice between two lands
++	if conc > c.packMin and not parted:
+ 			_worley(P, 0, px, py, pz, c.floeCell, s + int(c.sFloe))
+ 			var cc: float = conc
+ 			if cc < 0.0:
+@@ -761,7 +762,7 @@ static func surfRaw(P: Planet, px: float, py: float, pz: float) -> void:
+ 					P.outH = floe
+ 					P.outB = BIO_SEA_ICE
+ 					return
+-		if conc > c.bergBandLo and conc < c.bergBandHi:
++		if conc > c.bergBandLo and conc < c.bergBandHi and not parted:
+ 			_worley(P, 1, px, py, pz, c.bergCell, s + int(c.sBerg))
+ 			var dm: float = absf(conc - c.bergBandMid) * c.bergBandSlope
+ 			if dm > 1.0:
+@@ -1001,7 +1002,7 @@ static func _placeStep(P: Planet, st: Dictionary, units: int = 1 << 40) -> bool:
+ 		if i < nc + nt:
+ 			if st.ts == null:
+ 				st.ts = _tsBegin()
+-			P.wantLand = WorldContinents.wantFor(P, i, nc)
++			P.wantLand = WorldContinents.wantFor(P, i, nc, nt)
+ 			var times: int = int(WorldContinents.data().forcedTries) if P.wantLand >= 0 else 1
+ 			if i < nc:
+ 				st.spent += _tryRun(P, st.r, KIND_CITY, c.cityRadius, int(c.cityTries) * times, false, st.ts, units)
+diff --git a/sim/world/tools/continents_count.gd b/sim/world/tools/continents_count.gd
+index ebb8c86..eb19264 100644
+--- a/sim/world/tools/continents_count.gd
++++ b/sim/world/tools/continents_count.gd
+@@ -47,7 +47,18 @@ func _channel(label: PackedInt32Array, w: int, h: int, from: int, placed: Dictio
+ 
+ 
+ func _one(seed_: int, size: String, map: bool) -> void:
++	WorldContinents.setOn(false)
++	var t0: int = Time.get_ticks_msec()
++	WorldDeep.of(_make(seed_, size))
++	var offMs: int = Time.get_ticks_msec() - t0
++	var offHigh: float = -1.0e9
++	for v in WorldClimate.gridOf(WorldPlanet.make(seed_)).ht:
++		offHigh = maxf(offHigh, v)
++	WorldContinents.setOn(true)
++	var t1: int = Time.get_ticks_msec()
+ 	var P: WorldPlanet.Planet = _make(seed_, size)
++	WorldDeep.of(P)
++	var onMs: int = Time.get_ticks_msec() - t1
+ 	var asked: int = WorldContinents.of(P).size()
+ 	var inp: Dictionary = WorldSurvey._inputs(P, WorldDeep.of(P))
+ 	var w: int = int(inp["w"])
+@@ -76,11 +87,13 @@ func _one(seed_: int, size: String, map: bool) -> void:
+ 		if order.size() < 2:
+ 			miss.append("one land")
+ 		else:
+-			if int(towns[order[1]][0]) < int(d.townsSecond):
+-				miss.append("%d towns on the second" % towns[order[1]][0])
+-			for i in range(2):
+-				if int(towns[order[i]][1]) < int(d.citiesEach):
+-					miss.append("%d cities on land %d" % [towns[order[i]][1], i + 1])
++			var second: Array = towns[order[1]]
++			if int(second[1]) < int(d.citiesEach):
++				miss.append("%d cities on the second" % second[1])
++			if float(second[0] + second[1]) < float(d.secondShare) * float(P.n) / float(asked):
++				miss.append("%d places on the second, of %d" % [second[0] + second[1], P.n])
++			if size == "big" and int(second[0]) < int(d.townsSecond):
++				miss.append("%d towns on the second" % second[0])
+ 	var narrow: int = 999
+ 	var wide: int = -1
+ 	for l in order:
+@@ -90,21 +103,28 @@ func _one(seed_: int, size: String, map: bool) -> void:
+ 			wide = maxi(wide, c)
+ 	var rivers: int = 0
+ 	var reach: int = 0
+-	if P.majors != null:
+-		for r in P.majors:
+-			var a: PackedFloat64Array = r.xyz
+-			rivers += 1
+-			var n: int = a.size()
+-			if minf(WorldPlanet.ground(P, a[0], a[1], a[2]), WorldPlanet.ground(P, a[n - 3], a[n - 2], a[n - 1])) < 0.0:
+-				reach += 1
++	var high_: int = 0   # ... that start 300 units or more over the sea
++	var back: int = 0   # ... whose level rises somewhere on the way down
++	for r in (WorldRivers.majorsOf(P) if WorldRivers.majorOn(P) else []):
++		var a: PackedFloat64Array = r.xyz
++		var n: int = a.size()
++		rivers += 1
++		if WorldPlanet.ground(P, a[0], a[1], a[2]) >= 300.0:
++			high_ += 1
++		if minf(WorldPlanet.ground(P, a[n - 3], a[n - 2], a[n - 1]), float(r.level[r.level.size() - 1])) <= 5.0:
++			reach += 1
++		for i in range(1, r.level.size()):
++			if float(r.level[i]) > float(r.level[i - 1]) + 0.5:
++				back += 1
++				break
+ 	var high: float = -1.0e9
+ 	for v in WorldClimate.gridOf(P).ht:
+ 		high = maxf(high, v)
+ 	var said := PackedStringArray()
+ 	for l in order:
+ 		said.append("%d+%d" % [towns[l][0], towns[l][1]])
+-	print("SEED %d %s: %d lands asked, %d with places (towns+cities %s), sea %.0f in 100, channels %d to %d cells, rivers to the sea %d of %d, highest %.0f, %s" % [seed_, size, asked, order.size(), ", ".join(said),
+-		100.0 * float(sea) / float(w * h), (narrow if wide >= 0 else 0), maxi(0, wide), reach, rivers, high, "ok" if miss.is_empty() else "MISS " + "; ".join(PackedStringArray(miss))])
++	print("SEED %d %s: %d lands asked, %d with places (towns+cities %s), sea %.0f in 100, channels %d to %d cells, %d rivers (%d from high ground, %d reach the sea, %d run back), highest %.0f (off %.0f), made in %d ms (off %d), %s" % [seed_, size, asked, order.size(), ", ".join(said),
++		100.0 * float(sea) / float(w * h), (narrow if wide >= 0 else 0), maxi(0, wide), rivers, high_, reach, back, high, offHigh, onMs, offMs, "ok" if miss.is_empty() else "MISS " + "; ".join(PackedStringArray(miss))])
+ 	if not miss.is_empty():
+ 		fails += 1
+ 	if not map:
+@@ -119,8 +139,8 @@ func _one(seed_: int, size: String, map: bool) -> void:
+ 			var i: int = r * w + k
+ 			row.append("." if water[i] == 1 else str(mini(9, int(rank.get(label[i], 8)) + 1)))
+ 		grid.append(row)
+-	if P.majors != null:
+-		for river in P.majors:
++	if WorldRivers.majorOn(P):
++		for river in WorldRivers.majorsOf(P):
+ 			var a: PackedFloat64Array = river.xyz
+ 			for p in range(0, a.size(), 3):
+ 				var c: int = WorldSurvey._cellOf(a[p], a[p + 1], a[p + 2], w, h)
+diff --git a/tools/schemas/biomes-continents.schema.json b/tools/schemas/biomes-continents.schema.json
+index 7d202c6..a4be97c 100644
+--- a/tools/schemas/biomes-continents.schema.json
++++ b/tools/schemas/biomes-continents.schema.json
+@@ -4,7 +4,7 @@
+   "title": "biomes.continents/1",
+   "description": "data/biomes/continents.json: broad lands parted by sea (WorldContinents). Policy: every key required, closed except notes.",
+   "type": "object",
+-  "required": ["schema", "_about", "enabled", "odds", "radius", "leastWeight", "channel", "coast", "seaDepth", "lift", "core", "coreHeight", "keepAbove", "warp", "townsSecond", "citiesEach", "forcedTries"],
++  "required": ["schema", "_about", "enabled", "odds", "radius", "leastWeight", "channel", "coast", "seaDepth", "lift", "core", "coreHeight", "keepAbove", "warp", "secondShare", "townsSecond", "citiesEach", "forcedTries"],
+   "additionalProperties": false,
+   "patternProperties": { "^_": true },
+   "properties": {
+@@ -22,6 +22,7 @@
+     "coreHeight": { "type": "number", "minimum": 0, "maximum": 1000 },
+     "keepAbove": { "type": "number", "minimum": 1000, "maximum": 20000 },
+     "warp": { "type": "number", "minimum": 0, "maximum": 0.4 },
++    "secondShare": { "type": "number", "minimum": 0, "maximum": 1 },
+     "townsSecond": { "type": "integer", "minimum": 0, "maximum": 30 },
+     "citiesEach": { "type": "integer", "minimum": 0, "maximum": 4 },
+     "forcedTries": { "type": "integer", "minimum": 1, "maximum": 30 }
