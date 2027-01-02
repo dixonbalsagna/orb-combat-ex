@@ -1,0 +1,467 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 9c45e98..ea0f79e 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -626,6 +626,8 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/power_check.gd -- --negative-control'
+       - name: 'Press check (Game Design press-decides: a held B and a stance circle, the stops and the prices, the one rule for B, the steal, two runs one hash)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/press_decides_check.gd'
++      - name: Y's last blow places the other fighter, one on one
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/y_place_check.gd'
+       - name: 'Struggle burst check (behind its switch: a beam struggle that ends on time goes off at the point and throws them, the winner on his feet and free, a tie both; the same winners at the same price; two runs one hash)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/struggle_burst_check.gd'
+       - name: Rec check (the ground's records and water by the coarse grid against every big record scanned, the place table against the plain walk; Simulation places-records)
+diff --git a/data/director/interrupts.json b/data/director/interrupts.json
+index c5502ae..19b923d 100644
+--- a/data/director/interrupts.json
++++ b/data/director/interrupts.json
+@@ -477,7 +477,15 @@
+       "recover": 0,
+       "recoverWhiff": 20,
+       "guardChipMul": 2,
+-      "reachBh": 0.5
++      "reachBh": 0.5,
++      "place": {
++        "enabled": false,
++        "bh": 5,
++        "ticks": 14,
++        "freeAt": 30,
++        "overBh": 1.2,
++        "_note": "Y's last blow places him (docs/combat/pending/y-places/README.md): bh body heights from the striker the way the left stick points, carried there in ticks, unable to act for freeAt ticks from the blow; overBh is the bow of a body pulled past the striker. Off: Y's last blow staggers in place, as X's does."
++      }
+     },
+     "heavy": {
+       "windupTicks": 28,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 87fd640..14bd56d 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -102,6 +102,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				DirBeamSpace.setForce(v)
+ 			"grab_charge":
+ 				DirInterrupt.setGrabChargeForce(v)
++			"y_places":
++				DirBrawl.setPlaceForce(v)
+ 			"pad_answers":
+ 				DirBlast.setPadForce(v)   # Controls' press.padAnswers (data/director/interrupts.json): a player's context press is never silent, duels and Pile-On alike
+ 				SimInputData.padAnswersForce = v   # ... and its input half (data/input/timing.json switches.padAnswers)
+diff --git a/sim/director/brawl.gd b/sim/director/brawl.gd
+index e166a2c..fe95a2c 100644
+--- a/sim/director/brawl.gd
++++ b/sim/director/brawl.gd
+@@ -1584,6 +1584,9 @@ static func contact(S: SimState, ex, b) -> void:
+ 		return
+ 	var closing: bool = _closes(S, ex, f)
+ 	_s(f, LL_AT, S.tick)
++	if closing and kind == MEDIUM and energy == "" and placeOn():
++		_place(S, ex, f, o)   # Y's last blow places him; X's (below) keeps him
++		return
+ 	if closing:
+ 		# The close: a stagger in place, decisive at half a set-up, whatever threw it. The brawl stays together; his
+ 		# run is spent, the rival's is cleared, his string is closed, and the trade's clock starts again.
+@@ -4033,6 +4036,90 @@ static func _knock(S: SimState, ex, f, o, bh: float, aim: int, half: bool = fals
+ 	end(S, ex, "knockback")
+ 
+ 
++## medium.place, off in main: Y's last blow places him. -1 the data's switch, 0 off, 1 on (the trial, the checks).
++static var _placeForce: int = -1
++
++
++static func setPlaceForce(v: int) -> void:
++	_placeForce = v
++
++
++static func placeOn() -> bool:
++	return bool(cfg().medium.get("place", {}).get("enabled", false)) if _placeForce < 0 else _placeForce == 1
++
++
++## Where Y's last blow puts o: place.bh body heights from f, the way f's left stick points; at rest straight on. A place under the ground
++## is on the ground, as far from f along it. [x, y, the way along the line, whether the stick pulled him past f]
++static func placeAt(S: SimState, f, o) -> Array:
++	var bh: float = float(cfg().medium.place.bh) * DirInterrupt.BH
++	var side: float = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(f.x, o.x)), f.face)
++	var ux: float = side
++	var uy: float = 0.0
++	var tilt: float = SimDetMath.hypot(f.input.mx, f.input.my)
++	if tilt > SimAct.awayDead:
++		ux = f.input.mx / tilt
++		uy = f.input.my / tilt
++	var x: float = SimWrap.wrap(f.x + ux * bh)
++	var y: float = minf(f.y + uy * bh, SimConst.CEILING)
++	var g: float = SimFighter.floorFor(S, o, x, 0.0)
++	if WorldTerrain.seaAt(S, x):
++		g = maxf(g, minf(f.y, o.y))   # never put under the sea
++	if y < g:
++		var along: float = side if absf(ux) < 0.1 else SimMathx.jsign(ux)
++		for _k in range(4):   # as far from f up or down a slope as on the level
++			var rise: float = clampf(g - f.y, -0.9 * bh, 0.9 * bh)
++			x = SimWrap.wrap(f.x + along * sqrt(bh * bh - rise * rise))
++			g = SimFighter.floorFor(S, o, x, 0.0)
++		y = g
++		if WorldTerrain.seaAt(S, x):
++			y = maxf(y, minf(f.y, o.y))
++		ux = along
++		uy = 0.0
++	return [x, y, ux, ux * side < 0.0 and absf(uy) < 0.7]
++
++
++## Y's last blow: o is carried to his place (placeAt) in place.ticks and can't act for place.freeAt ticks from the blow. From there f's next
++## press flies in (bands.closeBh is less than place.bh): X at once lands before he can act, B doesn't. It stands in for the close: decisive
++## at half a set-up, the runs spent, his blow on its way lost. The brawl ends, and no launcher is opened.
++static func _place(S: SimState, ex, f, o) -> void:
++	var pc: Dictionary = cfg().medium.place
++	_s(f, RUN, 0)
++	_s(o, RUN, 0)
++	_tradeReset(ex)
++	_strEnd(f)
++	_stagger(S, ex, f, o, int(pc.freeAt), "flurry")
++	var at: Array = placeAt(S, f, o)
++	var low: bool = o.y - SimFighter.floorFor(S, o, o.x, 0.0) <= 0.5 * DirInterrupt.BH and not WorldTerrain.seaAt(S, o.x)
++	var r := SimState.Rush.new()
++	r.px = at[0]
++	r.py = at[1]
++	r.pz = o.z
++	if at[3]:
++		r.arc = float(pc.overBh) * DirInterrupt.BH * SimMathx.jsign(SimWrap.sdx(o.x, r.px))   # past f: over him, not through him (Rush.arc bows to the mover's left: up toward +x)
++	var slide: bool = low and not at[3] and r.py - SimFighter.floorFor(S, o, r.px, 0.0) <= 1.0 and not WorldTerrain.seaAt(S, r.px)
++	var ticks: float = DirWalls.stopShort(S, o, r, float(pc.ticks))   # a house in the way: a skin short of its face
++	r.py = DirWater.rushTop(S, o, r.py, ticks)
++	r.end = S.T + ticks * SimConst.DT
++	o.rush = r
++	o.vx = 0.0
++	o.vy = 0.0
++	var dist: float = SimDetMath.hypot(SimWrap.sdx(o.x, r.px), r.py - o.y)
++	DirInterrupt.si(ex.A, DirInterrupt.LAST_END, DirInterrupt.END_KNOCK)
++	SimFx.launchPlan(S, f, o, "", "KNOCK BACK")
++	if slide:
++		SimFx.cue(S, o, "slide_brace", "", "")
++	SimFx.knockback(S, o, f, "slideShort" if slide else "drift", dist, S.tick + int(ticks))
++	DirRecoil.knocked(S, f, o, dist, 2 if slide else 3, S.tick + int(ticks))
++	SimEvents.feed(S, f.name + " PLACES " + o.name, str(snappedf(SimDetMath.hypot(SimWrap.sdx(f.x, r.px), r.py - f.y) / DirInterrupt.BH, 0.1)) + " bh away; free in " + str(int(pc.freeAt)) + " ticks")
++	DirMelee._knockDecisive(S, ex, f, o, "blurPlain")
++	if S.dirS.ex != ex:
++		return
++	if _setPiece(ex):
++		over(S, ex, "finisher")
++		return
++	end(S, ex, "knockback")
++
++
+ ## The brawl's slots of both fighters are cleared as it begins. Two things are kept: the tick of the last full flash
+ ## of an energy blow in reach (one landing in energy.reach.flashEveryTicks may take it, across brawls too), and the
+ ## tick each fighter was last launched (the launcher's rest on him), and the match's double hits with the tick of
+diff --git a/sim/director/tools/y_place_check.gd b/sim/director/tools/y_place_check.gd
+new file mode 100644
+index 0000000..ee69288
+--- /dev/null
++++ b/sim/director/tools/y_place_check.gd
+@@ -0,0 +1,265 @@
++extends SceneTree
++## Y's last blow places the other fighter, one on one (docs/combat/pending/y-places; interrupts.json brawl.medium.place, off on main).
++##   godot --headless --path . --script res://sim/director/tools/y_place_check.gd [-- --count] [-- --planets=4,5,7,9]
++## Staged, with real presses on a rival who stands or guards. First where he ends up, for each way of the left stick, on the ground and in
++## the air, at each of the four forms. Then what each next press gets. X's last blow beside it, and the switch off as the control.
++## --count: whole matches between two computers instead, counted and not judged: how many placings, how often the next blow reaches him
++## within a second, how often he gets away.
++## Ends on the verdict line.
++
++const BH: float = 75.0
++const FLY: float = 200.0 * BH
++const WAYS: Dictionary = {"at rest": [0.0, 0.0], "away": [1.0, 0.0], "pulled back": [-1.0, 0.0], "up": [0.0, 1.0], "down": [0.0, -1.0], "up and away": [0.7, 0.7]}
++var checks: int = 0
++var failed: int = 0
++var planets: Array = [4, 5, 7, 9]
++
++
++func _init() -> void:
++	var count: bool = false
++	for a in OS.get_cmdline_user_args():
++		if a == "--count":
++			count = true
++		elif a.begins_with("--planets="):
++			planets = []
++			for p in a.trim_prefix("--planets=").split(","):
++				planets.append(int(p))
++	print("the data's switch is %s, the trial's setup force is not used; place %s" % ["on" if DirBrawl.placeOn() else "off", str(DirBrawl.cfg().medium.get("place", "MISSING"))])
++	if count:
++		for sw in [0, 1]:
++			DirBrawl.setPlaceForce(sw)
++			_matches(sw)
++		print("Y PLACES: counted, not judged")
++		quit(0)
++		return
++	_where()
++	_next()
++	_control()
++	print("Y PLACES: %d check(s), %d failed" % [checks, failed])
++	quit(1 if failed > 0 else 0)
++
++
++func _expect(ok: bool, what: String) -> void:
++	checks += 1
++	print(("ok    " if ok else "FAIL  ") + what)
++	if not ok:
++		failed += 1
++
++
++## Two fighters face to face on that planet, at that form, `up` body heights over the ground, in a brawl.
++func _pair(planet: int, tier: int, up: float) -> SimState:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, planet, {"p1": false, "p2": false}, {"intro": false, "planet": planet, "planetGen": 3, "startTier": tier})
++	for f in S.fighters:
++		f.ai = null
++		f.ki = 100.0
++		f.hp = 100000.0
++		f.maxhp = 100000.0
++	S.fighters[1].x = SimWrap.wrap(S.fighters[0].x + 58.0)
++	for f in S.fighters:
++		f.y = WorldTerrain.groundY(S, f.x, f.z) + up * BH
++	for _k in range(5):
++		_step(S, null, null)
++	_tap(S, _press("X", 0.0, 0.0), null)
++	for _k in range(30):
++		_step(S, null, null)
++	return S
++
++
++func _press(b: String, mx: float, my: float) -> SimIntent:
++	var i := SimIntent.new()
++	i.light = b == "X"
++	i.heavy = b == "Y"
++	i.sig = b == "B"
++	i.mx = mx
++	i.my = my
++	return i
++
++
++func _step(S: SimState, a: SimIntent, d: SimIntent) -> bool:
++	return SimCore.step(S, [a if a != null else SimIntent.new(), d if d != null else SimIntent.new()])
++
++
++func _clear(S: SimState) -> void:
++	S.out.fx.clear()
++	S.out.feed.clear()
++
++
++func _tap(S: SimState, i: SimIntent, d: SimIntent) -> void:
++	for _k in range(30):
++		if _step(S, i, d):
++			return
++
++
++## His string stands one blow short of its close; b is pressed with the stick that way, and held until it lands. {} when no close came.
++func _close(S: SimState, b: String, way: Array) -> Dictionary:
++	var f = S.fighters[0]
++	var o = S.fighters[1]
++	var w: float = 1.0 if SimWrap.sdx(f.x, o.x) >= 0.0 else -1.0
++	_clear(S)
++	DirBrawl._s(f, DirBrawl.RUN, DirBrawl.RUN_U * int(DirBrawl.cfg().flurry.runToClose))
++	DirBrawl._s(f, DirBrawl.LL_AT, S.tick)
++	var hp: float = o.hp
++	var went: bool = false
++	for _k in range(40):
++		var i := _press("" if went else b, 0.0, 0.0)
++		if o.hp == hp:
++			i.mx = 0.0 if _k < 8 else float(way[0]) * w   # (the stick from just before it lands: held all along it would fly them both)
++			i.my = 0.0 if _k < 8 else float(way[1])
++		went = _step(S, i, null) or went
++		if o.hp < hp and o.stunTicks > 0:
++			return {"x": f.x, "y": f.y, "w": w, "stun": o.stunTicks, "rush": o.rush != null}
++	return {}
++
++
++func _where() -> void:
++	DirBrawl.setPlaceForce(1)
++	var want: float = float(DirBrawl.cfg().medium.place.bh)
++	for name in WAYS:
++		var n: int = 0
++		var none: int = 0
++		var good: int = 0
++		var off: Array = []
++		var far: Array = []
++		var acts: Array = []
++		for p in planets:
++			for tier in [1, 2, 3, 4]:
++				for up in [0.0, 12.0]:
++					var S := _pair(p, tier, up)
++					var c: Dictionary = _close(S, "Y", WAYS[name])
++					if c.is_empty() or not c.rush:
++						none += 1
++						continue
++					n += 1
++					var o = S.fighters[1]
++					var held: int = 0
++					var stop: float = -1.0
++					var dx: float = 0.0
++					var dy: float = 0.0
++					while held < 90 and o.stunTicks > 0:
++						_step(S, null, null)
++						held += 1
++						if o.rush == null and stop < 0.0:
++							dx = SimWrap.sdx(float(c.x), o.x) * float(c.w) / BH
++							dy = (o.y - float(c.y)) / BH
++							stop = SimDetMath.hypot(dx, dy)
++					_clear(S)
++					far.append(stop)
++					acts.append(held)
++					var v: Array = WAYS[name] if name != "at rest" else [1.0, 0.0]
++					var ang: float = absf(rad_to_deg(angle_difference(atan2(dy, dx), atan2(float(v[1]), float(v[0])))))
++					var ground: bool = up == 0.0 and float(v[1]) <= 0.0   # along the ground: it may rise or fall under the way
++					if absf(stop - want) <= 0.5 and (ang <= 10.0 or ground and dx * (float(v[0]) if float(v[0]) != 0.0 else 1.0) > 0.0):
++						good += 1
++					else:
++						off.append("planet %d form %d %s: %.1f away, %.0f degrees off" % [p, tier, "in the air" if up > 0.0 else "on the ground", stop, ang])
++		far.sort()
++		acts.sort()
++		_expect(n >= 24 and none <= 2 and good >= int(ceil(0.9 * n)), "the stick %s: %d of %d end %.1f body heights from you, that way (from %.1f to %.1f); %d threw no last blow; he can act %s ticks after it; not so: %s" % [name, good, n, want, far[0] if n else -1.0, far[-1] if n else -1.0, none, "%d to %d" % [acts[0], acts[-1]] if n else "-", "; ".join(off.slice(0, 5))])
++
++
++## What a next press gets, pressed `wait` ticks after the blow, when he holds his guard from the first tick he can. [clean, blocked, nothing, when it met him]
++func _after(b: String, wait: int, last: String) -> Array:
++	var r: Array = [0, 0, 0, []]
++	for p in planets:
++		for tier in [1, 2, 3, 4]:
++			var S := _pair(p, tier, 12.0)
++			var c: Dictionary = _close(S, last, [0.0, 0.0])
++			if c.is_empty():
++				continue
++			var o = S.fighters[1]
++			var hp: float = o.hp
++			var pressed: bool = false
++			var got: int = 2
++			for k in range(120):
++				var g := SimIntent.new()
++				g.stanceMask = 1   # LB held all along: it guards from the first tick he can
++				var go: bool = k >= wait and not pressed
++				var clean: int = DirInterrupt.gi(S.fighters[0], DirInterrupt.LANDED)
++				if _step(S, _press(b if go else "", 0.0, 0.0), g) and go:
++					pressed = true
++				if o.hp < hp:
++					got = 0 if DirInterrupt.gi(S.fighters[0], DirInterrupt.LANDED) != clean else 1
++					r[3].append(k - wait)
++					break
++				_clear(S)
++			r[got] += 1
++			_clear(S)
++	r[3].sort()
++	return r
++
++
++func _next() -> void:
++	DirBrawl.setPlaceForce(1)
++	for row in [["X", 6, 0, 0.9, "X a tenth of a second after Y's last blow lands before he can act"], ["X", 32, 1, 0.9, "X half a second after it meets his guard"], ["B", 6, 1, 0.9, "B a tenth of a second after it meets his guard: B isn't certain from there"]]:
++		var r: Array = _after(row[0], row[1], "Y")
++		var n: int = r[0] + r[1] + r[2]
++		var mid = r[3][r[3].size() / 2] if r[3].size() else -1
++		_expect(n >= 12 and r[row[2]] >= int(ceil(float(row[3]) * n)), "%s: %d clean, %d guarded, %d never met him, of %d; it meets him %s ticks after the press" % [row[4], r[0], r[1], r[2], n, str(mid)])
++	var k: Array = _after("B", 2, "X")
++	print("      beside it, B right after X's last blow: %d clean, %d guarded, %d never met him" % [k[0], k[1], k[2]])
++
++
++func _control() -> void:
++	for sw in [0, 1]:
++		DirBrawl.setPlaceForce(sw)
++		for b in ["Y", "X"]:
++			if sw == 1 and b == "Y":
++				continue
++			var n: int = 0
++			var stay: int = 0
++			var stuns: Array = []
++			for p in planets:
++				for tier in [1, 2, 3, 4]:
++					var S := _pair(p, tier, 12.0)
++					var c: Dictionary = _close(S, b, [1.0, 0.0])
++					if c.is_empty():
++						continue
++					n += 1
++					stuns.append(c.stun)
++					stay += 1 if not c.rush else 0
++			_expect(n >= 12 and stay == n, "%s, the switch %s: %s's last blow holds him where he stands in %d of %d, for %s ticks" % ["the control" if sw == 0 else "X is as it was", "on" if sw == 1 else "off", b, stay, n, str(stuns[0]) if n else "-"])
++	DirBrawl.setPlaceForce(-1)
++
++
++func _matches(sw: int) -> void:
++	var t: Dictionary = {"matches": 0, "ticks": 0, "placed": 0, "met": 0, "guarded": 0, "struck first": 0, "away": 0, "ended": 0, "twice": 0}
++	var gaps: Array = []
++	for p in planets:
++		for sd in [1, 2, 3]:
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, sd, {"p1": true, "p2": true}, {"intro": false, "planet": p, "planetGen": 3})
++			t.matches += 1
++			var open: Dictionary = {}
++			for _k in range(60 * 240):
++				if S.game.ko != null:
++					break
++				var hp: Array = [S.fighters[0].hp, S.fighters[1].hp]
++				var clean: Array = [DirInterrupt.gi(S.fighters[0], DirInterrupt.LANDED), DirInterrupt.gi(S.fighters[1], DirInterrupt.LANDED)]
++				_step(S, null, null)
++				t.ticks += 1
++				if not open.is_empty():
++					var a: int = open.by
++					var d: int = 1 - a
++					open.t += 1
++					if S.fighters[d].hp < hp[d]:
++						t["met" if DirInterrupt.gi(S.fighters[a], DirInterrupt.LANDED) != clean[a] else "guarded"] += 1
++						gaps.append(open.t)
++						open = {}
++					elif S.fighters[a].hp < hp[a]:
++						t["struck first"] += 1
++						open = {}
++					elif open.t >= 90:
++						t.away += 1
++						open = {}
++				for e in S.out.feed:
++					if " PLACES " in String(e.tag):
++						if not open.is_empty():
++							t.twice += 1
++						t.placed += 1
++						open = {"by": 0 if String(e.tag).begins_with(S.fighters[0].name + " PLACES") else 1, "t": 0}
++				_clear(S)
++			if not open.is_empty():
++				t.ended += 1
++	gaps.sort()
++	print("COUNT the switch %s: %s; the next blow comes %s ticks after it (the middle one)" % ["on" if sw == 1 else "off", str(t), str(gaps[gaps.size() / 2]) if gaps.size() else "-"])
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+index d5d3958..3c1381f 100644
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -2755,6 +2755,19 @@
+               "type": "number",
+               "minimum": 0,
+               "description": "Its reach, in body heights."
++            },
++            "place": {
++              "type": "object",
++              "required": ["enabled", "bh", "ticks", "freeAt", "overBh"],
++              "properties": {
++                "enabled": {"type": "boolean"},
++                "bh": {"type": "number", "minimum": 3.5, "maximum": 12, "description": "How far from the striker, in body heights: past the close band, inside the middle one."},
++                "ticks": {"type": "integer", "minimum": 1},
++                "freeAt": {"type": "integer", "minimum": 1, "description": "Ticks from the blow until he can act."},
++                "overBh": {"type": "number", "minimum": 0}
++              },
++              "additionalProperties": false,
++              "patternProperties": {"^_": true}
+             }
+           },
+           "additionalProperties": false,
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 4522919..9ea383d 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -512,6 +512,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "y_places",
++      "what": "One on one, the last hit of a string that ends on Y puts the other fighter where your left stick points, five body heights from you, and they can't act for half a second. Ending on X still holds them where they stand.",
++      "owner": "Combat (docs/combat/pending/y-places)",
++      "file": "data/director/interrupts.json",
++      "path": ["brawl", "medium", "place", "enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "soft_blows",
+       "what": "With Reduce flashing on (the default), a hit's send line is fainter, the dust of a blow and of the ground is lighter, and the spike that warns of a pack fighter's blow is drawn less bright. With Reduce flashing off, as before.",
