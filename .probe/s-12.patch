@@ -1,0 +1,734 @@
+diff --git a/data/render/streets.json b/data/render/streets.json
+index 5d0d406f4eb93d59de554653db01467919dbc082..707f788df827b17983476dfc1d270246b8e50af5 100644
+--- a/data/render/streets.json
++++ b/data/render/streets.json
+@@ -1,5 +1,7 @@
+ {
+   "schema": "render.streets/1",
+-  "_about": "Rendering's switch for the streets painted on the ground (render/core/tile_ground.gd, render/shaders/tile_vertex.gdshaderinc; docs/rendering/pending/streets-laid). laid: the tile ground paints the lane table's streets on the line they were laid on (S.frame0), not on the fight's line, which the turntable turns; it picks the districts nearest the camera, reads a span through the seam wrapped and leaves out one wider than half the world; and a crater or the held ground never uncovers a street (the slope test reads the ground's own slope). The streets_laid trial row turns it on in Orb's copy.",
+-  "laid": false
++  "_about": "Rendering's switch for the streets painted on the ground (render/core/tile_ground.gd, render/shaders/tile_vertex.gdshaderinc; docs/rendering/pending/streets-laid). laid: the tile ground paints the lane table's streets on the line they were laid on (S.frame0), not on the fight's line, which the turntable turns; it picks the districts nearest the camera, reads a span through the seam wrapped and leaves out one wider than half the world; and a crater or the held ground never uncovers a street (the slope test reads the ground's own slope). The streets_laid trial row turns it on in Orb's copy. kerbLine, roadLeast: in the towns off the match's first line (render/core/town_paint.gd), how wide the line of a kerb is and how narrow a road may get, units: a road is as wide as its look has it (data/art/city-ground.json), or what the two kerbs leave free between the walls.",
++  "laid": false,
++  "kerbLine": 22,
++  "roadLeast": 95
+ }
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index d01800c59a54dee2bd1cd3f16569545c95f0f551..5be96ab83f4e33b24d963cd8d68c7718361e57de 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -322,6 +322,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 	mat.set_shader_parameter("hd0", _hd0)
+ 	mat.set_shader_parameter("sd0", _sd0)
+ 	mat.set_shader_parameter("strip_x", SimWrap.wrap(cam_x))
++	_paint_towns(S)
+ 	if street_laid:
+ 		_pick_streets(S, wcx)
+ 	elif _street_s != null:   # the switch turned off: the strip's frame and the strip ground's districts again
+@@ -1175,6 +1176,26 @@ func _pick_streets(S: SimState, _wcx: float) -> void:
+ 	mat.set_shader_parameter("avenues", av)
+ 
+ 
++## The towns off the match's line (RenderTownPaint): World's table and each tile's list of towns, sent once it's there, once a match. Only with the streets laid on the planet: the shader tells the line's
++## own streets from theirs by the laid line.
++var town: RenderTownPaint = null
++var _town_s: SimState = null
++func _paint_towns(S: SimState) -> void:
++	if is_same(S, _town_s):
++		return
++	var tab: PackedFloat32Array = WorldTownStreets.table(S) if street_laid and PlanetView.streets else PackedFloat32Array()
++	if tab.is_empty() and town != null:
++		town = null   # (the last match's)
++		mat.set_shader_parameter("tp_n", 0)
++	if tab.is_empty() and street_laid and WorldTownStreets.on() and S.tick == 0:
++		return   # the match is still being made: asked again
++	_town_s = S
++	if tab.is_empty():
++		return
++	town = RenderTownPaint.make(tab, RenderTileField.LEVEL0, field.R)
++	town.send(mat, tab, field.R)
++
++
+ ## The left-out chunks of the crowd and the cover: the turn needs their boxes gone, not the culling, so they go by reach.
+ func _cull_chunks(cam_x: float, cam_h: float, reff: float) -> void:
+ 	if absf(cam_x - _chunk_x) < RenderLook.TILE_CHUNK_STEP:
+diff --git a/render/core/town_paint.gd b/render/core/town_paint.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..9309fce470872a0d46ff5884fc506e89b3616dd4
+--- /dev/null
++++ b/render/core/town_paint.gd
+@@ -0,0 +1,134 @@
++class_name RenderTownPaint
++extends RefCounted
++## The streets, kerbs and pavement of every town the match's first line doesn't run through: what render/shaders/town_paint.gdshaderinc reads, made once a match from World's table
++## (WorldTownStreets.table; docs/world/pending/town-streets/CONTRACT.md) and sent whole. Which towns reach a tile goes by the tile's place and the town's own circle alone, so nothing of it ever
++## changes in a match: no paint comes or goes with the camera, the course or the damage. On with World's switch (data/biomes/town-streets.json, the town_streets trial row) and the streets laid on
++## the planet (streets_laid). Colours and road widths are Art's (data/art/city-ground.json), the kerb's line and the narrowest road Rendering's (data/render/streets.json). Reads the sim, writes nothing.
++
++const WIDE: int = 256        # the texture's width in texels (tp_texel)
++const FINEST: int = 8        # tiles this many to one of the widest have the finest lists (TP_FINEST): a town's circle is far wider than they are
++const LOOKS: Array = ["pale", "brick", "garden"]   # World's style 0, 1, 2
++const ROUND: float = 0.88    # a tile's farthest point from its middle, in its widths: a corner (0.71 on a flat square, 0.82 where the face is most bent) and the point its edge may slide out by
++const UNDER: float = 1.45    # ... and the farthest any tile within it may reach
++
++var n: int = 0                       # towns in the table; 0: nothing is painted
++var at := Vector4i.ZERO              # texels: the first town, band entry, list, tile's number
++var floats := PackedFloat32Array()   # what the texture holds
++var tex: ImageTexture = null
++var lists: int = 0                   # different lists (for the check)
++var made_us: int = 0
++var _held := PackedFloat32Array()    # as it's made: the lists, one after another,
++var _known: Dictionary = {}          # ... a list's towns -> its number (its first texel and 1),
++var _tiles := PackedFloat32Array()   # ... and each tile's number
++
++
++## tab: World's table. l0: the widest tiles to a face's edge (RenderTileField.LEVEL0). r: the planet's radius, units.
++static func make(tab: PackedFloat32Array, l0: int, r: float) -> RenderTownPaint:
++	var out := RenderTownPaint.new()
++	if tab.size() < WorldTownStreets.HEADER or int(tab[0]) != 1 or int(tab[1]) == 0:
++		return out
++	var t0: int = Time.get_ticks_usec()
++	out.n = int(tab[1])
++	out.floats = tab.duplicate()
++	while out.floats.size() % 4 != 0:
++		out.floats.append(0.0)
++	out.at = Vector4i(int(tab[5]) / 4, int(tab[6]) / 4, out.floats.size() / 4, 0)
++	var mids := PackedVector3Array()
++	var reach := PackedFloat32Array()
++	for t in range(out.n):
++		var o: int = int(tab[5]) + t * WorldTownStreets.TOWN
++		mids.append(Vector3(tab[o], tab[o + 1], tab[o + 2]))
++		reach.append(tab[o + 3])
++	out._tiles.resize(2 * l0 * l0 * (4 * FINEST * FINEST - 1))
++	var every := PackedInt32Array(range(out.n))
++	for f in range(6):
++		for j in range(l0):
++			for i in range(l0):
++				out._tile(f, 1, i, j, every, l0, r, mids, reach)
++	out.lists = out._known.size()
++	out.floats.append_array(out._held)
++	out.at.w = out.floats.size() / 4
++	out.floats.append_array(out._tiles)
++	while out.floats.size() % (4 * WIDE) != 0:
++		out.floats.append(0.0)
++	out.tex = ImageTexture.create_from_image(Image.create_from_data(WIDE, out.floats.size() / (4 * WIDE), false, Image.FORMAT_RGBAF, out.floats.to_byte_array()))
++	out.made_us = Time.get_ticks_usec() - t0
++	return out
++
++
++## A tile's number in tiles: the wider sizes' tiles come first (tp_list_of).
++static func tile_at(l0: int, f: int, q: int, i: int, j: int) -> int:
++	return 2 * l0 * l0 * (q * q - 1) + (f * l0 * q + j) * l0 * q + i
++
++
++## Tile (i, j) of a face at q to one of the widest, and those within it. may: the towns that can reach any of them.
++func _tile(f: int, q: int, i: int, j: int, may: PackedInt32Array, l0: int, r: float, mids: PackedVector3Array, reach: PackedFloat32Array) -> void:
++	var c: Vector3 = RenderTileGround._center(f, l0 * q, i, j)
++	var w: float = 0.5 * PI * r / float(l0 * q)
++	var on: Array = []
++	var under := PackedInt32Array()
++	for t in may:
++		var d: float = c.angle_to(mids[t]) * r - reach[t]
++		if d < w * UNDER:
++			under.append(t)
++			if d < w * ROUND:
++				on.append(t)
++	if not on.is_empty():
++		var k: int = tile_at(l0, f, q, i, j)
++		if not _known.has(on):
++			_known[on] = _held.size() / 4 + 1
++			_held.append(float(on.size()))
++			for t in on:
++				_held.append(float(t))
++			while _held.size() % 4 != 0:
++				_held.append(0.0)
++		_tiles[k] = float(_known[on])
++	if q < FINEST and not under.is_empty():
++		for b in range(2):
++			for a in range(2):
++				_tile(f, q * 2, i * 2 + a, j * 2 + b, under, l0, r, mids, reach)
++
++
++## The looks, by World's style: Art's tones and half a road's width, Rendering's kerb line. {} without Art's table.
++static func looks() -> Dictionary:
++	var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/art/city-ground.json"))
++	if not j is Dictionary:
++		return {}
++	var d: Dictionary = RenderLanes.data()
++	var out: Dictionary = {"look": [], "walk": [], "joint": [], "road": [], "kerb": [], "line": []}
++	for nm in LOOKS:
++		var lk: Dictionary = j.looks[nm]
++		out.look.append(Vector4(0.5 * float(lk.road_width), float(d.get("kerbLine", 22.0)), 0.0, 0.0))
++		out.walk.append(Color(str(lk.paving)))
++		for c in ["joint", "road", "kerb", "line"]:
++			out[c].append(Color(str(lk[c])))
++	return out
++
++
++## A street's edges in a band for a town ex units wider, and its road, as the shader has them: [top, bottom, middle, half the road, the kerb line's width]. st: tp_street's row, look: tp_look's.
++static func street(st: Vector4, k: int, ex: float, look: Vector4, least: float) -> PackedFloat32Array:
++	var free: float = st.w + 0.5 * ex
++	var half: float = maxf(minf(look.x, free - look.y), least)
++	return PackedFloat32Array([st.x + (0.5 - k) * ex, st.y - (0.5 + k) * ex, st.z - k * ex, half, clampf(free - half, 0.0, look.y)])
++
++
++## Sent once, with the match's table. tab's header: the three streets' edges; no wall stands nearer a street's middle than its half less WorldTownStreets.ROADSIDE.
++func send(mat: ShaderMaterial, tab: PackedFloat32Array, r: float) -> void:
++	var lk: Dictionary = looks() if n > 0 else {}
++	if lk.is_empty():
++		mat.set_shader_parameter("tp_n", 0)
++		return
++	var sts: Array = []
++	for k in range(3):
++		var top: float = tab[8 + 2 * k]
++		var bottom: float = tab[9 + 2 * k]
++		sts.append(Vector4(top, bottom, 0.5 * (top + bottom), 0.5 * (top - bottom) - WorldTownStreets.ROADSIDE))
++	mat.set_shader_parameter("tp_tex", tex)
++	mat.set_shader_parameter("tp_at", at)
++	mat.set_shader_parameter("tp_r", r)
++	mat.set_shader_parameter("tp_street", sts)
++	mat.set_shader_parameter("tp_first", Vector2(tab[8], tab[13]))
++	mat.set_shader_parameter("tp_least", 0.5 * float(RenderLanes.data().get("roadLeast", 95.0)))
++	for c in lk:
++		mat.set_shader_parameter("tp_" + c, lk[c])
++	mat.set_shader_parameter("tp_n", n)
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index be25733428231fa9dd52d654b85a1082f37835eb..6d847f6fec3c93bc0e42e464c0c44033253a3504 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -200,6 +200,13 @@ void fragment() {
+ 	}
+ 	vec3 gd_place = (gd_on > 0 || gc_on > 0) ? gm_place(normalize(v_q)) : vec3(0.0);
+ 	vec2 gd_fw = max(fwidth(gd_place.xy), vec2(1.0e-4));   // before any branch: derivatives need every pixel of the quad
++	int tp_list = int(v_town + 0.5);   // the towns off the match's line that reach this tile (town_paint.gdshaderinc): 0 on most, and always with none sent
++	vec3 tp_dx = vec3(0.0);
++	vec3 tp_dy = vec3(0.0);
++	if (tp_list > 0) {   // (the whole tile goes one way here, so the derivatives have their quad)
++		tp_dx = dFdx(v_q) * (tp_r / length(v_q));
++		tp_dy = dFdy(v_q) * (tp_r / length(v_q));
++	}
+ #endif
+ 	// The border zone (ground_field.gd zone_rows), read for this pixel's own column: the biomes either side (palette ids;
+ 	// its own both sides outside one) and its place across the zone, stepped in five hard bands. Read here, not passed
+@@ -345,6 +352,14 @@ void fragment() {
+ 		}
+ 		c = mix(c, st.rgb * tk, st.a * v_street);
+ 	}
++#ifdef TILE_GROUND
++	// The other towns' paint, by the same tests. Where the match's own line lies through a town, in the depth of its streets, that line's paint is the only one; v_street alone doesn't say so: it goes by the
++	// place along the line, and is as strong half a planet to the side.
++	if (tp_list > 0 && !cb_dug && v_gs < rock_slope.x && v_base >= 0.0 && v_wet <= 0.0 && (v_street <= 0.001 || v_spx.y > tp_first.x || v_spx.y <= tp_first.y)) {
++		vec4 tp_c = tp_paint(normalize(v_q), tp_list, tp_dx, tp_dy);
++		c = mix(c, tp_c.rgb * tk, tp_c.a);
++	}
++#endif
+ #ifdef TILE_GROUND
+ 	if (cb_dug) {
+ 		// crater bands: the layers, lit by which way the dug face looks (eight flat sides, as Art's crater), the floor darker with its stripes
+diff --git a/render/shaders/tile_vertex.gdshaderinc b/render/shaders/tile_vertex.gdshaderinc
+index 36a8642b7c051b0854af632ba7e9c29aeca3181d..5240e7e50827a6acf732012832b08021e9e02a7d 100644
+--- a/render/shaders/tile_vertex.gdshaderinc
++++ b/render/shaders/tile_vertex.gdshaderinc
+@@ -4,6 +4,7 @@
+ // this vertex's place in the strip's frame.
+ #include "res://render/shaders/tile_read.gdshaderinc"
+ #include "res://render/shaders/ground_borders.gdshaderinc"
++#include "res://render/shaders/town_paint.gdshaderinc"
+ varying vec2 v_uv;
+ varying float v_layer;   // with kind_edge on, the data's level rides on it in sixteenths: the fragment needs it, and it saves a varying
+ varying float v_rad;
+@@ -22,6 +23,7 @@ uniform float laid_x0 = 0.0;
+ uniform float laid_r = 1.0;
+ varying vec2 v_spx;      // ... this point's place along and across that line (the strip's frame, v_px, with the switch off)
+ varying float v_gs;      // the ground's own slope here, before the bowls, the marks and the hold: the street paint's test
++varying float v_town;    // which list of towns reaches this tile (town_paint.gdshaderinc), the same at every corner; 0: none
+ 
+ // A straight-sided wave, -1 to 1: a border wanders in straight runs, as the flat look draws an edge.
+ float tile_tri(float x) {
+@@ -173,6 +175,7 @@ void vertex() {
+ 		}
+ 	}
+ 	v_street = street_n > 0 ? street_weight(v_spx.x) : 0.0;
++	v_town = tp_n > 0 ? tp_list_of(MODEL_MATRIX[0].xyz, MODEL_MATRIX[3].xyz) : 0.0;
+ 	vec2 p = tile_chart(dir, hd, sd, pv);
+ 	v_pv = vec2(strip_x + p.x, p.y);
+ 	v_back = clamp((z_front - p.y) / (z_front - z_band_back), 0.0, 1.0);
+diff --git a/render/shaders/town_paint.gdshaderinc b/render/shaders/town_paint.gdshaderinc
+new file mode 100644
+index 0000000000000000000000000000000000000000..f7133e52e7d33072eb2cda1ac5496adc4652716f
+--- /dev/null
++++ b/render/shaders/town_paint.gdshaderinc
+@@ -0,0 +1,120 @@
++// The streets, kerbs and pavement of every town the line the match started on doesn't run through (RenderTownPaint makes what is read here; World's
++// docs/world/pending/town-streets/CONTRACT.md says what the table means). One texture of floats, made once a match: World's table as it stands (a town is four texels,
++// a band entry two), then the lists of towns, then a number for every tile of the four widest sizes: where its list begins. All of it is the planet's own: nothing
++// here knows the camera, the clock or what is in the picture, so no paint comes or goes. render/tools/town_paint_far_check.gd holds a twin: a change here is a change there.
++uniform int tp_n = 0;                  // the towns in the table; 0: nothing here runs and the ground is as it was
++uniform sampler2D tp_tex : filter_nearest, repeat_disable;
++uniform ivec4 tp_at = ivec4(0);        // texels: the first town, the first band entry, the first list, the first tile's number
++uniform float tp_r = 1.0;              // the planet's radius, units
++uniform vec4 tp_street[3];             // the front, middle and back street in a band, as the lane table has them: zTop, zBottom, the middle, and how far from it no wall stands. A town's own are wider by its ex (World's CONTRACT-widths.md)
++uniform float tp_least = 47.5;         // half the narrowest road
++uniform vec2 tp_first = vec2(0.0);     // the same band on the line the match started on, its top and bottom: there its own paint is the only one
++uniform vec4 tp_look[3];               // a town's look: half its road's width (Art's), its kerb line's width
++uniform vec4 tp_walk[3] : source_color;
++uniform vec4 tp_joint[3] : source_color;
++uniform vec4 tp_road[3] : source_color;
++uniform vec4 tp_kerb[3] : source_color;
++uniform vec4 tp_line[3] : source_color;
++const int TP_FINEST = 8;               // tiles this many to one of the widest have the finest lists (RenderTownPaint.FINEST); a narrower one takes its parent's
++
++vec4 tp_texel(int i) {
++	return texelFetch(tp_tex, ivec2(i & 255, i >> 8), 0);   // (RenderTownPaint.WIDE)
++}
++
++float tp_one(vec4 v, int i) {
++	return i == 0 ? v.x : (i == 1 ? v.y : (i == 2 ? v.z : v.w));
++}
++
++// For the vertex stage: the number of the list of towns that reach a tile, 0 for none. n: its face, place: where it begins on the face and its width (its instance's matrix).
++float tp_list_of(vec3 n, vec3 place) {
++	int l0 = int(tile_l0 + 0.5);
++	int q = int(floor(2.0 / place.z + 0.5)) / l0;
++	ivec2 c = ivec2(floor((place.xy + vec2(1.0)) / place.z + vec2(0.5)));
++	if (q > TP_FINEST) {
++		c = c / (q / TP_FINEST);
++		q = TP_FINEST;
++	}
++	int f = n.x > 0.5 ? 0 : (n.x < -0.5 ? 1 : (n.y > 0.5 ? 2 : (n.y < -0.5 ? 3 : (n.z > 0.5 ? 4 : 5))));   // RenderTileField.FACES
++	int side = l0 * q;
++	int k = 2 * l0 * l0 * (q * q - 1) + (f * side + c.y) * side + c.x;   // (the wider sizes' tiles come first: 6 l0 l0 of the widest, four times as many of each next)
++	return tp_one(tp_texel(tp_at.w + k / 4), k & 3);
++}
++
++// What the towns of a list paint at planet direction d: its colour, and alpha 0 where they paint nothing. dx, dy: how far d goes from one pixel to the next, in units.
++// Of all that lies there a road is drawn over a kerb's line and that over paving, and of two alike the first of the list: two towns' streets cross, and a band's
++// paving runs under the next one's street.
++vec4 tp_paint(vec3 d, int list, vec3 dx, vec3 dy) {
++	vec4 got = vec4(0.0);
++	int rank = 0;   // 1 paving, 2 a kerb's line, 3 a road
++	int head = tp_at.z + list - 1;
++	vec4 l = tp_texel(head);
++	int many = int(l.x + 0.5);
++	for (int i = 1; i <= many && rank < 3; i++) {
++		if ((i & 3) == 0) {
++			l = tp_texel(head + i / 4);
++		}
++		int t = tp_at.x + 4 * int(tp_one(l, i & 3) + 0.5);
++		vec4 c = tp_texel(t);
++		vec3 e = (d - c.xyz) * tp_r;   // from the town's middle, by the difference: the angle's cosine can't tell two places within some 15 units of it
++		if (dot(e, e) > c.w * c.w) {
++			continue;   // (the chord is never longer than the way round)
++		}
++		vec4 a = tp_texel(t + 1);
++		vec4 w = tp_texel(t + 2);
++		vec4 own = tp_texel(t + 3);
++		vec2 p = vec2(dot(e, a.xyz), dot(e, w.xyz));   // along the streets and across: the part square to c, as long as the angle's sine,
++		float s = dot(p, p) / (tp_r * tp_r);
++		p *= 1.0 + s * (1.0 / 6.0 + s * (3.0 / 40.0 + s * (5.0 / 112.0 + s * (35.0 / 1152.0 + s * (63.0 / 2816.0)))));   // ... made the angle (a card's own asin is only roughly right)
++		int look = clamp(int(a.w + 0.5), 0, 2);
++		float fine = 1.0 - smoothstep(4.0, 12.0, abs(dot(dx, a.xyz)) + abs(dot(dy, a.xyz)));   // (street_paint's)
++		int first = tp_at.y + 2 * int(own.x + 0.5);
++		int bands = int(own.y + 0.5);
++		for (int b = 0; b < bands && rank < 3; b++) {
++			vec4 g = tp_texel(first + 2 * b);   // the band's offset, where the entry begins and ends along, its streets
++			if (p.x < g.y || p.x > g.z) {
++				continue;
++			}
++			vec4 h = tp_texel(first + 2 * b + 1);   // (z, w: where its paving begins and ends, from the offset)
++			float v = p.y - g.x;
++			if (v > h.z || v < h.w) {
++				continue;
++			}
++			int mask = int(g.w + 0.5);
++			int r = 1;
++			vec3 col = tp_walk[look].rgb;
++			for (int k = 0; k < 3; k++) {
++				vec4 st = tp_street[k];
++				float kf = float(k);
++				if (((mask >> k) & 1) == 0 || v > st.x + (0.5 - kf) * own.w || v < st.y - (0.5 + kf) * own.w) {
++					continue;
++				}
++				float off = v - st.z + kf * own.w;
++				float free = st.w + 0.5 * own.w;
++				float road = max(min(tp_look[look].x, free - tp_look[look].y), tp_least);   // Art's width where it fits, else what the kerbs leave between the walls (RenderTownPaint.street, its twin)
++				float kerb = clamp(free - road, 0.0, tp_look[look].y);
++				float over = abs(off) - road;
++				if (k == 1 && off > 0.0 && (mask & 8) != 0) {
++					over -= kerb;   // the row behind stands up to this side: no kerb, and the road goes as far as its line would
++					kerb = 0.0;
++				}
++				if (over <= 0.0) {
++					float on = step(0.5, fract(p.x / (2.0 * street_dash)));
++					float mid = 1.0 - smoothstep(2.0, 5.0, abs(off));
++					col = mix(tp_road[look].rgb, tp_line[look].rgb, 0.85 * on * mid * fine);
++					r = 3;
++				} else if (over <= kerb) {
++					col = mix(col, tp_kerb[look].rgb, fine);
++					r = 2;
++				} else {
++					float joint = 1.0 - smoothstep(0.0, 2.5, abs(fract(p.x / 75.0) - 0.5) * 75.0);
++					col = mix(col, tp_joint[look].rgb, 0.5 * joint * fine);
++				}
++			}
++			if (r > rank) {
++				rank = r;
++				got = vec4(col, 1.0);
++			}
++		}
++	}
++	return got;
++}
+diff --git a/render/tools/town_paint_far_check.gd b/render/tools/town_paint_far_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..1e7a583a8d4255e8d0e98703ebae41965472cd1f
+--- /dev/null
++++ b/render/tools/town_paint_far_check.gd
+@@ -0,0 +1,265 @@
++extends SceneTree
++## The streets painted in the towns the match's first line doesn't run through (RenderTownPaint; render/shaders/town_paint.gdshaderinc), headless: what's sent to the shader is read back and painted by a
++## twin of it here. By planet, with the towns' extra street width (town_room) off and on:
++##   0  how many towns; how many of them each tile has, by the tile's size, all over the planet and among the tiles drawn
++##   1  whatever a town paints lies in tiles that have it in their list, at every size of tile
++##   2  each painted street's edges are the ones its houses were laid by, to half a unit (World's WorldTownStreets.edge)
++##   3  no road and no kerb line under a wall, and every road at least the narrowest allowed
++##   4  after 12 ticks it's the same one, and made again from World's table it comes out the same to the bit
++##   godot --headless --path . --script res://render/tools/town_paint_far_check.gd [-- --planets=7,4,5,9]
++## Controls: --short-lists (the towns' circles a fifth too small for the lists) fails 1; --no-width (the twin leaves the extra width out) fails 2 with town_room on; --wide-road (Art's widths
++## whether they fit or not) fails 3.
++
++const SLACK: float = 0.5
++const TICKS: int = 12
++
++var main: Node = null
++var planets: Array = [7, 4, 5, 9]
++var words: PackedStringArray
++var fails: int = 0
++var through: int = 0
++
++
++func _initialize() -> void:
++	words = OS.get_cmdline_user_args()
++	for a in words:
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(s: String) -> int: return int(s))
++	RenderTileField.steady_fill = true
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileGround.street_laid = true
++	WorldTownStreets.setOn(true)
++	for wide in [false, true]:
++		WorldTownRoom.setOn(wide)
++		for p in planets:
++			_one(int(p), wide)
++	_ok(through == planets.size() * 2, "%d of %d matches looked at to the end" % [through, planets.size() * 2])
++	print("TOWN PAINT FAR: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++func _frame(run: bool) -> void:
++	main.host.paused = not run
++	main.host.film_in = [SimIntent.new(), SimIntent.new()]
++	main.frame(1.0 / 60.0)
++
++
++var tp: RenderTownPaint
++var mat: ShaderMaterial
++var sts: Array
++var looks: Array
++var least: float
++var R: float
++var l0: int
++
++
++func _one(planet: int, wide: bool) -> void:
++	var name_: String = "planet %d big, town_room %s" % [planet, "on" if wide else "off"]
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": false, "planet": planet, "planetSize": "big", "planetGen": 3, "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	for n in range(3):
++		_frame(false)
++	var S: SimState = main.host.S
++	var tg: RenderTileGround = main.pane._tiles
++	var tab: PackedFloat32Array = WorldTownStreets.table(S)
++	if tg == null or tg.town == null or tg.town.n == 0 or tab.is_empty():
++		_ok(false, "%s: no town's paint was sent (World's table: %d numbers)" % [name_, tab.size()])
++		return
++	tp = tg.town
++	var sent: RenderTownPaint = tp
++	mat = tg.mat
++	sts = mat.get_shader_parameter("tp_street")
++	looks = mat.get_shader_parameter("tp_look")
++	least = mat.get_shader_parameter("tp_least")
++	R = tg.field.R
++	l0 = RenderTileField.LEVEL0
++	_ok(int(mat.get_shader_parameter("tp_n")) == int(tab[1]) and absf(R - tab[7]) < 0.01, "%s: %d towns sent, %d different lists, %.1f ms, a picture of %d by %d" % [name_, tp.n, tp.lists, tp.made_us / 1000.0, tp.tex.get_width(), tp.tex.get_height()])
++	_count(tg)
++	if "--short-lists" in words:
++		var small: PackedFloat32Array = tab.duplicate()
++		for t in range(tp.n):
++			small[int(tab[5]) + 16 * t + 3] *= 0.8
++		var got: RenderTownPaint = RenderTownPaint.make(small, l0, R)
++		tp = got
++	_lists(tab, name_)
++	_edges(tab, name_)
++	_walls(S, name_)
++	tp = sent
++	for n in range(TICKS):
++		_frame(true)
++	var again: RenderTownPaint = RenderTownPaint.make(WorldTownStreets.table(main.host.S), l0, R)
++	_ok(is_same(tg.town, sent) and main.host.S.tick > 0 and again.floats == sent.floats, "%s, 4. after %d ticks it's the same paint, and made again it's the same to the bit" % [name_, main.host.S.tick])
++	through += 1
++
++
++func _f(i: int) -> float:
++	return tp.floats[i]
++
++
++## The towns of a tile (its face, how many such tiles to one of the widest, its place), as tp_list_of and tp_paint read them.
++func _towns_of(f: int, q: int, i: int, j: int) -> PackedInt32Array:
++	while q > RenderTownPaint.FINEST:
++		q /= 2
++		i /= 2
++		j /= 2
++	var num: int = int(_f(tp.at.w * 4 + 2 * l0 * l0 * (q * q - 1) + (f * l0 * q + j) * l0 * q + i) + 0.5)
++	var out := PackedInt32Array()
++	if num > 0:
++		var head: int = (tp.at.z + num - 1) * 4
++		for k in range(int(_f(head) + 0.5)):
++			out.append(int(_f(head + 1 + k) + 0.5))
++	return out
++
++
++func _count(tg: RenderTileGround) -> void:
++	for L in range(4):
++		var by: Dictionary = {}
++		var n: int = l0 << L
++		for f in range(6):
++			for j in range(n):
++				for i in range(n):
++					var m: int = _towns_of(f, 1 << L, i, j).size()
++					by[m] = int(by.get(m, 0)) + 1
++		print("     tiles %d units wide, by how many towns they have: %s" % [roundi(RenderTileField.edge() / n), _said(by)])
++	var drawn: Dictionary = {}
++	for d in range(tg._drawn):
++		var o: int = d * 16
++		var nx := Vector3(tg._buf[o], tg._buf[o + 4], tg._buf[o + 8])
++		var place := Vector3(tg._buf[o + 3], tg._buf[o + 7], tg._buf[o + 11])
++		var f: int = 0
++		for g in range(6):
++			if (RenderTileField.FACES[g][0] as Vector3).dot(nx) > 0.5:
++				f = g
++		var m: int = _towns_of(f, roundi(2.0 / place.z) / l0, roundi((place.x + 1.0) / place.z), roundi((place.y + 1.0) / place.z)).size()
++		drawn[m] = int(drawn.get(m, 0)) + 1
++	print("     the %d tiles drawn at the start: %s" % [tg._drawn, _said(drawn)])
++
++
++func _said(by: Dictionary) -> String:
++	var ks: Array = by.keys()
++	ks.sort()
++	return ", ".join(ks.map(func(k: int) -> String: return "%d have %d" % [by[k], k]))
++
++
++## The planet direction at (u, v) of town t, the contract's mapping the other way.
++func _dir(tab: PackedFloat32Array, t: int, u: float, v: float) -> Vector3:
++	var o: int = int(tab[5]) + 16 * t
++	var far: float = sqrt(u * u + v * v)
++	var c := Vector3(tab[o], tab[o + 1], tab[o + 2])
++	if far < 1.0e-6:
++		return c
++	return (c * cos(far / R) + (Vector3(tab[o + 4], tab[o + 5], tab[o + 6]) * u + Vector3(tab[o + 8], tab[o + 9], tab[o + 10]) * v) / far * sin(far / R)).normalized()
++
++
++func _lists(tab: PackedFloat32Array, name_: String) -> void:
++	var seen: int = 0
++	var miss: int = 0
++	for t in range(int(tab[1])):
++		var o: int = int(tab[5]) + 16 * t
++		for b in range(int(tab[o + 13])):
++			var e: int = int(tab[6]) + 8 * (int(tab[o + 12]) + b)
++			for u in [tab[e + 1], lerpf(tab[e + 1], tab[e + 2], 0.25), 0.5 * (tab[e + 1] + tab[e + 2]), tab[e + 2]]:
++				for v in [tab[e + 6], 0.5 * (tab[e + 6] + tab[e + 7]), tab[e + 7]]:
++					var d: Vector3 = _dir(tab, t, u, tab[e] + v)
++					for L in range(RenderTileField.LEVELS):
++						var k: int = RenderTileField.key_at(d, L)
++						seen += 1
++						miss += int(not _towns_of(k & 7, 1 << L, (k >> 6) & 511, (k >> 15) & 511).has(t))
++	_ok(seen > 0 and miss == 0, "%s, 1. of %d painted places, each at five sizes of tile, %d lie in a tile that hasn't their town" % [name_, seen, miss])
++
++
++## A town's street as the twin has it: [top, bottom, middle, half the road, the kerb line].
++func _street(k: int, ex: float, look: int) -> PackedFloat32Array:
++	var st: PackedFloat32Array = RenderTownPaint.street(sts[k], k, 0.0 if "--no-width" in words else ex, looks[look], least)
++	if "--wide-road" in words:
++		st[3] = (looks[look] as Vector4).x
++	return st
++
++
++func _edges(tab: PackedFloat32Array, name_: String) -> void:
++	var most: float = 0.0
++	var wide: float = 0.0
++	var roads: Dictionary = {}
++	for t in range(int(tab[1])):
++		var o: int = int(tab[5]) + 16 * t
++		wide = maxf(wide, tab[o + 15])
++		var look: int = clampi(int(tab[o + 7] + 0.5), 0, 2)
++		for k in range(3):
++			var st: PackedFloat32Array = _street(k, tab[o + 15], look)
++			most = maxf(most, maxf(absf(st[0] - WorldTownStreets.edge(tab, o, k, 0)), absf(st[1] - WorldTownStreets.edge(tab, o, k, 1))))
++			if k == 0:
++				var r: int = roundi(2.0 * st[3])
++				var nm: String = "%s %d" % [RenderTownPaint.LOOKS[look], r]
++				roads[nm] = int(roads.get(nm, 0)) + 1
++	_ok(most <= SLACK, "%s, 2. the painted streets' edges lie %.3f units off the houses' at most; the widest extra is %.0f units; roads by look: %s" % [name_, most, wide, ", ".join(roads.keys().map(func(n: String) -> String: return "%s wide in %d" % [n, roads[n]]))])
++
++
++## What the shader paints at a direction: 0 nothing, 1 paving, 2 a kerb's line, 3 a road (tp_paint's twin).
++func _rank(d: Vector3) -> int:
++	var k: int = RenderTileField.key_at(d, RenderTileField.LEVELS - 1)
++	var rank: int = 0
++	for t in _towns_of(k & 7, 1 << (RenderTileField.LEVELS - 1), (k >> 6) & 511, (k >> 15) & 511):
++		var o: int = (tp.at.x + 4 * t) * 4
++		var e: Vector3 = (d - Vector3(_f(o), _f(o + 1), _f(o + 2))) * R
++		if e.length_squared() > _f(o + 3) * _f(o + 3):
++			continue
++		var p := Vector2(e.dot(Vector3(_f(o + 4), _f(o + 5), _f(o + 6))), e.dot(Vector3(_f(o + 8), _f(o + 9), _f(o + 10))))
++		var s: float = p.length() / R
++		if s > 1.0e-9:
++			p *= asin(minf(s, 1.0)) / s
++		var look: int = clampi(int(_f(o + 7) + 0.5), 0, 2)
++		for b in range(int(_f(o + 13) + 0.5)):
++			var g: int = (tp.at.y + 2 * (int(_f(o + 12) + 0.5) + b)) * 4
++			var v: float = p.y - _f(g)
++			if p.x < _f(g + 1) or p.x > _f(g + 2) or v > _f(g + 6) or v < _f(g + 7):
++				continue
++			var mask: int = int(_f(g + 3) + 0.5)
++			rank = maxi(rank, 1)
++			for q in range(3):
++				var st: PackedFloat32Array = _street(q, _f(o + 15), look)
++				if (mask >> q) & 1 == 0 or v > st[0] or v < st[1]:
++					continue
++				var off: float = v - st[2]
++				var over: float = absf(off) - st[3]
++				var kerb: float = st[4]
++				if q == 1 and off > 0.0 and mask & 8:
++					over -= kerb
++					kerb = 0.0
++				rank = maxi(rank, 3 if over <= 0.0 else (2 if over <= kerb else 1))
++	return rank
++
++
++func _walls(S: SimState, name_: String) -> void:
++	var far: int = int(S.get_meta(WorldTownStreets.NOTE).firstFar)
++	var on: Array = [0, 0, 0, 0]
++	var houses: int = 0
++	var bare: int = 0
++	for b in S.buildings:
++		if b.district < far:
++			continue
++		houses += 1
++		var worst: int = 0
++		for du in [-0.5, -0.25, 0.0, 0.25, 0.5]:
++			for dv in [-0.5, 0.0, 0.5]:
++				SimField.placeIn(S.frame0, b.x + du * b.w, b.z + dv * maxf(b.d - 2.0 * SLACK, 1.0))
++				worst = maxi(worst, _rank(Vector3(SimField.ox, SimField.oy, SimField.oz)))
++		on[worst] += 1
++		bare += int(worst == 0)
++	_ok(houses > 0 and on[2] + on[3] == 0 and 2.0 * least >= 95.0, "%s, 3. of %d houses off the first line %d stand on a road, %d on a kerb's line, %d on paving alone, %d on no paint at all; the narrowest road allowed is %.0f units" % [name_, houses, on[3], on[2], on[1], bare, 2.0 * least])
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 2f3e7490ac915445b0c80df740ae88e5f9d134f8..571433783b588492e49507ec853a581ee5fcefd7 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -3,6 +3,7 @@
+   "unreviewedMax": 0,
+   "reasons": {
+     "sim/core/tools/start_wet_check.gd": "Simulation's, for a match whose start lies in water: planet 7 at the medium size, on the new planets, which are off (planet_change). Its first row is red without them. It goes into CI when they go on; until then it is run with them on GitHub.",
++    "render/tools/town_paint_far_check.gd": "Rendering's, for World's switch town_streets, which is off: eight matches on big planets, too long for CI; run by hand on GitHub, with its three controls. It goes into CI, on one planet, when the switch goes on.",
+     "render/tools/line_count_check.gd": "Rendering's count of what the line in front of the fighters costs a beam (docs/rendering/pending/line-keep): whole matches on a big planet, too long for CI; run by hand on GitHub, with its controls",
+     "sim/world/tools/ground_read_check.gd": "Performance's before-and-after read of the ground short cut (WorldRanges.belt), with its control; run by hand",
+     "render/tools/slide_calm_check.gd": "Rendering's, for the slide camera (data/camera/swing.json slideHold), which is off: the fast-view calm leaves that camera's own move out. It goes into CI, with its control --counted, when the switch goes on.",
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 4a8e34332b3a2ca5a8fc9db4fd9b4bc85812e689..61ac98f7b65f0d330c4061838cfe29ee973ec451 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -320184,6 +320184,48 @@
+         "pointer": "/laid"
+       }
+     },
++    {
++      "id": "render-streets-kerb-required",
++      "schema": "render-streets.schema.json",
++      "mutate": [
++        {
++          "del": ["/kerbLine"],
++          "file": "data/render/streets.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-streets-road-type",
++      "schema": "render-streets.schema.json",
++      "mutate": [
++        {
++          "set": {"/roadLeast": "95"},
++          "file": "data/render/streets.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/roadLeast"
++      }
++    },
++    {
++      "id": "render-streets-kerb-wide",
++      "schema": "render-streets.schema.json",
++      "mutate": [
++        {
++          "set": {"/kerbLine": 90},
++          "file": "data/render/streets.json"
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/kerbLine"
++      }
++    },
+     {
+       "id": "render-ground-scars-enabled-required",
+       "schema": "render-ground-scars.schema.json",
+diff --git a/tools/schemas/render-streets.schema.json b/tools/schemas/render-streets.schema.json
+index 379774615a5733e6e0ccafce5efe5c2f19f12da1..0b08caed1b6efed91d7b92aa53474a78b880d3ed 100644
+--- a/tools/schemas/render-streets.schema.json
++++ b/tools/schemas/render-streets.schema.json
+@@ -6,9 +6,11 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "laid"],
++  "required": ["schema", "laid", "kerbLine", "roadLeast"],
+   "properties": {
+     "schema": { "const": "render.streets/1" },
+-    "laid": { "type": "boolean" }
++    "laid": { "type": "boolean" },
++    "kerbLine": { "type": "number", "minimum": 0, "maximum": 60 },
++    "roadLeast": { "type": "number", "minimum": 20, "maximum": 300 }
+   }
+ }

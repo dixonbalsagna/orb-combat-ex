@@ -1,0 +1,96 @@
+World: town_streets check counts how deep footprints reach into streets, with first-line towns as the yardstick. On top of 1 to 5. NOT parsed, not run.
+diff --git a/sim/world/tools/town_streets_check.gd b/sim/world/tools/town_streets_check.gd
+index 194d645..52ab24f 100644
+--- a/sim/world/tools/town_streets_check.gd
++++ b/sim/world/tools/town_streets_check.gd
+@@ -38,6 +38,7 @@ func _initialize() -> void:
+ 			first = tab
+ 		_planet(S, planet, tab)
+ 		_styles(S, planet, tab)
++		_overlap(S, planet, tab)
+ 		var t0: int = Time.get_ticks_usec()
+ 		WorldTownStreets.seal(S)
+ 		print("     planet %d: the table made again in %.1f ms (%d floats)" % [planet, float(Time.get_ticks_usec() - t0) / 1000.0, tab.size()])
+@@ -194,3 +195,82 @@ func _styles(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
+ 		chance += pow(float(count[s]) / towns, 2.0)
+ 	_say(count.min() * 5 >= towns, "planet %d styles: A %d, B %d, C %d of %d towns (none under a fifth)" % [planet, count[0], count[1], count[2], towns])
+ 	_say(float(same) / towns <= chance, "planet %d nearest neighbour has the same style: %d of %d (chance %.0f; with each town drawing its own: %d)" % [planet, same, towns, chance * towns, samePlain])
++
++
++## How far footprints reach into painted streets, in body heights: the far towns' against the table, and (the yardstick) the first ring's against its own
++## three streets. A footprint counts when a corner is more than 5 units inside a street's strip. "Past the pavement": over 0.9 bh in. "On the roadway": past
++## pavement and kerb, 1.6 bh (data/biomes/lanes.json's strips). "Rear row": a house of the row behind the back street (row 3, centred at -40.5 bh of its own band).
++const KERB_IN: float = 1.6 * 75.0
++
++func _overlap(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
++	if tab.is_empty():
++		return
++	var firstFar: int = int(S.get_meta(WorldTownStreets.NOTE).firstFar)
++	var towns: int = int(tab[1])
++	var R: float = tab[7]
++	var tAt: int = int(tab[5])
++	var bAt: int = int(tab[6])
++	for far in [true, false]:
++		var depths: Array = []
++		var n: int = 0
++		var past: int = 0
++		var road: int = 0
++		var rear: int = 0
++		var rearOn: int = 0
++		for b in S.buildings:
++			if (b.district >= firstFar) != far:
++				continue
++			n += 1
++			var spans: Array = []   # [lo, hi, centre] from a street set's own v = 0
++			if far:
++				SimField.placeIn(S.frame0, b.x, b.z)
++				var px: float = SimField.ox
++				var py: float = SimField.oy
++				var pz: float = SimField.oz
++				for i in range(towns):
++					var o: int = tAt + 16 * i
++					if R * acos(clampf(px * tab[o] + py * tab[o + 1] + pz * tab[o + 2], -1.0, 1.0)) > tab[o + 3] + SLACK:
++						continue
++					var uv: Vector2 = _uv(tab, o, px, py, pz, 1.0, 0.0)
++					var lo: float = INF
++					var hi: float = -INF
++					for du in [-0.5, 0.5]:
++						for dv in [-0.5, 0.5]:
++							SimField.placeIn(S.frame0, b.x + du * b.w, b.z + dv * b.d)
++							var corner: float = _uv(tab, o, SimField.ox, SimField.oy, SimField.oz, 1.0, 0.0).y
++							lo = minf(lo, corner)
++							hi = maxf(hi, corner)
++					for k in range(int(tab[o + 13])):
++						var e: int = bAt + 8 * (int(tab[o + 12]) + k)
++						if uv.x >= tab[e + 1] - SLACK and uv.x <= tab[e + 2] + SLACK:
++							spans.append([lo - tab[e], hi - tab[e], uv.y - tab[e]])
++			else:
++				spans.append([b.z - 0.5 * b.d, b.z + 0.5 * b.d, b.z])
++			var worst: float = 0.0
++			var onRoad: bool = false
++			var back: bool = false
++			for sp in spans:
++				if absf(float(sp[2]) + 40.5 * 75.0) < 0.6 * 75.0:
++					back = true
++				for st in range(3):
++					var top: float = tab[8 + 2 * st]
++					var bot: float = tab[9 + 2 * st]
++					worst = maxf(worst, minf(sp[1], top) - maxf(sp[0], bot))
++					if minf(sp[1], top - KERB_IN) - maxf(sp[0], bot + KERB_IN) > SLACK:
++						onRoad = true
++			if back:
++				rear += 1
++			if worst > SLACK:
++				depths.append(worst / 75.0)
++				if worst > 0.9 * 75.0:
++					past += 1
++				if onRoad:
++					road += 1
++				if back:
++					rearOn += 1
++		depths.sort()
++		var who: String = "far towns" if far else "first line (yardstick)"
++		print("     planet %d overlap, %s: %d of %d footprints reach a street; in bh: middle %.2f, nine tenths %.2f, worst %.2f; past the pavement %d; on the roadway %d; rear-row houses %d, of them on a street %d" % [planet, who, depths.size(), n,
++			depths[depths.size() / 2] if not depths.is_empty() else 0.0, depths[int(0.9 * (depths.size() - 1))] if not depths.is_empty() else 0.0, depths[depths.size() - 1] if not depths.is_empty() else 0.0, past, road, rear, rearOn])
++		if far:
++			_say(road == 0, "planet %d: no far footprint reaches a roadway (%d do)" % [planet, road])

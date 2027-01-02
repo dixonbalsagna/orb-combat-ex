@@ -1,0 +1,72 @@
+World: town_streets, where a rear row stands the middle street has no near pavement or kerb (mask bit 8). On top of 1-5 and 7. NOT parsed, not run.
+diff --git a/sim/world/tools/town_streets_check.gd b/sim/world/tools/town_streets_check.gd
+index 52ab24f..1a8bc12 100644
+--- a/sim/world/tools/town_streets_check.gd
++++ b/sim/world/tools/town_streets_check.gd
+@@ -132,7 +132,8 @@ func _count(S: SimState, tab: PackedFloat32Array, far: Array, turn: float) -> Ar
+ 					held = true
+ 				var mask: int = int(tab[e + 3])
+ 				for st in range(3):
+-					if mask & (1 << st) and hi - vk > tab[9 + 2 * st] + SLACK and lo - vk < tab[8 + 2 * st] - SLACK:
++					var top: float = tab[8 + 2 * st] - (KERB_IN if st == 1 and mask & 8 else 0.0)
++					if mask & (1 << st) and hi - vk > tab[9 + 2 * st] + SLACK and lo - vk < top - SLACK:
+ 						street = true
+ 		if street:
+ 			onStreet += 1
+@@ -243,9 +244,9 @@ func _overlap(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
+ 					for k in range(int(tab[o + 13])):
+ 						var e: int = bAt + 8 * (int(tab[o + 12]) + k)
+ 						if uv.x >= tab[e + 1] - SLACK and uv.x <= tab[e + 2] + SLACK:
+-							spans.append([lo - tab[e], hi - tab[e], uv.y - tab[e]])
++							spans.append([lo - tab[e], hi - tab[e], uv.y - tab[e], int(tab[e + 3])])
+ 			else:
+-				spans.append([b.z - 0.5 * b.d, b.z + 0.5 * b.d, b.z])
++				spans.append([b.z - 0.5 * b.d, b.z + 0.5 * b.d, b.z, 7])
+ 			var worst: float = 0.0
+ 			var onRoad: bool = false
+ 			var back: bool = false
+@@ -255,8 +256,11 @@ func _overlap(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
+ 				for st in range(3):
+ 					var top: float = tab[8 + 2 * st]
+ 					var bot: float = tab[9 + 2 * st]
++					var road: float = top - KERB_IN
++					if st == 1 and int(sp[3]) & 8:   # the paint stops at the carriageway on this side
++						top = road
+ 					worst = maxf(worst, minf(sp[1], top) - maxf(sp[0], bot))
+-					if minf(sp[1], top - KERB_IN) - maxf(sp[0], bot + KERB_IN) > SLACK:
++					if minf(sp[1], road) - maxf(sp[0], bot + KERB_IN) > SLACK:
+ 						onRoad = true
+ 			if back:
+ 				rear += 1
+diff --git a/sim/world/town_streets.gd b/sim/world/town_streets.gd
+index 955fb44..3d28a6a 100644
+--- a/sim/world/town_streets.gd
++++ b/sim/world/town_streets.gd
+@@ -8,6 +8,7 @@ const BH: float = 75.0
+ const HEADER: int = 16
+ const TOWN: int = 16
+ const BAND: int = 8
++const REAR: float = -36.0 * BH   # deeper than this from a band's offset is the row behind the back street (data/biomes/lanes.json row 3, -36.5 to -44.5)
+ 
+ static var _data: Dictionary = {}
+ # What a match's towns are kept under, on the sim object itself: another sim made meanwhile (net/lan.gd's peer, a probe) cannot take them, and they go with it.
+@@ -85,7 +86,9 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) ->
+ 			var u: float = float(e.x) - float(geo.xc)
+ 			var hw: float = 0.5 * float(e.w)
+ 			var deep: float = float(e.z) - float(kb) * pitch
+-			var r: Array = by.get(kb, [u - hw, u + hw, 3, float(streets[0][0]), float(streets[2][1])])
++			var r: Array = by.get(kb, [u - hw, u + hw, 3, float(streets[0][0]), float(streets[2][1]), false])
++			if deep < REAR:   # a house of the row behind the back street: it stands in the front block of the band below (kb - 1)
++				r[5] = true
+ 			r[3] = maxf(r[3], deep + 0.5 * float(e.d))   # the rows behind the back street are paved too
+ 			r[4] = minf(r[4], deep - 0.5 * float(e.d))
+ 			r[0] = minf(r[0], u - hw)
+@@ -108,6 +111,8 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) ->
+ 		for kb in keys:
+ 			var r: Array = by[kb]
+ 			var vk: float = float(kb) * pitch
++			if by.has(kb + 1) and by[kb + 1][5]:
++				r[2] |= 8   # those houses reach over this band's middle street: no near pavement or kerb there, paving to the wall
+ 			bands.append_array([vk, r[0], r[1], float(r[2]), 0.0, 0.0, r[3], r[4]])
+ 			var far: float = maxf(absf(vk + float(r[3])), absf(vk + float(r[4])))
+ 			reach = maxf(reach, Vector2(maxf(absf(r[0]), absf(r[1])), far).length())

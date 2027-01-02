@@ -1,0 +1,376 @@
+World: town_room part 2: street widths by look in the towns the first line does not cross (between the rows and across), the street table carrying each town's extra width. On top of 1-room.patch. NOT parsed, not run. The paint needs Rendering's change: docs/world/pending/town-room/CONTRACT-widths.md.
+diff --git a/data/biomes/town-room.json b/data/biomes/town-room.json
+index edc2b66..a324b1c 100644
+--- a/data/biomes/town-room.json
++++ b/data/biomes/town-room.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "biomes.town-room/1",
+-  "_about": "Room between buildings (Orb, 1 January 2027; the EP's first slice of the lived-in cities). Read by sim/world/town_room.gd, on a generation 2 or 3 planet. Off: nothing is read and the towns are laid as ever. gapFloorBh: no two neighbours of a row stand closer, fighter heights; a look's own gapBh may be wider, never narrower. cityGapMul: in place of density.json's city.gapMul (0.4), so the districts' own gaps count before the floor. frontMaxBh: the tallest a building of the row on the street may be (row 1); a landmark taller than that stands in frontLandmarkRow. rearDepth: the rear scenery row's lane, as a share of today's. looks: each town takes one, drawn from the planet's seed and the town's number until the survey fills the town's own field; look forces one (-1: each its own). blockMul: on the districts' block lengths. parkShare: the share of blocks left unbuilt.",
++  "_about": "Room between buildings (Orb, 1 January 2027; the EP's first slice of the lived-in cities). Read by sim/world/town_room.gd, on a generation 2 or 3 planet. Off: nothing is read and the towns are laid as ever. gapFloorBh: no two neighbours of a row stand closer, fighter heights; a look's own gapBh may be wider, never narrower. cityGapMul: in place of density.json's city.gapMul (0.4), so the districts' own gaps count before the floor. frontMaxBh: the tallest a building of the row on the street may be (row 1); a landmark taller than that stands in frontLandmarkRow. rearDepth: the rear scenery row's lane, as a share of today's. looks: each town takes one, drawn from the planet's seed and the town's number until the survey fills the town's own field; look forces one (-1: each its own). blockMul: on the districts' block lengths. parkShare: the share of blocks left unbuilt. streetBh: how wide that look's streets are in a town the first line does not cross, least and most (each town draws its own between them); 5 is the lane table's, which the fight's own street keeps.",
+   "enabled": false,
+   "look": -1,
+   "gapFloorBh": { "city": 2.0, "town": 1.5 },
+@@ -9,8 +9,8 @@
+   "frontLandmarkRow": 2,
+   "rearDepth": 0.5,
+   "looks": [
+-    { "name": "pale and open", "gapBh": { "city": 2.5, "town": 2.0 }, "blockMul": 1.2, "parkShare": 0.0 },
+-    { "name": "old brick", "gapBh": { "city": 2.0, "town": 1.5 }, "blockMul": 0.85, "parkShare": 0.0 },
+-    { "name": "garden", "gapBh": { "city": 2.5, "town": 2.0 }, "blockMul": 1.0, "parkShare": 0.33 }
++    { "name": "pale and open", "gapBh": { "city": 2.5, "town": 2.0 }, "blockMul": 1.2, "parkShare": 0.0, "streetBh": [8.75, 8.75] },
++    { "name": "old brick", "gapBh": { "city": 2.0, "town": 1.5 }, "blockMul": 0.85, "parkShare": 0.0, "streetBh": [5.0, 6.25] },
++    { "name": "garden", "gapBh": { "city": 2.5, "town": 2.0 }, "blockMul": 1.0, "parkShare": 0.33, "streetBh": [6.25, 8.75] }
+   ]
+ }
+diff --git a/sim/world/plan.gd b/sim/world/plan.gd
+index 974c29d..6322ece 100644
+--- a/sim/world/plan.gd
++++ b/sim/world/plan.gd
+@@ -173,10 +173,12 @@ static func yawOf(P: WorldPlanet.Planet, id: int) -> float:
+ 
+ 
+ ## The plan of a place in its own frame: {"b": buildings (generate's dicts, x re-centred as "u", z as "v"), "dist": districts, "xc": the centre x of the stand-in strip}. Memoised by planet, place and the data.
+-static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0) -> Dictionary:
++static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0, wide: bool = false) -> Dictionary:
++	# wide: a place the first line does not cross, whose streets may be wider than the fight's (town-room.json streetBh)
++	var ex: float = WorldTownRoom.extra(P, id) if wide else 0.0
+ 	# The shift is in the key exactly (its bits), not to the nearest 8 units: the layout is a pure function of the shift it is made for, so a memo hit gives what a fresh make would. With the shift rounded in the key, a layout made for
+ 	# 1.7 (the first ring's aligned shift) answered a call for 0 (a free place's) or the reverse, whichever came first: a world read back from the places cache differed from a fresh one in the last bits (docs/world/field-cache-determinism.md).
+-	var key: String = ("L%d/" % WorldTownRoom.look(P, id) if WorldTownRoom.on() else "") + "%d/%d/%d/%s/%s/%d%s" % [P.seed, id, int(P.kind[id]), WorldSettle.dataHash(), WorldField.dataHash(), (int(round(shift / 8.0)) if shiftBucketOverride else PackedFloat64Array([shift]).to_byte_array().decode_s64(0)), _sizeTag()]
++	var key: String = ("L%d/" % WorldTownRoom.look(P, id) if WorldTownRoom.on() else "") + ("W%d/" % int(ex) if ex > 0.0 else "") + "%d/%d/%d/%s/%s/%d%s" % [P.seed, id, int(P.kind[id]), WorldSettle.dataHash(), WorldField.dataHash(), (int(round(shift / 8.0)) if shiftBucketOverride else PackedFloat64Array([shift]).to_byte_array().decode_s64(0)), _sizeTag()]
+ 	if _memo.has(key):
+ 		return _memo[key]
+ 	var NC: int = SimConst.NC
+@@ -190,6 +192,11 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0) -> Dict
+ 	WorldDensity.apply(sd2, "city" if city else "town")
+ 	if WorldTownRoom.on():
+ 		WorldTownRoom.apply(sd2, city, WorldTownRoom.look(P, id), P.seed)
++	if ex > 0.0:   # the cross streets as wide as the streets between the rows
++		var wbh: float = WorldTownRoom.NARROW + ex / BH
++		for dd in sd2.districts:
++			var av: Array = dd.avenue_bh
++			dd.avenue_bh = [maxf(float(av[0]), wbh), maxf(float(av[1]), wbh)]
+ 	sd2.pop_share = 0.0
+ 	var S := SimState.new()
+ 	S.base.resize(NC)
+@@ -198,7 +205,7 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0) -> Dict
+ 	# disc is wide at its offset. A ring at any bearing then crosses several bands, so an oblique cut stands about as many buildings as an aligned one; its own seeded layout each (the band number is in the id).
+ 	var pd: Dictionary = WorldField.data().get("plans", {})
+ 	var kmax: int = int(pd.get("bandsCity", 2)) if city else int(pd.get("bandsTown", 1))
+-	var pitch: float = float(pd.get("pitchBH", 32.0)) * BH
++	var pitch: float = float(pd.get("pitchBH", 32.0)) * BH + 3.0 * ex   # three streets to a band
+ 	var xc: float = float(NC / 2) * COL
+ 	var out: Array = []
+ 	var dist: Array = []
+@@ -219,7 +226,7 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0) -> Dict
+ 			dist.append(dd)
+ 		for e in g.buildings:
+ 			e["band"] = kb
+-			e["z"] = float(e.z) + vk
++			e["z"] = float(e.z) + vk + (WorldTownRoom.rowShift(int(e.row), ex) if ex > 0.0 else 0.0)
+ 			e["district"] = int(e.district) + doff
+ 			e["pi"] = out.size()
+ 			out.append(e)
+@@ -757,7 +764,7 @@ class LayFreeJob extends RefCounted:
+ 		if not started:
+ 			started = true
+ 			yaw = WorldPlan.freeYaw(P, id, circ)
+-			geo = WorldPlan.geometry(P, id, 0.0)
++			geo = WorldPlan.geometry(P, id, 0.0, true)
+ 			span = float(SimConst.NC) * SimConst.COL
+ 			gmax = WorldPlan.maxFootSlope()
+ 			lake_max = WorldPlan.lakeMax()
+diff --git a/sim/world/starts.gd b/sim/world/starts.gd
+index 2374b79..767a2ee 100644
+--- a/sim/world/starts.gd
++++ b/sim/world/starts.gd
+@@ -515,7 +515,7 @@ class Job extends RefCounted:
+ 			var close: float = SimDetMath.cos(minf((float(P.rad[i]) + BUILT_NEAR) / P.R, SimMathx.PI))
+ 			if not at.any(func(q): return q[0] * P.px[i] + q[1] * P.py[i] + q[2] * P.pz[i] > close):
+ 				continue
+-			var geo: Dictionary = WorldPlan.geometry(P, i, 0.0)
++			var geo: Dictionary = WorldPlan.geometry(P, i, 0.0, true)
+ 			var yaw: float = WorldPlan.freeYaw(P, i, ring)
+ 			reads += geo.b.size() / 4
+ 			for e in geo.b:
+diff --git a/sim/world/tools/town_room_check.gd b/sim/world/tools/town_room_check.gd
+index 0e34299..39263d4 100644
+--- a/sim/world/tools/town_room_check.gd
++++ b/sim/world/tools/town_room_check.gd
+@@ -45,21 +45,36 @@ func _cities(S: SimState, P: WorldPlanet.Planet) -> Dictionary:
+ 	return out
+ 
+ 
+-## Over every place's plan: [the narrowest gap between two neighbours of one band's row, bh; the tallest of the row on the street, bh; pairs under `least`].
+-func _plans(P: WorldPlanet.Planet, least: Dictionary) -> Array:
++## Over every place's plan (a place off the first line with its look's streets): [the narrowest gap between two neighbours of one band's row, bh; the
++## tallest of the row on the street, bh; pairs under `least`; streets between the two block rows narrower than their place's width].
++func _plans(P: WorldPlanet.Planet, least: Dictionary, held: Array) -> Array:
+ 	var narrow: float = INF
+ 	var tall: float = 0.0
+ 	var under: int = 0
++	var thin: int = 0
+ 	for id in range(P.px.size()):
+ 		var kind: String = "city" if int(P.kind[id]) == WorldPlanet.KIND_CITY else "town"
+ 		var rows: Dictionary = {}
+-		for e in WorldPlan.geometry(P, id, 0.0).b:
++		var far: bool = not held.has(id)
++		var street: float = 5.0 + (WorldTownRoom.extra(P, id) / BH if far else 0.0)
++		var faces: Dictionary = {}   # band -> [row 1's back-most face, row 2's front-most face]
++		for e in WorldPlan.geometry(P, id, 0.0, far).b:
++			if int(e.row) == 1 or int(e.row) == 2:
++				var f: Array = faces.get(int(e.band), [INF, -INF])
++				if int(e.row) == 1:
++					f[0] = minf(f[0], float(e.z) - 0.5 * float(e.d))
++				else:
++					f[1] = maxf(f[1], float(e.z) + 0.5 * float(e.d))
++				faces[int(e.band)] = f
+ 			var key: String = "%d/%d" % [int(e.band), int(e.row)]
+ 			if not rows.has(key):
+ 				rows[key] = []
+ 			rows[key].append([float(e.x) - 0.5 * float(e.w), float(e.x) + 0.5 * float(e.w)])
+ 			if int(e.row) == 1:
+ 				tall = maxf(tall, float(e.h) / BH)
++		for kb in faces:
++			if (float(faces[kb][0]) - float(faces[kb][1])) / BH < street - 0.01:
++				thin += 1
+ 		for key in rows:
+ 			var r: Array = rows[key]
+ 			r.sort_custom(func(a, c): return a[0] < c[0])
+@@ -68,7 +83,7 @@ func _plans(P: WorldPlanet.Planet, least: Dictionary) -> Array:
+ 				narrow = minf(narrow, gap)
+ 				if gap < float(least[kind]) - 0.01:
+ 					under += 1
+-	return [narrow, tall, under]
++	return [narrow, tall, under, thin]
+ 
+ 
+ ## The first line's own houses as laid (their lanes, not the plan): [row-1 houses over the cap; neighbours of one place's row under its floor].
+@@ -116,7 +131,7 @@ func _initialize() -> void:
+ 		var off: Dictionary = _cities(S, P)
+ 		var offN: int = S.buildings.size()
+ 		var base: Dictionary = {"city": float(D.gapFloorBh.city), "town": float(D.gapFloorBh.town)}
+-		var offPlan: Array = _plans(P, base)
++		var offPlan: Array = _plans(P, base, held)
+ 		print("     planet %d today: %d buildings, narrowest gap %.2f bh, %d pairs under the floor, tallest on the street row %.1f bh" % [planet, offN, offPlan[0], offPlan[2], offPlan[1]])
+ 		_say(int(offPlan[2]) > 0 and float(offPlan[1]) > float(D.frontMaxBh), "planet %d control: today has gaps under the floor and houses over %.0f bh on the street row" % [planet, float(D.frontMaxBh)])
+ 		var drawn: Array = [0, 0, 0]
+@@ -132,7 +147,7 @@ func _initialize() -> void:
+ 			var least: Dictionary = {}
+ 			for kind in ["city", "town"]:
+ 				least[kind] = maxf(float(D.gapFloorBh[kind]), float(L.gapBh[kind]))
+-			var pl: Array = _plans(P, least)
++			var pl: Array = _plans(P, least, held)
+ 			var worst: float = INF
+ 			var low: int = 1 << 30
+ 			var bad: Array = []
+@@ -152,6 +167,7 @@ func _initialize() -> void:
+ 			var laid: Array = _laid(S, P, least, float(D.frontMaxBh))
+ 			_say(int(laid[0]) == 0 and int(laid[1]) == 0, "planet %d %s: the first line's houses as laid: none over the cap on the street row (%d), none under the floor (%d)" % [planet, L.name, laid[0], laid[1]])
+ 			_say(int(pl[2]) == 0, "planet %d %s: no gap under the floor (narrowest %.2f bh, %d under)" % [planet, L.name, pl[0], pl[2]])
++			_say(int(pl[3]) == 0, "planet %d %s: every place's street between its two block rows is as wide as its look says (%d thinner)" % [planet, L.name, pl[3]])
+ 			_say(float(pl[1]) <= float(D.frontMaxBh) + 0.01, "planet %d %s: nothing on the street row over %.0f bh (tallest %.2f)" % [planet, L.name, float(D.frontMaxBh), pl[1]])
+ 			for b in S.buildings:
+ 				var id: int = int(b.place)
+diff --git a/sim/world/tools/town_streets_check.gd b/sim/world/tools/town_streets_check.gd
+index 2c3d67f..b68bcc4 100644
+--- a/sim/world/tools/town_streets_check.gd
++++ b/sim/world/tools/town_streets_check.gd
+@@ -133,8 +133,8 @@ func _count(S: SimState, tab: PackedFloat32Array, far: Array, turn: float) -> Ar
+ 					held = true
+ 				var mask: int = int(tab[e + 3])
+ 				for st in range(3):
+-					var top: float = tab[8 + 2 * st] - (KERB_IN if st == 1 and mask & 8 else 0.0)
+-					if mask & (1 << st) and hi - vk > tab[9 + 2 * st] + SLACK and lo - vk < top - SLACK:
++					var top: float = WorldTownStreets.edge(tab, o, st, 0) - (KERB_IN if st == 1 and mask & 8 else 0.0)
++					if mask & (1 << st) and hi - vk > WorldTownStreets.edge(tab, o, st, 1) + SLACK and lo - vk < top - SLACK:
+ 						street = true
+ 		if street:
+ 			onStreet += 1
+@@ -245,9 +245,9 @@ func _overlap(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
+ 					for k in range(int(tab[o + 13])):
+ 						var e: int = bAt + 8 * (int(tab[o + 12]) + k)
+ 						if uv.x >= tab[e + 1] - SLACK and uv.x <= tab[e + 2] + SLACK:
+-							spans.append([lo - tab[e], hi - tab[e], uv.y - tab[e], int(tab[e + 3])])
++							spans.append([lo - tab[e], hi - tab[e], uv.y - tab[e], int(tab[e + 3]), o])
+ 			else:
+-				spans.append([b.z - 0.5 * b.d, b.z + 0.5 * b.d, b.z, 7])
++				spans.append([b.z - 0.5 * b.d, b.z + 0.5 * b.d, b.z, 7, -1])   # the first line: the header's edges
+ 			var worst: float = 0.0
+ 			var onRoad: bool = false
+ 			var back: bool = false
+@@ -257,8 +257,8 @@ func _overlap(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
+ 				for st in range(3):
+ 					if not (int(sp[3]) & (1 << st)):
+ 						continue
+-					var top: float = tab[8 + 2 * st]
+-					var bot: float = tab[9 + 2 * st]
++					var top: float = WorldTownStreets.edge(tab, int(sp[4]), st, 0) if int(sp[4]) >= 0 else tab[8 + 2 * st]
++					var bot: float = WorldTownStreets.edge(tab, int(sp[4]), st, 1) if int(sp[4]) >= 0 else tab[9 + 2 * st]
+ 					var kerbLine: float = top - KERB_IN
+ 					if st == 1 and int(sp[3]) & 8:   # the paint stops at the carriageway on this side
+ 						top = kerbLine
+@@ -328,7 +328,7 @@ func _onRoad(S: SimState, planet: int) -> void:
+ 				if uhi < tab[e + 1] or ulo > tab[e + 2]:
+ 					continue
+ 				for st in range(3):
+-					if int(tab[e + 3]) & (1 << st) and vhi - tab[e] > tab[9 + 2 * st] + KERB_IN + SLACK and vlo - tab[e] < tab[8 + 2 * st] - KERB_IN - SLACK:
++					if int(tab[e + 3]) & (1 << st) and vhi - tab[e] > WorldTownStreets.edge(tab, o, st, 1) + KERB_IN + SLACK and vlo - tab[e] < WorldTownStreets.edge(tab, o, st, 0) - KERB_IN - SLACK:
+ 						var kind: int = 2 if b.district < firstFar else (0 if b.place == int(tab[o + 14]) else 1)
+ 						if hit < 0 or kind == 0:
+ 							hit = kind
+diff --git a/sim/world/town_room.gd b/sim/world/town_room.gd
+index cb755b2..3cdf946 100644
+--- a/sim/world/town_room.gd
++++ b/sim/world/town_room.gd
+@@ -5,6 +5,7 @@ extends RefCounted
+ ## (block length, gap, parks). Off: apply does nothing and nothing here is hashed.
+ 
+ const PATH := "res://data/biomes/town-room.json"
++const NARROW: float = 5.0   # bh: the lane table's street (data/biomes/lanes.json)
+ 
+ static var _d: Dictionary = {}
+ 
+@@ -38,6 +39,34 @@ static func look(P: WorldPlanet.Planet, id: int) -> int:
+ 	return mini(int(SimRng.keyed(P.seed, "town.look", id) * float(n)), n - 1)
+ 
+ 
++## Place id's street width by its look, bh, to the quarter: drawn between the look's least and most. The fight's own street does not use it.
++static func streetBh(P: WorldPlanet.Planet, id: int) -> float:
++	var r: Array = data().looks[look(P, id)].streetBh
++	var w: float = float(r[0]) + (float(r[1]) - float(r[0])) * SimRng.keyed(P.seed, "town.street", id)
++	return floorf(w * 4.0 + 0.5) / 4.0
++
++
++## How much wider than the lane table's a far place's streets are, units. 0 with the switch off.
++static func extra(P: WorldPlanet.Planet, id: int) -> float:
++	if not on() or WorldClimate.genNow() < 2:
++		return 0.0
++	return maxf(0.0, streetBh(P, id) - NARROW) * 75.0
++
++
++## Where a plan's row moves, across, when its streets are ex units wider: the front street opens about its middle, each row behind stands
++## back by the streets in front of it. The two scenery rows keep today's place against the neighbouring band's block rows (a band
++## is 3 ex wider): the foreground row against the block of the band behind, the rear row against the block of the band in front.
++static func rowShift(row: int, ex: float) -> float:
++	match row:
++		0:
++			return 1.5 * ex
++		1:
++			return -0.5 * ex
++		2:
++			return -1.5 * ex
++	return -3.5 * ex
++
++
+ ## The rear scenery lane's share of its depth: 1 with the switch off.
+ static func rearShare() -> float:
+ 	return float(data().rearDepth) if on() and WorldClimate.genNow() >= 2 else 1.0
+diff --git a/sim/world/town_streets.gd b/sim/world/town_streets.gd
+index e5b680f..6372523 100644
+--- a/sim/world/town_streets.gd
++++ b/sim/world/town_streets.gd
+@@ -73,6 +73,20 @@ static func _streets() -> Array:
+ 	return out
+ 
+ 
++## The three streets' edges in a band, [top, bottom] each, for a town whose streets are ex units wider than the lane table's (the contract's sums).
++static func widened(streets: Array, ex: float) -> Array:
++	var out: Array = []
++	for st in range(3):
++		out.append([float(streets[st][0]) + [0.5, -0.5, -1.5][st] * ex, float(streets[st][1]) + [-0.5, -1.5, -2.5][st] * ex])
++	return out
++
++
++## A town's street edge from the table: st 0 front, 1 mid, 2 back; edge 0 top, 1 bottom. townAt: where the town's floats start.
++static func edge(tab: PackedFloat32Array, townAt: int, st: int, e: int) -> float:
++	var ex: float = tab[townAt + 15]
++	return tab[8 + 2 * st + e] + ([0.5, -0.5, -1.5][st] if e == 0 else [-0.5, -1.5, -2.5][st]) * ex
++
++
+ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary, buildings: Array) -> PackedFloat32Array:
+ 	var streets: Array = _streets()
+ 	var pitch: float = float(WorldField.data().get("plans", {}).get("pitchBH", 32.0)) * BH
+@@ -83,21 +97,25 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary, bu
+ 	for id in range(P.px.size()):   # ascending place id: the contract's order
+ 		if held.has(id):
+ 			continue
+-		var geo: Dictionary = WorldPlan.geometry(P, id, 0.0)
++		var geo: Dictionary = WorldPlan.geometry(P, id, 0.0, true)
++		var ex: float = WorldTownRoom.extra(P, id)   # this town's streets over the lane table's (town_room): its edges and its pitch
++		var sw: Array = widened(streets, ex)
++		var bandPitch: float = pitch + 3.0 * ex
++		var rear: float = REAR - 3.5 * ex
+ 		var by: Dictionary = {}   # band -> [u0, u1, street mask, pavement top, pavement bottom] (top and bottom from the band's offset)
+ 		for e in geo.b:
+ 			var kb: int = int(e.get("band", 0))
+ 			var u: float = float(e.x) - float(geo.xc)
+ 			var hw: float = 0.5 * float(e.w)
+-			var deep: float = float(e.z) - float(kb) * pitch
+-			var r: Array = by.get(kb, [u - hw, u + hw, 3, float(streets[0][0]), float(streets[2][1]), false])
+-			if deep < REAR:   # a house of the row behind the back street: it stands in the front block of the band below (kb - 1)
++			var deep: float = float(e.z) - float(kb) * bandPitch
++			var r: Array = by.get(kb, [u - hw, u + hw, 3, float(sw[0][0]), float(sw[2][1]), false])
++			if deep < rear:   # a house of the row behind the back street: it stands in the front block of the band below (kb - 1)
+ 				r[5] = true
+ 			r[3] = maxf(r[3], deep + 0.5 * float(e.d))   # the rows behind the back street are paved too
+ 			r[4] = minf(r[4], deep - 0.5 * float(e.d))
+ 			r[0] = minf(r[0], u - hw)
+ 			r[1] = maxf(r[1], u + hw)
+-			if deep < float(streets[1][1]):   # something stands behind the mid street: the back street too
++			if deep < float(sw[1][1]):   # something stands behind the mid street: the back street too
+ 				r[2] = 7
+ 			by[kb] = r
+ 		if by.is_empty():
+@@ -114,7 +132,7 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary, bu
+ 		keys.sort()
+ 		for kb in keys:
+ 			var r: Array = by[kb]
+-			var vk: float = float(kb) * pitch
++			var vk: float = float(kb) * bandPitch
+ 			if by.has(kb + 1) and by[kb + 1][5]:
+ 				r[2] |= 8   # those houses reach over this band's middle street: no near pavement or kerb there, paving to the wall
+ 			own.append([vk, float(r[0]), float(r[1]), int(r[2]), float(r[3]), float(r[4]), [[], [], []]])
+@@ -123,9 +141,9 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary, bu
+ 		towns.append_array([c[0], c[1], c[2], reach,
+ 			cy * ee[0] + sy * nn[0], cy * ee[1] + sy * nn[1], cy * ee[2] + sy * nn[2], float(style[id]),
+ 			sy * ee[0] - cy * nn[0], sy * ee[1] - cy * nn[1], sy * ee[2] - cy * nn[2], 1.0 if int(P.kind[id]) == WorldPlanet.KIND_CITY else 0.0,
+-			0.0, 0.0, float(id), 0.0])   # first band and count: set once the streets are cut
++			0.0, 0.0, float(id), ex])   # first band and count: set once the streets are cut; ex: the streets' extra width
+ 		laid.append({"c": c, "a": [towns[towns.size() - 12], towns[towns.size() - 11], towns[towns.size() - 10]], "w": [towns[towns.size() - 8], towns[towns.size() - 7], towns[towns.size() - 6]],
+-			"near": SimDetMath.cos((reach + PAD) / SimField.R), "bands": own})
++			"near": SimDetMath.cos((reach + PAD) / SimField.R), "bands": own, "streets": sw})
+ 	if towns.is_empty():
+ 		return PackedFloat32Array()
+ 	if not noCuts:
+@@ -173,7 +191,7 @@ static func _cutUnder(P: WorldPlanet.Planet, circ: Dictionary, streets: Array, l
+ 				continue
+ 			var vk: float = band[0]
+ 			for st in range(3):
+-				if int(band[3]) & (1 << st) and vhi - vk > float(streets[st][1]) + ROADSIDE and vlo - vk < float(streets[st][0]) - ROADSIDE:
++				if int(band[3]) & (1 << st) and vhi - vk > float(t.streets[st][1]) + ROADSIDE and vlo - vk < float(t.streets[st][0]) - ROADSIDE:
+ 					band[6][st].append([ulo - BH, uhi + BH])
+ 
+ 
+diff --git a/tools/schemas/biomes-town-room.schema.json b/tools/schemas/biomes-town-room.schema.json
+index 40cd573..ca526d3 100644
+--- a/tools/schemas/biomes-town-room.schema.json
++++ b/tools/schemas/biomes-town-room.schema.json
+@@ -21,13 +21,14 @@
+       "type": "array", "minItems": 3, "maxItems": 3,
+       "items": {
+         "type": "object",
+-        "required": ["name", "gapBh", "blockMul", "parkShare"],
++        "required": ["name", "gapBh", "blockMul", "parkShare", "streetBh"],
+         "additionalProperties": false,
+         "properties": {
+           "name": { "type": "string" },
+           "gapBh": { "$ref": "#/$defs/byKind" },
+           "blockMul": { "type": "number", "minimum": 0.5, "maximum": 2 },
+-          "parkShare": { "type": "number", "minimum": 0, "maximum": 0.6 }
++          "parkShare": { "type": "number", "minimum": 0, "maximum": 0.6 },
++          "streetBh": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "minimum": 5, "maximum": 10 } }
+         }
+       }
+     }

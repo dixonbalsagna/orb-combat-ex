@@ -1,0 +1,559 @@
+World: switch town_room (off), part 1: a floor under the gaps, a low row on the street, a shallow rear row, three looks (gap, block length, parks), with its check and digest. On 2dc39fbd1 after town-streets 1-10. Street widths by look are part 2. NOT parsed, not run.
+diff --git a/data/biomes/town-room.json b/data/biomes/town-room.json
+new file mode 100644
+index 0000000..edc2b66
+--- /dev/null
++++ b/data/biomes/town-room.json
+@@ -0,0 +1,16 @@
++{
++  "schema": "biomes.town-room/1",
++  "_about": "Room between buildings (Orb, 1 January 2027; the EP's first slice of the lived-in cities). Read by sim/world/town_room.gd, on a generation 2 or 3 planet. Off: nothing is read and the towns are laid as ever. gapFloorBh: no two neighbours of a row stand closer, fighter heights; a look's own gapBh may be wider, never narrower. cityGapMul: in place of density.json's city.gapMul (0.4), so the districts' own gaps count before the floor. frontMaxBh: the tallest a building of the row on the street may be (row 1); a landmark taller than that stands in frontLandmarkRow. rearDepth: the rear scenery row's lane, as a share of today's. looks: each town takes one, drawn from the planet's seed and the town's number until the survey fills the town's own field; look forces one (-1: each its own). blockMul: on the districts' block lengths. parkShare: the share of blocks left unbuilt.",
++  "enabled": false,
++  "look": -1,
++  "gapFloorBh": { "city": 2.0, "town": 1.5 },
++  "cityGapMul": 1.0,
++  "frontMaxBh": 12.0,
++  "frontLandmarkRow": 2,
++  "rearDepth": 0.5,
++  "looks": [
++    { "name": "pale and open", "gapBh": { "city": 2.5, "town": 2.0 }, "blockMul": 1.2, "parkShare": 0.0 },
++    { "name": "old brick", "gapBh": { "city": 2.0, "town": 1.5 }, "blockMul": 0.85, "parkShare": 0.0 },
++    { "name": "garden", "gapBh": { "city": 2.5, "town": 2.0 }, "blockMul": 1.0, "parkShare": 0.33 }
++  ]
++}
+diff --git a/sim/world/plan.gd b/sim/world/plan.gd
+index a501b03..974c29d 100644
+--- a/sim/world/plan.gd
++++ b/sim/world/plan.gd
+@@ -176,7 +176,7 @@ static func yawOf(P: WorldPlanet.Planet, id: int) -> float:
+ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0) -> Dictionary:
+ 	# The shift is in the key exactly (its bits), not to the nearest 8 units: the layout is a pure function of the shift it is made for, so a memo hit gives what a fresh make would. With the shift rounded in the key, a layout made for
+ 	# 1.7 (the first ring's aligned shift) answered a call for 0 (a free place's) or the reverse, whichever came first: a world read back from the places cache differed from a fresh one in the last bits (docs/world/field-cache-determinism.md).
+-	var key: String = "%d/%d/%d/%s/%s/%d%s" % [P.seed, id, int(P.kind[id]), WorldSettle.dataHash(), WorldField.dataHash(), (int(round(shift / 8.0)) if shiftBucketOverride else PackedFloat64Array([shift]).to_byte_array().decode_s64(0)), _sizeTag()]
++	var key: String = ("L%d/" % WorldTownRoom.look(P, id) if WorldTownRoom.on() else "") + "%d/%d/%d/%s/%s/%d%s" % [P.seed, id, int(P.kind[id]), WorldSettle.dataHash(), WorldField.dataHash(), (int(round(shift / 8.0)) if shiftBucketOverride else PackedFloat64Array([shift]).to_byte_array().decode_s64(0)), _sizeTag()]
+ 	if _memo.has(key):
+ 		return _memo[key]
+ 	var NC: int = SimConst.NC
+@@ -188,6 +188,8 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0) -> Dict
+ 		arch[sd.id] = sd
+ 	var sd2: Dictionary = (arch[WorldPlanetWorld.ARCH_CITY] if city else arch[WorldPlanetWorld.ARCH_TOWN]).duplicate(true)
+ 	WorldDensity.apply(sd2, "city" if city else "town")
++	if WorldTownRoom.on():
++		WorldTownRoom.apply(sd2, city, WorldTownRoom.look(P, id), P.seed)
+ 	sd2.pop_share = 0.0
+ 	var S := SimState.new()
+ 	S.base.resize(NC)
+@@ -295,7 +297,10 @@ static func _lanes() -> Array:
+ 			continue
+ 		if int(l.row) == 0 and not fg:
+ 			continue
+-		out.append({"row": int(l.row), "top": float(l.top) * BH, "bottom": float(l.bottom) * BH, "kind": String(l.kind)})
++		var bottom: float = float(l.bottom)
++		if int(l.row) == 3:   # town-room.json: the rear row's lane is shallower
++			bottom = float(l.top) - (float(l.top) - bottom) * WorldTownRoom.rearShare()
++		out.append({"row": int(l.row), "top": float(l.top) * BH, "bottom": bottom * BH, "kind": String(l.kind)})
+ 	return out
+ 
+ 
+@@ -367,6 +372,13 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
+ 			rest.append(_restOf(e, geo, q, cx, z))
+ 			continue
+ 		var row: int = int(lane.row)
++		# town-room.json: a neighbouring band's house that falls in one of these lanes is not laid there (its row is not the lane's: a tower on the street
++		# row, or a house closer than the floor). With the bands aligned on the line only such a house can differ; else the street row alone is guarded.
++		if WorldTownRoom.on() and int(e.row) != row and (aligned or row == 1):
++			rejected += 1
++			if int(e.get("landmark", 0)) > 0:
++				marks.append([cx, z, float(e.w), float(e.d)])
++			continue
+ 		var dd: float = minf(float(e.d), float(lane.top) - float(lane.bottom))
+ 		var zc: float = (float(lane.top) - dd * 0.5) if String(lane.kind) == "block" else 0.5 * (float(lane.top) + float(lane.bottom))
+ 		if (not wetAsBefore and inSea(S, P, circ, pointAtX(P, circ, cx, zc), cx, zc, float(e.w), dd)) or barredGround(P, pointAtX(P, circ, cx, zc)):   # not in the sea, on ice or on a peak (before the people are shared out, so none are lost with it)
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index 63ec414..8cebcfa 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -461,6 +461,7 @@ class Planet extends RefCounted:
+ 	var py := PackedFloat64Array()
+ 	var pz := PackedFloat64Array()
+ 	var rad := PackedFloat64Array()
++	var townLook := PackedInt32Array()       # by place id, a town's look (data/biomes/town-room.json): the survey fills it; absent or -1: drawn from the seed
+ 	var people := PackedInt32Array()         # a place's share of a full slice's people, per ten thousand of the planet's weight (see WorldPlanet.placeWeight)
+ 	var wf: Dictionary = {}                  # cell caches for the cellular noise (floes, bergs)
+ 	var wb: Dictionary = {}
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index df8a2ac..34646de 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -137,6 +137,8 @@ class SettleJob extends RefCounted:
+ 		if g.is_empty():
+ 			var sd: Dictionary = (arch[WorldPlanetWorld.ARCH_CITY] if ch[1] == WorldPlanet.KIND_CITY else arch[WorldPlanetWorld.ARCH_TOWN]).duplicate(true)
+ 			WorldDensity.apply(sd, "city" if ch[1] == WorldPlanet.KIND_CITY else "town")   # a gen 2 ring's places are built denser (density.json); gen 1 is laid as the archetype says
++			if WorldTownRoom.on():
++				WorldTownRoom.apply(sd, ch[1] == WorldPlanet.KIND_CITY, WorldTownRoom.look(P, ch[0]), P.seed)
+ 			sd.id = "p%d" % ch[0]
+ 			sd.span = [float(ch[2]) * COL / PS, float(ch[3]) * COL / PS]
+ 			sd.pop_share = float(P.people[ch[0]]) / maxf(wsum, 1.0)
+diff --git a/sim/world/settlements.gd b/sim/world/settlements.gd
+index 94ff239..6a30ae0 100644
+--- a/sim/world/settlements.gd
++++ b/sim/world/settlements.gd
+@@ -56,6 +56,9 @@ static func dataHash() -> String:
+ 	FighterData._canon(h, data())
+ 	h.text("biomes.lanes")
+ 	FighterData._canon(h, WorldLanes.data())
++	if WorldTownRoom.on():   # room between buildings lays other towns; off, the hash is as ever
++		h.text("biomes.town-room")
++		FighterData._canon(h, WorldTownRoom.data())
+ 	return h.hex()
+ 
+ 
+@@ -301,6 +304,16 @@ static func assignPeople(out: Array, popShare: float) -> void:
+ 		out[shares[k][1]].pop += 1
+ 
+ 
++## Whether the block holding x (the blocks of district `name`, between its avenues) is left as a park: a draw by the block's number alone, so every
++## row of the block agrees and no other draw moves.
++static func _park(s: Dictionary, name: String, avenues: Array, x: float) -> bool:
++	var n: int = 0
++	for av in avenues:
++		if av[1] <= x:
++			n += 1
++	return SimRng.keyed(int(s.get("parkSeed", 0)), "park:%s:%s" % [s.id, name], n) < float(s.parkShare)
++
++
+ ## Generate settlement s (an entry of data().settlements). Returns {"buildings": Array of Dictionary, "span": [a, b],
+ ## "districts": Array of {name, look, a, b, avenues: [[x0, x1], ...]}, "rejected": int}. A building is {x, w, d, h, kind,
+ ## shape, row, z, district, landmark, seed, floors, maxhp, pop}. It changes nothing in S.
+@@ -323,6 +336,7 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
+ 	var cum: float = 0.0
+ 	var di: int = 0
+ 	var lms: Array = data().landmarks
++	var ends: Dictionary = {}   # with a gap floor (town-room.json): each row's last right edge, so the floor holds across two districts too
+ 	for dd in s.districts:
+ 		var da: float = sp[0] + cum * span_len
+ 		cum += float(dd.share)
+@@ -347,6 +361,8 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
+ 				continue   # the foreground row stands between the camera and the fight: empty until Camera frames it (each row has its own stream, so no other building moves)
+ 			var r := SimRng.new(SimRng.deriveSeed(LAYOUT_SEED, "settle:%s:%s:row%d" % [s.id, dd.name, int(row)]))
+ 			var x: float = da + r.range_(0.0, 6.0) * BH
++			if s.has("gapFloor") and ends.has(int(row)):
++				x = maxf(x, float(ends[int(row)]) + float(s.gapFloor))
+ 			while x < db:
+ 				# one fixed set of draws per candidate, used or not
+ 				var uk: float = r.next()
+@@ -379,18 +395,23 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
+ 				if int(row) == 0:
+ 					h_bh = minf(h_bh, WorldTerrain.FG_H_MAX_BH)
+ 				x += w + gap
++				if float(s.get("parkShare", 0.0)) > 0.0 and _park(s, String(dd.name), avenues, cx):
++					continue   # its block is a park (town-room.json)
+ 				if not WorldTerrain._footOk(S, cx, w):
+ 					rejected += 1
+ 					continue
+ 				var h: float = h_bh * BH
+ 				# L1: the footprint lies inside its lane; the blocks are flush to their street, the scenery rows centred
+ 				var ln: Dictionary = laneOfRow(int(row))
++				if int(row) == 3 and s.has("rearDepth"):   # the rear row half as deep, not gone (town-room.json)
++					ln = {"kind": ln.kind, "top": float(ln.top), "bottom": float(ln.top) - (float(ln.top) - float(ln.bottom)) * float(s.rearDepth)}
+ 				var lw: float = float(ln.top) - float(ln.bottom)
+ 				var dd_bh: float = clampf(lw * fillf, _dmin, lw)
+ 				var amax: float = float(kd.get("aspect_max", data().get("aspect_max", 0.0)))
+ 				if amax > 0.0:
+ 					h = minf(h, amax * minf(w, dd_bh * BH))   # the aspect rule: no tower is thinner than a believable ratio of its height
+ 				var zc: float = (float(ln.top) - dd_bh * 0.5) if ln.kind == "block" else 0.5 * (float(ln.top) + float(ln.bottom))
++				ends[int(row)] = cx + w * 0.5
+ 				out.append({"x": cx, "w": w, "d": dd_bh * BH, "h": h, "kind": kd.kind, "shape": kd.shape, "row": int(row),
+ 					"z": zc * BH,
+ 					"district": di, "landmark": 0, "seed": seed_, "hp_mult": 1.0, "pop_mult": 1.0, "dens": float(dd.pop_density) * float(dd.get("row_pop", [1.0, 1.0, 1.0, 1.0])[int(row)])})
+@@ -458,10 +479,15 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
+ 				b2.kind = "tower" if lm.height_bh >= 12.0 else "house"
+ 				b2.hp_mult = float(lm.hp_mult)
+ 				b2.pop_mult = float(lm.pop_mult)
++				if s.has("gapFloor"):
++					ends[int(b2.row)] = maxf(float(ends.get(int(b2.row), -1.0e30)), float(b2.x) + float(b2.w) * 0.5)
+ 				# the landmark's footprint takes the room it needs: the neighbours it overlaps in its row go
+-				for i in range(out.size() - 1, first - 1, -1):
+-					if i != best and out[i].row == b2.row and absf(out[i].x - b2.x) < (out[i].w + b2.w) * 0.5:
++				var low: int = 0 if s.has("gapFloor") else first   # with a floor, the district before it gives way too
++				for i in range(out.size() - 1, low - 1, -1):
++					if i != best and out[i].row == b2.row and absf(out[i].x - b2.x) < (out[i].w + b2.w) * 0.5 + float(s.get("gapFloor", 0.0)):
+ 						out.remove_at(i)
++						if i < first:
++							first -= 1
+ 						if i < best:
+ 							best -= 1
+ 				# a plaza: the foreground row is cleared in front of it
+diff --git a/sim/world/tools/town_digest.gd b/sim/world/tools/town_digest.gd
+new file mode 100644
+index 0000000..d9464d4
+--- /dev/null
++++ b/sim/world/tools/town_digest.gd
+@@ -0,0 +1,19 @@
++extends SceneTree
++## A mark of every building of big planets 7, 4, 5 and 9 as a match starts them: run on two trees to show a switch that is off changes nothing.
++##   godot --headless --path . --script res://sim/world/tools/town_digest.gd
++
++func _initialize() -> void:
++	var S := SimState.new()
++	for planet in [7, 4, 5, 9]:
++		var j = SimCore.beginMatch(S, 1, {}, {"planet": planet, "planetGen": 3, "planetSize": "big", "horde": true, "waves": 2, "v2": [true, true], "touch": 1})
++		while not j.step():
++			pass
++		var rows: Array = []
++		for b in S.buildings:
++			rows.append([b.x, b.z, b.w, b.d, b.h, b.row, b.maxhp, b.place, b.plan])
++		var h := HashingContext.new()
++		h.start(HashingContext.HASH_SHA256)
++		h.update(var_to_bytes(rows))
++		print("town digest: planet %d, %d buildings, %s" % [planet, rows.size(), h.finish().hex_encode().substr(0, 16)])
++	SimCore.dispose(S)
++	quit(0)
+diff --git a/sim/world/tools/town_room_check.gd b/sim/world/tools/town_room_check.gd
+new file mode 100644
+index 0000000..0e34299
+--- /dev/null
++++ b/sim/world/tools/town_room_check.gd
+@@ -0,0 +1,176 @@
++extends SceneTree
++## town_room (docs/world/pending/town-room/): room between buildings, on big planets 7, 4, 5 and 9, each match started as the game starts it. The
++## switch off, then on with each of the three looks forced on every town. Bars: no city under 30 buildings and none under half of today's (counted by
++## the record's place and by the ground the city covers, the first line's cities too); no two neighbours of a plan's row closer than the floor; no
++## building of the row on the street over the cap; the looks' mean hit points a building within 2 in 100 of one another (cities, and towns).
++## Controls: today has gaps under the floor and houses over the cap on the street row. The last line is the verdict.
++##
++##   godot --headless --path . --script res://sim/world/tools/town_room_check.gd
++
++const PLANETS: Array = [7, 4, 5, 9]
++const BH: float = 75.0
++
++var failed: int = 0
++var hpSum: Array = [{}, {}, {}]   # look: kind: [hit points, buildings]
++
++
++func _say(ok: bool, what: String) -> void:
++	if not ok:
++		failed += 1
++	print("%s %s" % ["ok  " if ok else "FAIL", what])
++
++
++func _match(S: SimState, planet: int) -> void:
++	var j = SimCore.beginMatch(S, 1, {}, {"planet": planet, "planetGen": 3, "planetSize": "big", "horde": true, "waves": 2, "v2": [true, true], "touch": 1})
++	while not j.step():
++		pass
++
++
++## id -> [buildings recorded as the city's, buildings standing on its ground]
++func _cities(S: SimState, P: WorldPlanet.Planet) -> Dictionary:
++	var out: Dictionary = {}
++	for id in range(P.px.size()):
++		if int(P.kind[id]) == WorldPlanet.KIND_CITY:
++			out[id] = [0, 0]
++	var near: Dictionary = {}
++	for id in out:
++		near[id] = cos(float(P.rad[id]) * 1.1 / SimField.R)
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		if out.has(int(b.place)):
++			out[int(b.place)][0] += 1
++		for id in out:
++			if S.bDir[i * 3] * P.px[id] + S.bDir[i * 3 + 1] * P.py[id] + S.bDir[i * 3 + 2] * P.pz[id] >= float(near[id]):
++				out[id][1] += 1
++	return out
++
++
++## Over every place's plan: [the narrowest gap between two neighbours of one band's row, bh; the tallest of the row on the street, bh; pairs under `least`].
++func _plans(P: WorldPlanet.Planet, least: Dictionary) -> Array:
++	var narrow: float = INF
++	var tall: float = 0.0
++	var under: int = 0
++	for id in range(P.px.size()):
++		var kind: String = "city" if int(P.kind[id]) == WorldPlanet.KIND_CITY else "town"
++		var rows: Dictionary = {}
++		for e in WorldPlan.geometry(P, id, 0.0).b:
++			var key: String = "%d/%d" % [int(e.band), int(e.row)]
++			if not rows.has(key):
++				rows[key] = []
++			rows[key].append([float(e.x) - 0.5 * float(e.w), float(e.x) + 0.5 * float(e.w)])
++			if int(e.row) == 1:
++				tall = maxf(tall, float(e.h) / BH)
++		for key in rows:
++			var r: Array = rows[key]
++			r.sort_custom(func(a, c): return a[0] < c[0])
++			for i in range(1, r.size()):
++				var gap: float = (float(r[i][0]) - float(r[i - 1][1])) / BH
++				narrow = minf(narrow, gap)
++				if gap < float(least[kind]) - 0.01:
++					under += 1
++	return [narrow, tall, under]
++
++
++## The first line's own houses as laid (their lanes, not the plan): [row-1 houses over the cap; neighbours of one place's row under its floor].
++func _laid(S: SimState, P: WorldPlanet.Planet, least: Dictionary, cap: float) -> Array:
++	var tall: int = 0
++	var rows: Dictionary = {}
++	for i in range(S.bFirst):
++		var b = S.buildings[i]
++		var id: int = int(b.place)
++		var r: int = int(b.row)
++		if id < 0 or id >= P.px.size() or (r != 1 and r != 2):
++			continue
++		if r == 1 and float(b.h) / BH > cap + 0.01:
++			tall += 1
++		var key: String = "%d/%d" % [id, r]
++		if not rows.has(key):
++			rows[key] = []
++		rows[key].append(b)
++	var under: int = 0
++	for key in rows:
++		var bs: Array = rows[key]
++		var x0: float = bs[0].x
++		bs.sort_custom(func(a, c): return SimWrap.sdx(x0, a.x) < SimWrap.sdx(x0, c.x))
++		var kind: String = "city" if int(P.kind[int(bs[0].place)]) == WorldPlanet.KIND_CITY else "town"
++		for i in range(1, bs.size()):
++			var gap: float = (SimWrap.sdx(bs[i - 1].x, bs[i].x) - 0.5 * (float(bs[i - 1].w) + float(bs[i].w))) / BH
++			if gap < float(least[kind]) - 0.05:
++				under += 1
++	return [tall, under]
++
++
++func _initialize() -> void:
++	var D: Dictionary = WorldTownRoom.data()
++	print("town_room check: data %s" % SimReplay.dataHash({}))
++	var S := SimState.new()
++	for planet in PLANETS:
++		D["look"] = -1
++		WorldTownRoom.setOn(false)
++		_match(S, planet)
++		if not S.has_meta(WorldTownStreets.NOTE):
++			_say(false, "planet %d: no planet made" % planet)
++			continue
++		var P: WorldPlanet.Planet = S.get_meta(WorldTownStreets.NOTE).P
++		var held: Array = S.get_meta(WorldTownStreets.NOTE).held.keys()
++		var off: Dictionary = _cities(S, P)
++		var offN: int = S.buildings.size()
++		var base: Dictionary = {"city": float(D.gapFloorBh.city), "town": float(D.gapFloorBh.town)}
++		var offPlan: Array = _plans(P, base)
++		print("     planet %d today: %d buildings, narrowest gap %.2f bh, %d pairs under the floor, tallest on the street row %.1f bh" % [planet, offN, offPlan[0], offPlan[2], offPlan[1]])
++		_say(int(offPlan[2]) > 0 and float(offPlan[1]) > float(D.frontMaxBh), "planet %d control: today has gaps under the floor and houses over %.0f bh on the street row" % [planet, float(D.frontMaxBh)])
++		var drawn: Array = [0, 0, 0]
++		for id in range(P.px.size()):
++			drawn[WorldTownRoom.look(P, id)] += 1
++		print("     planet %d: looks as drawn %s; cities on the first line %s" % [planet, str(drawn), str(held.filter(func(i): return off.has(int(i))))])
++		for lk in range(3):
++			D["look"] = lk
++			WorldTownRoom.setOn(true)
++			_match(S, planet)
++			var on: Dictionary = _cities(S, P)
++			var L: Dictionary = D.looks[lk]
++			var least: Dictionary = {}
++			for kind in ["city", "town"]:
++				least[kind] = maxf(float(D.gapFloorBh[kind]), float(L.gapBh[kind]))
++			var pl: Array = _plans(P, least)
++			var worst: float = INF
++			var low: int = 1 << 30
++			var bad: Array = []
++			for id in on:
++				var rec: int = on[id][0]
++				var gr: int = on[id][1]
++				low = mini(low, mini(rec, gr))
++				var share: float = minf(float(rec) / float(maxi(1, off[id][0])), float(gr) / float(maxi(1, off[id][1])))
++				worst = minf(worst, share)
++				if rec < 30 or gr < 30 or share < 0.5:
++					bad.append("%d%s %d/%d of %d/%d" % [id, " (first line)" if held.has(id) else "", rec, gr, off[id][0], off[id][1]])
++			for id in held:
++				if on.has(int(id)):
++					print("     planet %d look %d: first-line city %d holds %d by record, %d by ground (today %d and %d)" % [planet, lk, int(id), on[int(id)][0], on[int(id)][1], off[int(id)][0], off[int(id)][1]])
++			print("     planet %d %s: %d buildings (%.0f in 100 of today's); the smallest city %d, the worst share %.2f" % [planet, L.name, S.buildings.size(), 100.0 * float(S.buildings.size()) / float(offN), low, worst])
++			_say(bad.is_empty(), "planet %d %s: no city under 30 or under half of today's%s" % [planet, L.name, "" if bad.is_empty() else " (%d: %s)" % [bad.size(), ", ".join(bad.slice(0, 6))]])
++			var laid: Array = _laid(S, P, least, float(D.frontMaxBh))
++			_say(int(laid[0]) == 0 and int(laid[1]) == 0, "planet %d %s: the first line's houses as laid: none over the cap on the street row (%d), none under the floor (%d)" % [planet, L.name, laid[0], laid[1]])
++			_say(int(pl[2]) == 0, "planet %d %s: no gap under the floor (narrowest %.2f bh, %d under)" % [planet, L.name, pl[0], pl[2]])
++			_say(float(pl[1]) <= float(D.frontMaxBh) + 0.01, "planet %d %s: nothing on the street row over %.0f bh (tallest %.2f)" % [planet, L.name, float(D.frontMaxBh), pl[1]])
++			for b in S.buildings:
++				var id: int = int(b.place)
++				if id < 0 or id >= P.px.size():
++					continue
++				var kind: String = "city" if int(P.kind[id]) == WorldPlanet.KIND_CITY else "town"
++				var a: Array = hpSum[lk].get(kind, [0.0, 0])
++				a[0] += float(b.maxhp)
++				a[1] += 1
++				hpSum[lk][kind] = a
++			WorldTownRoom.setOn(false)
++	for kind in ["city", "town"]:
++		var means: Array = []
++		for lk in range(3):
++			var a: Array = hpSum[lk].get(kind, [0.0, 0])
++			means.append(float(a[0]) / float(maxi(1, int(a[1]))))
++		var lo: float = means.min()
++		var hi: float = means.max()
++		_say(lo > 0.0 and hi / lo <= 1.02, "%s buildings' mean hit points by look %.1f, %.1f, %.1f: within 2 in 100" % [kind, means[0], means[1], means[2]])
++	SimCore.dispose(S)
++	print("TOWN ROOM CHECK: %s (%d failed)" % ["PASS" if failed == 0 else "FAIL", failed])
++	quit(0 if failed == 0 else 1)
+diff --git a/sim/world/town_room.gd b/sim/world/town_room.gd
+new file mode 100644
+index 0000000..cb755b2
+--- /dev/null
++++ b/sim/world/town_room.gd
+@@ -0,0 +1,91 @@
++class_name WorldTownRoom
++extends RefCounted
++## Room between buildings (data/biomes/town-room.json; docs/world/pending/town-room/). The switch works on a place's copy of its archetype, as
++## WorldDensity does, before the place is laid: a floor under the gaps, a low row on the street, a shallow rear row and one of three looks
++## (block length, gap, parks). Off: apply does nothing and nothing here is hashed.
++
++const PATH := "res://data/biomes/town-room.json"
++
++static var _d: Dictionary = {}
++
++
++static func data() -> Dictionary:
++	if _d.is_empty():
++		var j = JSON.parse_string(FileAccess.get_file_as_string(PATH))
++		_d = j if j is Dictionary else {"enabled": false}
++	return _d
++
++
++static func on() -> bool:
++	return data().get("enabled", false) == true
++
++
++## For checks.
++static func setOn(v: bool) -> void:
++	data()["enabled"] = v
++
++
++## Place id's look, 0 to 2: the data's forced one, else the town's own field, else drawn from the planet's seed and the place.
++static func look(P: WorldPlanet.Planet, id: int) -> int:
++	var n: int = (data().get("looks", []) as Array).size()
++	if n == 0:
++		return 0
++	var force: int = int(data().get("look", -1))
++	if force >= 0:
++		return mini(force, n - 1)
++	if id < P.townLook.size() and P.townLook[id] >= 0:
++		return mini(P.townLook[id], n - 1)
++	return mini(int(SimRng.keyed(P.seed, "town.look", id) * float(n)), n - 1)
++
++
++## The rear scenery lane's share of its depth: 1 with the switch off.
++static func rearShare() -> float:
++	return float(data().rearDepth) if on() and WorldClimate.genNow() >= 2 else 1.0
++
++
++## Makes the archetype's copy `sd` (the caller owns it; already through WorldDensity.apply) a place of look lk. seed_: the planet's, for the parks.
++static func apply(sd: Dictionary, city: bool, lk: int, seed_: int) -> void:
++	if not on() or WorldClimate.genNow() < 2:
++		return
++	var d: Dictionary = data()
++	var kind: String = "city" if city else "town"
++	var L: Dictionary = d.looks[lk]
++	var least: float = maxf(float(d.gapFloorBh[kind]), float(L.gapBh[kind]))
++	var gm: float = 1.0
++	if city and WorldDensity.on():
++		gm = float(d.cityGapMul) / maxf(float(WorldDensity.data().city.gapMul), 0.01)
++	var cap: float = float(d.frontMaxBh)
++	var lms: Array = WorldSettle.data().get("landmarks", [])
++	var back: int = int(d.frontLandmarkRow)
++	for dd in sd.districts:
++		var g: Array = dd.gap_bh
++		dd.gap_bh = [maxf(float(g[0]) * gm, least), maxf(float(g[1]) * gm, least)]
++		var bl: Array = dd.block_bh
++		dd.block_bh = [float(bl[0]) * float(L.blockMul), float(bl[1]) * float(L.blockMul)]
++		# the row on the street: its heights scaled so the tallest it could draw is the cap
++		var tall: float = float(dd.height_bh.max)
++		for kd in dd.kinds:
++			if kd.has("height_bh"):
++				tall = maxf(tall, float(kd.height_bh.max))
++		var rh: Array = (dd.row_h as Array).duplicate()
++		rh[1] = minf(float(rh[1]), cap / maxf(tall, 0.01))
++		dd.row_h = rh
++		var rows: Array = []
++		for r in dd.rows:
++			rows.append(int(r))
++		var marks: Array = []
++		for lmr in dd.get("landmarks", []):
++			var m: Dictionary = (lmr as Dictionary).duplicate()
++			var li: int = WorldSettle.landmarkIndex(String(m.key))
++			if int(m.row) == 1 and li > 0 and float(lms[li - 1].height_bh) > cap:
++				m.row = back
++				if not rows.has(back):
++					rows.append(back)
++					rows.sort()
++			marks.append(m)
++		dd.rows = rows
++		dd.landmarks = marks
++	sd["gapFloor"] = least * 75.0
++	sd["rearDepth"] = float(d.rearDepth)
++	sd["parkShare"] = float(L.parkShare)
++	sd["parkSeed"] = seed_
+diff --git a/tools/schemas/biomes-town-room.schema.json b/tools/schemas/biomes-town-room.schema.json
+new file mode 100644
+index 0000000..40cd573
+--- /dev/null
++++ b/tools/schemas/biomes-town-room.schema.json
+@@ -0,0 +1,43 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/biomes-town-room",
++  "title": "biomes.town-room/1",
++  "description": "data/biomes/town-room.json: room between buildings and the towns' three looks (WorldTownRoom). Policy: every key required, closed except notes.",
++  "type": "object",
++  "required": ["schema", "_about", "enabled", "look", "gapFloorBh", "cityGapMul", "frontMaxBh", "frontLandmarkRow", "rearDepth", "looks"],
++  "additionalProperties": false,
++  "patternProperties": { "^_": true },
++  "properties": {
++    "schema": { "const": "biomes.town-room/1" },
++    "_about": { "type": "string" },
++    "enabled": { "type": "boolean" },
++    "look": { "type": "integer", "minimum": -1, "maximum": 2 },
++    "gapFloorBh": { "$ref": "#/$defs/byKind" },
++    "cityGapMul": { "type": "number", "minimum": 0.1, "maximum": 4 },
++    "frontMaxBh": { "type": "number", "minimum": 4, "maximum": 80 },
++    "frontLandmarkRow": { "type": "integer", "minimum": 2, "maximum": 3 },
++    "rearDepth": { "type": "number", "minimum": 0.25, "maximum": 1 },
++    "looks": {
++      "type": "array", "minItems": 3, "maxItems": 3,
++      "items": {
++        "type": "object",
++        "required": ["name", "gapBh", "blockMul", "parkShare"],
++        "additionalProperties": false,
++        "properties": {
++          "name": { "type": "string" },
++          "gapBh": { "$ref": "#/$defs/byKind" },
++          "blockMul": { "type": "number", "minimum": 0.5, "maximum": 2 },
++          "parkShare": { "type": "number", "minimum": 0, "maximum": 0.6 }
++        }
++      }
++    }
++  },
++  "$defs": {
++    "byKind": {
++      "type": "object",
++      "required": ["city", "town"],
++      "additionalProperties": false,
++      "properties": { "city": { "type": "number", "minimum": 0, "maximum": 20 }, "town": { "type": "number", "minimum": 0, "maximum": 20 } }
++    }
++  }
++}
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 9596405..21215df 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -365,6 +365,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "town_room",
++      "what": "Towns have room: a fighter fits between any two houses, the houses on the street are low with the towers behind, and towns come in three looks, some with parks.",
++      "owner": "World (docs/world/pending/town-room/)",
++      "file": "data/biomes/town-room.json",
++      "path": ["enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "town_streets",
+       "what": "Streets are painted in every town you fly to, not only along the line the match started on.",

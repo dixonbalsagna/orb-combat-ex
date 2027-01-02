@@ -1,0 +1,20 @@
+World: town_streets check, a name used twice stopped it loading (8). On top of 1-8. NOT parsed, not run.
+diff --git a/sim/world/tools/town_streets_check.gd b/sim/world/tools/town_streets_check.gd
+index 1a8bc12..7a3ff45 100644
+--- a/sim/world/tools/town_streets_check.gd
++++ b/sim/world/tools/town_streets_check.gd
+@@ -256,11 +256,11 @@ func _overlap(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
+ 				for st in range(3):
+ 					var top: float = tab[8 + 2 * st]
+ 					var bot: float = tab[9 + 2 * st]
+-					var road: float = top - KERB_IN
++					var kerbLine: float = top - KERB_IN
+ 					if st == 1 and int(sp[3]) & 8:   # the paint stops at the carriageway on this side
+-						top = road
++						top = kerbLine
+ 					worst = maxf(worst, minf(sp[1], top) - maxf(sp[0], bot))
+-					if minf(sp[1], road) - maxf(sp[0], bot + KERB_IN) > SLACK:
++					if minf(sp[1], kerbLine) - maxf(sp[0], bot + KERB_IN) > SLACK:
+ 						onRoad = true
+ 			if back:
+ 				rear += 1
