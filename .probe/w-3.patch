@@ -1,0 +1,89 @@
+diff --git a/sim/core/intro.gd b/sim/core/intro.gd
+index dfa26bc..86e7a02 100644
+--- a/sim/core/intro.gd
++++ b/sim/core/intro.gd
+@@ -543,7 +543,7 @@ static func _airY(S: SimState) -> float:
+ 	var top: float = -1.0e30
+ 	for k in range(2):
+ 		if _airSeat(S, k):
+-			top = maxf(top, WorldWater.surfaceAt(S, S.fighters[k].x))
++			top = maxf(top, maxf(WorldTerrain.groundY(S, S.fighters[k].x), WorldWater.surfaceAt(S, S.fighters[k].x)))   # dry land has no surface
+ 	return top + S.startAir
+ 
+ 
+diff --git a/sim/core/tools/start_height_check.gd b/sim/core/tools/start_height_check.gd
+index 82b0a0d..fb9d3c8 100644
+--- a/sim/core/tools/start_height_check.gd
++++ b/sim/core/tools/start_height_check.gd
+@@ -11,22 +11,32 @@ func _ok(c: bool, what: String) -> void:
+ 
+ 
+ ## A match on planet 5: big unless `size` is empty (medium), one on one with no entrance unless `more` says otherwise.
+-func _match(more: Dictionary, size: String = "big") -> SimState:
++func _match(more: Dictionary, size: String = "big", ai: Dictionary = {"p1": false, "p2": false}) -> SimState:
+ 	var su: Dictionary = {"horde": false, "intro": false, "planet": 5, "planetGen": 3}
+ 	if size != "":
+ 		su["planetSize"] = size
+ 	su.merge(more, true)
+ 	var S := SimState.new()
+-	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	SimCore.newMatch(S, 7, ai, su)
+ 	return S
+ 
+ 
+ func _level(S: SimState, bh: float) -> float:
+-	return maxf(WorldWater.surfaceAt(S, S.fighters[0].x), WorldWater.surfaceAt(S, S.fighters[1].x)) + bh * WorldBrunt.BH
++	return _high(maxf(_under(S, 0), _under(S, 1)) + bh * WorldBrunt.BH)
++
++
++func _under(S: SimState, k: int) -> float:   # the higher of the ground or the water below slot k
++	return maxf(WorldTerrain.groundY(S, S.fighters[k].x), WorldWater.surfaceAt(S, S.fighters[k].x))
++
++
++func _high(v: float) -> float:   # down here is no ground and no water, never a place: red by itself
++	if v < -100000.0:
++		_ok(false, "a height of %.0f is no place at all" % v)
++	return v
+ 
+ 
+ func _at(S: SimState, y: float) -> bool:
+-	return absf(S.fighters[0].y - y) < 0.5 and absf(S.fighters[1].y - y) < 0.5
++	return absf(_high(S.fighters[0].y) - y) < 0.5 and absf(_high(S.fighters[1].y) - y) < 0.5
+ 
+ 
+ func _run(S: SimState, ticks: int) -> void:
+@@ -72,14 +82,30 @@ func _init() -> void:
+ 	var W := _match(air, "")
+ 	_ok(W.startWet == 0.0 and W.startMoved == 0 and SimCore.plantWet.size() == 1, "in the air the dry-start retry asks nothing (wet %.0f, moved %d)" % [W.startWet, W.startMoved])
+ 	var Wg := _match({}, "")
+-	_ok(Wg.startWet == 100.0 and SimCore.plantWet.is_empty(), "control: on the ground it does (wet %.0f)" % Wg.startWet)
++	_ok(Wg.startMoved > 0 and SimCore.plantWet.is_empty(), "control: on the ground it asks, finds water and moves (start %d)" % Wg.startMoved)
+ 	SimCore.plantWet = []
+-	var P := _match({"horde": true, "manyStarts": true, "startHeight": 12})
+-	var Pg := _match({"horde": true})
+-	var py: float = WorldWater.surfaceAt(P, P.fighters[0].x) + 12.0 * WorldBrunt.BH
++	var P := _match({"horde": true, "manyStarts": true, "startHeight": 12}, "big", {"p1": false, "p2": true})
++	var Pg := _match({"horde": true}, "big", {"p1": false, "p2": true})
++	var py: float = _high(_under(P, 0) + 12.0 * WorldBrunt.BH)
+ 	var others: int = 0
+ 	for k in range(1, P.fighters.size()):
+ 		others += 1 if P.fighters[k].y != Pg.fighters[k].y else 0
+ 	_ok(P.hordeOn and absf(P.fighters[0].y - py) < 0.5 and others == 0, "Pile-On with one seat: the player at %.0f (got %.0f), the bodies away as on the ground (%d moved)" % [py, P.fighters[0].y, others])
++	var K := _match(air)
++	var dry: int = -1
++	var wet: int = -1
++	for i in range(SimConst.NC):
++		var at: float = (float(i) + 0.5) * SimConst.COL
++		if dry < 0 and WorldWater.surfaceAt(K, at) < WorldTerrain.groundY(K, at):
++			dry = i
++		if wet < 0 and WorldWater.surfaceAt(K, at) > WorldTerrain.groundY(K, at) + WorldBrunt.BH:
++			wet = i
++	_ok(dry >= 0 and wet >= 0, "the planet has dry land and water (columns %d, %d)" % [dry, wet])
++	for c in [dry, wet]:
++		var x: float = (float(c) + 0.5) * SimConst.COL
++		for k in range(2):
++			K.fighters[k].x = x
++		var under: float = WorldWater.surfaceAt(K, x) if c == wet else WorldTerrain.groundY(K, x)
++		_ok(absf(_high(SimIntro._airY(K)) - under - K.startAir) < 0.5, "over %s: 60 body heights above it (%.0f)" % ["water" if c == wet else "dry land", under])
+ 	print("start_height_check: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)

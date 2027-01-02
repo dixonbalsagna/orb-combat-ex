@@ -1,0 +1,52 @@
+World on Netcode's and World's paths: Play again on a drawn planet deals the next start by the cards, height included. One hunk in net/lan.gd (Netcode's, to grant) and two check rows. On 2dc39fbd1 after turned-water, start-height, docs/net/pending/many-starts/1.patch and 1-cards.patch. NOT parsed, not run.
+diff --git a/net/lan.gd b/net/lan.gd
+index 443b77f..3ffb454 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -255,9 +255,15 @@ static func redraw(su: Dictionary, matchSeed: int) -> Dictionary:
+ 	su.erase("arena")
+ 	su.erase("startHeight")   # the last start's height goes with its ground: whatever deals the next one sets it
+ 	su.erase("startKind")   # the card's word for the last planet's ground
+-	var st: Dictionary = WorldStarts.baked(su)
++	var st: Dictionary = WorldStarts.again(su, matchSeed)   # the baked ground, or with many starts on the next card's start
+ 	if not st.is_empty():
+ 		su["arena"] = st.arena
++		if st.has("card"):   # a town or sky card keeps a Pile-On where it is; a ground card leaves it to go to town as usual
++			su.erase("startPicked")
++			if st.card != "ground":
++				su["startPicked"] = true
++		if st.has("startHeight"):
++			su["startHeight"] = st.startHeight
+ 	return su
+ 
+ 
+diff --git a/sim/world/tools/many_starts_check.gd b/sim/world/tools/many_starts_check.gd
+index 8cf3507..8516c04 100644
+--- a/sim/world/tools/many_starts_check.gd
++++ b/sim/world/tools/many_starts_check.gd
+@@ -88,5 +88,25 @@ func _initialize() -> void:
+ 		var want: float = {"ground": 0.4, "edge": 0.4, "high": 0.2}[c]
+ 		var got_: float = float(shared.get(c, 0)) / float(maxi(sharedN, 1))
+ 		_say(absf(got_ - want) <= 0.03, "%s: %.3f of the deals, want %.2f within 0.03" % [c, got_, want])
++	# Play again twice on a drawn planet (NetLan.redraw): some chain must land on "high up", with its height and arena; switch off, none ever asks one.
++	var highs: int = 0
++	var chains: int = 0
++	var bare: int = 0
++	var offAsk: int = 0
++	for s in range(1, 121):
++		for many in [true, false]:
++			var su: Dictionary = {"redraw": true, "planet": 1, "planetGen": 3, "planetSize": "medium", "manyStarts": many}
++			su = NetLan.redraw(NetLan.redraw(su, s), s + 100000)
++			if not many:
++				if su.has("startHeight"):
++					offAsk += 1
++				continue
++			chains += 1
++			if su.has("startHeight"):
++				highs += 1
++				if not su.has("arena") or su.get("startPicked") != true:
++					bare += 1
++	_say(highs > 0 and bare == 0, "Play again twice lands on high up with its arena (%d of %d chains, %d bare)" % [highs, chains, bare])
++	_say(offAsk == 0, "switch off: Play again asks no height (%d)" % offAsk)
+ 	print("many_starts_check: %d failed" % _fails)
+ 	quit(1 if _fails > 0 else 0)
