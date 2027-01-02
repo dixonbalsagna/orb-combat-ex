@@ -120,6 +120,7 @@ func _init() -> void:
 	check("a replay of the default world names its planet", _replayWorld())
 	check("World's landmarks are in the header of a match that reads them, and of no other", _replayLandmarks())
 	check("World's crater file is in every header, its module on or off", _replayCraters())
+	check("World's collateral file is in every header, and the warning switch moves it", _replayCollateral())
 	var tm: int = Time.get_ticks_usec()
 	check("matches", _matches(g))
 	check("human-input replays", _replays(g))
@@ -131,6 +132,35 @@ func _init() -> void:
 	print("time  %.1f s" % ((Time.get_ticks_usec() - t0) / 1e6))
 	print("\ngolden check FAILED" if failures else "\ngolden check passed")
 	quit(1 if failures else 0)
+
+
+## data/biomes/collateral.json (the bystanders, how far people run from a fight) plays in every match, so two builds that differ in it must
+## not agree to play: a changed value moves every header, a note (a "_" key) doesn't, and the trial's switch (setWarn) moves it too.
+func _replayCollateral() -> String:
+	var bys: Dictionary = WorldCollateral.parsed().get("bystanders", {})
+	if not bys.has("warnBh"):
+		return "collateral.json has no bystanders.warnBh to change"
+	for s in [["an arena match", {"world": "arena"}], ["a planet's match", {"planet": 7}]]:   # planet-gen: header rules only; no ground is read
+		var h0: String = SimReplay.dataHash(s[1])
+		var was = bys["warnBh"]
+		bys["warnBh"] = float(was) + 1.0
+		var moved: bool = SimReplay.dataHash(s[1]) != h0
+		bys["warnBh"] = was
+		if not moved:
+			return "%s: a changed collateral.json bystanders.warnBh leaves the header as it was" % s[0]
+		bys["_parity"] = "a note"
+		var noted: bool = SimReplay.dataHash(s[1]) != h0
+		bys.erase("_parity")
+		if noted:
+			return "%s: a note added to collateral.json moves the header" % s[0]
+		WorldCollateral.setWarn(true, float(was) + 8.0)
+		var switched: bool = SimReplay.dataHash(s[1]) != h0
+		WorldCollateral.setWarn(false, 0.0)
+		if not switched:
+			return "%s: setWarn leaves the header as it was" % s[0]
+		if SimReplay.dataHash(s[1]) != h0:
+			return "%s: the header didn't come back" % s[0]
+	return ""
 
 
 ## World's data/biomes/craters.json is read whether or not its module is on (the globe block's ground, the meteor's crater, the impact tiers, the struggle's

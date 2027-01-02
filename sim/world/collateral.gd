@@ -20,7 +20,7 @@ static var CEILING: Array = []
 static var EVENT_ALLOW: Dictionary = {}
 static var METER_NORM: String = "pop0"
 static var loadErrors: Array = []
-static var dataHash: String = ""
+static var _parsed: Dictionary = {}   # the file, for dataHash (and setWarn)
 
 
 static func _static_init() -> void:
@@ -57,7 +57,7 @@ static func _static_init() -> void:
 		UP_WITHIN_S = float(bys.upWithinSec)
 		WARN_R = float(bys.get("warnBh", 0.0)) * BODY_H
 		_warnData = WARN_R
-	dataHash = str(text.hash())
+	_parsed = j
 
 
 ## What an allowance reads at a tier: the table's entry, or its last when the table is shorter than the tier.
@@ -512,8 +512,23 @@ static func _trauma(S: SimState) -> void:
 ## Bystanders run before the fight reaches them (Orb: people are never hurt, they scatter; the EP, 2026-12-25). A fighter within WARN_R of a lived-in building, and no higher over its ground, empties it at once;
 ## one travelling fast looks as far ahead as they will get. They run from them and are gone indoors elsewhere: no shelter is chosen (it could be filled and emptied again as the fight moves on). No heavy event, no
 ## meter, no count of anyone hurt, no draw from S.rng.
+## The file for a replay's and a hello's data hash (SimReplay.dataHash): the parsed values, so a "_" note or a line ending moves nothing.
+static func dataHash() -> String:
+	var h := SimHash.Hasher.new()
+	h.text("biomes.collateral")
+	FighterData._canon(h, _parsed)
+	return h.hex()
+
+
+static func parsed() -> Dictionary:
+	return _parsed
+
+
 static func setWarn(on: bool, bh: float) -> void:   # the netcode's trial setup: the warning distance on in this process, or back to the data's
 	WARN_R = bh * BODY_H if on else _warnData
+	var bys = _parsed.get("bystanders")
+	if bys is Dictionary and bys.has("warnBh"):   # the hash follows the switch, as with a build whose file says so
+		bys["warnBh"] = bh if on else _warnData / BODY_H
 
 
 static func warn(S: SimState) -> void:

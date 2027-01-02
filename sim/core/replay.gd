@@ -248,6 +248,7 @@ static func dataHash(setup: Dictionary = {}) -> String:
 	h.text(WorldContact.dataHash())   # World's ground contact: data/biomes/contact.json
 	h.text(WorldSettle.dataHash())    # World's settlements and lanes: data/biomes/settlements.json, lanes.json
 	h.text(WorldBlast.dataHash())     # World's shot blast: data/biomes/blast.json
+	h.text(WorldCollateral.dataHash())   # World's bystanders and collateral: data/biomes/collateral.json, in every match
 	h.text(WorldStructures.stagesHash())   # World's building stages: data/biomes/stages.json
 	h.text("biomes.craters")   # World's craters: data/biomes/craters.json, whole, its module on or off: the globe block, the meteor's crater, the impact tiers and the struggle's meeting are read either way (WorldContact folds it again while the module is on)
 	FighterData._canon(h, WorldCraters.parsed())
