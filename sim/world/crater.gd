@@ -537,7 +537,8 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
 						S.rubble[i2] = maxf(0.0, S.rubble[i2] - (S.deform[i2] - target))
 					S.deform[i2] = target
 			skid = -dir * len
-	for t in S.trees:
+	for i in S.treesNear(xw, wr * TREE_FELL_K):   # by place: every tree that can be in reach, in the list's order
+		var t = S.trees[i]
 		if t.alive and absf(SimWrap.sdx(xw, t.x)) < wr * TREE_FELL_K:
 			t.alive = false
 			SimFx.debris(S, t.x, WorldTerrain.groundY(S, t.x) + 10.0, 3, "#2f4a25", 300.0)
