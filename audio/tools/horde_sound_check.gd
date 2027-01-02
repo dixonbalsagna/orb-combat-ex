@@ -1149,10 +1149,10 @@ func _charge_real() -> void:
 					continue
 				if k == "horde_charge":
 					said[String(e.text)] = int(said.get(String(e.text), 0)) + 1
-					holding = String(e.text) == "start"
+					holding = String(e.text) == "start" or (holding and String(e.text) == "shrug")   # (a hit the charge outlasts: it's still held)
 					if String(e.text) == "release" and bank.horde.charge.heavier.has(String(e.source)):
 						charged_releases += 1
-					if String(e.text) != "start":
+					if not (String(e.text) in ["start", "shrug"]):
 						humming = false
 				elif k == "stick_stage" and holding and int(float(e.k)) >= 1 and not humming:
 					humming = true

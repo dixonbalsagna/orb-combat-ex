@@ -183,6 +183,7 @@ static func takes(S: SimState, A, w: int, kept = null) -> bool:
 	A.hd.w = w
 	A.hd.t = 0
 	A.hd.at = S.tick + n
+	DirQuickTap.thrown(S, A, M, w, lvl, DirHorde._heldFor if DirHorde._releasing else 0, 0)   # quickTap: it keeps its ticks, and the next quick B counts from it
 	DirFinish.press(S, A, M, w, lvl)
 	DirHorde.notePiece(S, A, M, DirFinish.pool(A, w))
 	_s(M, P_DONE, 1)

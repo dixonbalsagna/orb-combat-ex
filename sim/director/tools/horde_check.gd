@@ -110,6 +110,9 @@ const PRE_NP: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t
 ## The sections about the juggle's one slam, written before the finish was aimed (rulings-2026-12-20 section 2a; its own rows are finish_check.gd's): they run
 ## with juggle.finish off, whatever the data says. T14, T16, T23, T41 and T42's whole matches run as the data has it.
 const PRE_FINISH: Array = ["t40", "t43", "t44", "t45", "t46", "t48", "t49"]
+## The sections whose rows say a hit spoils what the player is doing, written before horde.json spoils (docs/design/swarm.md section 3): they run with it off, whatever the data says. Its own
+## rows are spoils_check.gd's.
+const PRE_SPOILS: Array = ["t16", "t43", "t44", "t46"]
 var npOwn: Dictionary = {}
 
 
@@ -4871,6 +4874,7 @@ func _init() -> void:
 			continue
 		_own()   # every section starts from the data's own switches, whatever the one before it set
 		DirFinish.force = 0 if PRE_FINISH.has(String(nm)) else -1
+		DirHorde.setSpoilsForce(0 if PRE_SPOILS.has(String(nm)) else -1)
 		_npOff(PRE_NP.has(String(nm)))   # (a section written before NP: its rows test other features, with NP's switches off; any other, the data's)
 		call("_" + String(nm))
 	print("HORDE: %d check(s), %d failed" % [checks, fails])
@@ -8663,6 +8667,7 @@ func _t46beamIn(S: SimState, ticks: int) -> Array:
 
 func _t46() -> void:
 	print("-- T46: beams in Pile-On (rulings-2026-12-20 section 5)")
+	DirHorde.setPushForce(0)   # (these rows are the beam before beams.push, whose own check is beam_push_check.gd)
 	var forced: bool = false
 	DirBeamSpace.setForce(1)
 	if not DirBeamSpace.on():
@@ -8671,6 +8676,7 @@ func _t46() -> void:
 		forced = true
 	if not DirBeamSpace.on():
 		ok(false, "T46: the beam in space can't be turned on here (DirBeamMove %s, DirBeamAim %s)" % [str(DirBeamMove.on()), str(DirBeamAim.on())])
+		DirHorde.setPushForce(-1)
 		DirBeamSpace.setForce(-1)
 		return
 	var k: int = SimHorde.seats
@@ -8802,6 +8808,7 @@ func _t46() -> void:
 			break
 	ok(fired, "T46 RB with the stick, held %d ticks and let go, fires a beam in Pile-On (beam_fire)" % hold)
 	SimCore.dispose(S)
+	DirHorde.setPushForce(-1)
 	DirHorde.setBeamsForce(-1)
 	DirBeamSpace.setForce(-1)
 	if forced:

@@ -176,6 +176,7 @@ var hold_styles: Dictionary = {}
 var _phys: Dictionary = {}         # control -> bool: the finger or key is down, whatever the layout feeds the code below (a toggled control stays "down" after it)
 var _tog_action: Dictionary = {}   # control -> the toggleable action ("guard", "dodge", "power") it carries on its own, from the preset
 var _tog_down: Dictionary = {}     # control -> true while a toggle holds it down
+var guard_down: bool = false       # the host says so each tick: a fresh guard press is wanted (Pile-On): own blow has the guard down (DirHorde.guardDown) or a last hit holds them (DirFinish.holding)
 var _tf_latch: Dictionary = {}     # single transform control -> true while a toggled transform counts without the finger
 var _swallow: Dictionary = {}      # control -> true: its press cancelled a toggled transform, so its release does nothing
 var _wound: Dictionary = {}        # action -> true for an edge the Simple attack made on its release: the blow is already wound, its level is off
@@ -619,6 +620,11 @@ func _press(c: String) -> bool:
 		return true
 	if _tog_on(c):
 		if _tog_down.get(c, false):
+			if guard_down and _tog_action[c] == "guard":   # their own blow or last hit: this press is a fresh guard press, and the toggle stays on
+				_aedge["guardPress"] = true
+				_other_new = true
+				_stance_press_t[SimStance.DEFENSIVE] = tick
+				return true
 			_tog_down.erase(c)
 			_finger_release(c)   # the stop press: the release a held button would have made now
 			return true
