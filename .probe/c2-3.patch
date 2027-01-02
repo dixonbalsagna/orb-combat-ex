@@ -1,0 +1,45 @@
+diff --git a/sim/director/tools/beam_press_count.gd b/sim/director/tools/beam_press_count.gd
+index 053d53f..04786d7 100644
+--- a/sim/director/tools/beam_press_count.gd
++++ b/sim/director/tools/beam_press_count.gd
+@@ -1,12 +1,13 @@
+ extends SceneTree
+ ## After a beam broke somebody open, a press by today's rules (Executive Producer, 1 January 2027; docs/combat/after-a-beam-count.md, "Not counted"):
+-##   godot --headless --path . --script res://sim/director/tools/beam_press_count.gd [-- --planets=7,4,5,9] [-- --leap=28] [-- --keeps]
++##   godot --headless --path . --script res://sim/director/tools/beam_press_count.gd [-- --planets=7,4,5,9] [-- --leap=28] [-- --keeps] [-- --after]
+ ## Whole Pile-On runs on the big planets, the beam's push and its touch on the ground on whatever the data says. A pad holds a beam at its mark to a flash and lets go. 18 or 24 ticks after the first one it
+ ## breaks open, with the left stick pushed toward that one for the last 3 ticks, it presses X, the beam still pouring or not. Counted: whom the blow goes at (that one, another broken one, a standing one,
+ ## nobody), and whether it lands on that one before they're down. Flashes 1 to 4, each form that has them, and apart: with a standing enemy near the player at the press (inside target.nearBh) and without.
+ ## --leap: the most ticks a leap flies, in place of the data's (bands.lunge.maxTicks, 20), and with it how far it reaches: the longer reach, tried for every press. Of those that go at that one and don't land, why: too far
+ ## (it got out of the leap's reach on the way, and the blow is given up), time (the 45 ticks a flying one can be hit for were up: juggle.windowTicks), down (it had fallen or was put away), or other (near, open and flying: a house or a bank in the way).
+ ## --keeps: an enemy open as you press stays open to that blow until it arrives (juggle.pressKeeps, both switches), so no blow is lost to the time.
++## --after: what the game's own switch does (beams.after): that, and the longer leap at the one the beam broke open alone.
+ ## A count: its own rows only ask that every press is accounted for and that there are enough of them.
+ 
+ const PLAYS: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
+@@ -65,7 +66,7 @@ func _cell(planet: int, tier: int, st: int, at: int) -> Array:
+ 	SimCore.newMatch(S, 21, {"p1": false, "p2": true}, su)
+ 	if _ticks > 0:
+ 		DirHorde._lungeCfg()["maxTicks"] = _ticks
+-	_leap = DirHorde.lungeReach(S) / BH
++	_leap = (DirHorde._farReach(S) if DirHorde.afterBeam() else DirHorde.lungeReach(S)) / BH
+ 	var A = S.fighters[0]
+ 	var hold: int = int(DirBeamMove.cfg().stageTicks[st - 1]) + 2
+ 	var t0: int = 30
+@@ -182,6 +183,8 @@ func _init() -> void:
+ 			_ticks = int(a.substr(7))
+ 		elif a == "--keeps":
+ 			DirHorde.setKeepForce(3)
++		elif a == "--after":
++			DirHorde.setAfterForce(1)
+ 	print("an enemy open as you press stays open to that blow: lying %s, flying %s" % [DirHorde.keepsOpen(true), DirHorde.keepsOpen(false)])
+ 	ok(_rules(true), "the crowd's beams are on for this count")
+ 	DirHorde.setPushForce(1)
+@@ -209,6 +212,7 @@ func _init() -> void:
+ 	if _ticks > 0:
+ 		ok(_leap > 15.6 * float(_ticks) / 20.0 - 0.3, "the longer leap was on: %.1f bh" % _leap)
+ 	DirHorde.setKeepForce(-1)
++	DirHorde.setAfterForce(-1)
+ 	DirHorde.setPushForce(-1)
+ 	DirHorde.setEndForce(-1)
+ 	DirAI.level = lv
