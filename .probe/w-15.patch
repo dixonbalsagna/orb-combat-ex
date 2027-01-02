@@ -1,0 +1,12 @@
+diff --git a/sim/input/hub.gd b/sim/input/hub.gd
+index 0a17ad603..1d9ace9a5 100644
+--- a/sim/input/hub.gd
++++ b/sim/input/hub.gd
+@@ -324,6 +324,7 @@ func _pad(dev: int, slot: int) -> SimLayout:
+ 		_pad_key[dev] = str(pad_identity.call(dev))
+ 	if not pads.has(dev):
+ 		pads[dev] = SimLayout.new(SimInputData.preset(_hand_preset(pad_preset_of(slot), slot), _me(slot)))
++		_apply_hold_styles(pads[dev], slot)   # before the press that made it: a toggled guard toggles on a new pad's first press too
+ 	return pads[dev]
+ 
+ 

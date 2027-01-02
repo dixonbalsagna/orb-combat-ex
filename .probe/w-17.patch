@@ -1,0 +1,505 @@
+diff --git a/data/anim/horde.json b/data/anim/horde.json
+index 6dbeb0e..6adee60 100644
+--- a/data/anim/horde.json
++++ b/data/anim/horde.json
+@@ -23,6 +23,34 @@
+   "_down": "a seat that is down stays limp until the wave's end (horde_up), then gets up",
+   "worn": {"pose": "wound.sag", "stage_weight": [0.0, 0.25, 0.5, 0.7], "ease_ticks": 24},
+   "_worn": "the body's read in stages, never a bar (horde_worn half, quarter; horde_last): the stance sags more with each stage. Stage 3 is the last legs; the brink's own sag (the base stance) adds to it",
++  "posts": {
++    "_about": "A Pile-On enemy's picture with the swarm's posts (docs/animation/pile-on-posts.md; docs/design/swarm.md; AnimFighter._post_layer). Off: today's picture. The post is read from where the body is round the player it is on, unless the sim names it (cue horde_post: close, off, shoulder, above, below, far): above_bh up or more is above, below_bh down or more is below, behind the way he faces is shoulder, then far_bh or more is far, close_bh or less is close, else off. hold: a new post is taken after this many ticks of it. pose and bob (ticks a cycle, units up and down) by post. step_speed (units a second) is the closing speed that leans the body the whole step_lean (radians) in, or out. wind: the wind-up by kind, and wind_above (by kind) from above_bh up: a big shape at once, whole by tick 6, then held. held: while it is held it tightens (radians, by the blow's tick) and trembles in place (radians and units, a cycle of tremble_ticks; none under Reduce motion). kinds: by kind, its own pose at a post, the hover's pace (ticks_mul) and size (dy_mul), and step, units it rocks in and out",
++    "enabled": false,
++    "weight": 0.92,
++    "in_ticks": 8,
++    "hold": 10,
++    "above_bh": 1.8,
++    "below_bh": 1.2,
++    "far_bh": 5.5,
++    "close_bh": 3.2,
++    "step_speed": 400.0,
++    "step_lean": 0.16,
++    "calm_bob": 0.35,
++    "kinds": {
++      "fodder": {"ticks_mul": 0.5, "dy_mul": 1.4, "step": 5.0},
++      "speedster": {"pose": {"close": "hz.hold.post_lean", "off": "hz.hold.post_lean", "shoulder": "hz.hold.post_lean"}},
++      "bruiser": {"ticks_mul": 1.7, "dy_mul": 0.5, "pose": {"close": "hz.hold.post_square", "off": "hz.hold.post_square", "shoulder": "hz.hold.post_square", "far": "hz.hold.post_square"}}
++    },
++    "close": {"pose": "hz.hold.post_close", "ticks": 22, "dy": 3.0},
++    "off": {"pose": "hz.hold.post_guard", "ticks": 60, "dy": 2.0},
++    "shoulder": {"pose": "hz.hold.post_guard", "ticks": 44, "dy": 3.0},
++    "above": {"pose": "hz.hold.post_hang", "ticks": 70, "dy": 4.0},
++    "below": {"pose": "hz.hold.post_hang", "ticks": 70, "dy": 4.0},
++    "far": {"pose": "hz.hold.post_far", "ticks": 50, "dy": 2.5},
++    "wind": {"fodder": "hz.post_wind_fodder", "bruiser": "hz.post_wind_bruiser", "speedster": "hz.post_wind_speed"},
++    "wind_above": {"speedster": "hz.post_wind_above"},
++    "held": {"from_tick": 6, "tighten": 0.1, "tremble": 0.03, "shake": 0.8, "tremble_ticks": 5}
++  },
+   "target": {"gaze_ticks": 6, "pitch_k": 0.8, "pitch_max": 0.7, "yaw_max": 0.6, "nod": -0.12, "arm": 0.5, "pitch": [0.55, 0.3, 0.2], "yaw": [0.5, 0.3, 0.3],
+     "ready": {"pose": "hz.hold.ready", "weight": 0.75, "ease_ticks": 8, "calm": [80, 260]},
+     "square": {"pose": "hz.hold.square", "weight": 0.8, "ticks": 12, "in": 0.25, "out": 0.6, "gap_ticks": 60}},
+diff --git a/data/anim/waves/horde1.poses.json b/data/anim/waves/horde1.poses.json
+index 15efd98..5097afd 100644
+--- a/data/anim/waves/horde1.poses.json
++++ b/data/anim/waves/horde1.poses.json
+@@ -48,5 +48,19 @@
+   "hz.hold.jg_air_reel_a": {"family":"airborne_neutral","lean":-26,"hips":[-6,0,0],"spine":{"lean":-16,"twist":18},"head":{"pitch":-26,"yaw":10},"hand_r":[-14,70,20],"hand_l":[1,77,-18],"foot_r":[6,2,8],"foot_l":[-12,8,-7],"hands":{"l":"open","r":"open"},"_orig":"struck high while off the ground and not yet broken: the head and arms thrown back, the legs dangling"},
+   "hz.hold.jg_air_reel_b": {"family":"airborne_neutral","lean":34,"hips":[-10,2,0],"spine":{"lean":18,"twist":-12},"head":{"pitch":26,"yaw":-8},"hand_r":[8,30,12],"hand_l":[6,34,-11],"foot_r":[3,5.5,8],"foot_l":[-10,2,-8],"hands":{"l":"open","r":"open"},"_orig":"struck low while off the ground: doubled over, hands to the middle, the legs dangling"},
+   "hz.hold.jg_guard": {"family":"upright","lean":16,"hips":[-1,-10,0],"spine":{"lean":8},"head":{"pitch":10},"hand_r":[24,68,9],"hand_l":[26,63,-9],"foot_r":[-18,2.5,12],"foot_l":[16,2.5,-10],"hands":{"r":"fist","l":"fist"},"_orig":"a broad body shut behind both forearms, held upright side by side in front of the chin, the feet wide"},
+-  "hz.hold.jg_guard_jolt": {"family":"upright","lean":-2,"hips":[-9,-9,0],"spine":{"lean":2},"head":{"pitch":16},"hand_r":[14,66,9],"hand_l":[17,61,-9],"foot_r":[-18,2.5,11],"foot_l":[9,2.5,-9],"hands":{"r":"fist","l":"fist"},"_orig":"the blow taken on the forearms: pushed back over the rear foot, the arms still up"}
++  "hz.hold.jg_guard_jolt": {"family":"upright","lean":-2,"hips":[-9,-9,0],"spine":{"lean":2},"head":{"pitch":16},"hand_r":[14,66,9],"hand_l":[17,61,-9],"foot_r":[-18,2.5,11],"foot_l":[9,2.5,-9],"hands":{"r":"fist","l":"fist"},"_orig":"the blow taken on the forearms: pushed back over the rear foot, the arms still up"},
++  "hz.post_wind_fodder.go": {"family":"upright","lean":-4,"hips":[-3,-3,0],"spine":{"lean":-4},"head":{"pitch":-6},"hand_r":[2,91,12],"hand_l":[2,91,-12],"foot_r":[-12,2.5,8],"foot_l":[12,2.5,-7],"hands":{"r":"fist","l":"fist"},"_orig":"both fists snatched up past the face"},
++  "hz.post_wind_fodder.top": {"family":"upright","lean":-14,"hips":[-6,-1,0],"spine":{"lean":-10},"head":{"pitch":-14},"hand_r":[-6,98,11],"hand_l":[-6,98,-11],"foot_r":[-16,2.5,9],"foot_l":[16,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"both fists as high as they reach, the back arched, the feet wide"},
++  "hz.post_wind_bruiser.go": {"family":"upright","lean":-8,"hips":[-7,-12,0],"spine":{"lean":-2,"twist":44},"head":{"pitch":4,"yaw":-20},"hand_r":[-46,72,22],"hand_l":[30,58,-8],"foot_r":[-22,2.5,11],"foot_l":[16,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"the near arm flung back behind him, the far one thrust out to aim"},
++  "hz.post_wind_bruiser.top": {"family":"upright","lean":-14,"hips":[-10,-14,0],"spine":{"lean":-8,"twist":56},"head":{"pitch":4,"yaw":-28},"hand_r":[-58,88,20],"hand_l":[42,60,-6],"foot_r":[-28,2.5,11],"foot_l":[20,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"the widest shape there is: one fist far back and high, the other arm straight out, the feet far apart"},
++  "hz.post_wind_speed.go": {"family":"crouched","lean":30,"hips":[2,-22,0],"spine":{"lean":12,"twist":20},"head":{"pitch":-10},"hand_r":[-40,44,16],"hand_l":[36,48,-8],"foot_r":[-34,2.5,10],"foot_l":[22,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"dropped low like a drawn bow: one fist back, one arm out"},
++  "hz.post_wind_speed.top": {"family":"crouched","lean":38,"hips":[4,-28,0],"spine":{"lean":14,"twist":26},"head":{"pitch":-16},"hand_r":[-56,44,16],"hand_l":[50,46,-6],"foot_r":[-44,2.5,10],"foot_l":[26,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"the bow at full draw: a long flat line from fist to hand, the back leg far behind"},
++  "hz.post_wind_above.go": {"family":"upright_lunge","lean":34,"hips":[10,-8,0],"spine":{"lean":8,"twist":20},"head":{"pitch":10},"hand_r":[-28,80,16],"hand_l":[32,40,-9],"foot_r":[-38,34,9],"foot_l":[4,20,-8],"hands":{"r":"fist","l":"fist"},"_orig":"tipped over toward the player below, one fist hauled up behind, a leg kicked up"},
++  "hz.post_wind_above.top": {"family":"upright_lunge","lean":44,"hips":[14,-10,0],"spine":{"lean":8,"twist":30},"head":{"pitch":14},"hand_r":[-40,92,16],"hand_l":[46,26,-8],"foot_r":[-54,48,9],"foot_l":[6,22,-8],"hands":{"r":"fist","l":"fist"},"_orig":"a long slant from the raised fist and heel down to the hand reaching at him"},
++  "hz.hold.post_close": {"family":"upright","lean":12,"hips":[2,-8,0],"spine":{"lean":8},"head":{"pitch":6},"hand_r":[13,58,10],"hand_l":[15,55,-10],"foot_r":[-7,10,8],"foot_l":[10,12,-7],"hands":{"r":"fist","l":"fist"},"_orig":"close ahead: gathered, both fists tight at the chest, the knees soft and a little lifted, leaning on the player"},
++  "hz.hold.post_guard": {"family":"upright","lean":-4,"hips":[-2,-7,0],"spine":{"lean":4},"head":{"pitch":14},"hand_r":[11,65,8],"hand_l":[13,62,-8],"foot_r":[-4,16,8],"foot_l":[12,20,-8],"hands":{"r":"fist","l":"fist"},"_orig":"off ahead and over the shoulder: both forearms up before the face, the chin down, the knees drawn up"},
++  "hz.hold.post_hang": {"family":"crouched","lean":20,"hips":[0,-10,0],"spine":{"lean":16},"head":{"pitch":24},"hand_r":[12,52,11],"hand_l":[15,54,-11],"foot_r":[-2,24,8],"foot_l":[12,30,-8],"hands":{"r":"fist","l":"fist"},"_orig":"above and below: curled into a ball, the knees up under the chest, the head bent over to watch"},
++  "hz.hold.post_far": {"family":"upright","lean":-2,"hips":[-1,-2,0],"spine":{"lean":-2},"head":{"pitch":-6},"hand_r":[9,68,9],"hand_l":[8,44,-12],"foot_r":[-6,8,8],"foot_l":[6,6,-7],"hands":{"r":"fist","l":"fist"},"_orig":"far off: loose and upright, one hand by the mouth calling, the other held low in front"},
++  "hz.hold.post_lean": {"family":"upright_lunge","lean":34,"hips":[8,-8,0],"spine":{"lean":10},"head":{"pitch":-12},"hand_r":[17,52,10],"hand_l":[19,49,-10],"foot_r":[-18,18,8],"foot_l":[-8,22,-7],"hands":{"r":"fist","l":"fist"},"_orig":"the fast one, waiting: tipped forward over the player like a sprinter, fists tucked under the chin, the feet trailing close"},
++  "hz.hold.post_square": {"family":"upright","lean":2,"hips":[0,-11,0],"spine":{"lean":2,"twist":-6},"head":{"pitch":10},"hand_r":[14,60,13],"hand_l":[15,59,-13],"foot_r":[-13,6,11],"foot_l":[13,6,-10],"hands":{"r":"fist","l":"fist"},"_orig":"the bruiser, waiting: squared to the player, sunk and wide in the knees, both fists up at the chin"}
+  }}
+diff --git a/data/anim/waves/horde1.sequences.json b/data/anim/waves/horde1.sequences.json
+index 0196566..8fe3a08 100644
+--- a/data/anim/waves/horde1.sequences.json
++++ b/data/anim/waves/horde1.sequences.json
+@@ -6,5 +6,9 @@
+   "hz.swing_bruiser": {"dur":24,"phases":[{"pose":"hz.swing_bruiser.top","ticks":1},{"pose":"hz.swing_bruiser.swing","ticks":4},{"pose":"hz.swing_bruiser.hang","w":1}],"_wave":"horde1","name":"swing_bruiser","alt":null},
+   "hz.wind_speed": {"dur":12,"phases":[{"pose":"hz.wind_speed.crouch","w":1},{"pose":"hz.wind_speed.coil","ticks":4}],"_wave":"horde1","name":"wind_speed","alt":null},
+   "hz.swing_speed": {"dur":24,"phases":[{"pose":"hz.swing_speed.coil","ticks":1},{"pose":"hz.swing_speed.lunge","ticks":3},{"pose":"hz.swing_speed.hang","w":1}],"_wave":"horde1","name":"swing_speed","alt":null},
+-  "hz.fell": {"dur":15,"phases":[{"pose":"hz.fell.whip","ticks":4},{"pose":"hz.fell.over","ticks":6},{"pose":"hz.fell.hit","ticks":5}],"_wave":"horde1","name":"fell","alt":null}
++  "hz.fell": {"dur":15,"phases":[{"pose":"hz.fell.whip","ticks":4},{"pose":"hz.fell.over","ticks":6},{"pose":"hz.fell.hit","ticks":5}],"_wave":"horde1","name":"fell","alt":null},
++  "hz.post_wind_fodder": {"dur":24,"phases":[{"pose":"hz.post_wind_fodder.go","ticks":6},{"pose":"hz.post_wind_fodder.top","w":1}],"_wave":"horde1","name":"post_wind_fodder","alt":null},
++  "hz.post_wind_bruiser": {"dur":32,"phases":[{"pose":"hz.post_wind_bruiser.go","ticks":6},{"pose":"hz.post_wind_bruiser.top","w":1}],"_wave":"horde1","name":"post_wind_bruiser","alt":null},
++  "hz.post_wind_speed": {"dur":24,"phases":[{"pose":"hz.post_wind_speed.go","ticks":6},{"pose":"hz.post_wind_speed.top","w":1}],"_wave":"horde1","name":"post_wind_speed","alt":null},
++  "hz.post_wind_above": {"dur":24,"phases":[{"pose":"hz.post_wind_above.go","ticks":6},{"pose":"hz.post_wind_above.top","w":1}],"_wave":"horde1","name":"post_wind_above","alt":null}
+  }}
+diff --git a/render/anim/tools/waves/horde1.mjs b/render/anim/tools/waves/horde1.mjs
+index 32a1c23..429e39f 100644
+--- a/render/anim/tools/waves/horde1.mjs
++++ b/render/anim/tools/waves/horde1.mjs
+@@ -69,11 +69,50 @@ export const sequences = {
+     { id: 'hit', ticks: 5, sketch: { family: 'prone', lean: -88, hips: [-6, -30, 0], spine: { lean: -2 }, head: { pitch: 22 }, hand_r: [-24, 8, 20], hand_l: [-22, 10, -20], foot_r: [30, 18, 8], foot_l: [33, 24, -6], hands: { l: 'open', r: 'open' } },
+       orig: 'the back strikes the ground first, the legs still up from the fall' },
+   ] },
++
++  // ---- the swarm's wind-ups (docs/animation/pile-on-posts.md): 24 ticks, a bruiser's 32; the shape is there from the first tick and whole by the sixth
++  post_wind_fodder: { dur: 24, phases: [
++    { id: 'go', ticks: 6, sketch: { family: 'upright', lean: -4, hips: [-3, -3, 0], spine: { lean: -4 }, head: { pitch: -6 }, hand_r: [2, 91, 12], hand_l: [2, 91, -12], foot_r: [-12, 2.5, 8], foot_l: [12, 2.5, -7], ...FIST },
++      orig: 'both fists snatched up past the face' },
++    { id: 'top', w: 1, sketch: { family: 'upright', lean: -14, hips: [-6, -1, 0], spine: { lean: -10 }, head: { pitch: -14 }, hand_r: [-6, 98, 11], hand_l: [-6, 98, -11], foot_r: [-16, 2.5, 9], foot_l: [16, 2.5, -8], ...FIST },
++      orig: 'both fists as high as they reach, the back arched, the feet wide' },
++  ] },
++  post_wind_bruiser: { dur: 32, phases: [
++    { id: 'go', ticks: 6, sketch: { family: 'upright', lean: -8, hips: [-7, -12, 0], spine: { lean: -2, twist: 44 }, head: { pitch: 4, yaw: -20 }, hand_r: [-46, 72, 22], hand_l: [30, 58, -8], foot_r: [-22, 2.5, 11], foot_l: [16, 2.5, -8], ...FIST },
++      orig: 'the near arm flung back behind him, the far one thrust out to aim' },
++    { id: 'top', w: 1, sketch: { family: 'upright', lean: -14, hips: [-10, -14, 0], spine: { lean: -8, twist: 56 }, head: { pitch: 4, yaw: -28 }, hand_r: [-58, 88, 20], hand_l: [42, 60, -6], foot_r: [-28, 2.5, 11], foot_l: [20, 2.5, -8], ...FIST },
++      orig: 'the widest shape there is: one fist far back and high, the other arm straight out, the feet far apart' },
++  ] },
++  post_wind_speed: { dur: 24, phases: [
++    { id: 'go', ticks: 6, sketch: { family: 'crouched', lean: 30, hips: [2, -22, 0], spine: { lean: 12, twist: 20 }, head: { pitch: -10 }, hand_r: [-40, 44, 16], hand_l: [36, 48, -8], foot_r: [-34, 2.5, 10], foot_l: [22, 2.5, -8], ...FIST },
++      orig: 'dropped low like a drawn bow: one fist back, one arm out' },
++    { id: 'top', w: 1, sketch: { family: 'crouched', lean: 38, hips: [4, -28, 0], spine: { lean: 14, twist: 26 }, head: { pitch: -16 }, hand_r: [-56, 44, 16], hand_l: [50, 46, -6], foot_r: [-44, 2.5, 10], foot_l: [26, 2.5, -8], ...FIST },
++      orig: 'the bow at full draw: a long flat line from fist to hand, the back leg far behind' },
++  ] },
++  post_wind_above: { dur: 24, phases: [
++    { id: 'go', ticks: 6, sketch: { family: 'upright_lunge', lean: 34, hips: [10, -8, 0], spine: { lean: 8, twist: 20 }, head: { pitch: 10 }, hand_r: [-28, 80, 16], hand_l: [32, 40, -9], foot_r: [-38, 34, 9], foot_l: [4, 20, -8], ...FIST },
++      orig: 'tipped over toward the player below, one fist hauled up behind, a leg kicked up' },
++    { id: 'top', w: 1, sketch: { family: 'upright_lunge', lean: 44, hips: [14, -10, 0], spine: { lean: 8, twist: 30 }, head: { pitch: 14 }, hand_r: [-40, 92, 16], hand_l: [46, 26, -8], foot_r: [-54, 48, 9], foot_l: [6, 22, -8], ...FIST },
++      orig: 'a long slant from the raised fist and heel down to the hand reaching at him' },
++  ] },
+ };
+ 
+ // The kept target's body cue (docs/animation/target-body.md; AnimFighter._target_layer). Two holds, mixed over the base by weight: the ready stance (a seat with nobody targeted: weight on both feet, both fists up and loose,
+ // the head level) and the square-up (a pack body that a seat has just taken for its target: shoulders turned to face the seat, the lead fist up, the chin down). Rulebook rows h06 (a guard is not both fists at the sides) and h01.
+ export const holds = {
++  // ---- the swarm's waiting posts: compact, so that a wind-up is the only thing that sticks out
++  post_close: { sketch: { family: 'upright', lean: 12, hips: [2, -8, 0], spine: { lean: 8 }, head: { pitch: 6 }, hand_r: [13, 58, 10], hand_l: [15, 55, -10], foot_r: [-7, 10, 8], foot_l: [10, 12, -7], ...FIST },
++    orig: 'close ahead: gathered, both fists tight at the chest, the knees soft and a little lifted, leaning on the player' },
++  post_guard: { sketch: { family: 'upright', lean: -4, hips: [-2, -7, 0], spine: { lean: 4 }, head: { pitch: 14 }, hand_r: [11, 65, 8], hand_l: [13, 62, -8], foot_r: [-4, 16, 8], foot_l: [12, 20, -8], ...FIST },
++    orig: 'off ahead and over the shoulder: both forearms up before the face, the chin down, the knees drawn up' },
++  post_hang: { sketch: { family: 'crouched', lean: 20, hips: [0, -10, 0], spine: { lean: 16 }, head: { pitch: 24 }, hand_r: [12, 52, 11], hand_l: [15, 54, -11], foot_r: [-2, 24, 8], foot_l: [12, 30, -8], ...FIST },
++    orig: 'above and below: curled into a ball, the knees up under the chest, the head bent over to watch' },
++  post_far: { sketch: { family: 'upright', lean: -2, hips: [-1, -2, 0], spine: { lean: -2 }, head: { pitch: -6 }, hand_r: [9, 68, 9], hand_l: [8, 44, -12], foot_r: [-6, 8, 8], foot_l: [6, 6, -7], ...FIST },
++    orig: 'far off: loose and upright, one hand by the mouth calling, the other held low in front' },
++  post_lean: { sketch: { family: 'upright_lunge', lean: 34, hips: [8, -8, 0], spine: { lean: 10 }, head: { pitch: -12 }, hand_r: [17, 52, 10], hand_l: [19, 49, -10], foot_r: [-18, 18, 8], foot_l: [-8, 22, -7], ...FIST },
++    orig: 'the fast one, waiting: tipped forward over the player like a sprinter, fists tucked under the chin, the feet trailing close' },
++  post_square: { sketch: { family: 'upright', lean: 2, hips: [0, -11, 0], spine: { lean: 2, twist: -6 }, head: { pitch: 10 }, hand_r: [14, 60, 13], hand_l: [15, 59, -13], foot_r: [-13, 6, 11], foot_l: [13, 6, -10], ...FIST },
++    orig: 'the bruiser, waiting: squared to the player, sunk and wide in the knees, both fists up at the chin' },
+   // ---- the aimed finisher's follow-through (docs/animation/finish-hold.md): the striker, held after the last blow, one shape per way the body is sent. No hand ends over 80 (no victory pose), the hands stay apart
+   fin_up: { sketch: { family: 'upright', lean: -12, hips: [3, 4, 0], spine: { lean: -10 }, head: { pitch: -30 }, hand_r: [30, 81, 10], hand_l: [-26, 36, -14], foot_r: [-12, 2.5, 8], foot_l: [7, 5, -7], hands: { r: 'fist', l: 'open' } },
+     orig: 'the blow followed straight up: up on the toes, the back arched, one arm finishing over the eyes and the other swept down behind, the face turned up after the body' },
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index e3a9df0..16b216b 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -7689,6 +7689,12 @@ func _target_gaze() -> void:
+ 
+ const HORDE_KINDS: Array = ["", "fodder", "bruiser", "speedster"]
+ const LIMP_TICKS: float = 3.0      # a felled body is shut to the later layers within this many ticks
++# the swarm's posts (horde.json posts): where this pack body is waiting, and how much of the picture is on
++var _po: String = ""                # close, off, shoulder, above, below or far
++var _po_new: String = ""            # the post it is reading now, and since when: taken after `hold` ticks
++var _po_new_t: float = -1.0
++var _po_said: String = ""           # the post the sim named (cue horde_post)
++var _po_w: Dictionary = {}          # post -> its weight now
+ var _hd_ph: int = -1               # the phase of this body's horde part when last seen (sim/director/horde.gd: 0 away, 1 arriving, 2 in the crowd, 3 winding up, 4 open after its blow, 5 reeling, 6 felled, 7 down)
+ var _hd_seq: Dictionary = {}       # the sequence playing: id, t0, dur, wt, out (ticks it eases out over), hold (the last phase holds), fade_t0 (a spoiled wind-up easing away)
+ var _hd_t0: float = -1.0           # when the phase's own picture began (the reel's window, the fall's ramp)
+@@ -7786,6 +7792,8 @@ func _horde_layer(S: SimState, f, T: float) -> void:
+ 		return   # a broken body: the juggle draws it, not the reel, the fallen picture or the wind-up
+ 	if h.kind == 2:
+ 		_horde_guard_layer(S, f, h, H, T, dtv)
++	if h.kind != 0 and H.get("posts", {}).get("enabled", false):
++		_post_layer(S, f, h, H.posts, T, dtv)   # (before the sequences: a wind-up, a reel and a fall are laid over it)
+ 	var dq: float = 1.0 / float(_prof.get("solve_hz", 60.0))
+ 	# the worn read (a seat): the stance sags in stages, never a bar. The stage is the sim's (horde_worn: half, quarter; horde_last), the weight eases to it
+ 	if h.kind == 0:
+@@ -7828,6 +7836,8 @@ func _horde_layer(S: SimState, f, T: float) -> void:
+ 			var tq: float = minf(T, t0 + dur - 0.001) if bool(_hd_seq.get("hold", false)) else T   # a wind-up holds its loaded pose until the blow comes due
+ 			_entry_layer(t0, dur, String(_hd_seq.id), tq, dq, w)
+ 			_hd_snap = true
++	if h.phase == 3 and h.kind != 0 and not _hd_seq.is_empty() and H.get("posts", {}).get("enabled", false):
++		_post_held(H.posts.get("held", {}), T)
+ 	# the shrug: a light on a winding grunt is soaked up (the sim keeps the wind-up). Laid over the wind-up, which plays on
+ 	if _sh_t0 >= 0.0:
+ 		_shrug_layer(H, h, T)
+@@ -7902,6 +7912,11 @@ func _horde_enter(S: SimState, f, h, H: Dictionary, T: float) -> void:
+ 	_hd_t0 = T
+ 	if now == 3 and h.kind != 0:
+ 		var id: String = String(H.wind.get(kn, ""))
++		var PO: Dictionary = H.get("posts", {})
++		if PO.get("enabled", false):
++			var P = DirBrawl.rivalOf(S, f)
++			var high: bool = P != null and f.y - P.y >= float(PO.above_bh) * DirBands.BH
++			id = String(PO.wind_above.get(kn, PO.wind.get(kn, id))) if high else String(PO.wind.get(kn, id))
+ 		if AnimData.entries.has(id):
+ 			_hd_seq = {"id": id, "t0": T, "dur": float(maxi(1, int(h.at) - S.tick)) * DT, "wt": float(H.wind_weight), "hold": true}
+ 			debug["horde_winds"] = int(debug.get("horde_winds", 0)) + 1
+@@ -7957,6 +7972,99 @@ func _shrug_layer(H: Dictionary, h, T: float) -> void:
+ 
+ 
+ ## A window of one pose: in over `rise`, held to `hold`, out by `end` (seconds from its start), at weight `w`.
++## A swarm wind-up that is held must not look frozen: it tightens toward the blow and trembles in place.
++func _post_held(C: Dictionary, T: float) -> void:
++	var t: float = T - float(_hd_seq.t0)
++	var from: float = float(C.get("from_tick", 6)) * DT
++	if C.is_empty() or t <= from:
++		return
++	var k: float = smoothstep(from, maxf(float(_hd_seq.dur), from + DT), t)
++	var shake: float = 0.0 if RenderAnim.reduced_motion else sin(TAU * t / (float(C.get("tremble_ticks", 5)) * DT))
++	var b: int = AnimRig.index["spine_2"]
++	q[b] = q[b] * Quaternion(Vector3(0, 1, 0), float(C.get("tighten", 0.0)) * k) * Quaternion(Vector3(0, 0, 1), float(C.get("tighten", 0.0)) * k + float(C.get("tremble", 0.0)) * shake)
++	hips.x += float(C.get("shake", 0.0)) * shake
++	hips.y -= 3.0 * k
++	debug["horde_held"] = k
++
++
++func _post_layer(S: SimState, f, h, C: Dictionary, T: float, dtv: float) -> void:
++	var now: int = int(h.phase)
++	var P = DirBrawl.rivalOf(S, f)
++	if now == 6 or now == 7 or now == 0 or f.state == "dropped" or P == null:
++		_po = ""
++		_po_w.clear()
++		if now == 0:
++			_po_said = ""   # (the place is empty: the next body's post is its own)
++		return
++	var want: String = ""
++	if now == 2:
++		want = _po_said if _po_said != "" else _post_read(S, f, P, C)
++		if want != _po_new:
++			_po_new = want
++			_po_new_t = T
++		if _po == "" or _po_said != "" or (want != _po and T - _po_new_t >= float(C.hold) * DT):
++			if want != _po:
++				debug["horde_post_" + want] = int(debug.get("horde_post_" + want, 0)) + 1
++			_po = want
++		want = _po
++		if not _po_w.has(want):
++			_po_w[want] = 0.0
++	var step: float = dtv / maxf(float(C.in_ticks) * DT, DT)
++	var order: Array = _po_w.keys()
++	if want != "":
++		order.erase(want)
++		order.append(want)   # (the post now last: it lies over the one being left)
++	var on: float = 0.0
++	var dy: float = 0.0
++	var per: float = 1.0
++	var K: Dictionary = C.get("kinds", {}).get(HORDE_KINDS[clampi(int(h.kind), 0, 3)], {})
++	for a in order:
++		var w: float = move_toward(float(_po_w.get(a, 0.0)), 1.0 if a == want else 0.0, step)
++		if w <= 0.0:
++			_po_w.erase(a)
++			continue
++		_po_w[a] = w
++		var Y: Dictionary = C.get(a, {})
++		var id: String = String(K.get("pose", {}).get(a, Y.get("pose", "")))
++		if AnimData.pose_exists(id):
++			_mix_pose(AnimData.pose(id), w * float(C.weight))
++		if w >= on:
++			on = w
++			dy = float(Y.get("dy", 0.0))
++			per = maxf(float(Y.get("ticks", 40.0)) * DT, DT)
++	if on <= 0.001:
++		return
++	# the hover, each body out of step with the others, and the step in or out as a lean from its own motion
++	var calm: float = float(C.calm_bob) if RenderAnim.reduced_motion else 1.0
++	var at: float = TAU * (T / (per * float(K.get("ticks_mul", 1.0))) + 0.37 * float(S.fighters.find(f)))
++	hips.y += dy * float(K.get("dy_mul", 1.0)) * on * calm * sin(at)
++	hips.x += float(K.get("step", 0.0)) * on * calm * sin(0.5 * at)   # (the restless one rocks in and out)
++	var rel := Vector2(SimWrap.sdx(f.x, P.x), P.y - f.y)
++	var closing: float = Vector2(f.vx - P.vx, f.vy - P.vy).dot(rel.normalized())
++	var b: int = AnimRig.index["spine_1"]
++	q[b] = q[b] * Quaternion(Vector3(0, 0, 1), -float(C.step_lean) * on * clampf(closing / float(C.step_speed), -1.0, 1.0))
++
++
++## The post a waiting body is at, from where it is round the player it is on. Reads only.
++func _post_read(S: SimState, f, P, C: Dictionary) -> String:
++	var dx: float = SimWrap.sdx(P.x, f.x)
++	var dy: float = f.y - P.y
++	if dx * P.face < -0.5 * DirBands.BH and dy > -2.5 * DirBands.BH:
++		return "shoulder"   # (behind him: 1 back and 2.8 up, or 2 down in the air; Game Design's 70 degrees)
++	if dy >= float(C.above_bh) * DirBands.BH:
++		return "above"
++	if dy <= -float(C.below_bh) * DirBands.BH:
++		return "below"
++	if absf(dx) >= float(C.far_bh) * DirBands.BH:
++		return "far"
++	return "close" if absf(dx) <= float(C.close_bh) * DirBands.BH else "off"
++
++
++## The sim names the post this pack body holds (cue horde_post).
++func on_post(name: String) -> void:
++	_po_said = name
++
++
+ func _horde_window(id: String, t: float, rise: float, hold: float, end: float, w: float) -> void:
+ 	if t < 0.0 or t > end:
+ 		return
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index 03548fa..1794c1f 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -723,6 +723,8 @@ static func consume(S: SimState, events: Array) -> void:
+ 						fighter(S, S.fighters[who]).on_finish_struck(fw)   # the finished body's hit frame, by the way it will go
+ 				if horde_poses and pile_charge and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_charge":
+ 					fighter(S, S.fighters[who]).on_pile_charge(S.fighters[who], String(e.text), String(e.source), S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0), int(e.tick))
++				if horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_post":
++					fighter(S, S.fighters[who]).on_post(String(e.text))
+ 				if horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_shrug":
+ 					fighter(S, S.fighters[who]).on_shrug(S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0))
+ 				if target_body and horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_target":
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 83247bb..2b69415 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -8093,6 +8093,107 @@ func _test_horde_carry() -> void:
+ 	RenderAnim.horde_poses = was_p
+ 
+ 
++## A pose's outline side on, from its joints (hands, feet, head, knees, elbows, hips, chest, each with its thickness): x the area of the hull round it, y the longest line across it.
++func _po_size(id: String) -> Vector2:
++	var gq: Array[Quaternion] = []
++	gq.resize(AnimRig.N)
++	var gp := PackedVector3Array()
++	gp.resize(AnimRig.N)
++	var P: AnimPose = AnimData.pose(id)
++	AnimPose.fk(P.q, P.hips, gq, gp)
++	var pts := PackedVector2Array()
++	for n in ["pelvis", "spine_2", "head", "hand_r", "hand_l", "foot_r", "foot_l", "shin_r", "shin_l", "forearm_r", "forearm_l"]:
++		var c := Vector2(gp[AnimRig.index[n]].x, gp[AnimRig.index[n]].y)
++		for i in range(8):
++			pts.append(c + Vector2.from_angle(TAU * i / 8.0) * (7.5 if n == "head" else 3.5))
++	var hull: PackedVector2Array = Geometry2D.convex_hull(pts)
++	var area: float = 0.0
++	var span: float = 0.0
++	for i in range(hull.size() - 1):   # (closed: the last point is the first)
++		area += hull[i].cross(hull[i + 1])
++		for k in range(i + 1, hull.size() - 1):
++			span = maxf(span, hull[i].distance_to(hull[k]))
++	return Vector2(absf(area) * 0.5, span)
++
++
++## The swarm's posts and wind-ups (horde.json posts; docs/animation/pile-on-posts.md): off, today's picture; on, waiting is compact and a wind-up is the one thing that sticks out.
++func _test_pile_posts() -> void:
++	AnimData.ensure_wave("horde1")
++	var C: Dictionary = AnimData.horde.get("posts", {})
++	var was: bool = bool(C.get("enabled", false))
++	var was_p: bool = RenderAnim.horde_poses
++	RenderAnim.horde_poses = true
++	var gq: Array[Quaternion] = []
++	gq.resize(AnimRig.N)
++	var gp := PackedVector3Array()
++	gp.resize(AnimRig.N)
++	# no hand held out while waiting; and a wind-up's outline is bigger than any post's
++	var poses: Array = C.values().filter(func(v): return v is Dictionary and v.has("pose")).map(func(v): return String(v.pose))
++	for K in C.get("kinds", {}).values():
++		for id in K.get("pose", {}).values():
++			poses.append(String(id))
++	var posts: Array = []
++	var hands: float = 0.0
++	for id in poses:
++		if posts.has(id):
++			continue
++		_expect(AnimData.pose_exists(id), "pile posts: the pose %s is drawn" % id)
++		if not AnimData.pose_exists(id):
++			continue
++		posts.append(id)
++		var W: AnimPose = AnimData.pose(id)
++		AnimPose.fk(W.q, W.hips, gq, gp)
++		for b in ["hand_r", "hand_l"]:
++			var d: Vector3 = gp[AnimRig.index[b]] - gp[AnimRig.index["spine_2"]]
++			hands = maxf(hands, Vector2(d.x, d.y).length())
++	_expect(hands <= 24.0, "pile posts: no post holds a hand out of the body (the furthest %.1f units from the chest; 24 at most)" % hands)
++	var big := Vector2.ZERO
++	for a in posts:
++		big = big.max(_po_size(a))
++	var least: Dictionary = {".go": Vector3(INF, INF, 0.0), ".top": Vector3(INF, INF, 0.0)}
++	var named: Dictionary = {".go": "", ".top": ""}
++	for id in C.wind.values() + C.wind_above.values():
++		for at in [".go", ".top"]:
++			var z: Vector2 = _po_size(String(id) + at) if AnimData.pose_exists(String(id) + at) else Vector2.ZERO
++			if z.x / big.x < least[at].x:
++				named[at] = String(id)
++			least[at] = Vector3(minf(least[at].x, z.x / big.x), minf(least[at].y, z.y - big.y), 0.0)
++	print("pile posts: the biggest post %.0f units2, %.1f across; the smallest wind-up on its first tick %.2f of that area and %.1f longer (%s), whole %.2f and %.1f (%s)" % [big.x, big.y, least[".go"].x, least[".go"].y, named[".go"], least[".top"].x, least[".top"].y, named[".top"]])
++	_expect(least[".go"].x >= 1.15 and least[".top"].x >= 1.35 and least[".top"].y >= 8.0, "pile posts: every wind-up's outline is bigger than any post's, from its first tick (%.2f of the area; 1.15 at least) and far bigger whole (%.2f, 1.35 at least; %.1f longer, 8 at least)" % [least[".go"].x, least[".top"].x, least[".top"].y])
++	var count: Dictionary = {}
++	for on in [false, true]:
++		C["enabled"] = on
++		var S: SimState = _hz_start(7)
++		while main.host.ticks < 900:
++			main.frame(1.0 / 60.0)
++		var n: Dictionary = {}
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var af: AnimFighter = RenderAnim.fighter(S, S.fighters[k])
++			for key in af.debug:
++				if String(key).begins_with("horde_post_"):
++					n[key] = int(n.get(key, 0)) + int(af.debug[key])
++		count[on] = n
++	_expect((count[false] as Dictionary).is_empty(), "pile posts: off, no body takes a post (%s)" % [count[false]])
++	_expect(not (count[true] as Dictionary).is_empty(), "pile posts: on, the waiting bodies take posts from where they are (%s)" % [count[true]])
++	# the reading, staged: one body put at each place round its player
++	C["enabled"] = true
++	var S2: SimState = _hz_start(7)
++	for i in range(240):
++		main.frame(1.0 / 60.0)
++	var f = S2.fighters[2]
++	var P = DirBrawl.rivalOf(S2, f)
++	var af2: AnimFighter = RenderAnim.fighter(S2, f)
++	var read: Array = []
++	var face: float = float(P.face)
++	for row in [[2.2, 0.0], [4.5, 0.0], [-1.0, 2.8], [2.0, 3.0], [2.0, -2.0], [6.5, 0.0]]:
++		f.x = SimWrap.wrap(P.x + face * float(row[0]) * DirBands.BH)
++		f.y = P.y + float(row[1]) * DirBands.BH
++		read.append(af2._post_read(S2, f, P, C))
++	_expect(read == ["close", "off", "shoulder", "above", "below", "far"], "pile posts: each place round the player reads as its post (%s)" % [read])
++	C["enabled"] = was
++	RenderAnim.horde_poses = was_p
++
++
+ ## A flurry's half (docs/animation/flurry-half.md; GB-020's speed half): a light that counts half reels a body a little, and never as a whole light does. A bruiser held in front of the seat, lights `gap` ticks apart; `seq` says which are halves
+ ## ("w" whole, "h" half). The sim does not send the half yet, so the animator is told as the cue tells it: on_half for the tick the blow lands.
+ func _fh_run(seq: String, gap: int, calm: bool = false) -> Dictionary:
+@@ -13669,6 +13770,7 @@ const SECTIONS := [
+ 	"_test_horde_arrive",
+ 	"_test_away_bodies",
+ 	"_test_target_body",
++	"_test_pile_posts",
+ 	"_test_pack_reel",
+ 	"_test_flurry_half",
+ 	"_test_grunt_shrug",
+@@ -13725,6 +13827,7 @@ const SECTIONS := [
+ ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (with --part=i/n, the i-th share of the set). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
+ ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
+ const SETS := {
++	"posts": ["_test_pile_posts"],
+ 	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
+ 	"tow": ["_test_tow"],
+ 	"heldx": ["_test_held_x_pile"],
+@@ -13791,7 +13894,7 @@ const SECONDS := {
+ 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_tow": 28.0, "_test_shake": 17.5,
+ 	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
+ 	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_finish_hold": 30.0, "_test_finish_stop": 50.0, "_test_rush_brace": 12, "_test_rush_ring": 12, "_test_setback_hop": 60,
+-	"_test_horde_arrive": 12.3, "_test_away_bodies": 8.0, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
++	"_test_horde_arrive": 12.3, "_test_away_bodies": 8.0, "_test_target_body": 66.2, "_test_pile_posts": 40.0, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
+ 	"_test_lead_in": 3.9, "_test_follow_through": 3, "_test_solve_carry": 3.1, "_test_bends": 4.4, "_test_styles": 4.3,
+ 	"_test_medium_wind": 2.4, "_test_energy_reach": 2.6, "_test_free_arm": 3.5, "_test_fix30": 3.7, "_test_plan_limb_same": 0.6,
+ 	"_test_burst_set": 2.3, "_test_cells": 37.7, "_test_strength_map": 2, "_test_depth": 5.5, "_test_body_tint": 0,
+diff --git a/docs/animation/pile-on-posts.md b/docs/animation/pile-on-posts.md
+new file mode 100644
+index 0000000..eecffd2
+--- /dev/null
++++ b/docs/animation/pile-on-posts.md
+@@ -0,0 +1,41 @@
++# Pile-On: posts and wind-ups
++
++Orb, 2027-01-01: enemies "sort of spin in a circle around the player". The swarm's design (docs/design/swarm.md) puts posts where the circle was. This page is how a body looks at a post and when it winds up.
++
++The one rule: **waiting is compact; a wind-up is the only thing that sticks out.** Nothing rests on colour or small detail.
++
++## Before this
++Between blows no enemy of any kind had a pose of its own: all three wore the base stance. Wind-ups existed by kind, level only, drawn for 12 to 18 ticks.
++
++## Switch
++`data/anim/horde.json` `posts.enabled` (off: today's picture). Render only.
++
++## Waiting
++
++| Kind | At close, off, over the shoulder | Above, below | Far | Moves |
++|---|---|---|---|---|
++| small (fodder) | gathered at the chest (close), forearms up (off, shoulder) | curled, knees up | loose, one hand calling | restless: twice as quick, rocking in and out |
++| fast (speedster) | tipped forward like a sprinter, fists under the chin | curled | loose | even |
++| bruiser | squared and sunk, knees wide, fists at the chin | curled | squared | slow |
++
++Coming in or backing off leans the body the way it goes. The post is read from where the body is round its player, so it follows whatever the sim does. Cue `horde_post` (text: close, off, shoulder, above, below, far) names it outright.
++
++## Wind-ups
++24 ticks (a bruiser 32). A big shape on the first tick, the whole one by the sixth, then held, tightening and trembling in place (no tremble under Reduce motion).
++
++| | Shape |
++|---|---|
++| small | both fists as high as they reach, feet wide |
++| bruiser | one fist far back and high, the other arm straight out, feet far apart |
++| fast | low like a drawn bow: a long flat line from fist to hand |
++| fast, from above | tipped over, one fist and one heel hauled up behind, a hand reaching down |
++
++A wind-up from below uses the level one.
++
++## The proof
++`anim_check -- --set=posts`: no hand further than 24 units from the chest at any post; every wind-up's outline (the hull round the joints) is at least 1.15 times the biggest post's on its first tick and 1.35 times whole, and 8 units longer.
++
++## Not done
++- Not seen on screen in a match.
++- A sound for "from above" is Audio's.
++- Styles (slice 2) are not here.
+diff --git a/tools/schemas/anim-horde.schema.json b/tools/schemas/anim-horde.schema.json
+index 994bf76..34bcfbc 100644
+--- a/tools/schemas/anim-horde.schema.json
++++ b/tools/schemas/anim-horde.schema.json
+@@ -31,6 +31,14 @@
+         "stick_turn_deg": {"type": "number", "minimum": 10, "maximum": 180}
+       }
+     },
++    "posts": {"type": "object", "additionalProperties": false, "patternProperties": {"^_": true}, "description": "The swarm's posts and wind-ups (docs/animation/pile-on-posts.md).",
++      "required": ["enabled", "weight", "in_ticks", "hold", "above_bh", "below_bh", "far_bh", "close_bh", "step_speed", "step_lean", "calm_bob", "kinds", "close", "off", "shoulder", "above", "below", "far", "wind", "wind_above", "held"],
++      "properties": {"enabled": {"type": "boolean"}, "weight": {"type": "number", "minimum": 0, "maximum": 1}, "in_ticks": {"type": "integer", "minimum": 1}, "hold": {"type": "integer", "minimum": 0},
++        "above_bh": {"type": "number"}, "below_bh": {"type": "number"}, "far_bh": {"type": "number"}, "close_bh": {"type": "number"}, "step_speed": {"type": "number", "exclusiveMinimum": 0}, "step_lean": {"type": "number"}, "calm_bob": {"type": "number", "minimum": 0, "maximum": 1},
++        "kinds": {"type": "object", "additionalProperties": false, "patternProperties": {"^(fodder|bruiser|speedster)$": {"type": "object", "additionalProperties": false, "properties": {"ticks_mul": {"type": "number", "exclusiveMinimum": 0}, "dy_mul": {"type": "number"}, "step": {"type": "number"}, "pose": {"type": "object", "additionalProperties": {"type": "string"}}}}}},
++        "close": {"$ref": "#/$defs/post"}, "off": {"$ref": "#/$defs/post"}, "shoulder": {"$ref": "#/$defs/post"}, "above": {"$ref": "#/$defs/post"}, "below": {"$ref": "#/$defs/post"}, "far": {"$ref": "#/$defs/post"},
++        "wind": {"$ref": "#/$defs/kinds"}, "wind_above": {"type": "object", "additionalProperties": false, "properties": {"fodder": {"type": "string"}, "bruiser": {"type": "string"}, "speedster": {"type": "string"}}},
++        "held": {"type": "object", "additionalProperties": false, "required": ["from_tick", "tighten", "tremble", "shake", "tremble_ticks"], "properties": {"from_tick": {"type": "integer", "minimum": 0}, "tighten": {"type": "number"}, "tremble": {"type": "number"}, "shake": {"type": "number"}, "tremble_ticks": {"type": "integer", "minimum": 2}}}}},
+     "juggle": {
+       "type": "object",
+       "additionalProperties": false,
+@@ -176,6 +184,7 @@
+   "patternProperties": {"^_": true},
+   "additionalProperties": false,
+   "$defs": {
++    "post": {"type": "object", "additionalProperties": false, "required": ["pose", "ticks", "dy"], "properties": {"pose": {"type": "string"}, "ticks": {"type": "number", "exclusiveMinimum": 0}, "dy": {"type": "number"}}},
+     "juggle_order": {"type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true, "items": {"type": "string"}},
+     "juggle_piece": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string"}},
+     "kinds": {

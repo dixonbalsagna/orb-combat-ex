@@ -1,0 +1,182 @@
+diff --git a/sim/director/tools/quick_tap_check.gd b/sim/director/tools/quick_tap_check.gd
+index dc27908..718cbfe 100644
+--- a/sim/director/tools/quick_tap_check.gd
++++ b/sim/director/tools/quick_tap_check.gd
+@@ -339,7 +339,7 @@ func _watch(S: SimState, pad: Array, n: int) -> Array:
+ 			if String(p[2]) == "B":
+ 				i.sig = i.sig or t == int(p[0])
+ 				i.sigHeld = i.sigHeld or down
+-			else:
++			elif String(p[2]) == "X":
+ 				i.light = i.light or t == int(p[0])
+ 				i.lightHeld = i.lightHeld or down
+ 			if t >= int(p[0]) - 2 and t <= int(p[1]) + 1:
+@@ -354,76 +354,102 @@ func _watch(S: SimState, pad: Array, n: int) -> Array:
+ 
+ 
+ ## Whether a B waits is asked of the enemy it goes at, not of the one that's marked: one broken open and one standing, either marked, the stick at either; a B has just landed. At the broken one it comes
+-## at once, at the standing one it's kept, and an X pressed on tick 8 lands on the tick it would have without the B. Then one lying on the ground, the stick at rest: as with the switch off.
++## at once, at the standing one it's kept, and an X pressed on tick 8 lands on the tick it would have without the B, the stick moved the same way in both. The standing one is 1 bh off, where the left stick
++## never picks another target (target.tradeBh), and then past that, where it may. Beside it, without a verdict, the X alone with the stick at rest until its own press, as this row was compared first.
+ func _whom() -> void:
+-	var bad: int = 0
+-	var n: int = 0
+-	var saw := {true: 0, false: 0}
+-	var turned := {true: 0, false: 0}   # ... with the stick's choice another than the mark: kept with the broken one marked, at once with the standing one marked
+-	for marked in [0, 1]:
+-		for mx in [1.0, -1.0, 0.0]:
+-			var got: Array = []
+-			for pad in [[[0, 3, "B", mx], [8, 10, "X", mx]], [[8, 10, "X", mx]]]:
+-				DirQuickTap.setForce(1)
+-				var S := _stage(1.0, "", -1.0)
+-				var A = S.fighters[0]
+-				var F = S.fighters[SimHorde.seats + 1]
+-				F.hd.phase = 5
+-				F.hd.worth = 500.0
+-				S.fighters[SimHorde.seats].hd.phase = 5
+-				DirHorde._break(S, A, S.fighters[SimHorde.seats], 1, 0)
+-				S.horde.mark[0] = SimHorde.seats + marked
+-				DirHorde._ts(A, DirQuickTap.T_LAST, S.tick + 1)
+-				got.append([_watch(S, pad.slice(0, 1), 5) if pad.size() == 2 else [], DirHorde._tg(A, DirQuickTap.T_KEPT) != 0, A.hd.at != 0, DirHorde.broken(DirHorde._blowBody(S, A)) if A.hd.at != 0 else false])
+-				SimCore.dispose(S)
+-				var S2 := _stage(1.0, "", -1.0)
+-				var A2 = S2.fighters[0]
+-				S2.fighters[SimHorde.seats + 1].hd.phase = 5
+-				S2.fighters[SimHorde.seats + 1].hd.worth = 500.0
+-				S2.fighters[SimHorde.seats].hd.phase = 5
+-				DirHorde._break(S2, A2, S2.fighters[SimHorde.seats], 1, 0)
+-				S2.horde.mark[0] = SimHorde.seats + marked
+-				DirHorde._ts(A2, DirQuickTap.T_LAST, S2.tick + 1)
+-				got[got.size() - 1].append(_watch(S2, pad, 60))
+-				SimCore.dispose(S2)
+-			var kept: bool = got[0][1]
+-			var atBroken: bool = got[0][2] and got[0][3]
+-			n += 1
+-			saw[kept] += 1
+-			turned[kept] += 1 if kept == (marked == 0) else 0
+-			var xs: Array = [got[0][4][0] if got[0][4].size() > 0 else [], got[1][4][0] if got[1][4].size() > 0 else []]
+-			var right: bool = kept != atBroken and (kept or got[0][2]) and (not kept or (xs[0] == xs[1] and xs[0].size() > 0))
+-			bad += 0 if right else 1
+-			print("  the %s one marked, the stick at %.0f: the B %s; blows %s; the X alone %s" % ["broken" if marked == 0 else "standing", mx, "is kept" if kept else ("goes at the broken one" if atBroken else "is in hand for a standing one"), str(got[0][4]), str(got[1][4])])
+-	ok(bad == 0 and saw[true] >= 1 and saw[false] >= 1, "a B just after another, %d ways to point and mark: it waits in hand for a standing enemy, or holds up the X, in %d (0); kept in %d, at once in %d (both seen)" % [n, bad, saw[true], saw[false]])
+-	ok(turned[true] + turned[false] >= 1, "... and the stick chose another than the marked one in %d kept and %d at once (some)" % [turned[true], turned[false]])
+-	var at: Array = []
+-	for v in [1, 0]:
+-		DirQuickTap.setForce(v)
+-		var S := _stage()
+-		var A = S.fighters[0]
+-		var M = S.fighters[SimHorde.seats]
+-		DirHorde._break(S, A, M, 1, 0)
+-		var down: bool = false
+-		for _t in range(400):
+-			SimCore.step(S, [SimIntent.new(), null, null, null, null])
+-			if not DirHorde.broken(M):
+-				break
+-			if DirHorde._onGround(M):
+-				down = true
+-				break
+-		A.x = SimWrap.wrap(M.x - BH)
+-		A.y = SimFighter.floorFor(S, A, A.x, A.z)
+-		_still(A)
+-		S.horde.mark[0] = SimHorde.seats
+-		if v == 1:
+-			DirHorde._ts(A, DirQuickTap.T_LAST, S.tick + 1)
+-		at.append([down, _watch(S, [[0, 3, "B", 0.0]], 60)])
+-		SimCore.dispose(S)
+-	ok(at[0][0] and at[0] == at[1] and at[0][1].size() > 0 and at[0][1][0][1] == "land", "a tap at one lying on the ground, the stick at rest: %s, as with the switch off (%s)" % [str(at[0]), str(at[1])])
++	for far in [false, true]:
++		var off: float = float(DirHorde._tc().tradeBh) + 1.5 if far else 1.0
++		var bad: int = 0
++		var n: int = 0
++		var saw := {true: 0, false: 0}
++		var turned := {true: 0, false: 0}   # ... with the stick's choice another than the mark: kept with the broken one marked, at once with the standing one marked
++		for marked in [0, 1]:
++			for mx in [1.0, -1.0, 0.0]:
++				var got: Array = []
++				for pad in [[[0, 3, "B", mx], [8, 10, "X", mx]], [[0, 3, "stick", mx], [8, 10, "X", mx]], [[8, 10, "X", mx]]]:
++					DirQuickTap.setForce(1)
++					var S := _two(marked, off)
++					var A = S.fighters[0]
++					if got.is_empty():
++						_watch(S, pad.slice(0, 1), 5)
++					got.append([DirHorde._tg(A, DirQuickTap.T_KEPT) != 0, A.hd.at != 0, DirHorde.broken(DirHorde._blowBody(S, A)) if A.hd.at != 0 else false])
++					SimCore.dispose(S)
++					var S2 := _two(marked, off)
++					got[got.size() - 1].append(_watch(S2, pad, 60))
++					SimCore.dispose(S2)
++				var kept: bool = got[0][0]
++				var atBroken: bool = got[0][1] and got[0][2]
++				n += 1
++				saw[kept] += 1
++				turned[kept] += 1 if kept == (marked == 0) else 0
++				var xs: Array = range(2).map(func(k): return got[k][3][0] if got[k][3].size() > 0 else [])
++				var right: bool = kept != atBroken and (kept or got[0][1]) and (not kept or (xs[0] == xs[1] and xs[0].size() > 0))
++				bad += 0 if right else 1
++				print("  the standing one %.1f bh off, the %s one marked, the stick at %.0f: the B %s; blows %s; the X alone, the stick the same %s; the X alone, the stick at rest before it %s" % [off, "broken" if marked == 0 else "standing", mx, "is kept" if kept else ("goes at the broken one" if atBroken else "is in hand for a standing one"), str(got[0][3]), str(got[1][3]), str(got[2][3])])
++		ok(bad == 0 and saw[true] >= 1 and saw[false] >= 1, "a B just after another, the standing one %.1f bh off, %d ways to point and mark: it waits in hand for a standing enemy, or holds up the X, in %d (0); kept in %d, at once in %d (both seen)" % [off, n, bad, saw[true], saw[false]])
++		if far:
++			ok(turned[true] + turned[false] >= 1, "... and the stick chose another than the marked one in %d kept and %d at once (some)" % [turned[true], turned[false]])
++	# one lying on the ground, 0 to 32 ticks after it came down, the player beside it on either side
++	var same: bool = true
++	var lands: int = 0
++	var scenes: int = 0
++	for wait in [0, 4, 8, 16, 32]:
++		for side in [-1.0, 1.0]:
++			var on: Array = _lying(1, wait, side)
++			var was: Array = _lying(0, wait, side)
++			print("  one lying on the ground for %d ticks, the player %.0f bh beside it: %s; the switch off %s" % [wait, side, str(on), str(was)])
++			if not on[0] and not was[0]:
++				continue   # (up, or beaten, by then)
++			scenes += 1
++			same = same and on == was
++			lands += 1 if was[1].size() > 0 and was[1][0][1] == "land" else 0
++	ok(scenes >= 2 and same, "a tap at one lying on the ground, the stick at rest, %d scenes: the same as with the switch off" % scenes)
++	ok(lands >= 1, "... and today's B lands on one lying there in %d of them (1 at least, or the row above proves nothing)" % lands)
+ 	DirQuickTap.setForce(-1)
+ 
+ 
++## One broken open 1 bh in front, one standing `off` bh behind, a B has just landed.
++func _two(marked: int, off: float) -> SimState:
++	var S := _stage(1.0, "", -off)
++	var F = S.fighters[SimHorde.seats + 1]
++	F.hd.phase = 5
++	F.hd.worth = 500.0
++	S.fighters[SimHorde.seats].hd.phase = 5
++	DirHorde._break(S, S.fighters[0], S.fighters[SimHorde.seats], 1, 0)
++	S.horde.mark[0] = SimHorde.seats + marked
++	DirHorde._ts(S.fighters[0], DirQuickTap.T_LAST, S.tick + 1)
++	return S
++
++
++## A tap of B at one broken open that came down `wait` ticks ago, from `side` bh beside it: [it's still lying there broken open, the blows].
++func _lying(v: int, wait: int, side: float) -> Array:
++	DirQuickTap.setForce(v)
++	var S := _stage()
++	var A = S.fighters[0]
++	var M = S.fighters[SimHorde.seats]
++	DirHorde._break(S, A, M, 1, 0)
++	var since: int = -1
++	for _t in range(400):
++		SimCore.step(S, [SimIntent.new(), null, null, null, null])
++		if not DirHorde.broken(M):
++			break
++		if since >= 0 or DirHorde._onGround(M):
++			since += 1
++		if since >= wait:
++			break
++	var lies: bool = since >= wait and DirHorde.broken(M) and DirHorde._onGround(M)
++	A.x = SimWrap.wrap(M.x + side * BH)
++	A.y = SimFighter.floorFor(S, A, A.x, A.z)
++	A.face = -side
++	_still(A)
++	S.horde.mark[0] = SimHorde.seats
++	if v == 1:
++		DirHorde._ts(A, DirQuickTap.T_LAST, S.tick + 1)
++	var r: Array = [lies, _watch(S, [[0, 3, "B", 0.0]], 60) if lies else []]
++	SimCore.dispose(S)
++	return r
++
++
+ ## The flight after one a last hit sent (the chase on): the same ticks as with the switch off, and the next quick B counts from its blow.
+ func _chase() -> void:
+ 	DirPileChase.force = 1

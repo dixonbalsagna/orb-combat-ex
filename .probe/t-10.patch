@@ -1,0 +1,35 @@
+diff --git a/sim/director/tools/aimed_b_check.gd b/sim/director/tools/aimed_b_check.gd
+index 40ad8a1..112dabe 100644
+--- a/sim/director/tools/aimed_b_check.gd
++++ b/sim/director/tools/aimed_b_check.gd
+@@ -98,7 +98,7 @@ func _blow(st: int, tier: int, power: float, at: Array, v: int, felled: int = 0,
+ 		A.y = SimFighter.floorFor(S, A, A.x, A.z)
+ 		M.x = SimWrap.wrap(A.x + BH)
+ 		M.y = SimFighter.floorFor(S, M, M.x, M.z)
+-	var r := {"lvl": -1, "v": 0.0, "deg": 0.0, "say": "", "up": false, "beam": 0.0, "broke": false}
++	var r := {"lvl": -1, "v": 0.0, "deg": 0.0, "say": "", "up": false, "beam": 0.0, "broke": false, "after": -1}
+ 	var since: int = -1
+ 	for t in range(int(HOLD[st]) + 80):
+ 		A.power = power
+@@ -129,8 +129,10 @@ func _blow(st: int, tier: int, power: float, at: Array, v: int, felled: int = 0,
+ 			r.v = SimDetMath.hypot(vx, vy)
+ 			r.deg = atan2(vy, absf(vx)) * 180.0 / SimMathx.PI
+ 			r.up = vy > 0.9 * r.v
+-			if r.v > 0.0 or since >= 8:
+-				break   # (a spike starts to move a tick or more after its blow)
++			if r.v > 0.0:
++				r.after = since
++			if r.v > 0.0 or since >= 60:
++				break   # (a spike starts to move some ticks after its blow: looked at for a second, not for nine ticks)
+ 	SimCore.dispose(S)
+ 	DirFinish.setBreakAtLeastForce(-1)
+ 	return r
+@@ -181,7 +183,7 @@ func _stays() -> void:
+ 	for w in [["straight up", [0.0, 1.0], false], ["straight down", [0.0, -1.0], false], ["across, both on the ground", ACROSS, true], ["down and away, both on the ground", DOWN_AWAY, true]]:
+ 		var on: Dictionary = _blow(3, 4, 100.0, w[1], 1, 0, w[2])
+ 		var off: Dictionary = _blow(3, 4, 100.0, w[1], 0, 0, w[2])
+-		ok(on.lvl == 3 and on.broke and off.broke and on.v > 0.0 and on.v == off.v and on.deg == off.deg and on.say == off.say, "%s at form 4, flash 3: %.0f a second at %.0f degrees, as with the switch off (%.0f at %.0f), %s" % [w[0], on.v, on.deg, off.v, off.deg, on.say])
++		ok(on.lvl == 3 and on.broke and off.broke and on.v > 0.0 and on.v == off.v and on.deg == off.deg and on.say == off.say, "%s at form 4, flash 3: %.0f a second at %.0f degrees, as with the switch off (%.0f at %.0f), %s; flash %d, broken open %s and %s, moving %d and %d ticks after it (-1 never)" % [w[0], on.v, on.deg, off.v, off.deg, on.say, on.lvl, str(on.broke), str(off.broke), on.after, off.after])
+ 	var two: Array = []
+ 	for k in [1, 0]:   # a last hit, played: one broken open, then a B let go at its first flash with the stick across
+ 		DirFinish.setBreakAtLeastForce(k)

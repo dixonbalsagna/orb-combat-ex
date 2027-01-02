@@ -1,0 +1,35 @@
+diff --git a/sim/director/tools/swarm_check.gd b/sim/director/tools/swarm_check.gd
+index acc2ef4..9dd4f02 100644
+--- a/sim/director/tools/swarm_check.gd
++++ b/sim/director/tools/swarm_check.gd
+@@ -58,7 +58,7 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
+ 		su["pace"] = pace
+ 	SimCore.newMatch(S, seed_, {"p1": false, "p2": not two}, su)
+ 	var r := {"n": 0, "near": 1 << 20, "least": 1 << 20, "leastBehind": 1 << 20, "rear": 0, "rearNear": 1 << 20, "by": {}, "seats": {}, "both": 0, "shared": 0, "held": {}, "changes": 0, "changeNear": 1 << 20,
+-		"cuts": 0, "cutBad": 0, "cutNear": 1 << 20, "wait": 0, "came": 0, "slots": false, "hits": 0, "ends": {}, "downs": 0, "feed": 0, "struck": 0,
++		"cuts": 0, "moved": 0, "cutBad": 0, "cutNear": 1 << 20, "wait": 0, "came": 0, "slots": false, "hits": 0, "ends": {}, "downs": 0, "feed": 0, "struck": 0,
+ 		"early": 1 << 20, "other": 0, "unseen": 0, "startedOut": 0, "threes": 0, "changed": 0, "heldHit": 0, "heldWind": 0, "off": 0, "afterLeast": 1 << 20,
+ 		"ticks": 0, "kinds": {}, "cameRight": 0, "cameKnown": 0, "afterDown": 0, "waitAll": 0, "frozen": 0, "landNear": 1 << 20, "sides": 0, "beside": 0, "hangs": 0, "hangLeast": 1 << 20,
+ 		"waitFar": 0, "sets": 0, "setsTwo": 0, "hungLeast": 1 << 20, "stayMost": 0, "farWinds": 0}
+@@ -121,6 +121,12 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
+ 			if e.kind == "horde_blow" and e.text == "land" and k < SimHorde.seats:
+ 				r.struck += 1
+ 				last[k].append([S.tick, String(e.source)])
++			elif e.kind == "horde_carry":   # (a body that's broken flies on in another slot, under that slot's name: the next blow on it is still a blow on the same one)
++				for l in last:
++					for b in l:
++						if b[1] == String(S.fighters[int(e.text)].keys):
++							b[1] = String(S.fighters[k].keys)
++							r.moved += 1
+ 			elif e.kind == "horde_pack":
+ 				r.ends[e.text] = int(r.ends.get(e.text, 0)) + 1
+ 			elif e.kind == "horde_down":
+@@ -851,7 +857,7 @@ func _init() -> void:
+ 		cuts.cutNear = mini(cuts.cutNear, c.cutNear)
+ 		if cuts.cutNear < TICKS:
+ 			break
+-	_ok(cuts.cuts > 1 and cuts.cutBad == 0 and cuts.cutNear < TICKS and cuts.cutNear >= int(sw.cutIn.restTicks[0]), "%d cut-ins, every one after two blows running on another enemy, %d ticks apart or more (%d)" % [cuts.cuts, int(sw.cutIn.restTicks[0]), cuts.cutNear])
++	_ok(cuts.cuts > 1 and cuts.cutBad == 0 and cuts.cutNear < TICKS and cuts.cutNear >= int(sw.cutIn.restTicks[0]), "%d cut-ins, every one after two blows running on another enemy (%d weren't), %d ticks apart or more (%d)" % [cuts.cuts, cuts.cutBad, int(sw.cutIn.restTicks[0]), cuts.cutNear])
+ 	sw.cutIn.enabled = false
+ 	c = _play(11, 1, false, "medium")
+ 	sw.cutIn.enabled = true

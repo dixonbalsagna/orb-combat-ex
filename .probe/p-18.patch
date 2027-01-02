@@ -1,0 +1,75 @@
+diff --git a/data/anim/waves/horde1.poses.json b/data/anim/waves/horde1.poses.json
+index 5097afd..662199b 100644
+--- a/data/anim/waves/horde1.poses.json
++++ b/data/anim/waves/horde1.poses.json
+@@ -49,14 +49,14 @@
+   "hz.hold.jg_air_reel_b": {"family":"airborne_neutral","lean":34,"hips":[-10,2,0],"spine":{"lean":18,"twist":-12},"head":{"pitch":26,"yaw":-8},"hand_r":[8,30,12],"hand_l":[6,34,-11],"foot_r":[3,5.5,8],"foot_l":[-10,2,-8],"hands":{"l":"open","r":"open"},"_orig":"struck low while off the ground: doubled over, hands to the middle, the legs dangling"},
+   "hz.hold.jg_guard": {"family":"upright","lean":16,"hips":[-1,-10,0],"spine":{"lean":8},"head":{"pitch":10},"hand_r":[24,68,9],"hand_l":[26,63,-9],"foot_r":[-18,2.5,12],"foot_l":[16,2.5,-10],"hands":{"r":"fist","l":"fist"},"_orig":"a broad body shut behind both forearms, held upright side by side in front of the chin, the feet wide"},
+   "hz.hold.jg_guard_jolt": {"family":"upright","lean":-2,"hips":[-9,-9,0],"spine":{"lean":2},"head":{"pitch":16},"hand_r":[14,66,9],"hand_l":[17,61,-9],"foot_r":[-18,2.5,11],"foot_l":[9,2.5,-9],"hands":{"r":"fist","l":"fist"},"_orig":"the blow taken on the forearms: pushed back over the rear foot, the arms still up"},
+-  "hz.post_wind_fodder.go": {"family":"upright","lean":-4,"hips":[-3,-3,0],"spine":{"lean":-4},"head":{"pitch":-6},"hand_r":[2,91,12],"hand_l":[2,91,-12],"foot_r":[-12,2.5,8],"foot_l":[12,2.5,-7],"hands":{"r":"fist","l":"fist"},"_orig":"both fists snatched up past the face"},
+-  "hz.post_wind_fodder.top": {"family":"upright","lean":-14,"hips":[-6,-1,0],"spine":{"lean":-10},"head":{"pitch":-14},"hand_r":[-6,98,11],"hand_l":[-6,98,-11],"foot_r":[-16,2.5,9],"foot_l":[16,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"both fists as high as they reach, the back arched, the feet wide"},
++  "hz.post_wind_fodder.go": {"family":"upright","lean":0,"hips":[-2,-6,0],"spine":{"lean":-2},"head":{"pitch":-6},"hand_r":[12,90,12],"hand_l":[12,90,-12],"foot_r":[-20,2.5,8],"foot_l":[18,2.5,-7],"hands":{"r":"fist","l":"fist"},"_orig":"both fists snatched up past the face"},
++  "hz.post_wind_fodder.top": {"family":"upright","lean":-6,"hips":[-3,-5,0],"spine":{"lean":-4},"head":{"pitch":-10},"hand_r":[6,96,11],"hand_l":[6,96,-11],"foot_r":[-26,2.5,9],"foot_l":[24,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"both fists as high as they reach, the feet very wide: as tall and as broad as it gets"},
+   "hz.post_wind_bruiser.go": {"family":"upright","lean":-8,"hips":[-7,-12,0],"spine":{"lean":-2,"twist":44},"head":{"pitch":4,"yaw":-20},"hand_r":[-46,72,22],"hand_l":[30,58,-8],"foot_r":[-22,2.5,11],"foot_l":[16,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"the near arm flung back behind him, the far one thrust out to aim"},
+   "hz.post_wind_bruiser.top": {"family":"upright","lean":-14,"hips":[-10,-14,0],"spine":{"lean":-8,"twist":56},"head":{"pitch":4,"yaw":-28},"hand_r":[-58,88,20],"hand_l":[42,60,-6],"foot_r":[-28,2.5,11],"foot_l":[20,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"the widest shape there is: one fist far back and high, the other arm straight out, the feet far apart"},
+   "hz.post_wind_speed.go": {"family":"crouched","lean":30,"hips":[2,-22,0],"spine":{"lean":12,"twist":20},"head":{"pitch":-10},"hand_r":[-40,44,16],"hand_l":[36,48,-8],"foot_r":[-34,2.5,10],"foot_l":[22,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"dropped low like a drawn bow: one fist back, one arm out"},
+   "hz.post_wind_speed.top": {"family":"crouched","lean":38,"hips":[4,-28,0],"spine":{"lean":14,"twist":26},"head":{"pitch":-16},"hand_r":[-56,44,16],"hand_l":[50,46,-6],"foot_r":[-44,2.5,10],"foot_l":[26,2.5,-8],"hands":{"r":"fist","l":"fist"},"_orig":"the bow at full draw: a long flat line from fist to hand, the back leg far behind"},
+-  "hz.post_wind_above.go": {"family":"upright_lunge","lean":34,"hips":[10,-8,0],"spine":{"lean":8,"twist":20},"head":{"pitch":10},"hand_r":[-28,80,16],"hand_l":[32,40,-9],"foot_r":[-38,34,9],"foot_l":[4,20,-8],"hands":{"r":"fist","l":"fist"},"_orig":"tipped over toward the player below, one fist hauled up behind, a leg kicked up"},
+-  "hz.post_wind_above.top": {"family":"upright_lunge","lean":44,"hips":[14,-10,0],"spine":{"lean":8,"twist":30},"head":{"pitch":14},"hand_r":[-40,92,16],"hand_l":[46,26,-8],"foot_r":[-54,48,9],"foot_l":[6,22,-8],"hands":{"r":"fist","l":"fist"},"_orig":"a long slant from the raised fist and heel down to the hand reaching at him"},
++  "hz.post_wind_above.go": {"family":"upright_lunge","lean":74,"hips":[-4,2,0],"spine":{"lean":8,"twist":18},"head":{"pitch":-48},"hand_r":[10,70,16],"hand_l":[50,30,-9],"foot_r":[-38,40,9],"foot_l":[6,18,-8],"hands":{"r":"fist","l":"fist"},"_orig":"thrown flat over the player, one fist hauled up over the back, one hand reaching down at him, a leg stretched out behind"},
++  "hz.post_wind_above.top": {"family":"upright_lunge","lean":82,"hips":[-6,4,0],"spine":{"lean":8,"twist":26},"head":{"pitch":-56},"hand_r":[8,74,16],"hand_l":[54,30,-9],"foot_r":[-42,42,9],"foot_l":[4,20,-8],"hands":{"r":"fist","l":"fist"},"_orig":"the whole body one long line from the heel to the reaching hand, the fist standing high over it"},
+   "hz.hold.post_close": {"family":"upright","lean":12,"hips":[2,-8,0],"spine":{"lean":8},"head":{"pitch":6},"hand_r":[13,58,10],"hand_l":[15,55,-10],"foot_r":[-7,10,8],"foot_l":[10,12,-7],"hands":{"r":"fist","l":"fist"},"_orig":"close ahead: gathered, both fists tight at the chest, the knees soft and a little lifted, leaning on the player"},
+   "hz.hold.post_guard": {"family":"upright","lean":-4,"hips":[-2,-7,0],"spine":{"lean":4},"head":{"pitch":14},"hand_r":[11,65,8],"hand_l":[13,62,-8],"foot_r":[-4,16,8],"foot_l":[12,20,-8],"hands":{"r":"fist","l":"fist"},"_orig":"off ahead and over the shoulder: both forearms up before the face, the chin down, the knees drawn up"},
+   "hz.hold.post_hang": {"family":"crouched","lean":20,"hips":[0,-10,0],"spine":{"lean":16},"head":{"pitch":24},"hand_r":[12,52,11],"hand_l":[15,54,-11],"foot_r":[-2,24,8],"foot_l":[12,30,-8],"hands":{"r":"fist","l":"fist"},"_orig":"above and below: curled into a ball, the knees up under the chest, the head bent over to watch"},
+diff --git a/render/anim/tools/waves/horde1.mjs b/render/anim/tools/waves/horde1.mjs
+index 429e39f..f3835d1 100644
+--- a/render/anim/tools/waves/horde1.mjs
++++ b/render/anim/tools/waves/horde1.mjs
+@@ -72,10 +72,10 @@ export const sequences = {
+ 
+   // ---- the swarm's wind-ups (docs/animation/pile-on-posts.md): 24 ticks, a bruiser's 32; the shape is there from the first tick and whole by the sixth
+   post_wind_fodder: { dur: 24, phases: [
+-    { id: 'go', ticks: 6, sketch: { family: 'upright', lean: -4, hips: [-3, -3, 0], spine: { lean: -4 }, head: { pitch: -6 }, hand_r: [2, 91, 12], hand_l: [2, 91, -12], foot_r: [-12, 2.5, 8], foot_l: [12, 2.5, -7], ...FIST },
++    { id: 'go', ticks: 6, sketch: { family: 'upright', lean: 0, hips: [-2, -6, 0], spine: { lean: -2 }, head: { pitch: -6 }, hand_r: [12, 90, 12], hand_l: [12, 90, -12], foot_r: [-20, 2.5, 8], foot_l: [18, 2.5, -7], ...FIST },
+       orig: 'both fists snatched up past the face' },
+-    { id: 'top', w: 1, sketch: { family: 'upright', lean: -14, hips: [-6, -1, 0], spine: { lean: -10 }, head: { pitch: -14 }, hand_r: [-6, 98, 11], hand_l: [-6, 98, -11], foot_r: [-16, 2.5, 9], foot_l: [16, 2.5, -8], ...FIST },
+-      orig: 'both fists as high as they reach, the back arched, the feet wide' },
++    { id: 'top', w: 1, sketch: { family: 'upright', lean: -6, hips: [-3, -5, 0], spine: { lean: -4 }, head: { pitch: -10 }, hand_r: [6, 96, 11], hand_l: [6, 96, -11], foot_r: [-26, 2.5, 9], foot_l: [24, 2.5, -8], ...FIST },
++      orig: 'both fists as high as they reach, the feet very wide: as tall and as broad as it gets' },
+   ] },
+   post_wind_bruiser: { dur: 32, phases: [
+     { id: 'go', ticks: 6, sketch: { family: 'upright', lean: -8, hips: [-7, -12, 0], spine: { lean: -2, twist: 44 }, head: { pitch: 4, yaw: -20 }, hand_r: [-46, 72, 22], hand_l: [30, 58, -8], foot_r: [-22, 2.5, 11], foot_l: [16, 2.5, -8], ...FIST },
+@@ -90,10 +90,10 @@ export const sequences = {
+       orig: 'the bow at full draw: a long flat line from fist to hand, the back leg far behind' },
+   ] },
+   post_wind_above: { dur: 24, phases: [
+-    { id: 'go', ticks: 6, sketch: { family: 'upright_lunge', lean: 34, hips: [10, -8, 0], spine: { lean: 8, twist: 20 }, head: { pitch: 10 }, hand_r: [-28, 80, 16], hand_l: [32, 40, -9], foot_r: [-38, 34, 9], foot_l: [4, 20, -8], ...FIST },
+-      orig: 'tipped over toward the player below, one fist hauled up behind, a leg kicked up' },
+-    { id: 'top', w: 1, sketch: { family: 'upright_lunge', lean: 44, hips: [14, -10, 0], spine: { lean: 8, twist: 30 }, head: { pitch: 14 }, hand_r: [-40, 92, 16], hand_l: [46, 26, -8], foot_r: [-54, 48, 9], foot_l: [6, 22, -8], ...FIST },
+-      orig: 'a long slant from the raised fist and heel down to the hand reaching at him' },
++    { id: 'go', ticks: 6, sketch: { family: 'upright_lunge', lean: 74, hips: [-4, 2, 0], spine: { lean: 8, twist: 18 }, head: { pitch: -48 }, hand_r: [10, 70, 16], hand_l: [50, 30, -9], foot_r: [-38, 40, 9], foot_l: [6, 18, -8], ...FIST },
++      orig: 'thrown flat over the player, one fist hauled up over the back, one hand reaching down at him, a leg stretched out behind' },
++    { id: 'top', w: 1, sketch: { family: 'upright_lunge', lean: 82, hips: [-6, 4, 0], spine: { lean: 8, twist: 26 }, head: { pitch: -56 }, hand_r: [8, 74, 16], hand_l: [54, 30, -9], foot_r: [-42, 42, 9], foot_l: [4, 20, -8], ...FIST },
++      orig: 'the whole body one long line from the heel to the reaching hand, the fist standing high over it' },
+   ] },
+ };
+ 
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 2b69415..c9c9031 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -8149,12 +8149,14 @@ func _test_pile_posts() -> void:
+ 	_expect(hands <= 24.0, "pile posts: no post holds a hand out of the body (the furthest %.1f units from the chest; 24 at most)" % hands)
+ 	var big := Vector2.ZERO
+ 	for a in posts:
++		print("pile posts:   post %s %.0f units2, %.1f across" % [a, _po_size(a).x, _po_size(a).y])
+ 		big = big.max(_po_size(a))
+ 	var least: Dictionary = {".go": Vector3(INF, INF, 0.0), ".top": Vector3(INF, INF, 0.0)}
+ 	var named: Dictionary = {".go": "", ".top": ""}
+ 	for id in C.wind.values() + C.wind_above.values():
+ 		for at in [".go", ".top"]:
+ 			var z: Vector2 = _po_size(String(id) + at) if AnimData.pose_exists(String(id) + at) else Vector2.ZERO
++			print("pile posts:   %s%s %.2f of the area, %.1f longer" % [id, at, z.x / big.x, z.y - big.y])
+ 			if z.x / big.x < least[at].x:
+ 				named[at] = String(id)
+ 			least[at] = Vector3(minf(least[at].x, z.x / big.x), minf(least[at].y, z.y - big.y), 0.0)

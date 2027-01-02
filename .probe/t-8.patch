@@ -1,0 +1,824 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index dd7c29e..db55ea0 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -900,6 +900,8 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/held_check.gd'
+       - name: 'What a hit spoils (Pile-On, horde.json spoils: a small enemy''s blow sets a charge back and ends nothing, a bruiser''s costs a flash or ends it; every flash''s tick, staged and in whole runs on Easy, Easy with slower attacks and Medium, with the switch off as the control; Combat)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/spoils_check.gd'
++      - name: 'A long charge hits everybody around (Pile-On, horde.json chargeAround: who is within reach at the second and third flash, for how much, how they leave, on a miss too, and never a partner, a beaten body, the ground or a house; staged, with the switch off and the first flash as the controls, and in whole runs; Combat)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/charge_around_check.gd'
+       - name: 'Body hits (Pile-On: what a sent body does to another it touches: who is hit, from what speed, broken, off its feet and back, knocked, pushed or sent on, never a player, and a send into a building still gets there; each touch staged; Encounter, about 2 min)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/body_hit_check.gd'
+       - name: 'Body contact (Pile-On: a body in flight meets another along its whole path, at any speed and across the seam; the sent one loses by how square it was; once a flight, through a change of slot and a rewind; switched off, nothing changes)'
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 94febcb..93ff1dc 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -133,6 +133,8 @@
+   "_juggle": "Game Design, rulings-2026-12-20.md section 2: a spent toughness breaks a body into a juggle (sim/core/juggle.gd; the director's side DirHorde). enabled: the switch (S.jugOn; a setup's \"juggle\"). The core's numbers (Combat's to tune): hangGrav, the share of the launched step's gravity a juggled body falls under; hangTicks, the least live ticks a send's arc takes before it lands, its clock slowed for it but never below paceFloor of real pace; fullPaceFrom, units a second: with the body hit on (data/fight/bodyhit.json, or a setup's \"bodyHit\"), a send whose own speed is this or more is never slowed (rulings-2026-12-20 section 2, Into the pack: 900, the speed that bowls in the air; keep it no higher than bodyhit.json least.air); with the body hit off it is not read; reboundKeep, the share of its speed a rebound keeps off a building's face or ground sloped ricochet.json minSlope or more, below ricochet.json line, at most maxInRow in a row; slam.speed, units a second straight down to the ground or a roof. flight.perSeatJuggle: a seat's flight slots with it on The director's keys (Encounter, DirHorde; Combat's numbers): the break sends by weight (send: bh, riseDeg; the speed derived, Combat's: what flies bh at riseDeg under the hang's gravity, so a plain send fills the 40-tick hang at real pace; a light on a standing body pops popBh at popRiseDeg; a heavy, or a charge from level 1, is the planner's launch at plannerShare, and the juggle starts at its first catch); for windowTicks after each send it can be hit, each catch flying bh x rehitMul for each catch before it (the first whole), a stick up strike at stickUpRiseDeg, a down strike at stickDownRiseDeg, never a rise after a rise, its bearing inside coneDeg; capBlows or capTicks in the air, then it falls and a catch slams it; B or the stick's down strike on it slams it (slam: bh down at speed, the drive-down bury and a crater by tier, inside its coneDeg); its first landing bounces bounceBh; after a landing that wasn't a slam, the ground window (ground: windowTicks, blows, each a bounceBh hop, windows a body) A juggled body's sends rise only under its ceiling, ceilingBh above where it broke or last touched the ground (Combat's first value; rulings-2026-12-20 section 2): at or over it a send keeps its speed and goes level along its line, an up strike's too",
+   "spoils": {"enabled": false, "small": ["fodder", "speedster"], "backTicks": 6, "everyTicks": 12, "bigFrom": 2, "guardBackTicks": 12, "dodgeCoverTicks": 24},
+   "_spoils": "What a pack blow that lands spoils (Game Design, docs/design/swarm.md section 3; Combat; sim/director/horde.gd _smallBlow, _bigBlow). Off on main: any blow ends what the player is doing, but for charge.shrugsLight's one. On: small names the kinds whose blows end nothing: a tap, a held X, the hold that aims the last hit and a blow let go go on, and a charge (a held B, a held strike, a beam's hold, from its first tick) goes back backTicks, at most once in everyTicks and never to before the last flash it has shown. Any other kind's blow ends them, but a charge that has shown flash bigFrom drops one flash and goes on, and a blow or beam let go at that flash or later comes. Every blow hurts in full. A grab, and the blow that puts the player down, are as ever. Every level and pace alike. guardBackTicks (section 8): a guard held or toggled on is down while a blow, a charge, a shot or a beam of the player's own is on its way, and this many ticks after, so tapping X behind a held guard isn't free; a fresh guard press drops what is on its way and guards at once dodgeCoverTicks (section 8): a clean dodge that beats a pack blow beats every one that lands in so many ticks after it, and the next tap is clean at once; the cover, not the tap's own ticks, ends when the player strikes, charges, fires or grabs.",
++  "chargeAround": {"enabled": false, "reachBh": [0, 3, 4.5], "share": 0.5, "shove": {"bh": 2, "ticks": 12}, "throw": {"fromFlash": 3, "speed": 700, "riseDeg": 30}, "beaten": {"speed": 900, "riseDeg": 30}},
++  "_chargeAround": "A long charge hits everybody around (Game Design, docs/design/what-a-charge-buys.md, for Orb's 'charging still feels cheap'; Combat; sim/director/charge_around.gd). Off on main. reachBh, by the flash a held B or right-stick strike is let go at: every other enemy within so many body heights of the player takes share of the blow's worth (charge.worth) on the tick it lands, or would have, and loses the swing it had begun. 0: that flash hits one. One with toughness left is shoved shove.bh away over shove.ticks, and reels as from a heavy; from throw.fromFlash on it's thrown off its feet instead, at throw.speed units a second and at least throw.riseDeg up, and lies where it lands (bodyhit.json offFeet). One it spends is beaten and flies away from the player at beaten.speed. Never a player, a beaten body, the ground or a building. If waiting doesn't pay, the reach grows first (4 and 6), then the share (two thirds); if it becomes the only way, the share comes down to a third (Game Design)",
+   "charge": {"enabled": false, "worth": [6, 9, 12], "landsOnRelease": false, "shrugsLight": false, "shrug": {"hits": 1, "from": ["fodder", "speedster"]}},
+   "_charge": "Game Design, rulings-2026-12-20.md section 5: a held B and a held right-stick strike climb the fight's one ladder in Pile-On (the stick's strikeStages in data/director/stick.json: its stages, its flash, its prices, paid at the release), and are thrown at their release. worth: a charged blow's toughness by level 1, 2 and 3; a quick strike or a tap of B keeps blow.worth (the stick's 2.5, B's 6). B is a heavy at any level; the stick's quick strike a medium, from level 1 a heavy. A heavy break launches at juggle.plannerShare by level. A pack blow that lands spoils a hold, and no ki is spent. landsOnRelease (rulings-2026-12-22.md section 12 (4)): the hold is the wind-up, so a charged blow from level 1 lands as soon after the release as a fight's (interrupts.json brawl.heavy.charge.landTicks), plus a lunge's flight when the enemy is out of reach; off, the blow's own wind-up comes after the hold. shrugsLight (the same section, its second part): from the first flash until the blow lands, a charge outlasts shrug.hits hits from the kinds in shrug.from; each hurts in full. A hit before the first flash, one more, or a kind not listed spoils it. Off on main: a press throws at once, as before",
+   "grab": {"enabled": false, "reachBh": 4, "tellTicks": 10, "holdTicks": 20, "waitTicks": 60, "lowFrom": [0, 900, 1500, 2100], "missTicks": 20, "gap": 34, "startSpeed": 430, "toll": 6, "send": 395, "backShare": 0.6, "cap": 2500, "lift": 214, "upBh": 4, "straightDeg": 22.5},
+diff --git a/sim/director/charge_around.gd b/sim/director/charge_around.gd
+new file mode 100644
+index 0000000..43f4a05
+--- /dev/null
++++ b/sim/director/charge_around.gd
+@@ -0,0 +1,151 @@
++class_name DirChargeAround
++extends RefCounted
++## A long charge hits everybody around the player (Game Design, docs/design/what-a-charge-buys.md; docs/combat/pending/charge-around). Off on main: data/fight/horde.json chargeAround.enabled.
++## A held B or right-stick strike let go at a flash with a reach (chargeAround.reachBh, by the flash) takes its worth off the body it strikes, as ever, and on the same tick chargeAround.share of it
++## off every other pack body within that reach of the player. Each loses the swing it had begun. One with toughness left is shoved away from the player, or from throw.fromFlash on thrown off its
++## feet (DirOffFeet); one it spends is beaten, as by any blow. It comes out on a miss too, and for a charge let go at nobody, charge.landTicks later, when a blow would have landed.
++## It never touches a player, a beaten body, the ground or a building. One press, one blow: nothing follows by itself. No draw from S.rng.
++
++const T_DUE: int = 232   # on a seat: the tick a charge let go at nobody comes out, plus 1; 0 none. Past every other slot (horde.gd's T_ list; 230 and 231 are its last), written only with the switch on
++const T_FLASH: int = 233   # ... and the flash it was let go at
++
++static var _force: int = -1   # tools: -1 the data's switch, 0 off, 1 on
++
++
++static func setForce(v: int) -> void:
++	_force = v
++
++
++static func _c() -> Dictionary:
++	return DirHorde._c().get("chargeAround", {})
++
++
++static func on() -> bool:
++	return bool(_c().get("enabled", false)) if _force < 0 else _force == 1
++
++
++## How far flash `lvl` reaches from the player, in units; 0 for a tap and a flash that hits one.
++static func reach(lvl: int) -> float:
++	if lvl < 1 or not on():
++		return 0.0
++	var r: Array = _c().reachBh
++	return float(r[mini(lvl, r.size()) - 1]) * DirBands.BH
++
++
++## Seat A's charged blow of flash lvl comes out on this tick, where they are. struck: the body it landed on, which has had its own share; null for a miss.
++static func out(S: SimState, A, lvl: int, struck) -> void:
++	var r: float = reach(lvl)
++	if r <= 0.0:
++		return
++	var near: Array = []
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f != struck and _standing(f) and DirBands.dist(A, f) <= r:
++			near.append(f)
++	SimFx.cue(S, A, "horde_around", str(lvl), str(near.size()))   # (VFX and Animation: text the flash, source how many others it reached; x and y the player's middle, r how far it goes, in units)
++	var e = S.out.fx[S.out.fx.size() - 1]
++	e.x = A.x
++	e.y = A.y + 0.5 * DirBands.BH
++	e.r = r
++	e.stage = lvl
++	if near.size() > 0:
++		DirOpenHand.touched(A)   # (it touched somebody: A may grab again, as after any blow)
++	for f in near:
++		if _standing(f):   # (who is near was settled before any of them moved)
++			_hit(S, A, f, lvl)
++
++
++## A pack body in the fight, or flying in: not parked, not sent, not beaten.
++static func _standing(f) -> bool:
++	return not f.out and f.hd != null and f.hd.kind != 0 and f.hd.phase >= 1 and f.hd.phase <= 5
++
++
++static func _hit(S: SimState, A, M, lvl: int) -> void:
++	var c: Dictionary = _c()
++	var worth: float = DirHorde._blowWorth(3, lvl) * float(c.share)
++	SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * worth, {"kind": "medium", "weight": "medium", "region": "core"})
++	M.hd.worth -= worth
++	if M.hd.worth <= 0.0:
++		if S.jugOn:
++			DirHorde._break(S, A, M, 2, 0, lvl, _way(S, A, M, float(c.beaten.riseDeg)), "blow", 0, float(c.beaten.speed))
++		else:
++			var face: float = A.face
++			A.face = SimMathx.jsign(SimWrap.sdx(A.x, M.x)) if SimWrap.sdx(A.x, M.x) != 0.0 else A.face
++			DirHorde._fell(S, A, M, 2)   # (with no juggle it's sent the way the striker faces: turned to this one for it, and back)
++			A.face = face
++		return
++	if M.hd.phase == 1:
++		return   # still flying in: it's hurt and comes on, as from a shot
++	DirHorde._spoil(S, M)   # the swing it had begun is off
++	if DirHorde._tg(M, DirHorde.T_GROUND) != 0:
++		DirHorde._ts(M, DirHorde.T_GROUND, 0)   # (knocked along the ground a moment ago: this takes it)
++	if lvl >= int(c.throw.fromFlash):
++		var w: PackedFloat64Array = _way(S, A, M, float(c.throw.riseDeg))
++		if DirOffFeet.start(S, A, M, float(c.throw.speed) * w[0], float(c.throw.speed) * w[1]):
++			return
++	M.hd.phase = 5
++	M.hd.t = S.tick + int(DirHorde._c().hold.heavy) + int(DirHorde._c().play.reelTicks)   # it reels as from a heavy
++	var s: PackedFloat64Array = _way(S, A, M, 0.0)
++	DirHorde._slideTo(S, M, s[0], s[1], float(c.shove.bh) * DirBands.BH, float(c.shove.ticks))
++	SimFx.cue(S, M, "horde_knock", "heavy", SimHorde.KINDS[M.hd.kind])
++
++
++## Straight away from the player's middle, a unit long. One on its floor leaves at riseDeg at least over the ground as it rises in the next body height, one in the air that isn't well below the
++## player at riseDeg at least, and nobody goes straight up.
++static func _way(S: SimState, A, M, riseDeg: float) -> PackedFloat64Array:
++	var dx: float = SimWrap.sdx(A.x, M.x)
++	var dy: float = M.y - A.y
++	var n: float = SimDetMath.hypot(dx, dy)
++	var hx: float = SimMathx.jsign(dx) if dx != 0.0 else SimMathx.jsign(A.face)
++	var ux: float = dx / n if n > 1.0e-6 else hx
++	var uy: float = dy / n if n > 1.0e-6 else 0.0
++	var a: float = riseDeg * SimMathx.PI / 180.0
++	var wx: float = SimDetMath.cos(a)
++	var wy: float = SimDetMath.sin(a)
++	var floored: bool = M.y <= SimFighter.floorFor(S, M, M.x, M.z) + float(DirHorde._c().knock.standBh) * DirBands.BH
++	if floored and DirFinish.overGround(S, M):
++		var g: float = clampf((WorldTerrain.groundY(S, SimWrap.wrap(M.x + hx * DirBands.BH), M.z) - WorldTerrain.groundY(S, M.x, M.z)) / DirBands.BH, 0.0, 3.0)
++		var q: float = SimDetMath.hypot(1.0, g)
++		var lx: float = (wx - wy * g) / q   # (riseDeg turned up by the ground's own slope)
++		wy = (wx * g + wy) / q
++		wx = maxf(lx, 0.1)
++	if uy < wy and (floored or uy >= -0.5):
++		return PackedFloat64Array([hx * wx, wy])
++	if absf(ux) < 0.5:   # (one right over or under the player: 30 degrees off straight, or it comes back down on them)
++		return PackedFloat64Array([hx * 0.5, SimMathx.jsign(uy) * 0.8660254037844386])
++	return PackedFloat64Array([ux, uy])
++
++
++## A charge let go with nobody to throw it at (DirHorde._chargeRelease): the swing at the air. What it does to those around comes when a blow would have landed.
++static func swing(S: SimState, A, lvl: int) -> void:
++	if reach(lvl) <= 0.0:
++		return
++	if DirHorde._tg(A, DirHorde.T_HOLD) != 0:
++		DirHorde._ts(A, DirHorde.T_HOLD, 0)   # (one press, one blow: a button still down, let go by another press, doesn't fly off for a second one)
++	var n: int = DirHorde._chargeLands(A)
++	DirHorde._ts(A, T_DUE, S.tick + (n if n >= 0 else DirHorde._lead(3)) + 1)
++	DirHorde._ts(A, T_FLASH, lvl)
++
++
++## Such a swing is on its way (the guard is down meanwhile, as for any blow: DirHorde._handsFull).
++static func coming(A) -> bool:
++	return on() and DirHorde._tg(A, T_DUE) != 0
++
++
++## A is down: the swing goes with it.
++static func drop(A) -> void:
++	if coming(A):
++		DirHorde._ts(A, T_DUE, 0)
++
++
++## Once a live tick for a seat that is up: the swing comes out at its time. A dodge or a press of guard calls it off, as it does a blow.
++static func tick(S: SimState, A) -> void:
++	if not coming(A):
++		return
++	var due: int = DirHorde._tg(A, T_DUE) - 1
++	if A.input.dodge or A.input.guardPress:
++		DirHorde._ts(A, T_DUE, 0)
++		SimFx.cue(S, A, "horde_blow", "off", "")
++	elif S.tick >= due:
++		DirHorde._ts(A, T_DUE, 0)
++		out(S, A, DirHorde._tg(A, T_FLASH), null)
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 751b3bb..c170ca4 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -177,6 +177,7 @@ static func tick(S: SimState, dt: float) -> void:
+ 				_guardStep(S, f)   # the guard is down while a blow or a charge of theirs is on its way (before the charge reads its stick: a guard press drops it, and nothing is thrown)
+ 			if chargeOn() and _tg(f, T_CH) != 0:
+ 				_chargeTick(S, f, dt)   # section 5: a held B or stick strike climbs the ladder, and goes at its release
++			DirChargeAround.tick(S, f)   # chargeAround: a charge let go at nobody comes out at its time
+ 			if heldOn() and _tg(f, H_N) != 0:
+ 				_heldStep(S, f)   # section 2b: X still down after its blow landed: the flurry's next blow, or its end
+ 			if h.at != 0 and (h.t > 0 or f.rush != null or (spoilsOn() and f.input.guardPress)) and (f.input.dodge or f.input.guardPress):   # (spoils: a guard press drops any blow on its way)
+@@ -932,7 +933,8 @@ static func _striking(S: SimState, A) -> bool:
+ ## A blow, a charge, a shot or a beam of seat A's is on its way, or its last hit holds an enemy. (A grab sees to the guard itself: DirOpenHand.)
+ static func _handsFull(S: SimState, A) -> bool:
+ 	return A.hd.at != 0 or (chargeOn() and _tg(A, T_CH) != 0) or (beamsOn() and DirStick.beamHeld(A)) or DirInterrupt.gi(A, DirInterrupt.BLAST_LEFT) > 0 \
+-			or SimBeamSeg.steers(S, A) or DirFinish.holding(A) or (DirDriver.on() and DirDriver._g(A, DirDriver.D_AT) != 0)
++			or SimBeamSeg.steers(S, A) or DirFinish.holding(A) or (DirDriver.on() and DirDriver._g(A, DirDriver.D_AT) != 0) \
++			or DirChargeAround.coming(A)
+ 
+ 
+ ## True while f's guard is down for a blow, a charge, a shot or a beam of their own, or just after it, whether the button asks for the guard now or not. For Controls: a press on a guard that's
+@@ -971,6 +973,7 @@ static func _chargeRelease(S: SimState, A) -> void:
+ 	_heldFor = 0
+ 	DirStick.asking = was
+ 	if A.hd.at == 0:
++		DirChargeAround.swing(S, A, l)   # (chargeAround: it still hits everybody near)
+ 		_ts(A, T_CL, 0)   # nobody to hit (a swing at the air, or a hold that flies): the level is spent
+ 
+ 
+@@ -3236,6 +3239,8 @@ static func _land(S: SimState, A) -> void:
+ 			M.rush = null
+ 			if knockOn():
+ 				_knock(S, A, M, w, _tg(A, T_KDIR))   # section 3: knocked along the blow's line, and it reels where that takes it
++	if lvl > 0:
++		DirChargeAround.out(S, A, lvl, M if met else null)   # chargeAround: a long charge hits everybody else near the player, on this tick, met or not
+ 	if hn != 0 and (hn >= 2 or h.buf == 0):   # (a press kept behind this blow has its own landing to come)
+ 		_heldLanded(S, A, M, w, met)
+ 	DirPileChase.after(S, A, M, ride, met)
+@@ -3713,6 +3718,7 @@ static func blowMul(S: SimState) -> float:
+ static func _down(S: SimState, P) -> void:
+ 	var h = P.hd
+ 	_chargeSpoil(S, P)
++	DirChargeAround.drop(P)
+ 	_heldEnd(S, P, "down")
+ 	DirOpenHand.cut(S, P, true)
+ 	if holdOn() and _tg(P, T_HOLD) != 0:
+diff --git a/sim/director/open_hand.gd b/sim/director/open_hand.gd
+index da0a166..485b9a2 100644
+--- a/sim/director/open_hand.gd
++++ b/sim/director/open_hand.gd
+@@ -101,7 +101,7 @@ static func press(S: SimState, A) -> void:
+ 
+ 
+ static func _blowComing(A) -> bool:
+-	return A.hd.at != 0 or A.hd.buf != 0 or DirFinish.holding(A) or (DirHorde.chargeOn() and DirHorde._tg(A, DirHorde.T_CH) != 0)
++	return A.hd.at != 0 or A.hd.buf != 0 or DirFinish.holding(A) or (DirHorde.chargeOn() and DirHorde._tg(A, DirHorde.T_CH) != 0) or DirChargeAround.coming(A)
+ 
+ 
+ ## A blow's press (DirHorde.takes), before anything else reads it. True: it's the grab's. While the hand reaches, or is open after a miss, it's kept, one
+diff --git a/sim/director/tools/charge_around_check.gd b/sim/director/tools/charge_around_check.gd
+new file mode 100644
+index 0000000..588fa69
+--- /dev/null
++++ b/sim/director/tools/charge_around_check.gd
+@@ -0,0 +1,525 @@
++extends SceneTree
++## A long charge hits everybody around (docs/design/what-a-charge-buys.md; data/fight/horde.json chargeAround, off on main; sim/director/charge_around.gd):
++##   godot --headless --path . --script res://sim/director/tools/charge_around_check.gd [-- --only=reach,one,leave,room,miss,nobody,ground,never,runs] [-- --set=main,trial] [-- --ticks=3600]
++## Staged: seat 0 in the air with three enemies held still where the row wants them, a charge let go at each flash, B's and the right stick's. Who is hit, for how much, on which tick, how they
++## leave and when they're back; the same with the swing missed, with nobody to throw it at, called off; and what it must never touch. Every row has its control: the switch off, or a charge let go
++## at the first flash. The staged rows go twice: with the other switches as they are on main, and with the kept target, the aimed last hit, the knock and the chase on, as the trial has them. Then whole runs with the swarm on, a pad that only charges B, one for each flash: nobody is left stuck, and how many others each charge reached (QA's pads hold the bars).
++
++const PLAYS: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "juggle": true, "bodyHit": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
++const BH: float = 75.0
++const HOLD: Array = [3, 14, 30, 48]   # ticks held for a tap and each flash
++const FODDER: int = 1
++const BRUISER: int = 2
++const SPEEDSTER: int = 3
++
++var fails: int = 0
++var checks: int = 0
++var only: Array = []
++var most: int = 3600
++var sets: Array = ["main", "trial"]
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	if not c:
++		fails += 1
++	print(("ok    " if c else "FAIL  ") + what)
++
++
++func _init() -> void:
++	WorldPin.oldOpening()
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--only="):
++			only = Array(a.substr(7).split(","))
++		elif a.begins_with("--ticks="):
++			most = int(a.substr(8))
++		elif a.begins_with("--set="):
++			sets = Array(a.substr(6).split(","))
++	print("chargeAround in this tree's data: %s" % str(SimHorde.data().get("chargeAround", {})))
++	DirBeamMove.setForce(1)
++	DirBeamMove.setStrikeForce(1)
++	DirHorde.setChargeForce(1)
++	DirHorde.setSpoilsForce(1)
++	SimHorde.data().charge["landsOnRelease"] = true
++	ok(DirHorde.chargeOn() and DirBeamMove.strikeOn() and DirHorde.spoilsOn() and SimHorde.data().has("chargeAround"), "the crowd's charges, their flashes and what a hit spoils are on for this check")
++	for w in sets:
++		_trial(w == "trial")
++		ok(DirHorde.targetOn() == (w == "trial") and DirHorde.knockOn() == (w == "trial"), "the kept target and the knock are %s" % ("on, with the aimed last hit, the chase and hold to go" if w == "trial" else "off, as on main"))
++		for r in [["reach", _reach], ["one", _one], ["leave", _leave], ["room", _room], ["miss", _miss], ["nobody", _nobody], ["ground", _ground], ["never", _never]]:
++			if only.is_empty() or only.has(r[0]):
++				print("-- %s, the switches as %s" % [r[0], "the trial has them" if w == "trial" else "on main"])
++				DirSwarm.setForce(0)
++				(r[1] as Callable).call()
++	_trial(true)
++	if only.is_empty() or only.has("runs"):
++		print("-- runs, the switches as the trial has them, and the swarm")
++		DirSwarm.setForce(1)
++		_runs()
++	DirSwarm.setForce(-1)
++	DirChargeAround.setForce(-1)
++	print("CHARGE AROUND: %d check(s), %d failed" % [checks, fails])
++	quit(1 if fails > 0 or checks < 2 else 0)
++
++
++## The switches the trial turns on beside the charges: the kept target with hold to go, the last hit that goes where it's aimed, the knock, the toughness by wave and the chase; off, as on main.
++func _trial(on: bool) -> void:
++	DirInterrupt.data().target.enabled = on
++	DirInterrupt.data().target.hold.enabled = on
++	DirFinish.force = 1 if on else 0
++	SimHorde.data().juggle.finish["breakAim"] = on
++	DirHorde.setKnockForce(1 if on else 0)
++	DirHorde.setToughForce(1 if on else 0)
++	DirHorde.setHeldForce(1 if on else 0)
++	DirPileChase.force = 1 if on else 0
++
++
++# --------------------------------------------------------------------------------------------------------------------------- staging
++
++## Seat 0 high over the ground at form 1 with its third flash in reach, `bodies` [x, y, kind, worth] in bh from it; the lanes shut and nobody else to come. partner: [x, y] of a second player.
++func _stage(bodies: Array, partner: Array = []) -> SimState:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 21, {"p1": false, "p2": partner.is_empty()}, PLAYS.duplicate(true))
++	for _t in range(40):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new() if not partner.is_empty() else null, null, null, null])
++	var R = S.horde
++	R.rest = 0
++	R.wave = maxi(R.wave, 1)
++	R.mix = PackedInt32Array([0, 0, 0])
++	R.up = 99
++	for i in range(R.lane.size()):
++		R.lane[i] = S.tick + 1000000
++	var A = S.fighters[0]
++	var top: float = -INF
++	for j in range(-24, 25):
++		top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(A.x + float(j) * 100.0)))
++	A.y = top + 12.0 * BH
++	A.face = 1.0
++	_still(A)
++	A.power = 100.0   # (three flashes at the first form)
++	if not partner.is_empty():
++		var P = S.fighters[1]
++		P.x = SimWrap.wrap(A.x + float(partner[0]) * BH)
++		P.y = A.y + float(partner[1]) * BH
++		_still(P)
++	for n in range(SimHorde.places):
++		var k: int = SimHorde.seats + n
++		var f = S.fighters[k]
++		if n < bodies.size():
++			var b: Array = bodies[n]
++			SimHorde.fresh(S, k, String(SimHorde.packCfg(int(b[2])).fighter), SimWrap.wrap(A.x + float(b[0]) * BH), A.y + float(b[1]) * BH)
++			f.out = false
++			SimHorde.clearBody(f.hd)
++			f.hd.kind = int(b[2])
++			f.hd.worth = float(b[3])
++			f.face = -1.0 if float(b[0]) > 0.0 else 1.0
++			S.horde.mark[k] = 0
++		elif not f.out:
++			DirHorde._away(S, k, "check")
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		S.fighters[k].hd.t = S.tick + 1000000   # no place refills
++	S.horde.mark[0] = SimHorde.seats
++	DirHorde._ts(A, DirHorde.T_ON, 1)
++	S.out.fx.clear()
++	S.out.feed.clear()
++	return S
++
++
++func _still(f) -> void:
++	f.state = "free"
++	f.rush = null
++	f.vx = 0.0
++	f.vy = 0.0
++	f.stunTicks = 0
++	f.hd.at = 0
++	f.hd.t = 0
++	f.hd.buf = 0
++
++
++## One charge let go at flash fl (0 a tap), the switch v, with these bodies. o: stick (the right stick's strike, its way a direction of SimStrikeRead), swings (by body: ticks after the release at
++## which a swing it has begun comes due), gone (the body it's thrown at leaves the fight two ticks after the release), off ("dodge" or "guard", pressed on the tick after the release), partner, beaten
++## (body 2 is beaten 3 ticks before the release), open (body 1 hangs open after a miss as the blow comes), at (an x to stand at, on the ground, the bodies too), ticks (how long after the release it's read).
++## {at: the tick it came out, counted from the release, -1 never; n: how many times; said: its event's [flash, others, r]; centre; by: for each body {took, when, d: its distance from the centre as it came out, went: bh moved in 14
++## ticks, out: how much farther from the player then, feet: thrown off its feet, back: ticks until it's in the fight again, -1 not yet, beat: beaten}; hits: pack blows that landed on the player in the 45
++## ticks after; main: when the charge's own blow landed, -1; world: [the houses' hp, the ground's dug depth] two ticks after it came; under: ticks a body was under the ground; partner: [hp lost, bh moved]; ghost: the beaten body's [toughness, x, y] 6 ticks on}.
++func _go(fl: int, v: int, bodies: Array, o: Dictionary = {}) -> Dictionary:
++	DirChargeAround.setForce(v)
++	var S := _stage(bodies, o.get("partner", []))
++	var A = S.fighters[0]
++	var F: Array = []
++	for n in range(bodies.size()):
++		F.append(S.fighters[SimHorde.seats + n])
++	if o.has("at"):
++		A.x = SimWrap.wrap(float(o.at))
++		A.y = SimFighter.floorFor(S, A, A.x, A.z)
++		for n in range(F.size()):
++			F[n].x = SimWrap.wrap(A.x + float(bodies[n][0]) * BH)
++			F[n].y = SimFighter.floorFor(S, F[n], F[n].x, F[n].z)
++	var hold: int = HOLD[fl]
++	var r := {"at": -1, "n": 0, "said": [], "by": [], "hits": 0, "main": -1, "world": [], "under": 0, "partner": [0.0, 0.0], "ghost": [], "power": 0}
++	var was: Array = []
++	for f in F:
++		r.by.append({"took": 0.0, "when": -1, "d": 0.0, "went": 0.0, "out": 0.0, "feet": false, "back": -1, "beat": false})
++		was.append([f.hd.worth, f.x, f.y])
++	var P = S.fighters[1] if o.has("partner") else null
++	var p0: Array = [P.hp, P.x, P.y] if P != null else []
++	var swings: Array = o.get("swings", [])
++	var ax: float = 0.0
++	var ay: float = 0.0
++	for t in range(hold + int(o.get("ticks", 60))):
++		var u: int = t - hold   # ticks since the release
++		if r.at < 0 and r.main < 0:
++			A.ki = 100.0
++			A.power = 100.0
++		A.hp = A.maxhp
++		A.brink = false
++		for n in range(F.size()):
++			var f = F[n]
++			if f.out or f.hd.phase == 6 or f.hd.phase == 8 or r.by[n].when >= 0:
++				continue
++			if o.get("beaten", false) and n == 2 and u >= -3:
++				if u == -3:
++					DirHorde._break(S, A, f, 1, 0)
++				continue
++			if n < swings.size() and int(swings[n]) > 0 and u >= 0:
++				if u == 0:
++					f.hd.phase = 3   # its swing has begun: it comes due so many ticks after the release, if nothing spoils it
++					f.hd.at = S.tick + int(swings[n])
++				continue
++			if r.at < 0 and u < 40:
++				_still(f)
++				f.hd.phase = 4 if o.get("open", false) and n == 1 else 5
++				f.hd.t = S.tick + 1000000
++				if o.get("gone", false) and n == 0 and u == 2:
++					DirHorde._away(S, SimHorde.seats, "check")   # somebody else has just finished it (moved off instead, it would draw the player's step-in after it)
++		for n in range(F.size()):
++			if r.by[n].when < 0:
++				was[n] = [F[n].hd.worth, F[n].x, F[n].y]
++		var i := SimIntent.new()
++		i.mode = 0
++		if o.has("stick"):
++			i.rsStart = t == 0
++			i.rsHeld = t < hold
++			i.rsRelease = t == hold
++			i.rsDir = int(o.stick)
++		else:
++			i.sig = t == 0
++			i.sigHeld = t < hold
++		i.dodge = u == 1 and String(o.get("off", "")) == "dodge"
++		i.guardPress = u == 1 and String(o.get("off", "")) == "guard"
++		i.guard = i.guardPress
++		SimCore.step(S, [i, SimIntent.new() if P != null else null, null, null, null])
++		for e in S.out.fx:
++			if e.type != "cue":
++				continue
++			if String(e.kind) == "horde_around":
++				r.n += 1
++				r.at = u
++				r.said = [String(e.text), String(e.source), e.r]
++				ax = e.x
++				ay = e.y - 0.5 * BH
++				for n in range(F.size()):
++					r.by[n].d = SimDetMath.hypot(SimWrap.sdx(ax, float(was[n][1])), float(was[n][2]) - ay) / BH
++			elif String(e.kind) == "horde_blow" and String(e.text) == "land" and r.main < 0 and int(e.actor) == 0:
++				r.main = u
++			elif String(e.kind) == "horde_pack" and String(e.text) == "hit" and int(e.actor) == 0 and u >= 0 and u <= 49:
++				r.hits += 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if r.world.is_empty() and ((r.at >= 0 and u == r.at + 2) or (r.at < 0 and u == 6)):
++			r.world = _world(S)
++		for n in range(F.size()):
++			var f = F[n]
++			var b: Dictionary = r.by[n]
++			if u >= 0 and not f.out and f.y < SimFighter.floorFor(S, f, f.x, f.z) - 2.0:
++				r.under += 1
++			if b.when < 0 and not f.out and f.hd.worth < float(was[n][0]) and not (o.get("beaten", false) and n == 2):
++				b.took = float(was[n][0]) - f.hd.worth
++				b.when = u
++				b.beat = DirHorde.broken(f) or f.hd.phase == 6
++			if b.when >= 0:
++				b.feet = b.feet or DirOffFeet.on(f)
++				if u == b.when + 14:
++					b.went = SimDetMath.hypot(SimWrap.sdx(float(was[n][1]), f.x), f.y - float(was[n][2])) / BH
++					b.out = (SimDetMath.hypot(SimWrap.sdx(ax, f.x), f.y - ay) - SimDetMath.hypot(SimWrap.sdx(ax, float(was[n][1])), float(was[n][2]) - ay)) / BH
++				if b.back < 0 and u > b.when and f.hd.phase == 2:
++					b.back = u - b.when
++			if n == 2 and o.get("beaten", false) and u == 10:
++				r.ghost = [f.hd.worth, f.x, f.y]
++	if P != null:
++		r.partner = [float(p0[0]) - P.hp, SimDetMath.hypot(SimWrap.sdx(float(p0[1]), P.x), P.y - float(p0[2])) / BH]
++	SimCore.dispose(S)
++	DirChargeAround.setForce(-1)
++	return r
++
++
++## [the hp of every house, the depth dug into the ground everywhere]: what a blow on either changes.
++func _world(S: SimState) -> Array:
++	var hp: float = 0.0
++	for b in S.buildings:
++		hp += b.hp if b.alive else 0.0
++	var dug: float = 0.0
++	for d in S.deform:
++		dug += absf(d)
++	return [hp, dug]
++
++
++func _others(r: Dictionary, from: int = 1) -> Array:
++	return r.by.slice(from).map(func(b): return snappedf(b.took, 0.01))
++
++
++# --------------------------------------------------------------------------------------------------------------------------- the rows
++
++## Who is hit, by the distance from the player as it comes out, for the second and the third flash; the first flash, a tap and the switch off hit one.
++func _reach() -> void:
++	var c: Dictionary = SimHorde.data().chargeAround
++	for fl in [2, 3]:
++		var far: float = float(c.reachBh[fl - 1])
++		var half: float = float(SimHorde.data().charge.worth[fl - 1]) * float(c.share)
++		var hit: int = 0
++		var spared: int = 0
++		var wrong: Array = []
++		var most_: float = 0.0
++		var least: float = INF
++		for d in [1.2, far - 1.0, far - 0.4, far + 0.4, far + 1.0, far + 2.5]:
++			for way in [[-1.0, 0.0], [0.0, 1.0], [0.6, -0.8]]:
++				var r: Dictionary = _go(fl, 1, [[1.0, 0.0, FODDER, 500.0], [way[0] * d, way[1] * d, FODDER, 500.0]], {"ticks": 20})
++				var b: Dictionary = r.by[1]
++				var due: bool = b.d <= far
++				if r.n != 1 or (due and absf(b.took - half) > 0.01) or (not due and b.took != 0.0):
++					wrong.append([d, way, snappedf(b.d, 0.01), b.took, r.n])
++				hit += 1 if b.took > 0.0 else 0
++				spared += 1 if b.took == 0.0 else 0
++				most_ = maxf(most_, b.d) if b.took > 0.0 else most_
++				least = minf(least, b.d) if b.took == 0.0 else least
++		ok(wrong.is_empty() and hit >= 6 and spared >= 6, "flash %d: behind, above and below, everybody within %.1f bh loses %.1f (the farthest at %.2f) and nobody past it (the nearest at %.2f): %d hit, %d not; wrong %s" % [fl, far, half, most_, least, hit, spared, str(wrong)])
++	var crowd: Array = [[1.0, 0.0, FODDER, 500.0], [-1.5, 0.0, SPEEDSTER, 500.0], [0.0, 2.0, BRUISER, 500.0]]
++	for fl in [0, 1, 2, 3]:
++		var on: Dictionary = _go(fl, 1, crowd)
++		var off: Dictionary = _go(fl, 0, crowd)
++		var w: float = float(SimHorde.data().charge.worth[fl - 1]) if fl > 0 else float(SimHorde.data().blow.worth.heavy)
++		var s: float = w * float(c.share) if fl >= 2 else 0.0
++		ok(absf(on.by[0].took - w) < 0.01 and absf(off.by[0].took - w) < 0.01 and _others(on) == [snappedf(s, 0.01), snappedf(s, 0.01)] and _others(off) == [0.0, 0.0] and on.main == off.main,
++			"%s: the one struck loses %.1f and the two beside the player %s; off (the control) %.1f and %s; it lands %d ticks after the release, off %d" % [["a tap", "flash 1", "flash 2", "flash 3"][fl], on.by[0].took, str(_others(on)), off.by[0].took, str(_others(off)), on.main, off.main])
++		if fl >= 2:
++			ok(on.n == 1 and off.n == 0 and on.at == on.main and on.by.all(func(b): return b.when == on.main), "... all on tick %s, the blow's own (%d); said once: flash %s, %s others, %.0f units" % [str(on.by.map(func(b): return b.when)), on.main, on.said[0], on.said[1], on.said[2]])
++		else:
++			ok(on.n == 0, "... and nothing is said of anybody else")
++
++
++## One press, one blow: the same by the right stick, and it comes out once.
++func _one() -> void:
++	var crowd: Array = [[1.0, 0.0, FODDER, 500.0], [-1.5, 0.0, FODDER, 500.0], [-2.0, 1.0, FODDER, 500.0]]
++	for fl in [2, 3]:
++		var b: Dictionary = _go(fl, 1, crowd, {"ticks": 150})
++		var s: Dictionary = _go(fl, 1, crowd, {"ticks": 150, "stick": SimStrikeRead.RIGHT})
++		var off: Dictionary = _go(fl, 0, crowd, {"ticks": 150, "stick": SimStrikeRead.RIGHT})
++		ok(b.n == 1 and s.n == 1 and _others(s) == _others(b) and s.by[1].took > 0.0 and off.n == 0 and off.by[1].took == 0.0,
++			"flash %d: B comes out %d time in 150 ticks, a charged strike on the right stick %d (1); the others lose %s and %s; off (the control) %s" % [fl, b.n, s.n, str(_others(b)), str(_others(s)), str(_others(off))])
++
++
++## How they leave: shoved back and reeling, or off their feet, away from the player; back in the fight after it; and one it spends is beaten.
++func _leave() -> void:
++	var c: Dictionary = SimHorde.data().chargeAround
++	var crowd: Array = [[1.0, 0.0, FODDER, 500.0], [-1.5, 0.0, FODDER, 500.0], [-1.0, 1.5, BRUISER, 500.0]]
++	var two: Dictionary = _go(2, 1, crowd, {"ticks": 60})
++	var off: Dictionary = _go(2, 0, crowd, {"ticks": 60})
++	for n in [1, 2]:
++		var b: Dictionary = two.by[n]
++		ok(absf(b.went - float(c.shove.bh)) < 0.3 and b.out > 0.8 * float(c.shove.bh) and not b.feet and b.back > 0 and b.back <= 30 and off.by[n].when < 0,
++			"flash 2, %s: shoved %.1f bh (%.1f by the data), %.1f of it away from the player, on its feet, and back in the fight after %d ticks" % [["", "one behind", "a bruiser behind and above"][n], b.went, float(c.shove.bh), b.out, b.back])
++	var three: Dictionary = _go(3, 1, crowd, {"ticks": 400})
++	for n in [1, 2]:
++		var b: Dictionary = three.by[n]
++		ok(b.feet and b.out > 1.5 and b.back > 45 and b.back < 360, "flash 3, %s: thrown off its feet, %.1f bh farther from the player after 14 ticks, back in the fight after %d (over 45, so there's room)" % [["", "one behind", "a bruiser behind and above"][n], b.out, b.back])
++	ok(not two.by[1].feet and not two.by[2].feet, "the control: nobody is off their feet after flash 2")
++	var half: float = float(SimHorde.data().charge.worth[2]) * float(c.share)
++	var weak: Dictionary = _go(3, 1, [[1.0, 0.0, FODDER, 500.0], [-1.5, 0.0, FODDER, half], [-2.0, 1.5, FODDER, half + 0.5]], {"ticks": 30})
++	ok(weak.by[1].beat and weak.by[1].out > 1.5 and not weak.by[2].beat and weak.by[2].feet, "flash 3: one with %.1f left is beaten and flies %.1f bh away in 14 ticks; one with %.1f isn't, and is off its feet" % [half, weak.by[1].out, half + 0.5])
++
++
++## Room: three enemies whose swings have begun, due 8, 14 and 24 ticks after the release. The long charge ends them; the first flash and the switch off end only the struck one's. One is a speedster,
++## whose swing reaches 4 bh: shoved and not stopped, it would still land.
++func _room() -> void:
++	var crowd: Array = [[1.0, 0.0, FODDER, 500.0], [-1.0, 0.0, SPEEDSTER, 500.0], [0.2, 1.0, BRUISER, 500.0]]
++	var said: Array = []
++	for w in [[3, 1], [2, 1], [1, 1], [3, 0]]:
++		var r: Dictionary = _go(w[0], w[1], crowd, {"swings": [8, 14, 24], "ticks": 70})
++		said.append(r.hits)
++	ok(said[0] == 0 and said[1] == 0 and said[2] >= 1 and said[3] >= 1, "three swings begun as the charge is let go: %d land on the player after flash 3 and %d after flash 2 (0); after flash 1 %d and with the switch off %d (the controls: 1 at least)" % [said[0], said[1], said[2], said[3]])
++
++
++## It comes out on a miss, and for a press that finds nobody to go at; a dodge or a press of guard on the way calls it off.
++func _miss() -> void:
++	var crowd: Array = [[1.0, 0.0, FODDER, 500.0], [-1.5, 0.0, FODDER, 500.0], [0.0, 2.0, FODDER, 500.0]]
++	for fl in [2, 3]:
++		var r: Dictionary = _go(fl, 1, crowd, {"gone": true})
++		ok(r.main < 0 and r.n == 1 and r.at >= 4 and r.by[1].took > 0.0 and r.by[2].took > 0.0 and r.by[0].took == 0.0, "flash %d at one somebody else has just finished: the blow misses, and the two beside the player lose %s, %d ticks after the release" % [fl, str(_others(r)), r.at])
++		var none: Dictionary = _go(fl, 0, crowd, {"gone": true})
++		ok(none.n == 0 and _others(none) == [0.0, 0.0], "... off (the control) %s" % str(_others(none)))
++	for how in ["dodge", "guard"]:
++		var d: Dictionary = _go(3, 1, crowd, {"off": how})
++		ok(d.n == 0 and _others(d) == [0.0, 0.0], "a %s on the tick after the release calls it off: the others lose %s" % [how, str(_others(d))])
++
++
++## Let go with nobody in reach to throw it at (the kept target is 20 bh off, and the others are past the 2 bh at which one on you comes first): it still hits those near, at a blow's own tick, once; a
++## dodge or a press of guard calls it off. Only with the kept target: without it the press goes at whoever is near.
++func _nobody() -> void:
++	if not DirHorde.targetOn():
++		return
++	var crowd: Array = [[20.0, 0.0, FODDER, 500.0], [-2.6, 0.0, FODDER, 500.0], [0.5, 2.7, FODDER, 500.0]]
++	var land: int = int(DirBrawl.cfg().heavy.charge.landTicks)
++	for fl in [2, 3]:
++		var r: Dictionary = _go(fl, 1, crowd, {"ticks": 150})
++		var none: Dictionary = _go(fl, 0, crowd, {"ticks": 150})
++		ok(r.main < 0 and r.n == 1 and r.at == land and r.by[1].took > 0.0 and r.by[2].took > 0.0 and none.n == 0 and _others(none) == [0.0, 0.0] and none.main < 0, "flash %d with nobody in reach to throw it at: it comes out %d time in 150 ticks, %d after the release (%d, as a blow), and the two near lose %s; off (the control) %s" % [fl, r.n, r.at, land, str(_others(r)), str(_others(none))])
++	for how in ["dodge", "guard"]:
++		var d: Dictionary = _go(3, 1, crowd, {"off": how})
++		ok(d.n == 0 and _others(d) == [0.0, 0.0], "... a %s on the tick after the release calls it off: the others lose %s" % [how, str(_others(d))])
++	# the player goes down on the way: it goes with them
++	DirChargeAround.setForce(1)
++	var S := _stage(crowd)
++	var A = S.fighters[0]
++	DirChargeAround.swing(S, A, 3)
++	var was: bool = DirChargeAround.coming(A) and DirHorde._handsFull(S, A) and DirOpenHand._blowComing(A)
++	DirHorde._down(S, A)
++	ok(was and not DirChargeAround.coming(A) and not DirHorde._handsFull(S, A), "on its way it counts as a blow (the guard is down and a grab waits), and a player who goes down loses it")
++	SimCore.dispose(S)
++	DirChargeAround.setForce(-1)
++
++
++## On the ground: on open soil, on the steepest dry slope near it, and beside a house. Everybody near is thrown or shoved over it and comes back; nobody goes under it; and the blow itself marks neither
++## the ground nor the house.
++func _ground() -> void:
++	var G := _stage([])
++	var F = load("res://sim/world/tools/find_ground.gd")
++	var flat: Dictionary = F.soil(G, 0.0)
++	var steep: float = float(flat.x)
++	var most_: float = 0.0
++	for j in range(-400, 400):
++		var x: float = SimWrap.wrap(float(flat.x) + float(j) * BH)
++		if WorldTerrain.seaAt(G, x) or WorldTerrain.seaAt(G, SimWrap.wrap(x + 4.0 * BH)):
++			continue
++		var g: float = (WorldTerrain.groundY(G, SimWrap.wrap(x + 3.0 * BH)) - WorldTerrain.groundY(G, x)) / (3.0 * BH)
++		if g > most_ and g < 1.5:
++			most_ = g
++			steep = x
++	var wall: float = -1.0
++	var bi: int = -1
++	for b in G.buildings:
++		if b.alive and float(b.z) <= WorldBrunt.BR_Z_FRONT and -float(b.z) <= WorldBrunt.BR_Z_BACK and not WorldTerrain.seaAt(G, SimWrap.wrap(b.x - 0.5 * b.w - 5.0 * BH)):
++			wall = b.x - 0.5 * b.w
++			bi = b.idx
++			break
++	var w0: Array = _world(G)
++	var seen: bool = false
++	if bi >= 0:
++		WorldStructures.damageBuilding(G, G.buildings[bi], 1.0, null)
++		seen = _world(G)[0] < w0[0]
++	SimCore.dispose(G)
++	ok(flat.ok and most_ > 0.2 and wall >= 0.0 and seen, "ground for these rows: %s; a slope of %.0f degrees at x %.0f; a house whose near wall is at x %.0f (and one point off it is seen)" % [str(flat.why), atan(most_) * 180.0 / PI, steep, wall])
++	for p in [["open soil", float(flat.x), [[1.0, 0.0, FODDER, 500.0], [-1.5, 0.0, FODDER, 500.0], [2.4, 0.0, BRUISER, 500.0]]], ["a steep slope, the others uphill", steep, [[-1.0, 0.0, FODDER, 500.0], [1.5, 0.0, FODDER, 500.0], [2.4, 0.0, FODDER, 500.0]]],
++			["2 bh from a house", wall - 2.0 * BH, [[-1.0, 0.0, FODDER, 500.0], [-2.0, 0.0, FODDER, 500.0], [-2.8, 0.0, FODDER, 500.0]]]]:
++		for fl in [2, 3]:
++			var on: Dictionary = _go(fl, 1, p[2], {"at": p[1], "ticks": 420})
++			var off: Dictionary = _go(fl, 0, p[2], {"at": p[1], "ticks": 20})
++			var got: bool = on.n == 1 and [1, 2].all(func(n): return on.by[n].took > 0.0 and on.by[n].out > (1.0 if fl == 3 else 0.5) and on.by[n].back > 0 and on.by[n].feet == (fl == 3))
++			ok(got and on.under == 0, "%s, flash %d: the others lose %s, are %.1f and %.1f bh farther from the player after 14 ticks%s, back in the fight after %d and %d; ticks under the ground %d (0)" % [p[0], fl, str(_others(on)), on.by[1].out, on.by[2].out, ", off their feet" if fl == 3 else "", on.by[1].back, on.by[2].back, on.under])
++			ok(on.world.size() == 2 and on.world == off.world, "... the houses' hp and the dug ground two ticks after it are as with the switch off (%s)" % str(on.world))
++	var o: Dictionary = _go(3, 1, [[1.0, 0.0, FODDER, 500.0], [-1.5, 0.0, FODDER, 500.0]], {"open": true})
++	ok(o.by[1].took > 0.0 and o.by[1].feet, "one hanging open after a miss is hit as any: it loses %.1f and is off its feet" % o.by[1].took)
++
++
++## What it never touches: the partner and a beaten body still flying (the ground and houses: _ground).
++func _never() -> void:
++	var on: Dictionary = _go(3, 1, [[1.0, 0.0, FODDER, 500.0], [-1.5, 0.5, FODDER, 500.0]], {"partner": [-1.2, 0.0], "ticks": 20})
++	var off: Dictionary = _go(3, 0, [[1.0, 0.0, FODDER, 500.0], [-1.5, 0.5, FODDER, 500.0]], {"partner": [-1.2, 0.0], "ticks": 20})
++	ok(on.n == 1 and on.by[1].took > 0.0 and on.partner == off.partner, "a partner 1.2 bh behind, nearer than the enemy it hits: loses %.1f and moves %.2f bh, as with the switch off (%.1f and %.2f)" % [on.partner[0], on.partner[1], off.partner[0], off.partner[1]])
++	var crowd: Array = [[1.0, 0.0, FODDER, 500.0], [-1.5, 0.0, FODDER, 500.0], [-1.0, 1.0, FODDER, 500.0]]
++	var g1: Dictionary = _go(3, 1, crowd, {"beaten": true, "ticks": 20})
++	var g0: Dictionary = _go(3, 0, crowd, {"beaten": true, "ticks": 20})
++	ok(g1.n == 1 and g1.ghost.size() == 3 and g1.ghost == g0.ghost and String(g1.said[1]) == "1", "a beaten one flying within reach: where it is and what it has left 6 ticks on are as with the switch off (%s), and it isn't counted (%s other)" % [str(g1.ghost == g0.ghost), g1.said[1]])
++	DirHorde.setPushForce(-1)
++	var far: float = float(SimHorde.data().chargeAround.reachBh[2])
++	var S := _stage([[1.0, 0.0, FODDER, 500.0], [-1.5, 0.0, FODDER, 1.0]])   # with no juggle a beaten one still goes away from the player, not through them
++	S.jugOn = false
++	DirChargeAround.setForce(1)
++	var A = S.fighters[0]
++	for k in [SimHorde.seats, SimHorde.seats + 1]:
++		S.fighters[k].hd.phase = 5
++		S.fighters[k].hd.t = S.tick + 1000000
++	var M = S.fighters[SimHorde.seats + 1]
++	DirChargeAround.out(S, A, 3, S.fighters[SimHorde.seats])
++	ok(M.hd.phase == 6 and A.face == 1.0 and (M.vx < 0.0 or (M.rush != null)), "with the juggle off, one beaten behind the player (inside %.1f bh) goes away from them: %.0f a second across, and the player still faces the way they did" % [far, M.vx])
++	SimCore.dispose(S)
++	DirChargeAround.setForce(-1)
++
++
++# --------------------------------------------------------------------------------------------------------------------------- whole runs
++
++## A pad that only charges B to one flash, at whoever it's turned to, on Medium with the swarm on.
++func _run(fl: int, v: int, seed: int, planet: int) -> Dictionary:
++	DirChargeAround.setForce(v)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, PLAYS.merged({"aiLevel": "medium", "planet": planet, "planetSize": "big", "waves": 3}, true))
++	var A = S.fighters[0]
++	var r := {"let": 0, "out": 0, "others": 0, "beat": 0, "ticks": 0, "stuck": 0, "under": 0}
++	var t0: int = -1
++	var reel := {}
++	for t in range(most):
++		A.hp = A.maxhp
++		A.brink = false
++		A.ki = 100.0
++		A.power = 100.0
++		var M = S.fighters[S.horde.mark[0]]
++		if t0 < 0 and A.state == "free" and A.stunTicks == 0 and A.hd.at == 0:
++			t0 = t
++		var i := SimIntent.new()
++		i.mode = 0
++		i.sig = t == t0
++		i.sigHeld = t0 >= 0 and t - t0 < HOLD[fl]
++		if DirBands.dist(A, M) > 3.0 * BH:
++			i.mx = SimMathx.jsign(SimWrap.sdx(A.x, M.x))
++			i.my = clampf((M.y - A.y) / 400.0, -1.0, 1.0)
++		SimCore.step(S, [i, null, null, null, null])
++		r.ticks += 1
++		if t0 >= 0 and t - t0 >= HOLD[fl] + 2 and A.hd.at == 0:
++			t0 = -1
++		for e in S.out.fx:
++			if e.type != "cue":
++				continue
++			if String(e.kind) == "horde_charge" and String(e.text) == "release" and (int(e.source) == fl if fl < 2 else int(e.source) >= 2):
++				r.let += 1
++			elif String(e.kind) == "horde_around":
++				r.out += 1
++				r.others += int(e.source)
++			elif String(e.kind) == "horde_break":
++				r.beat += 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var f = S.fighters[k]
++			reel[k] = int(reel.get(k, 0)) + 1 if not f.out and f.hd.phase == 5 else 0
++			r.stuck += 1 if int(reel[k]) == 420 else 0
++			r.under += 1 if not f.out and f.hd.phase == 5 and f.y < SimFighter.floorFor(S, f, f.x, f.z) - 1.0 else 0
++		if S.horde.over != 0:
++			break
++	SimCore.dispose(S)
++	DirChargeAround.setForce(-1)
++	return r
++
++
++func _runs() -> void:
++	var lv: String = DirAI.level
++	for fl in [1, 2, 3]:
++		var sum: Array = []
++		for v in [0, 1]:
++			var s := {}
++			for p in [7, 4]:
++				var r: Dictionary = _run(fl, v, 21 + p, p)
++				for k in r:
++					s[k] = int(s.get(k, 0)) + int(r[k])
++			sum.append(s)
++			print("  a pad that lets go at flash %d, the switch %s: %d ticks, %d charges let go, %d came out, %d others hit (%.2f each), %d enemies beaten (%.1f a minute)" % [fl, "on" if v == 1 else "off", s.ticks, s.let, s.out, s.others, float(s.others) / maxf(1.0, s.let), s.beat, float(s.beat) * 3600.0 / maxf(1.0, s.ticks)])
++		var on: Dictionary = sum[1]
++		ok(on.let >= 5 and sum[0].out == 0 and on.stuck == 0 and on.under == 0 and (on.out == 0 if fl == 1 else (on.out >= 3 and on.out <= on.let)), "flash %d, two whole runs: %d charges, it came out %d times, never more often than let go (off 0); enemies left lying or reeling for 7 s: %d, ticks one was under the ground: %d (0)" % [fl, on.let, on.out, on.stuck, on.under])
++	DirAI.level = lv
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 7e2fd5e..636f3bf 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -611,6 +611,45 @@
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
+     },
++    "chargeAround": {
++      "type": "object",
++      "description": "A long charge hits everybody around (docs/design/what-a-charge-buys.md; sim/director/charge_around.gd): the reach by the flash in body heights, the others' share of the blow's toughness, and how they leave. Speeds are units a second.",
++      "required": ["enabled", "reachBh", "share", "shove", "throw", "beaten"],
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "reachBh": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 12 }, "minItems": 3, "maxItems": 3 },
++        "share": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
++        "shove": {
++          "type": "object",
++          "required": ["bh", "ticks"],
++          "properties": {
++            "bh": { "type": "number", "minimum": 0, "maximum": 8 },
++            "ticks": { "type": "integer", "minimum": 1, "maximum": 60 }
++          },
++          "additionalProperties": false
++        },
++        "throw": {
++          "type": "object",
++          "required": ["fromFlash", "speed", "riseDeg"],
++          "properties": {
++            "fromFlash": { "type": "integer", "minimum": 1, "maximum": 7 },
++            "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 3000 },
++            "riseDeg": { "type": "number", "minimum": 0, "maximum": 80 }
++          },
++          "additionalProperties": false
++        },
++        "beaten": {
++          "type": "object",
++          "required": ["speed", "riseDeg"],
++          "properties": {
++            "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 3000 },
++            "riseDeg": { "type": "number", "minimum": 0, "maximum": 80 }
++          },
++          "additionalProperties": false
++        }
++      },
++      "additionalProperties": false
++    },
+     "spoils": {
+       "type": "object",
+       "description": "What a pack blow that lands spoils (docs/design/swarm.md section 3; sim/director/horde.gd): the kinds whose blows are small, the live ticks one sets a charge back and how often, and the flash from which a charge outlasts a big one.",
