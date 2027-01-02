@@ -1,0 +1,890 @@
+diff --git a/pile_pads.gd b/pile_pads.gd
+new file mode 100644
+index 0000000..e195149
+--- /dev/null
++++ b/pile_pads.gd
+@@ -0,0 +1,131 @@
++extends RefCounted
++# QA's scripted pads, as qa/godot/pile_reads.gd has them
++var args: Dictionary = {}
++
++
++class Pad:
++	var kind: String = "medium"
++	var seat: int = 0
++	var seed: int = 1
++	var plans: Dictionary = {}
++	var seen: Dictionary = {}
++	var lastPress: int = -1000
++
++
++func _r(seed: int, key: String, n: int) -> float:
++	return SimRng.keyed(seed, key, n)
++
++
++func _near(S: SimState, s: int):
++	var a = S.fighters[s]
++	var best = null
++	var bd: float = INF
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var M = S.fighters[k]
++		if M.out or M.hd.phase == 6:
++			continue
++		var d: float = DirBands.dist(a, M)
++		if d < bd:
++			bd = d
++			best = M
++	return best
++
++
++## Where the pad flies: its kept target, as a person does (the nearest body when it has none, or with --nearest, the first read's pad).
++func _aim(S: SimState, p: Pad):
++	var a = S.fighters[p.seat]
++	if not args.has("nearest") and p.kind != "mixedn" and DirHorde.targetOn() and DirHorde.hasTarget(a):
++		var k: int = int(S.horde.mark[p.seat])
++		if k >= SimHorde.seats and k < SimHorde.placeEnd():
++			var T = S.fighters[k]
++			if not T.out and T.hd.phase != 6:
++				return T
++	return _near(S, p.seat)
++
++
++func _intent(S: SimState, p: Pad, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var a = S.fighters[p.seat]
++	if a.out or a.hd.phase == 7:
++		return i
++	var gap: int = 10 if p.kind == "mash" else 15
++	var defend: float = 0.0 if p.kind == "mash" or p.kind == "open" else 0.5   # (open: the mixed pad that never guards or dodges; react: one who guards every swing from 18 ticks after it's shown)
++	if p.kind == "fly" and t % 120 < 90:   # (one who keeps flying: a second and a half at full speed, half a second of the mixed pad, and round again every 10 s)
++		i.mx = 1.0 if (t / 600) % 2 == 0 else -1.0
++		i.my = 0.4 if (t / 120) % 2 == 0 else -0.4
++		i.dash = true
++		return i
++	var M = _aim(S, p)
++	var reach: float = DirHorde.lungeReach(S)
++	if M != null:
++		var d: float = DirBands.dist(a, M)
++		var dx: float = SimWrap.sdx(a.x, M.x)
++		if d > reach * 0.7:
++			i.mx = 1.0 if dx > 0.0 else -1.0
++			i.my = clampf((M.y - a.y) / 400.0, -1.0, 1.0)
++			i.dash = absf(dx) > 1500.0
++	var target = null
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var f = S.fighters[k]
++		if f.out or f.hd.phase != 3 or S.horde.mark[k] != p.seat:
++			continue
++		var key: int = k * 1000003 + f.hd.at
++		if not p.seen.has(key):
++			p.seen[key] = t
++			var how: int = 0
++			if p.kind == "react":
++				p.plans[key] = [4, f.hd.at]
++				continue
++			if _r(p.seed, "pad.defend", key) < defend:
++				var u: float = _r(p.seed, "pad.how", key)
++				how = 1 if u < 0.6 else (2 if u < 0.8 else 3)
++			p.plans[key] = [how, f.hd.at]
++		if t - int(p.seen[key]) >= 12 and target == null:
++			target = f
++	for key in p.plans.keys():
++		var pl: Array = p.plans[key]
++		var due: int = int(pl[1]) - S.tick
++		if due < -3:
++			p.plans.erase(key)
++			continue
++		match int(pl[0]):
++			1:
++				if due <= 10:
++					i.guard = true
++					i.guardPress = due == 10
++			4:
++				if t - int(p.seen.get(key, t)) >= 18:
++					i.guard = true
++					i.guardPress = t - int(p.seen[key]) == 18
++			2:
++				if due == 4:
++					i.guard = true
++					i.guardPress = true
++			3:
++				if due == 6:
++					i.dodge = true
++	if i.guard or i.dodge:
++		return i
++	if t - p.lastPress >= gap and M != null and (DirBands.dist(a, M) <= reach or target != null):
++		p.lastPress = t
++		if p.kind != "mash" and _r(p.seed, "pad.wide", t) < 0.1:
++			return i
++		if target != null:
++			i.mx = 1.0 if SimWrap.sdx(a.x, target.x) > 0.0 else -1.0
++		var u: float = _r(p.seed, "pad.button", t) if p.kind != "mash" and p.kind != "medium" else 0.0
++		if p.kind == "heavy":
++			# the heavy pad: light 20%, medium 20%, heavy 60%
++			if u < 0.2:
++				i.light = true
++			elif u < 0.4:
++				i.heavy = true
++			else:
++				i.sig = true
++			return i
++		if u < 0.6:
++			i.light = true
++		elif u < 0.8:
++			i.heavy = true
++		else:
++			i.sig = true
++	return i
+diff --git a/pile_row.gd b/pile_row.gd
+new file mode 100644
+index 0000000..866da05
+--- /dev/null
++++ b/pile_row.gd
+@@ -0,0 +1,62 @@
++extends RefCounted
++
++const W_SIDE: int = 189    # DirSwarm's slots from swarm-3 on; on an enemy nothing else writes them, so with an older one they read 0
++const W_START: int = 190
++const W_GONE: int = 198    # DirSwarmFour's: 1 on one that flies off the field; it's at nobody then, so its mark is written as -1
++
++
++## The pack body with these keys (a seat's blow names the one it hit by them), or -1.
++static func _slot(S: SimState, keys: String) -> int:
++	for k in range(SimHorde.seats, S.fighters.size()):
++		if String(S.fighters[k].keys) == keys:
++			return k
++	return -1
++
++
++## 1 when another player is as far from P as the swarm counts them apart (the picture shows less to either side).
++static func _apart(S: SimState, P) -> int:
++	var far: float = float(DirSwarm.cfg().get("seen", {}).get("apartBh", 12.0)) * DirBands.BH
++	for s in range(SimHorde.seats):
++		if S.fighters[s] != P and not S.fighters[s].out and DirBands.dist(P, S.fighters[s]) >= far:
++			return 1
++	return 0
++
++
++static func write(S: SimState, out: FileAccess, t: int, seat: int = -1) -> void:
++	var c: Dictionary = SimHorde.data()
++	var P = S.fighters[maxi(0, seat)]
++	var R = S.horde
++	out.store_line("T,%d,%d,%d,%d,%d,%d,%.2f,%.1f,%.1f,%.1f,%d,%s,%d,%d,%d,%.0f,%d,%d,%d" % [t, S.tick, R.t, R.wave, R.rest, R.up, P.hp, P.x, P.y, P.vx, P.face, P.state, P.hd.at, P.hd.phase, P.hd.taken, P.ki, 1 if P.act.guardSince >= 0 else 0, 1 if S.intro.left > 0 else 0, R.felled] + ",%d" % _apart(S, P))
++	if DirSwarm.on():
++		out.store_line("S,%d,%d,%d,%d,%d" % [t, DirSwarm._g(P, DirSwarm.W_SN), DirSwarm._g(P, DirSwarm.W_SB) - 1, DirSwarm._g(P, DirSwarm.W_CUT) - 1, 1 if DirSwarm._cutDue(S, P) else 0])
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out:
++			continue
++		var d: float = DirBands.dist(f, P) / DirBands.BH
++		var why: String = "-"
++		if f.hd.phase == 2:
++			if P.out or P.hd.phase != 2:
++				why = "player"
++			elif S.tick < f.hd.ready:
++				why = "settle"
++			elif DirSwarm.on():
++				why = "decided" if DirHorde._tg(f, W_START) != 0 else ("far" if d > 8.0 else ("rear" if DirHorde.inRear(f, P) and S.tick < P.hd.ready else "free"))
++			elif d > float(c.play.seenBh):
++				why = "far"
++			elif DirHorde._lane(S, P) < 0:
++				why = "lane"
++			elif DirHorde.rearHeld(S, f):
++				why = "rear"
++			else:
++				why = "free"
++		out.store_line("B,%d,%d,%d,%d,%.2f,%.2f,%.2f,%s,%d,%s,%.2f" % [t, k, f.hd.kind, f.hd.phase, SimWrap.sdx(P.x, f.x) / DirBands.BH, (f.y - P.y) / DirBands.BH, d, why, f.hd.at, f.state, float(f.hd.worth)] + ",%d,%d" % [-1 if DirHorde._tg(f, W_GONE) == 1 else R.mark[k], DirSwarm.post(S, k) + (6 if DirHorde._tg(f, W_SIDE) == 2 and DirSwarm.post(S, k) >= 0 else 0) if DirSwarm.on() else -1] + ",%.2f" % (DirBands.dist(f, S.fighters[clampi(R.mark[k], 0, SimHorde.seats - 1)]) / DirBands.BH))
++	for e in S.out.fx:
++		if e.type == "cue" and (str(e.kind).begins_with("horde") or str(e.kind).begins_with("beam") or str(e.kind).begins_with("stick")):
++			out.store_line("E,%d,%d,%s,%s,%s" % [t, int(e.actor) if e.get("actor") != null else -1, str(e.kind), str(e.text).replace(",", ";"), str(e.get("source")).replace(",", ";") + ("," + str(e.cause) if str(e.kind) == "horde_wind" else "") + (",%d" % _slot(S, str(e.source)) if str(e.kind) == "horde_blow" or (str(e.kind) == "horde_pack" and int(e.actor) < SimHorde.seats) else "")])
++		elif e.type == "transform":
++			out.store_line("F,%d,%d,%d" % [t, int(e.actor), int(round(float(e.dur) * 60.0))])
++		elif e.type == "damage":
++			out.store_line("D,%d,%d,%d,%.3f,%s" % [t, int(e.victim), int(e.attacker), float(e.amount), str(e.kind)])
++		elif e.type == "body_hit":
++			out.store_line("H,%d,%d,%d,%d" % [t, int(e.actor), int(e.target), int(e.attacker)])
+diff --git a/swarm_count.gd b/swarm_count.gd
+new file mode 100644
+index 0000000..b9e0bbb
+--- /dev/null
++++ b/swarm_count.gd
+@@ -0,0 +1,105 @@
++extends SceneTree
++# A count with scripted players: runs of Pile-On with the swarm off (arm 0, today's game) and on (arm 1), the same seeds, one line of text a body a tick (pile_row.gd), read by swarm_read.py.
++#   -- <out folder> --level=easy --pace=slower --pad=mixed --planets=7,4,5,9 --seeds=1 --base=1001 --waves=2 --players=1 --arms=0,1 [--keep] [--set=cutIn.restMul:0.5]
++# --arms: 0 today's game, 1 the swarm, 2 the swarm with its cut-ins off.
++# --pad: mixed, open (never guards), mash, react (guards every swing from 18 ticks after it's shown), fly (flies on at full speed for a second and a half of every two).
++# --keep: the player's body is filled up every tick, so every run is as long as its enemies last; what was lost is added up from the blows.
++const Pads = preload("res://pile_pads.gd")
++const Row = preload("res://pile_row.gd")
++
++
++func _init() -> void:
++	printerr("SWARM start")
++	var a := {"keep": false}
++	var outd: String = ""
++	for s in OS.get_cmdline_user_args():
++		if s.begins_with("--"):
++			a[s.substr(2).get_slice("=", 0)] = s.get_slice("=", 1) if s.contains("=") else true
++		else:
++			outd = s
++	for k in a.keys():
++		if not ["level", "pace", "pad", "planets", "seeds", "base", "waves", "players", "arms", "keep", "set", "places"].has(k):
++			print("SWARM no such word: ", k)
++			quit(3)
++			return
++	SimInputData.load_and_apply()
++	if a.has("set"):
++		for e in String(a.set).split(";"):
++			var at: Dictionary = SimHorde.data().swarm
++			var way: PackedStringArray = e.get_slice(":", 0).split(".")
++			for w in way.slice(0, -1):
++				at = at[w]
++			if not at.has(way[-1]):
++				print("SWARM no such key: ", e)
++				quit(3)
++				return
++			at[way[-1]] = JSON.parse_string(e.substr(e.find(":") + 1))
++			print("SWARM set %s, reads %s" % [e, JSON.stringify(at[way[-1]])])
++	var cuts: bool = bool(SimHorde.data().swarm.cutIn.enabled)
++	for planet in String(a.get("planets", "5")).split(","):
++		for seed_ in range(int(a.get("base", "1001")), int(a.get("base", "1001")) + int(a.get("seeds", "1"))):
++			for arm in String(a.get("arms", "0,1")).split(","):
++				if not ["0", "1", "2"].has(arm):
++					print("SWARM no such arm: ", arm)
++					quit(3)
++					return
++				DirSwarm.setForce(mini(1, int(arm)))
++				if arm != "0":   # (the data as it is read now: the copy of its pace, once a match has made one)
++					SimHorde.data().swarm.cutIn.enabled = arm == "1" and cuts
++				_run(seed_, int(planet), int(arm), outd, a)
++	quit(0)
++
++
++func _run(seed_: int, planet: int, arm: int, outd: String, a: Dictionary) -> void:
++	var level: String = a.get("level", "easy")
++	var pad: String = a.get("pad", "mixed")
++	var pace: String = a.get("pace", "")
++	var two: bool = a.get("players", "1") == "2"
++	var S := SimCore.createSim()
++	var su := {"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": level, "waves": int(a.get("waves", "2")), "planet": planet, "planetGen": 3, "planetSize": "big", "intro": false}
++	if pace != "":
++		su["pace"] = pace
++	if a.has("places"):   # (how many enemies may be on the field; without the word, what the data says)
++		su["places"] = int(a.places)
++	SimCore.newMatch(S, seed_, {"p1": false, "p2": not two}, WorldDefault.apply(su, seed_, true))
++	var h = Pads.new()
++	var pads: Array = []
++	for s in range(2 if two else 1):
++		var p = Pads.Pad.new()
++		p.kind = pad
++		p.seat = s
++		p.seed = seed_ * 31 + s * 977
++		pads.append(p)
++	var set_: String = String(a.get("set", "")).replace(",", " ")
++	var name_: String = "%s%s-%s%s-%d-p%d-%d-%d%s" % [level, "+" + pace if pace != "" else "", pad, ("-keep" if a.keep else "") + ("-four" if int(a.get("places", "3")) == 4 else ""), int(a.get("waves", "2")), planet, seed_, arm, "-" + set_.validate_filename() if set_ != "" else ""]
++	var out: Array = []
++	for s in range(pads.size()):
++		out.append(FileAccess.open("%s/%s%s.csv" % [outd, name_, "-b" if s == 1 else ""], FileAccess.WRITE))
++	var c: Dictionary = SimHorde.data()
++	out[0].store_line("I,%s,%s,%s,%d,%d,%d,%d,%d,%.1f,%d,%s,%d" % [level, pace if pace != "" else "-", pad, planet, seed_, arm, pads.size(), int(a.get("waves", "2")), S.fighters[0].maxhp, 1 if a.keep else 0, set_ if set_ != "" else "-", SimHorde.placeEnd() - SimHorde.seats])
++	if pads.size() == 2:
++		out[1].store_line("I,%s,%s,%s,%d,%d,%d,%d,%d,%.1f,%d,%s,%d" % [level, pace if pace != "" else "-", pad, planet, seed_, arm, pads.size(), int(a.get("waves", "2")), S.fighters[1].maxhp, 1 if a.keep else 0, set_ if set_ != "" else "-", SimHorde.placeEnd() - SimHorde.seats])
++	var ins: Array = []
++	ins.resize(S.fighters.size())
++	var t: int = 0
++	var lost: float = 0.0
++	while t < 60 * 60 * 9 and S.horde.over == 0:
++		for p in pads:
++			if a.keep:
++				S.fighters[p.seat].hp = S.fighters[p.seat].maxhp
++				S.fighters[p.seat].brink = false
++			ins[p.seat] = h._intent(S, p, t)
++		SimCore.step(S, ins)
++		for s in range(pads.size()):
++			Row.write(S, out[s], t, s)
++		for e in S.out.fx:
++			if e.type == "damage" and int(e.victim) == 0 and int(e.attacker) >= 2:
++				lost += float(e.amount)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		t += 1
++	# what it really played: the switch as the game reads it, the numbers of the level and the pace, and how it ended
++	print("SWARM run %s: places %d, swarm on %s, cut-ins %s, level %s, pace '%s', lanes %d, gap %d, columns %d, players %d, kept whole %s | ended %d in wave %d of %d at %.0f s, body lost %.0f of %.0f, hash %s" % [name_, SimHorde.placeEnd() - SimHorde.seats, str(DirSwarm.on()), str(DirSwarm.on() and bool(DirSwarm.cfg().cutIn.enabled)), DirHorde.level(), S.pace, DirHorde.perPlayer(), DirHorde.gapTicks(S), WorldPlanetSize.colsOf(su), DirHorde.pads(S), str(a.keep), S.horde.over, S.horde.wave, DirHorde.runCount(S), float(t) / 60.0, lost, S.fighters[0].maxhp, SimHash.stateHash(S).gameplay])
++	for o in out:
++		o.close()
++	SimCore.dispose(S)
+diff --git a/swarm_pack.py b/swarm_pack.py
+new file mode 100644
+index 0000000..adac58e
+--- /dev/null
++++ b/swarm_pack.py
+@@ -0,0 +1,61 @@
++# swarm_pack.py <csv...>: prints the files for a log, packed, between CSV-BEGIN and CSV-END. By columns: for each kind of line and each enemy, every column by itself, numbers as the step from the one before. Nothing is lost:
++# each file is unpacked again and compared before it's printed. swarm_pack.py --unpack <log> <folder> gets them back.
++import sys,lzma,re,base64,collections
++NUM=re.compile(r'-?\d+(\.\d+)?$')
++def enc(col):
++    dec={len(v.split('.')[1]) if '.' in v else 0 for v in col} if all(NUM.match(v) for v in col) else None
++    if dec and len(dec)==1 and not any(v.startswith('-0') and not v.strip('-0.') for v in col):
++        k=dec.pop(); n=[int(v.replace('.','')) for v in col]; return 'n%d:'%k+','.join(map(str,[n[0]]+[b-a for a,b in zip(n,n[1:])]))
++    out=[]; last=None
++    for v in col: out.append('' if v==last else '='+v); last=v
++    return 's:'+','.join(out)
++def decol(s):
++    h,b=s.split(':',1); a=b.split(',')
++    if h[0]=='n':
++        k=int(h[1:]); x=0; r=[]
++        for v in a:
++            x+=int(v); t=str(abs(x)).rjust(k+1,'0'); r.append(('-' if x<0 else '')+(t[:-k]+'.'+t[-k:] if k else t))
++        return r
++    r=[]; last=None
++    for v in a: last=v[1:] if v else last; r.append(last)
++    return r
++def pack(files):
++    o=[]
++    for name,text in files:
++        L=text.split('\n'); g=collections.OrderedDict(); order=[]
++        for l in L:
++            a=l.split(','); k=(a[0],a[2] if a[0]=='B' and len(a)>2 else '',len(a)); g.setdefault(k,[]).append(a); order.append(k)
++        ks=list(g); ix={k:i for i,k in enumerate(ks)}
++        o.append('#%s\t%d\t%s'%(name,len(ks),enc([str(ix[k]) for k in order])))
++        for k in ks:
++            o.append('%d\t%s'%(k[2],'\t'.join(enc(list(c)) for c in zip(*g[k]))))
++    return '\n'.join(o)
++def unpack(t):
++    L=t.split('\n'); i=0
++    while i<len(L):
++        name,n,order=L[i][1:].split('\t'); i+=1; G=[]
++        for _ in range(int(n)):
++            G.append(iter(list(zip(*[decol(c) for c in L[i].split('\t')[1:]])))); i+=1
++        yield name,'\n'.join(','.join(next(G[int(x)])) for x in decol(order))
++def main(a):
++    import os
++    if a[:1]==['--unpack']:   # --unpack <log> <folder>: the files printed between CSV-BEGIN and CSV-END, with or without a time before each line
++        on=False; name=None; b=[]; n=0; os.makedirs(a[2],exist_ok=True)
++        def done():
++            nonlocal n
++            if name:
++                for f,t in unpack(lzma.decompress(base64.b64decode(''.join(b))).decode()): open(os.path.join(a[2],re.sub(r'[^A-Za-z0-9+._-]','_',f)[-120:]),'w',encoding='utf-8',newline='').write(t); n+=1
++        for l in open(a[1],encoding='utf-8',errors='replace'):
++            l=re.sub(r'^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ','',l.rstrip('\r\n'))
++            if l=='CSV-BEGIN': on=True
++            elif l=='CSV-END': done(); print(n,'files'); return 0
++            elif on and l.startswith('@'): done(); name=l[1:]; b=[]
++            elif on: b.append(l)
++        print('no CSV-END: the log stops early; only the files before its last one are out:',n); return 1
++    print('CSV-BEGIN'); size=0
++    for p in a:
++        F=[(os.path.basename(p),open(p,encoding='utf-8',newline='').read())]; t=pack(F)
++        assert list(unpack(t))==F,'does not come back the same: '+p
++        z=base64.b64encode(lzma.compress(t.encode(),preset=9)).decode(); size+=len(z); print('@'+F[0][0]); print('\n'.join(z[i:i+180] for i in range(0,len(z),180)))
++    print('CSV-END'); print('swarm_pack: %d files, %.1f MB'%(len(a),size/1e6)); return 0
++if __name__=='__main__': sys.exit(main(sys.argv[1:]))
+diff --git a/swarm_read.py b/swarm_read.py
+new file mode 100644
+index 0000000..d0b2786
+--- /dev/null
++++ b/swarm_read.py
+@@ -0,0 +1,501 @@
++# python swarm_read.py <csv...>: the one reader (and --test: its own test on made-up matches). docs/design/swarm.md section 5's rows (and swarm-design.md section 5's for slice 1) from pile_count.gd's or swarm_count.gd's lines. One table a file, then the mean by arm.
++import sys,collections,statistics as st,math
++BH=75.0
++def load(p):
++    r=dict(T=[],B=collections.defaultdict(dict),E=[],D=[],H=[],F=[],S={},I=None)
++    for l in open(p):
++        a=l.rstrip('\n').split(',')
++        c=a[0]
++        if c=='I': r['I']=dict(level=a[1],pace=a[2],pad=a[3],planet=int(a[4]),seed=int(a[5]),arm=int(a[6]),players=int(a[7]),waves=int(a[8]),maxhp=float(a[9]),keep=int(a[10]) if len(a)>10 else None,set=a[11] if len(a)>11 else '-',places=int(a[12]) if len(a)>12 else 3)
++        elif c=='T': r['T'].append(dict(t=int(a[1]),tick=int(a[2]),run=int(a[3]),wave=int(a[4]),rest=int(a[5]),hp=float(a[7]),x=float(a[8]),y=float(a[9]),face=int(float(a[11])),at=int(a[13]),ph=int(a[14]),intro=int(a[18]),felled=int(a[19]) if len(a)>19 else None,ap=int(a[20]) if len(a)>20 else 0))
++        elif c=='B': r['B'][int(a[1])][int(a[2])]=dict(kind=int(a[3]),ph=int(a[4]),dx=float(a[5]),dy=float(a[6]),d=float(a[7]),why=a[8],at=int(a[9]),worth=float(a[11]),mark=int(a[12]) if len(a)>12 else 0,post=int(a[13]) if len(a)>13 else -1,dm=float(a[14]) if len(a)>14 else float(a[7]))
++        elif c=='E': r['E'].append((int(a[1]),int(a[2]),a[3],a[4],a[5],a[6] if len(a)>6 else ''))
++        elif c=='D': r['D'].append((int(a[1]),int(a[2]),int(a[3]),float(a[4]),a[5]))
++        elif c=='F': r['F'].append((int(a[1]),int(a[2]),int(a[3])))
++        elif c=='H': r['H'].append((int(a[1]),int(a[2]),int(a[3]),int(a[4])))
++        elif c=='S': r['S'][int(a[1])]=(int(a[2]),int(a[3]),int(a[4]),int(a[5]))
++    return r
++def pct(a,b): return 100.0*a/b if b else float('nan')
++def adiff(a,b): d=abs(a-b)%360; return min(d,360-d)
++POSTS=["close","off","shoulder","above","below","far"]
++def circling(T,B,wind,span,seat):
++    # docs/design/swarm.md section 5, row 6: each enemy by itself. A tick counts while it waits in reach (phase 2, at most 8 body heights; up to 12 ticks of something else don't end the stretch, they just aren't counted),
++    # at least 1 from the player, who flies at most 25 a second. Ticks in which a hit holds everybody still aren't counted. Gives (ticks going round, ticks counted, left out: under 1, left out: player fast, the turning of each enemy per tick)
++    by={x['t']:x for x in T}; n=go=close=fast=0; rows=collections.defaultdict(lambda:[0,0])   # (place -> ticks going round, ticks counted)
++    swing=collections.defaultdict(list)
++    for t,k in wind: swing[k].append(by[t]['run'])
++    for k in range(2,16):
++        run=[]; gap=0; lastw=None
++        def shut():
++            nonlocal n,go
++            n+=len(run); hit=[False]*len(run); add=0.0
++            for i,(c,a,_) in enumerate(run):
++                add+=a
++                if i>=60: add-=run[i-60][1]
++                if i>=59 and abs(add)>=45.0-1e-9 and not any(c<s<=c+60 for s in swing[k]):
++                    for j in range(i-59,i+1): hit[j]=True
++            go+=sum(hit)
++            for h,(_,_,q) in zip(hit,run): rows[q][0]+=h; rows[q][1]+=1
++            run.clear()
++        for t in sorted(span):
++            b=B.get(t,{}).get(k); b0=B.get(t-1,{}).get(k); P=by[t]; Q=by.get(t-1)
++            if P['wave']!=lastw: shut(); gap=0; lastw=P['wave']
++            if Q and Q['run']==P['run']: continue
++            if not b or b['ph']!=2 or b['mark']!=seat or not b0 or b0['ph']!=2 or not Q:
++                if not b or b['ph']!=2 or b['mark']!=seat: shut(); gap=0
++                continue
++            if b['dm']>8.0:
++                gap+=1
++                if gap>12: shut()
++                continue
++            px,py=(P['x']-Q['x'])/BH,(P['y']-Q['y'])/BH
++            if math.hypot(px,py)*60>25: fast+=1; gap+=1
++            elif min(b['d'],b0['d'])<1.0: close+=1; gap+=1
++            else:
++                turn=lambda ax,ay,bx,by_:(math.degrees(math.atan2(by_,bx)-math.atan2(ay,ax))+180)%360-180
++                a=turn(b0['dx'],b0['dy'],b['dx'],b['dy']); o=turn(b0['dx'],b0['dy'],b['dx']+px,b['dy']+py)
++                gap=0; run.append((P['run'],math.copysign(min(abs(a),abs(o)),a) if a*o>0 else 0.0,POSTS[b['post']%6] if b['post']>=0 else '-')); continue
++            if gap>12: shut()
++        shut()
++    return go,n,close,fast,rows
++PLACE=[[(2.25,0)],[(4.25,0)],[(-0.95,2.65),(-0.95,-1.9)],[(2,2.8)],[(1.9,-1.75)],[(6.5,0)]]   # the posts, and today's game has none
++def waiting(by,B,span,seat):
++    # how fast a waiting enemy flies, in body heights a second: [in its place, on its way back there after its own swing]. It has got there within a body height of its place, or 60 ticks after the swing
++    there={}; prev={}; out=([],[]); flew=-999; calm=[]
++    for t in sorted(by):
++        P,Q=by[t],by.get(t-1)
++        px,py=((P['x']-Q['x'])/BH,(P['y']-Q['y'])/BH) if Q and Q['run']!=P['run'] else (0,0)
++        if 0.2<math.hypot(px,py)<8: flew=t
++        for k in range(2,16):   # (a beaten body in a flight slot never waits)
++            b=B.get(t,{}).get(k); b0=B.get(t-1,{}).get(k); was=prev.get(k,0); prev[k]=b['ph'] if b else 0
++            if not b or b['ph']!=2 or b['mark']!=seat: continue
++            if was!=2: there[k]=-1 if was not in (3,4,5) else t+60
++            if 0<=there.get(k,-1):
++                q=b['post']; side=-1 if q>=6 else 1
++                if t>=there[k] or q>=0 and any(math.hypot(b['dx']-x*side,b['dy']-y)<=1 for x,y in PLACE[q%6]): there[k]=-1
++            if t in span and b0 and b0['ph']==2 and Q and Q['run']!=P['run']:
++                v=math.hypot(px+b['dx']-b0['dx'],py+b['dy']-b0['dy'])
++                if v<8:
++                    out[there.get(k,-1)>=0].append(v*60)
++                    if there.get(k,-1)<0 and t-flew>60: calm.append(v*60)
++    return out[0],out[1],calm
++def read(p,seat=0):
++    r=load(p); T=r['T']; B=r['B']; by={x['t']:x for x in T}; I=r['I'] or {}
++    play=[x for x in T if x['wave']>0 and x['rest']==0 and x['ph']==2 and x['intro']==0]; pt=[x['t'] for x in play]; ps=set(pt); pl=ps|{t+1 for t in pt if t+1 in by}
++    o=collections.OrderedDict(); n=len(pt); sec=n/60.0; mi=sec/60.0
++    mine=lambda t:{k:b for k,b in B.get(t,{}).items() if b['mark']==seat or b['ph']==6}
++    alive=lambda b:b['ph'] in (1,2,3,4,5)
++    # between the first enemy and the last: a wave's ticks from the first one in the fight to the last one's end
++    span=set()
++    for w in sorted(set(x['wave'] for x in play)):
++        ts=[x['t'] for x in play if x['wave']==w and any(b['ph'] in (2,3,4,5) for b in B.get(x['t'],{}).values())]
++        if ts: span.update(t for t in range(ts[0],ts[-1]+1) if t in ps)
++    two=none=0; out_={}; longfar=0; wait=collections.Counter(); away=collections.Counter(); longest=0; same=0; samerun=collections.Counter(); ready2=[]; ready2b=[]; speed=[]; dist=collections.Counter(); tt=0; run0=0; most0=0; sharepost=0; changes=0; deals=0; side3=[0,0]; off3=[0,0]; threes=[0,0]; behind=waits=0; lastpost={}; why=collections.Counter(); ph=collections.Counter()
++    ang={}
++    # what held each wait, tick by tick: [first tick, enemy, its place, whether it has to step in, the player read, {what: ticks}, all of it as a line for the list]
++    cur={}; held=[]; starts=[(e[0],int(e[1]),math.degrees(math.atan2(B[e[0]][int(e[1])]['dy'],B[e[0]][int(e[1])]['dx']))) for e in r['E'] if e[2]=='horde_wind' and int(e[1]) in B.get(e[0],{})]; near_=collections.defaultdict(list)
++    for s_ in starts:
++        for u in range(s_[0]-32,s_[0]+16): near_[u].append(s_)
++    def holds(t,k,b):
++        if b['why'] not in ('free','far'): return {'settle':'resting'}.get(b['why'],b['why'])
++        if abs(b['dx'])>(3 if by[t]['ap'] else 5): return 'outside aside'
++        if b['dy']>3.2 or b['dy']<-2: return 'outside above' if b['dy']>0 else 'outside below'
++        a=math.degrees(math.atan2(b['dy'],b['dx'])); return 'another from its side' if any(j!=k and adiff(c,a)<35 for _,j,c in near_[t]) else 'free, in the picture'
++    def fin(k):
++        c=cur.pop(k,None)
++        if c and c[6]: held.append(c[6])
++    wave0=None
++    for t in sorted(span):
++        if by[t]['wave']!=wave0:
++            for k in list(cur): fin(k)
++            wave0=by[t]['wave']; wait.clear(); away.clear(); samerun.clear(); ang.clear(); lastpost.clear(); side3=[0,0]; off3=[0,0]
++        m=mine(t); at=[k for k,b in m.items() if b['ph'] in (3,4)]
++        two+=len(at)>=2; none+=len(at)==0
++        for k in range(2,16):
++            b=m.get(k)
++            b=B.get(t,{}).get(k)
++            if not b or b['ph']!=2: fin(k); wait[k]=away[k]=0
++            elif b['dm']<=8.0:   # (within reach of the one it's at: that may be the other player for a while)
++                out_[k]=(wait[k]>0 and out_.get(k,False)) or b['post']%6==5 and b['post']>=0 or b['post']%6==1 and by[t]['ap']==1   # (its place is outside what the picture shows: it has to step in)
++                wait[k]+=1+away[k]
++                c_=cur.setdefault(k,[t,k,'-',False,seat,collections.Counter(),None]); c_[5]['out of reach']+=away[k]; c_[5][holds(t,k,b)]+=1; c_[2]=POSTS[b['post']%6] if b['post']>=0 else '-'; c_[3]=out_[k]; away[k]=0
++                if b['mark']==seat: c_[6]=(wait[k],c_[0],k,c_[2],c_[3],seat,collections.Counter(c_[5]))   # (as rows 3 and 3b: up to the last tick it's at this player)
++                if b['mark']==seat and out_[k]: longfar=max(longfar,wait[k])
++                elif b['mark']==seat: longest=max(longest,wait[k])
++            else:
++                away[k]+=1
++                if away[k]>12: fin(k); wait[k]=0; away[k]=0
++        if sum(1 for b in m.values() if b['ph'] in (4,5))>=2: ready2.append(t)
++        if sum(1 for b in m.values() if b['ph'] in (4,5,6,8))>=2: ready2b.append(t)
++        # three who wait, all on one side: less than 35 degrees from level (docs/design/swarm.md), on the same hand
++        w3=[b for b in m.values() if b['ph']==2 and b['d']<=8.0]; hand=len(w3)>=3 and len(set(b['dx']>0 for b in w3))==1
++        for n,yes in ((0,hand and all(abs(b['dy'])<0.700*abs(b['dx']) for b in w3)),(1,hand)):   # (up to 12 ticks of something else don't end it)
++            if yes: side3[n]+=1+off3[n]; off3[n]=0; threes[n]+=side3[n]>60
++            else:
++                off3[n]+=1
++                if off3[n]>12: side3[n]=off3[n]=0
++        behind+=sum(1 for b in w3 if b['dx']*by[t]['face']<0 and abs(b['dx'])>=0.5*b['d'] and b['d']<=4.0); waits+=len(w3)
++        P=by[t]; Q=by.get(t-1); m0=mine(t-1)
++        w={}
++        for k,b in m.items():
++            if b['ph'] in (1,2,3,4,5): ph[b['ph']]+=1
++            if b['ph']==2: why[b['why']]+=1; dist['<=1.5' if b['d']<=1.5 else '1.5-4' if b['d']<=4 else '4-8' if b['d']<=8 else '>8']+=1
++            b0=m0.get(k)
++            if b['ph']==2 and b0 and b0['ph']==2 and Q and Q['run']!=P['run']:
++                vx=(P['x']-Q['x'])+(b['dx']-b0['dx'])*BH; vy=(P['y']-Q['y'])+(b['dy']-b0['dy'])*BH
++                if abs(vx)<600: speed.append(math.hypot(vx,vy)/BH*60)
++                a1=math.atan2(b['dy'],b['dx']); a0=math.atan2(b0['dy'],b0['dx']); d=(a1-a0+math.pi)%(2*math.pi)-math.pi; w[k]=d*60
++        # a pair going round the same way at the same pace: their turning, evened out over 15 ticks, within a quarter of each other and over 0.5 rad a second, for over 1 s
++        if Q and Q['run']==P['run']: w=dict(ang)
++        for k,v in w.items(): ang[k]=ang.get(k,v)*(14/15)+v/15
++        for k in list(ang):
++            if k not in w: del ang[k]
++        ks=sorted(ang)
++        for i,a in enumerate(ks):
++            for b in ks[i+1:]:
++                u,v=ang[a],ang[b]
++                if u*v>0 and min(abs(u),abs(v))>0.5 and abs(u-v)<=0.25*max(abs(u),abs(v)): samerun[(a,b)]+=1
++                else: samerun[(a,b)]=0
++        for key in list(samerun):
++            if key[0] not in ang or key[1] not in ang: del samerun[key]
++        same+=any(v>60 for v in samerun.values())
++        po=[b['post'] for b in m.values() if b['post']>=0 and b['ph'] in (2,3,4,5)]
++        sharepost+=len(po)!=len(set(po))
++        for k,b in m.items():
++            if b['post']>=0 and b['ph'] in (2,3,4,5):
++                if k in lastpost and lastpost[k]!=b['post']: changes+=lastpost[k]//6==b['post']//6; deals+=lastpost[k]//6!=b['post']//6
++                lastpost[k]=b['post']
++            elif b['ph'] in (1,6,7,8): lastpost.pop(k,None)
++    N=len(span)
++    wind=[(e[0],e[1],e[4],e[5]) for e in r['E'] if e[2]=='horde_wind' and e[0] in ps and B[e[0]].get(e[1],{}).get('mark',seat)==seat]
++    pack=[e for e in r['E'] if e[2]=='horde_pack' and e[0] in pl and (e[1]==seat if e[1]<2 else B[e[0]].get(e[1],{}).get('mark',seat)==seat)]   # (landed: the player's own; missed: the enemy's, by whom it's at)
++    dir_={}
++    for t,k,_,_ in wind:
++        b=B[t].get(k)
++        if b: dir_[(t,k)]=(math.degrees(math.atan2(b['dy'],b['dx'])),b['d'])
++    near=0
++    for t,k,_,_ in wind:
++        near+=any(k2!=k and abs(t2-t)<=24 and (t,k) in dir_ and (t2,k2) in dir_ and adiff(dir_[(t,k)][0],dir_[(t2,k2)][0])>=35 for t2,k2,_,_ in wind)
++    ws=sorted(t for t,_,_,_ in wind)
++    g=[(b-a)/60 for a,b in zip(ws,ws[1:]) if by[a]['wave']==by[b]['wave']]
++    groups=[ws[0]] if ws else []
++    last=ws[0] if ws else 0
++    for t in ws[1:]:
++        if t-last>24: groups.append(t)
++        last=t
++    gg=[(b-a)/60 for a,b in zip(groups,groups[1:]) if by[a]['wave']==by[b]['wave']]
++    spread=lambda v: st.pstdev(v)/st.mean(v) if len(v)>2 and st.mean(v)>0 else float('nan')
++    # the longest time from one moment with two or more open to the next
++    def longest_without(rd):
++        out=0
++        a=None; rd=set(rd)
++        for t in sorted(span):
++            if t-1 not in span or t in rd: a=t   # (a stretch begins: a wave, or the player is up again)
++            out=max(out,(t-a)/60)
++        return out
++    gapm=longest_without(ready2); rd=sorted(ready2); moments=[t for i,t in enumerate(rd) if i==0 or t-rd[i-1]>1]
++    hits=[e for e in pack if e[3] in ('hit','guarded') ]
++    falls=[(t+1,k) for t in pt if t+1 in by for k,b in B.get(t,{}).items() if k<2+I.get('places',3) and b['ph'] in (1,2,3,4,5) and b['mark']==seat and B.get(t+1,{}).get(k,{'ph':0})['ph'] in (0,6,8)]
++    down=collections.Counter(e[3] for e in pack); ended=sum(down.values())
++    lost=sum(d[3] for d in r['D'] if d[1]==seat and d[2]>=2 and d[0] in pl); mh=I.get('maxhp') or max(x['hp'] for x in T)
++    o['swings a minute']=len(wind)/mi if mi else 0
++    o['A1 two or more at you, % of time']=pct(two,N)
++    o['A2 nobody at you, % of time']=pct(none,N)
++    o['A3 longest an enemy in reach just waits, s']=longest/60
++    for k in list(cur): fin(k)
++    o['_waits']=sorted(held,key=lambda x:-x[0])[:3]
++    o['A3b longest one waits who has to step into the picture, s']=longfar/60
++    o['A4 swings a minute within 24 ticks of another\'s, from another side (35 degrees)']=near/mi if mi else 0
++    o['A4b ... of all swings, %']=pct(near,len(wind))
++    o['A4c ... with 60 degrees for another side']=sum(any(k2!=k and abs(t2-t)<=24 and (t,k) in dir_ and (t2,k2) in dir_ and adiff(dir_[(t,k)][0],dir_[(t2,k2)][0])>=60 for t2,k2,_,_ in wind) for t,k,_,_ in wind)/mi if mi else 0
++    o['two from one side (under 35 degrees) less than 24 ticks apart, pairs']=sum(1 for i,(t,k,_,_) in enumerate(wind) for t2,k2,_,_ in wind[i+1:] if k2!=k and abs(t2-t)<24 and (t,k) in dir_ and (t2,k2) in dir_ and adiff(dir_[(t,k)][0],dir_[(t2,k2)][0])<35)
++    # swings started in each whole 5 s of a wave: the busiest fifth against the quietest, printed only
++    five=[]
++    for w in set(by[t]['wave'] for t in span):
++        sp=sorted(t for t in span if by[t]['wave']==w); five+=[sum(1 for x in ws if a<=x<a+300) for a in range(sp[0],sp[-1]-298,300)]
++    five.sort(); q=max(1,len(five)//5)
++    o['swings in 5 s, the quietest fifth']=st.mean(five[:q]) if five else float('nan'); o['... the busiest fifth']=st.mean(five[-q:]) if five else float('nan')
++    o['... the busiest against the quietest, times (2 or more once the plays are in)']=o['... the busiest fifth']/o['swings in 5 s, the quietest fifth'] if five and o['swings in 5 s, the quietest fifth'] else float('nan')
++    o['_swings']=[(by[t]['tick'],k,seat,round(dir_[(t,k)][0]) if (t,k) in dir_ else None,by[t]['face'],w or 'queue') for t,k,_,w in wind]
++    o['_attacks']=[round(v*60) for v in gg]
++    o['spread of the time between attacks (no bar)']=spread(gg)
++    c6=circling(T,B,[(e[0],e[1]) for e in r['E'] if e[2]=='horde_wind' and e[0] in by],span,seat)   # (a swing at the other player is a swing too)
++    o['A6 circling: of the time enemies wait in reach, going round you with no swing to follow, %']=pct(c6[0],c6[1])
++    o['_round']={k:tuple(v) for k,v in c6[4].items()}
++    o['A6b ... the seconds of waiting it is out of']=c6[1]/60
++    o['A6c ... left out: nearer than 1, s']=c6[2]/60
++    o['A6d ... left out: the player over 25 a second, s']=c6[3]/60
++    o['two go round alike for over 1 s, % of time (no bar)']=pct(same,N)
++    o['A7 longest without two open or reeling at once, s']=gapm; o['... the longest with beaten ones in flight counted too']=longest_without(ready2b)
++    o['A7b such moments a minute']=len(moments)/mi if mi else 0
++    o['enemies beaten a minute (each once, at the blow, by whom it was at)']=len(falls)/mi if mi else 0
++    if T and T[-1]['felled'] is not None: o['... felled by the game\'s own count, whoever beat them']=T[-1]['felled']/mi if mi else 0
++    wl=collections.Counter(x['wave'] for x in T if x['wave']>0 and x['rest']==0 and x['intro']==0); o['a wave, s']=st.mean(v/60 for v in wl.values()) if wl else 0
++    a,b_,c_=waiting(by,B,span,seat); mean=lambda v:st.mean(v) if v else float('nan')
++    o['speed of one who waits in its place, bh a second (bar 6)']=mean(a)
++    o['... on its way back there after its own swing']=mean(b_)
++    o['... in its place, the player not over 12 a second for a second']=mean(c_)
++    o['... in its place, % of its waiting']=pct(len(a),len(a)+len(b_))
++    o['body lost, %']=pct(lost,mh); o['hits taken a minute']=sum(1 for e in pack if e[3]=='hit')/mi if mi else 0
++    big={}
++    for d in r['D']:
++        if d[1]==seat and d[2]>=2 and d[0] in pl:
++            q=(B.get(d[0],{}).get(d[2]) or B.get(d[0]-1,{}).get(d[2]) or {}).get('kind',0); big[q]=max(big.get(q,0),pct(d[3],mh))
++    for q,w in ((1,'a small one (limit 1)'),(2,'a big one (limit 3)'),(3,'a fast one (limit 1)'),(0,'an enemy not in its row')):
++        if q in big or q in (1,2): o['largest hit by '+w+', % of the body']=big.get(q,0)
++    # how many enemies each player has: in the fight (in reach or not, resting, swinging, open or reeling), over the ticks between a wave's first and its last; and dealt to it, on every tick of a wave, up or down
++    if I.get('players')==2:
++        c=collections.Counter(min(4,sum(1 for b in B.get(t,{}).values() if b['mark']==seat and b['ph'] in (2,3,4,5))) for t in span)
++        for q in range(4): o['P%d %s at this player, in 100 of the time'%(q,['nobody','one','two','three'][q])]=pct(c[q],len(span))
++        o['P4 more than three at this player or on their way, ticks (must be 0), the largest']=sum(1 for x in T if x['wave']>0 and x['rest']==0 and sum(1 for b in B.get(x['t'],{}).values() if b['mark']==seat and b['ph'] in (1,2,3,4,5))>3)
++        o['P5 on the field at once, both players\' together, the largest']=max([sum(1 for b in B.get(x['t'],{}).values() if b['ph'] in (1,2,3,4,5)) for x in T] or [0])
++        o['P6 flying off the field, ticks']=sum(1 for v in B.values() for b in v.values() if b['mark']==-1)
++    o['largest hit, % of the body']=max([pct(d[3],mh) for d in r['D'] if d[1]==seat and d[2]>=2 and d[0] in pl] or [0])
++    # openings: a swing that ran its course leaves the enemy open beside the player
++    opened=[0,0]; prev={}
++    for t in sorted(span):
++        for k,b in mine(t).items():
++            if b['ph']==4 and prev.get(k)!=4: opened[0]+=1; opened[1]+=b['d']<=2.0
++            prev[k]=b['ph']
++    o['swings that end open within 2 bh of you, %']=pct(opened[1],len(wind))
++    launched=[e for e in falls]; struck=set(h[1] for h in r['H'])
++    o['thrown bodies that strike another, a minute']=len([h for h in r['H'] if h[0] in pl and (h[3]==seat or I.get('players',1)==1)])/mi if mi else 0
++    o['swings spoiled before they land, %']=pct(len(wind)-ended,len(wind))
++    o['warning, least, ticks']=min([B[t][k]['at']-by[t]['tick'] for t,k,_,_ in wind if k in B[t] and B[t][k]['ph']==3] or [0])
++    xy=[B[t][k] for t,k,_,_ in wind if k in B[t]]
++    o['begun outside 8 aside, 5 up, 2 down']=sum(1 for b in xy if abs(b['dx'])>8 or b['dy']>5 or b['dy']<-2)
++    def past(b,t,m): return abs(b['dx'])>(3 if by[t]['ap'] else 5)+m or not -2-m<=b['dy']<=3.2+m
++    o['begun outside what the picture shows: 5 aside (3 with the two apart), 3.2 up, 2 down']=sum(1 for t,k,_,_ in wind if k in B[t] and past(B[t][k],t,0))
++    o['... of all swings, % (bar 0.5)']=pct(o['begun outside what the picture shows: 5 aside (3 with the two apart), 3.2 up, 2 down'],len(wind))
++    o['... by more than half a body height']=sum(1 for t,k,_,_ in wind if k in B[t] and past(B[t][k],t,0.5))
++    dec=sum(1 for t in span for k,b in B.get(t,{}).items() if b['ph']==2 and b['why']=='decided' and b['mark']==seat and B.get(t-1,{}).get(k,{'why':''})['why']!='decided')
++    gone=sum(1 for t in span for k,b in B.get(t,{}).items() if b['ph']==2 and b['why']!='decided' and B.get(t-1,{}).get(k,{'why':'','ph':0})['why']=='decided' and B[t-1][k]['ph']==2 and B[t-1][k]['mark']==seat)
++    o['called off before they showed, by nobody\'s blow, % of those decided on']=pct(gone,dec)
++    o['begun over 2 bh below']=sum(1 for b in xy if b['dy']<-2)
++    o['begun from behind, %']=pct(sum(1 for t,k,_,s in wind if k in B[t] and B[t][k]['dx']*by[t]['face']<0 and abs(B[t][k]['dx'])>=0.5*B[t][k]['d']),len(wind))
++    o['a waiting enemy behind you within 4 bh, % of the waiting']=pct(behind,waits)
++    o['three wait on one side for over 1 s, ticks']=threes[0]; o['... left or right of you, at any height']=threes[1]
++    hold=[(t,t+n) for t,k,n in r['F'] if k==seat]
++    o['changes of form']=len(hold)
++    
++    def full(e):   # its own whole warning: by its kind, and from behind
++        k=int(e[5]) if str(e[5]).isdigit() else -1; w=[x for x in wind if x[1]==k and x[0]<=e[0]]; kind=next((B[t][k]['kind'] for t in range(e[0],e[0]-4,-1) if k in B.get(t,{})),1); slow=8 if I.get('pace')=='slower' else 0
++        n=(32 if kind==2 else 24)+slow; return max(n,40 if slow else 30) if w and w[-1][2]=='behind' else n
++    o['blows landing in one, or less than a whole warning after']=sum(1 for e in pack if e[3] in ('hit','guarded') and any(a<e[0]<b+full(e) for a,b in hold))
++    o['swings begun in one']=sum(1 for t,_,_,_ in wind if any(a<t<b for a,b in hold))
++    # the second blow running on one enemy: does another one begin within 12 ticks?
++    runs=0; came=0; lk=None; lt=-999; nr=0
++    for e in r['E']:
++        if e[2]=='horde_carry' and lk==str(e[3]): lk=str(e[1])   # (a broken body flies on in another slot: the next blow on it is still a blow on the same one)
++        if e[2]=='horde_blow' and e[3]=='land' and e[1]==seat and e[0] in ps:
++            nr=nr+1 if str(e[5])==lk and e[0]-lt<=40 else 1; lk=str(e[5]); lt=e[0]
++            if nr==2: runs+=1; came+=any(0<=w[0]-e[0]<=12 and str(w[1])!=e[5] for w in wind)
++    o['second blows running on one enemy']=runs; o['... another begins within 12 ticks, %']=pct(came,runs)
++    if r['S']:
++        o['S1 two hold one post, ticks']=sharepost; o['S2 changes of post a second']=changes/sec if sec else 0; o['S2b posts dealt out again as you turn, a minute']=deals/mi if mi else 0
++        cuts=[w for w in wind if w[3]=='cut_in']; o['S3a cut-ins a minute']=len(cuts)/mi if mi else 0
++        # a chance: the tick the strikes running reach two with another enemy ready (phase 2, rested, not close ahead)
++        ch=0; took=0; seen=0
++        for t in sorted(span):
++            s=r['S'].get(t); 
++            if not s: continue
++            if s[3]==0: seen=0
++            if s[3]==1 and not seen:
++                if any(b['ph'] in (2,3) and k!=s[1] and b['post']%6!=0 and (b['why'] in ('free','lane','rear','decided') or b['ph']==3) for k,b in mine(t).items()):
++                    seen=1; ch+=1; took+=any(0<=w[0]-t<=20 for w in cuts)
++        o['S3b chances for one']=ch; o['S3c of them taken, %']=pct(took,ch)
++        o['S3d other enemies in when two strikes ran, by what they did']=0
++        end=collections.Counter()
++        for w in cuts:
++            e=[x for x in pack if x[0]>w[0] and x[0]-w[0]<=90 and (x[1]==w[1] or x[5]==str(w[1]))]
++            end[e[0][3] if e else 'spoiled']+=1
++        o['S4 cut-ins by how they ended']=dict(end)
++        o['how the swings began']=dict(collections.Counter(w[3] for w in wind))
++    # after an enemy is beaten: the longest time with nobody at the player
++    worst=0
++    for e in falls:
++        t=e[0]; c=0; 
++        while t+c in span and not any(b['ph'] in (3,4) for b in mine(t+c).values()): c+=1
++        if t+c in span: worst=max(worst,c)
++    o['S5 longest with nobody at you after one is beaten, s']=worst/60
++    o['_why']={k:round(pct(v,sum(why.values()))) for k,v in why.most_common()}; o['_phase']={k:round(pct(v,sum(ph.values()))) for k,v in sorted(ph.items())}; o['_dist']={k:round(pct(v,sum(dist.values()))) for k,v in dist.items()}; o['_ends']=dict(down); o['_n']=f"{sec:.0f} s in {len(wl)} waves, {len(wind)} swings, {len(falls)} beaten, bodies struck {len(r['H'])}"
++    return I,o
++def show(files):
++    rows=[]; 
++    for p in files: 
++        I,o=read(p,1 if p.endswith('-b.csv') else 0); rows.append((p,I,o)); 
++    groups=collections.OrderedDict()
++    for p,I,o in rows: groups.setdefault((I.get('level'),I.get('pace'),I.get('pad'),I.get('players'),I.get('arm'),'waves %s'%I.get('waves'),'kept whole' if I.get('keep') else 'not kept' if I.get('keep')==0 else '-',I.get('set','-'),'places %d'%I.get('places',3)) if I else p,[]).append((p,o))
++    for g,v in groups.items():
++        print('==',g,'runs',len(v)); 
++        # row 5, clockwork: the one length most of the times between attacks come within 8 ticks of, all runs together
++        al=[x for _,o in v for x in o.get('_attacks',[])]
++        if al:
++            best=max(range(0,max(al)+1),key=lambda L:sum(abs(x-L)<=8 for x in al)); print(f"  {'A5 clockwork: the beat guessed right to 8 ticks, in 100':72s} {pct(sum(abs(x-best)<=8 for x in al),len(al)):8.2f}   (the beat {best} ticks, {len(al)} times between attacks{', TOO FEW' if len(al)<100 else ''})")
++        keys=[]
++        for p,o in v: keys+= [k for k in o if k not in keys and k not in ('_attacks','_swings','_waits','_round')]
++        for k in keys:
++            x=[o.get(k) for _,o in v]
++            if all(isinstance(a,(int,float)) for a in x if a is not None): 
++                y=[a for a in x if a is not None and a==a]; f=min if 'least' in k else max if any(w in k for w in ('longest','largest')) else st.mean; print(f"  {k:72s} {f(y) if y else float('nan'):8.2f} {'' if f is st.mean else f'the middle run {st.median(y):.2f}, ' if k.startswith('S5') and y else ''}{'' if f is st.mean else 'the worst run'}  ["+' '.join(f'{a:.1f}' for a in x if a is not None)+']')
++            else: print(f"  {k:72s} {x}")
++        c=collections.defaultdict(lambda:[0,0])
++        for _,o in v:
++            for q,(a,b) in o.get('_round',{}).items(): c[q][0]+=a; c[q][1]+=b
++        print('  A6e circling by place, all runs together: '+', '.join(f"{q} {pct(a,b):.1f} % of {b/60:.0f} s" for q,(a,b) in sorted(c.items(),key=lambda x:-x[1][0])))
++    print("-- THE THREE LONGEST WAITS of each run (rows 3 and 3b; its own rest counts as waiting): how long, which enemy, from which line of text on, its place at the end, and what held it, in ticks")
++    for p,I,o in rows:
++        for w in o.get('_waits',[]): print('WAIT',p.replace('\\','/').split('/')[-1],f"{w[0]/60:.2f} s, enemy {w[2]} from {w[1]}, {w[3]}{', has to step in' if w[4] else ''}:",', '.join(f'{a} {b}' for a,b in w[6].most_common() if b))
++    # for a second reader: every swing, and the times between attacks
++    print('-- SWINGS, a line a run: tick:enemy\'s slot:player:direction from the player in degrees (0 the way x grows, 90 up):the way the player faces:why')
++    for p,I,o in rows: print('SWINGS',p.replace('\\','/').split('/')[-1],' '.join(':'.join(str(x) for x in s) for s in o['_swings']))
++    print('-- ATTACKS, a line a run: ticks from one attack (swings no more than 24 ticks apart) to the next, in one wave')
++    for p,I,o in rows: print('ATTACKS',p.replace('\\','/').split('/')[-1],' '.join(str(x) for x in o['_attacks']))
++def toy(path,lanes=0,gap=300,fair=True,half=False,warn=32,rest=(45,75),seconds=120,circle=True,seed=1,oneside=False):
++    # a made-up match, no game in it: three enemies at 3 body heights. lanes > 0: a queue, each lane shut from a swing's start until gap after its blow, all on one circle; 0: each its own rest
++    import random
++    R=random.Random(seed); f=open(path,'w'); f.write('I,easy,slower,toy,0,%d,%d,1,1,100.0\n'%(seed,0 if lanes else 1))
++    ph={k:2 for k in (2,3,4)}; end={k:0 for k in ph}; at={k:0 for k in ph}; ready={k:R.randint(0,60) for k in ph}; lane=[int(i*(gap+warn)/max(1,lanes)) if half else 0 for i in range(lanes)]; last={k:-k for k in ph}; fix={2:0.0,3:1.9,4:-2.0}
++    for t in range(1,seconds*60+1):
++        f.write('T,%d,%d,%d,1,0,3,100,0.0,0.0,0.0,1,free,0,2,0,0,0,0,0\n'%(t,t,t))
++        for k in sorted(ph,key=(lambda k:last[k]) if fair else (lambda k:k)):
++            if ph[k]==3 and t>=at[k]: ph[k]=4; end[k]=t+24; f.write('E,%d,%d,horde_pack,miss,a\n'%(t,k))
++            elif ph[k]==4 and t>=end[k]: ph[k]=2; ready[k]=t+(0 if lanes else R.randint(*rest))
++            if ph[k]==2 and t>=ready[k]:
++                free=[i for i in range(lanes) if lane[i]<=t]
++                if lanes and not free: continue
++                if lanes: lane[free[0]]=t+warn+gap
++                ph[k]=3; at[k]=t+warn; last[k]=t; f.write('E,%d,%d,horde_wind,a,\n'%(t,k))
++        for k in ph:
++            a=(0.1*(k-3) if oneside else 2*math.pi*(t/240.0+k/3.0) if circle else fix[k]+0.2*math.sin(t/(20.0+7*k)))
++            f.write('B,%d,%d,1,%d,%.2f,%.2f,3.00,free,%d,free,3.00,0,-1\n'%(t,k,ph[k],3*math.cos(a),3*math.sin(a),at[k] if ph[k]==3 else 0))
++    f.close()
++def test():
++    import tempfile,os
++    d=tempfile.mkdtemp(); bad=0
++    def ok(c,w):
++        nonlocal bad; print(('ok   ' if c else 'FAIL ')+w); bad+=not c
++    R1='A1 two or more at you, % of time'; R2='A2 nobody at you, % of time'; R3='A3 longest an enemy in reach just waits, s'; R6='A6 circling: of the time enemies wait in reach, going round you with no swing to follow, %'
++    def beat(o): al=o['_attacks']; return max(pct(sum(abs(x-L)<=8 for x in al),len(al)) for L in range(0,max(al)+1))
++    for name,kw in (('two lanes that open together',{}),('two lanes half a turn apart',dict(half=True)),('two lanes, the lower place always first',dict(fair=False))):
++        p=os.path.join(d,'q.csv'); toy(p,lanes=2,**kw); _,o=read(p)
++        ok(o[R1]<35 and o[R2]>25 and o[R3]>4 and o[R6]>=33,"a queue, %s: fails rows 1, 2, 3 and 6 (Easy, slower attacks): %.0f in 100 (35), %.0f (25), %.1f s (4), %.0f (10); row 5 %.0f in 100"%(name,o[R1],o[R2],o[R3],o[R6],beat(o)))
++    p=os.path.join(d,'s.csv'); toy(p,circle=False,seconds=300); _,o=read(p)
++    ok(o[R1]>=35 and o[R2]<=25 and o[R3]<=4 and o[R6]<=10 and beat(o)<=34 and len(o['_attacks'])>=100,"a swarm, each with a rest of its own: passes them: %.0f, %.0f, %.1f s, %.0f; row 5 %.0f in 100 of %d; row 4 %.0f a minute"%(o[R1],o[R2],o[R3],o[R6],beat(o),len(o['_attacks']),o[[k for k in o if k.startswith('A4 ')][0]]))
++    p=os.path.join(d,'o.csv'); toy(p,circle=False,oneside=True); _,o=read(p)
++    ok(o[[k for k in o if k.startswith('A4 ')][0]]==0,'the same with all three on one side: row 4 reads 0')
++    # a sent body is counted once, a pair lets go, a wave ends a wait, and another player's blows aren't this one's
++    def T(t,w=1,rest=0): return 'T,%d,%d,%d,%d,%d,3,100,0,0,0,1,free,0,2,0,0,0,0,1\n'%(t,t,t,w,rest)
++    def Bb(t,k,ph,x=3,mark=0): return 'B,%d,%d,1,%d,%.2f,0.00,3.00,free,0,free,3.00,%d,-1\n'%(t,k,ph,x,mark)
++    L=['I,easy,-,toy,0,1,0,2,1,100.0\n']
++    for t in range(1,401):
++        w=1 if t<=200 else 2; L.append(T(t,w,1 if 180<t<=200 else 0))
++        if t<=180: L+= [Bb(t,2,2)]
++        if t<100: L+= [Bb(t,3,4 if t>90 else 2)]
++        if 100<=t<150: L+=[Bb(t,5,6)]
++        if t>200: L+=[Bb(t,2,2)]
++        if t==100: L+=['E,100,3,horde_fall,launched,fodder\n']
++        if t==150: L+=['E,150,5,horde_fall,sent,fodder\n']
++        if t in (50,60): L+=['E,%d,1,horde_pack,hit,x\n'%t]
++        if t==70: L+=['E,70,0,horde_pack,hit,x\n']
++    p=os.path.join(d,'w.csv'); open(p,'w').writelines(L); _,o=read(p); mi=380/3600
++    ok(round(o['enemies beaten a minute (each once, at the blow, by whom it was at)']*mi)==2,'two beaten: a sent body once, though the game says it twice (at the blow and as it lands), and the last of a wave')
++    ok(round(o['hits taken a minute']*mi)==1,"hits taken: this player's one, not the other player's two")
++    ok(2.9<o[R3]<3.4,'an enemy waits 180 ticks in one wave and 200 in the next: %.1f s, not the two together'%o[R3])
++    a=[v for k,v in o.items() if k.startswith('A7 ')][0]; ok(a<3.4,'the longest without a moment to strike back ends with its wave: %.1f s'%a)
++    # the second player's file: the same rows, and what the other player's enemies do isn't the second's
++    L=['I,easy,-,toy,0,1,0,2,1,100.0,0,-\n']
++    for t in range(1,1801):
++        L.append('T,%d,%d,%d,1,0,3,100,0,0,0,1,free,0,%d,0,0,0,0,1\n'%(t,t,t,7 if 1500<=t else 2))
++        m=1 if (t//180)%2==0 or t>1200 else 0; L.append('B,%d,2,1,2,7.50,0.00,%.2f,free,0,free,3.00,%d,-1\n'%(t,8.01 if t%120==0 else 7.5,m))
++        if t==1500: L+=['E,1500,1,horde_pack,hit,p3,2\n','D,1500,1,2,12.0,hit\n']
++        if t==900: L+=['E,900,0,horde_pack,hit,p3,2\n','D,900,0,2,9.0,hit\n']
++        if t in (300,600): L+=['H,%d,5,3,%d\n'%(t,0 if t==300 else 1)]
++    p=os.path.join(d,'two-b.csv'); open(p,'w').writelines(L); _,o=read(p,1); mi=1499/3600
++    ok(abs(o[R3]-1499/60)<0.3,'an enemy who waits 25 s while it changes its mark and steps out of reach for a tick: %.1f s'%o[R3])
++    ok(abs(o['body lost, %']-12)<0.01 and round(o['hits taken a minute']*mi)==1,"the blow that puts the second player down counts, the first player's doesn't: %.0f in 100"%o['body lost, %'])
++    ok(round(o['thrown bodies that strike another, a minute']*mi)==1,"thrown bodies: this player's one")
++    a=[v for k,v in o.items() if k.startswith('A7 ')][0]; ok(a<=1499/60+0.1,'the time the player is down is in no stretch: %.1f s'%a)
++    # two of a player's enemies, then only the other player's: that time is without anybody at this one
++    L=['I,easy,-,toy,0,1,0,2,1,100.0,0,-\n']
++    for t in range(1,1801):
++        L.append('T,%d,%d,%d,1,0,3,100,0,0,0,1,free,0,2,0,0,0,0,1\n'%(t,t,t)); L.append('B,%d,2,1,%d,2.00,0.00,2.00,free,0,free,3.00,%d,-1\n'%(t,3 if t<=300 else 2,0 if t<=600 else 1))
++    p=os.path.join(d,'t.csv'); open(p,'w').writelines(L); _,o=read(p); ok(82<o[R2]<85,'nobody at this player while the last enemy is at the other: %.0f in 100'%o[R2])
++    # a cut-in that lands is known by its slot, and a pair going round slowly is seen through a hit that holds everybody
++    L=['I,easy,-,toy,0,1,1,1,1,100.0,0,-\n']; run=0; a=0.0
++    for t in range(1,1801):
++        if t%72>=12: run+=1; a+=0.8/60
++        L.append('T,%d,%d,%d,1,0,3,100,0,0,0,1,free,0,2,0,0,0,0,1\n'%(t,t,run))
++        for k in (2,3): L.append('B,%d,%d,1,%d,%.3f,%.3f,3.00,free,0,free,3.00,0,%d\n'%(t,k,2,3*math.cos(a+k),3*math.sin(a+k),k))
++        L.append('S,%d,%d,3,0,%d\n'%(t,2 if t==500 else 0,1 if t==500 else 0))
++        if t==510: L.append('E,510,2,horde_wind,p1,,cut_in\n')
++        if t==535: L.append('E,535,0,horde_pack,hit,p3,2\n')
++    p=os.path.join(d,'c.csv'); open(p,'w').writelines(L); _,o=read(p)
++    ok(o['S4 cut-ins by how they ended']=={'hit':1} and o['S3b chances for one']==1 and o['S3c of them taken, %']==100,'a cut-in that lands: %s, %d chance, %.0f in 100 taken'%(o['S4 cut-ins by how they ended'],o['S3b chances for one'],o['S3c of them taken, %']))
++    ok(o[R6]>80,'two going round at 0.8 rad a second, a hit holding them 12 ticks in every 72: %.0f in 100 circling'%o[R6])
++    # row 6, one at a time: who stands while you fly past, who keeps beside you as you fly, who drifts on its place, who goes round and then swings, who goes round for nothing
++    def one(name,px,rel,winds=()):
++        L=['I,easy,-,toy,0,1,1,1,1,100.0,0,-\n']
++        for t in range(1,1201):
++            x=px(t); dx,dy=rel(t,x); L.append('T,%d,%d,%d,1,0,3,100,%.3f,0,0,1,free,0,2,0,0,0,0,1\n'%(t,t,t,x*BH)); L.append('B,%d,2,1,%d,%.3f,%.3f,%.3f,free,0,free,3.00,0,0\n'%(t,3 if any(0<=t-w<32 for w in winds) else 2,dx,dy,math.hypot(dx,dy)))
++        L+=['E,%d,2,horde_wind,p1,,single\n'%t for t in winds]; p=os.path.join(d,name+'.csv'); open(p,'w').writelines(L); return read(p)[1]
++    back=lambda t:3*math.sin(t/25.0); ring=lambda a:(3*math.cos(a),3*math.sin(a)); still=lambda t:0.0
++    o=one('past',back,lambda t,x:(-x,1.5)); ok(o[R6]==0 and o['A6b ... the seconds of waiting it is out of']>15,'flying back and forth under one that stands still is no circling: %.0f'%o[R6])
++    o=one('beside',back,lambda t,x:(3.0,0.5)); ok(o[R6]==0,'nor is one that keeps its place beside you as you fly: %.0f'%o[R6])
++    o=one('drift',still,lambda t,x:ring(math.radians(20*math.sin(2*math.pi*t/180.0)))); ok(o[R6]<=10,'nor one that drifts 20 degrees to either side of its place in 3 s: %.0f'%o[R6])
++    half=lambda t,x:ring(math.radians(90.0*((t-1)//240+min(1.0,((t-1)%240)/60.0))))   # (a quarter round in 1 s, then 3 s still)
++    a=one('for',still,half)[R6]; b=one('to',still,half,[t for t in range(1,1201) if t%240==90])[R6]
++    ok(a>=25 and b==0,'a quarter of the way round in 1 s: for nothing %.0f in 100, and to get at you, with a swing at the end, %.0f'%(a,b))
++    # a change of form, and three on one side with one of them out of reach for a tick now and then
++    L=['I,easy,-,toy,0,1,1,1,1,100.0,0,-\n','F,101,0,48\n']
++    for t in range(1,901):
++        L.append('T,%d,%d,%d,1,0,3,100,0,0,0,1,free,0,2,0,0,0,0,1\n'%(t,t,t))
++        for k in (2,3,4): L.append('B,%d,%d,%d,2,3.00,%.2f,%.2f,free,0,free,3.00,0,-1,3.00\n'%(t,k,2 if k==3 else 1,0.5*(k-3),8.01 if k==2 and t%50==0 else 3.0))
++    L+=['E,160,3,horde_wind,p1,,single\n','E,175,0,horde_pack,hit,p3,2\n','E,179,0,horde_pack,hit,p4,3\n']
++    p=os.path.join(d,'f.csv'); open(p,'w').writelines(L); _,o=read(p)
++    ok(o['blows landing in one, or less than a whole warning after']==1,"after a change of form that ends at 149: a small enemy's blow at 175 is fair (24), a bruiser's at 179 isn't (32): %d"%o['blows landing in one, or less than a whole warning after'])
++    ok(o['three wait on one side for over 1 s, ticks']>800,'three on one side for 15 s, one of them out of reach for a tick in every 50: %d ticks'%o['three wait on one side for over 1 s, ticks'])
++    # four enemies for two: two here, two there; then three here; then, for 50 ticks, four here; one that flies off is at nobody
++    L=['I,easy,-,toy,0,1,1,2,1,100.0,0,-,4\n']
++    for t in range(1,401):
++        L.append('T,%d,%d,%d,1,0,4,100,0,0,0,1,free,0,2,0,0,0,0,1,0\n'%(t,t,t))
++        for k in (2,3,4,5):
++            m=(0 if k<4 else 1) if t<=200 else (0 if k<5 else 1) if t<=300 else 0 if t<=350 or k<5 else -1
++            L.append('B,%d,%d,%d,2,%.2f,0.00,3.00,free,0,free,3.00,%d,0,3.00\n'%(t,k,2 if k==3 else 1,3.0-k,m))
++    L+=['D,20,0,2,0.9,pack\n','D,40,0,3,2.5,pack\n','D,60,1,2,9.0,pack\n']
++    p=os.path.join(d,'four.csv'); open(p,'w').writelines(L); I_,o=read(p); _,q=read(p,1)
++    P4='P4 more than three at this player or on their way, ticks (must be 0), the largest'
++    ok(I_['places']==4 and [round(o['P%d %s at this player, in 100 of the time'%(i,w)]) for i,w in enumerate(['nobody','one','two','three'])]==[0,0,50,38] and [round(q['P%d %s at this player, in 100 of the time'%(i,w)]) for i,w in enumerate(['nobody','one','two','three'])]==[25,25,50,0],'four for two: how long each has nobody, one, two and three')
++    ok(o[P4]==50 and q[P4]==0 and o['P6 flying off the field, ticks']==50,'four at one player for 50 ticks is told: %d; the one that flies off counts for nobody'%o[P4])
++    ok(abs(o['largest hit by a small one (limit 1), % of the body']-0.9)<0.01 and abs(o['largest hit by a big one (limit 3), % of the body']-2.5)<0.01,"the largest hit by kind, and the other player's isn't in it")
++    # the two boxes, and the one who has to step in
++    L=['I,easy,-,toy,0,1,1,2,1,100.0,0,-\n']
++    for t in range(1,901):
++        L.append('T,%d,%d,%d,1,0,3,100,0,0,0,1,free,0,2,0,0,0,0,1,%d\n'%(t,t,t,1 if t>450 else 0))
++        L.append('B,%d,2,1,2,%.2f,0.00,4.25,free,0,free,3.00,0,1,4.25\n'%(t,5.3 if t==200 else 4.25))
++        if t<=700: L.append('B,%d,3,1,%d,2.25,0.00,2.25,free,0,free,3.00,0,0,2.25\n'%(t,3 if t==500 else 2))
++    L+=['E,%d,2,horde_wind,p1,,single\n'%t for t in (100,200,600)]
++    p=os.path.join(d,'b.csv'); open(p,'w').writelines(L); _,o=read(p)
++    a=o[[k for k in o if k.startswith('begun outside what')][0]]; b=o['... by more than half a body height']
++    ok(a==2 and b==1,'of three swings, 4.25 to the side with the two together is in the picture, 5.3 is outside it, and so is 4.25 with them apart (%d), which alone is more than half a body height out (%d)'%(a,b))
++    ok(abs(o[R3]-499/60)<0.05 and abs(o[[k for k in o if k.startswith('A3b')][0]]-15)<0.05,'who stands close waits %.1f s at the most; who has to step in, once the two are apart, %.1f s in all'%(o[R3],o[[k for k in o if k.startswith('A3b')][0]]))
++    # a swing that ends 1 body height from the player, then 3 a tenth of a second to a place at 4.25, then still there; and one called off
++    L=['I,easy,-,toy,0,1,1,1,1,100.0,0,-\n']; x=1.0
++    for t in range(1,601):
++        L.append('T,%d,%d,%d,1,0,3,100,0,0,0,1,free,0,2,0,0,0,0,0\n'%(t,t,t)); ph=4 if t<100 else 2
++        if t>100: x=min(4.25,x+0.2)
++        L.append('B,%d,2,1,%d,%.2f,0.00,%.2f,%s,0,free,3.00,0,1,%.2f\n'%(t,ph,x,x,'decided' if 300<=t<308 or 400<=t<408 else 'free',x))
++    p=os.path.join(d,'w.csv'); open(p,'w').writelines(L); _,o=read(p)
++    a=[o[k] for k in o if k.startswith('speed of one who waits in its')][0]; b=o['... on its way back there after its own swing']
++    ok(abs(b-12)<0.01 and a<0.2,'the way back at 12 a second reads %.1f, in its place %.2f'%(b,a))
++    ok(o["called off before they showed, by nobody's blow, % of those decided on"]==100,'two decided on that never showed: %d in 100 called off'%o["called off before they showed, by nobody's blow, % of those decided on"])
++    # a body that's broken by the first blow and flies on in slot 5 is still the same one for the second; a blow on somebody else isn't
++    base=[l for l in open(os.path.join(d,'s.csv')) if l[0] in 'ITB']
++    for name,es,want in (('struck again in flight',['E,100,0,horde_blow,land,p3,2\n','E,100,5,horde_carry,2,fodder\n','E,110,0,horde_blow,land,p6,5\n'],1),('somebody else struck next',['E,100,0,horde_blow,land,p3,2\n','E,110,0,horde_blow,land,p6,5\n'],0)):
++        p=os.path.join(d,'fly.csv'); open(p,'w').writelines(base+es); n=read(p)[1]['second blows running on one enemy']; ok(n==want,'%s: %d second blow on one enemy'%(name,n))
++    for q in [os.path.join(d,x) for x in sorted(os.listdir(d)) if x.endswith('.csv')]:   # circling by place adds up to the row, and the longest wait listed is the rows' own
++        _,o=read(q,1 if q.endswith('-b.csv') else 0); n=[sum(v[i] for v in o['_round'].values()) for i in (0,1)]; w=max([x[0]/60 for x in o['_waits']] or [0]); top=max(o['A3 longest an enemy in reach just waits, s'],o['A3b longest one waits who has to step into the picture, s'])
++        bad_=abs(pct(*n)-o['A6 circling: of the time enemies wait in reach, going round you with no swing to follow, %'])>1e-6 or abs(w-top)>1e-6 or any(sum(x[6].values())!=x[0] for x in o['_waits'])
++        ok(not bad_,'%s: by place %d of %d ticks as in the row; the longest wait %.2f s, as in rows 3 and 3b (%.2f), and every tick of it told'%(q.replace('\\','/').split('/')[-1],n[0],n[1],w,top))
++    print('swarm_read --test: %d failed'%bad); return bad
++if __name__=='__main__': sys.exit(1 if test() else 0) if '--test' in sys.argv else show(sys.argv[1:])
