@@ -223,7 +223,10 @@ class MatchJob extends RefCounted:
 		planetCols = WorldBiomes.planetCols   # what this match's pieces have set, bound again at the next
 		fineCols = WorldBiomes.fineCols
 		gen = WorldClimate.curGen
-		return done and SimCore._dryStart(self)
+		var over: bool = done and SimCore._dryStart(self)
+		if over:   # the start is the one that stays (a wet one is laid again first)
+			DirSwing.warmAtLoad(S)
+		return over
 
 	## How far the start is, 0 to 1, for a loading screen: the pieces done over an estimate of them all (the head, the
 	## ground's slices, the smoothing, a piece a settlement, the lanes, the rest, and the pieces after the world).
