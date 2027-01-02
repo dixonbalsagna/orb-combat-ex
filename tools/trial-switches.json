@@ -983,6 +983,16 @@
       "needs": ["pile_aimed_finish"]
     },
     {
+      "id": "pile_long_slide",
+      "what": "In Pile-On, finish an enemy toward the side they're on and they come down close to you and slide a long way along the ground, digging a trench. They don't roll any more. A quick tap sends them about 10 body heights, a full hold about 13.",
+      "owner": "Game Design (docs/design/the-throw-in-pile-on.md section 0); Encounter (docs/director/pending/long-slide)",
+      "file": "data/fight/horde.json",
+      "path": ["juggle", "finish", "line", "slide", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_aimed_finish", "trench_sized"]
+    },
+    {
       "id": "pile_stick_height",
       "what": "In Pile-On, an enemy you finish straight ahead comes down in view if they're low enough. If they're too high for that, they fly the way you point the stick, a little up or a little down. The same goes for one you send back past you, and for one a held hit breaks open.",
       "owner": "Game Design (docs/design/the-throw-in-pile-on.md section 0); Encounter (docs/director/pending/stick-height)",
