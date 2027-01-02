@@ -1,0 +1,11 @@
+diff --git a/sim/core/tools/start_height_check.gd b/sim/core/tools/start_height_check.gd
+index 321959f..fb948e2 100644
+--- a/sim/core/tools/start_height_check.gd
++++ b/sim/core/tools/start_height_check.gd
+@@ -176,5 +176,5 @@ func _init() -> void:
+ 			K.fighters[k].x = x
+ 		var under: float = WorldWater.surfaceAt(K, x) if c == wet else WorldTerrain.groundY(K, x)
+ 		_ok(absf(_high(SimIntro._airY(K)) - under - K.startAir) < 0.5, "over %s: 60 body heights above it (%.0f)" % ["water" if c == wet else "dry land", under])
+-	print("start_height_check: %d check(s) failed" % fails)
++	print("START HEIGHT: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)

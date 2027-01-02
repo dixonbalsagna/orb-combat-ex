@@ -1,0 +1,34 @@
+diff --git a/sim/core/tools/turned_water_check.gd b/sim/core/tools/turned_water_check.gd
+index 759f5f0..445c0cf 100644
+--- a/sim/core/tools/turned_water_check.gd
++++ b/sim/core/tools/turned_water_check.gd
+@@ -330,8 +330,20 @@ func _shore() -> void:
+ 	_ok(absf(_ground(S, hole) - bed) < 2.0, "the line came back to the hole (bed %.1f, was %.1f)" % [_ground(S, hole), bed])
+ 	_ok(lost == 0 and _depth(S, hole) > 0.5 * was, "the hole holds its water each time it is on the line (%.0f of %.0f at the end, lost %d times)" % [_depth(S, hole), was, lost])
+ 	_ok(dry == 0, "no water stood over dry land (%d columns, summed over the lines)" % dry)
+-	S.water.fill(0.0)
+-	_ok(_depth(S, hole) <= 0.5 * was, "CONTROL, the water emptied and not written again: the row reads it lost (%.0f)" % _depth(S, hole))
++	# The sea in a hole below sea level is worked out from the ground each time it is read (SimField.nativeDepth), so no turn can
++	# lose it: the rows above guard that. What a turn can lose is water that only the strip holds (S.water), so that is the control.
++	var high: int = -1
++	for i in range(SimConst.NC):
++		if _far(S, i) and _ground(S, i) > WorldWater.SEA_LEVEL + 400.0 and _depth(S, i) <= 0.0:
++			high = i
++			break
++	_ok(high >= 0, "a dry column well above the sea, for the control (column %d)" % high)
++	if high >= 0:
++		_dig(S, high)
++		S.water[high] = 60.0
++		var put: float = _depth(S, high)
++		_ok(_turn(S, 30.0) and _turn(S, -30.0), "the line turns away and back for the control")
++		_ok(put >= 50.0 and _depth(S, high) <= 0.5 * put, "CONTROL, water only the strip holds does not come back from a turn (%.0f, then %.0f)" % [put, _depth(S, high)])
+ 	SimCore.dispose(S)
+ 
+ 
+@@ -339,5 +351,5 @@ func _init() -> void:
+ 	_run(false)
+ 	_run(true)
+ 	_shore()
+-	print("turned_water_check: %d check(s) failed" % fails)
++	print("TURNED WATER: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
