@@ -1,0 +1,51 @@
+World: continents 6, on 5-giant-rule. A planet that still has fewer than two rivers after the lower bar gets one more round where a mild head need not lie in a basin (the basin test was dropping most heads); planets with two or more rivers are made as before. The count prints how many cells a head could be at. NOT parsed, not run.
+diff --git a/sim/world/rivercourse.gd b/sim/world/rivercourse.gd
+index f81dbf4..0f5f7c7 100644
+--- a/sim/world/rivercourse.gd
++++ b/sim/world/rivercourse.gd
+@@ -44,6 +44,7 @@ var _ci: int = 0
+ var _got: int = 0
+ var _tries: int = 0
+ var _used: Dictionary = {}         # grid cells the taken rivers run through
++var _anywhere: bool = false        # the last round, on a planet still short of two rivers: a mild head need not lie in a basin
+ var _failed: Array = []            # heads refused, cells
+ var _build = null                  # the course being fitted (Build)
+ var _bar: float = 0.0   # the least height of a source in use, body heights: data's bar, or barLow on a second look
+@@ -300,7 +301,9 @@ func _take(left: int) -> int:
+ 	var passes: Array = [[3, int(_d.get("longWant", 0))], [2, 2], [1, 2], [0, 4]]   # [3 long, 2 cold, 1 mild, 0 either; how many]
+ 	var longLen: float = float(_d.get("longShare", 0.0)) * SimMathx.TAU * _P.R
+ 	var count: int = int(_d.count)
+-	if _pass >= passes.size() and out.size() < 2 and _bar > float(_d.barLow):   # a planet with fewer than two rivers looks again from lower ground, never below barLow
++	if _pass >= passes.size() and out.size() < 2 and (_bar > float(_d.barLow) or not _anywhere):   # a planet with fewer than two rivers looks again from lower ground, never below barLow
++		if _bar <= float(_d.barLow):   # the lower bar has had its round: look in more places before giving up
++			_anywhere = true
+ 		_bar = float(_d.barLow)
+ 		out.clear()
+ 		_used.clear()
+@@ -348,7 +351,7 @@ func _take(left: int) -> int:
+ 		var cold: bool = _isCold(s)
+ 		if (want == 2 and not cold) or (want == 1 and cold):
+ 			continue
+-		if not cold and not _basinGrid(s):
++		if not cold and not _anywhere and not _basinGrid(s):
+ 			continue
+ 		if _len[s] < float(_d.minLen) * BH:
+ 			continue
+diff --git a/sim/world/tools/continents_count.gd b/sim/world/tools/continents_count.gd
+index 5a579c8..b801ca0 100644
+--- a/sim/world/tools/continents_count.gd
++++ b/sim/world/tools/continents_count.gd
+@@ -250,6 +250,13 @@ func _rivers(seed_: int, size: String, map: bool) -> void:
+ 			while not J.step(1 << 40):
+ 				pass
+ 			print("RIVERWHY %d %s, lands %s: %d rivers, heads refused %s" % [seed_, size, "on" if on else "off", J.out.size(), J.fails])
++			var cold: int = 0
++			var basin: int = 0
++			for c in J._cands:
++				var isCold: bool = J._isCold(c)
++				cold += 1 if isCold else 0
++				basin += 1 if not isCold and J._basinGrid(c) else 0
++			print("RIVERHEADS %d %s, lands %s: %d cells over the lower bar with a way to the sea, %d cold, %d in a basin, last round %s" % [seed_, size, "on" if on else "off", J._cands.size(), cold, basin, J._anywhere])
+ 		WorldContinents.setOn(true)
+ 	WorldRivers.setOn(false)
+ 
