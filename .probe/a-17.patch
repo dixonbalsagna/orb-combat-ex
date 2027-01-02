@@ -1,0 +1,48 @@
+diff --git a/data/anim/agency.json b/data/anim/agency.json
+index 477ce7a..68c7df4 100644
+--- a/data/anim/agency.json
++++ b/data/anim/agency.json
+@@ -7,7 +7,7 @@
+   "drift": {"protagonist": "sn.drift_p", "antihero": "sn.drift_r"},
+   "escape": {"protagonist": "sn.escape_p", "antihero": "sn.escape_r"}},
+  "in_place": {"weight": 0.95, "in_ticks": 10, "out_ticks": 8, "max_ticks": 600, "breathe": 0.6, "fighters": {"protagonist": "sn.charge_p", "antihero": "sn.charge_r"}},
+- "charge_plant": {"early": {"_about": "A tapped B in Pile-On raises its piece from the press (cue horde_b_piece): at the top by top_ticks; a button held past tap_ticks goes over into the coil across blend_ticks.", "enabled": false, "top_ticks": 9, "tap_ticks": 8, "blend_ticks": 6},
++ "charge_plant": {"early": {"_about": "A tapped B in Pile-On raises its piece from the press (cue horde_b_piece): at the top by top_ticks; a button held past the sim's tap limit (the charge's first stage) goes over into the coil across blend_ticks.", "enabled": false, "top_ticks": 9, "blend_ticks": 6},
+   "delay_ticks": 4, "in_ticks": 6, "out_ticks": 6, "cut_ticks": 2, "weight": 0.95, "tremble": 0.5, "load_from": 14, "load_to": 44,
+   "b": {"protagonist": "sn.charge_p", "antihero": "sn.charge_r"},
+   "stick": {
+diff --git a/tools/schemas/anim-agency.schema.json b/tools/schemas/anim-agency.schema.json
+index eccc115..ee0b323 100644
+--- a/tools/schemas/anim-agency.schema.json
++++ b/tools/schemas/anim-agency.schema.json
+@@ -29,7 +29,7 @@
+         "load_to"
+       ],
+       "properties": {
+-        "early": {"type": "object", "additionalProperties": false, "patternProperties": {"^_": true}, "description": "A tapped B in Pile-On raises its piece from the press.", "required": ["enabled", "top_ticks", "tap_ticks", "blend_ticks"], "properties": {"enabled": {"type": "boolean"}, "top_ticks": {"type": "integer", "minimum": 1}, "tap_ticks": {"type": "integer", "minimum": 0}, "blend_ticks": {"type": "integer", "minimum": 1}}},
++        "early": {"type": "object", "additionalProperties": false, "patternProperties": {"^_": true}, "description": "A tapped B in Pile-On raises its piece from the press.", "required": ["enabled", "top_ticks", "blend_ticks"], "properties": {"enabled": {"type": "boolean"}, "top_ticks": {"type": "integer", "minimum": 1}, "blend_ticks": {"type": "integer", "minimum": 1}}},
+         "delay_ticks": {
+           "type": "integer",
+           "minimum": 1
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index f8838e8..34e1af7 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -1124,7 +1124,7 @@ func on_pile_charge(f, what: String, source: String, T: float, tick: int) -> voi
+ 		"release":
+ 			_pc_ks = ""
+ 			if not _tap.is_empty() and int(_tap.rel) < 0:
+-				if tick - int(_tap.tick0) <= int(_tap.tap):
++				if int(source) == 0 and tick - int(_tap.tick0) <= int(_tap.tap):   # (the sim's own word: level 0, and inside its first stage)
+ 					_tap.rel = tick
+ 					_tap.rel_t = T
+ 					_pc = {}   # a tap: the raise goes straight into its blow, and no coil shows
+@@ -1154,7 +1154,7 @@ func on_b_piece(piece: String, T: float, tick: int) -> void:
+ 	var id: String = AnimData.resolve_strike(pair_key, piece)
+ 	if not AnimData.keysets.has(id):
+ 		return
+-	_tap = {"ks": id, "t0": T, "tick0": tick, "rel": -1, "rel_t": -1.0, "blow": -1, "top": int(E.get("top_ticks", 9)), "tap": int(E.get("tap_ticks", 8)), "blend": maxi(int(E.get("blend_ticks", 6)), 1)}
++	_tap = {"ks": id, "t0": T, "tick0": tick, "rel": -1, "rel_t": -1.0, "blow": -1, "top": int(E.get("top_ticks", 9)), "tap": int(DirBeamMove.strikeCfg().get("stageTicks", [12])[0]), "blend": maxi(int(E.get("blend_ticks", 6)), 1)}
+ 
+ 
+ ## How far the early raise is up: 0 at the press, 1 from `top` ticks on.
