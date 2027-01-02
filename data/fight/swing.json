@@ -1,6 +1,7 @@
 {
   "_note": "The turntable and the field world (Game Design's docs/world/ring-any-angle/game-design.md sections 2, 10, 11; docs/architecture/field-ground.md; sim/core/field.gd, sim/core/swing.gd). Read only by a match on setup.planetGen 3: with any other generation nothing here is read. Every number is a first value.",
   "schema": "fight.swing/1",
+  "waterFollows": false,
   "causes": {
     "_note": "Peak in degrees a second; in and out in ticks: the rate rises over in, holds, falls over out. Game Design's rates, Camera's ramps (camera.md section 5). A launch's 20 keeps the whip clean; 10 out is ruled.",
     "launch": {

@@ -735,6 +735,7 @@ func _waterHold() -> void:
 	var hashes: Array = []
 	for run in range(2):
 		var S := start3()
+		S.waterFollowsOn = false   # this row is the wait before kept water flows again; with water_follows on, a turn drops the water instead
 		var stepN := func(n: int) -> void:
 			for t in range(n):
 				SimCore.step(S)
