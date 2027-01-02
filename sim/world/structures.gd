@@ -1110,7 +1110,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 		S.world.fallFold = 0.0
 	if treeMode == "none":
 		return levelled
-	for t in S.trees:
+	for i in S.treesNear(x, r * 0.7):   # by place: every tree that can be in reach, in the list's order
+		var t = S.trees[i]
 		if t.alive and absf(SimWrap.sdx(x, t.x)) < r * 0.7 and y < WorldTerrain.groundY(S, t.x) + r:
 			t.alive = false
 			if treeMode == "burn":
