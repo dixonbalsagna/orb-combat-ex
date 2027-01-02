@@ -1120,6 +1120,16 @@
       "to": true
     },
     {
+      "id": "many_starts",
+      "what": "Fights start in more places: on open ground as now, at the edge of a town, or high in the air above it.",
+      "owner": "World (sim/world/starts.gd, data/biomes/starts.json many) and Simulation (data/fight/intro.json manyStarts, the start height)",
+      "file": "data/fight/intro.json",
+      "path": ["manyStarts", "on"],
+      "from": false,
+      "to": true,
+      "needs": ["starts"]
+    },
+    {
       "id": "beam_reach",
       "what": "A beam knocks houses down only near the one who fired it (farther at higher forms); past that it scorches them and they stand.",
       "owner": "World (sim/world/structures.gd, data/biomes/stages.json beamReach), lines in sim/director/beam.gd",
