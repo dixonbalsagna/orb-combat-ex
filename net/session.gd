@@ -47,6 +47,14 @@ var local: int = 0
 var delay: int = 2            # input delay, ticks
 var saveEvery: int = 1        # at most one snapshot every this many ticks (1: before every predicted tick)
 var maxAhead: int = 20        # ticks the session may run past the confirmed frontier before it waits
+## Cue kinds that a re-run may still hand to the game (NetLan sets it from data/net/lan.json's lateWarnings); empty: none.
+var lateCues: Array = []
+var _givenCues: Array = []    # [tick, fight, kind, actor, text, source, pass] of those cues already given to the game
+var _latePass: int = 1        # which run over past ticks this is: each given cue answers for one of its events in each
+var _lateAt: int = -1         # the last tick re-run in it
+var _passFrom: int = 0        # its first: a cue given for an earlier tick is not run again, so it answers for nothing
+var _heldCues: Array = []     # [fight, event] a re-run found that was never given: the next new tick carries it
+const LATE_NEAR: int = 8      # a cue alike in fight, kind, actor, text and source, this near in ticks, may be the one given
 var presentOut: bool = false  # a game is drawing this session: it drains each new tick's feed and fx itself (NetLan)
 var verify: bool = false      # save before every tick and report every confirmed tick's state (the test harness)
 var onConfirmed: Callable     # (tick: int, state: SimState or null, out: String) -> void: the state after `tick` ticks once final
@@ -428,7 +436,11 @@ func _run(t: int) -> void:
 		outLog[t] = outDigest(S)
 	if keepFn.is_valid() and not (keepFirstOnly and kept.has(t)):
 		kept[t] = keepFn.call(S, t)   # before the tick's events are dropped below; a re-run's record replaces the run before's
+	if presentOut and t == frame and not lateCues.is_empty():
+		_giveLate(t)
 	if not (presentOut and t == frame):   # a game's new tick keeps every fight's feed and fx for the game to draw (the other fight's too: docs/architecture/cross-fights.md); a re-run's are dropped, as the first run's were drawn
+		if presentOut and not lateCues.is_empty():
+			_holdLate(t)
 		S.out.feed.clear()
 		S.out.fx.clear()
 		if S.stage != null:
@@ -725,3 +737,63 @@ static func outDigest(S_: SimState) -> String:
 		h.text(l.sub)
 	SimHash.hashFx(h, S_.out.fx)
 	return h.hex()
+
+
+## A re-run tick's events are dropped, so a warning its first run didn't have (the other player's press came late) would
+## never be heard or seen. Those are held for the next new tick. Presentation only: nothing of the sim's state is touched.
+func _holdLate(t: int) -> void:
+	if _lateAt < 0 or t <= _lateAt:   # the first re-run since a new tick, or back over ticks already re-run: a new pass
+		_latePass += 1
+		_passFrom = t
+	_lateAt = t
+	for fi in range(_fightCount()):
+		for e in _outOf(fi).fx:
+			if e.type == "cue" and lateCues.has(e.kind) and not _given(fi, e, t):
+				_givenCues.append([t, fi, e.kind, e.actor, e.text, e.source, _latePass])
+				_heldCues.append([fi, e])
+
+
+## A new tick's own cues are noted as given; the held ones go out ahead of them, so a "start" never follows its "end".
+func _giveLate(t: int) -> void:
+	for fi in range(_fightCount()):
+		var o = _outOf(fi)
+		for e in o.fx:
+			if e.type == "cue" and lateCues.has(e.kind):
+				_givenCues.append([t, fi, e.kind, e.actor, e.text, e.source, _latePass])
+		var at: int = 0
+		for h in _heldCues:
+			if h[0] == fi:
+				o.fx.insert(at, h[1])
+				at += 1
+	_heldCues.clear()
+	_latePass += 1
+	_lateAt = -1
+	if _givenCues.size() > 64:
+		_givenCues = _givenCues.filter(func(r): return r[0] > t - 4 * LATE_NEAR)
+
+
+func _fightCount() -> int:
+	return S.stage.fights.size() if S.stage != null else 1
+
+
+## Fight i's output list: the current fight's is S.out.
+func _outOf(i: int):
+	return S.out if S.stage == null or i == S.stage.cur else S.stage.fights[i].out
+
+
+## Whether a cue a re-run found is one already given: alike, and near. Each given one answers once in a pass, its own
+## tick's event first, so two that are alike and close (an aim moved and back, a strike wound up twice) are both kept.
+func _given(fi: int, e, t: int) -> bool:
+	var hit = null
+	for r in _givenCues:
+		if r[6] != _latePass and r[1] == fi and r[2] == e.kind and r[3] == e.actor and r[4] == e.text and r[5] == e.source and int(r[0]) >= _passFrom and absi(int(r[0]) - t) <= LATE_NEAR:
+			if int(r[0]) == t:
+				hit = r
+				break
+			if hit == null:
+				hit = r
+	if hit == null:
+		return false
+	hit[0] = t   # where the match now has it
+	hit[6] = _latePass
+	return true
