@@ -1,0 +1,724 @@
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index fc7f360c772c235f8257715ce4237d96ef873953..df51b8fa18011a0758f0fdbb9857f404ea667166 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "render.still-ground/1",
+-  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep. bodiesStand (docs/rendering/pending/off-the-line/README.md): a body stands on the ground drawn under him also when he lands beside the line, and never rises as he falls. The match is as it was. Page words: bodiesstand, nobodiesstand. townPaint (docs/rendering/pending/town-paint/README.md): ground in a village or a city is painted as World's own record of the place says, on every tile. Without it, tiles made once the match runs paint every village as a city. The match is as it was. Page words: townpaint, notownpaint.",
++  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep. bodiesStand (docs/rendering/pending/off-the-line/README.md): a body stands on the ground drawn under him also when he lands beside the line, and never rises as he falls. The match is as it was. Page words: bodiesstand, nobodiesstand. townPaint (docs/rendering/pending/town-paint/README.md): ground in a village or a city is painted as World's own record of the place says, on every tile. Without it, tiles made once the match runs paint every village as a city. The match is as it was. Page words: townpaint, notownpaint. onePass (docs/rendering/pending/one-pass/README.md): a new ground tile is worked out in one pass, its lots, water, marks and place asked only where one reaches, and comes out the same; off, one point after another. Page words: onepass, noonepass.",
+   "rims": false,
+   "kept": false,
+   "burns": false,
+@@ -14,5 +14,6 @@
+   "groovesKeep": false,
+   "bodiesStand": false,
+   "wetCopies": false,
+-  "townPaint": false
++  "townPaint": false,
++  "onePass": false
+ }
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index bd526112a96598203194ef3f22ee4c33241bf356..f8906bddff669b56cb974cb4d06fbb9b637384b5 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 2b591267ef2c851f2eaccde662f2f01d026d5067..0ab7a271182f2a68e26605a9feb85e5a4aefd337 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -643,6 +643,7 @@ const TILE_FILL_ROOM: float = 0.5          # ... this share of that room going t
+ const TILE_FILL_MAX_US: int = 6000         # ... up to this
+ const TILE_FILL_STEADY_US: int = 5000      # a capture's slice (RenderTileField.steady_fill): play's at a frame of about 8 ms, on the work clock
+ const TILE_STEADY_NODE_US: int = 40        # the work clock's cost of a tile node (about what one takes on the web build)
++const TILE_STEADY_PASS_US: int = 15        # ... of one a whole new tile's pass makes (RenderTileField._rows_once): what it takes beside a node on the same machine
+ const TILE_STEADY_QUICK_US: int = 8        # ... of one a re-bake worked out from the bare ground its tile keeps (RenderTileField._quick_rows)
+ const TILE_STEADY_HEAP_US: int = 40       # ... of one in a heap from the bare ground its tile keeps (RenderTileField._heap_node): as much as a whole read till it's been timed
+ const TILE_STEADY_SKIP_US: int = 2         # ... of a node a re-bake looked at and kept
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 07467dec545df9c2af6bc887595fd4480066c222..f64a31db133750bc4d6e96bb257b157a18bee365 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -337,6 +337,7 @@ func _ready() -> void:
+ 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
+ 	RenderTileField.floor_at_points = (RenderTileGround.still_data().get("floorPoints", false) == true or args.has("floorpoints")) and not args.has("nofloorpoints")   # a new crater's level floor as the tiles will have it, from its first picture on
+ 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
++	RenderTileField.one_pass = (RenderTileGround.still_data().get("onePass", false) == true or args.has("onepass")) and not args.has("noonepass")   # a new ground tile is made in one pass (data/render/still-ground.json)
+ 	RenderTileField.copies_wet = (RenderTileGround.still_data().get("wetCopies", false) == true or args.has("wetcopies")) and not args.has("nowetcopies")   # a ground tile with water in it is copied for a trench as a dry one is (data/render/still-ground.json wetCopies)
+ 	RenderTileField.wet_step = RenderTileField.WET_STEP_FINE if RenderTileField.copies_wet and RenderTileField.wet_deep else RenderTileField.WET_STEP
+ 	RenderTileField.town_paint = (RenderTileGround.still_data().get("townPaint", false) == true or args.has("townpaint")) and not args.has("notownpaint")   # a village's ground keeps its colour once the match runs (data/render/still-ground.json townPaint)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index c4c1a9fa4349408c0e6955f1106a6f0093b818a7..6e65f1be1d711906b4816649e9cc821c17e870c7 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -1024,6 +1024,7 @@ func fill(budget_us: int) -> void:
+ func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> void:
+ 	_job_key = k
+ 	_job_at = 0
++	_op_key = -1
+ 	_job_any_wet = false
+ 	_job_due = false
+ 	_job_dirty = PackedInt32Array()
+@@ -1155,7 +1156,9 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 	var rw: int = _job_rect[2] - a0 + 1
+ 	if _job_quick and not _quick_rows(t0, budget_us):
+ 		return false
+-	var beside: Array = _beside(f, L, i, j, n)
++	if one_pass and field_world and not _job_free and not _job_part and not _job_draft and _job_by == null and _job_at < _job_n and not _rows_once(t0, budget_us):
++		return false
++	var beside: Array = _beside(f, L, i, j, n) if _job_at < _job_n else []
+ 	while _job_at < _job_n:
+ 		var a: int = a0 + _job_at % rw
+ 		var b: int = b0 + _job_at / rw
+@@ -1226,6 +1229,264 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 	return true
+ 
+ 
++## ONE PASS (one_pass; data/render/still-ground.json onePass; words onepass, noonepass; docs/rendering/pending/one-pass). A whole new tile, a row of OP_BLOCK points at a time. What _field_node does for one point after
++## another, and gives the same: the heights by whole numbers from the cell of World's lattice a point lies in (its corners read once for a tile), and the lots, rivers, lakes, marks and the place's band asked only in
++## the blocks of OP_BLOCK by OP_BLOCK points that one of them can reach. Most of a tile's time was asking every point for what reaches none of it.
++static var one_pass: bool = false
++static var op_near: float = 1.0          # tests only: how much of a block's own width is looked round for what reaches it (one_pass_check --near: 0, and it must fail)
++const OP_BLOCK: int = 7
++const OP_RECORDS: int = 1
++const OP_WATER: int = 2
++const OP_MARKS: int = 4
++const OP_PLACE: int = 8
++var _op_key: int = -1                    # the tile the rest is for; -1: begin again (a tile put aside and taken up does too)
++var _op_block: int = -1                  # the block looked at last, and what can reach it
++var _op_marks: int = 0                   # ... and how many marks the match had then
++var _op_on: int = 0
++var _op_fine: bool = false               # finer than World's lattice: a point is a quarter of a cell from the next, or half
++var _op_qa := PackedInt32Array()         # the points' places on the face, in quarters of a cell, and their tangents
++var _op_qb := PackedInt32Array()
++var _op_ta := PackedFloat64Array()
++var _op_tb := PackedFloat64Array()
++var _op_recs: Array = []                 # the records that reach the tile: [middle, how far, is it water]
++var _op_cells: Dictionary = {}           # cells read for it (_cell)
++
++
++func _rows_once(t0: int, budget_us: int) -> bool:
++	if _op_key != _job_key:
++		_op_begin()
++	WorldField._turnSubs(_F)
++	while _job_at < _job_n:
++		_op_row(_job_key & 7, _job_at / (OP_BLOCK * OP_BLOCK), (_job_at / OP_BLOCK) % OP_BLOCK)
++		_job_at += OP_BLOCK
++		_job_reads += OP_BLOCK
++		reads += OP_BLOCK
++		spend(RenderLook.TILE_STEADY_PASS_US * OP_BLOCK)
++		if _job_at < _job_n and clock_us() - t0 > budget_us:
++			return false
++	_op_key = -1
++	return true
++
++
++func _op_begin() -> void:
++	_op_key = _job_key
++	_op_block = -1
++	_op_cells.clear()
++	_op_recs.clear()
++	var n: int = level_n((_job_key >> 3) & 7)
++	var i: int = (_job_key >> 6) & 511
++	var j: int = (_job_key >> 15) & 511
++	var n4: int = _F.N * 4
++	var step: int = n4 / (n * CELLS)
++	_op_fine = step < 4
++	_op_qa.resize(TEX)
++	_op_qb.resize(TEX)
++	_op_ta.resize(TEX)
++	_op_tb.resize(TEX)
++	for a in range(TEX):
++		_op_qa[a] = clampi((i * CELLS + a - 1) * step, 0, n4)
++		_op_qb[a] = clampi((j * CELLS + a - 1) * step, 0, n4)
++		_op_ta[a] = WorldField._tanq(2 * _op_qa[a] - n4, n4)
++		_op_tb[a] = WorldField._tanq(2 * _op_qb[a] - n4, n4)
++	if not _job_recs:
++		return
++	var mid: Vector3 = node_dir(_job_key & 7, n, i, j, CELLS / 2, CELLS / 2)
++	var wide: float = edge() / float(n)
++	var at: PackedVector3Array = _rec_at[0]   # (_recs_reach's own list, in the order of the records)
++	var by: PackedFloat32Array = _rec_at[1]
++	var sea: PackedByteArray = _rec_at[2]
++	for q in range(at.size()):
++		if (at[q] - mid).length() * R < by[q] + wide + OP_BANK:
++			_op_recs.append([at[q], maxf(by[q], float(_S.fieldRecs[q].r) + float(_S.fieldRecs[q].get("bs", 0.0))), sea[q] != 0])   # (bs: a lot's bank across its street, the longer one)
++
++
++## What can reach a block of the tile's points.
++func _op_reach(a0: int, b0: int) -> int:
++	var fc: Array = FACES[_job_key & 7]
++	var m: Vector3 = ((fc[0] as Vector3) + (fc[1] as Vector3) * _op_ta[a0 + OP_BLOCK / 2] + (fc[2] as Vector3) * _op_tb[b0 + OP_BLOCK / 2]).normalized()
++	var pad: float = edge() / float(level_n((_job_key >> 3) & 7) * CELLS) * float(OP_BLOCK) * 0.75 * op_near + 16.0 * op_near   # from its middle to past its farthest point
++	var on: int = 0
++	for e in _op_recs:
++		if ((e[0] as Vector3) - m).length() * R < float(e[1]) + pad + OP_SHORE * op_near:
++			on |= (OP_RECORDS | OP_WATER) if e[2] else OP_RECORDS
++	if int(_S.storeN) > 0 and (pad > OP_ASK_ALL or not _records_round(m, pad).is_empty()):
++		on |= OP_MARKS
++	if _job_band:
++		var zs: float = asin(clampf(m.dot(_s0), -1.0, 1.0)) * R
++		if absf(zs) - pad < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE and _place_near(float(_S.frame0.x0) + atan2(m.dot(_t0), m.dot(_p0)) * R, zs, pad):
++			on |= OP_PLACE
++	return on
++const OP_BANK: float = 800.0             # units: wider than any lot's bank, for the first look through the records
++const OP_ASK_ALL: float = 1500.0         # units: a block this wide takes longer to look round for marks than its points take to ask for themselves (the widest tiles)
++const OP_SHORE: float = 200.0            # units: how far past its circle a lake's own shore cells may lie (one of World's cells and its corner)
++
++
++## Does the mask have any place within pad of a spot on the laid line's frame? Its own cells, as place_at reads them.
++func _place_near(x: float, z: float, pad: float) -> bool:
++	if not mask2d or _p2.is_empty():
++		return true
++	var i0: int = int(floor((x - pad) / PLACE_CELL - 0.5))
++	var i1: int = int(floor((x + pad) / PLACE_CELL - 0.5)) + 1
++	var j0: int = clampi(int(floor((z - pad - _p2_z0) / PLACE_CELL - 0.5)), 0, _p2_nz - 1)
++	var j1: int = clampi(int(floor((z + pad - _p2_z0) / PLACE_CELL - 0.5)) + 1, 0, _p2_nz - 1)
++	for j in range(j0, j1 + 1):
++		for i in range(i0, i1 + 1):
++			if _p2[j * _p2_nx + posmod(i, _p2_nx)] > 0.0:
++				return true
++	return false
++
++
++## A cell of World's lattice: its four corners' heights, and 0 plain, 1 with a refined cell beside it, 2 refined itself (WorldField.refinedByCorners).
++func _cell(f: int, i: int, j: int) -> PackedFloat64Array:
++	var nN: int = _F.N
++	var how: float = 0.0
++	if WorldField.cellRefined(_F, f, i, j):
++		how = 2.0
++	elif _F.refine and ((j > 0 and WorldField.cellRefined(_F, f, i, j - 1)) or (j < nN - 1 and WorldField.cellRefined(_F, f, i, j + 1)) or (i > 0 and WorldField.cellRefined(_F, f, i - 1, j)) or (i < nN - 1 and WorldField.cellRefined(_F, f, i + 1, j))):
++		how = 1.0
++	return PackedFloat64Array([_F.h[WorldField.ensure(_F, f, i, j)], _F.h[WorldField.ensure(_F, f, i + 1, j)], _F.h[WorldField.ensure(_F, f, i, j + 1)], _F.h[WorldField.ensure(_F, f, i + 1, j + 1)], how])
++
++
++## World's ground at a quarter point of cell (i, j): WorldField.sample's, u and v by whole numbers. Without the deep seas' bed.
++func _in_cell(c: PackedFloat64Array, f: int, i: int, j: int, qi: int, qj: int) -> float:
++	if c[4] > 1.5:
++		return _F.sh[WorldField._subKey(_F, f, qi, qj)]
++	var u: float = float(qi - i * 4) * 0.25
++	var v: float = float(qj - j * 4) * 0.25
++	var y: float = c[0] + (c[1] - c[0]) * u + (c[2] - c[0]) * v if u + v <= 1.0 else c[3] + (c[2] - c[3]) * (1.0 - u) + (c[1] - c[3]) * (1.0 - v)
++	return y + WorldField._edgeCorrections(_F, f, i, j, u, v) if c[4] > 0.5 else y
++
++
++## ... and of a point by itself (_field_node, with one_pass: a point read again comes out as the pass made it, to the bit).
++func _quarter_height(f: int, qi: int, qj: int, dp: Array) -> float:
++	WorldField._turnSubs(_F)
++	var i: int = mini(qi / 4, _F.N - 1)
++	var j: int = mini(qj / 4, _F.N - 1)
++	var y: float = _in_cell(_cell(f, i, j), f, i, j, qi, qj)
++	return WorldDeep.bedOnField(_F, dp[0], dp[1], dp[2], y) if y < 0.0 and _F.P.deepSea else y
++
++
++func _op_row(f: int, block: int, r: int) -> void:
++	var a0: int = (block % (TEX / OP_BLOCK)) * OP_BLOCK
++	var b0: int = block / (TEX / OP_BLOCK) * OP_BLOCK
++	if block != _op_block or int(_S.storeN) != _op_marks:
++		_op_block = block
++		_op_marks = int(_S.storeN)
++		_op_on = _op_reach(a0, b0)
++	var b: int = b0 + r
++	var nN: int = _F.N
++	var deep: bool = _F.P.deepSea
++	var flood: bool = WorldFill.floodOn() and int(_S.storeN) > 0
++	var qb: int = _op_qb[b]
++	var j: int = mini(qb / 4, nN - 1)
++	var row: int = f * _F.side * _F.side + mini((qb + 2) / 4, nN) * _F.side
++	var fc: Array = WorldField.FACES[f]
++	var nn: Array = fc[0]
++	var e1: Array = fc[1]
++	var e2: Array = fc[2]
++	var tb: float = _op_tb[b]
++	var cell := PackedFloat64Array()
++	var was_i: int = -1
++	var was_key: int = -1
++	var id: int = 0
++	for a in range(a0, a0 + OP_BLOCK):
++		var q: int = b * TEX + a
++		var qa: int = _op_qa[a]
++		var y: float
++		if _op_fine:
++			var i: int = mini(qa / 4, nN - 1)
++			if i != was_i:
++				was_i = i
++				var ck: int = j * nN + i
++				if not _op_cells.has(ck):
++					_op_cells[ck] = _cell(f, i, j)
++				cell = _op_cells[ck]
++			y = _in_cell(cell, f, i, j, qa, qb)
++		else:
++			y = _F.h[WorldField.ensure(_F, f, qa / 4, qb / 4)]
++		var idx: int = row + mini((qa + 2) / 4, nN)
++		if _F.b[idx] == WorldField.UNKNOWN:
++			WorldField.ensure(_F, f, mini((qa + 2) / 4, nN), mini((qb + 2) / 4, nN))
++		var key: int = int(_F.f[idx]) * 16 + int(_F.b[idx])
++		if key != was_key:
++			was_key = key
++			if not _pal_field.has(key):
++				var fi: int = int(_F.f[idx])
++				_pal_field[key] = RenderBiomeLook.id_of(WorldClimate.fineName(fi) if fi > 0 else str(WorldPlanetWorld.BIOME_NAME[clampi(int(_F.b[idx]), 0, WorldPlanetWorld.BIOME_NAME.size() - 1)]))
++			id = _pal_field[key]
++		var o: int = q * 4
++		if _op_on == 0 and not (deep and y < 0.0):
++			_job_h[q] = y
++			_job_b[q] = y
++			_job_t[q] = 0.0
++			_job_c[o] = id & KIND_BITS
++			_job_c[o + 1] = 0
++			_job_c[o + 2] = 0
++			_job_c[o + 3] = 255
++			if y < 0.0:
++				_job_any_wet = true
++			continue
++		var ta: float = _op_ta[a]
++		var x0: float = nn[0] + e1[0] * ta + e2[0] * tb
++		var y0: float = nn[1] + e1[1] * ta + e2[1] * tb
++		var z0: float = nn[2] + e1[2] * ta + e2[2] * tb
++		var l: float = 1.0 / sqrt(x0 * x0 + y0 * y0 + z0 * z0)
++		x0 *= l
++		y0 *= l
++		z0 *= l
++		if deep and y < 0.0:
++			y = WorldDeep.bedOnField(_F, x0, y0, z0, y)
++		if _op_on & OP_RECORDS:
++			y = WorldField.applyRecords(_S, x0, y0, z0, y)
++		var under: float = y   # (_field_node's: what the marks' flatten reads)
++		var place_w: float = 0.0
++		var px: float = 0.0
++		if _op_on & OP_PLACE:
++			var dv := Vector3(x0, y0, z0)
++			var zs: float = asin(clampf(dv.dot(_s0), -1.0, 1.0)) * R
++			var pz: float = absf(zs)
++			if pz < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE:
++				px = fposmod(float(_S.frame0.x0) + atan2(dv.dot(_t0), dv.dot(_p0)) * R, SimConst.W)
++				place_w = place_at(px, zs) * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, pz))
++				if place_w > 0.0 and not _has_pads:
++					var col: float = px / SimConst.COL
++					var pc: int = int(col) % SimConst.NC
++					y = lerpf(y, lerpf(float(_S.base[pc]), float(_S.base[(pc + 1) % SimConst.NC]), col - floor(col)), place_w)
++		_job_b[q] = y
++		var wet: float = 0.0
++		var bare: float = y
++		var bowl: float = 0.0
++		var rub: float = 0.0
++		var dug: float = 0.0
++		if _op_on & OP_MARKS and _job_marks:
++			var m: PackedFloat64Array = _marks_on([x0, y0, z0], y, under if _op_fine else NAN)
++			y = m[0]
++			bowl = m[1]
++			_job_g[q] = m[2]
++			dug = m[3]
++			rub = m[4]
++		if _op_on & OP_WATER and _job_lakes and (place_w < 0.5 or _has_pads):
++			wet = WorldField.recordWater(_S, x0, y0, z0, y, null, not WorldFill.floodOn())
++		if flood and _op_on & OP_MARKS:
++			wet = _hole_wet(x0, y0, z0, y, bare, bowl, wet)
++		var kind: int = id
++		if place_w > 0.5:
++			var pn: String = _town_name(px)
++			if not _pal.has(pn):
++				_pal[pn] = RenderBiomeLook.id_of(pn)
++			kind = _pal[pn]
++		_job_h[q] = y
++		_job_t[q] = wet
++		if wet != 0.0 or y < 0.0:
++			_job_any_wet = true
++		var wq: int = wet_code(wet)
++		_job_c[o] = kind
++		_job_c[o + 1] = wq & 255
++		_job_c[o + 2] = wq >> 8
++		_job_c[o + 3] = _mark_byte(rub, dug)
++		_fine_note(_job_c, q, dug)
++
++
+ ## The four tiles beside the job's own on its face (right, left, below, above) whose points it may take, each as [heights, water, bytes, grooves, bare ground, the part changed since], [] for none;
+ ## no list at all where every point has to be read. A shared point is the same node of World's lattice, by whole numbers, so what's worked out there is the same to the byte: as long as the tile
+ ## beside was read whole, no mark has touched the point since, and every mark in the store has been asked for and cut.
+@@ -1407,7 +1668,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 		var qi: int = clampi((i * CELLS + a) * sub, 0, nN * 4)
+ 		var qj: int = clampi((j * CELLS + b) * sub, 0, nN * 4)
+ 		dp = WorldField.dirOf(f, qi, qj, nN * 4)
+-		h = SimField.heightOf(int(_S.frame.seed), int(_S.frame.gen), 1, dp[0], dp[1], dp[2])
++		h = _quarter_height(f, qi, qj, dp) if one_pass else SimField.heightOf(int(_S.frame.seed), int(_S.frame.gen), 1, dp[0], dp[1], dp[2])
+ 		idx = WorldField.ensure(_F, f, mini((qi + 2) / 4, nN), mini((qj + 2) / 4, nN))
+ 	else:
+ 		# On the canonical nodes, every stride-th (medium, big and huge: levels 0 to 2 fall on them).
+diff --git a/render/tools/one_pass_check.gd b/render/tools/one_pass_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..b4f18f6d12f6d24c042dd0d2c02f23ef97cd2455
+--- /dev/null
++++ b/render/tools/one_pass_check.gd
+@@ -0,0 +1,252 @@
++extends SceneTree
++## A new ground tile made in one pass is the tile made point by point (data/render/still-ground.json onePass; docs/rendering/pending/one-pass/README.md). Headless. On each planet, tiles of all five sizes along the
++## line and at lots, lakes, rivers and towns, first as the planet is, then with blows laid on it: craters on dry land, in the sea, in a lake and in a town, a trench with a lip, a burn and a heap of rubble.
++##   1. same: at every point the height and the water are within SLACK, the kind of ground is the same, and the note of what the marks dug is within one step;
++##   2. alone: a point read by itself with the switch on is the pass's to the bit (the part of a tile a blow touches is read that way, beside points the pass made);
++##   3. stored: a tile made by the game's own road is in the store as the pass made it.
++## And what each way took, for reading only.
++##   godot --headless --path . --script res://render/tools/one_pass_check.gd [-- --planets=7,4,5,9] [--size=big] [--near]
++## --near: what reaches a block is looked for at its middle alone: row 1 must fail.
++
++const SLACK: float = 0.001
++const TEX: int = RenderTileField.TEX
++
++var main: Node
++var fails: int = 0
++var through: int = 0
++var size: String = "big"
++var planets: Array = [7, 4, 5, 9]
++var fd: RenderTileField
++var S: SimState
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(s: String) -> int: return int(s))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++	RenderTileField.op_near = 0.0 if "--near" in OS.get_cmdline_user_args() else 1.0
++	RenderTileField.steady_fill = true
++	RenderTileGround.pause_still = false
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.one_pass = false
++	RenderTileStore.on = false
++	for p in planets:
++		_one(int(p))
++	_ok(through == planets.size(), "%d of %d planets looked at to the end" % [through, planets.size()])
++	print("ONE PASS: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++func _frame() -> void:
++	main.host.paused = true
++	main.host.film_in = [SimIntent.new(), SimIntent.new()]
++	main.frame(1.0 / 60.0)
++
++
++func _rest() -> bool:
++	RenderTileField.steady_slice = 200000
++	var quiet: int = 0
++	for k in range(4000):
++		_frame()
++		quiet = quiet + 1 if fd.at_rest() else 0
++		if quiet >= 8:
++			break
++	RenderTileField.steady_slice = RenderLook.TILE_FILL_US
++	return quiet >= 8
++
++
++func _one(planet: int) -> void:
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": false, "planet": planet, "planetSize": size, "planetGen": 3, "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	for n in range(4):
++		_frame()
++	var name_: String = "planet %d %s" % [planet, size]
++	var tg: RenderTileGround = main.pane._tiles
++	if S.frame0 == null or tg == null or tg.field == null or not tg.field.field_world:
++		_ok(false, "%s: this game can't play it" % name_)
++		return
++	fd = tg.field
++	_ok(_rest() and int(S.storeN) == 0, "%s (%s): the ground's work is done and there's no mark yet" % [name_, "World's new planets" if WorldStarts.setName() == "new-planet" else "today's planets"])
++	var spots: Array = []
++	var x0: float = RenderTileField.middle_x(S)
++	for q in range(16):
++		spots.append(fd.dir_at(fposmod(x0 + SimConst.W * float(q) / 16.0, SimConst.W), -500.0, S.frame0))
++	var had: Dictionary = {}
++	for rec in S.fieldRecs:
++		var kd: String = str(rec.k)
++		if int(had.get(kd, 0)) >= 3:
++			continue
++		had[kd] = int(had.get(kd, 0)) + 1
++		var d: Vector3 = (Vector3(rec.px, rec.py, rec.pz) if kd == "platform" else Vector3(rec.c[0], rec.c[1], rec.c[2])).normalized()
++		spots.append(d)
++		spots.append(_off(d, float(rec.r), 0.0))
++	print("     %s: %d places, by record %s" % [name_, spots.size(), had])
++	_both(spots, name_ + ", as it is", false)
++	spots = _blows(name_)
++	_both(spots, name_ + ", with %d marks" % int(S.storeN), true)
++	through += 1
++
++
++## The planet point this far to one side and the other of d.
++func _off(d: Vector3, a: float, b: float) -> Vector3:
++	var e: Vector3 = d.cross(Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT).normalized()
++	return (d + (e * a + d.cross(e) * b) / fd.R).normalized()
++
++
++func _arr(d: Vector3) -> Array:
++	return [float(d.x), float(d.y), float(d.z)]
++
++
++## Lays one blow of each kind, and gives the places round them. No frame is drawn between, so none waits to be shown.
++func _blows(name_: String) -> Array:
++	var x0: float = RenderTileField.middle_x(S)
++	var at: Dictionary = {"dry": null, "sea": null, "town": null, "lake": null}
++	for c in range(0, SimConst.NC, 7):
++		var x: float = fposmod(x0 + float(c) * SimConst.COL, SimConst.W)
++		var d: Vector3 = fd.dir_at(x, 0.0, S.frame0)
++		var h: float = fd.height_at(d)
++		var w: float = fd.place_at(x, 0.0)
++		if at.town == null and w > 0.95 and h > 0.0:
++			at.town = d
++		elif at.sea == null and h < -60.0:
++			at.sea = d
++		elif at.dry == null and w == 0.0 and h > 100.0:
++			at.dry = d
++	for rec in S.fieldRecs:
++		if str(rec.k) == "lake":
++			at.lake = Vector3(rec.c[0], rec.c[1], rec.c[2]).normalized()
++			break
++	var out: Array = []
++	for k in at:
++		if at[k] == null:
++			print("     %s: no place for a blow of the kind '%s'" % [name_, k])
++			continue
++		var d: Vector3 = _off(at[k], 37.0, -81.0)
++		WorldStore.add(S, d.x, d.y, d.z, 310.0, 120.0, 18.0, 1.0, 0, 0, S.T, 0, -1, 0, 0.0 if k == "sea" else WorldStore.DRY)
++		out.append_array([d, _off(d, 330.0, 0.0), _off(d, 0.0, -700.0)])
++	if at.dry != null:
++		var d: Vector3 = at.dry
++		WorldStore.addTrench(S, _arr(_off(d, 900.0, 200.0)), _arr(_off(d, 1700.0, 450.0)), 45.0, 70.0, S.T, 0, 6.0)
++		WorldStore.addScorch(S, _arr(_off(d, -900.0, 300.0)), 90.0, 14.0, 0.8, S.T, 0)
++		WorldStore.addHeap(S, _arr(_off(d, -1500.0, -400.0)), 210.0, 70.0, S.T, 0)
++		WorldStore.add(S, _off(d, 1300.0, 330.0).x, _off(d, 1300.0, 330.0).y, _off(d, 1300.0, 330.0).z, 260.0, 90.0, 14.0, 1.0, 0, 0, S.T, 0)   # over the trench
++		for e in [[900.0, 200.0], [1300.0, 330.0], [1700.0, 450.0], [-900.0, 300.0], [-820.0, 300.0], [-1500.0, -400.0], [-1310.0, -400.0]]:
++			out.append(_off(d, e[0], e[1]))
++	return out
++
++
++## One tile's arrays as the job holds them at its last point, before it's stored: [heights, water, notes, grooves, bare ground], and what it took.
++func _make(k: int, pass_: bool) -> Array:
++	RenderTileField.one_pass = pass_
++	RenderTileField.read_all = true
++	fd._start(k)
++	var t0: int = Time.get_ticks_usec()
++	if pass_:
++		while not fd._rows_once(Time.get_ticks_usec(), -1):
++			pass
++	else:
++		while fd._job_at < fd._job_n:   # (with no time given it stops at every fourth point, the last one too: before the tile's stored)
++			fd._fill_job(Time.get_ticks_usec(), -1)
++	var us: int = Time.get_ticks_usec() - t0
++	var out: Array = [fd._job_h.duplicate(), fd._job_t.duplicate(), fd._job_c.duplicate(), fd._job_g.duplicate(), fd._job_b.duplicate(), us, fd._job_any_wet]
++	fd._job_key = -1
++	return out
++
++
++func _both(spots: Array, name_: String, marks: bool) -> void:
++	var keys: Array = []
++	for d in spots:
++		for L in range(RenderTileField.LEVELS):
++			var k: int = RenderTileField.key_at(d, L)
++			if not keys.has(k):
++				keys.append(k)
++	var n: int = 0
++	var high: float = 0.0
++	var wet: float = 0.0
++	var off: Array = [0, 0, 0, 0]       # points off by more than is allowed: height (with the grooves and the bare ground), water, kind, note
++	var bits: int = 0
++	var seen: Array = [0, 0, 0]         # points with water, with a dug note, with rubble or a groove
++	var took: Array = [0, 0]
++	var wets: int = 0
++	var first: String = ""
++	for k in keys:
++		_make(k, false)                 # (World's own lattice is worked out once: neither way pays for it)
++		var a: Array = _make(k, false)
++		var b: Array = _make(k, true)
++		took[0] += a[5]
++		took[1] += b[5]
++		wets += int(a[6] != b[6])
++		var lv: int = RenderTileField.level_n((k >> 3) & 7)
++		RenderTileField.one_pass = true
++		fd._start(k)
++		for q in range(TEX * TEX):
++			n += 1
++			var dh: float = maxf(absf(a[0][q] - b[0][q]), maxf(absf(a[3][q] - b[3][q]), absf(a[4][q] - b[4][q])))
++			var dw: float = absf(a[1][q] - b[1][q])
++			var ca: int = a[2][q * 4 + 3]
++			var cb: int = b[2][q * 4 + 3]
++			var bad: Array = [not dh <= SLACK, not dw <= SLACK, (a[2][q * 4] & RenderTileField.KIND_BITS) != (b[2][q * 4] & RenderTileField.KIND_BITS), absi(ca - cb) > 1]
++			high = maxf(high, dh)
++			wet = maxf(wet, dw)
++			for e in range(4):
++				off[e] += int(bad[e])
++			if first == "" and bad.has(true):
++				first = "%d units between points, point %d of block %d: height %.4f and %.4f, water %.4f and %.4f, notes %d and %d" % [512 >> ((k >> 3) & 7), q, q / TEX / 7 * 4 + q % TEX / 7, a[0][q], b[0][q], a[1][q], b[1][q], ca, cb]
++			seen[0] += int(a[1][q] != 0.0)
++			seen[1] += int(ca < 128)
++			seen[2] += int((ca >= 128 and ca < 255) or a[3][q] != 0.0)
++			if q % 5 == 0:
++				var r: Array = fd._field_node(k & 7, lv, (k >> 6) & 511, (k >> 15) & 511, q % TEX - 1, q / TEX - 1)
++				var one := PackedFloat32Array([r[0], r[2], r[5], r[6]])
++				bits += int(one != PackedFloat32Array([b[0][q], b[1][q], b[3][q], b[4][q]]) or int(r[1]) != (b[2][q * 4] & RenderTileField.KIND_BITS))
++		fd._job_key = -1
++	print("     %s: %d tiles; %d points with water, %d dug, %d in rubble or a groove; %.1f ms a tile point by point, %.1f in one pass" % [name_, keys.size(), seen[0], seen[1], seen[2], took[0] / 1000.0 / keys.size(), took[1] / 1000.0 / keys.size()])
++	if marks:
++		_ok(seen[1] > 0 and seen[2] > 0, "%s: the tiles do have the blows in them" % name_)
++	_ok(n > 0 and off == [0, 0, 0, 0] and wets == 0, "%s, 1. same: of %d points %d differ in height, %d in water, %d in kind, %d in the note of what was dug; %.6f and %.6f units at most%s" % [name_, n, off[0], off[1], off[2], off[3], high, wet, "" if first == "" else "; the first: " + first])
++	_ok(bits == 0, "%s, 2. alone: %d points read by themselves differ from the pass's" % [name_, bits])
++	_stored(keys, name_)
++	RenderTileField.one_pass = false
++	RenderTileField.read_all = false
++
++
++func _stored(keys: Array, name_: String) -> void:
++	var asked: int = 0
++	var same: int = 0
++	for k in keys:
++		if fd.has(k) or asked >= 12:
++			continue
++		var b: Array = _make(k, true)
++		var was: int = fd.reads
++		fd._start(k)
++		for step in range(2000):
++			if fd._job_key != k:
++				break
++			fd._fill_job(Time.get_ticks_usec(), 200)
++		fd._job_key = -1
++		if not fd.has(k):
++			continue
++		asked += 1
++		var at: Array = fd._as_shown(fd.layer_of(k))
++		same += int(at[0] == b[0] and at[2] == b[2] and fd.reads - was == TEX * TEX)
++	_ok(asked > 0 and same == asked, "%s, 3. stored: of %d tiles made by the game's own road %d are as the pass made them, each point read once" % [name_, asked, same])
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 531d130abaf68da467204ab95316ae5681681541..bfa6e6a5a481ebbf7c90252f1b2add3d46c3ac97 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -15,6 +15,7 @@
+     "sim/director/tools/relief_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the hero's relief (launch.json relief; it holds Legal's RL-219 conditions, so it stays while the feature does), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "sim/director/tools/walk_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the wall push (launch.json walk), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "render/tools/shore_check.gd": "Rendering's (2026-12-28; docs/rendering/pending/shore-sand): sand to the water's edge and even borders between grounds, both off in the data (ground-borders.json). Run it on the four big planets when that shader changes; it gets a CI step with the switch.",
++    "render/tools/one_pass_check.gd": "Rendering's, for a switch that is off (data/render/still-ground.json onePass; docs/rendering/pending/one-pass). Run it on big and medium planets when the tiles, the marks or World's records change; it gets a CI step with the switch.",
+     "render/tools/town_paint_check.gd": "Rendering's, for a switch that is off (data/render/still-ground.json townPaint; docs/rendering/pending/town-paint). Run it on big and medium planets when the tiles or World's places change; it gets a CI step with the switch.",
+     "render/tools/tile_store_check.gd": "Rendering's (2026-12-28; docs/rendering/kept-points.md): the kept sizes of ground tiles are off in the data (still-ground.json kept). Run it on big and medium planets when the store or the tiles change; it gets a CI step with the switch.",
+     "audio/tools/warm_async_check.gd": "Audio's answer (2026-11-14): its timing rows fail under load, so a shared runner would give false failures; run by hand on a quiet machine when the warm-up changes.",
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 4738b4e2595ce7c24ea9b95b95deb64a2750650c..aa5c908d4bad957924eba69a4a6d799b1359c356 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -323152,6 +323152,54 @@
+         "pointer": "/townPaint"
+       }
+     },
++    {
++      "id": "render-still-ground-one-pass-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/onePass"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-one-pass-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/onePass": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/onePass"
++      }
++    },
++    {
++      "id": "render-still-ground-one-pass-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/onePass": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/onePass"
++      }
++    },
+     {
+       "id": "render-still-ground-grooves-keep-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index a911d1975970c5542deb715d4bf520d770eb4a46..d2a391f20b7d553d98a42aeb885a5b4e3551e4f8 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "floorPoints", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies", "townPaint"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "floorPoints", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies", "townPaint", "onePass"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+@@ -21,6 +21,7 @@
+     "copiesKeep": { "type": "boolean" },
+     "wetCopies": { "type": "boolean" },
+     "townPaint": { "type": "boolean" },
++    "onePass": { "type": "boolean" },
+     "groovesKeep": { "type": "boolean" },
+     "bodiesStand": { "type": "boolean" }
+   }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 9164f5d1d823e05f40af4fdc60e045496ce65783..c7e5c20d6d9e514276d37f1fd11e11f4753c6e98 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1419,6 +1419,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "one_pass",
++      "what": "New ground is made more than twice as fast, and comes out the same. Fine ground is there sooner when you fly fast.",
++      "owner": "Rendering (docs/rendering/pending/one-pass)",
++      "file": "data/render/still-ground.json",
++      "path": ["onePass"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "struggle_crater",
+       "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",
