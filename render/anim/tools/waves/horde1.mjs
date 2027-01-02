@@ -69,11 +69,50 @@ export const sequences = {
     { id: 'hit', ticks: 5, sketch: { family: 'prone', lean: -88, hips: [-6, -30, 0], spine: { lean: -2 }, head: { pitch: 22 }, hand_r: [-24, 8, 20], hand_l: [-22, 10, -20], foot_r: [30, 18, 8], foot_l: [33, 24, -6], hands: { l: 'open', r: 'open' } },
       orig: 'the back strikes the ground first, the legs still up from the fall' },
   ] },
+
+  // ---- the swarm's wind-ups (docs/animation/pile-on-posts.md): 24 ticks, a bruiser's 32; the shape is there from the first tick and whole by the sixth
+  post_wind_fodder: { dur: 24, phases: [
+    { id: 'go', ticks: 6, sketch: { family: 'upright', lean: 0, hips: [-2, -6, 0], spine: { lean: -2 }, head: { pitch: -6 }, hand_r: [12, 90, 12], hand_l: [12, 90, -12], foot_r: [-20, 2.5, 8], foot_l: [18, 2.5, -7], ...FIST },
+      orig: 'both fists snatched up past the face' },
+    { id: 'top', w: 1, sketch: { family: 'upright', lean: -6, hips: [-3, -5, 0], spine: { lean: -4 }, head: { pitch: -10 }, hand_r: [6, 96, 11], hand_l: [6, 96, -11], foot_r: [-26, 2.5, 9], foot_l: [24, 2.5, -8], ...FIST },
+      orig: 'both fists as high as they reach, the feet very wide: as tall and as broad as it gets' },
+  ] },
+  post_wind_bruiser: { dur: 32, phases: [
+    { id: 'go', ticks: 6, sketch: { family: 'upright', lean: -8, hips: [-7, -12, 0], spine: { lean: -2, twist: 44 }, head: { pitch: 4, yaw: -20 }, hand_r: [-46, 72, 22], hand_l: [30, 58, -8], foot_r: [-22, 2.5, 11], foot_l: [16, 2.5, -8], ...FIST },
+      orig: 'the near arm flung back behind him, the far one thrust out to aim' },
+    { id: 'top', w: 1, sketch: { family: 'upright', lean: -14, hips: [-10, -14, 0], spine: { lean: -8, twist: 56 }, head: { pitch: 4, yaw: -28 }, hand_r: [-58, 88, 20], hand_l: [42, 60, -6], foot_r: [-28, 2.5, 11], foot_l: [20, 2.5, -8], ...FIST },
+      orig: 'the widest shape there is: one fist far back and high, the other arm straight out, the feet far apart' },
+  ] },
+  post_wind_speed: { dur: 24, phases: [
+    { id: 'go', ticks: 6, sketch: { family: 'crouched', lean: 30, hips: [2, -22, 0], spine: { lean: 12, twist: 20 }, head: { pitch: -10 }, hand_r: [-42, 54, 16], hand_l: [40, 38, -8], foot_r: [-34, 2.5, 10], foot_l: [22, 2.5, -8], ...FIST },
+      orig: 'dropped low like a drawn bow: one fist back, one arm out' },
+    { id: 'top', w: 1, sketch: { family: 'crouched', lean: 30, hips: [4, -22, 0], spine: { lean: 14, twist: 26 }, head: { pitch: -16 }, hand_r: [-56, 66, 16], hand_l: [54, 26, -6], foot_r: [-48, 2.5, 10], foot_l: [34, 2.5, -8], ...FIST },
+      orig: 'the bow at full draw: one steep line from the fist high behind to the hand low in front, the legs split as far as they go' },
+  ] },
+  post_wind_above: { dur: 24, phases: [
+    { id: 'go', ticks: 6, sketch: { family: 'upright_lunge', lean: 74, hips: [-4, 2, 0], spine: { lean: 8, twist: 18 }, head: { pitch: -48 }, hand_r: [10, 70, 16], hand_l: [50, 30, -9], foot_r: [-38, 40, 9], foot_l: [6, 18, -8], ...FIST },
+      orig: 'thrown flat over the player, one fist hauled up over the back, one hand reaching down at him, a leg stretched out behind' },
+    { id: 'top', w: 1, sketch: { family: 'upright_lunge', lean: 82, hips: [-6, 4, 0], spine: { lean: 8, twist: 26 }, head: { pitch: -56 }, hand_r: [8, 74, 16], hand_l: [54, 30, -9], foot_r: [-42, 42, 9], foot_l: [4, 20, -8], ...FIST },
+      orig: 'the whole body one long line from the heel to the reaching hand, the fist standing high over it' },
+  ] },
 };
 
 // The kept target's body cue (docs/animation/target-body.md; AnimFighter._target_layer). Two holds, mixed over the base by weight: the ready stance (a seat with nobody targeted: weight on both feet, both fists up and loose,
 // the head level) and the square-up (a pack body that a seat has just taken for its target: shoulders turned to face the seat, the lead fist up, the chin down). Rulebook rows h06 (a guard is not both fists at the sides) and h01.
 export const holds = {
+  // ---- the swarm's waiting posts: compact, so that a wind-up is the only thing that sticks out
+  post_close: { sketch: { family: 'upright', lean: 12, hips: [2, -8, 0], spine: { lean: 8 }, head: { pitch: 6 }, hand_r: [13, 58, 10], hand_l: [15, 55, -10], foot_r: [-7, 10, 8], foot_l: [10, 12, -7], ...FIST },
+    orig: 'close ahead: gathered, both fists tight at the chest, the knees soft and a little lifted, leaning on the player' },
+  post_guard: { sketch: { family: 'upright', lean: -4, hips: [-2, -7, 0], spine: { lean: 4 }, head: { pitch: 14 }, hand_r: [11, 65, 8], hand_l: [13, 62, -8], foot_r: [-4, 16, 8], foot_l: [12, 20, -8], ...FIST },
+    orig: 'off ahead and over the shoulder: both forearms up before the face, the chin down, the knees drawn up' },
+  post_hang: { sketch: { family: 'crouched', lean: 20, hips: [0, -10, 0], spine: { lean: 16 }, head: { pitch: 24 }, hand_r: [12, 52, 11], hand_l: [15, 54, -11], foot_r: [-2, 24, 8], foot_l: [12, 30, -8], ...FIST },
+    orig: 'above and below: curled into a ball, the knees up under the chest, the head bent over to watch' },
+  post_far: { sketch: { family: 'upright', lean: -2, hips: [-1, -2, 0], spine: { lean: -2 }, head: { pitch: -6 }, hand_r: [9, 68, 9], hand_l: [8, 44, -12], foot_r: [-6, 8, 8], foot_l: [6, 6, -7], ...FIST },
+    orig: 'far off: loose and upright, one hand by the mouth calling, the other held low in front' },
+  post_lean: { sketch: { family: 'upright_lunge', lean: 34, hips: [8, -8, 0], spine: { lean: 10 }, head: { pitch: -12 }, hand_r: [17, 52, 10], hand_l: [19, 49, -10], foot_r: [-18, 18, 8], foot_l: [-8, 22, -7], ...FIST },
+    orig: 'the fast one, waiting: tipped forward over the player like a sprinter, fists tucked under the chin, the feet trailing close' },
+  post_square: { sketch: { family: 'upright', lean: 2, hips: [0, -11, 0], spine: { lean: 2, twist: -6 }, head: { pitch: 10 }, hand_r: [14, 60, 13], hand_l: [15, 59, -13], foot_r: [-13, 6, 11], foot_l: [13, 6, -10], ...FIST },
+    orig: 'the bruiser, waiting: squared to the player, sunk and wide in the knees, both fists up at the chin' },
   // ---- the aimed finisher's follow-through (docs/animation/finish-hold.md): the striker, held after the last blow, one shape per way the body is sent. No hand ends over 80 (no victory pose), the hands stay apart
   fin_up: { sketch: { family: 'upright', lean: -12, hips: [3, 4, 0], spine: { lean: -10 }, head: { pitch: -30 }, hand_r: [30, 81, 10], hand_l: [-26, 36, -14], foot_r: [-12, 2.5, 8], foot_l: [7, 5, -7], hands: { r: 'fist', l: 'open' } },
     orig: 'the blow followed straight up: up on the toes, the back arched, one arm finishing over the eyes and the other swept down behind, the face turned up after the body' },

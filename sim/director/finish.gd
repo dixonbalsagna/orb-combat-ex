@@ -590,7 +590,7 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 			var ur: Array = c.riseDeg.up
 			plan = _line(float(ur[0]) + (float(ur[1]) - float(ur[0])) * _draw(S, s, at) if way == UP else float(c.riseDeg.upAway), hx)
 		ACROSS:
-			v = float(sh[0]) * minf(full, float(c.fullMax))
+			v = _levelSpeed(S, A, r, fin)
 			if not isLow:
 				line = _sendDeg(S, A, M, hx, v, t)
 				plan = _line(float(line[0]), hx)
@@ -599,11 +599,11 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 				v = float(c.line.low.speed[r])
 				plan = _line(_pastDeg(S, M, hx, v), hx)
 			else:
-				v = float(sh[0]) * minf(full, float(c.fullMax))
+				v = _levelSpeed(S, A, r, fin)
 				line = _sendDeg(S, A, M, hx, v, t)
 				plan = _line(float(line[0]), hx)
 		DOWN_AWAY:
-			v = float(sh[0]) * minf(full, float(c.fullMax))
+			v = _levelSpeed(S, A, r, fin)
 			var dr: Array = c.line.downAway
 			plan = _line(float(dr[0]) + (float(dr[1]) - float(dr[0])) * _draw(S, s, at), hx)
 	if isLow:   # along the ground, down and away the same
@@ -628,6 +628,27 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 	if not plan.has("name"):
 		plan.name = "FINISH"
 	return {"way": way, "low": isLow, "plan": plan, "v": v, "high": bool(line[1]), "slide": slide}
+
+
+## The speed of a send across, past the striker or down and away, by the blow's row. A finish's: its share of what the player has, fullMax at most, so it stays in the picture. A break's (fin
+## false: sendBroken, always a charged blow) with finish.breakAtLeast on is never under what the same blow let go with the stick at rest sends with, which has no such limit (DirHorde._send by
+## _launchShare): at forms 3 and 4 that's the faster one (Game Design, what-a-charge-buys.md: "An aimed B is never weaker than one that isn't"). DirHorde.beamSpeed goes by the same two.
+static func _levelSpeed(S: SimState, A, r: int, fin: bool) -> float:
+	var v: float = float(cfg().share[ROWS[r]][0]) * minf(SimPower.fullSpeed(A), float(cfg().fullMax))
+	if fin or not S.powerOn or not breakAtLeast():
+		return v
+	return maxf(v, SimPower.speed(A, SimPower.share("koFallback")) * DirHorde._launchShare(r))   # (r: a charged blow's row is its level)
+
+
+static var _leastForce: int = -1   # tools: -1 the data's switch (finish.breakAtLeast), 0 off, 1 on
+
+
+static func setBreakAtLeastForce(v: int) -> void:
+	_leastForce = v
+
+
+static func breakAtLeast() -> bool:
+	return bool(cfg().get("breakAtLeast", false)) if _leastForce < 0 else _leastForce == 1
 
 
 static func _leave(S: SimState, A, M, p: Dictionary, at: int, what: String = "finish ") -> void:

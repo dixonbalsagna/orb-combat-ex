@@ -393,6 +393,19 @@ static func holdHit(S: SimState, o) -> void:
 		_holdLost(S, o)
 
 
+## True while o holds a beam's charge, or has let it go and it's in its tell (Pile-On's spoils, DirHorde).
+static func beamHeld(o) -> bool:
+	return on() and _g(o, ST_ON) == 3 and DirBeamPlay.stationary()
+
+
+## ... its clock set to `held` live ticks, and the light that shows it with it.
+static func beamTo(S: SimState, o, held: int) -> void:
+	var back: int = heldFor(S, o) - held
+	_s(o, ST_AT, _g(o, ST_AT) + back)
+	if o.beamCharge != null:
+		o.beamCharge = float(o.beamCharge) + float(back) * SimConst.DT
+
+
 ## A charged strike met nothing (DirBrawl.contact): a dodge or a step back has made it miss, and he's open.
 static func missed(S: SimState, f, a: Dictionary) -> void:
 	if armourOn() and int(a.get("stickL", 0)) > 0:

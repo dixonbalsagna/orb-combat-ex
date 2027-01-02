@@ -723,6 +723,15 @@
       "to": true
     },
     {
+      "id": "pile_swarm",
+      "what": "In Pile-On the enemies don't take turns or circle you any more. Each holds a place of its own round you and attacks as soon as it's rested, so attacks overlap and come from different sides, and one cuts in while you're hitting another. Every attack is shown longer before it lands.",
+      "owner": "Encounter (docs/director/pending/swarm/)",
+      "file": "data/fight/horde.json",
+      "path": ["swarm", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "rest_lens",
       "what": "In Pile-On on medium and larger planets, the turn between waves brings a town, a skyline or a mountain into view behind the fight, one you haven't seen yet where there is one. On the small planet it's off.",
       "owner": "Game Design (rulings 2026-12-15 sections 4.1, 5, 6.1, 8 and 9; rulings 2026-12-18 section 9); Encounter (docs/director/pending/tips-lens-rows, docs/director/pending/lens-medium, docs/director/runs/f06369b8/lens-lever/park)",
@@ -853,6 +862,16 @@
       "needs": ["pile_aimed_finish", "pile_charge"]
     },
     {
+      "id": "pile_aim_not_weaker",
+      "what": "In Pile-On a charged B you aim with the left stick sends an enemy it beats at least as hard as one you let go without aiming. You'll notice it in the two highest forms.",
+      "owner": "Game Design (docs/design/what-a-charge-buys.md); Combat (docs/combat/pending/aimed-b)",
+      "file": "data/fight/horde.json",
+      "path": ["juggle", "finish", "breakAtLeast"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_break_aim"]
+    },
+    {
       "id": "pile_own_last",
       "what": "In Pile-On you never finish two enemies in a row with the same strike.",
       "owner": "Combat (docs/combat/pending/last-strike); Encounter (docs/director/pending/where-you-point)",
@@ -951,6 +970,26 @@
       "needs": ["beam_trial"]
     },
     {
+      "id": "pile_beams_push",
+      "what": "In Pile-On your beams hit harder and throw the enemies they beat along their line, more the longer you charge and the higher your form. The ones they don't beat are shoved back.",
+      "owner": "Combat (docs/combat/pending/beam-push)",
+      "file": "data/fight/horde.json",
+      "path": ["beams", "push", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_beams"]
+    },
+    {
+      "id": "pile_beams_end",
+      "what": "In Pile-On a beam you aim at an enemy standing on the ground hits them. Before, it could go straight through, more often the longer you charged and the higher you flew.",
+      "owner": "Combat (docs/combat/pending/beam-end)",
+      "file": "data/fight/horde.json",
+      "path": ["beams", "endTouch"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_beams"]
+    },
+    {
       "id": "pile_energy",
       "what": "In Pile-On knocking an enemy out gives you energy, and a slam gives a little more.",
       "owner": "Game Design (rulings 2026-12-20 section 5); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
@@ -995,6 +1034,36 @@
       "from": false,
       "to": true,
       "needs": ["pile_charge"]
+    },
+    {
+      "id": "pile_hits_spoil_less",
+      "what": "In Pile-On a small or fast enemy's hit doesn't stop your charge, tap or held X: it hurts, and sets a charge back a little. A big enemy's still does, until the second flash.",
+      "owner": "Game Design (docs/design/swarm.md section 3); Combat (docs/combat/pending/charge-holds)",
+      "file": "data/fight/horde.json",
+      "path": ["spoils", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_charge", "pile_beams"]
+    },
+    {
+      "id": "pile_charge_around",
+      "what": "In Pile-On a B or right-stick strike held to its second flash also hits every other enemy close to you for half, shoves them back and stops the swing they'd begun. Held to the third it reaches farther and throws them off their feet. It comes out even when the blow misses.",
+      "owner": "Game Design (docs/design/what-a-charge-buys.md); Combat (docs/combat/pending/charge-around)",
+      "file": "data/fight/horde.json",
+      "path": ["chargeAround", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_hits_spoil_less"]
+    },
+    {
+      "id": "pile_quick_tap",
+      "what": "In Pile-On a tapped B lands as you let go instead of half a second later. Two quick ones land no closer together than before, and one pressed too early comes at its time. A longer press never lands sooner than a shorter one.",
+      "owner": "Game Design (docs/design/what-a-charge-buys.md); Combat (docs/combat/pending/quick-tap)",
+      "file": "data/fight/horde.json",
+      "path": ["quickTap", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_charge_lands"]
     },
     {
       "id": "pile_held_x",
