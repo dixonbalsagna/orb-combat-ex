@@ -1,0 +1,18 @@
+{
+  "schema": "biomes.town-room/1",
+  "_about": "Room between buildings (Orb, 1 January 2027; the EP's first slice of the lived-in cities). Read by sim/world/town_room.gd, on a generation 2 or 3 planet. Off: nothing is read and the towns are laid as ever. gapFloorBh: no two neighbours of a row stand closer, fighter heights; a look's own gapBh may be wider, never narrower. cityGapMul: in place of density.json's city.gapMul (0.4), so the districts' own gaps count before the floor. frontMaxBh: the tallest a building of the row on the street may be (row 1); a landmark taller than that stands in frontLandmarkRow. rearDepth: the rear scenery row's lane, as a share of today's. looks: each town takes one, drawn from the planet's seed and the town's number until the survey fills the town's own field; look forces one (-1: each its own). blockMul: on the districts' block lengths. parkShare: the share of blocks left unbuilt. streetBh: how wide that look's streets are in a town the first line does not cross, least and most (each town draws its own between them); 5 is the lane table's, which the fight's own street keeps.",
+  "enabled": false,
+  "look": -1,
+  "gapFloorBh": { "city": 2.0, "town": 1.5 },
+  "cityGapMul": 1.0,
+  "frontMaxBh": 12.0,
+  "frontLandmarkRow": 2,
+  "shortShare": 0.55,
+  "minHouses": 30,
+  "rearDepth": 0.5,
+  "looks": [
+    { "name": "pale and open", "gapBh": { "city": 2.25, "town": 2.0 }, "blockMul": 1.2, "parkShare": 0.0, "streetBh": [8.75, 8.75] },
+    { "name": "old brick", "gapBh": { "city": 2.0, "town": 1.5 }, "blockMul": 0.85, "parkShare": 0.0, "streetBh": [5.0, 6.25] },
+    { "name": "garden", "gapBh": { "city": 2.25, "town": 2.0 }, "blockMul": 1.0, "parkShare": 0.1, "streetBh": [6.25, 8.75] }
+  ]
+}

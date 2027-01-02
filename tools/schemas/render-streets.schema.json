@@ -6,9 +6,11 @@
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
-  "required": ["schema", "laid"],
+  "required": ["schema", "laid", "kerbLine", "roadLeast"],
   "properties": {
     "schema": { "const": "render.streets/1" },
-    "laid": { "type": "boolean" }
+    "laid": { "type": "boolean" },
+    "kerbLine": { "type": "number", "minimum": 0, "maximum": 60 },
+    "roadLeast": { "type": "number", "minimum": 20, "maximum": 300 }
   }
 }

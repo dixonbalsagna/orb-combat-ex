@@ -137,6 +137,8 @@ class SettleJob extends RefCounted:
 		if g.is_empty():
 			var sd: Dictionary = (arch[WorldPlanetWorld.ARCH_CITY] if ch[1] == WorldPlanet.KIND_CITY else arch[WorldPlanetWorld.ARCH_TOWN]).duplicate(true)
 			WorldDensity.apply(sd, "city" if ch[1] == WorldPlanet.KIND_CITY else "town")   # a gen 2 ring's places are built denser (density.json); gen 1 is laid as the archetype says
+			if WorldTownRoom.on():
+				WorldTownRoom.apply(sd, ch[1] == WorldPlanet.KIND_CITY, WorldTownRoom.look(P, ch[0]), P.seed)
 			sd.id = "p%d" % ch[0]
 			sd.span = [float(ch[2]) * COL / PS, float(ch[3]) * COL / PS]
 			sd.pop_share = float(P.people[ch[0]]) / maxf(wsum, 1.0)
@@ -490,6 +492,7 @@ class GenJob extends RefCounted:
 
 	func _init(S_: SimState, setup_: Dictionary) -> void:
 		S = S_
+		WorldTownStreets.forget(S)
 		setup = setup_
 
 	## The start of the whole function: its statics, its slice. false when the slice is not read.
@@ -729,6 +732,7 @@ class GenJob extends RefCounted:
 			var standing: Array = []
 			for i in range(gen.dirs.size()):
 				standing.append([float(gen.buildings[i].x), float(gen.buildings[i].z), float(gen.buildings[i].w), float(gen.buildings[i].d)])
+			WorldTownStreets.note(S, P, sl.circ, held_ids, gen.dlist.size())   # paint only: which towns the first ring leaves (town_streets.gd)
 			fj = FreeJob.new(S, P, sl.circ, held_ids, gen.dlist.size(), chords.size(), gen.rest, wsum, standing)
 		if not fj.step():
 			return
@@ -756,6 +760,7 @@ class GenJob extends RefCounted:
 		if WorldPlan.farPeople():   # the index of the first far building: from it on, a building's people are asleep and count only toward anguish (WorldCollateral)
 			S.fieldRecs.append({"k": "far", "n": gen.buildings.size() + gen.rest.buildings.size()})
 		gen.buildings.append_array(fr.buildings)
+		WorldTownStreets.seal(S, gen.buildings)   # paint only: the far towns' street frames, made once (town_streets.gd)
 		gen.dirs.append_array(fr.dirs)
 		gen.dlist.append_array(fr.dlist)
 		stage = 5
