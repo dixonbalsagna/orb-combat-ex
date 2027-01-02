@@ -28,6 +28,7 @@
         "load_to"
       ],
       "properties": {
+        "early": {"type": "object", "additionalProperties": false, "patternProperties": {"^_": true}, "description": "A tapped B in Pile-On raises its piece from the press.", "required": ["enabled", "top_ticks", "tap_ticks", "blend_ticks"], "properties": {"enabled": {"type": "boolean"}, "top_ticks": {"type": "integer", "minimum": 1}, "tap_ticks": {"type": "integer", "minimum": 0}, "blend_ticks": {"type": "integer", "minimum": 1}}},
         "delay_ticks": {
           "type": "integer",
           "minimum": 1

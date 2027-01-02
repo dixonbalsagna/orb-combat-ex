@@ -185,6 +185,15 @@ static func stage(f) -> int:
 	return _g(f, M_STAGE) & (CAPPED - 1)
 
 
+## The hold drops to stage st at once (Pile-On's spoils: a big blow's cost, DirHorde._bigBlow, which sets its clock back too), said as any change of its stage is, source "down".
+static func stepDown(S: SimState, f, st: int) -> void:
+	_s(f, M_STAGE, st)
+	SimFx.cue(S, f, "stick_stage", str(st), "down")
+	var e = S.out.fx[S.out.fx.size() - 1]
+	e.k = float(st)
+	e.n = _g(f, M_COUNT)
+
+
 ## grabCharge C3 (Game Design, grab-and-charges.md): a staged hold is full at the last stage he can reach at that moment: its top stage,
 ## or the one past which he can't pay (the beam's prices for a beam's hold, the plain blow's for the stick's).
 static func fullNow(f) -> bool:

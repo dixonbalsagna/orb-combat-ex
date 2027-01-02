@@ -1102,6 +1102,7 @@ func _plant_layer(S: SimState, f) -> void:
 # Encounter's cue horde_charge ("start" with source B or stick, "release" with the level, "spoiled"; behind horde.json charge.enabled). The hold is the duel's charge (data/anim/agency.json charge_plant): B's held coil,
 # the stick's charged chamber for its direction, loading over the Pile-On ladder and trembling once it is as full as it gets; let go at a level, the blow comes out of it. Read only. With the switch off nothing is said.
 
+var _tap: Dictionary = {}           # a tapped B's early raise (agency.json charge_plant.early): ks, t0, tick0, rel (the release's tick, -1 while held), rel_t, blow (the strike that took it over, -1 none yet)
 var _pc: Dictionary = {}            # the hold: stick, dir (DirStick's direction), t0 (when the look comes on), tick0, end (-1 while held), cut, w (the weight last drawn)
 var _pc_ks: String = ""             # a charged release: the key set its blow is thrown with ("" the ordinary pick) ...
 var _pc_tick: int = -100            # ... and the tick it was said
@@ -1122,6 +1123,13 @@ func on_pile_charge(f, what: String, source: String, T: float, tick: int) -> voi
 			debug["pile_holds"] = int(debug.get("pile_holds", 0)) + 1
 		"release":
 			_pc_ks = ""
+			if not _tap.is_empty() and int(_tap.rel) < 0:
+				if tick - int(_tap.tick0) <= int(_tap.tap):
+					_tap.rel = tick
+					_tap.rel_t = T
+					_pc = {}   # a tap: the raise goes straight into its blow, and no coil shows
+					return
+				_tap = {}   # held past the tap: the charge's own piece from here
 			if _pc.is_empty():
 				return
 			if int(source) >= 1:
@@ -1132,9 +1140,54 @@ func on_pile_charge(f, what: String, source: String, T: float, tick: int) -> voi
 			elif float(_pc.end) < 0.0:
 				_pc.end = T
 		"spoiled":
+			_tap = {}
 			if not _pc.is_empty():
 				_pc.end = T
 				_pc.cut = true
+
+
+## The piece a tapped B would throw, said at the press (cue horde_b_piece; docs/animation/pending/b-raise/README.md): its raise starts at once instead of at the release.
+func on_b_piece(piece: String, T: float, tick: int) -> void:
+	var E: Dictionary = AnimData.agency.get("charge_plant", {}).get("early", {})
+	if not bool(E.get("enabled", false)) or pair_key == "" or not AnimData.pair_ready(pair_key):
+		return
+	var id: String = AnimData.resolve_strike(pair_key, piece)
+	if not AnimData.keysets.has(id):
+		return
+	_tap = {"ks": id, "t0": T, "tick0": tick, "rel": -1, "rel_t": -1.0, "blow": -1, "top": int(E.get("top_ticks", 9)), "tap": int(E.get("tap_ticks", 8)), "blend": maxi(int(E.get("blend_ticks", 6)), 1)}
+
+
+## How far the early raise is up: 0 at the press, 1 from `top` ticks on.
+func _tap_u(T: float) -> float:
+	return smoothstep(0.0, float(_tap.top) * DT, T - float(_tap.t0))
+
+
+## How far a button still held has gone over from the raise into the charge's coil: 0 inside the tap's limit.
+func _tap_coil_in(S: SimState) -> float:
+	var el: float = float((S.tick if int(_tap.rel) < 0 else int(_tap.rel)) - int(_tap.tick0))
+	return smoothstep(float(_tap.tap), float(int(_tap.tap) + int(_tap.blend)), el)
+
+
+## The raise itself, over whatever is under it, until the blow's own beat takes it over (the strike layer, _exchange_layers).
+func _tap_raise_layer(S: SimState, f) -> void:
+	if _tap.is_empty():
+		return
+	if not S.hordeOn or f.hd == null or f.out or f.hd.phase == 7 or (int(_tap.rel) >= 0 and S.tick - int(_tap.rel) > 60):
+		_tap = {}
+		return
+	if int(_tap.blow) >= 0:
+		return
+	var k: float = _tap_u(S.T) * (1.0 - _tap_coil_in(S))
+	if k <= 0.001:
+		return
+	var P: AnimPose = AnimData.pose(String(AnimData.keysets[String(_tap.ks)]["keys"][0]["pose"]), false)
+	var under_q: Array[Quaternion] = q.duplicate()
+	var under_h: Vector3 = hips
+	AnimPose.mix(q, P.q, k)
+	hips = hips.lerp(P.hips, k)
+	curl = curl.lerp(P.curl, k)
+	_plant_legs(under_q, under_h, maxf(_plant_air(S, f), smoothstep(40.0, 200.0, Vector2(f.vx, f.vy).length())))
+	debug["tap_raise"] = k
 
 
 ## A charged B: one of Combat's held heavies (brawl.heavy.held), another than the last.
@@ -1179,6 +1232,8 @@ func _pile_charge_layer(S: SimState, f) -> void:
 	else:
 		_pc.w = w
 	var drawn: float = w * float(C.get("weight", 0.95)) * (0.6 if RenderAnim.reduced_motion else 1.0)
+	if not _tap.is_empty():
+		drawn *= _tap_coil_in(S)
 	if drawn <= 0.001:
 		return
 	var pair: String = pair_key
@@ -4742,6 +4797,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_plant_layer(S, f)
 	_loco_layer(S, f, dt)
 	_pile_charge_layer(S, f)
+	_tap_raise_layer(S, f)
 	_ground_layer(S, f, dt)
 	_pop_layer(S, f, dt)
 	_air_recover_layer(S, f, dt)
@@ -5302,6 +5358,17 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
 			if strikes[best][2].has("fin") and _fin_piece(f, String(strikes[best][2].fin)) != "":
 				ksid = _fin_piece(f, String(strikes[best][2].fin))   # (the finisher's fist stands over all of them: fist to fist into the follow-through)
 			_hs_pick[hk] = ksid
+	var tapped: bool = false   # this blow is the tapped B whose raise is up: it keeps the raised piece and never comes down again
+	if not _tap.is_empty() and int(_tap.rel) >= 0 and not strikes[best][2].has("fin") and tc2 > float(_tap.rel_t):
+		var tk: int = int(ex.n) * 64 + int(strikes[best][1])
+		if int(_tap.blow) < 0:
+			_tap.blow = tk
+		if int(_tap.blow) == tk:
+			tapped = true
+			ksid = String(_tap.ks)
+			side = false
+			if ex == _hs_ex:
+				_hs_pick[tk] = ksid
 	if strikes[best][2].has("fin") and _fin_piece(f, String(strikes[best][2].fin)) == ksid:
 		side = false
 		_fin_blow = true
@@ -5371,6 +5438,8 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
 		u = pow(u, float(prof.get("load_ease", 2.0)))
 		if mrule.has("u_cap"):
 			u = minf(u, float(mrule.u_cap))   # a medium on 12 ticks: the chamber is cut (a flatter wind-up)
+		if tapped:
+			u = maxf(u, _tap_u(T))
 		_mix_pose(pc, u)
 		if pstyle != "" and bool(prow.get("carry", false)):
 			_press_carry(prow, blow_id, tq2 - (tc2 - L2))
@@ -7689,6 +7758,12 @@ func _target_gaze() -> void:
 
 const HORDE_KINDS: Array = ["", "fodder", "bruiser", "speedster"]
 const LIMP_TICKS: float = 3.0      # a felled body is shut to the later layers within this many ticks
+# the swarm's posts (horde.json posts): where this pack body is waiting, and how much of the picture is on
+var _po: String = ""                # close, off, shoulder, above, below or far
+var _po_new: String = ""            # the post it is reading now, and since when: taken after `hold` ticks
+var _po_new_t: float = -1.0
+var _po_said: String = ""           # the post the sim named (cue horde_post)
+var _po_w: Dictionary = {}          # post -> its weight now
 var _hd_ph: int = -1               # the phase of this body's horde part when last seen (sim/director/horde.gd: 0 away, 1 arriving, 2 in the crowd, 3 winding up, 4 open after its blow, 5 reeling, 6 felled, 7 down)
 var _hd_seq: Dictionary = {}       # the sequence playing: id, t0, dur, wt, out (ticks it eases out over), hold (the last phase holds), fade_t0 (a spoiled wind-up easing away)
 var _hd_t0: float = -1.0           # when the phase's own picture began (the reel's window, the fall's ramp)
@@ -7786,6 +7861,8 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 		return   # a broken body: the juggle draws it, not the reel, the fallen picture or the wind-up
 	if h.kind == 2:
 		_horde_guard_layer(S, f, h, H, T, dtv)
+	if h.kind != 0 and H.get("posts", {}).get("enabled", false):
+		_post_layer(S, f, h, H.posts, T, dtv)   # (before the sequences: a wind-up, a reel and a fall are laid over it)
 	var dq: float = 1.0 / float(_prof.get("solve_hz", 60.0))
 	# the worn read (a seat): the stance sags in stages, never a bar. The stage is the sim's (horde_worn: half, quarter; horde_last), the weight eases to it
 	if h.kind == 0:
@@ -7828,6 +7905,8 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 			var tq: float = minf(T, t0 + dur - 0.001) if bool(_hd_seq.get("hold", false)) else T   # a wind-up holds its loaded pose until the blow comes due
 			_entry_layer(t0, dur, String(_hd_seq.id), tq, dq, w)
 			_hd_snap = true
+	if h.phase == 3 and h.kind != 0 and not _hd_seq.is_empty() and H.get("posts", {}).get("enabled", false):
+		_post_held(H.posts.get("held", {}), T)
 	# the shrug: a light on a winding grunt is soaked up (the sim keeps the wind-up). Laid over the wind-up, which plays on
 	if _sh_t0 >= 0.0:
 		_shrug_layer(H, h, T)
@@ -7902,6 +7981,11 @@ func _horde_enter(S: SimState, f, h, H: Dictionary, T: float) -> void:
 	_hd_t0 = T
 	if now == 3 and h.kind != 0:
 		var id: String = String(H.wind.get(kn, ""))
+		var PO: Dictionary = H.get("posts", {})
+		if PO.get("enabled", false):
+			var P = DirBrawl.rivalOf(S, f)
+			var high: bool = P != null and f.y - P.y >= float(PO.above_bh) * DirBands.BH
+			id = String(PO.wind_above.get(kn, PO.wind.get(kn, id))) if high else String(PO.wind.get(kn, id))
 		if AnimData.entries.has(id):
 			_hd_seq = {"id": id, "t0": T, "dur": float(maxi(1, int(h.at) - S.tick)) * DT, "wt": float(H.wind_weight), "hold": true}
 			debug["horde_winds"] = int(debug.get("horde_winds", 0)) + 1
@@ -7957,6 +8041,99 @@ func _shrug_layer(H: Dictionary, h, T: float) -> void:
 
 
 ## A window of one pose: in over `rise`, held to `hold`, out by `end` (seconds from its start), at weight `w`.
+## A swarm wind-up that is held must not look frozen: it tightens toward the blow and trembles in place.
+func _post_held(C: Dictionary, T: float) -> void:
+	var t: float = T - float(_hd_seq.t0)
+	var from: float = float(C.get("from_tick", 6)) * DT
+	if C.is_empty() or t <= from:
+		return
+	var k: float = smoothstep(from, maxf(float(_hd_seq.dur), from + DT), t)
+	var shake: float = 0.0 if RenderAnim.reduced_motion else sin(TAU * t / (float(C.get("tremble_ticks", 5)) * DT))
+	var b: int = AnimRig.index["spine_2"]
+	q[b] = q[b] * Quaternion(Vector3(0, 1, 0), float(C.get("tighten", 0.0)) * k) * Quaternion(Vector3(0, 0, 1), float(C.get("tighten", 0.0)) * k + float(C.get("tremble", 0.0)) * shake)
+	hips.x += float(C.get("shake", 0.0)) * shake
+	hips.y -= 3.0 * k
+	debug["horde_held"] = k
+
+
+func _post_layer(S: SimState, f, h, C: Dictionary, T: float, dtv: float) -> void:
+	var now: int = int(h.phase)
+	var P = DirBrawl.rivalOf(S, f)
+	if now == 6 or now == 7 or now == 0 or f.state == "dropped" or P == null:
+		_po = ""
+		_po_w.clear()
+		if now == 0:
+			_po_said = ""   # (the place is empty: the next body's post is its own)
+		return
+	var want: String = ""
+	if now == 2:
+		want = _po_said if _po_said != "" else _post_read(S, f, P, C)
+		if want != _po_new:
+			_po_new = want
+			_po_new_t = T
+		if _po == "" or _po_said != "" or (want != _po and T - _po_new_t >= float(C.hold) * DT):
+			if want != _po:
+				debug["horde_post_" + want] = int(debug.get("horde_post_" + want, 0)) + 1
+			_po = want
+		want = _po
+		if not _po_w.has(want):
+			_po_w[want] = 0.0
+	var step: float = dtv / maxf(float(C.in_ticks) * DT, DT)
+	var order: Array = _po_w.keys()
+	if want != "":
+		order.erase(want)
+		order.append(want)   # (the post now last: it lies over the one being left)
+	var on: float = 0.0
+	var dy: float = 0.0
+	var per: float = 1.0
+	var K: Dictionary = C.get("kinds", {}).get(HORDE_KINDS[clampi(int(h.kind), 0, 3)], {})
+	for a in order:
+		var w: float = move_toward(float(_po_w.get(a, 0.0)), 1.0 if a == want else 0.0, step)
+		if w <= 0.0:
+			_po_w.erase(a)
+			continue
+		_po_w[a] = w
+		var Y: Dictionary = C.get(a, {})
+		var id: String = String(K.get("pose", {}).get(a, Y.get("pose", "")))
+		if AnimData.pose_exists(id):
+			_mix_pose(AnimData.pose(id), w * float(C.weight))
+		if w >= on:
+			on = w
+			dy = float(Y.get("dy", 0.0))
+			per = maxf(float(Y.get("ticks", 40.0)) * DT, DT)
+	if on <= 0.001:
+		return
+	# the hover, each body out of step with the others, and the step in or out as a lean from its own motion
+	var calm: float = float(C.calm_bob) if RenderAnim.reduced_motion else 1.0
+	var at: float = TAU * (T / (per * float(K.get("ticks_mul", 1.0))) + 0.37 * float(S.fighters.find(f)))
+	hips.y += dy * float(K.get("dy_mul", 1.0)) * on * calm * sin(at)
+	hips.x += float(K.get("step", 0.0)) * on * calm * sin(0.5 * at)   # (the restless one rocks in and out)
+	var rel := Vector2(SimWrap.sdx(f.x, P.x), P.y - f.y)
+	var closing: float = Vector2(f.vx - P.vx, f.vy - P.vy).dot(rel.normalized())
+	var b: int = AnimRig.index["spine_1"]
+	q[b] = q[b] * Quaternion(Vector3(0, 0, 1), -float(C.step_lean) * on * clampf(closing / float(C.step_speed), -1.0, 1.0))
+
+
+## The post a waiting body is at, from where it is round the player it is on. Reads only.
+func _post_read(S: SimState, f, P, C: Dictionary) -> String:
+	var dx: float = SimWrap.sdx(P.x, f.x)
+	var dy: float = f.y - P.y
+	if dx * P.face < -0.5 * DirBands.BH and dy > -2.5 * DirBands.BH:
+		return "shoulder"   # (behind him: 1 back and 2.8 up, or 2 down in the air; Game Design's 70 degrees)
+	if dy >= float(C.above_bh) * DirBands.BH:
+		return "above"
+	if dy <= -float(C.below_bh) * DirBands.BH:
+		return "below"
+	if absf(dx) >= float(C.far_bh) * DirBands.BH:
+		return "far"
+	return "close" if absf(dx) <= float(C.close_bh) * DirBands.BH else "off"
+
+
+## The sim names the post this pack body holds (cue horde_post).
+func on_post(name: String) -> void:
+	_po_said = name
+
+
 func _horde_window(id: String, t: float, rise: float, hold: float, end: float, w: float) -> void:
 	if t < 0.0 or t > end:
 		return

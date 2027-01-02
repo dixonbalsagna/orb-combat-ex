@@ -3,6 +3,7 @@
   "checks": [
     { "check": "pile_chase_check", "plan": "off", "why": "Pile-On: flying after the one you sent (data/fight/horde.json chase); run it on --planet=7 and 9, and with --old" },
     { "check": "throw_fly_check", "plan": "keep", "nov": 0, "limit": 600, "why": "a clinch's throw up or down flies there and never jumps, its opening counts from there, and a rollback on the way ends the same (interrupts.json grapple.throw.fly, off)" },
+    { "check": "swarm_check", "plan": "keep", "nov": 0, "limit": 1500, "why": "Pile-On's enemies as a swarm: no lanes and no circle, a post each that no two share, every swing shown long enough and spaced, a cut-in, and one that comes for a beaten one (horde.json swarm, off)" },
     { "check": "rest_land_check", "plan": "keep", "nov": 0, "limit": 600, "why": "Pile-On's turn between waves takes a side with no hill over the sight line (horde.json rest.swing.land, off)" },
     { "check": "a_press_check", "plan": "keep", "nov": 7, "why": "A grabs up close and taunts elsewhere" },
     { "check": "witness_rows_check", "plan": "keep", "nov": 22, "why": "with plain_fight on, Witness fills from the blows the Protagonist guards (a heavy more than a light, a guard break nothing) and no building feeds it; off, as today (Combat's rows, rulings-2026-12-18 section 6)" },

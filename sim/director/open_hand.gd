@@ -101,7 +101,7 @@ static func press(S: SimState, A) -> void:
 
 
 static func _blowComing(A) -> bool:
-	return A.hd.at != 0 or A.hd.buf != 0 or DirFinish.holding(A) or (DirHorde.chargeOn() and DirHorde._tg(A, DirHorde.T_CH) != 0)
+	return A.hd.at != 0 or A.hd.buf != 0 or DirFinish.holding(A) or (DirHorde.chargeOn() and DirHorde._tg(A, DirHorde.T_CH) != 0) or DirChargeAround.coming(A)
 
 
 ## A blow's press (DirHorde.takes), before anything else reads it. True: it's the grab's. While the hand reaches, or is open after a miss, it's kept, one
