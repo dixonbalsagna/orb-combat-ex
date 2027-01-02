@@ -510,7 +510,10 @@ func _ai() -> void:
 ## the ground blasted nothing.
 ## kind: the shot's (with the ballistic model on only the charged shot digs, so the rows take that one).
 func _outsideWorld(kind: String = "bolt") -> void:
+	var plain = load("res://sim/director/plain_fight.gd")
 	for c in [["building", "menace"], ["ground", "menace"], ["building", "anguish"], ["building", "witness"]]:
+		# a wreck feeds no Witness under data/director/plain_fight.json (ADR 0014): it is held off for that row
+		plain._force = 0 if c[1] == "witness" else -1
 		var a: Array = _worldHit(31, true, c[0], c[1], kind)
 		var b: Array = _worldHit(31, false, c[0], c[1], kind)
 		var w: String = "%s, the shooter's %s" % [c[0], c[1]]
@@ -524,6 +527,7 @@ func _outsideWorld(kind: String = "bolt") -> void:
 		if c[0] == "building" and c[1] != "menace":
 			ok(float(a[1]) != 0.0, "... and the row can tell: it moved his %s (%.6f)" % [c[1], a[1]])
 		notes.append("a shot from outside at the %s: %.4f across, %.4f inside; his %s %.6f and %.6f; casualties %.4f and %.4f" % [c[0], a[0], b[0], c[1], a[1], b[1], a[2], b[2]])
+	plain._force = -1
 
 
 ## A shot of A's (at tier 4; everyone else at tier 1) meets a plain building with people in it, or open ground, at the same

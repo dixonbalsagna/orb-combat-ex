@@ -1763,7 +1763,8 @@ static func reachHit(S: SimState, f, list: Array, hr: Dictionary, x0: float, y0:
 		var h: Dictionary = WorldStructures.sweep(S, [bi], x0, y0, bld.z, x1, y1, bld.z, body[0], body[1], body[2], true)
 		if not h.hit or String(h.face) in ["top", "bottom"] or float(h.t) >= best:   # a side wall only: nothing lands on a roof he only passes in front of
 			continue
-		if through or pack or f.splashed.has(MARK_CAUGHT):   # asked as the meeting will ask it: the speed into the face it would meet, and the speed along it (a turned face takes less than the whole sideways speed)
+		# a skyward launch (rising, steeper than 45 degrees) passes in front too, unless it would go through: a house behind his line never cuts it short
+		if through or pack or f.splashed.has(MARK_CAUGHT) or vy > absf(vx):   # asked as the meeting will ask it: the speed into the face it would meet, and the speed along it (a turned face takes less than the whole sideways speed)
 			var nx: float = float(h.get("nx", 0.0))
 			var nz: float = float(h.get("nz", 0.0))
 			var nl: float = sqrt(nx * nx + nz * nz)

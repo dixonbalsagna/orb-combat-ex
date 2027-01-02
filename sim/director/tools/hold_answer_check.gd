@@ -272,6 +272,7 @@ func _line(what: String, r: Dictionary) -> void:
 
 
 func _init() -> void:
+	DirInterrupt.setGrabChargeForce(0)   # these rows are the hold's answers without grab-and-charges (interrupts.json grabCharge); its own rules follow at the end
 	DirAI.level = "medium"
 	var first: int = int(DirInterrupt.data().brawl.heavy.charge.fromTicks)
 	var dc: Dictionary = DirInterrupt.data().dodgeCancel
@@ -393,6 +394,17 @@ func _init() -> void:
 	ok(roles.has("reference") and int(pbD[1]) >= pbN / 2 and int(pbD[0]) == 0 and int(pbD[2]) == int(pbD[1]), "the idle training dummy never perfect-blocks a full charge (idleDummy.skips perfectVsHeavy): 0 of %d at Medium, and every one landed unguarded (%d)" % [int(pbD[1]), int(pbD[2])])
 	ok(pvh > 0.0 and int(pbS[1]) >= pbN / 2 and int(pbR[1]) >= pbN / 2 and absf(float(pbS[0]) / float(pbS[1]) - pvh) <= 0.1 and absf(float(pbR[0]) / float(pbR[1]) - pvh) <= 0.1, "... while a computer still perfect-blocks it at its level's number (Medium perfectVsHeavy %.2f): the reference fighter as standard AI %d of %d, RIVAL %d of %d" % [pvh, int(pbS[0]), int(pbS[1]), int(pbR[0]), int(pbR[1])])
 	ok(pvhE > 0.0 and int(pbE[1]) >= pbN / 2 and absf(float(pbE[0]) / float(pbE[1]) - pvhE) <= 0.06, "... and at Easy's (%.2f): RIVAL %d of %d" % [pvhE, int(pbE[0]), int(pbE[1])])
+	# with grab-and-charges on (main's from batch 2): what it changes on purpose (grab-and-charges.md G6, G7).
+	# Its count of holds "since his last blow" is rowed in grab_charge_check.gd.
+	DirInterrupt.setGrabChargeForce(1)
+	DirAI.level = "medium"
+	var gcHb: Dictionary = _run(60, {"pummel": 1.0})
+	var gcFar: Dictionary = _run(60, {"gap": 1.2})
+	_line("grab-and-charges, the hold caught", gcHb)
+	_line("grab-and-charges, 1.2 bh out", gcFar)
+	ok(gcHb.thrown != "" and int(gcHb.noGrabAfter) > 0, "grab-and-charges: a caught hold's throw starts noRegrab like any throw (G6; %d ticks)" % int(gcHb.noGrabAfter))
+	ok(int(gcFar.closed) < 0, "grab-and-charges: the computer takes no step in to grab a held button (G7, holdGrab.closeIn false)")
+	DirInterrupt.setGrabChargeForce(-1)
 	DirAI.level = ""
 	print("HOLD ANSWER: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
