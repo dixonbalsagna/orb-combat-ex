@@ -1,0 +1,161 @@
+diff --git a/net/tools/rollback_bench.gd b/net/tools/rollback_bench.gd
+index 83473d837..b7a10f422 100644
+--- a/net/tools/rollback_bench.gd
++++ b/net/tools/rollback_bench.gd
+@@ -3,6 +3,10 @@ extends SceneTree
+ ## size, and what a peer's frame costs over the loopback (net/loopback.gd) by network profile, input delay and save
+ ## spacing, against the 16.7 ms frame and with an estimate for a device four times slower (a phone).
+ ##   godot --headless --path . --script res://net/tools/rollback_bench.gd -- [--ticks=1800] [--seed=1] [--quick] [--planet]
++## --pileon plays a Pile-On for two as the network build does (every trial switch on) and counts the enemy wind-ups at
++## once, with the tick and snapshot cost when two or more wind up against the rest. It exits 1 if the Pile-On did not
++## start. --min-overlap=N (implies --pileon): also unless at least N ticks had two or more (the old rules already allow
++## some). --has=ID (implies --pileon): also unless tools/trial-switches.json has that row, so a slice's own switch is on.
+ ## --planet plays a planet match (planet 7, touch-down 3) instead of the hand-made world.
+ ## Run it on a quiet machine: a number taken while other work saturates the cores is not a measurement.
+ 
+@@ -20,6 +24,9 @@ func _init() -> void:
+ 	var seed: int = 1
+ 	var configs: Array = CONFIGS
+ 	var setup: Dictionary = {}
++	var pile: bool = false
++	var need: int = 0
++	var has: Array = []
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--ticks="):
+ 			ticks = int(a.substr(8))
+@@ -29,13 +36,48 @@ func _init() -> void:
+ 			configs = QUICK
+ 		elif a == "--planet":
+ 			setup = {"planet": 7, "touch": 3, "planetGen": 3}
++		elif a == "--pileon":
++			pile = true
++		elif a.begins_with("--min-overlap="):
++			need = int(a.substr(14))
++			pile = true
++		elif a.begins_with("--has="):
++			has.append(a.substr(6))
++			pile = true
++	if pile:   # as rollback_check's --setup=pileon: the game's own start on that planet, then every trial switch
++		setup = NetTrial.pileOnSetup()
++		var start: Dictionary = WorldStarts.baked(setup)
++		if start.has("arena"):
++			setup["arena"] = start.arena
++		var why: String = NetTrial.apply(true, true)
++		if why != "":
++			print("FAIL  " + why)
++			quit(1)
++			return
++		NetBot.trial = true     # the bots as rollback_check's Pile-On plays them
++		NetBot.brawler = true
++		var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(NetTrial.LIST)).rows.map(func(r): return String(r.get("id", "")))
++		for id in has:
++			if not rows.has(id):
++				print("FAIL  no row %s in the trial list: that switch was not turned on" % id)
++				quit(1)
++				return
++		print(NetTrial.line(true))
+ 	print("Orb Combat EX rollback bench   Godot %s   %s   %d cores   seed %d   %d ticks   setup %s" % [Engine.get_version_info().string, OS.get_processor_name(), OS.get_processor_count(), seed, ticks, str(setup)])
+-	_baseline(seed, ticks, setup)
++	var busyTicks: int = _baseline(seed, ticks, setup)
++	if busyTicks < 0:
++		print("FAIL  the Pile-On did not start")
++		quit(1)
++		return
+ 	print("")
+ 	print("peer frame cost (both peers' frames of play; frame = received packets, any rollback and re-simulation, one tick)")
+ 	print("profile delay save | rollbacks/s  resim/frame mean  p99  max | frame ms mean  p99   max | x%d p99  max  over-budget | step  save  restore ms/frame" % int(PHONE))
+ 	for c in configs:
+ 		_session(seed, ticks, c[0], c[1], c[2], setup)
++	if busyTicks < need:
++		print("FAIL  two or more enemies wound up at once on %d ticks, under the %d asked for" % [busyTicks, need])
++		quit(1)
++		return
+ 	quit(0)
+ 
+ 
+@@ -58,10 +100,25 @@ static func _mean(a: PackedInt32Array) -> float:
+ 	return s / maxf(1.0, float(a.size()))
+ 
+ 
+-## The sim alone, the snapshot's cost and its size over one match of the bots' inputs.
+-func _baseline(seed: int, ticks: int, setup: Dictionary) -> void:
++## Enemy bodies winding up a blow now (hd.phase 3); the seats, the players, are left out.
++static func winding(S: SimState) -> int:
++	var n: int = 0
++	if S.hordeOn:
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var f = S.fighters[k]
++			if f.hd != null and not f.out and f.hd.phase == 3:
++				n += 1
++	return n
++
++
++## The sim alone, the snapshot's cost and its size over one match of the bots' inputs. Returns the ticks on which two or
++## more enemies were winding up (0 outside a Pile-On; -1 if a Pile-On was asked for and did not start).
++func _baseline(seed: int, ticks: int, setup: Dictionary) -> int:
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, setup)
++	if setup.get("horde", false) and not S.hordeOn:
++		SimCore.dispose(S)
++		return -1
+ 	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+ 	var step := PackedInt32Array()
+ 	var take := PackedInt32Array()
+@@ -69,12 +126,22 @@ func _baseline(seed: int, ticks: int, setup: Dictionary) -> void:
+ 	var pool := NetSnapshot.Pool.new()
+ 	var ring: Array = []
+ 	var sizes: Array = []
++	var at: Array = [0, 0, 0, 0]   # ticks with 0, 1, 2 and 3 or more winding up
++	var tickBy: Array = [[], []]   # fewer than two, two or more
++	var takeBy: Array = [[], []]
++	var most: int = 0
++	var ended: int = -1
++	var now: int = 0
+ 	for t in range(ticks):
++		if S.hordeOn and S.horde.over != 0:
++			ended = t
++			break
+ 		if t == 0 or t == ticks / 2 or t == ticks - 1:
+ 			sizes.append([t, NetSnapshot.measure(S)])
+ 		var t0: int = _clock()
+ 		var snap := NetSnapshot.take(S, pool)
+ 		take.append(_clock() - t0)
++		takeBy[1 if now >= 2 else 0].append(take[take.size() - 1])
+ 		ring.append(snap)
+ 		if ring.size() > 8:
+ 			pool.put(ring.pop_front())
+@@ -88,6 +155,10 @@ func _baseline(seed: int, ticks: int, setup: Dictionary) -> void:
+ 		t0 = _clock()
+ 		SimCore.step(S, ins)
+ 		step.append(_clock() - t0)
++		now = winding(S)
++		at[mini(now, 3)] += 1
++		most = maxi(most, now)
++		tickBy[1 if now >= 2 else 0].append(step[step.size() - 1])
+ 		S.out.feed.clear()
+ 		S.out.fx.clear()
+ 	var th := PackedInt32Array()
+@@ -108,6 +179,23 @@ func _baseline(seed: int, ticks: int, setup: Dictionary) -> void:
+ 		print("snapshot size at tick %4d: %d bytes payload (%d in packed arrays), %d objects, %d arrays, %d dictionaries, %d scalars" % [e[0], m.bytes, m.packedBytes, m.objects, m.arrays, m.dicts, m.scalars])
+ 	var mstep: float = _mean(step)
+ 	print("ticks a 16.7 ms frame holds (sim alone): %.0f natively, %.0f at x%d" % [BUDGET_US / mstep, BUDGET_US / (mstep * PHONE), int(PHONE)])
++	var busy: int = at[2] + at[3]
++	if not setup.get("horde", false):
++		return 0
++	print("")
++	print("enemies winding up at once, over %d ticks%s: none %d, one %d, two %d, three or more %d; most %d" % [
++		step.size(), " (the run ended at tick %d)" % ended if ended >= 0 else "", at[0], at[1], at[2], at[3], most])
++	var rsm: float = _mean(rest)
++	for i in range(2):
++		if tickBy[i].is_empty():
++			continue
++		var tm: float = _mean(PackedInt32Array(tickBy[i]))
++		var sm: float = _mean(PackedInt32Array(takeBy[i]))
++		var line: String = "%s: tick %.3f ms, snapshot %.3f ms; one frame that rolls back" % [["fewer than two", "two or more "][i], tm / 1000.0, sm / 1000.0]
++		for d in [2, 5, 8]:   # restore + (D + 1) x (tick + snapshot), docs/net/rollback.md section 9
++			line += "  %d ticks %.1f ms" % [d, (rsm + float(d + 1) * (tm + sm)) / 1000.0]
++		print(line)
++	return busy
+ 
+ 
+ func _session(seed: int, ticks: int, pname: String, delay: int, every: int, setup: Dictionary) -> void:
