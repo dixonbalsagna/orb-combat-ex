@@ -1,0 +1,23 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index f33ed94..4694a91 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -3883,6 +3883,7 @@ func _test_beam_leap() -> void:
+ 		var off: Dictionary = got[0]
+ 		var run: Dictionary = got[1]
+ 		var who: String = "P" if slot == 0 else "R"
++		var today: float = maxf(float(off.step[0]), float(off.step[1]))   # today's first posed tick: an idle-looking body is posed every second tick, so the first of the two can repeat the frame before
+ 		var jump: float = 0.0
+ 		var still: int = 0
+ 		for t in range(run.step.size()):
+@@ -3890,8 +3891,8 @@ func _test_beam_leap() -> void:
+ 			if t >= 2 and t <= 8 and float(run.step[t]) < 0.5:
+ 				still += 1
+ 		var ends: float = _arm_deg(run.q[13], off.q[13])
+-		said.append("%s: first tick %.0f deg from the arms as drawn firing (today %.0f; those are %.0f from the pose file), largest step %.0f (today %.0f), still ticks %d, %.0f from the flight at tick 14" % [who, run.first, off.first, run.file, jump, float(off.step[0]), still, ends])
+-		_expect(run.first <= 10.0 and off.first > 30.0, "beam leap %s: the first tick still holds the firing arms (%.0f deg) and today's does not (%.0f)" % [who, run.first, off.first])
++		said.append("%s: first tick %.0f deg from the arms as drawn firing (today %.0f; those are %.0f from the pose file), largest step %.0f (today %.0f), still ticks %d, %.0f from the flight at tick 14" % [who, run.first, today, run.file, jump, today, still, ends])
++		_expect(run.first <= 10.0 and today > 30.0, "beam leap %s: the first tick still holds the firing arms (%.0f deg) and today's first posed tick does not (%.0f)" % [who, run.first, today])
+ 		_expect(jump <= 35.0, "beam leap %s: no tick turns an arm bone more than 35 degrees (%.0f)" % [who, jump])
+ 		_expect(still == 0, "beam leap %s: the arms keep moving from tick 3 to 9 (%d still ticks)" % [who, still])
+ 		_expect(ends <= 3.0, "beam leap %s: it ends where the flight alone is (%.0f deg at tick 14)" % [who, ends])

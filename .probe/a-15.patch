@@ -1,0 +1,249 @@
+diff --git a/data/anim/agency.json b/data/anim/agency.json
+index e977818..3280e72 100644
+--- a/data/anim/agency.json
++++ b/data/anim/agency.json
+@@ -83,5 +83,7 @@
+    "dodge_cancel",
+    "challenge_answered"
+   ]
+- }
++ },
++ "beam_leap": {"_about": "A Pile-On chase begun out of a beam (cue horde_chase): the arms come down and the body turns into the leap over `ticks` (shorter when the blow is close). gather: the pose that swells and passes in the middle.",
++  "enabled": false, "ticks": 11, "gather_w": 0.6, "gather": {"protagonist": "ak.x_p.set", "antihero": "ak.x_r.set"}}
+ }
+diff --git a/tools/schemas/anim-agency.schema.json b/tools/schemas/anim-agency.schema.json
+index c404d83..eccc115 100644
+--- a/tools/schemas/anim-agency.schema.json
++++ b/tools/schemas/anim-agency.schema.json
+@@ -12,6 +12,7 @@
+     "charge"
+   ],
+   "properties": {
++    "beam_leap": {"type": "object", "additionalProperties": false, "patternProperties": {"^_": true}, "description": "A chase begun out of a beam.", "required": ["enabled", "ticks", "gather_w", "gather"], "properties": {"enabled": {"type": "boolean"}, "ticks": {"type": "integer", "minimum": 6, "maximum": 30}, "gather_w": {"type": "number", "minimum": 0, "maximum": 1}, "gather": {"type": "object", "additionalProperties": {"type": "string"}}}},
+     "charge_plant": {
+       "description": "The charge planted in place (docs/animation/charge-plant.md).",
+       "type": "object",
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 979a255..f8838e8 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -4535,7 +4535,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	_prof = prof
+ 	# On twos: a snappy fighter with nothing happening (no exchange, cue, reaction or beam) solves every second tick and the
+ 	# bone writes are skipped on the others. A blow always solves, so no contact frame is missed.
+-	if version > 0 and float(prof.get("solve_hz", 60.0)) < 59.0 and (S.tick & 1) == 1 and _jg.is_empty() and _won.is_empty() and _fin_on == "" and not _fin_drawn and _idle(S, f):   # (a juggled body spins under its pose: solved every tick)
++	if version > 0 and float(prof.get("solve_hz", 60.0)) < 59.0 and (S.tick & 1) == 1 and _jg.is_empty() and _won.is_empty() and _fin_on == "" and not _fin_drawn and _tap.is_empty() and _be.is_empty() and _idle(S, f):   # (a juggled body spins under its pose: solved every tick)
+ 		frame = RenderAnim._frame_key(S)
+ 		return
+ 	version += 1
+@@ -4798,6 +4798,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	_loco_layer(S, f, dt)
+ 	_pile_charge_layer(S, f)
+ 	_tap_raise_layer(S, f)
++	_beam_leap_layer(S, f)
+ 	_ground_layer(S, f, dt)
+ 	_pop_layer(S, f, dt)
+ 	_air_recover_layer(S, f, dt)
+@@ -9130,7 +9131,7 @@ func _beam_layer(S: SimState, f, T: float) -> void:
+ 		return
+ 	for b in S.beams:
+ 		# 0.4: the beam's age when its tail leaves the hand (render/core/beam_view.gd:275-278, tail_at); move it there, move it here
+-		if b.A == f and b.t < b.life and not (RenderAnim.won_follow and b.t > 0.4 and S.T - b.t <= _won_T and S.T - _won_T < 3.0):   # (the struggle's beams: born before the win)
++		if b.A == f and b.t < b.life and _be.is_empty() and not (RenderAnim.won_follow and b.t > 0.4 and S.T - b.t <= _won_T and S.T - _won_T < 3.0):   # (the struggle's beams: born before the win)
+ 			var on_after: bool = RenderAnim.won_follow and not _won.is_empty() and not b.clashing   # (the beam that runs on after the blast)
+ 			if on_after:
+ 				_won_beam(S)
+@@ -9171,12 +9172,66 @@ func _beam_layer(S: SimState, f, T: float) -> void:
+ 				_mix_pose(AnimData.pose(fid), bwt)
+ 			_aim_arms(alpha, bwt)
+ 			cast = {"state": "fire", "pose": fid, "w": bwt, "bone": _cast_bone()}
++			_bm_q = q.duplicate()
++			_bm_hips = hips
++			_bm_curl = curl
++			_bm_T = S.T
+ 			_fired = {"pose": fid, "alpha": alpha, "mixed": mixed} if held else {}
+ 			return
+ 	_won_layer(S, f)
+ 
+ 
+ var _fired: Dictionary = {}             # the pose and the aim of the struggle's beam as last drawn, for _won_layer
++var _bm_q: Array[Quaternion] = []       # the beam-firing body as last drawn, and when: what a leap out of a beam starts from
++var _bm_hips: Vector3 = Vector3.ZERO
++var _bm_curl: Vector2 = Vector2.ZERO
++var _bm_T: float = -1.0e9
++var _be: Dictionary = {}                # a leap out of a beam under way (agency.json beam_leap): t0, dur (ticks)
++
++
++## Pile-On's chase (cue horde_chase "start") while the arms are still forward from a beam (docs/animation/pending/beam-leap/README.md): the body leaves from the firing pose, with no cut and no hold.
++## `n` is the ticks to the chase's blow: the move is over at least 2 ticks before it.
++func on_pile_chase(T: float, n: int) -> void:
++	var C: Dictionary = AnimData.agency.get("beam_leap", {})
++	if not bool(C.get("enabled", false)) or _bm_q.size() != AnimRig.N or T - _bm_T > 3.5 * DT:
++		return
++	_be = {"t0": T, "dur": float(clampi(n - 2, 6, maxi(int(C.get("ticks", 11)), 6)))}
++
++
++## The leap out of a beam, over whatever the flight draws: the firing pose lets go part by part (head first, then legs and hips, then the spine, the arms last: they come down through the gather, not
++## straight to the sides), and a gather swells and passes in the middle, so the body never rests.
++func _beam_leap_layer(S: SimState, f) -> void:
++	if _be.is_empty():
++		return
++	var C: Dictionary = AnimData.agency.get("beam_leap", {})
++	var t: float = (S.T - float(_be.t0)) / DT
++	var dur: float = float(_be.dur)
++	if t >= dur or f.out or (f.hd != null and f.hd.phase == 7):
++		_be = {}
++		return
++	var k: float = dur / 11.0
++	var under_q: Array[Quaternion] = q.duplicate()
++	var under_h: Vector3 = hips
++	var under_c: Vector2 = curl
++	var ix: Dictionary = AnimRig.index
++	for row in [[0.0, 5.0, ["neck", "head"]], [0.0, 7.0, ["pelvis", "thigh_r", "shin_r", "foot_r", "thigh_l", "shin_l", "foot_l"]], [1.0, 9.0, ["spine_1", "spine_2"]],
++			[2.0, 11.0, ["clavicle_r", "upper_arm_r", "forearm_r", "hand_r", "clavicle_l", "upper_arm_l", "forearm_l", "hand_l"]]]:
++		var w: float = 1.0 - smoothstep(float(row[0]) * k, float(row[1]) * k, t)
++		if w <= 0.001:
++			continue
++		var m: Array[Quaternion] = under_q.duplicate()
++		AnimPose.mix(m, _bm_q, w)
++		for bn in row[2]:
++			if ix.has(bn):
++				q[ix[bn]] = m[ix[bn]]
++	var wl: float = 1.0 - smoothstep(0.0, 7.0 * k, t)
++	hips = under_h.lerp(_bm_hips, wl)
++	curl = under_c.lerp(_bm_curl, 1.0 - smoothstep(2.0 * k, 11.0 * k, t))
++	var gid: String = String(C.get("gather", {}).get(pair_key, ""))
++	var gw: float = float(C.get("gather_w", 0.6)) * sin(PI * clampf((t - 1.0) / (dur - 1.0), 0.0, 1.0))
++	if gid != "" and gw > 0.001 and AnimData.pose_exists(gid):
++		_mix_pose(AnimData.pose(gid), gw)
++	debug["beam_leap"] = t
+ 
+ ## He won a struggle with its blast (the cue beam_end, source burst, text time; the actor): the hand that fired stays out through the freeze and won_ticks after, and comes down over
+ ## won_out_ticks (data/anim/struggle.json).
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index 408572a..cc8ca51 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -721,6 +721,8 @@ static func consume(S: SimState, events: Array) -> void:
+ 						if int(e.attacker) >= 0 and int(e.attacker) < S.fighters.size():
+ 							fw = fighter(S, S.fighters[int(e.attacker)]).fin_struck(fw)
+ 						fighter(S, S.fighters[who]).on_finish_struck(fw)   # the finished body's hit frame, by the way it will go
++				if horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_chase" and String(e.text) == "start":
++					fighter(S, S.fighters[who]).on_pile_chase(S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0), int(e.n))
+ 				if horde_poses and pile_charge and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_b_piece":
+ 					fighter(S, S.fighters[who]).on_b_piece(String(e.text), S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0), int(e.tick))
+ 				if horde_poses and pile_charge and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_charge":
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 631f52a..4394097 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -3867,6 +3867,85 @@ func _test_off_feet_no_reel() -> void:
+ 	print("off its feet: %.3f rad from the plain fall; a standing reel %.2f rad from standing" % [apart, reel])
+ 
+ 
++## A chase begun out of a beam (agency.json beam_leap): the first tick still holds the firing arms, no tick jumps, the arms never rest on the way, and it ends where the flight alone would be. With the
++## switch off (today) the arms leave the firing pose in one tick. The beam's drawing and the chase's cue are stood in for here (Combat builds the rule): the firing pose is handed to the body.
++func _test_beam_leap() -> void:
++	AnimData.load_every_wave()
++	var was_p: bool = RenderAnim.horde_poses
++	RenderAnim.horde_poses = true
++	var C: Dictionary = AnimData.agency.beam_leap
++	var was_on: bool = bool(C.enabled)
++	var said: Array = []
++	for slot in [0, 1]:
++		var got: Array = []
++		for on in [false, true]:
++			C.enabled = on
++			got.append(_beam_leap_probe(slot))
++		var off: Dictionary = got[0]
++		var run: Dictionary = got[1]
++		var who: String = "P" if slot == 0 else "R"
++		var jump: float = 0.0
++		var still: int = 0
++		for t in range(run.step.size()):
++			jump = maxf(jump, float(run.step[t]))
++			if t >= 2 and t <= 8 and float(run.step[t]) < 0.5:
++				still += 1
++		var ends: float = _arm_deg(run.q[13], off.q[13])
++		said.append("%s: first tick %.0f deg from the firing arms (today %.0f), largest step %.0f (today %.0f), still ticks %d, %.0f from the flight at tick 14" % [who, run.first, off.first, jump, float(off.step[0]), still, ends])
++		_expect(run.first <= 10.0 and off.first > 30.0, "beam leap %s: the first tick still holds the firing arms (%.0f deg) and today's does not (%.0f)" % [who, run.first, off.first])
++		_expect(jump <= 35.0, "beam leap %s: no tick turns an arm bone more than 35 degrees (%.0f)" % [who, jump])
++		_expect(still == 0, "beam leap %s: the arms keep moving from tick 3 to 9 (%d still ticks)" % [who, still])
++		_expect(ends <= 3.0, "beam leap %s: it ends where the flight alone is (%.0f deg at tick 14)" % [who, ends])
++	C.enabled = was_on
++	RenderAnim.horde_poses = was_p
++	print("beam leap: " + "; ".join(said))
++
++
++func _arm_deg(a: Array, b: Array) -> float:
++	var worst: float = 0.0
++	for bn in ["upper_arm_r", "forearm_r", "upper_arm_l", "forearm_l"]:
++		var i: int = AnimRig.index[bn]
++		worst = maxf(worst, rad_to_deg(2.0 * acos(clampf(absf(a[i].dot(b[i])), 0.0, 1.0))))
++	return worst
++
++
++## 14 ticks after a chase's start: the arms against the firing pose on the first, each tick's largest arm step, and the poses.
++func _beam_leap_probe(slot: int) -> Dictionary:
++	SimInputData.load_and_apply()
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false})
++	RenderAnim._fighters.clear()
++	var A = S.fighters[slot]
++	for t in range(40):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++		RenderAnim.consume(S, S.out.fx)
++		S.out.fx.clear()
++		for i in range(S.fighters.size()):
++			RenderAnim.solve(S, S.fighters[i])
++	var af: AnimFighter = RenderAnim.fighter(S, A)
++	var fire: AnimPose = AnimData.pose(af._cast_id("fire"))
++	af._bm_q = fire.q.duplicate()
++	af._bm_hips = fire.hips
++	af._bm_curl = fire.curl
++	af._bm_T = S.T
++	af.on_pile_chase(S.T, 24)
++	var out: Dictionary = {"first": 0.0, "step": [], "q": []}
++	var prev: Array = fire.q.duplicate()
++	for t in range(14):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
++		RenderAnim.consume(S, S.out.fx)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for i in range(S.fighters.size()):
++			RenderAnim.solve(S, S.fighters[i])
++		if t == 0:
++			out.first = _arm_deg(af.q, fire.q)
++		out.step.append(_arm_deg(af.q, prev))
++		prev = af.q.duplicate()
++		out.q.append(prev)
++	return out
++
++
+ ## A tapped B's raise starts at the press (agency.json charge_plant.early): on the staged pack, a tap of 3 ticks and one of 8 both have the striking limb at the top by tick 9, and with the
+ ## switch off (today's raise) neither does. The piece is said at the press here as Combat's half will say it (on_b_piece).
+ func _test_tap_raise() -> void:
+@@ -13894,6 +13973,7 @@ const SECTIONS := [
+ 	"_test_horde_juggle",
+ 	"_test_pile_charge",
+ 	"_test_tap_raise",
++	"_test_beam_leap",
+ 	"_test_held_x_pile",
+ 	"_test_off_feet_no_reel",
+ 	"_test_wall_body",
+@@ -13945,6 +14025,7 @@ const SECTIONS := [
+ ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (with --part=i/n, the i-th share of the set). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
+ ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
+ const SETS := {
++	"beamleap": ["_test_beam_leap"],
+ 	"tapraise": ["_test_tap_raise"],
+ 	"posts": ["_test_pile_posts"],
+ 	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
+@@ -13970,6 +14051,7 @@ const SETS := {
+ 		"_test_flurry_half",     # the flurry's half nudge: they sat red in Orb's state after the pack's pace changed, seen only by a whole run (2026-12-15; about 80 s)
+ 		"_test_horde_juggle",    # the broken body's juggle, slam and guard, staged from Encounter's cues
+ 		"_test_pile_charge",     # the charged strike held in Pile-On, on the real sim
++		"_test_beam_leap",     # a chase out of a beam
+ 		"_test_tap_raise",     # a tapped B's raise from the press
+ 		"_test_held_x_pile",      # Pile-On's held X drawn as one on one's burst, beside a mashed one: a few seconds
+ 		"_test_off_feet_no_reel",  # a pack body knocked off its feet draws the fall, not the reel: a few seconds
