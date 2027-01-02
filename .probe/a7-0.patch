@@ -1,0 +1,169 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 9b1332e..c85cc29 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -737,6 +737,7 @@ const TW_KEEP: float = 0.03        # ... and how much more of that move each tic
+ const TW_KEEP_OPEN: float = 0.07   # throw-whole: ... while the split opens (he goes 0.1 a tick, and his half starts slower than the one view was going)
+ const TW_SOON: float = 1.0         # throw-soon: ... and the one view, before the split, goes to where he will be this many ticks on (a burst holds him 4 ticks, the blow before it 0.16 s), as far as keeps the other whole
+ const TW_PACE: float = 0.08       # ... and the other half's pace changes by at most this much a tick meanwhile, widths
++const TW_STEP: float = 0.094      # throw-wide-3: during a throw the whole picture goes at most this far a tick, widths (half its zoom's change counted in), and its pace changes by at most this
+ const TW_CALM: float = 1.0         # the throw is over this long after the one view has them both again
+ const TW_NEAR: float = 0.6         # a struggle fought at arm's length: its move takes this share of the time ...
+ const TW_NEAR_D: float = 900.0     # ... the whole of it from this far apart
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index c386015..dfc3901 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -1081,6 +1081,8 @@ func _as_new() -> void:
+ 	_tw_rise = 0.0
+ 	_tw_h = 0.0
+ 	_tw_by = [0.0, 0.0]
++	_tw_seen = [-9.0, -9.0]
++	_tw_short_on = false
+ 	_tw_last = [null, null]
+ 	_tw_v = [Vector2.ZERO, Vector2.ZERO]
+ 	_tw_open = Vector3.ZERO
+@@ -4502,6 +4504,7 @@ func _tw_keep(S: SimState) -> void:
+ 		_tw_open = Vector3.ZERO
+ 		_tw_was = [Vector2.ZERO, Vector2.ZERO]
+ 		_tw_last = [null, null]
++		_tw_short_on = false
+ 		_tw_sep = sep
+ 		return
+ 	var two: bool = sep > 0.001 and _pane_shown(0) and _pane_shown(1)
+@@ -4565,6 +4568,7 @@ func _tw_keep(S: SimState) -> void:
+ 			# (what pushed him goes a little a tick, and is gone as the two halves are one)
+ 			var left: Vector2 = Vector2(_tw_was[i]).move_toward(by, CamParams.TW_KEEP * vw / maxf(c.z, 0.001))
+ 			by = left * minf(1.0, _smootherstep(sep) / maxf(_smootherstep(_tw_sep), 0.0001))
++		by = _tw_hold(i, o, c, by)
+ 		_tw_was[i] = by
+ 		_tw_by[i] = by.length() * c.z / vw
+ 		if not two:
+@@ -4576,9 +4580,11 @@ func _tw_keep(S: SimState) -> void:
+ 		var now := Vector2(_od[i].x, _od[i].y)
+ 		_tw_v[i] = Vector2(SimWrap.sdx(_tw_last[i].x, now.x), now.y - _tw_last[i].y) * _od[i].z / vw if _tw_last[i] != null else Vector2.ZERO
+ 		_tw_last[i] = now
++		_tw_seen[i] = time
+ 		if not two and not alone:
+ 			_tw_v[1 - i] = _tw_v[i]
+ 			_tw_last[1 - i] = now
++			_tw_seen[1 - i] = time
+ 		if not two and not alone and i == 0:
+ 			# (the half that isn't drawn yet stands where the one view does, so the picture between two ticks goes on from there as the split opens)
+ 			var h: Vector3 = _outs[1]
+@@ -4607,6 +4613,29 @@ func _tw_sooner(cam: Vector3, d: Vector2, m: float, all: Rect2, fzo: float, tip:
+ 	return Vector2(out.x if absf(out.x) > absf(d.x) else d.x, out.y if absf(out.y) > absf(d.y) else d.y)
+ 
+ 
++## throw-wide-3: this tick's push (by, from the budget's camera o toward c, where everybody is inside) as far as the whole picture may go: tw_step of the width from where it was drawn last,
++## its zoom's half change counted in, and its pace changing by no more than that. The push used to grow by TW_KEEP every tick with no top, to 0.16 behind a fast body, and then stop at once.
++## What's left goes in the ticks after. Counted: the throws in which somebody is past the edge by then, and how far (widths).
++func _tw_hold(i: int, o: Vector3, c: Vector3, by: Vector2) -> Vector2:
++	var k: float = vw / maxf(c.z, 0.001)
++	if tw_step > 0.0 and _tw_last[i] != null and time - float(_tw_seen[i]) < 1.5 * DT:
++		var base: Vector2 = Vector2(SimWrap.sdx(_tw_last[i].x, o.x), o.y - _tw_last[i].y) / k   # (the picture's step without the push)
++		var most: float = maxf(tw_step - 0.5 * absf(log(c.z / maxf(float(_od_before[i].z), 0.0001))), CamParams.TRAVEL_MAX)
++		var step: Vector2 = base + by / k
++		var held: Vector2 = (_tw_v[i] + (step - _tw_v[i]).limit_length(tw_step)).limit_length(most)
++		if held.distance_to(step) > 0.0001:
++			tw_held += 1
++			by = (held - base) * k
++	var out: float = (Vector2(SimWrap.sdx(o.x, c.x), c.y - o.y) - by).length() / k - CamParams.TW_EDGE * vh / vw
++	if out > 0.001:
++		tw_short_ticks += 1
++		tw_short = maxf(tw_short, out)
++		if not _tw_short_on:
++			_tw_short_on = true
++			tw_short_throws += 1
++	return by
++
++
+ ## throw-wide: whether fighter i is whole in the other half's picture, `room` clear of the line between them.
+ func _tw_over(i: int, room: float) -> bool:
+ 	var o: Vector3 = _od[1 - i]
+@@ -7396,6 +7425,13 @@ var throw_soon: float = CamParams.TW_SOON if CamPlaces.piece("throwWhole") else
+ var _tw_last: Array = [null, null]             # ... where each half's camera was last tick, and how it was going, widths a tick
+ var _tw_v: Array = [Vector2.ZERO, Vector2.ZERO]
+ var throw_wide: bool = CamPlaces.piece("throwWide")   # throw-wide (CamParams.TW_*; data/camera/swing.json pieces, off on main; docs/camera/pending/throw-wide): _tw_tick
++var tw_step: float = CamParams.TW_STEP   # throw-wide-3 (docs/camera/pending/throw-wide-3): _tw_hold; 0: off, for the control
++var _tw_seen: Array = [-9.0, -9.0]        # ... when _tw_last was set
++var _tw_short_on: bool = false            # ... this throw is counted already
++var tw_held: int = 0                      # ... pushes held back, throws with somebody past the edge, on how many ticks, and how far at most (widths)
++var tw_short_throws: int = 0
++var tw_short_ticks: int = 0
++var tw_short: float = 0.0
+ var _tw_t: float = -1.0         # ... when it began (-1: not on), and from where
+ var _tw_from := Vector3.ZERO
+ var _tw_d: float = 0.0          # ... how far apart it reckons with
+diff --git a/render/camera/tests/split_sweep.gd b/render/camera/tests/split_sweep.gd
+index 113715d..a405125 100644
+--- a/render/camera/tests/split_sweep.gd
++++ b/render/camera/tests/split_sweep.gd
+@@ -78,6 +78,9 @@ var _clear_gap: Array = [0.0, 0.0]
+ var _clear_cp: Array = [Vector2.ZERO, Vector2.ZERO]
+ var _clear_cp_ok: Array = [false, false]
+ var _trav_prev: SplitFrame = null   # the last tick's frame, for the travel budget's check
++var tw_step_on: bool = true
++var _trav_v: Array = [null, null]        # ... and each pane's pace then, in a throw that throw-wide holds (widths a tick)
++var _trav_asked: Array = [0, 0]          # pictures asked with the travel budget, and with the throw's own line
+ var _trav_cuts: int = 0
+ var _launch_off_max: int = 0   # the longest run of ticks the launched fighter was off his pane's screen in a flight
+ var _jolt_trace_seed: int = -1
+@@ -136,6 +139,8 @@ func _initialize() -> void:
+ 			_jolt_t1 = float(jp[2])
+ 		elif a == "--budget=off":
+ 			budget_on = false
++		elif a == "--tw-step=off":   # (the control for throw-wide-3: its push with no top, as it was)
++			tw_step_on = false
+ 		elif a == "--launch-hold":
+ 			launch_hold_on = true
+ 		elif a == "--merge-lookahead":
+@@ -395,6 +400,8 @@ func _begin(label: String) -> void:
+ 	_rig = SplitRig.new()
+ 	_rig.flash_bundle = false   # the rows set the pieces they test; the shipped default (the bundle under reduced flashing) has its own row
+ 	_rig.travel_budget = budget_on
++	if not tw_step_on:
++		_rig.tw_step = 0.0
+ 	_rig.launch_hold = launch_hold_on
+ 	_rig.merge_lookahead = merge_look_on
+ 	_tick = 0
+@@ -775,9 +782,14 @@ func _clear_scan(cur: SplitFrame) -> void:
+ func _travel_scan(cur: SplitFrame) -> void:
+ 	var prev: SplitFrame = _trav_prev
+ 	_trav_prev = cur
++	var v_was: Array = _trav_v
++	_trav_v = [null, null]
+ 	if not _rig.travel_budget or prev == null or cur.cut or prev.vw != cur.vw or _rig._ov_kind != "" or _rig.intro_active or _rig.fold_active or _rig._lg_slot >= 0 or _rig._lg_rel:
+ 		return   # a cut-in's camera is a shot of its own, and so is a composed intro (not in the required clips: Tools' note in 24h)
+ 	var b: float = CamParams.TRAVEL_MAX_REDUCED if (_rig.reduced_motion or _rig.flash_reduced) else CamParams.TRAVEL_MAX
++	var thrown: bool = _rig._tw_slot >= 0   # while throw-wide has a throw, from the launch until it has let go of it, the line is the throw's (CamParams.TW_STEP); on every other tick the budget
++	if thrown:
++		b = CamParams.TW_STEP
+ 	for i in range(2):
+ 		if not bool(cur.active[i]) or not bool(prev.active[i]):
+ 			continue
+@@ -786,7 +798,15 @@ func _travel_scan(cur: SplitFrame) -> void:
+ 		var dx: float = SimWrap.sdx(prev.cam_x[i], cur.cam_x[i])
+ 		var dy: float = cur.cam_y[i] - prev.cam_y[i]
+ 		var t: float = sqrt(dx * dx + dy * dy) * cur.cam_z[i] / vw + 0.5 * absf(log(cur.cam_z[i] / prev.cam_z[i]))
+-		_note("travel_per_tick", t)
++		_trav_asked[int(thrown)] += 1
++		_note("travel_per_tick_in_a_throw" if thrown else "travel_per_tick", t)
++		if thrown:
++			var v := Vector2(dx, dy) * cur.cam_z[i] / vw
++			if v_was[i] != null:
++				_note("pace_change_in_a_throw", v.distance_to(v_was[i]))
++				if v.distance_to(v_was[i]) > CamParams.TW_STEP * 1.02:
++					_fail_once("travel pace", "%s: pane %d's picture changed its pace by %.3f of the width in a tick at t=%.2f s, in a throw (%.3f may be)" % [_label, i, v.distance_to(v_was[i]), float(_tick) / 60.0, CamParams.TW_STEP])
++			_trav_v[i] = v
+ 		if t > b * 1.02:
+ 			_fail_once("travel", "%s: pane %d's picture changed by %.3f of the width in a tick at t=%.2f s (budget %.3f; mode %s, solo %s)" % [_label, i, t, float(_tick) / 60.0, b, cur.mode, _rig.solo_kind])
+ 
+@@ -4763,6 +4783,7 @@ func _real_match(seed: int, human: int = -1, pitch: float = 0.0, ticks: int = -1
+ 	var mods: Array = []
+ 	for k in modes:
+ 		mods.append("%s %d" % [k, modes[k]])
++	print("THROWS %s: throw-wide held back on %d ticks; %d throws with a fighter past the edge, %d ticks, %.0f px at the most (1280 wide); so far %d pictures asked at the budget, %d at the throw's line" % [_label, _rig.tw_held, _rig.tw_short_throws, _rig.tw_short_ticks, _rig.tw_short * 1280.0, _trav_asked[0], _trav_asked[1]])
+ 	stats[_label] = "%d ticks: %s; layout changes %d, slams %d, cut-ins %d, panels %d (%.1f a minute, %d refused) %s" % [t, ", ".join(PackedStringArray(mods)), _rig.mode_change_times().size(), slams, _rig.cut_ins, _rig.panels, float(_rig.panels) * 3600.0 / float(maxi(t, 1)), _rig.panels_dropped, str(_rig.panel_log.map(func(e): return e[1]))]
+ 	_check(float(_rig.cut_ins) <= float(CamParams.OV_MAX_PER_MIN) * (float(t) / 3600.0) + 2.0, "%s: %d camera-only cut-ins in %.0f s (cap %d a minute)" % [_label, _rig.cut_ins, float(t) / 60.0, CamParams.OV_MAX_PER_MIN])
+ 	var mingap: float = 1.0e9

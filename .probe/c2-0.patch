@@ -1,0 +1,70 @@
+diff --git a/render/camera/tests/split_sweep.gd b/render/camera/tests/split_sweep.gd
+index 113715d..8e98a21 100644
+--- a/render/camera/tests/split_sweep.gd
++++ b/render/camera/tests/split_sweep.gd
+@@ -77,7 +77,12 @@ var _clear_miss: Array = [0, 0]
+ var _clear_gap: Array = [0.0, 0.0]
+ var _clear_cp: Array = [Vector2.ZERO, Vector2.ZERO]
+ var _clear_cp_ok: Array = [false, false]
++var _trav_thrown: bool = false   # throw-wide had a throw on the last tick asked
+ var _trav_prev: SplitFrame = null   # the last tick's frame, for the travel budget's check
++const THROW_LINE: float = 0.094         # while throw-wide has a throw the picture may go this far a tick, and change its pace by this, widths (the EP's line for a throw, as throw_real_check.gd's JOLT)
++var throw_line: bool = true
++var _trav_v: Array = [null, null]       # ... each pane's pace in the last tick, in a throw
++var _trav_asked: Array = [0, 0]         # pictures asked at the travel budget, and at the throw's line
+ var _trav_cuts: int = 0
+ var _launch_off_max: int = 0   # the longest run of ticks the launched fighter was off his pane's screen in a flight
+ var _jolt_trace_seed: int = -1
+@@ -136,6 +141,8 @@ func _initialize() -> void:
+ 			_jolt_t1 = float(jp[2])
+ 		elif a == "--budget=off":
+ 			budget_on = false
++		elif a == "--throw-line=off":   # (the control: the travel budget asked in a throw as well)
++			throw_line = false
+ 		elif a == "--launch-hold":
+ 			launch_hold_on = true
+ 		elif a == "--merge-lookahead":
+@@ -775,9 +782,18 @@ func _clear_scan(cur: SplitFrame) -> void:
+ func _travel_scan(cur: SplitFrame) -> void:
+ 	var prev: SplitFrame = _trav_prev
+ 	_trav_prev = cur
++	var v_was: Array = _trav_v
++	_trav_v = [null, null]
+ 	if not _rig.travel_budget or prev == null or cur.cut or prev.vw != cur.vw or _rig._ov_kind != "" or _rig.intro_active or _rig.fold_active or _rig._lg_slot >= 0 or _rig._lg_rel:
+ 		return   # a cut-in's camera is a shot of its own, and so is a composed intro (not in the required clips: Tools' note in 24h)
+ 	var b: float = CamParams.TRAVEL_MAX_REDUCED if (_rig.reduced_motion or _rig.flash_reduced) else CamParams.TRAVEL_MAX
++	# throw-wide moves the picture after the budget, and has a line of its own. It has a throw (_tw_slot) from the launch until both are up and have been in the one view for a second.
++	var thrown: bool = throw_line and _rig._tw_slot >= 0
++	if thrown:
++		b = THROW_LINE
++	elif throw_line and _trav_thrown:
++		b = CamParams.TRAVEL_MAX   # (the tick it lets go: the budget ran before that, with a throw's own share)
++	_trav_thrown = thrown
+ 	for i in range(2):
+ 		if not bool(cur.active[i]) or not bool(prev.active[i]):
+ 			continue
+@@ -786,7 +802,15 @@ func _travel_scan(cur: SplitFrame) -> void:
+ 		var dx: float = SimWrap.sdx(prev.cam_x[i], cur.cam_x[i])
+ 		var dy: float = cur.cam_y[i] - prev.cam_y[i]
+ 		var t: float = sqrt(dx * dx + dy * dy) * cur.cam_z[i] / vw + 0.5 * absf(log(cur.cam_z[i] / prev.cam_z[i]))
+-		_note("travel_per_tick", t)
++		_trav_asked[int(thrown)] += 1
++		_note("travel_per_tick_in_a_throw" if thrown else "travel_per_tick", t)
++		if thrown:
++			var v := Vector2(dx, dy) * cur.cam_z[i] / vw
++			if v_was[i] != null:
++				_note("pace_change_in_a_throw", v.distance_to(v_was[i]))
++				if v.distance_to(v_was[i]) > THROW_LINE * 1.02:
++					_fail_once("throw pace", "%s: pane %d's picture changed its pace by %.3f of the width in a tick at t=%.2f s, in a throw (%.3f may be)" % [_label, i, v.distance_to(v_was[i]), float(_tick) / 60.0, THROW_LINE])
++			_trav_v[i] = v
+ 		if t > b * 1.02:
+ 			_fail_once("travel", "%s: pane %d's picture changed by %.3f of the width in a tick at t=%.2f s (budget %.3f; mode %s, solo %s)" % [_label, i, t, float(_tick) / 60.0, b, cur.mode, _rig.solo_kind])
+ 
+@@ -4763,6 +4787,7 @@ func _real_match(seed: int, human: int = -1, pitch: float = 0.0, ticks: int = -1
+ 	var mods: Array = []
+ 	for k in modes:
+ 		mods.append("%s %d" % [k, modes[k]])
++	print("THROWS %s: so far %d pictures asked at the budget, %d at the throw's line" % [_label, _trav_asked[0], _trav_asked[1]])
+ 	stats[_label] = "%d ticks: %s; layout changes %d, slams %d, cut-ins %d, panels %d (%.1f a minute, %d refused) %s" % [t, ", ".join(PackedStringArray(mods)), _rig.mode_change_times().size(), slams, _rig.cut_ins, _rig.panels, float(_rig.panels) * 3600.0 / float(maxi(t, 1)), _rig.panels_dropped, str(_rig.panel_log.map(func(e): return e[1]))]
+ 	_check(float(_rig.cut_ins) <= float(CamParams.OV_MAX_PER_MIN) * (float(t) / 3600.0) + 2.0, "%s: %d camera-only cut-ins in %.0f s (cap %d a minute)" % [_label, _rig.cut_ins, float(t) / 60.0, CamParams.OV_MAX_PER_MIN])
+ 	var mingap: float = 1.0e9

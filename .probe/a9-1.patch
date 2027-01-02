@@ -1,0 +1,228 @@
+diff --git a/render/camera/tests/throw_top_read.gd b/render/camera/tests/throw_top_read.gd
+new file mode 100644
+index 0000000..e1a65b2
+--- /dev/null
++++ b/render/camera/tests/throw_top_read.gd
+@@ -0,0 +1,222 @@
++extends SceneTree
++## throw-wide's push with its top off and on (docs/camera/pending/throw-wide-3), over many real matches: the computer plays both fighters, and every camera below watches the SAME match, so a
++## difference between two lines is the top's alone. A reading, not a check: it's red only if a part of it didn't run.
++##   godot --headless --path . --script res://render/camera/tests/throw_top_read.gd -- --seeds=1,2,3 [--minutes=17]
++## Cameras: one player against the computer, and two people on one screen; each level and raised (pitch 49); each with the top off and on. They are the
++## game's own: its travel budget is off, as it ships. split_sweep.gd runs with the budget on, so one more camera (two people, pitch 49, top off) has it on, to show which jumps are the sweep's alone. Reduce flashing is on for an even seed, off for an odd one.
++## --proof: the sweep's own match instead (seed 3, pitch 49, the dash off as the sweep pins it), its own camera with the top off and on. Top off must show split_sweep's 0.0933 near 236.57 s (sweep1 F).
++## Pitch 49 is a debug key's, not a player's. A throw is one after a beam struggle, from throw-wide taking it to the tick it lets go. For each: the most the picture goes in a tick and changes its pace (widths, half the zoom's change counted in the step), and for how long,
++## on how many ticks at a stretch and by how many px a fighter isn't whole in the picture (1280x720, as the shaders draw them).
++
++const LikeGame := preload("res://render/camera/tests/like_game.gd")
++const VW := 1280.0
++const VH := 720.0
++const LINE := 0.094      # the EP's line for a throw
++const LIES := 37.0       # half a body laid out, units; half its width standing (as throw_real_check.gd)
++const STANDS := 12.0
++const MOST := 36000      # ticks: ten minutes
++
++var seeds: Array = []
++var minutes: float = 17.0
++var sums: Dictionary = {}
++var proof: bool = false
++var same: bool = true   # --proof: the sweep's figure came out
++
++
++func _init() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--seeds="):
++			seeds = Array(a.substr(8).split(",", false)).map(func(v): return int(v))
++		elif a.begins_with("--minutes="):
++			minutes = float(a.substr(10))
++		elif a == "--proof":
++			proof = true
++			seeds = [3]
++	if seeds.is_empty():
++		print("throw_top_read: FAILED to start: --seeds=1,2,...")
++		quit(2)
++		return
++	var t0: int = Time.get_ticks_msec()
++	var left: Array = seeds.duplicate()
++	var longest: float = 0.0
++	while not left.is_empty():
++		var used: float = float(Time.get_ticks_msec() - t0) / 60000.0
++		if used + longest > minutes:
++			break
++		var s0: int = Time.get_ticks_msec()
++		_match(int(left.pop_front()))
++		longest = maxf(longest, float(Time.get_ticks_msec() - s0) / 60000.0)
++	var throws: int = 0
++	var none: int = 0   # cameras that saw no throw
++	for key in sums:
++		var s: Dictionary = sums[key]
++		throws += int(s.n)
++		none += int(int(s.n) == 0)
++		print("ALL %s: %d throws, %d with a step over %.3f, %d with a change of pace over it; the most %.4f and %.4f; somebody not whole in %d throws, %d ticks in all, %d at a stretch, %.0f px at the most; held back on %d ticks; %d cuts" % [key, s.n, s.step, LINE, s.pace, s.most, s.turn, s.out, s.ticks, s.run, s.px, s.held, s.cuts])
++	print("throw_top_read: %d of %d matches played in %.1f minutes; NOT played: %s" % [seeds.size() - left.size(), seeds.size(), float(Time.get_ticks_msec() - t0) / 60000.0, str(left)])
++	quit(0 if left.is_empty() and throws > 0 and none == 0 and same else 1)
++
++
++func _rig(S: SimState, red: bool, pitch: float, top: bool, sweep: bool, budget: bool = false) -> SplitRig:
++	var r: SplitRig
++	if sweep:   # as split_sweep.gd sets its own
++		r = SplitRig.new()
++		r.flash_bundle = false
++		r.launch_hold = false
++		r.merge_lookahead = false
++	else:
++		r = LikeGame.rig(S, VW, VH, red)
++	r.travel_budget = sweep or budget
++	r.pitch_deg = pitch
++	if not top:
++		r.tw_step = 0.0
++	r.reset(S, VW, VH)
++	return r
++
++
++func _match(sd: int) -> void:
++	WorldDefault.setForTest(String(WorldDefault.data().get("mode", "planet")), false)   # (the sweep's matches)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, sd, {"p1": true, "p2": true}, {"horde": false, "dash": false} if proof else {"horde": false})
++	S.dt = SplitRig.DT
++	var red: bool = sd % 2 == 0
++	var cams: Array = []
++	if proof:
++		for top in [false, true]:
++			cams.append(_cam("the sweep's own, pitch 49, top %s" % ["on" if top else "off"], -1, _rig(S, false, 49.0, top, true), top))
++	for who in ([] if proof else [0, 2]):
++		for pitch in [0.0, 49.0]:
++			for top in [false, true]:
++				cams.append(_cam("%s, pitch %d, top %s" % ["one player" if who == 0 else "two people", int(pitch), "on" if top else "off"], who, _rig(S, red, pitch, top, false), top))
++	if not proof:
++		cams.append(_cam("two people, pitch 49, top off, the travel budget ON (not the game)", 2, _rig(S, red, 49.0, false, false, true), false))
++	var t: int = 0
++	while t < MOST and not (S.game.ko != null and S.game.koT > 3.0):
++		SimCore.step(S)
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		t += 1
++		var ai: Array = [S.fighters[0].ai, S.fighters[1].ai]
++		for c in cams:   # (the computer plays both, the camera takes one or both of them for people: split_sweep.gd's way)
++			S.fighters[0].ai = null if c.who >= 0 else ai[0]
++			S.fighters[1].ai = null if c.who == 2 else ai[1]
++			c.rig.step(S, VW, VH, ev)
++			_see(c, S, t)
++		S.fighters[0].ai = ai[0]
++		S.fighters[1].ai = ai[1]
++	print("MATCH seed %d: %d ticks, Reduce flashing %s, match hash %s" % [sd, t, "on" if red else "off", str(SimHash.stateHash(S).gameplay)])
++	for c in cams:
++		if c.now != null:
++			_end(c, sd)
++		if c.top:
++			sums[c.name].held += int(c.rig.tw_held)
++	if proof:
++		var right: bool = absf(float(cams[0].most[0]) - 0.0933) < 0.0002 and absf(float(cams[0].most[1]) / 60.0 - 236.57) < 0.1
++		same = same and right
++		print("PROOF " + ("ok" if right else "FAILED") + ": the sweep's own camera, pitch 49, top off: at most %.4f of the width in a tick, at t=%.2f s (split_sweep has 0.0933 at 236.57)" % [cams[0].most[0], float(cams[0].most[1]) / 60.0])
++	SimCore.dispose(S)
++
++
++func _cam(name_: String, who: int, r: SplitRig, top: bool) -> Dictionary:
++	if not sums.has(name_):
++		sums[name_] = {"n": 0, "step": 0, "pace": 0, "most": 0.0, "turn": 0.0, "out": 0, "ticks": 0, "run": 0, "px": 0.0, "held": 0, "cuts": 0}
++	return {"name": name_, "who": who, "rig": r, "top": top, "prev": null, "v": [null, null], "now": null, "most": [0.0, 0]}
++
++
++func _see(c: Dictionary, S: SimState, t: int) -> void:
++	var fr: SplitFrame = c.rig.current()
++	var on: bool = c.rig._tw_slot >= 0
++	if on and c.now == null:
++		c.now = {"at": t, "step": 0.0, "step_t": 0, "over": 0, "turn": 0.0, "turn_t": 0, "cuts": 0, "out": [0, 0], "run": [0, 0], "long": [0, 0], "px": [0.0, 0.0], "where": ["", ""]}
++	var n = c.now   # (the tick it lets go is still asked: a push that's dropped then would show here)
++	var prev: SplitFrame = c.prev
++	var was: Array = c.v
++	c.v = [null, null]
++	var r: SplitRig = c.rig
++	if prev != null and not fr.cut and r._ov_kind == "" and not r.intro_active and not r.fold_active and r._lg_slot < 0 and not r._lg_rel:   # (as split_sweep.gd's _travel_scan)
++		for i in range(2):
++			if _share(fr, i) < 0.2 or _share(prev, i) < 0.2:
++				continue
++			var d := Vector2(SimWrap.sdx(float(prev.cam_x[i]), float(fr.cam_x[i])), float(fr.cam_y[i]) - float(prev.cam_y[i])) * float(fr.cam_z[i]) / VW
++			var step: float = d.length() + 0.5 * absf(log(float(fr.cam_z[i]) / float(prev.cam_z[i])))
++			c.v[i] = d
++			if step > float(c.most[0]):
++				c.most = [step, t]
++			if n == null:
++				continue
++			n.over += int(step > LINE * 1.02)
++			if step > float(n.step):
++				n.step = step
++				n.step_t = t
++			if was[i] != null and d.distance_to(was[i]) > float(n.turn):
++				n.turn = d.distance_to(was[i])
++				n.turn_t = t
++	c.prev = fr.duplicate()
++	if n == null:
++		return
++	n.cuts += int(fr.cut)
++	for k in range(2):
++		var past: Array = _past(fr, S.fighters[k])
++		if float(past[0]) > 0.5:
++			n.out[k] += 1
++			n.run[k] += 1
++			n.long[k] = maxi(n.long[k], n.run[k])
++			if float(past[0]) > float(n.px[k]):
++				n.px[k] = past[0]
++				n.where[k] = past[1]
++		else:
++			n.run[k] = 0
++	if not on:
++		_end(c, int(S.game.seed))
++
++
++## How much of the screen half i has (split_sweep.gd's _share).
++static func _share(fr: SplitFrame, i: int) -> float:
++	if not fr.shows(i):
++		return 0.0
++	if not fr.shows(1 - i):
++		return 1.0
++	var n: int = 0
++	for gx in range(8):
++		for gy in range(5):
++			var w1: float = fr.weight1(Vector2((float(gx) + 0.5) * VW / 8.0, (float(gy) + 0.5) * VH / 5.0))
++			n += int((w1 >= 0.5) == (i == 1))
++	return float(n) / 40.0
++
++
++func _end(c: Dictionary, sd: int) -> void:
++	var n: Dictionary = c.now
++	c.now = null
++	var s: Dictionary = sums[c.name]
++	s.n += 1
++	s.cuts += n.cuts
++	s.step += int(float(n.step) > LINE * 1.02)   # (a fiftieth over, as the sweep asks: the top stands at the line itself)
++	s.pace += int(float(n.turn) > LINE * 1.02)
++	s.most = maxf(s.most, n.step)
++	s.turn = maxf(s.turn, n.turn)
++	s.out += int(n.out[0] + n.out[1] > 0)
++	s.ticks += n.out[0] + n.out[1]
++	s.run = maxi(s.run, maxi(n.long[0], n.long[1]))
++	s.px = maxf(s.px, maxf(n.px[0], n.px[1]))
++	print("THROW seed %d, %s, from t=%.2f s: step %.4f at +%d (over the line on %d ticks), pace %.4f at +%d; player 1 not whole %d ticks (%d on end, %.0f px past %s), player 2 %d (%d, %.0f px past %s)" % [sd, c.name, float(n.at) / 60.0, n.step, n.step_t - n.at, n.over, n.turn, n.turn_t - n.at,
++		n.out[0], n.long[0], n.px[0], n.where[0] if n.where[0] != "" else "nothing", n.out[1], n.long[1], n.px[1], n.where[1] if n.where[1] != "" else "nothing"])
++
++
++## How far fighter f is past the edge of the picture, or past the line between the halves, in the half that has most of them: [px, which]. 0: whole in one of them.
++func _past(g: SplitFrame, f) -> Array:
++	var half: float = LIES if f.state in ["launched", "down"] else STANDS
++	var best: Array = [1.0e9, "everything"]
++	for i in range(2):
++		if not g.shows(i):
++			continue
++		var most: Array = [0.0, ""]
++		for p in [[0.0, 2.0], [0.0, 73.0], [-half, CamParams.CHEST], [half, CamParams.CHEST]]:
++			var q: Vector2 = DrawnPlace.at(g, i, f.x + p[0], f.y, float(f.z), p[1])
++			var l: float = (q - g.c).dot(g.n) * (1.0 if i == 0 else -1.0) if g.shows(1 - i) else 0.0
++			for w in [[maxf(-q.x, q.x - VW), "the side"], [maxf(-q.y, q.y - VH), "the top or bottom"], [l, "the line between the halves"]]:
++				if float(w[0]) > float(most[0]):
++					most = w
++		if float(most[0]) < float(best[0]):
++			best = most
++	return best
