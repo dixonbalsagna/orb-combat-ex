@@ -1,0 +1,66 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 68e5509..b7c2443 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index f19d9e5..9247201 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -52,7 +52,7 @@ const SETTINGS: Array = [
+ 	"launch_room_sides", "launch_room_wide", "calm_sweep", "pile_top_speed", "lunge_gentle", "pile_calm", "roof_look", "juggle_look", "jug_lead", "jug_lean_v", "wind_move",
+ 	"reveal_high", "pitch_ease", "focus_ease", "two_lead", "calm_panes", "pane_open_hold", "pane_up", "curve", "curve_one", "calm_two", "target_frame", "reduced_pan_cap",
+ 	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager",
+-	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole", "join_own", "cut_aim", "door_whole", "slide_stays"
++	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole", "throw_soon", "join_own", "cut_aim", "door_whole", "slide_stays"
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 3ebde7f..e7ef142 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -559,6 +559,35 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "slide_camera",
++      "what": "In Pile-On, when you finish an enemy along the ground, the picture glides over to where they stop, with you still in it, and then comes back to you.",
++      "owner": "Camera (docs/camera/pending/slide-hold)",
++      "needs": ["pile_aimed_finish"],
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "slideHold"],
++      "from": false,
++      "to": true
++    },
++    {
++      "id": "slide_stays",
++      "what": "When you go straight for the next enemy, the picture stays with the one still sliding, as long as you and everybody you're fighting are whole in it.",
++      "owner": "Camera (docs/camera/pending/slide-stays)",
++      "needs": ["slide_camera"],
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "slideStays"],
++      "from": false,
++      "to": true
++    },
++    {
++      "id": "clean_zoom",
++      "what": "A new match opens at its own size, not at the size the last one ended at.",
++      "owner": "Camera (docs/camera/pending/second-match)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "cleanZoom"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "slide_house",
+       "what": "When the picture goes over to an enemy you've finished and a house hides them, the house turns see-through until the picture is back with you.",
