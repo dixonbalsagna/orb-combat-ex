@@ -1,0 +1,165 @@
+World: town_streets check (a headless script, no save needed). On top of 1 and 2. NOT parsed, not run.
+diff --git a/sim/world/tools/town_streets_check.gd b/sim/world/tools/town_streets_check.gd
+new file mode 100644
+index 0000000..b82042e
+--- /dev/null
++++ b/sim/world/tools/town_streets_check.gd
+@@ -0,0 +1,158 @@
++extends SceneTree
++## town_streets (docs/world/pending/town-streets/): do the far towns' buildings stand inside the bands the table paints? On big planets 7, 4, 5 and 9, the match
++## started as the game starts it (SimCore.beginMatch and its steps). Prints, a planet: towns, far buildings, how many stand outside every band, how many
++## stand on a painted street, the same with every town's heading turned 10 degrees (the control), and how many towns reach one ground tile. Then: a second
++## sim and a rematch must not lose or change a table. The last line is the verdict.
++##
++##   godot --headless --path . --script res://sim/world/tools/town_streets_check.gd
++
++const PLANETS: Array = [7, 4, 5, 9]
++const TILES: Array = [800.0, 12800.0]   # render/core/tile_ground.gd's smallest and largest mesh
++const SLACK: float = 5.0                # units
++
++var failed: int = 0
++
++
++func _say(ok: bool, what: String) -> void:
++	if not ok:
++		failed += 1
++	print("%s %s" % ["ok  " if ok else "FAIL", what])
++
++
++func _match(S: SimState, planet: int) -> void:
++	var j = SimCore.beginMatch(S, 1, {}, {"planet": planet, "planetGen": 3, "planetSize": "big", "horde": true, "waves": 2, "v2": [true, true], "touch": 1})
++	while not j.step():
++		pass
++
++
++func _initialize() -> void:
++	WorldTownStreets.setOn(true)
++	var pd: Dictionary = WorldField.data().get("plans", {})
++	print("town_streets check: data %s; plans align %s, everywhere %s" % [SimReplay.dataHash({}), pd.get("align"), pd.get("everywhere")])
++	var S := SimState.new()
++	var first := PackedFloat32Array()
++	for planet in PLANETS:
++		_match(S, planet)
++		var tab: PackedFloat32Array = WorldTownStreets.table(S)
++		if first.is_empty():
++			first = tab
++		_planet(S, planet, tab)
++	# a second sim, then a rematch
++	_match(S, PLANETS[0])
++	var kept: PackedFloat32Array = WorldTownStreets.table(S)
++	var S2 := SimState.new()
++	_match(S2, PLANETS[1])
++	var other: PackedFloat32Array = WorldTownStreets.table(S2)
++	_say(not kept.is_empty() and WorldTownStreets.table(S) == kept and other != kept, "a second sim's match leaves this sim's table as it was (%d floats; the other's %d)" % [kept.size(), other.size()])
++	_say(kept == first, "a rematch on the same planet gives the same table again")
++	SimCore.dispose(S2)
++	SimCore.dispose(S)
++	print("TOWN STREETS CHECK: %s (%d failed)" % ["PASS" if failed == 0 else "FAIL", failed])
++	quit(0 if failed == 0 else 1)
++
++
++func _planet(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
++	if tab.is_empty() or not S.has_meta(WorldTownStreets.NOTE):
++		_say(false, "planet %d big: no table (planetGen %d)" % [planet, S.planetGen])
++		return
++	var towns: int = int(tab[1])
++	var firstFar: int = int(S.get_meta(WorldTownStreets.NOTE).firstFar)
++	var far: Array = []
++	for b in S.buildings:
++		if b.district >= firstFar:
++			far.append(b)
++	var real: Array = _count(S, tab, far, 0.0)
++	var turned: Array = _count(S, tab, far, deg_to_rad(10.0))
++	print("     planet %d big: %d towns, %d bands, %d far buildings, %d first-ring buildings" % [planet, towns, int(tab[3]), far.size(), S.buildings.size() - far.size()])
++	_say(far.size() > 0 and real[0] == 0, "planet %d: %d of %d far buildings stand outside every band; %d stand on a painted street" % [planet, real[0], far.size(), real[1]])
++	_say(turned[0] > real[0] or turned[1] > real[1], "planet %d control, heading turned 10 degrees: %d outside, %d on a street" % [planet, turned[0], turned[1]])
++	var R: float = tab[7]
++	var at: int = int(tab[5])
++	for T in TILES:
++		var most: int = 0
++		var sum: int = 0
++		var spots: int = 0
++		for i in range(towns):
++			var o: int = at + 16 * i
++			var n: int = 0
++			for k in range(towns):
++				var q: int = at + 16 * k
++				var dot: float = tab[o] * tab[q] + tab[o + 1] * tab[q + 1] + tab[o + 2] * tab[q + 2]
++				if R * acos(clampf(dot, -1.0, 1.0)) < tab[q + 3] + T * 0.707:
++					n += 1
++			most = maxi(most, n)
++			sum += n
++			spots += 1
++		print("     planet %d: a %d-unit tile at a town's centre is reached by %.1f towns on average, %d at most" % [planet, int(T), float(sum) / maxi(1, spots), most])
++
++
++## [far buildings whose centre is inside no town's band, far buildings whose footprint is on a painted street of the town that holds it]
++func _count(S: SimState, tab: PackedFloat32Array, far: Array, turn: float) -> Array:
++	var towns: int = int(tab[1])
++	var R: float = tab[7]
++	var tAt: int = int(tab[5])
++	var bAt: int = int(tab[6])
++	var outside: int = 0
++	var onStreet: int = 0
++	var c: float = cos(turn)
++	var s: float = sin(turn)
++	for b in far:
++		SimField.placeIn(S.frame0, b.x, b.z)
++		var px: float = SimField.ox
++		var py: float = SimField.oy
++		var pz: float = SimField.oz
++		var held: bool = false
++		for i in range(towns):
++			var o: int = tAt + 16 * i
++			var dot: float = clampf(px * tab[o] + py * tab[o + 1] + pz * tab[o + 2], -1.0, 1.0)
++			if R * acos(dot) > tab[o + 3] + SLACK:
++				continue
++			var uv: Vector2 = _uv(tab, o, px, py, pz, c, s)
++			for k in range(int(tab[o + 13])):
++				var e: int = bAt + 8 * (int(tab[o + 12]) + k)
++				var v: float = uv.y - tab[e]
++				if uv.x < tab[e + 1] - SLACK or uv.x > tab[e + 2] + SLACK or v > tab[8] + SLACK or v < tab[13] - SLACK:
++					continue
++				held = true
++				var lo: float = INF
++				var hi: float = -INF
++				for du in [-0.5, 0.5]:
++					for dv in [-0.5, 0.5]:
++						SimField.placeIn(S.frame0, b.x + du * b.w, b.z + dv * b.d)
++						var corner: float = _uv(tab, o, SimField.ox, SimField.oy, SimField.oz, c, s).y - tab[e]
++						lo = minf(lo, corner)
++						hi = maxf(hi, corner)
++				var mask: int = int(tab[e + 3])
++				for st in range(3):
++					if mask & (1 << st) and hi > tab[9 + 2 * st] + SLACK and lo < tab[8 + 2 * st] - SLACK:
++						onStreet += 1
++						break
++				break
++			if held:
++				break
++		if not held:
++			outside += 1
++	return [outside, onStreet]
++
++
++## The contract's mapping: a unit point to town o's (u, v), its axes turned by (c, s).
++func _uv(tab: PackedFloat32Array, o: int, px: float, py: float, pz: float, c: float, s: float) -> Vector2:
++	var cx: float = tab[o]
++	var cy: float = tab[o + 1]
++	var cz: float = tab[o + 2]
++	var dot: float = clampf(px * cx + py * cy + pz * cz, -1.0, 1.0)
++	var ang: float = acos(dot)
++	var qx: float = px - cx * dot
++	var qy: float = py - cy * dot
++	var qz: float = pz - cz * dot
++	var len: float = sqrt(qx * qx + qy * qy + qz * qz)
++	if len < 1e-9:
++		return Vector2.ZERO
++	var ax: float = c * tab[o + 4] + s * tab[o + 8]
++	var ay: float = c * tab[o + 5] + s * tab[o + 9]
++	var az: float = c * tab[o + 6] + s * tab[o + 10]
++	var wx: float = -s * tab[o + 4] + c * tab[o + 8]
++	var wy: float = -s * tab[o + 5] + c * tab[o + 9]
++	var wz: float = -s * tab[o + 6] + c * tab[o + 10]
++	var k: float = tab[7] * ang / len
++	return Vector2(k * (qx * ax + qy * ay + qz * az), k * (qx * wx + qy * wy + qz * wz))

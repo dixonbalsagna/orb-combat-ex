@@ -1,0 +1,156 @@
+World: town_streets, the pavement reaches the rows behind the back street; the table is built once as the far places are laid; check fixes. On top of 1 to 4. NOT parsed, not run.
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index 6a5f081..107715e 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -758,6 +758,7 @@ class GenJob extends RefCounted:
+ 		if WorldPlan.farPeople():   # the index of the first far building: from it on, a building's people are asleep and count only toward anguish (WorldCollateral)
+ 			S.fieldRecs.append({"k": "far", "n": gen.buildings.size() + gen.rest.buildings.size()})
+ 		gen.buildings.append_array(fr.buildings)
++		WorldTownStreets.seal(S)   # paint only: the far towns' street frames, made once (town_streets.gd)
+ 		gen.dirs.append_array(fr.dirs)
+ 		gen.dlist.append_array(fr.dlist)
+ 		stage = 5
+diff --git a/sim/world/tools/town_streets_check.gd b/sim/world/tools/town_streets_check.gd
+index 5945bbb..194d645 100644
+--- a/sim/world/tools/town_streets_check.gd
++++ b/sim/world/tools/town_streets_check.gd
+@@ -38,6 +38,10 @@ func _initialize() -> void:
+ 			first = tab
+ 		_planet(S, planet, tab)
+ 		_styles(S, planet, tab)
++		var t0: int = Time.get_ticks_usec()
++		WorldTownStreets.seal(S)
++		print("     planet %d: the table made again in %.1f ms (%d floats)" % [planet, float(Time.get_ticks_usec() - t0) / 1000.0, tab.size()])
++		_say(WorldTownStreets.table(S) == tab, "planet %d: made again, it is the same table" % planet)
+ 	# a second sim, then a rematch
+ 	_match(S, PLANETS[0])
+ 	var kept: PackedFloat32Array = WorldTownStreets.table(S)
+@@ -103,34 +107,34 @@ func _count(S: SimState, tab: PackedFloat32Array, far: Array, turn: float) -> Ar
+ 		var py: float = SimField.oy
+ 		var pz: float = SimField.oz
+ 		var held: bool = false
+-		for i in range(towns):
++		var street: bool = false
++		for i in range(towns):   # the paint is every town's and every band's together
+ 			var o: int = tAt + 16 * i
+ 			var dot: float = clampf(px * tab[o] + py * tab[o + 1] + pz * tab[o + 2], -1.0, 1.0)
+ 			if R * acos(dot) > tab[o + 3] + SLACK:
+ 				continue
+ 			var uv: Vector2 = _uv(tab, o, px, py, pz, c, s)
++			var lo: float = INF
++			var hi: float = -INF
++			for du in [-0.5, 0.5]:
++				for dv in [-0.5, 0.5]:
++					SimField.placeIn(S.frame0, b.x + du * b.w, b.z + dv * b.d)
++					var corner: float = _uv(tab, o, SimField.ox, SimField.oy, SimField.oz, c, s).y
++					lo = minf(lo, corner)
++					hi = maxf(hi, corner)
+ 			for k in range(int(tab[o + 13])):
+ 				var e: int = bAt + 8 * (int(tab[o + 12]) + k)
+-				var v: float = uv.y - tab[e]
+-				if uv.x < tab[e + 1] - SLACK or uv.x > tab[e + 2] + SLACK or v > tab[8] + SLACK or v < tab[13] - SLACK:
++				var vk: float = tab[e]
++				if uv.x < tab[e + 1] - SLACK or uv.x > tab[e + 2] + SLACK:
+ 					continue
+-				held = true
+-				var lo: float = INF
+-				var hi: float = -INF
+-				for du in [-0.5, 0.5]:
+-					for dv in [-0.5, 0.5]:
+-						SimField.placeIn(S.frame0, b.x + du * b.w, b.z + dv * b.d)
+-						var corner: float = _uv(tab, o, SimField.ox, SimField.oy, SimField.oz, c, s).y - tab[e]
+-						lo = minf(lo, corner)
+-						hi = maxf(hi, corner)
++				if uv.y - vk <= tab[e + 6] + SLACK and uv.y - vk >= tab[e + 7] - SLACK:
++					held = true
+ 				var mask: int = int(tab[e + 3])
+ 				for st in range(3):
+-					if mask & (1 << st) and hi > tab[9 + 2 * st] + SLACK and lo < tab[8 + 2 * st] - SLACK:
+-						onStreet += 1
+-						break
+-				break
+-			if held:
+-				break
++					if mask & (1 << st) and hi - vk > tab[9 + 2 * st] + SLACK and lo - vk < tab[8 + 2 * st] - SLACK:
++						street = true
++		if street:
++			onStreet += 1
+ 		if not held:
+ 			outside += 1
+ 	return [outside, onStreet]
+@@ -146,8 +150,8 @@ func _uv(tab: PackedFloat32Array, o: int, px: float, py: float, pz: float, c: fl
+ 	var qx: float = px - cx * dot
+ 	var qy: float = py - cy * dot
+ 	var qz: float = pz - cz * dot
+-	var len: float = sqrt(qx * qx + qy * qy + qz * qz)
+-	if len < 1e-9:
++	var ql: float = sqrt(qx * qx + qy * qy + qz * qz)
++	if ql < 1e-9:
+ 		return Vector2.ZERO
+ 	var ax: float = c * tab[o + 4] + s * tab[o + 8]
+ 	var ay: float = c * tab[o + 5] + s * tab[o + 9]
+@@ -155,7 +159,7 @@ func _uv(tab: PackedFloat32Array, o: int, px: float, py: float, pz: float, c: fl
+ 	var wx: float = -s * tab[o + 4] + c * tab[o + 8]
+ 	var wy: float = -s * tab[o + 5] + c * tab[o + 9]
+ 	var wz: float = -s * tab[o + 6] + c * tab[o + 10]
+-	var k: float = tab[7] * ang / len
++	var k: float = tab[7] * ang / ql
+ 	return Vector2(k * (qx * ax + qy * ay + qz * az), k * (qx * wx + qy * wy + qz * wz))
+ 
+ 
+diff --git a/sim/world/town_streets.gd b/sim/world/town_streets.gd
+index 0f0ef8d..955fb44 100644
+--- a/sim/world/town_streets.gd
++++ b/sim/world/town_streets.gd
+@@ -44,13 +44,17 @@ static func note(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, held: Dic
+ 	S.set_meta(NOTE, {"P": P, "circ": circ.duplicate(true), "held": held.duplicate(), "firstFar": firstFar})
+ 
+ 
++## Made when the far places are laid, while the world's own numbers (planet size, climate) are this sim's: another sim stepping later cannot colour it.
++static func seal(S: SimState) -> void:
++	if on() and S.has_meta(NOTE):
++		var n: Dictionary = S.get_meta(NOTE)
++		S.set_meta(TABLE, _build(n.P, n.circ, n.held))
++
++
+ ## Empty when the switch is off, or this match has no towns outside the first ring (or its world is not made yet).
+ static func table(S: SimState) -> PackedFloat32Array:
+-	if not on() or S.planetGen < 3 or not S.has_meta(NOTE):
++	if not on() or S.planetGen < 3 or not S.has_meta(TABLE):
+ 		return PackedFloat32Array()
+-	if not S.has_meta(TABLE):
+-		var n: Dictionary = S.get_meta(NOTE)
+-		S.set_meta(TABLE, _build(n.P, n.circ, n.held))
+ 	return S.get_meta(TABLE)
+ 
+ 
+@@ -75,13 +79,15 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) ->
+ 		if held.has(id):
+ 			continue
+ 		var geo: Dictionary = WorldPlan.geometry(P, id, 0.0)
+-		var by: Dictionary = {}   # band -> [u0, u1, street mask]
++		var by: Dictionary = {}   # band -> [u0, u1, street mask, pavement top, pavement bottom] (top and bottom from the band's offset)
+ 		for e in geo.b:
+ 			var kb: int = int(e.get("band", 0))
+ 			var u: float = float(e.x) - float(geo.xc)
+ 			var hw: float = 0.5 * float(e.w)
+ 			var deep: float = float(e.z) - float(kb) * pitch
+-			var r: Array = by.get(kb, [u - hw, u + hw, 3])
++			var r: Array = by.get(kb, [u - hw, u + hw, 3, float(streets[0][0]), float(streets[2][1])])
++			r[3] = maxf(r[3], deep + 0.5 * float(e.d))   # the rows behind the back street are paved too
++			r[4] = minf(r[4], deep - 0.5 * float(e.d))
+ 			r[0] = minf(r[0], u - hw)
+ 			r[1] = maxf(r[1], u + hw)
+ 			if deep < float(streets[1][1]):   # something stands behind the mid street: the back street too
+@@ -102,8 +108,8 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) ->
+ 		for kb in keys:
+ 			var r: Array = by[kb]
+ 			var vk: float = float(kb) * pitch
+-			bands.append_array([vk, r[0], r[1], float(r[2]), 0.0, 0.0, 0.0, 0.0])
+-			var far: float = maxf(absf(vk + float(streets[0][0])), absf(vk + float(streets[2][1])))
++			bands.append_array([vk, r[0], r[1], float(r[2]), 0.0, 0.0, r[3], r[4]])
++			var far: float = maxf(absf(vk + float(r[3])), absf(vk + float(r[4])))
+ 			reach = maxf(reach, Vector2(maxf(absf(r[0]), absf(r[1])), far).length())
+ 		towns.append_array([c[0], c[1], c[2], reach,
+ 			cy * ee[0] + sy * nn[0], cy * ee[1] + sy * nn[1], cy * ee[2] + sy * nn[2], float(style[id]),

@@ -1,0 +1,165 @@
+World: town_streets, a town differs from its nearest neighbours (data: styleNeighbours), and two style rows in the check. On top of 1, 2, 3. NOT parsed, not run.
+diff --git a/data/biomes/town-streets.json b/data/biomes/town-streets.json
+index 9834e48..29f7af7 100644
+--- a/data/biomes/town-streets.json
++++ b/data/biomes/town-streets.json
+@@ -1,6 +1,7 @@
+ {
+   "schema": "biomes.town-streets/1",
+-  "_about": "Streets painted in the towns the first ring does not hold (docs/world/pending/town-streets/CONTRACT.md; read by sim/world/town_streets.gd and the ground shader). Paint only, not hashed. enabled: the town_streets trial row turns it on. styleForce: -1 draws each town's style (0, 1, 2: docs/art/city-ground.md A, B, C) from its place; 0 to 2 forces one.",
++  "_about": "Streets painted in the towns the first ring does not hold (docs/world/pending/town-streets/CONTRACT.md; read by sim/world/town_streets.gd and the ground shader). Paint only, not hashed. enabled: the town_streets trial row turns it on. styleForce: -1 draws each town's style (0, 1, 2: docs/art/city-ground.md A, B, C) from its place; 0 to 2 forces one. styleNeighbours: how many nearest places a town tries to differ from (0: each town draws its own, so a third of neighbours match).",
+   "enabled": false,
+-  "styleForce": -1
++  "styleForce": -1,
++  "styleNeighbours": 3
+ }
+diff --git a/sim/world/tools/town_streets_check.gd b/sim/world/tools/town_streets_check.gd
+index b82042e..5945bbb 100644
+--- a/sim/world/tools/town_streets_check.gd
++++ b/sim/world/tools/town_streets_check.gd
+@@ -37,6 +37,7 @@ func _initialize() -> void:
+ 		if first.is_empty():
+ 			first = tab
+ 		_planet(S, planet, tab)
++		_styles(S, planet, tab)
+ 	# a second sim, then a rematch
+ 	_match(S, PLANETS[0])
+ 	var kept: PackedFloat32Array = WorldTownStreets.table(S)
+@@ -156,3 +157,36 @@ func _uv(tab: PackedFloat32Array, o: int, px: float, py: float, pz: float, c: fl
+ 	var wz: float = -s * tab[o + 6] + c * tab[o + 10]
+ 	var k: float = tab[7] * ang / len
+ 	return Vector2(k * (qx * ax + qy * ay + qz * az), k * (qx * wx + qy * wy + qz * wz))
++
++
++## Styles: how many towns of each, and how often a town's nearest neighbour in the table has its style (with the neighbour rule, and with the plain draw).
++func _styles(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
++	if tab.is_empty():
++		return
++	var towns: int = int(tab[1])
++	var at: int = int(tab[5])
++	var P: WorldPlanet.Planet = S.get_meta(WorldTownStreets.NOTE).P
++	var plain: PackedInt32Array = WorldTownStreets.styles(P, 0, -1)
++	var count: Array = [0, 0, 0]
++	var same: int = 0
++	var samePlain: int = 0
++	for i in range(towns):
++		var o: int = at + 16 * i
++		var best: int = -1
++		var bd: float = -2.0
++		for k in range(towns):
++			var q: int = at + 16 * k
++			var d: float = tab[o] * tab[q] + tab[o + 1] * tab[q + 1] + tab[o + 2] * tab[q + 2]
++			if k != i and d > bd:
++				bd = d
++				best = k
++		count[int(tab[o + 7])] += 1
++		if best >= 0:
++			var q: int = at + 16 * best
++			same += 1 if tab[o + 7] == tab[q + 7] else 0
++			samePlain += 1 if plain[int(tab[o + 14])] == plain[int(tab[q + 14])] else 0
++	var chance: float = 0.0
++	for s in range(3):
++		chance += pow(float(count[s]) / towns, 2.0)
++	_say(count.min() * 5 >= towns, "planet %d styles: A %d, B %d, C %d of %d towns (none under a fifth)" % [planet, count[0], count[1], count[2], towns])
++	_say(float(same) / towns <= chance, "planet %d nearest neighbour has the same style: %d of %d (chance %.0f; with each town drawing its own: %d)" % [planet, same, towns, chance * towns, samePlain])
+diff --git a/sim/world/town_streets.gd b/sim/world/town_streets.gd
+index acc9d42..0f0ef8d 100644
+--- a/sim/world/town_streets.gd
++++ b/sim/world/town_streets.gd
+@@ -70,7 +70,7 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) ->
+ 	var pitch: float = float(WorldField.data().get("plans", {}).get("pitchBH", 32.0)) * BH
+ 	var towns: Array = []
+ 	var bands: Array = []
+-	var force: int = int(data().get("styleForce", -1))
++	var style: PackedInt32Array = styles(P, int(data().get("styleNeighbours", 3)), int(data().get("styleForce", -1)))
+ 	for id in range(P.px.size()):   # ascending place id: the contract's order
+ 		if held.has(id):
+ 			continue
+@@ -105,9 +105,8 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) ->
+ 			bands.append_array([vk, r[0], r[1], float(r[2]), 0.0, 0.0, 0.0, 0.0])
+ 			var far: float = maxf(absf(vk + float(streets[0][0])), absf(vk + float(streets[2][1])))
+ 			reach = maxf(reach, Vector2(maxf(absf(r[0]), absf(r[1])), far).length())
+-		var style: int = force if force >= 0 else posmod(int(floor(float(c[0]) * 7919.0 + float(c[1]) * 104729.0 + float(c[2]) * 13007.0)), 3)
+ 		towns.append_array([c[0], c[1], c[2], reach,
+-			cy * ee[0] + sy * nn[0], cy * ee[1] + sy * nn[1], cy * ee[2] + sy * nn[2], float(style),
++			cy * ee[0] + sy * nn[0], cy * ee[1] + sy * nn[1], cy * ee[2] + sy * nn[2], float(style[id]),
+ 			sy * ee[0] - cy * nn[0], sy * ee[1] - cy * nn[1], sy * ee[2] - cy * nn[2], 1.0 if int(P.kind[id]) == WorldPlanet.KIND_CITY else 0.0,
+ 			float(first), float(keys.size()), float(id), 0.0])
+ 	if towns.is_empty():
+@@ -117,3 +116,55 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) ->
+ 	out.append_array(towns)
+ 	out.append_array(bands)
+ 	return PackedFloat32Array(out)
++
++
++## The style of every place on the planet (0, 1, 2), from the planet alone, so a town keeps its style whatever line a match starts on. k = 0: each place's own
++## draw from where it stands. k > 0: in place-id order, each takes the style fewest of its k nearest neighbours (both ways, the very nearest counting four
++## times) already have, then the least used so far, then its own draw.
++static func styles(P: WorldPlanet.Planet, k: int, force: int) -> PackedInt32Array:
++	var n: int = P.px.size()
++	var out := PackedInt32Array()
++	out.resize(n)
++	var draw := PackedInt32Array()
++	draw.resize(n)
++	for i in range(n):
++		draw[i] = posmod(int(floor(float(P.px[i]) * 7919.0 + float(P.py[i]) * 104729.0 + float(P.pz[i]) * 13007.0)), 3)
++		out[i] = force if force >= 0 else draw[i]
++	if force >= 0 or k <= 0 or n < 2:
++		return out
++	var link: Array = []   # place -> {neighbour: weight}
++	for i in range(n):
++		link.append({})
++	for i in range(n):
++		var taken: Dictionary = {i: true}
++		for m in range(mini(k, n - 1)):
++			var best: int = -1
++			var bd: float = -2.0
++			for j in range(n):
++				if not taken.has(j):
++					var d: float = float(P.px[i]) * float(P.px[j]) + float(P.py[i]) * float(P.py[j]) + float(P.pz[i]) * float(P.pz[j])
++					if d > bd:
++						bd = d
++						best = j
++			if best < 0:
++				break
++			taken[best] = true
++			var w: int = 4 if m == 0 else 1
++			link[i][best] = maxi(int(link[i].get(best, 0)), w)
++			link[best][i] = maxi(int(link[best].get(i, 0)), w)
++	var used: Array = [0, 0, 0]
++	for i in range(n):
++		var pick: int = 0
++		var low: int = 1 << 60
++		for s in range(3):
++			var clash: int = 0
++			for j in link[i]:
++				if j < i and out[j] == s:
++					clash += int(link[i][j])
++			var score: int = (clash * 1000000 + int(used[s])) * 4 + posmod(s - draw[i], 3)
++			if score < low:
++				low = score
++				pick = s
++		out[i] = pick
++		used[pick] += 1
++	return out
+diff --git a/tools/schemas/biomes-town-streets.schema.json b/tools/schemas/biomes-town-streets.schema.json
+index 8818c75..2faa30a 100644
+--- a/tools/schemas/biomes-town-streets.schema.json
++++ b/tools/schemas/biomes-town-streets.schema.json
+@@ -4,13 +4,14 @@
+   "title": "biomes.town-streets/1",
+   "description": "data/biomes/town-streets.json: paint frames for the towns outside the first ring (docs/world/pending/town-streets/CONTRACT.md; WorldTownStreets). Every key required, closed except keys starting with an underscore.",
+   "type": "object",
+-  "required": ["schema", "_about", "enabled", "styleForce"],
++  "required": ["schema", "_about", "enabled", "styleForce", "styleNeighbours"],
+   "additionalProperties": false,
+   "patternProperties": { "^_": true },
+   "properties": {
+     "schema": { "const": "biomes.town-streets/1" },
+     "_about": { "type": "string" },
+     "enabled": { "type": "boolean" },
+-    "styleForce": { "type": "integer", "minimum": -1, "maximum": 2 }
++    "styleForce": { "type": "integer", "minimum": -1, "maximum": 2 },
++    "styleNeighbours": { "type": "integer", "minimum": 0, "maximum": 8 }
+   }
+ }
