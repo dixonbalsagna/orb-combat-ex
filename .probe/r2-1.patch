@@ -1,0 +1,68 @@
+diff --git a/qa/last-hit-slide/count.gd b/qa/last-hit-slide/count.gd
+index 68e25df..a1f3979 100644
+--- a/qa/last-hit-slide/count.gd
++++ b/qa/last-hit-slide/count.gd
+@@ -3,14 +3,15 @@ extends SceneTree
+ ## (docs/design/the-throw-in-pile-on.md section 0.) Reads the sim; writes nothing into it. QA and Balance; made with AI assistance.
+ ##   godot --headless --path . --script res://qa/last-hit-slide/count.gd -- [--pad=mixed|up] [--planets=7,4,5,9] [--levels=medium,easy] [--seeds=1300019,1300020] [--waves=4] [--part=1/2]
+ ## --pad=up is the control: it points up at every press, so its last hits must send nobody along the ground (exit 0 seen, 1 not).
+-## A last hit: a horde_finish cue. At rest: by "B" or "cap" (the game picked); "stick" was pointed; shots and the rest are only counted.
++## A last hit: a horde_finish cue by "B" or "cap" ("stick" is a right-stick strike; it, shots and the rest are only counted). At rest: the left stick
++## itself, as the game held it when it settled the way (the seat's F_PLAN was written); up for the control, the same reading.
+ ## Could have slid: the game's own slide (DirFinish.slidePlan, B's row) from where they were touches within line.stick.viewBh and inside the picture.
+ ## Did (sent along the ground): never rose more than 1 bh above where it was hit, then 3 bh or more on the ground without a break, and stopped inside the picture (7 bh printed too). The picture is the game's camera
+ ## (SplitRig, the host's own switches), 1280 by 720.
+ 
+ const BH: float = 75.0
+ const WAYS: Array = ["up", "upAway", "across", "downAway", "into", "spike", "past"]
+-var sum: Dictionary = {"last": 0, "other": 0, "could": 0, "did": 0, "did7": 0, "across_could": 0, "pairs": 0, "twice": 0}
++var sum: Dictionary = {"last": 0, "other": 0, "off": 0, "could": 0, "did": 0, "did7": 0, "across_could": 0, "pairs": 0, "twice": 0}
+ 
+ 
+ func _init() -> void:
+@@ -43,7 +44,7 @@ func _init() -> void:
+ 	var shares: PackedStringArray = []
+ 	for w in WAYS:
+ 		shares.append("%s %d" % [w, sum[w]])
+-	print("LHSUM| pad %s: last hits %s %d (others, not counted: %d); ways: %s" % [pad, "with the stick pointed" if pad == "up" else "at rest", last, sum.other, ", ".join(shares)])
++	print("LHSUM| pad %s: last hits %s %d (not counted: %d with the stick otherwise, %d by other means); ways: %s" % [pad, "with the stick up" if pad == "up" else "at rest", last, sum.off, sum.other, ", ".join(shares)])
+ 	print("LHSUM| chances (could have slid in the picture) %d; slid 3 bh or more and stopped in it %d (%.0f in 100); 7 bh or more %d; chances the game sent across %d" % [
+ 		sum.could, sum.did, 100.0 * sum.did / maxf(sum.could, 1.0), sum.did7, sum.across_could])
+ 	print("LHSUM| the same way twice running %d of %d (%.0f in 100)" % [sum.twice, sum.pairs, 100.0 * sum.twice / maxf(sum.pairs, 1.0)])
+@@ -91,6 +92,8 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String) ->
+ 	var prev_way: String = ""
+ 	var got: Dictionary = {"last": 0, "could": 0, "did": 0}
+ 	var t: int = 0
++	var aim := Vector2.INF   # the left stick as the game held it when it last settled a way
++	var plan: int = 0
+ 	while t < 32400 and S.horde.over == 0:
+ 		var i := SimIntent.new()
+ 		var A = S.fighters[0]
+@@ -100,6 +103,10 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String) ->
+ 			i.my = 1.0 if pad == "up" else 0.0
+ 		SimCore.step(S, [i, SimIntent.new(), null, null, null])
+ 		t += 1
++		var now: int = DirHorde._tg(A, DirFinish.F_PLAN)
++		if now != 0 and (now != plan or i.light or i.heavy or i.sig):
++			aim = Vector2(A.heldMx, A.heldMy)
++		plan = now
+ 		var ev: Array = S.out.fx.duplicate()
+ 		rig.step(S, 1280.0, 720.0, ev)
+ 		var f: SplitFrame = rig.current()
+@@ -107,9 +114,15 @@ func _match(planet: int, level: String, seed_: int, waves: int, pad: String) ->
+ 			if e.type != "cue" or e.kind != "horde_finish":
+ 				continue
+ 			var by: String = e.source
+-			if by != ("stick" if pad == "up" else "B") and not (pad == "mixed" and by == "cap"):
++			if not by in ["B", "cap"]:
+ 				sum.other += 1
+ 				continue
++			var held: Vector2 = aim if aim != Vector2.INF else Vector2(A.heldMx, A.heldMy)   # (settled and landed on one tick)
++			aim = Vector2.INF
++			var as_asked: bool = held.y > 0.0 and absf(held.x) < 0.001 if pad == "up" else held.length() <= float(DirFinish.cfg().stickPast)
++			if not as_asked:
++				sum.off += 1
++				continue
+ 			var M = S.fighters[int(e.actor)]
+ 			var way: String = e.text
+ 			sum.last += 1
