@@ -123,6 +123,8 @@ static func header(seed: int, setup: Dictionary, ai: Dictionary, ticks: int = 0)
 	var su: Dictionary = WorldDefault.apply(setup, seed, true)   # the world the match plays (A-WORLD-01, as SimCore.beginMatch applies it): a replay names its planet
 	var rp := {"format": FORMAT, "v": V, "intent": SimIntent.VERSION, "data": dataHash(su), "seed": seed, "setup": su.duplicate(true),
 		"ai": ai.duplicate(), "ticks": ticks, "inputs": [], "toggles": [], "checkpoints": [], "final": ""}
+	if int(rp.setup.get("places", SimHorde.placesData)) == SimHorde.placesData:   # a saved match names its enemy places only when they aren't the data's
+		rp.setup.erase("places")
 	if buildId() != "":
 		rp["build"] = buildId()   # a tree with no stamp writes nothing, so its replays are as they were
 	return rp

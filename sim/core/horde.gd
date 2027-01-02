@@ -27,7 +27,9 @@ static var _hash: String = ""
 static var _errors: Array = []
 static var on_: bool = false
 static var seats: int = 2
-static var places: int = 3
+const PLACES: int = 3   # the enemy places of a match whose setup names none; the data must say the same
+static var placesData: int = PLACES   # horde.json "places" (absent: PLACES): what a setup that names none gets
+static var places: int = PLACES   # the running match's (S.hordePlaces): SimCore.step, setup and start keep it
 static var wholeFight: bool = false
 static var parkBh: float = 400.0
 static var staggerTicks: int = 20
@@ -57,7 +59,8 @@ static func _ensure() -> void:
 	_hash = h.hex()
 	on_ = j.get("enabled") == true
 	seats = int(j.seats)
-	places = int(j.places)
+	placesData = int(j.get("places", PLACES))
+	places = placesData
 	wholeFight = j.hold.wholeFight == true
 	parkBh = float(j.respawn.parkBh)
 	staggerTicks = int(j.respawn.staggerTicks)
@@ -67,8 +70,8 @@ static func _ensure() -> void:
 	perSeatJuggle = int(fl.get("perSeatJuggle", perSeat))
 	var jg = j.get("juggle", {})
 	jugOn_ = jg is Dictionary and jg.get("enabled") == true
-	if seats != 2 or places != 3:
-		_errors.append("fight/horde.json: the first size plays two seats and three places (five slots, SimRoster.MAX_BODIES)")
+	if seats != 2 or placesData < PLACES or seats + placesData > SimRoster.MAX_BODIES:
+		_errors.append("fight/horde.json: the first size plays two seats and three places (two seats; places from three up to what the body limit leaves)")
 
 
 static func enabled() -> bool:
@@ -147,6 +150,10 @@ static func perSeatOf(S: SimState) -> int:
 
 
 ## The slot after the last place: the seats are 0 to seats - 1, the places from seats to here, the flight slots from here on.
+static func placesIn(S: SimState) -> int:   # the enemy places of this match, for whoever holds the state
+	return S.hordePlaces
+
+
 static func placeEnd() -> int:
 	return seats + places
 
@@ -163,10 +170,20 @@ static func packCfg(kind: int) -> Dictionary:
 
 
 ## A horde match's five slots from the setup's one or two fighters: the seats, then the places (SimCore._mFighters).
+static func placesOf(setup: Dictionary) -> int:   # setup "places": 1 to what the body limit leaves beside the seats; outside it, an error and PLACES
+	_ensure()
+	var n: int = int(setup.get("places", placesData))
+	if n != PLACES and (n < 1 or seats + n > SimRoster.bodyLimit):
+		if not FighterData.quiet:
+			push_error("SimHorde.placesOf: %d enemy places are not 1 to %d; the match plays %d" % [n, SimRoster.bodyLimit - seats, PLACES])
+		return PLACES
+	return n
+
+
 static func slots(setup: Dictionary) -> Array:
 	_ensure()
 	var s: Array = setup.get("slots", FighterData.order().slice(0, 2)).slice(0, seats)
-	for k in range(places + flightsFor(setup)):
+	for k in range(placesOf(setup) + flightsFor(setup)):
 		s.append(String(packCfg(1).fighter))   # the fodder's fighter: a place's first body (and a flight slot's, never seen while it is free)
 	return s
 
@@ -174,6 +191,7 @@ static func slots(setup: Dictionary) -> Array:
 ## Each body's part for a new match (SimCore._mSetupsC, after the floor's start, which would set a parked body down).
 static func setup(S: SimState, setup_: Dictionary) -> void:
 	_ensure()
+	places = S.hordePlaces
 	if S.hordeOn and S.fighters.size() != seats + places + flights(S):
 		if not FighterData.quiet:
 			push_error("SimHorde.setup: a horde match needs %d slots, this one has %d; the horde is off" % [seats + places + flights(S), S.fighters.size()])
@@ -380,6 +398,7 @@ static func picked(setup_: Dictionary) -> bool:
 ## with "startPicked" true, set by the host, so the other PC and the replay decide the same. "startKind" isn't read: over the network it names the kind
 ## a "Surprise me" dealt too.
 static func start(S: SimState, setup_: Dictionary = {}) -> void:
+	places = S.hordePlaces
 	if not S.hordeOn or not WorldBrunt.roofOn() or picked(setup_):
 		return
 	var ins: Array = []
