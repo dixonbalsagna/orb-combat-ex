@@ -1,0 +1,91 @@
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 646771d..baebab2 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -3703,7 +3703,7 @@ func _lan_report() -> void:
+ 	if report_zip_fn.is_valid():
+ 		var z: Dictionary = report_zip_fn.call()
+ 		file = str(z.get("file", "")) if bool(z.get("ok", false)) else file
+-	lan.report_line = UiData.fmt("prompt.report_saved", {"file": file.get_file()}) if file != "" else UiData.t("prompt.report_failed")
++	lan.report_line = UiData.fmt("prompt.report_saved", {"file": file}) if file != "" else UiData.t("prompt.report_failed")
+ 	_menu_invalidate()
+ 
+ 
+@@ -6204,7 +6204,7 @@ func report_now(slot: int) -> String:
+ 	var line: String
+ 	if lan_report_fn.is_valid():
+ 		file = str(lan_report_fn.call("", ""))
+-		line = UiData.fmt("prompt.report_saved", {"file": file.get_file()}) if file != "" else UiData.t("prompt.report_failed")
++		line = UiData.fmt("prompt.report_saved", {"file": file}) if file != "" else UiData.t("prompt.report_failed")
+ 	elif UiWebClip.available():
+ 		file = "orb-combat-report-%s-%d.json" % [str(match_record().get("seed", "x")), int(Time.get_unix_time_from_system())]
+ 		UiWebClip.download_text(file, JSON.stringify(match_record(), "  "))
+@@ -6212,7 +6212,7 @@ func report_now(slot: int) -> String:
+ 	else:
+ 		line = UiData.t("prompt.report_none")
+ 	if UiData.feature("report_notice"):
+-		_report_note_show(line, file != "", slot)
++		_report_note_show(line.replace(file, file.get_file()) if file != "" else line, file != "", slot)   # the notice shows the file's name only, never its folder (RL-599)
+ 	else:
+ 		hub.say(m, line, 3.5)
+ 	return file
+@@ -6367,7 +6367,7 @@ func save_report() -> String:
+ 	if file != "" and report_zip_fn.is_valid():
+ 		var z: Dictionary = report_zip_fn.call()
+ 		file = str(z.get("file", "")) if bool(z.get("ok", false)) else ""
+-	_fb_saved = UiData.fmt("prompt.report_saved", {"file": file.get_file()}) if file != "" else UiData.t("prompt.report_failed")
++	_fb_saved = UiData.fmt("prompt.report_saved", {"file": file}) if file != "" else UiData.t("prompt.report_failed")
+ 	_fb_prev.text = feedback_report()
+ 	_fb_state = UiFeedback.STATE_COPIED
+ 	_fb_status_ok = file != ""
+@@ -6399,7 +6399,7 @@ func save_match() -> String:
+ 	var rec: Dictionary = match_record()
+ 	if lan_report_fn.is_valid():
+ 		var file: String = _report_save("", _fb_text.text, "save")
+-		_save_status = UiData.fmt("prompt.report_saved", {"file": file.get_file()}) if file != "" else UiData.t("prompt.report_failed")
++		_save_status = UiData.fmt("prompt.report_saved", {"file": file}) if file != "" else UiData.t("prompt.report_failed")
+ 	elif UiWebClip.available():
+ 		UiWebClip.download_text("orb-combat-match-%s.json" % str(rec.get("seed", "x")), JSON.stringify(rec, "  "))
+ 		_save_status = UiData.t("prompt.save_done_web")
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index c652382..d25bf59 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -6796,6 +6796,9 @@ func _lan_end_card_rules() -> void:
+ 			hud.show_pause_menu(true)
+ 			hud.pause_menu_choose("again")
+ 			var was: Array = hud._pm_ids()
++			var at_again: int = was.find("again")
++			if at_again >= 0 and at_again + 1 < was.size() - 1:
++				hud._pm_focus = at_again + 1   # an entry under Play again that is not the last, so that an unheld light can move
+ 			var lit: String = str(was[clampi(hud._pm_focus, 0, was.size() - 1)])
+ 			hud.net_state({"state": "friend_left"})
+ 			var now: Array = hud._pm_ids()
+@@ -6838,6 +6841,9 @@ func _lan_end_card_rules() -> void:
+ 		hud.show_pause_menu(true)
+ 		hud.pause_menu_choose("again")
+ 		var was: Array = hud._pm_ids()
++		var at_again: int = was.find("again")
++		if at_again >= 0 and at_again + 1 < was.size() - 1:
++			hud._pm_focus = at_again + 1   # an entry under Play again that is not the last, so that an unheld light can move
+ 		var lit: String = str(was[clampi(hud._pm_focus, 0, was.size() - 1)])
+ 		hud.net_state({"state": "gone"})
+ 		var now: Array = hud._pm_ids()
+@@ -10973,7 +10979,7 @@ func _report_notice_rules() -> void:
+ 	UiData.set_feature("report_this", true)
+ 	UiData.set_feature("report_notice", true)
+ 	var saved_file := "saved/report-0001.json"
+-	var saved_words: String = UiData.fmt("prompt.report_saved", {"file": saved_file})
++	var saved_words: String = UiData.fmt("prompt.report_saved", {"file": saved_file.get_file()})   # the notice's: the name only
+ 	var bad_show := PackedStringArray()
+ 	var bad_dodge := PackedStringArray()
+ 	for cs in [[Vector2(1920, 1080), false], [Vector2(1280, 720), false], [Vector2(960, 540), false], [Vector2(844, 390), true], [Vector2(390, 844), true]]:
+@@ -11151,7 +11157,7 @@ func _report_notice_rules() -> void:
+ 	_key_press(h, KEY_F9)
+ 	await _frames(h, 2)
+ 	var off_plate: bool = h.report_note().is_empty() and h._l_rnote.sig == null and not h.report_refused("menu")
+-	var off_reason: bool = calls.size() == before + 1 and h.hub.model(0).teach == saved_words
++	var off_reason: bool = calls.size() == before + 1 and h.hub.model(0).teach == UiData.fmt("prompt.report_saved", {"file": saved_file})
+ 	_ok(off_plate and off_reason, "report notice control: switched off there is no plate, though the same press still saves and says it in the legend's row as today (%s %s)" % [off_plate, off_reason])
+ 	h.queue_free()
+ 	await process_frame

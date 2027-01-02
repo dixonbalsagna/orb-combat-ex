@@ -1,0 +1,66 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index ed9c0af..121a59b 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -164,6 +164,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 			"ballistic_shots":
+ 				SimShots.ballistic()   # the data first, so a later load can't put the switch back
+ 				SimShots.ballisticOverride = v
++			"lan_card_hold", "lan_card_drop", "lan_gone_after_end":
++				pass   # UI's end card (ui/data/features.json): which button stays lit, what is said after the end, and when NetLan calls a silent friend gone at the card: nothing a match runs
+ 			"hold_sooner":
+ 				NetLan.holdForce = v   # each PC guesses less far on a near line (data/net/lan.json holdSooner; NetLan.aheadFor): no sim state, so the checks' pairs both take it
+ 			_:
+diff --git a/tools/copy-list.txt b/tools/copy-list.txt
+index 8285c31..3c2035b 100644
+--- a/tools/copy-list.txt
++++ b/tools/copy-list.txt
+@@ -46,6 +46,9 @@ pile_on_teaching
+ pad_page
+ pad_help
+ rematch_card
++lan_card_hold
++lan_card_drop
++lan_gone_after_end
+ forms_live
+ planet_map
+ planet_map_over
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..8697218 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -40,6 +40,34 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "lan_card_hold",
++      "what": "Playing with a friend, if they go while the end-of-match screen is up, the lit button stays where it is instead of sliding onto Main menu or Quit.",
++      "owner": "UI (docs/ui/pending/sprint-0101)",
++      "file": "ui/data/features.json",
++      "path": ["features", "lan_card_hold"],
++      "from": false,
++      "to": true
++    },
++    {
++      "id": "lan_card_drop",
++      "what": "Playing with a friend, if their computer goes quiet at the end-of-match screen, Play again stops waiting after 20 seconds and the screen says how to play together again.",
++      "owner": "UI (docs/ui/pending/sprint-0101)",
++      "file": "ui/data/features.json",
++      "path": ["features", "lan_card_drop"],
++      "from": false,
++      "to": true,
++      "needs": ["lan_card_hold", "lan_gone_after_end"]
++    },
++    {
++      "id": "lan_gone_after_end",
++      "what": "Playing with a friend, if they go after the match is over, nothing says the computer takes their side or that you play on alone.",
++      "owner": "UI (docs/ui/pending/sprint-0101)",
++      "file": "ui/data/features.json",
++      "path": ["features", "lan_gone_after_end"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "landmark_swing",
+       "what": "taking the fight to the city (brief 3): a launch with no target of its own swings the world toward the biggest landmark you can see behind the fight, a city first, so the fight lands there; never a swing under 20 degrees; holding the stick down keeps the fight where it is",

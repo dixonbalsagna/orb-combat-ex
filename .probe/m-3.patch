@@ -1,0 +1,50 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index ed9c0af..14111e5 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+@@ -49,6 +49,7 @@ const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_abov
+                          # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
+                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
+                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
++                         # UI's report notice (ui/data/features.json report_notice): where the answer to the report keys is drawn, read by ui/ alone.
+ const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+diff --git a/tools/copy-list.txt b/tools/copy-list.txt
+index 8285c31..03317b5 100644
+--- a/tools/copy-list.txt
++++ b/tools/copy-list.txt
+@@ -127,3 +127,4 @@ hold_sooner
+ rest_land
+ soft_line
+ throw_before
++report_notice
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..a7d79c4 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -58,6 +58,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "report_notice",
++      "what": "After the report keys (F9, or View and RB on a pad), a clear notice at the top or bottom of the screen says whether the report was saved. It never covers a fighter.",
++      "owner": "UI (docs/ui/lan-report.md)",
++      "file": "ui/data/features.json",
++      "path": ["features", "report_notice"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "meet",
+       "what": "A body sent into a building now meets it instead of simply stopping: a shallow hit glances off, a hard one crashes through (and hurts what it breaks), a very hard one sticks in the wall, a slower one bounces back, and a broken Pile-On body bounces off. The building remembers: each earlier send that struck it makes the next one hit a tier harder, up to two. A launched or sliding body also breaks or stops at the front-row house it passes in front of on screen.",

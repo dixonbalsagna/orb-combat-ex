@@ -1,0 +1,90 @@
+diff --git a/docs/ui/lan-report.md b/docs/ui/lan-report.md
+index 2fb97b5..c42e7af 100644
+--- a/docs/ui/lan-report.md
++++ b/docs/ui/lan-report.md
+@@ -19,7 +19,7 @@ In a LAN match nobody can stop to write a report: the other person keeps playing
+ - **Never pauses and never writes the sim.** Not for a computer, not while a screen is open or a planet is loading, not with the switch off.
+ - **Who.** A pad's report belongs to the player that pad drives (`pad_slot_fn`); the keyboard's to the first person.
+ - **How a tester learns it.** The first two matches, six seconds in, the legend says "Press F9 to report a problem" (keyboard) or "Press the small button left of center + the right shoulder button to report a problem" (a pad). It does not repeat.
+-- **The notice** (features.json `report_notice`, off on main; trial row `report_notice`): the answer to a press is a plate of its own instead of the teaching row: "Report saved: <file>" with a tick for 6 s, or "Could not save the report" / "Report not saved: <why>" with a cross for 6 s. Its text is size 36; a long file name goes on to a second line after a hyphen and is never cut. A short menu sound comes with it, `AudioVoices.ui("saved")` or `"not_saved"` (silent until Audio's data has them). It stands at the foot or the top of the screen between the two columns (in a split, in the presser's pane first), never over a fighter or a HUD box, over any menu, cut on and off. With no clear place it waits (20 s at most). `report_refused(why)` is the one call for "not saved, and why"; nothing calls it yet, the other team wires it. Over the pause menu it keeps off the card, the detail card and the join or unplug chip; in a fight it also keeps off a live beam alert's caption. A match file that fails to be written after "saved" replaces it with the failure. The feedback panel, Save this match and the LAN card's Save a report keep their own lines.
++- **The notice** (features.json `report_notice`, off on main; trial row `report_notice`): the answer to a press is a plate of its own instead of the teaching row: "Report saved: <file>" with a tick for 6 s, or "Could not save the report" / "Report not saved: <why>" with a cross for 6 s. Its text is size 36; a long file name goes on to a second line after a hyphen and is never cut. A short menu sound comes with it, `AudioVoices.ui("saved")` or `"not_saved"` (silent until Audio's data has them). It stands at the foot or the top of the screen between the two columns (in a split, in the presser's pane first; with those places taken, at any clear height between the damage chip and the foot), never over a fighter or a HUD box, over any menu, cut on and off. With no clear place it waits (20 s at most). `report_refused(why)` is the one call for "not saved, and why"; nothing calls it yet, the other team wires it. Over the pause menu it keeps off the card, the detail card and the join or unplug chip; in a fight it also keeps off a live beam alert's caption. A match file that fails to be written after "saved" replaces it with the failure. The feedback panel, Save this match and the LAN card's Save a report keep their own lines.
+ - **Without a LAN host** (the web page, a solo desktop build): the web page downloads the report file to the player's Downloads folder ("Report saved to your Downloads folder"); anything else says "This build can't save a report yet". It never says "saved" when nothing was.
+ - **Note on the chord:** RB is also a fighting button (the beam's hold, a flick), so pressing RB for the chord reaches the fight as RB does. The report is saved at the second press; the fight does not stop.
+ - **Switch:** `report_this` in ui/data/features.json (on).
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 807e377..24bc20a 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -6796,9 +6796,7 @@ func _lan_end_card_rules() -> void:
+ 			hud.show_pause_menu(true)
+ 			hud.pause_menu_choose("again")
+ 			var was: Array = hud._pm_ids()
+-			var at_again: int = was.find("again")
+-			if at_again >= 0 and at_again + 1 < was.size() - 1:
+-				hud._pm_focus = at_again + 1   # an entry under Play again that is not the last, so that an unheld light can move
++			hud._pm_focus = maxi(was.find("menu"), 0)   # Main menu stays on both cards when the friend goes, and entries above it leave: held, the light follows it; unheld, it moves
+ 			var lit: String = str(was[clampi(hud._pm_focus, 0, was.size() - 1)])
+ 			hud.net_state({"state": "friend_left"})
+ 			var now: Array = hud._pm_ids()
+@@ -10983,6 +10981,7 @@ func _report_notice_rules() -> void:
+ 	var bad_show := PackedStringArray()
+ 	var bad_dodge := PackedStringArray()
+ 	var bad_full := PackedStringArray()
++	var bad_mid := PackedStringArray()
+ 	for cs in [[Vector2(1920, 1080), false], [Vector2(1280, 720), false], [Vector2(960, 540), false], [Vector2(844, 390), true], [Vector2(390, 844), true]]:
+ 		for hints in ["auto", "off"]:
+ 			var sz: Vector2 = cs[0]
+@@ -11026,6 +11025,15 @@ func _report_notice_rules() -> void:
+ 				var back: bool = not hud.report_note().is_empty()
+ 				if not (moved_ok and hidden and back):
+ 					bad_dodge.append("%s (%s %s %s)" % [tag, moved_ok, hidden, back])
++			# Fighters on the top places and on the foot places, in the middle column: there is still room between them, and it is used.
++			body[0] = sz * Vector2(0.5, 0.16)
++			body[1] = sz * Vector2(0.5, 0.78)
++			await _frames(hud, 3)
++			if hud.report_note().is_empty() or _report_note_over(hud, body, float(tall[0])) != "":
++				bad_mid.append("%s (%s)" % [tag, _report_note_over(hud, body, float(tall[0]))])
++			body[0] = sz * Vector2(0.4, 0.55)
++			body[1] = sz * Vector2(0.6, 0.55)
++			await _frames(hud, 3)
+ 			# The longest file name a save writes and the longest reason, at the full size: nothing cut, still clear.
+ 			var long_name := "lan-2dc39fbd-main-20270101-163817-report-2.json"
+ 			var why := ""
+@@ -11052,6 +11060,7 @@ func _report_notice_rules() -> void:
+ 					bad_full.append("%s %s (%s, fs %s, %s)" % [tag, "reason" if refusal else "name", not ln.is_empty(), str(hud._rn_plan.get("fs", 0)), str(ln.get("lines", []))])
+ 			hud.queue_free()
+ 			await process_frame
++	_ok(bad_mid.is_empty(), "report notice: with fighters on its top and foot places it stands between them, over neither (%s)" % str(bad_mid))
+ 	_ok(bad_full.is_empty(), "report notice: at size 36 the longest file name and the longest reason stand whole and clear at the five sizes, control hints on and off (%s)" % str(bad_full))
+ 	_ok(bad_show.is_empty(), "report notice: F9 puts 'Report saved: <file>' on its own plate, over no fighter and no HUD box, with nothing in the legend's row, at five sizes (touch and upright among them), control hints on and off (%s)" % str(bad_show))
+ 	_ok(bad_dodge.is_empty(), "report notice: a fighter flying into it moves it to a clear place; with a fighter over the whole screen it is not drawn, and it comes back (%s)" % str(bad_dodge))
+diff --git a/ui/widgets/ui_report_note.gd b/ui/widgets/ui_report_note.gd
+index be938de..78a7092 100644
+--- a/ui/widgets/ui_report_note.gd
++++ b/ui/widgets/ui_report_note.gd
+@@ -95,13 +95,23 @@ static func span(lay: UiLayout) -> Vector2:
+ 	return Vector2(minf(a.end.x, b.end.x) + gap, maxf(a.position.x, b.position.x) - gap)
+ 
+ 
+-## The places it may stand, best first: the foot of the screen, the top under the damage chip, under the banner, the two edges; in the middle first, then at either side.
++## The places it may stand, best first: the foot of the screen (over the ring, then over the speech lanes), the top under the damage chip, under the banner, the two edges; in the
++## middle first, then at either side. With all of those taken, any height between the foot and the damage chip, from the foot up: a large plate is wide, and one fighter in the middle
++## column blocks all three places across.
+ ## `split` is Camera's record while the divider is up ({} in one picture): then the places wholly in the asker's pane come first, then the other's, and none across the line.
+ static func places(lay: UiLayout, sz: Vector2, split: Dictionary, slot: int) -> Array:
+ 	var gap: float = 12.0 * lay.s
+ 	var band: Vector2 = span(lay)
+ 	var low: float = lay.bark[0].position.y if lay.portrait else (lay.ring.position.y if lay.ring.size.y > 0.0 else lay.strip.position.y)
+-	var ys: Array = [low - gap - sz.y, lay.damage_chip.end.y + gap, lay.read_slot.end.y + gap, maxf(4.0 * lay.s, lay.safe.position.y - sz.y - gap), lay.vp.y - sz.y - 4.0 * lay.s]
++	var ys: Array = [low - gap - sz.y]
++	if not lay.portrait and lay.bark[0].size.y > 0.0:
++		ys.append(lay.bark[0].position.y - maxf(gap, SLACK * lay.s) - 1.0 - sz.y)   # a wide plate meets the speech lanes on the lowest row
++	ys.append_array([lay.damage_chip.end.y + gap, lay.read_slot.end.y + gap, maxf(4.0 * lay.s, lay.safe.position.y - sz.y - gap), lay.vp.y - sz.y - 4.0 * lay.s])
++	var rise: float = maxf(sz.y * 0.5, 4.0)
++	var up: float = low - gap - sz.y - rise
++	while up > lay.damage_chip.end.y + gap:
++		ys.append(up)
++		up -= rise
+ 	var xs: Array = [lay.vp.x * 0.5 - sz.x * 0.5, band.x, band.y - sz.x]
+ 	var halves: bool = split.get("c") is Vector2 and split.get("n") is Vector2
+ 	if halves and not lay.portrait:
