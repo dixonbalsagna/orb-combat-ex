@@ -50,6 +50,10 @@ func _init() -> void:
 	var sc: Array = WorldStore.scorchAt(S, q[0], q[1], q[2])
 	var hw: float = (WorldCrater.SCORCH_HW0 + WorldCrater.SCORCH_HW_P * 3.0)
 	var depth: float = (WorldCrater.SCORCH_D0 + WorldCrater.SCORCH_D_P * 3.0)
+	var by: Array = WorldCraters.beamGroove(int(f.tier))   # the beam_groove row: the firer's form scales the groove (empty when off)
+	if not by.is_empty():
+		depth *= float(by[0])
+		hw *= float(by[1])
 	ok(absf(float(sc[1]) + depth) < 1.0e-6 and float(sc[0]) > 0.3, "the store reads the burn and the groove's target depth at the sample (%.2f, %.2f)" % [sc[0], sc[1]])
 	var hd: float = WorldStore.heightDelta(S, q[0], q[1], q[2])
 	ok(absf(hd + depth) < 1.0e-6, "and the ground delta is the groove, never deeper however often it is crossed (%.2f)" % hd)

@@ -175,7 +175,9 @@ func _beams(rows: Dictionary, at: Dictionary) -> void:
 		var n: int = 0
 		var wBad: int = 0
 		var vBad: int = 0
-		var hw: float = (WorldCrater.SCORCH_HW0 + WorldCrater.SCORCH_HW_P * b.pw) * float(r.scorch[1])
+		var by: Array = WorldCraters.beamGroove(int(A.tier))   # the beam_groove row: the firer's form scales the width (empty when off)
+		var form: float = 1.0 if by.is_empty() else float(by[1])
+		var hw: float = (WorldCrater.SCORCH_HW0 + WorldCrater.SCORCH_HW_P * b.pw) * (float(r.scorch[1]) * form)   # multiplied in the game's order (WorldCrater.scorch), so it is equal to the bit
 		var dusts: int = 0
 		var dustBad: int = 0
 		var sparks: int = 0
@@ -215,7 +217,7 @@ func _beams(rows: Dictionary, at: Dictionary) -> void:
 		var oldOk: bool = true
 		if bool(r.get("asBuilt", false)):
 			var old: Array = OLD_SCORCH[nm]
-			oldOk = hw == (WorldCrater.SCORCH_HW0 + WorldCrater.SCORCH_HW_P * b.pw) * float(old[1])
+			oldOk = hw == (WorldCrater.SCORCH_HW0 + WorldCrater.SCORCH_HW_P * b.pw) * (float(old[1]) * form)
 		var good: bool = key == k and b.variant == nm and n > 0 and vBad == 0 and wBad == 0 and oldOk and dusts == n and dustBad == 0 \
 			and sparksBad == 0 and (sparks > 0) == fx.has("sparks") and (fires > 0) == fx.has("fire") and b.sf == sfWant
 		ok(good, "beam: %s (seed %d touch %d, x %.0f) fires %s: %d scorch samples at width %.2f%s, %d dust %s, %d sparks, %d fires, bite %s; trees %s (World's treeMode: sigafter_probe)" % [
