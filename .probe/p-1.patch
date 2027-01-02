@@ -1,0 +1,24 @@
+diff --git a/sim/director/tools/open_hand_check.gd b/sim/director/tools/open_hand_check.gd
+index 8046b61..b7bdf82 100644
+--- a/sim/director/tools/open_hand_check.gd
++++ b/sim/director/tools/open_hand_check.gd
+@@ -1283,6 +1283,10 @@ func _low() -> void:
+ 	var line: Dictionary = DirFinish.cfg().line
+ 	var had: bool = bool(line.slide.enabled)
+ 	var force: int = DirFinish.force
++	# the slide needs the trench and its sized half (trial row pile_long_slide, "needs"): only a body that carries its trench's size slides to a stop; without, it bounces and rolls
++	var trench: Array = [WorldTrench.on(), WorldTrench.data().get("sized", {}).get("enabled", false) == true]
++	WorldTrench.setOn(true)
++	WorldTrench.setSized(true)
+ 	for row in [["beaten, low, the slide on", true, 0.3, 6.0, true], ["   ... the slide off: a plain throw", false, 0.3, 6.0, false], ["   ... with toughness left: a plain throw", true, 0.3, 50.0, false],
+ 			["   ... 5 bh up: a plain throw", true, 5.0, 6.0, false]]:
+ 		DirFinish.force = 1
+@@ -1325,6 +1329,8 @@ func _low() -> void:
+ 		_ok(slid == row[4] and settled and open and (up < 1.0) == (row[2] < 1.0) and _endOf(S).size() == 3 and (not row[4] or (far >= 3.0 and most <= 1.0)), "%s: %s, let go %.2f bh up, over open ground %s; along the ground %s, meant to go %.2f bh, went %.1f bh, at most %.1f bh up, nobody stuck (%s) %s" % [row[0], _endOf(S), up, open, slid, meant, far, most, settled, under])
+ 	line.slide.enabled = had
+ 	DirFinish.force = force
++	WorldTrench.setOn(trench[0])
++	WorldTrench.setSized(trench[1])
+ 	var from: Array = DirOpenHand.cfg().get("lowFrom", [0, 900, 1500, 2100])   # the length grows evenly: no step anywhere, and the finish's own four at the four speeds
+ 	var bh: Array = line.slide.sets[String(line.slide.set)].bh
+ 	var finest: float = 0.0

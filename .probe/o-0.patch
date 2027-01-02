@@ -1,0 +1,123 @@
+diff --git a/sim/director/tools/beam_trial_check.gd b/sim/director/tools/beam_trial_check.gd
+index 618b9de..feca690 100644
+--- a/sim/director/tools/beam_trial_check.gd
++++ b/sim/director/tools/beam_trial_check.gd
+@@ -1,7 +1,7 @@
+ extends SceneTree
+ ## Brief 2 of the combat overhaul, the beam you can read (docs/ep/proposals/combat-overhaul-directive.md section 1, brief 2's acceptance),
+ ## a TRIAL behind interrupts.json beamPlays.space.enabled (DirBeamSpace). Rows:
+-##   - the switch is off on main
++##   - the switch is on in main
+ ##   - a fighter who never enters the beam takes nothing (and is told DODGED); one who stands in all of it takes today's hit to within 2%
+ ##     and is launched along its line; one who leaves halfway takes between 40% and 75%; health falls on each tick he is inside
+ ##   - two beams aimed within 15 degrees of each other always start a struggle and never pass through (gaps and angles)
+@@ -28,7 +28,8 @@ extends SceneTree
+ ##     power send struggle_hold "both" and the point stays
+ ##   godot --headless --path . --script res://sim/director/tools/beam_trial_check.gd [-- --tries=100] [-- --ci]
+ ## --ci is CI's size: 12 tries, the computer's rows 20 a level, the fire-back 12 tries, the brawl rows 3 seeds; every row as at full size.
+-## In a state whose data has the beam trial on (Orb's), it says it's a main-data check and skips (exit 0).
++## The beam in space is main's own beam since batch 2, and this check is what watches it. Its rows were measured in fights of two without the switches that came on with it, so those are
++## held off here (_hold), each by its own pin. --played: no pins, every row in the state the data is in (to see what that state does; the bars were not set for it).
+ ## Ends on the verdict line.
+ 
+ var fails: int = 0
+@@ -37,6 +38,26 @@ var m3Tries: int = 40   # the computer at a stage-2 beam, a level (--ci: 20)
+ var fbTries: int = 100   # the player's fire-back, over the three gaps (--ci: 12)
+ var bsSeeds: Array = [3, 5, 7, 9, 11]   # the computer's signature in a brawl (--ci: three)
+ var _ev: Array = []
++var _played: bool = false   # --played
++
++
++## The fights these rows were measured in: no walls, bodies that don't meet, no fleeing and no wells; a level shot, no plain fight, no charge in a grab, no kept target and no swing to a landmark.
++func _hold() -> void:
++	if _played:
++		print("      --played: nothing held off; walls %s, meet %s, plain fight %s" % [SimDepth.walls(), SimMeet.enabled(), DirPlainFight.on()])
++		return
++	SimShots.ballisticOverride = 0
++	DirPlainFight.setForce(0)
++	DirInterrupt.setGrabChargeForce(0)
++	DirInterrupt.data().target.enabled = false
++	DirSwing.setLmForce(0)
++
++
++## A match's setup with the same held off. The beam's stream goes with the beam in space, as it did: on with it, off with the old beam.
++func _setup(more: Dictionary) -> Dictionary:
++	if _played:
++		return more
++	return {"walls": false, "meet": false, "flee": false, "well": false, "beamSeg": DirBeamSpace.on()}.merged(more, true)
+ 
+ 
+ func ok(c: bool, what: String) -> void:
+@@ -56,7 +77,7 @@ func _step(S: SimState, a, b) -> void:
+ ## The two in the air, gap apart (dy: the rival that much higher), free long enough to act; both scripted.
+ func _air(gap: float, dy: float = 0.0, seed: int = 11) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false})
++	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, _setup({"intro": false}))
+ 	for f in S.fighters:
+ 		f.ai = null
+ 		f.act.v2 = true
+@@ -175,7 +196,7 @@ func _struggle(seed: int, script: String, level: String) -> Array:
+ 	var su: Dictionary = {"intro": false, "v2": [true, true]}
+ 	if script == "holdX":
+ 		su["pushMode"] = ["face", "stick"]   # the player on the face-button layout (the setup names it, as a match does)
+-	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
++	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, _setup(su))
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	for f in S.fighters:
+@@ -231,7 +252,7 @@ func _struggle(seed: int, script: String, level: String) -> Array:
+ ## Two players both holding the stick toward each other from the start, at equal power: the struggle_hold cues ("both") and where the point is.
+ func _bothHold() -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 3, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true]})
++	SimCore.newMatch(S, 3, {"p1": false, "p2": false}, _setup({"intro": false, "v2": [true, true]}))
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	for f in S.fighters:
+@@ -530,7 +551,7 @@ func _chargeBeam() -> bool:
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 	SimCore.dispose(S)
+-	DirInterrupt.setGrabChargeForce(-1)
++	DirInterrupt.setGrabChargeForce(-1 if _played else 0)
+ 	return lost
+ 
+ 
+@@ -539,7 +560,7 @@ func _chargeBeam() -> bool:
+ ## each pulse, how: the ending (beam_end), win: its winner, -1 none}.
+ func _sb(stA: int, stD: int, tierA: float, tierD: float, kiA: float, kiD: float, hold: String, answered: bool = false) -> Dictionary:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 3, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true]})
++	SimCore.newMatch(S, 3, {"p1": false, "p2": false}, _setup({"intro": false, "v2": [true, true]}))
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	for f in S.fighters:
+@@ -654,10 +675,6 @@ func _sbRows() -> void:
+ 
+ 
+ func _init() -> void:
+-	if bool(DirBeamPlay.data().get("space", {}).get("enabled", false)):
+-		print("BEAM TRIAL: skipped, a main-data check: the beam trial is on in this state's data (Orb's), and every row assumes main's beams")
+-		quit(0)
+-		return
+ 	# The old opening (window 9b): World's opening band (planet.json touchClear 2400, touchReach 3100) moves where the fight starts, and its
+ 	# beams, struggles and brawls were measured at the fixed places of the old one,
+ 	# so this check runs on the opening it was written on, as parity's rows do (touchClear 0, the planets made so far forgotten). This process only.
+@@ -667,6 +684,8 @@ func _init() -> void:
+ 		if a.begins_with("--tries="):
+ 			tries = int(a.substr(8))
+ 			triesSet = true
++		elif a == "--played":
++			_played = true
+ 		elif a == "--ci":
+ 			m3Tries = 20
+ 			fbTries = 12
+@@ -674,6 +693,7 @@ func _init() -> void:
+ 			if not triesSet:
+ 				tries = 12
+ 	SimInputData.load_and_apply()
++	_hold()
+ 	ok(bool(DirBeamPlay.data().get("space", {}).get("enabled", false)), "the switch is on in main (interrupts.json beamPlays.space.enabled true)")
+ 	DirBeamSpace.setForce(1)
+ 	# --- touch is damage
