@@ -1,0 +1,369 @@
+diff --git a/sim/director/tools/follow_turn_probe.gd b/sim/director/tools/follow_turn_probe.gd
+new file mode 100644
+index 0000000..69005d1
+--- /dev/null
++++ b/sim/director/tools/follow_turn_probe.gd
+@@ -0,0 +1,363 @@
++extends SceneTree
++## Does a follow-up (a tapped X after your own launch, DirChaseTap) still arrive when the world turns? It reads and prints; it changes nothing. One on one, the other fighter does nothing.
++## --part=rows: chase_tap_check's two red rows (a body moved 9,000 units off and dropped) with swing.json landmark off and on, tick by tick: every turn that ran, the distance, what became of the blow.
++## --part=play: real launches (DirMelee.launchBeat, as swing_landmark_check throws them) on the seed's own planet:
++##   A. with a city, town or peak behind the fight: X during the swing onto it, and X just after it; then the same launch and the same tick with the switch off.
++##   B. open country: spots where the switch off gives a turn of 2 to under 20 degrees; the same launch and press with it on. How many follow-ups arrive in each.
++##   godot --headless --path . --script res://sim/director/tools/follow_turn_probe.gd -- --part=play [--spots=10] [--open=20] [--tries=160]
++## Its rows say only whether the staging held; the counts are for reading. The two parts need a process each (rows plays the old opening).
++
++var checks: int = 0
++var failed: int = 0
++const NEED_MAX: float = 2.0   # s of flight the landmark's turn may need (swing_landmark_check's)
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	failed += 0 if c else 1
++	print(("ok    " if c else "FAIL  ") + what)
++
++
++func _init() -> void:
++	var part: String = "play"
++	var spots: int = 10
++	var open: int = 20
++	var tries: int = 160
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--part="):
++			part = a.substr(7)
++		elif a.begins_with("--spots="):
++			spots = int(a.substr(8))
++		elif a.begins_with("--open="):
++			open = int(a.substr(7))
++		elif a.begins_with("--tries="):
++			tries = int(a.substr(8))
++	print("FOLLOW part %s; the data says: landmark swing %s, tap chase %s" % [part, str(DirSwing.lmOn()), str(DirChaseTap.on())])
++	DirChaseTap.setForce(1)
++	if part == "rows":
++		_rows()
++	else:
++		_landmarks(spots)
++		_openCountry(open, tries)
++	DirSwing.setLmForce(-1)
++	DirChaseTap.setForce(-1)
++	print("FOLLOW: %d check(s), %d failed" % [checks, failed])
++	quit(1 if failed > 0 else 0)
++
++
++# ---- one follow-up, watched ----------------------------------------------------------------------------
++
++func _dist(A, D) -> float:
++	return DirBands.dist(A, D)
++
++
++func _reach() -> float:
++	return 2.0 * float(DirChase.cfg().get("catchBh", 1.5)) * DirInterrupt.BH
++
++
++## Runs S from a launch just made until the follow-up has arrived or is lost. when: {"at": live ticks from now} or {"swing": "during" or "after"}. move: part rows' own staging, called at the 10th step.
++## kind "light" or "heavy". Returns {pressed, air, state, far: at the press; got: "catch", "rise" or ""; why; turns: [[tick, cause, degrees]]; turned; chosen; acks}.
++func _watch(S: SimState, when: Dictionary, kind: String, guard: bool, move: Callable, talk: bool, limit: int = 420) -> Dictionary:
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	var r := {"pressed": -1, "air": 0, "state": "", "far": 0.0, "got": "", "why": "", "turns": [], "turned": 0.0, "chosen": "", "acks": [], "ended": "", "armed": false}
++	var air: int = 0
++	var steps: int = 0
++	var rested: bool = false
++	var since: int = 0
++	var was: String = ""
++	var said: int = 0
++	var spent: bool = false
++	var lived: int = 0   # live ticks since the press was read (a press in a hit-stop waits it out)
++	for t in range(limit):
++		if steps == 10 and move.is_valid():
++			move.call(S)
++		var go: bool = false
++		if not spent:
++			if when.has("at"):
++				go = air >= int(when.at) and (steps >= 10 or not move.is_valid())
++			elif String(when.swing) == "during":
++				go = S.swing != null and S.swing.active and int(S.swing.age) >= 6 and not r.turns.is_empty()
++			else:
++				go = rested
++		var i := SimIntent.new()
++		if go:
++			i.light = kind == "light"
++			i.heavy = kind == "heavy"
++			if int(r.pressed) < 0:
++				r.pressed = t
++				r.air = air
++				r.state = D.state
++				r.far = _dist(A, D)
++		var g := SimIntent.new()
++		g.guard = guard and since > 0
++		var before: int = DirChaseTap._g(A, DirChaseTap.T_RISE)
++		var chased: bool = DirChase.chasing(A)
++		var live: bool = SimCore.step(S, [i, g])
++		steps += 1
++		if live:
++			air += 1
++			lived += 1 if spent else 0
++			if go:
++				spent = true
++			if S.swing != null and S.swing.active:
++				r.turned += absf(float(S.swing.rate)) / 60.0
++		for e in S.out.fx:
++			var ty: String = String(e.type)
++			if ty == "launch_plan" and r.chosen == "":
++				r.chosen = String(e.chosen)
++			elif ty == "swing_start":
++				r.turns.append([air, String(S.swing.cause) if S.swing != null else "?", snappedf(float(e.amount), 0.1)])
++			elif ty == "swing_rest" and not r.turns.is_empty():
++				rested = true
++			elif ty == "cue" and int(e.actor) == 0:
++				if String(e.kind) == "press_ack" and int(r.pressed) >= 0:
++					r.acks.append(String(e.text))
++				elif String(e.kind) == "chase" and int(r.pressed) >= 0:
++					if String(e.text) in ["catch", "rise"] and r.got == "":
++						r.got = String(e.text)
++					elif String(e.text) in ["landing", "stopped"]:
++						r.ended = String(e.text)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		var after: int = DirChaseTap._g(A, DirChaseTap.T_RISE)
++		r.armed = bool(r.armed) or after != 0
++		if int(r.pressed) >= 0:
++			since += 1
++			if talk:
++				var now: String = "%s/%s chasing %s, flying %s, waiting %s%s" % [A.state, D.state, str(DirChase.chasing(A)), str(A.rush != null), str(after != 0), " (the last 20 ticks' flight)" if (DirChaseTap._g(A, DirChaseTap.T_RISEW) & 4) != 0 and after != 0 else ""]
++				if (now != was or since % 30 == 0) and said < 44:
++					said += 1
++					print("        tick %d: you/they %s; %.0f off (across %.0f, up %.0f; reach %.0f); hands off %s, stuck in %s" % [since, now, _dist(A, D), SimWrap.sdx(A.x, D.x), D.y - A.y, _reach(), str(DirHands.off(S, D)), str(D.embedT)])
++				was = now
++			if r.got != "":
++				break
++			if before != 0 and after == 0:
++				r.why = _lost(S, A, D, before, r)
++				break
++			if lived > 3 and not chased and not DirChase.chasing(A) and after == 0 and DirChaseTap._g(A, DirChaseTap.T_HOLD) == 0:
++				r.why = "never waiting: " + ("the chase ended (%s) with no blow kept" % r.ended if r.ended != "" else "no chase began (%s, they were %s)" % [",".join(PackedStringArray(r.acks)), r.state])
++				break
++	if r.got == "" and r.why == "":
++		r.why = "never pressed" if int(r.pressed) < 0 else ("still waiting at the end, they're %s, stuck in %s, hands off %s" % [D.state, str(D.embedT), str(DirHands.off(S, D))] if r.armed else "still chasing at the end")
++	return r
++
++
++## Why DirChaseTap._rising let a waiting blow go, read from the tick it did, in its own order.
++func _lost(S: SimState, A, D, at: int, r: Dictionary) -> String:
++	var late: int = DirBrawl._now(S) - (at - 1)
++	if S.game.ko != null:
++		return "dropped: the round is over"
++	if DirBrawl.exOf(S) != null:
++		return "dropped: an exchange began"
++	if D.state == "launched":
++		return "dropped: they were sent flying again"
++	if A.state != "free" and A.rush == null:
++		return "dropped: you were busy (%s)" % A.state
++	if late > int(DirChaseTap.cfg().get("riseTicks", 60)):
++		return "dropped: the time was up (%d ticks)" % late
++	if _dist(A, D) > _reach():
++		return "dropped: out of reach after the last flight (%.0f off, reach %.0f)" % [_dist(A, D), _reach()]
++	return "dropped in reach (%s; %s)" % [D.state, ",".join(PackedStringArray(r.acks))]
++
++
++func _say(r: Dictionary) -> String:
++	var tu: PackedStringArray = []
++	for q in r.turns:
++		tu.append("%s %s deg at %d" % [q[1], str(q[2]), q[0]])
++	return "%s; turns: %s (%.1f deg in all); X %d ticks into it, %s, %.0f off: %s" % [r.chosen if r.chosen != "" else "a plain launch", ", ".join(tu) if not tu.is_empty() else "none", r.turned, r.air, r.state, r.far, ("arrived (%s)" % r.got) if r.got != "" else r.why]
++
++
++# ---- part rows -----------------------------------------------------------------------------------------
++
++func _rows() -> void:
++	WorldPin.oldOpening()
++	for guard in [false, true]:
++		for sw in [0, 1]:
++			DirSwing.setLmForce(sw)
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, 11, {"p1": false, "p2": false}, {"intro": false, "horde": false})
++			for f in S.fighters:
++				f.ai = null
++				f.act.v2 = true
++				f.hp = 100000.0
++				f.ki = 100.0
++			var A = S.fighters[0]
++			var D = S.fighters[1]
++			A.ki = 0.0
++			D.x = SimWrap.wrap(A.x + 60.0)
++			D.y = A.y + 600.0
++			S.out.fx.clear()
++			DirLaunch.doLaunch(S, A, D, {"name": "UPPERCUT", "ux": 0.6, "uy": 0.8}, 2400.0, false)
++			print("    %s, the landmark switch %s, walls %s:" % ["guarding" if guard else "open", "on" if sw == 1 else "off", str(S.wallsOn)])
++			var r: Dictionary = _watch(S, {"at": 0}, "heavy", guard, _drop, true, 260)
++			print("  ROWS %s, switch %s: %s" % ["guarding" if guard else "open", "on" if sw == 1 else "off", _say(r)])
++			ok(int(r.pressed) >= 0, "the press was made")
++			SimCore.dispose(S)
++
++
++## chase_tap_check's own staging.
++func _drop(S: SimState) -> void:
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	D.vx = 0.0
++	D.x = SimWrap.wrap(A.x + 9000.0)
++	D.vy = -3000.0
++	D.y = SimFighter.floorFor(S, D, D.x, D.z) + 700.0
++
++
++# ---- part play -----------------------------------------------------------------------------------------
++
++func _match(sd: int) -> SimState:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, sd, {"p1": false, "p2": false}, WorldDefault.apply({"intro": false, "horde": false}, sd))
++	return S
++
++
++## The pair at x, in the air, the launcher facing sg (swing_landmark_check's pose).
++func _pose(S: SimState, x: float, sg: float) -> void:
++	for f in S.fighters:
++		f.ai = null
++		f.act.v2 = true
++		f.rush = null
++		f.vx = 0.0
++		f.vy = 0.0
++		f.state = "free"
++		f.stunTicks = 0
++		f.hp = 100000.0
++		f.ki = 100.0
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	A.x = SimWrap.wrap(x)
++	A.y = maxf(WorldTerrain.groundY(S, A.x), WorldWater.seaTop(S, A.x)) + 300.0
++	D.x = SimWrap.wrap(x + sg * 120.0)
++	D.y = A.y
++	A.face = sg
++	D.face = -sg
++
++
++## Places on this seed's line with nothing standing to aim at ahead. far: one with a landmark behind it whose turn a launch can carry; else one with none. [[x, facing, kind]], n at most.
++func _places(sd: int, n: int, far: bool) -> Array:
++	DirSwing.setLmForce(1)
++	var S := _match(sd)
++	var out: Array = []
++	var circ: float = SimField.R * SimMathx.TAU
++	var apart: int = 0
++	for j in range(120):
++		if out.size() >= n:
++			break
++		if apart > 0:
++			apart -= 1
++			continue
++		var x: float = SimWrap.wrap(S.fighters[0].x + circ * float((j * 7) % 120) / 120.0)
++		for sg in [1.0, -1.0]:
++			_pose(S, x, sg)
++			var list: Array = DirSwing._landmarks(S, S.fighters[0], S.fighters[1])
++			var has: bool = not list.is_empty() and float(list[0].need) <= NEED_MAX
++			if has != far or (not far and not list.is_empty()):
++				continue
++			if not far and WorldTerrain.groundY(S, S.fighters[0].x) < WorldWater.seaTop(S, S.fighters[0].x):
++				continue   # (the sea)
++			if DirSwing._lineBuilding(S, DirSwing._frame(S, x), 10400.0, 1 if sg > 0.0 else -1, 20.0):
++				continue
++			out.append([x, sg, String(list[0].kind) if has else "open"])
++			apart = 2
++			break
++	SimCore.dispose(S)
++	return out
++
++
++## One real launch from a place, neutral stick, then the follow-up.
++func _play(sd: int, sp: Array, sw: int, when: Dictionary) -> Dictionary:
++	DirSwing.setLmForce(sw)
++	var S := _match(sd)
++	_pose(S, float(sp[0]), float(sp[1]))
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	S.out.fx.clear()
++	S.out.feed.clear()
++	var ex = DirExchange.newEx(A, D, "check")
++	S.dirS.ex = ex
++	D.state = "locked"
++	DirMelee.launchBeat(S, ex, A, D, float(DirBrawl.cfg().get("heavy", {}).get("force", 1.0)), false, {"forced": true, "tilt": 0, "why": "check"})
++	var r: Dictionary = _watch(S, when, "light", false, Callable(), false)
++	SimCore.dispose(S)
++	return r
++
++
++func _landmarks(want: int) -> void:
++	var n := {"during": [0, 0, 0, 0], "after": [0, 0, 0, 0]}   # arrived with the switch on, of how many; the same with it off
++	var none: int = 0
++	var downBy: int = 0
++	var done: int = 0
++	for sd in range(1, 13):
++		if done >= want:
++			break
++		for sp in _places(sd, 2, true):
++			if done >= want:
++				break
++			done += 1
++			for w in ["during", "after"]:
++				var on: Dictionary = _play(sd, sp, 1, {"swing": w})
++				var swung: bool = false
++				for q in on.turns:
++					swung = swung or (String(q[1]) == "launch" and absf(float(q[2])) >= 20.0)
++				if not swung:
++					none += 1
++					print("  A seed %d, %s, %s: NO LANDMARK SWING RAN (%s)" % [sd, sp[2], w, _say(on)])
++					continue
++				print("  A seed %d, %s, X %s the swing, switch on: %s" % [sd, sp[2], w, _say(on)])
++				if int(on.pressed) < 0 or String(on.state) != "launched":
++					downBy += 1
++					continue   # they were down by then: no follow-up to lose
++				var off: Dictionary = _play(sd, sp, 0, {"at": int(on.air)})
++				print("      the same tick, switch off: %s" % _say(off))
++				n[w][0] += 1 if on.got != "" else 0
++				n[w][1] += 1
++				if String(off.state) == "launched":
++					n[w][2] += 1 if off.got != "" else 0
++					n[w][3] += 1
++	print("  A IN ALL: X during a landmark swing arrives %d of %d, the same tick with the switch off %d of %d; X just after it %d of %d, off %d of %d; no swing ran %d times, they were down already %d times" % (n.during + n.after + [none, downBy]))
++	ok(int(n.during[1]) >= 5, "at least 5 follow-ups were pressed during a landmark swing (%d)" % n.during[1])
++
++
++func _openCountry(want: int, tries: int) -> void:
++	var at: Array = [8, 16, 26]
++	var got: Array = [0, 0]
++	var of: Array = [0, 0]
++	var why: Array = [{}, {}]
++	var sizes := {"none": 0, "2 to 20": 0, "20 and over": 0}
++	var n: int = 0
++	var t: int = 0
++	for sd in range(1, 41):
++		if n >= want or t >= tries:
++			break
++		for sp in _places(sd, 6, false):
++			if n >= want or t >= tries:
++				break
++			var when := {"at": at[t % at.size()]}
++			t += 1
++			var off: Dictionary = _play(sd, sp, 0, when)
++			var big: float = 0.0
++			for q in off.turns:
++				big = maxf(big, absf(float(q[2])))
++			sizes["none" if big < 2.0 else ("2 to 20" if big < 20.0 else "20 and over")] += 1
++			if big < 2.0 or big >= 20.0 or String(off.state) != "launched":
++				continue
++			n += 1
++			var on: Dictionary = _play(sd, sp, 1, when)
++			for k in range(2):
++				var r: Dictionary = [off, on][k]
++				print("  B %d seed %d, switch %s: %s" % [n, sd, ["off", "on"][k], _say(r)])
++				if String(r.state) != "launched":
++					continue
++				of[k] += 1
++				if r.got != "":
++					got[k] += 1
++				else:
++					var key: String = String(r.why).split("(")[0].strip_edges()
++					why[k][key] = int(why[k].get(key, 0)) + 1
++	print("  B IN ALL: with a turn of 2 to 20 degrees (switch off) %d of %d follow-ups arrive; the same launches with the switch on %d of %d" % [got[0], of[0], got[1], of[1]])
++	print("      lost, off: %s; on: %s" % [str(why[0]), str(why[1])])
++	print("      the biggest turn in %d launches with the switch off: %s" % [t, str(sizes)])
++	ok(n >= want, "%d launches with a turn of 2 to 20 degrees were found (%d wanted)" % [n, want])
