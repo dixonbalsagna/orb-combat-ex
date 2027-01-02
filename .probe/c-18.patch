@@ -1,0 +1,83 @@
+diff --git a/audio/audio_voices.gd b/audio/audio_voices.gd
+index fd8b7496a..fb7334cdf 100644
+--- a/audio/audio_voices.gd
++++ b/audio/audio_voices.gd
+@@ -24,6 +24,7 @@ var _shell_blocked: bool = false
+ var _lowpass: Dictionary = {}  # bus name -> its low-pass (Hz) from mix.json, for the page's muffled voices
+ const WEB_TRIM_DB := -3.0      # measured: with no trim the page's one-shots sit 5.5 to 6 dB above the same cues through Godot's mixer (docs/audio/crackle.md), +3 dB were wrong; -3 puts them within 1 dB
+ static var _inst: AudioVoices = null
++var _notice: AudioStreamPlayer = null    # the report notice's player (_notice_play)
+ var _pool: Array = []          # AudioStreamPlayer2D
+ var _meta: Array = []          # per player: {priority, group, t}
+ var _tweens: Array = []        # per player: the tween moving a looped voice, or null
+@@ -323,6 +324,8 @@ static func ui(name: String) -> bool:
+ 	var M: Dictionary = _inst.bank.scene.get("menu", {})
+ 	if not bool(M.get("enabled", false)) or not M.has(name) or typeof(M[name]) != TYPE_DICTIONARY:
+ 		return false
++	if bool(M[name].get("own_player", false)):
++		return _inst._notice_play(String(M[name].sound), float(M[name].gain_db), String(M.bus))
+ 	var c := AudioCues.Cue.new()
+ 	c.sound = String(M[name].sound)
+ 	c.gain_db = float(M[name].gain_db)
+@@ -333,6 +336,20 @@ static func ui(name: String) -> bool:
+ 	return _inst.play(c, 0.0, 1.0)      # x 0 heard from 0: in the middle, at full level
+ 
+ 
++## The report notice ("saved", "not_saved"): a player of its own, outside the pool, so it takes no voice from a warning and
++## none can take it from the notice. It is heard while the match is paused or a menu is up.
++func _notice_play(sound: String, gain_db: float, bus: String) -> bool:
++	if _notice == null:
++		_notice = AudioStreamPlayer.new()
++		_notice.process_mode = Node.PROCESS_MODE_ALWAYS
++		add_child(_notice)
++	_notice.stream = bank.stream(sound, 0)
++	_notice.bus = bus
++	_notice.volume_db = gain_db
++	_notice.play()
++	return true
++
++
+ ## One line of what the audio is doing, for the page's audio log (?audiolog=1). Read-only: it changes nothing and is safe to call
+ ## every second. Godot's side: cues played and dropped, voices sounding, cues lost or waiting for the warm-up, the output's rate and
+ ## latency, the Master bus's peak (the mixer's real output level in Stream mode; -200 means nothing is being mixed), the player's three
+diff --git a/audio/data/scene_cues.json b/audio/data/scene_cues.json
+index a06ab1ad3..7a7cc351f 100644
+--- a/audio/data/scene_cues.json
++++ b/audio/data/scene_cues.json
+@@ -99,7 +99,9 @@
+     "cap": 2,
+     "move": {"sound": "ui.move", "gain_db": -6.0},
+     "confirm": {"sound": "ui.confirm", "gain_db": -3.0},
+-    "back": {"sound": "ui.back", "gain_db": -4.0}
++    "back": {"sound": "ui.back", "gain_db": -4.0},
++    "saved": {"sound": "ui.saved", "gain_db": -1.0, "own_player": true},
++    "not_saved": {"sound": "ui.unsaved", "gain_db": -1.0, "own_player": true}
+   },
+   "beds": {
+     "wind": {
+@@ -114,6 +116,12 @@
+     }
+   },
+   "sounds": {
++    "ui.saved": {"rate": 32000, "variants": 1, "drive": 0, "peak_db": -10, "layers": [
++      {"type": "tone", "f": 440, "f_to": 440, "tau": 0.05, "attack": 0.004, "t60": 0.16, "gain": 0.9, "h2": 0.2},
++      {"type": "tone", "f": 660, "f_to": 660, "tau": 0.05, "attack": 0.004, "t60": 0.28, "gain": 1.0, "h2": 0.2, "at": 0.14}]},
++    "ui.unsaved": {"rate": 32000, "variants": 1, "drive": 0, "peak_db": -10, "layers": [
++      {"type": "tone", "f": 294, "f_to": 294, "tau": 0.05, "attack": 0.004, "t60": 0.16, "gain": 0.9, "h2": 0.2},
++      {"type": "tone", "f": 185, "f_to": 175, "tau": 0.05, "attack": 0.004, "t60": 0.28, "gain": 1.0, "h2": 0.35, "at": 0.14}]},
+     "build.hit": {"rate": 24000, "variants": 3, "drive": 0.3, "peak_db": -5, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.1}, "layers": [
+       {"type": "tone", "f": 110, "f_to": 48, "tau": 0.04, "attack": 0.002, "t60": 0.34, "gain": 1.0, "drive": 0.5, "h2": 0.25},
+       {"type": "noise", "filter": "lp", "f": 700, "f_to": 220, "tau": 0.1, "q": 0.7, "attack": 0.002, "t60": 0.24, "gain": 0.8},
+diff --git a/tools/schemas/audio-scene-cues.schema.json b/tools/schemas/audio-scene-cues.schema.json
+index f5a48ed78..716a0f0cb 100644
+--- a/tools/schemas/audio-scene-cues.schema.json
++++ b/tools/schemas/audio-scene-cues.schema.json
+@@ -455,6 +455,8 @@
+         "back"
+       ],
+       "properties": {
++        "saved": {"type": "object", "required": ["sound", "gain_db", "own_player"], "properties": {"sound": {"type": "string", "minLength": 1}, "gain_db": {"type": "number"}, "own_player": {"type": "boolean"}}, "additionalProperties": false},
++        "not_saved": {"type": "object", "required": ["sound", "gain_db", "own_player"], "properties": {"sound": {"type": "string", "minLength": 1}, "gain_db": {"type": "number"}, "own_player": {"type": "boolean"}}, "additionalProperties": false},
+         "enabled": {
+           "type": "boolean"
+         },

@@ -1,0 +1,182 @@
+diff --git a/docs/ui/lan-report.md b/docs/ui/lan-report.md
+index 25ebf55..2fb97b5 100644
+--- a/docs/ui/lan-report.md
++++ b/docs/ui/lan-report.md
+@@ -19,7 +19,7 @@ In a LAN match nobody can stop to write a report: the other person keeps playing
+ - **Never pauses and never writes the sim.** Not for a computer, not while a screen is open or a planet is loading, not with the switch off.
+ - **Who.** A pad's report belongs to the player that pad drives (`pad_slot_fn`); the keyboard's to the first person.
+ - **How a tester learns it.** The first two matches, six seconds in, the legend says "Press F9 to report a problem" (keyboard) or "Press the small button left of center + the right shoulder button to report a problem" (a pad). It does not repeat.
+-- **The notice** (features.json `report_notice`, off on main; trial row `report_notice`): the answer to a press is a plate of its own instead of the teaching row: "Report saved: <file>" with a tick for 4 s, or "Could not save the report" / "Report not saved: <why>" with a cross for 6 s. It stands at the foot or the top of the screen between the two columns (in a split, in the presser's pane first), never over a fighter or a HUD box, over any menu, cut on and off. With no clear place it waits (20 s at most). `report_refused(why)` is the one call for "not saved, and why"; nothing calls it yet, the other team wires it. Over the pause menu it keeps off the card, the detail card and the join or unplug chip; in a fight it also keeps off a live beam alert's caption. A match file that fails to be written after "saved" replaces it with the failure. The feedback panel, Save this match and the LAN card's Save a report keep their own lines.
++- **The notice** (features.json `report_notice`, off on main; trial row `report_notice`): the answer to a press is a plate of its own instead of the teaching row: "Report saved: <file>" with a tick for 6 s, or "Could not save the report" / "Report not saved: <why>" with a cross for 6 s. Its text is size 36; a long file name goes on to a second line after a hyphen and is never cut. A short menu sound comes with it, `AudioVoices.ui("saved")` or `"not_saved"` (silent until Audio's data has them). It stands at the foot or the top of the screen between the two columns (in a split, in the presser's pane first), never over a fighter or a HUD box, over any menu, cut on and off. With no clear place it waits (20 s at most). `report_refused(why)` is the one call for "not saved, and why"; nothing calls it yet, the other team wires it. Over the pause menu it keeps off the card, the detail card and the join or unplug chip; in a fight it also keeps off a live beam alert's caption. A match file that fails to be written after "saved" replaces it with the failure. The feedback panel, Save this match and the LAN card's Save a report keep their own lines.
+ - **Without a LAN host** (the web page, a solo desktop build): the web page downloads the report file to the player's Downloads folder ("Report saved to your Downloads folder"); anything else says "This build can't save a report yet". It never says "saved" when nothing was.
+ - **Note on the chord:** RB is also a fighting button (the beam's hold, a flick), so pressing RB for the chord reaches the fight as RB does. The report is saved at the second press; the fight does not stop.
+ - **Switch:** `report_this` in ui/data/features.json (on).
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index baebab2..be6439f 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -214,6 +214,9 @@ var _rn_ok: bool = false           # saved (a tick) or not (a cross)
+ var _rn_slot: int = 0              # whose press: in a split it stands in that pane first
+ var _rn_rect := Rect2()            # where it stands now; empty while no place is clear
+ var _rn_plan: Dictionary = {}
++var rn_cues: int = 0              # how often the notice has rung (for the checks)
++var _rn_rang: float = -100.0      # _ut when it last rang, and with which words
++var _rn_rang_text: String = ""
+ var _rn_born: float = 0.0          # the menus' clock (_ut): it runs while the game is held
+ var _rn_ut: float = 0.0
+ var _rn_shown: float = 0.0         # seconds it has been on the screen
+@@ -6249,6 +6252,12 @@ func _report_note_show(text: String, ok: bool, slot: int) -> void:
+ 	_rn_waited = 0.0
+ 	_rn_rect = Rect2()
+ 	_report_note_step()   # up on this frame
++	# Its sound, for a player who isn't looking, under a pause or a menu too. The same words inside a second (a held chord) do not ring twice.
++	if text != _rn_rang_text or _ut - _rn_rang >= REPORT_GAP:
++		_rn_rang = _ut
++		_rn_rang_text = text
++		rn_cues += 1
++		AudioVoices.ui(ReportNote.CUE_SAVED if ok else ReportNote.CUE_NOT_SAVED)
+ 
+ 
+ ## The fighters as the notice keeps clear of them: every body the host draws, in either half of a split. `wide` also covers one thrown or floored (_legend_body).
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index d25bf59..e6e85d1 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -10982,6 +10982,7 @@ func _report_notice_rules() -> void:
+ 	var saved_words: String = UiData.fmt("prompt.report_saved", {"file": saved_file.get_file()})   # the notice's: the name only
+ 	var bad_show := PackedStringArray()
+ 	var bad_dodge := PackedStringArray()
++	var bad_full := PackedStringArray()
+ 	for cs in [[Vector2(1920, 1080), false], [Vector2(1280, 720), false], [Vector2(960, 540), false], [Vector2(844, 390), true], [Vector2(390, 844), true]]:
+ 		for hints in ["auto", "off"]:
+ 			var sz: Vector2 = cs[0]
+@@ -11025,8 +11026,33 @@ func _report_notice_rules() -> void:
+ 				var back: bool = not hud.report_note().is_empty()
+ 				if not (moved_ok and hidden and back):
+ 					bad_dodge.append("%s (%s %s %s)" % [tag, moved_ok, hidden, back])
++			# The longest file name a save writes and the longest reason, at the full size: nothing cut, still clear.
++			var long_name := "lan-2dc39fbd-main-20270101-163817-report-2.json"
++			var why := ""
++			for k in UiHud.REPORT_WHY:
++				if UiData.t("prompt.report_why_" + str(k)).length() > UiData.t("prompt.report_why_" + why).length() or why == "":
++					why = str(k)
++			hud.lan_report_fn = func(_tg, _nt) -> String: return "saved/" + long_name
++			for refusal in [false, true]:
++				await _frames(hud, 90)
++				hud._rn_text = ""
++				if refusal:
++					hud.report_refused(why)
++				else:
++					hud._report_t = -100.0
++					hud.report_now(0)
++				await _frames(hud, 2)
++				var ln: Dictionary = hud.report_note()
++				var whole := ""
++				for line in ln.get("lines", []):
++					whole += str(line) + ("" if str(line).ends_with("-") else " ")
++				var wanted: String = UiData.t("prompt.report_why_" + why) if refusal else long_name
++				var full: bool = not ln.is_empty() and int(hud._rn_plan["fs"]) == UiText.px(36.0, hud.layout.s) and whole.contains(wanted) and not whole.contains("...")
++				if not full or _report_note_over(hud, body, float(tall[0])) != "":
++					bad_full.append("%s %s (%s, fs %s, %s)" % [tag, "reason" if refusal else "name", not ln.is_empty(), str(hud._rn_plan.get("fs", 0)), str(ln.get("lines", []))])
+ 			hud.queue_free()
+ 			await process_frame
++	_ok(bad_full.is_empty(), "report notice: at size 36 the longest file name and the longest reason stand whole and clear at the five sizes, control hints on and off (%s)" % str(bad_full))
+ 	_ok(bad_show.is_empty(), "report notice: F9 puts 'Report saved: <file>' on its own plate, over no fighter and no HUD box, with nothing in the legend's row, at five sizes (touch and upright among them), control hints on and off (%s)" % str(bad_show))
+ 	_ok(bad_dodge.is_empty(), "report notice: a fighter flying into it moves it to a clear place; with a fighter over the whole screen it is not drawn, and it comes back (%s)" % str(bad_dodge))
+ 
+@@ -11044,13 +11070,15 @@ func _report_notice_rules() -> void:
+ 		return saved_file
+ 	h.lan_report_fn = good
+ 	await _frames(h, 45)
++	var rang: int = h.rn_cues
+ 	_key_press(h, KEY_F9)
+ 	var kept: bool = h.report_refused("too soon") and str(h.report_note().get("text", "")) == saved_words   # inside a second of the save
+-	await _frames(h, 210)   # 3.5 s
++	var rung_once: bool = h.rn_cues == rang + 1   # the press rings; the swallowed refusal does not
++	await _frames(h, 330)   # 5.5 s
+ 	var still: bool = not h.report_note().is_empty()
+-	await _frames(h, 60)    # 4.5 s
++	await _frames(h, 60)    # 6.5 s
+ 	var gone: bool = h.report_note().is_empty() and h._l_rnote.sig == null and h._l_rnote.modulate.a == 1.0
+-	_ok(kept and still and gone, "report notice: 'saved' is up at 3.5 s and gone at 4.5 s, a clean cut, and a refusal inside a second of it does not replace it (%s %s %s)" % [kept, still, gone])
++	_ok(kept and still and gone and rung_once, "report notice: 'saved' rings once, is up at 5.5 s and gone at 6.5 s, a clean cut, and a refusal inside a second of it does not replace it (%s %s %s %s)" % [kept, still, gone, rung_once])
+ 
+ 	h.lan_report_fn = func(_tg, _nt) -> String: return ""
+ 	_key_press(h, KEY_F9)
+@@ -11080,6 +11108,7 @@ func _report_notice_rules() -> void:
+ 	h.lan_report_fn = fn_was
+ 
+ 	await _frames(h, 420)
++	var rang_under: int = h.rn_cues
+ 	UiData.set_feature("menus_rail", true)   # the Rail has the detail card and the chip
+ 	h.show_pause_menu()
+ 	h._save_status = "Saved a moment ago"   # a line for the detail card
+@@ -11103,6 +11132,7 @@ func _report_notice_rules() -> void:
+ 	h._save_status = ""
+ 	h._pm_close("test")
+ 	UiData.set_feature("menus_rail", held.get("menus_rail"))
++	_ok(h.rn_cues == rang_under + 1, "report notice: under the pause menu it is heard as well as seen (%d)" % (h.rn_cues - rang_under))
+ 	_ok(under and on_top and pause_bad.is_empty(), "report notice: a refusal shows over the pause menu, off its card, its detail card and its chip (%s %s %s %s)" % [under, on_top, str(pause_bad), str(pn.get("rect", "no rect"))])
+ 
+ 	await _frames(h, 420)
+@@ -11148,6 +11178,11 @@ func _report_notice_rules() -> void:
+ 		if sn.is_empty() or (slot == 0 and r.end.x > 640.0) or (slot == 1 and r.position.x < 640.0):
+ 			bad_split.append("slot %d %s" % [slot, str(r)])
+ 	_ok(bad_split.is_empty(), "report notice: with the screen split it stands wholly in the presser's half (%s)" % str(bad_split))
++	var rang_two: int = h.rn_cues
++	h._report_note_show("a", false, 0)
++	h._report_note_show("a", false, 0)
++	h._report_note_show("b", false, 0)
++	_ok(h.rn_cues == rang_two + 2, "report notice: new words ring, the same words inside a second do not ring twice (%d)" % (h.rn_cues - rang_two))
+ 
+ 	await _frames(h, 420)
+ 	h.split_fn = Callable()
+diff --git a/ui/widgets/ui_report_note.gd b/ui/widgets/ui_report_note.gd
+index cbb605a..be938de 100644
+--- a/ui/widgets/ui_report_note.gd
++++ b/ui/widgets/ui_report_note.gd
+@@ -4,11 +4,13 @@ extends RefCounted
+ ## no pulse, and a tick or a cross and the words carry it, never the colour alone.
+ ## No class_name: the HUD and the check preload it.
+ 
+-const SHOW_S := 4.0        # seconds on the screen for "saved"
+-const SHOW_BAD_S := 6.0    # ... and for a report that was not saved (more to read)
++const SHOW_S := 6.0        # seconds on the screen for "saved": 4 was missed in play (Orb, 1 January 2027)
++const SHOW_BAD_S := 6.0    # ... and for a report that was not saved
++const CUE_SAVED := "saved"          # the menu sounds that come with the notice (Audio's, audio/data/scene_cues.json `menu`);
++const CUE_NOT_SAVED := "not_saved"  # ... a name not there plays nothing
+ const WAIT_S := 20.0       # with no clear place for this long in all, it is given up
+ const SLACK := 24.0        # px (scaled) a new place keeps beyond what it stands clear of, so a body that trembles there does not move it again
+-const FS := 26.0
++const FS := 36.0
+ const HALF_LEAST := 20.0   # in a split it keeps to one half only where that half is at least this many smallest-text sizes wide
+ 
+ 
+@@ -48,7 +50,26 @@ static func _lines(text: String, fs: int, room: float) -> PackedStringArray:
+ 	var parts: Array = [text] if cut < 0 else [text.substr(0, cut), text.substr(cut + 2)]
+ 	var out := PackedStringArray()
+ 	for part in parts:
+-		out.append_array(UiText.wrap(str(part), fs, room))
++		for line in UiText.wrap(str(part), fs, room):
++			out.append_array(_break_name(line, fs, room))
++	return out
++
++
++## A file name is one word and wider than a small screen's plate: it goes on to the next line after a hyphen, whole, before any size is given up.
++static func _break_name(line: String, fs: int, room: float) -> PackedStringArray:
++	if UiText.width(line, fs) <= room:
++		return PackedStringArray([line])
++	var out := PackedStringArray()
++	var held := ""
++	var bits: PackedStringArray = line.split("-")
++	for i in range(bits.size()):
++		var bit: String = bits[i] + ("-" if i < bits.size() - 1 else "")
++		if held != "" and UiText.width(held + bit, fs) > room:
++			out.append(held)
++			held = ""
++		held += bit
++	if held != "":
++		out.append(held)
+ 	return out
+ 
+ 

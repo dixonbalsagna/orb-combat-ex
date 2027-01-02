@@ -1,0 +1,36 @@
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index c65238231..6498c3825 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -11080,7 +11080,7 @@ func _report_notice_rules() -> void:
+ 	h._save_until = h._t + 60.0
+ 	h._unplug = [0]                         # and a dropped controller's chip
+ 	await _frames(h, 30)
+-	var under: bool = h.report_now(0) == "" and h.report_refused("menu")   # the press a screen swallows, told
++	var under: bool = h.report_refused("menu")   # a refusal told under an open screen
+ 	await _frames(h, 2)
+ 	var pn: Dictionary = h.report_note()
+ 	var pp: Dictionary = h.pause_menu_plan()
+@@ -17145,9 +17145,11 @@ func _report_this_rules() -> void:
+ 	var fail_ok: bool = m0.teach == "Could not save the report"
+ 	hud.lan_report_fn = good
+ 	await run.call(45)
+-	var computer_ok: bool = hud.report_now(1) == ""
++	var computer_ok: bool = hud.report_now(1) != ""   # a computer's seat: saved as the first person's
++	await run.call(90)
+ 	hud.show_pause_menu()
+-	var open_ok: bool = hud.report_now(0) == ""
++	var open_ok: bool = hud.report_now(0) != ""   # under the pause card too
++	await run.call(90)
+ 	hud._pm_close("test")
+ 	UiData.set_feature("report_this", false)
+ 	var before_off: int = calls.size()
+@@ -17160,7 +17162,7 @@ func _report_this_rules() -> void:
+ 	var hint_ok: bool = int(UiPrefs.get_value("taught_report_n", 0)) >= 1   # the first matches say how to report a problem (once the confirmations have gone)
+ 	_ok(none_ok and hook_ok and gap_ok and fail_ok, "report this: F9 with no host hook says plainly it cannot; with a host's hook it saves now (tags and note empty), says 'Report saved: <file>' in the legend row, does not save twice inside a second, and says 'Could not save the report' when the host answers nothing (%s %s %s %s)" % [none_ok, hook_ok, gap_ok, fail_ok])
+ 	_ok(rb_alone and chord_ok and back_alone, "report this: View and RB together save a report; RB alone or View alone do nothing (%s %s %s)" % [rb_alone, chord_ok, back_alone])
+-	_ok(computer_ok and open_ok and off_ok and hint_ok, "report this: not for the computer, not with a screen open, not with the switch off; the first matches say how to report a problem (%s %s %s %s)" % [computer_ok, open_ok, off_ok, hint_ok])
++	_ok(computer_ok and open_ok and off_ok and hint_ok, "report this: a computer's seat and an open screen still save, the switch off does not; the first matches say how to report a problem (%s %s %s %s)" % [computer_ok, open_ok, off_ok, hint_ok])
+ 	# The feedback panel: SAVE REPORT on a LAN build, with the ticked tags and the note.
+ 	hud.show_feedback("pause")
+ 	var save_btn: bool = (hud.feedback_plan()["save"] as Rect2).size.x > 0.0

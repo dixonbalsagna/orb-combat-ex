@@ -1,0 +1,33 @@
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 8496503..f264b66 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -6300,6 +6300,8 @@ func _report_note_boxes() -> Array:
+ 	for chip in _l_chips:
+ 		if (chip as UiLayer).visible:
+ 			out.append(Rect2((chip as UiLayer).position, (chip as UiLayer).size))
++	for foe in _many_marks:   # the enemies out of the picture (UiMany): their numbered edge markers
++		out.append(Rect2((foe["pos"] as Vector2) - (foe["size"] as Vector2) * 0.5, foe["size"]))
+ 	return out
+ 
+ 
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 4dc2219..9bbde2e 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -11097,6 +11097,15 @@ func _report_notice_rules() -> void:
+ 	var an: Dictionary = h.report_note()
+ 	var cap_ok: bool = cap.size.x > 0.0 and h._report_note_boxes().has(cap) and not an.is_empty() and not cap.intersects(an["rect"])
+ 	_ok(cap_ok, "report notice: with a beam alert's caption at the foot it stands off it (caption %s, notice %s)" % [str(cap), str(an.get("rect", "no rect"))])
++	var foe_note: Dictionary = h.report_note()
++	var foe_at: Vector2 = (foe_note.get("rect", Rect2()) as Rect2).get_center()
++	var foe_size: Vector2 = Vector2(60.0, 40.0) * h.layout.s
++	h._many_marks = [{"slot": 4, "side": -1, "pane": 0, "pos": foe_at, "size": foe_size, "dir": Vector2.LEFT, "label": "3"}]   # an enemy's marker where the notice stands
++	var foe_rect := Rect2(foe_at - foe_size * 0.5, foe_size)
++	h._report_note_step()
++	var foe_after: Dictionary = h.report_note()
++	_ok(not foe_note.is_empty() and h._report_note_boxes().has(foe_rect) and (foe_after.is_empty() or not foe_rect.intersects(foe_after["rect"])), "report notice: an enemy's edge marker where it stands moves it off (marker %s, notice %s)" % [str(foe_rect), str(foe_after.get("rect", "no rect"))])
++	h._many_marks = []
+ 	h.hub.consume({"type": "cue", "kind": "beam_window", "text": "end", "actor": 1, "target": 0})
+ 	UiData.set_feature("answer_alert", held.get("answer_alert"))
+ 	h.anchor_fn = Callable()

@@ -1,0 +1,22 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index b939a66..11e3f36 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -165,6 +165,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 			"ballistic_shots":
+ 				SimShots.ballistic()   # the data first, so a later load can't put the switch back
+ 				SimShots.ballisticOverride = v
++			"sign_off_globe":
++				pass   # UI's form-ready sign against the planet map (ui/data/features.json): where it is drawn, read by ui/ alone
+ 			"lan_card_hold", "lan_card_drop", "lan_gone_after_end":
+ 				pass   # UI's end card (ui/data/features.json): which button stays lit, what is said after the end, and when NetLan calls a silent friend gone at the card: nothing a match runs
+ 			"hold_sooner":
+diff --git a/tools/copy-list.txt b/tools/copy-list.txt
+index ffcc94f..33884df 100644
+--- a/tools/copy-list.txt
++++ b/tools/copy-list.txt
+@@ -132,3 +132,4 @@ soft_line
+ throw_before
+ report_notice
+ start_level_mark
++sign_off_globe
