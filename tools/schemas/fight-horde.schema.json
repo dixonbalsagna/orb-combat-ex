@@ -739,6 +739,14 @@
       "properties": {
         "enabled": { "type": "boolean" },
         "worthPerStage": { "type": "number", "exclusiveMinimum": 0, "maximum": 50 },
+        "after": {
+          "type": "object",
+          "description": "After a beam (Combat, 2 January 2027; sim/director/horde.gd leapReach): a leap at an enemy your own beam broke open reaches reachBh body heights until they lie on the ground, and any enemy flying open as you press stays open to that blow. Off on main.",
+          "required": ["enabled", "reachBh"],
+          "properties": { "enabled": { "type": "boolean" }, "reachBh": { "type": "number", "minimum": 0, "maximum": 40 } },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
         "endTouch": { "type": "boolean", "description": "An enemy standing where the ground ends a beam is touched by it (Combat, 1 January 2027; sim/director/horde.gd _beamEnd). Off on main: the faster the beam, the more often it's gone in the tick it would have touched them." },
         "push": {
           "type": "object",

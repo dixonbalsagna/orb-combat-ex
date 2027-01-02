@@ -602,7 +602,7 @@ static func setKnockForce(v: int) -> void:
 static func keepsOpen(onGround: bool) -> bool:
 	if _keepForce >= 0:
 		return _keepForce & (1 if onGround else 2) != 0
-	return bool(_jc().get("pressKeeps", {}).get("lying" if onGround else "flying", false))
+	return bool(_jc().get("pressKeeps", {}).get("lying" if onGround else "flying", false)) or (not onGround and afterBeam())
 
 
 static var _keepForce: int = -1   # tools: -1 the data's two switches, else 1 lying + 2 flying
@@ -614,7 +614,7 @@ static func setKeepForce(v: int) -> void:
 
 ## Seat A's blow is on its way to M, pressed while M was open to it, and nobody else has finished M since.
 static func _opens(S: SimState, A, M) -> bool:
-	return A.hd != null and A.hd.at != 0 and _tg(A, T_OP) != 0 and not A.out and not M.out and broken(M) and _tg(M, T_JSB) == 0 and _blowBody(S, A) == M
+	return A.hd != null and A.hd.at != 0 and _tg(A, T_OP) & 1 != 0 and not A.out and not M.out and broken(M) and _tg(M, T_JSB) == 0 and _blowBody(S, A) == M
 
 
 static func _keptOpen(S: SimState, M) -> bool:
@@ -1203,6 +1203,9 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 			Q.hd.t = 0   # a lunge still winding up at it never flies, as at a fall
 	for i in range(T_JP, T_JN):
 		_ts(M, i, 0)
+	var own: int = S.fighters.find(A) + 1 if afterBeam() and cause in ["beam", "signature"] else 0
+	if own != _tg(M, T_BB):
+		_ts(M, T_BB, own)
 	for q in range(SimHorde.seats):
 		if _tg(M, F_L0 + q) != 0:
 			_fs(M, F_L0 + q, 0)   # the flurry stops at the break (Game Design, rulings-2026-12-20 section 2): its record clears
@@ -1369,6 +1372,8 @@ static func _jugTick(S: SimState, k: int) -> void:
 	if f.jug != null and int(f.jug.lands) != _tg(f, T_JL):
 		_ts(f, T_JL, int(f.jug.lands))
 		_ts(f, T_JY, int(round(f.y)))   # it touched the ground (a landing, a bounce, a hop's start): the ceiling's base moves there
+	if _tg(f, T_BB) != 0 and _onGround(f):
+		_ts(f, T_BB, 0)
 	var sb: int = _tg(f, T_JSB)
 	if sb != 0 and DirFinish.held(f):
 		DirFinish.bodyTick(S, f)   # section 2a: a spike's body held at its blow
@@ -1469,9 +1474,9 @@ static func _pressJug(S: SimState, A, M, w: int) -> bool:
 		return false
 	var s: int = S.fighters.find(A)
 	_ts(A, T_JB, S.fighters.find(M) + 1)
-	var open: bool = _jugOk(M) and keepsOpen(_onGround(M))   # (juggle.pressKeeps: open to this blow until it arrives)
-	if open or _tg(A, T_OP) != 0:
-		_ts(A, T_OP, 1 if open else 0)
+	var op: int = (1 if _jugOk(M) and keepsOpen(_onGround(M)) else 0) + (2 if _ownBeam(S, A, M) else 0)   # (juggle.pressKeeps: open to this blow until it arrives; beams.after: its leap is the long one)
+	if op != _tg(A, T_OP):
+		_ts(A, T_OP, op)
 	var slam: bool = _slams(S, M, w, _tg(A, T_KDIR), s, A.hd.at, _tg(A, T_CL) - 1 if chargeOn() else -1)   # (the cap's clock read at the blow's contact)
 	var code: int = (2 if w >= 3 else 3) if slam else (1 if _onGround(M) else 0)
 	if DirFinish.on(S):
@@ -1888,6 +1893,37 @@ static func lungeReach(S: SimState) -> float:
 	return _lungeSpeed(S) * float(_lungeCfg().maxTicks) * SimConst.DT
 
 
+## beams.after (off on main): an enemy broken open by your own beam is in reach of your leap from reachBh away, as you press and all the way there, until it lies on the ground; and any enemy still flying open as
+## you press stays open to that blow (keepsOpen). Everybody else is as far as lungeReach says. Units.
+static func afterBeam() -> bool:
+	return bool(_c().beams.get("after", {}).get("enabled", false)) if _afterForce < 0 else _afterForce == 1
+
+
+static var _afterForce: int = -1   # tools: -1 the data's switch (beams.after.enabled), 0 off, 1 on
+
+
+static func setAfterForce(v: int) -> void:
+	_afterForce = v
+
+
+static func _farReach(S: SimState) -> float:
+	return maxf(lungeReach(S), float(_c().beams.after.reachBh) * DirBands.BH)
+
+
+static func _ownBeam(S: SimState, A, M) -> bool:
+	return afterBeam() and M != null and M.hd != null and broken(M) and _tg(M, T_BB) != 0 and _tg(M, T_BB) == S.fighters.find(A) + 1
+
+
+## How far seat A's leap at M goes, units.
+static func leapReach(S: SimState, A, M) -> float:
+	return _farReach(S) if _ownBeam(S, A, M) else lungeReach(S)
+
+
+## ... for a choice that looks as far as r: a short look (on you, near you) stays as short as it is.
+static func _reachTo(S: SimState, A, M, r: float) -> float:
+	return maxf(r, _farReach(S)) if r >= lungeReach(S) and _ownBeam(S, A, M) else r
+
+
 static func _offset() -> float:
 	return float(DirData.contact().offset)
 
@@ -2029,7 +2065,8 @@ static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1)
 		A.hd.t = 0
 		gap = int(d / DirBands.BH)
 	elif d > _offset() * 1.5:
-		fl = clampi(int(ceil(d / (_lungeSpeed(S) * SimConst.DT))), int(_lungeCfg().minTicks), int(_lungeCfg().maxTicks))
+		var most: int = int(ceil(_farReach(S) / (_lungeSpeed(S) * SimConst.DT))) if _ownBeam(S, A, M) else 0
+		fl = clampi(int(ceil(d / (_lungeSpeed(S) * SimConst.DT))), int(_lungeCfg().minTicks), maxi(int(_lungeCfg().maxTicks), most))
 		wind = _lungeWind(w) if wind < 0 else wind
 		A.hd.t = S.tick + wind   # the lunge's wind-up, then the flight (_fly)
 		lead = wind + fl
@@ -2153,7 +2190,7 @@ static func _pace(S: SimState, A) -> void:
 				A.hd.at = S.tick   # (a chase: over now, and the stick steers again)
 			return
 	var path: float = SimDetMath.hypot(SimWrap.sdx(A.x, SimWrap.wrap(r.tgt.x + r.off)), _endY(S, A, r.tgt, r.off) - A.y)
-	var off: bool = path > lungeReach(S)
+	var off: bool = path > (_farReach(S) if afterBeam() and _tg(A, T_OP) & 2 != 0 else lungeReach(S))
 	if DirPileChase.flying(A):
 		off = DirPileChase.lost(S, A) or DirPileChase.spent(S, A)   # (a chase was in reach at its press, and follows its body while there is one)
 	if off:
@@ -2284,7 +2321,8 @@ const T_JA: int = 49     # ... the seat whose blow last met it, plus 1 (UI's hin
 const T_JC: int = 50     # ... its slam's claim: the seat whose press said "slam", plus 1; 0 none (the press is kept: _claimTick)
 const T_JCT: int = 51    # ... the claim's tick plus 1
 const T_PP: int = 52     # on a seat: the piece its blow in hand drew at the press, 1 + pool's low three bits + 8 x its index + 1024 x the pool's rest (pieceBy); 0 none
-const T_OP: int = 240    # on a seat: 1 while its blow in hand was pressed at a body open to it then (juggle.pressKeeps; the body is T_JB's)
+const T_OP: int = 240    # on a seat, for its blow in hand (the body is T_JB's): 1, pressed at a body open to it then (juggle.pressKeeps); 2, at one its own beam broke open (beams.after)
+const T_BB: int = 241    # on a pack body: the seat whose beam broke it open, plus 1, until it lies on the ground (beams.after); 0 none
 const T_JB: int = 53     # on a seat: the broken body its blow in hand was pressed at, plus 1 (the blow keeps it, as a kept target's does); 0 none
 const T_JN: int = 54
 const T_CH: int = 54     # on a seat (section 5, charge.enabled): its hold's start, the live tick plus 1; 0 none
@@ -2718,7 +2756,7 @@ static func _choose(S: SimState, A, reach: float, sx: float, sy: float, right: b
 		_setTarget(S, A, p, "point")
 		return p
 	if T != null:
-		if dT <= reach:
+		if dT <= _reachTo(S, A, T, reach):
 			return t   # (2) kept
 		var e: int = -1 if manual(A) else _near(S, A, float(c.tradeBh) * DirBands.BH, true, t)   # past the reach: an enemy on you comes first, the one in front first, any side (auto-target off: not)
 		if e >= 0:
@@ -2757,7 +2795,7 @@ static func wouldPick(S: SimState, A) -> int:
 		return p
 	if _live(S, A) or _keptBroken(S, A):
 		var t: int = S.horde.mark[S.fighters.find(A)]
-		if DirBands.dist(A, S.fighters[t]) <= reach:
+		if DirBands.dist(A, S.fighters[t]) <= _reachTo(S, A, S.fighters[t], reach):
 			return t
 		return -1 if manual(A) else _near(S, A, float(_tc().tradeBh) * DirBands.BH, true, t)
 	if manual(A):
@@ -2789,7 +2827,7 @@ static func _pointPick(S: SimState, A, reach: float, sx: float, sy: float, right
 	var p: int = cone[1]
 	if p < 0 or p == t:
 		return -1
-	if T != null and dT <= reach and _inCone(A, T, sx, sy) and _lineD(A, T, sx, sy) <= float(cone[0]) + float(c.tieBh) * DirBands.BH:
+	if T != null and dT <= _reachTo(S, A, T, reach) and _inCone(A, T, sx, sy) and _lineD(A, T, sx, sy) <= float(cone[0]) + float(c.tieBh) * DirBands.BH:
 		return -1   # the target's near tie, first: a target in reach, in the cone, within tieBh of the best line is kept
 	return p
 
@@ -2801,7 +2839,7 @@ static func _pointed(S: SimState, A, reach: float, sx: float, sy: float) -> Arra
 	var bd: float = INF
 	for k in range(SimHorde.seats, _bodyEnd(S)):
 		var M = S.fighters[k]
-		if not _gone(M) and DirBands.dist(A, M) <= reach and _inCone(A, M, sx, sy):
+		if not _gone(M) and DirBands.dist(A, M) <= _reachTo(S, A, M, reach) and _inCone(A, M, sx, sy):
 			bd = minf(bd, _lineD(A, M, sx, sy))
 	if bd == INF:
 		return [INF, -1]
@@ -2811,7 +2849,7 @@ static func _pointed(S: SimState, A, reach: float, sx: float, sy: float) -> Arra
 	for k in range(SimHorde.seats, _bodyEnd(S)):
 		var M = S.fighters[k]
 		var d: float = DirBands.dist(A, M)
-		if _gone(M) or d > reach or not _inCone(A, M, sx, sy) or _lineD(A, M, sx, sy) > band:
+		if _gone(M) or d > _reachTo(S, A, M, reach) or not _inCone(A, M, sx, sy) or _lineD(A, M, sx, sy) > band:
 			continue
 		if d < bdist:
 			bdist = d
@@ -2850,7 +2888,7 @@ static func _near(S: SimState, A, r: float, any: bool, skip: int) -> int:
 			continue
 		var d: float = DirBands.dist(A, M)
 		var front: bool = SimWrap.sdx(A.x, M.x) * A.face >= 0.0
-		if d > r or (not any and not front):
+		if d > _reachTo(S, A, M, r) or (not any and not front):
 			continue
 		if (front and not bf) or (front == bf and d < bd):
 			best = k
@@ -2974,6 +3012,7 @@ static func _holdStep(S: SimState, A, dt: float) -> void:
 		took = true
 	var M = S.fighters[k]
 	var d: float = DirBands.dist(A, M)
+	reach = leapReach(S, A, M)
 	if not go and d > reach:
 		go = true
 		_ts(A, T_GO, 1)
@@ -3226,7 +3265,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 	if fp >= 0:
 		_ts(A, T_FLICK, 0)
 		var F = S.fighters[fp]
-		if not _gone(F) and DirBands.dist(A, F) <= lungeReach(S):
+		if not _gone(F) and DirBands.dist(A, F) <= leapReach(S, A, F):
 			_setTarget(S, A, fp, "point")
 			_throwAt(S, A, w, fp, pf, pl)
 			return
@@ -3250,7 +3289,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 		SimFx.cue(S, A, "horde_blow", "air", "kept")   # dropped, said
 		return
 	var tk: int = S.horde.mark[S.fighters.find(A)]
-	if _live(S, A) and DirBands.dist(A, S.fighters[tk]) <= lungeReach(S) and (B == null or tk == S.fighters.find(B) or _tg(A, T_MID) == 1):   # (a target the fall's rule handed over while B stands doesn't take it: edge (c))
+	if _live(S, A) and DirBands.dist(A, S.fighters[tk]) <= leapReach(S, A, S.fighters[tk]) and (B == null or tk == S.fighters.find(B) or _tg(A, T_MID) == 1):   # (a target the fall's rule handed over while B stands doesn't take it: edge (c))
 		_throwAt(S, A, w, tk, pf, pl)
 		return
 	SimFx.cue(S, A, "horde_blow", "air", "kept")

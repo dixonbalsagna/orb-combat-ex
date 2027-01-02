@@ -6234,7 +6234,12 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
 		_sld_by = Vector2.ZERO
 		_sld_w = 0.0
 		return
-	for k in range(SimHorde.seats, S.fighters.size()):
+	var one: bool = sld_two or _sld_one(S)
+	if not one:   # (somebody has joined: what's in hand goes back, as for the player's next fight)
+		for e in _sld:
+			e.let = true
+			e.no = e.no or e.go == 0.0
+	for k in range(SimHorde.seats, S.fighters.size() if one else 0):
 		var f = S.fighters[k]
 		if not _sld_flies(f):
 			continue
@@ -6388,6 +6393,14 @@ static func _sld_fights(S: SimState, P, k: int) -> bool:
 		return false
 	var to = DirHorde._blowBody(S, P)
 	return to != null and to != S.fighters[k]
+
+
+## Whether one player is in the Pile-On. Somebody down and waiting to come back is still in it; a seat nobody has taken has the computer on it and is out.
+static func _sld_one(S: SimState) -> bool:
+	var n: int = 0
+	for s in range(mini(SimHorde.seats, S.fighters.size())):
+		n += int(S.fighters[s].ai == null or not S.fighters[s].out)
+	return n <= 1
 
 
 ## slide-stays: whether the last picture drawn shows player `by`, the enemy their blow in hand is for and everybody winding up at them, whole. It's a tick old, and the picture as the player has it (_shown, pile-wider's share in it).
@@ -7458,6 +7471,7 @@ var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
 var slide_hold: bool = CamPlaces.piece("slideHold")   # slide-hold (CamParams.SH_*; data/camera/swing.json pieces, off): the picture goes over to where somebody a player sent along the ground stops: _sld_tick
 var _sld: Array = []                      # ... the slides it knows, one a finished body, from the leaving until the picture is back
 var slide_stays: bool = CamPlaces.piece("slideStays")   # slide-stays (docs/camera/pending/slide-stays; off), with slide_hold: it lets go for the player's next fight only once they, that enemy or one winding up at them isn't whole in the picture
+var sld_two: bool = false                 # ... with two players in the Pile-On as well (checks only: the EP, 2 January 2027, one player until two are counted)
 var sld_lets: bool = true                 # ... and lets go when the player goes for somebody else (a check turns it off)
 var sld_foes: bool = true                 # ... and leaves the enemies about to hit a player in the picture (a check turns it off)
 var sld_near: Array = [0, 0, 0]           # ... whom it saw this tick: winding up at a player, about to, only near them (these get no room; for the checks)

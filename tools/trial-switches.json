@@ -560,6 +560,35 @@
       "to": true
     },
     {
+      "id": "slide_camera",
+      "what": "In Pile-On, when you finish an enemy along the ground, the picture glides over to where they stop, with you still in it, and then comes back to you.",
+      "owner": "Camera (docs/camera/pending/slide-hold)",
+      "needs": ["pile_aimed_finish"],
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "slideHold"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "slide_stays",
+      "what": "When you go straight for the next enemy, the picture stays with the one still sliding, as long as you and everybody you're fighting are whole in it.",
+      "owner": "Camera (docs/camera/pending/slide-stays)",
+      "needs": ["slide_camera"],
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "slideStays"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "clean_zoom",
+      "what": "A new match opens at its own size, not at the size the last one ended at.",
+      "owner": "Camera (docs/camera/pending/second-match)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "cleanZoom"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "slide_house",
       "what": "When the picture goes over to an enemy you've finished and a house hides them, the house turns see-through until the picture is back with you.",
       "owner": "Rendering (docs/rendering/pending/slide-house)",
@@ -1009,7 +1038,7 @@
       "path": ["juggle", "finish", "line", "slide", "enabled"],
       "from": false,
       "to": true,
-      "needs": ["pile_aimed_finish", "trench_sized"]
+      "needs": ["pile_aimed_finish", "trench_sized", "slide_camera"]
     },
     {
       "id": "pile_stick_height",
@@ -1118,6 +1147,16 @@
       "from": false,
       "to": true,
       "needs": ["pile_beams"]
+    },
+    {
+      "id": "pile_after_beam",
+      "what": "In Pile-On, after your beam breaks an enemy open you can fly at them with X, Y or B from farther away, as far as the picture is wide, until they're on the ground. And a hit you throw at any enemy who is flying open no longer comes just too late.",
+      "owner": "Combat (docs/combat/pending/after-beam)",
+      "file": "data/fight/horde.json",
+      "path": ["beams", "after", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_beams", "pile_juggle"]
     },
     {
       "id": "pile_energy",

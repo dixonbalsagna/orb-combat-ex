@@ -1,6 +1,6 @@
 extends SceneTree
 ## A tapped B in Pile-On lands as it's let go (docs/design/what-a-charge-buys.md; data/fight/horde.json quickTap, off on main; sim/director/quick_tap.gd):
-##   godot --headless --path . --script res://sim/director/tools/quick_tap_check.gd [-- --only=ticks,far,apart,mix,strikes,broken,whom,lying,flying,chase,runs] [-- --ticks=3600]
+##   godot --headless --path . --script res://sim/director/tools/quick_tap_check.gd [-- --only=ticks,far,apart,mix,strikes,broken,whom,lying,flying,beam,chase,runs] [-- --ticks=3600]
 ## Staged: seat 0 in the air and an enemy a body height ahead, held still and never worn down. A B held for every length from 1 tick to 47: the tick it lands. Pads that tap B at every pace: how far
 ## apart two land. What goes ahead of a B that's kept, and what calls it off. Which strike it is, for both fighters. Each has its control, the switch off. Then whole runs with a pad that only taps B.
 
@@ -41,7 +41,7 @@ func _init() -> void:
 	DirInterrupt.data().target.enabled = true
 	DirFinish.force = 1
 	ok(DirHorde.chargeOn() and DirBeamMove.strikeOn() and DirHorde.spoilsOn() and DirFinish.cfg().has("landing") and SimHorde.data().has("quickTap"), "the crowd's charges and their flashes are on for this check")
-	for r in [["ticks", _ticks], ["far", _far], ["apart", _apart], ["mix", _mix], ["strikes", _strikes], ["broken", _brokenOne], ["whom", _whom], ["lying", _lyingOpen], ["flying", _flyingOpen], ["chase", _chase], ["runs", _runs]]:
+	for r in [["ticks", _ticks], ["far", _far], ["apart", _apart], ["mix", _mix], ["strikes", _strikes], ["broken", _brokenOne], ["whom", _whom], ["lying", _lyingOpen], ["flying", _flyingOpen], ["beam", _afterBeam], ["chase", _chase], ["runs", _runs]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -416,7 +416,7 @@ func _whom() -> void:
 
 # ------------------------------------------------------------------------------------------- an enemy lying open as you press (juggle.pressKeeps)
 
-## One broken open that came down `wait` ticks ago, seat 0 `side` bh beside it: [the match, it's still lying there broken open].
+## One broken open that came down `wait` ticks ago, seat 0 `side` bh beside it: [the match, it's still lying there broken open, its body (with the flight slots on it's no longer in the place it was broken in)].
 func _down(wait: int, side: float) -> Array:
 	var S := _stage()
 	var A = S.fighters[0]
@@ -438,7 +438,7 @@ func _down(wait: int, side: float) -> Array:
 	S.horde.mark[0] = S.fighters.find(M)
 	S.out.fx.clear()
 	S.out.feed.clear()
-	return [S, since >= wait and DirHorde.broken(M) and DirHorde._onGround(M)]
+	return [S, since >= wait and DirHorde.broken(M) and DirHorde._onGround(M), M]
 
 
 ## A tap of `who` with the stick at `at` at that one, the switch v. spoil: the tick the blow is spoiled on, as a hit on the player would; -1 never. got: the blow got off at it; end: "land", "whiff" or "";
@@ -448,7 +448,7 @@ func _atLying(v: int, who: String, at: Array, wait: int, side: float, spoil: int
 	var d: Array = _down(wait, side)
 	var S: SimState = d[0]
 	var A = S.fighters[0]
-	var M = S.fighters[SimHorde.seats]
+	var M = d[2]
 	var r := {"got": false, "end": "", "t": -1, "own": DirHorde._tg(M, DirHorde.T_JG) - 1 - S.tick, "gone": -1, "others": 0}
 	if d[1]:
 		for t in range(70):
@@ -601,6 +601,125 @@ func _flyingOpen() -> void:
 	ok(n >= 6 and bent == 0, "... and until the blow lands the body flies the very way it does with the switch off, in all but %d (0)" % bent)
 	DirHorde.setKeepForce(-1)
 	DirFinish.force = -1
+	DirQuickTap.setForce(-1)
+
+# --------------------------------------------------------------------------------------------------- the leap after a beam (beams.after)
+
+## One enemy broken open by `how` (beam: seat 0's own; partner: the other seat's beam; blow: seat 0's blow), sent along +x and a little up. `at` ticks on, seat 0 is put `gap` bh behind it, level, and taps X.
+## sw: the switch. {reach: how far seat 0's leap at that one goes, units; got: a blow got off at it; end: "land", "whiff" or ""; t: that tick; way: the body's way from the break; mine: seat 0's from the
+## press; over: how far its longest step went past the longest a leap may take, units}.
+func _afterAt(sw: int, how: String, at: int, gap: float) -> Dictionary:
+	DirHorde.setAfterForce(sw)
+	var S := _stage()
+	var A = S.fighters[0]
+	var M = S.fighters[SimHorde.seats]
+	var along := PackedFloat64Array([0.96, 0.28])
+	if how == "blow":
+		DirHorde._break(S, A, M, 2, 0, -1, along)
+	else:
+		DirHorde._break(S, A, M, 2, 0, -1, along, "beam", 1, 900.0)
+		if how == "partner" and sw == 1:
+			DirHorde._ts(M, DirHorde.T_BB, 2)
+	var r := {"reach": 0.0, "got": false, "end": "", "t": -1, "way": [], "mine": [], "over": -INF}
+	for t in range(at + 60):
+		if t == at:
+			A.x = SimWrap.wrap(M.x - gap * BH)
+			A.y = M.y
+			A.face = 1.0
+			_still(A)
+			S.horde.mark[0] = S.fighters.find(M)
+			r.reach = DirHorde.leapReach(S, A, M)
+		A.ki = 100.0
+		var i := SimIntent.new()
+		i.mode = 0
+		i.light = t == at
+		i.lightHeld = t >= at and t < at + 3
+		var x: float = A.x
+		var y: float = A.y
+		var pace: float = SimDetMath.hypot(M.vx, M.vy)
+		SimCore.step(S, [i, null, null, null, null])
+		if t >= at:
+			var most: float = (DirHorde._lungeSpeed(S) + minf(DirHorde._lungeSpeed(S), maxf(pace, SimDetMath.hypot(M.vx, M.vy)))) * SimConst.DT
+			r.over = maxf(r.over, SimDetMath.hypot(SimWrap.sdx(x, A.x), A.y - y) - most)
+			if A.hd.at != 0 and DirHorde._tg(A, DirHorde.T_JB) > 0 and S.fighters[DirHorde._tg(A, DirHorde.T_JB) - 1] == M:
+				r.got = true
+		for e in S.out.fx:
+			if t >= at and e.type == "cue" and int(e.actor) == 0 and String(e.kind) == "horde_blow" and String(e.text) in ["land", "half", "whiff"] and String(r.end) == "":
+				r.end = "whiff" if String(e.text) == "whiff" else "land"
+				r.t = t
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if r.end != "":
+			break
+		r.way.append([M.x, M.y])
+		if t >= at:
+			r.mine.append([A.x, A.y])
+	SimCore.dispose(S)
+	return r
+
+
+## beams.after: after a beam of yours broke an enemy open, your leap at that one reaches reachBh until it lies on the ground. Everybody else is as far as ever, the switch off is today's game, nobody jumps, and
+## the body flies its own way.
+func _afterBeam() -> void:
+	DirQuickTap.setForce(0)
+	var want: float = float(SimHorde.data().beams.after.reachBh) * BH
+	var S := _stage()
+	var today: float = DirHorde.lungeReach(S)
+	DirHorde.setAfterForce(1)
+	var stands: float = DirHorde.leapReach(S, S.fighters[0], S.fighters[SimHorde.seats])
+	SimCore.dispose(S)
+	var n: int = 0
+	var bad := {"got": 0, "off": 0, "blow": 0, "partner": 0, "reach": 0, "bent": 0, "twice": 0}
+	var over: float = -INF
+	var all: Array = []
+	for at in [10, 18]:
+		for gap in [17.0, 18.0, 19.0]:
+			var on: Dictionary = _afterAt(1, "beam", at, gap)
+			var again: Dictionary = _afterAt(1, "beam", at, gap)
+			var off: Dictionary = _afterAt(0, "beam", at, gap)
+			var blow: Dictionary = _afterAt(1, "blow", at, gap)
+			var partner: Dictionary = _afterAt(1, "partner", at, gap)
+			n += 1
+			bad.got += 0 if on.got and on.end == "land" else 1
+			bad.off += 1 if off.got else 0
+			bad.blow += 1 if blow.got else 0
+			bad.partner += 1 if partner.got else 0
+			bad.reach += 0 if on.reach == want and off.reach == today and blow.reach == today and partner.reach == today else 1
+			for k in range(mini(on.way.size(), off.way.size())):
+				if on.way[k] != off.way[k]:
+					bad.bent += 1
+					break
+			bad.twice += 0 if str(on) == str(again) and on.mine == again.mine and on.way == again.way else 1
+			over = maxf(over, on.over)
+			all.append([on.way, on.mine, on.t])
+			print("  an X %d ticks after the break, %.0f bh away: %s %d; the switch off %s; broken by a blow %s; by the partner's beam %s" % [at, gap, on.end, on.t, off.got, blow.got, partner.got])
+	ok(want > today and bad.reach == 0 and stands == today, "the leap at one your beam broke open reaches %.1f units; at one a blow or the partner's beam broke, at one standing, and with the switch off, today's %.4f (%d wrong)" % [want, today, bad.reach])
+	ok(n >= 6 and bad.got == 0, "an X from 17 to 19 bh at one your beam broke open gets off and lands in all but %d of %d (0)" % [bad.got, n])
+	ok(bad.off == 0 and bad.blow == 0 and bad.partner == 0, "... and none gets off with the switch off (%d), at one a blow broke (%d), at one the partner's beam broke (%d)" % [bad.off, bad.blow, bad.partner])
+	ok(bad.bent == 0 and over <= 1.0, "... nobody jumps: the longest step is %.2f units past the longest a leap may take (1 at most), and the body flies the very way it does with the switch off in all but %d (0)" % [over, bad.bent])
+	ok(bad.twice == 0, "... and the same again gives the same to the last bit in all but %d (0). To compare with another PC: %s" % [bad.twice, Marshalls.raw_to_base64(var_to_bytes(all)).sha256_text().substr(0, 12)])
+	DirHorde.setAfterForce(1)
+	S = _stage()
+	var A = S.fighters[0]
+	var M = S.fighters[SimHorde.seats]
+	DirHorde._break(S, A, M, 2, 0, -1, PackedFloat64Array([0.96, 0.28]), "beam", 1, 900.0)
+	var up: int = 0
+	var short: int = 0
+	var lay: int = -1
+	var then: float = 0.0
+	for t in range(600):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		if not DirHorde.broken(M) or M.out:
+			break
+		if DirHorde._onGround(M):
+			lay = t
+			then = DirHorde.leapReach(S, A, M)
+			break
+		up += 1
+		short += 0 if DirHorde.leapReach(S, A, M) == want else 1
+	SimCore.dispose(S)
+	ok(up >= 20 and short == 0 and lay >= 0 and then == today, "it's so for all of its %d ticks in the air (short in %d), and today's again as it lies on the ground (tick %d, %.1f units)" % [up, short, lay, then])
+	DirHorde.setAfterForce(-1)
 	DirQuickTap.setForce(-1)
 
 

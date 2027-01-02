@@ -22,20 +22,31 @@ func _ok(c: bool, what: String) -> void:
 
 ## Both on the ground 25 bh each side of the tallest house that leaves them clear of any other, and the lunge begun.
 func _stage(over: bool, out: Dictionary) -> SimState:
-	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 5, "planetGen": 3, "walls": true, "rushOver": over})
-	var A = S.fighters[0]
-	var B = S.fighters[1]
+	var S: SimState = null
 	var best: float = 0.0
 	var at: float = 0.0
-	for b in S.buildings:
-		if not b.alive or WorldStructures.curH(b) <= best or not SimBox.span(b, A.z, SimDepth.rx, SimDepth.rz):   # it must reach his depth
-			continue
-		var ya: float = WorldTerrain.groundY(S, SimWrap.wrap(b.x - SIDE)) + 2.0 * BH
-		var yb: float = WorldTerrain.groundY(S, SimWrap.wrap(b.x + SIDE)) + 2.0 * BH
-		if DirWalls.inside(S, SimWrap.wrap(b.x - SIDE), ya, 0.0) == null and DirWalls.inside(S, SimWrap.wrap(b.x + SIDE), yb, 0.0) == null:
-			best = WorldStructures.curH(b)
-			at = b.x
+	var atZ: float = 0.0
+	for pl in [5, 1, 2, 3, 4, 6, 7, 8]:   # the first planet with such a house; towns may stand none on the fighters' own plane
+		if S != null:
+			SimCore.dispose(S)
+		S = SimCore.createSim()
+		SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "planetGen": 3, "walls": true, "rushOver": over})
+		for b in S.buildings:
+			var tall: float = WorldStructures.curH(b)
+			var z: float = 0.0 if SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz) else b.z   # else both stand at its depth
+			if not b.alive or tall < 15.0 * BH or tall <= best or not SimBox.span(b, z, SimDepth.rx, SimDepth.rz):
+				continue
+			var ya: float = WorldTerrain.groundY(S, SimWrap.wrap(b.x - SIDE)) + 2.0 * BH
+			var yb: float = WorldTerrain.groundY(S, SimWrap.wrap(b.x + SIDE)) + 2.0 * BH
+			if DirWalls.inside(S, SimWrap.wrap(b.x - SIDE), ya, z) == null and DirWalls.inside(S, SimWrap.wrap(b.x + SIDE), yb, z) == null:
+				best = tall
+				at = b.x
+				atZ = z
+		if best > 0.0:
+			break
+	var A = S.fighters[0]
+	var B = S.fighters[1]
+	out["z"] = atZ
 	out.house = best / BH
 	for f in [A, B]:
 		f.x = SimWrap.wrap(at + (-SIDE if f == A else SIDE))
@@ -47,7 +58,8 @@ func _stage(over: bool, out: Dictionary) -> SimState:
 	r.tgt = B
 	r.off = -OFF
 	r.end = S.T + 60.5 * SimConst.DT
-	B.z = A.z
+	A.z = atZ
+	B.z = atZ
 	A.rush = r
 	return S
 
@@ -64,6 +76,7 @@ func _run(over: bool) -> Dictionary:
 			var r = f.rush
 			var tx: float = f.x if r == null else (r.tgt.x + r.off if r.tgt != null else r.px)
 			was.append([f.x, f.y, r, tx])
+		S.fighters[1].z = out.z   # the rival stands where he was put
 		var T0: float = S.T
 		SimCore.step(S)
 		S.out.fx.clear()

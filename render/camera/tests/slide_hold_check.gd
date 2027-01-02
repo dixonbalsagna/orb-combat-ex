@@ -92,6 +92,8 @@ var waits: Array = []         # ticks between the first asking whether it fits a
 var lets: Array = []          # each time the player goes for somebody else with the picture over: [ticks until it's on its way back, ticks until it's back; -1 never]
 
 
+var stays := false      # --stays: slide-stays on as well, whatever the data says: every row with it
+var one_only := false   # --one-only: only the rows that the slide camera does nothing with two players
 var no_at := false      # --no-at: the control for slide_at: as if the frame said nothing of the move
 var at_n := [0, 0.0, 0.0, 0, 0.0]   # slide_at: pictures with the picture over, the most px it is out across and up, pictures of the other camera with any, the most px over
 var at_film := {}       # ... planet 4, seed 1440 (--planets=4 --seeds=500): tick: px over; the body the films show left at 2504?
@@ -118,6 +120,7 @@ func _init() -> void:
 			enough = maxi(int(a.substr(8)), ENDS)
 		no_low = no_low or a == "--no-low"
 		foe_only = foe_only or a == "--foe-only"
+		one_only = one_only or a == "--one-only"
 		no_back = no_back or a == "--no-back"
 		sag = sag or a == "--sag"
 		no_floor = no_floor or a == "--floor=off"
@@ -126,6 +129,7 @@ func _init() -> void:
 		if a.begins_with("--soon="):
 			soon_ = int(a.substr(7))
 		long = long or a == "--long"
+		stays = stays or a == "--stays"
 		if a.begins_with("--planets="):
 			planets = a.substr(10).split(",", false)
 		if a.begins_with("--size="):
@@ -137,6 +141,11 @@ func _init() -> void:
 		DirFinish.cfg().line.slide.set = "near"
 		WorldTrench.setOn(true)
 		WorldTrench.setSized(true)
+	if one_only:
+		_one_only(size)
+		print("slide_hold_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
+		quit(1 if failed > 0 else 0)
+		return
 	if foe_only:
 		_foe(size)
 		_foe_own(size, false)
@@ -240,7 +249,7 @@ func _init() -> void:
 	_foe_leap(size)
 	_leaps_told()
 	var late: int = lets.filter(func(q): return q[0] < 0 or q[0] > LET_TURN or q[1] < 0 or q[1] > LET_BACK).size()
-	ok(lets.size() >= LETS and late == 0, "the player goes for somebody else with the picture over: on its way back within %d ticks and back within %d, %d of %d times, at least %d (the slowest %d and %d)" % [LET_TURN, LET_BACK, lets.size() - late, lets.size(), LETS, lets.reduce(func(m, q): return maxi(m, q[0]), -1), lets.reduce(func(m, q): return maxi(m, q[1]), -1)])
+	ok(stays or lets.size() >= LETS and late == 0, ("(not asked with --stays: there it stays) " if stays else "") + "the player goes for somebody else with the picture over: on its way back within %d ticks and back within %d, %d of %d times, at least %d (the slowest %d and %d)" % [LET_TURN, LET_BACK, lets.size() - late, lets.size(), LETS, lets.reduce(func(m, q): return maxi(m, q[0]), -1), lets.reduce(func(m, q): return maxi(m, q[1]), -1)])
 	_same()
 	print("slide_hold_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
 	quit(1 if failed > 0 else 0)
@@ -251,6 +260,71 @@ var _probe: SplitRig   # the last camera built, for its switches
 
 
 ## The offset the frame tells Rendering, beside the one between the two cameras, on the tick and a third of the way to it.
+## With two players in the Pile-On the slide camera does nothing: on each of the four planets the game's own against one that is let (sld_two), which must go over, or the row has seen nothing. And when somebody
+## joins with the picture over, it goes back eased and is back within SLD_LET ticks and a few.
+func _one_only(size: String) -> void:
+	var over := [0, 0]   # ticks the picture is over by 1 bh or more: the game's own, the one that's let
+	var any: float = 0.0
+	for planet in [7, 4, 5, 9]:
+		var S: SimState = _setup(planet, size, 0, true)
+		var rs: Array = [_rig(S, true), _rig(S, true)]
+		rs[0].sld_two = false
+		var pads: Array = [{"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}, {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}]
+		for t in range(2400):
+			if S.horde.over != 0:
+				break
+			var inps: Array = [null, null, null, null, null]
+			for s in range(2):
+				S.fighters[s].hp = S.fighters[s].maxhp
+				S.fighters[s].ki = maxf(S.fighters[s].ki, 60.0)
+				inps[s] = _pad(S, s, pads[s], t)
+			SimCore.step(S, inps)
+			var ev: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			for i in range(2):
+				rs[i].step(S, VW, VH, ev)
+				over[i] += int(rs[i]._sld_by.length() >= BH)
+			any = maxf(any, rs[0]._sld_by.length())
+		SimCore.dispose(S)
+	ok(over[1] > 0, "control: with two players one that's let goes over (%d ticks)" % over[1])
+	ok(over[0] == 0 and any <= 0.0, "with two players the picture never goes over for a slide (%d ticks, %.2f units at most)" % [over[0], any])
+	var joins: int = 0
+	var most: float = 0.0
+	var late: int = 0
+	for planet in [7, 4, 5, 9]:
+		var S: SimState = _setup(planet, size, 0)
+		var r: SplitRig = _rig(S, true)
+		r.sld_two = false
+		var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
+		var from: int = -1
+		var was := Vector2.ZERO
+		for t in range(3600):
+			if S.horde.over != 0 or from >= 0 and t - from > CamParams.SLD_LET + 10:
+				break
+			S.fighters[0].hp = S.fighters[0].maxhp
+			S.fighters[0].ki = maxf(S.fighters[0].ki, 60.0)
+			SimCore.step(S, [_pad(S, 0, pad, t), null, null, null, null])
+			var ev: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if from < 0 and r._sld_by.length() >= 2.0 * BH:
+				from = t
+				joins += 1
+			var it = S.fighters[1].ai
+			if from >= 0:
+				S.fighters[1].ai = null   # (somebody on the second seat, for the camera alone: the match goes on as it was)
+			r.step(S, VW, VH, ev)
+			S.fighters[1].ai = it
+			if from >= 0:
+				most = maxf(most, (r._sld_by - was).length() * r.current().cam_z[0] / VW)
+			was = r._sld_by
+		late += int(from >= 0 and was.length() > 1.0)
+		SimCore.dispose(S)
+	ok(joins > 0 and late == 0, "somebody joins with the picture over: it's back within %d ticks (%d times, %d late)" % [CamParams.SLD_LET + 10, joins, late])
+	ok(joins > 0 and most <= JOLT, "... and never by more than %.3f of the width a tick (%.4f at most)" % [JOLT, most])
+
+
 func _slide_at(rs: Array, S: SimState, planet: int, seed_: int) -> void:
 	for al in [0.33, 1.0]:
 		var g: SplitFrame = rs[0].frame(al)
@@ -321,6 +395,8 @@ func _rig(S: SimState, on: bool) -> SplitRig:
 	if no_floor:
 		r.lens_floor = false
 	r.sld_lets = not keep
+	r.sld_two = true   # (the rows with two players count what it would do; that it does nothing with two in the game is _one_only's)
+	r.slide_stays = r.slide_stays or stays
 	r.sld_near_only = not far_too
 	r.sld_foes = not blind
 	r.sld_paced = paced

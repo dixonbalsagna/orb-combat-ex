@@ -107,7 +107,7 @@ static func keeps(S: SimState, A, w: int, kd: int, lvl: int) -> int:
 		return -1
 	var k: int = S.horde.mark[S.fighters.find(A)]
 	var M = S.fighters[k]
-	if not DirHorde._kept(M) or DirHorde._tg(M, DirHorde.T_JSB) != 0 or DirBands.dist(A, M) > DirHorde.lungeReach(S) or not ends(S, A, M, w, kd, lvl):
+	if not DirHorde._kept(M) or DirHorde._tg(M, DirHorde.T_JSB) != 0 or DirBands.dist(A, M) > DirHorde.leapReach(S, A, M) or not ends(S, A, M, w, kd, lvl):
 		return -1
 	var q: int = ask(S, A, M, kd)
 	return -1 if q == ASK_REST or q == ASK_AWAY else k
