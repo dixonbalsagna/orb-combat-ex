@@ -1,0 +1,41 @@
+World: beam_depth, mends from the helper's read: the struggle's rings too; with depth on nothing changes; the check's near house inside the blast. On top of 1 to 4. NOT parsed, not run.
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index b739063..bc88dc2 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -994,7 +994,7 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 		var d: float = absf(SimWrap.sdx(x, b.x)) - b.w / 2.0
+ 		if d > r:
+ 			continue
+-		if not is_nan(zAt):
++		if not is_nan(zAt) and not S.depthOn:   # with depth on a beam has no depth of its own yet (oz, zs are never set): the rule below measures from the firer
+ 			# A beam's pass (craters.json beamDepth): it harms what it passes near, measured from its own depth at the spot, not every row behind it.
+ 			var bg: float = maxf(0.0, absf(zAt - b.z) - SimBox.halfZ(b)) / WorldCraters.beamDepthReach(int(cause.tier) if (cause != null and "tier" in cause) else 1)
+ 			d = SimDetMath.hypot(maxf(d, 0.0), bg)
+diff --git a/sim/world/struggle_meet.gd b/sim/world/struggle_meet.gd
+index d7b47df..ee33688 100644
+--- a/sim/world/struggle_meet.gd
++++ b/sim/world/struggle_meet.gd
+@@ -225,7 +225,8 @@ static func ring(S: SimState, ev: Dictionary, frac: float) -> Dictionary:
+ 			best = f
+ 			bestCap = maxi(1, int(SimMathx.jround(float(f.ld.beamLevelCapShare[ix]) * float(WorldStructures.ringCount(S)))))
+ 	# one ring is one hit, by the stronger of the two beams: the same call a beam's blast makes (a standing building is left at leaveFrac of its hit points, the next ring may take it)
+-	hurt = WorldStructures.damageArea(S, x, y, r, bestD, best, false, 0.0, bestCap, 0.25, 1.0, "none")
++	var zAt: float = float(ev.get("z", 0.0)) if WorldCraters.parsed().has("beamDepth") else NAN   # craters.json beamDepth: the ring harms what is near it, from its own depth
++	hurt = WorldStructures.damageArea(S, x, y, r, bestD, best, false, 0.0, bestCap, 0.25, 1.0, "none", zAt)
+ 	SimFx.cue(S, S.fighters[int(ev.a.slot)], "struggle_ring", "", "")
+ 	var e = S.out.fx[S.out.fx.size() - 1]
+ 	e.x = x
+diff --git a/sim/world/tools/beam_depth_check.gd b/sim/world/tools/beam_depth_check.gd
+index 4f6933e..efdfa35 100644
+--- a/sim/world/tools/beam_depth_check.gd
++++ b/sim/world/tools/beam_depth_check.gd
+@@ -42,7 +42,7 @@ func _initialize() -> void:
+ 	var block: Dictionary = j.get("beamDepth", {}).duplicate(true)
+ 	block["enabled"] = true
+ 	print("beam depth check: the data file has it %s" % ("on" if WorldCraters.parsed().has("beamDepth") else "off"))
+-	for house in [["near", 0.0, 300.0], ["far", 1100.0, 2000.0]]:
++	for house in [["near", 0.0, 250.0], ["far", 1100.0, 2000.0]]:
+ 		var off: Array = _blow(house[1], house[2], {})
+ 		var on: Array = _blow(house[1], house[2], block)
+ 		if off[0] < 0.0:
