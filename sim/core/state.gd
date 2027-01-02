@@ -103,6 +103,7 @@ var slipOn: bool = false              # ... the slip's brake: power.json's dash.
 var pace: String = ""                # the pack's attack speed this match plays (SimHorde.paceOf): the setup's "pace", a set of horde.json pace.sets; "" the file's own numbers
 var hordeOn: bool = false             # the horde (sim/core/horde.gd): data/fight/horde.json's switch, or the setup's "horde"
 var horde = null                      # ... HordeRun while S.hordeOn, null otherwise
+var hordePlaces: int = 3            # ... its enemy places in this match (setup "places", SimHorde.placesOf); 3 when absent, and hashed only when it isn't 3
 var meetOn: bool = false              # the projectile meeting (sim/core/meet.gd): data/fight/meet.json's switch, or the setup's "meet"; off
 var jugOn: bool = false               # the pack's juggle (sim/core/juggle.gd): data/fight/horde.json juggle.enabled, or the setup's "juggle", in a horde match only; off
 var pairOn: bool = false             # two bodies held together (sim/core/pair.gd): data/fight/pair.json's switch, or the setup's "pair"; off, nothing is read and nothing is hashed
