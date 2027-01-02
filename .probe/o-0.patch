@@ -1,0 +1,31 @@
+diff --git a/sim/director/tools/quick_tap_check.gd b/sim/director/tools/quick_tap_check.gd
+index 9799aeb..2bf4448 100644
+--- a/sim/director/tools/quick_tap_check.gd
++++ b/sim/director/tools/quick_tap_check.gd
+@@ -416,7 +416,7 @@ func _whom() -> void:
+ 
+ # ------------------------------------------------------------------------------------------- an enemy lying open as you press (juggle.pressKeeps)
+ 
+-## One broken open that came down `wait` ticks ago, seat 0 `side` bh beside it: [the match, it's still lying there broken open].
++## One broken open that came down `wait` ticks ago, seat 0 `side` bh beside it: [the match, it's still lying there broken open, its body (with the flight slots on it's no longer in the place it was broken in)].
+ func _down(wait: int, side: float) -> Array:
+ 	var S := _stage()
+ 	var A = S.fighters[0]
+@@ -438,7 +438,7 @@ func _down(wait: int, side: float) -> Array:
+ 	S.horde.mark[0] = S.fighters.find(M)
+ 	S.out.fx.clear()
+ 	S.out.feed.clear()
+-	return [S, since >= wait and DirHorde.broken(M) and DirHorde._onGround(M)]
++	return [S, since >= wait and DirHorde.broken(M) and DirHorde._onGround(M), M]
+ 
+ 
+ ## A tap of `who` with the stick at `at` at that one, the switch v. spoil: the tick the blow is spoiled on, as a hit on the player would; -1 never. got: the blow got off at it; end: "land", "whiff" or "";
+@@ -448,7 +448,7 @@ func _atLying(v: int, who: String, at: Array, wait: int, side: float, spoil: int
+ 	var d: Array = _down(wait, side)
+ 	var S: SimState = d[0]
+ 	var A = S.fighters[0]
+-	var M = S.fighters[SimHorde.seats]
++	var M = d[2]
+ 	var r := {"got": false, "end": "", "t": -1, "own": DirHorde._tg(M, DirHorde.T_JG) - 1 - S.tick, "gone": -1, "others": 0}
+ 	if d[1]:
+ 		for t in range(70):
