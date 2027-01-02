@@ -1,0 +1,23 @@
+World: landing_reach_check's bar as the EP set it (1 January): per form, within the reach at least 8 in 10 of today's felled, and everything together at least two thirds. On top of 1-landing-reach.patch (054c4c6a9a15). NOT parsed since this change.
+diff --git a/sim/world/tools/landing_reach_check.gd b/sim/world/tools/landing_reach_check.gd
+index df93c43..363e2d9 100644
+--- a/sim/world/tools/landing_reach_check.gd
++++ b/sim/world/tools/landing_reach_check.gd
+@@ -3,7 +3,6 @@ extends SceneTree
+ ## down into a downtown twice, at forms 1 to 4, with the limit off and on.
+ ##   godot --headless --path . --script res://sim/world/tools/landing_reach_check.gd
+ const BH: float = 75.0
+-const LEAST: float = 0.85   # a downtown stretch fells no less than this share of today's, at each form (the EP, 1 January 2027)
+ const STRETCH: Array = [0.0, -12.0, 12.0, -6.0, 6.0, 0.0]   # the landings of one stretch, body heights from the densest spot
+ 
+ var fails: int = 0
+@@ -101,7 +100,8 @@ func _init() -> void:
+ 		print("     form %d: houses hurt %d off, %d on (kept %.0f in 100); felled %d off, %d on; past the reach %d off, %d on; %d houses within 20 bh of the spot" % [t, off.hurt, on.hurt, 100.0 * kept, off.felled, on.felled, off.far, on.far, off.houses])
+ 		print("     form %d: felled within the reach of a landing: %d off, %d on" % [t, off.inFelled, on.inFelled])
+ 		_say(int(off.felled) > 0, "form %d: today the stretch brings houses down at all (%d)" % [t, off.felled])
+-		_say(float(on.felled) >= LEAST * float(off.felled), "form %d: a downtown stretch fells at least %.0f in 100 of today's (%d of %d)" % [t, 100.0 * LEAST, on.felled, off.felled])
++		_say(5 * int(on.inFelled) >= 4 * int(off.inFelled), "form %d: within the reach the stretch fells at least 8 in 10 of today's (%d of %d)" % [t, on.inFelled, off.inFelled])
++		_say(3 * int(on.felled) >= 2 * int(off.felled), "form %d: and everything together at least two thirds (%d of %d)" % [t, on.felled, off.felled])
+ 		_say(int(on.far) == 0, "form %d: with the limit on no house %.0f bh or more away is hurt (%d)" % [t, FAR / BH, on.far])
+ 		_say(off.ground == on.ground, "form %d: the crater is the same byte for byte" % t)
+ 	_say(farOff > 0, "control: with the limit off some house %.0f bh or more away is hurt (%d)" % [FAR / BH, farOff])
