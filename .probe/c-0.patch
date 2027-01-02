@@ -1,0 +1,256 @@
+diff --git a/audio/audio_horde.gd b/audio/audio_horde.gd
+index 3ea1bf6f7..b5ff63499 100644
+--- a/audio/audio_horde.gd
++++ b/audio/audio_horde.gd
+@@ -550,7 +550,11 @@ func rule_for(kind: String, text: String, source: String) -> Dictionary:
+ 		if source == "" and (String(key).ends_with("/") or String(key) == "*/"):
+ 			continue
+ 		if R.has(key):
+-			return R[key]
++			var r: Dictionary = R[key]
++			if r.has("whole_cap") and bool(cfg.get("layers_whole", {}).get("enabled", false)):
++				r = r.duplicate()      # both layers play: a cap of one let the second take the first one's voice
++				r["cap"] = r.whole_cap
++			return r
+ 	return {}
+ 
+ 
+diff --git a/audio/data/horde_cues.json b/audio/data/horde_cues.json
+index e5fbcf1e8..d8ec227f1 100644
+--- a/audio/data/horde_cues.json
++++ b/audio/data/horde_cues.json
+@@ -32,6 +32,7 @@
+     "floor_ticks": 180, "tell_rank": 66, "tell_ticks": 20, "wait_most": 90,
+     "stakes": {"sound": "inset.stakes", "gain_db": -6.0, "priority": 52, "cls": "inset.stakes", "cap": 1},
+     "awesome": {"sound": "inset.awesome", "gain_db": -6.0, "priority": 52, "cls": "inset.awesome", "cap": 1}},
++  "layers_whole": {"_": "A sound of two layers whose class lets one voice play loses a layer: the second takes the first one's voice. On, such a rule plays under its own whole_cap (audio_horde.gd rule_for; docs/audio/pile-on-warnings.md).", "enabled": false},
+   "cues": {
+     "horde_charge": {
+       "start": {"silent": "nothing at the press: a tap is thrown a tick or two later and sounds as it did; a hold is heard from its first stage"},
+@@ -86,7 +87,7 @@
+     },
+     "horde_wind": {
+       "*": {"layers": [{"sound": "windup.medium", "gain_db": -13.0, "pitch": 1.15}], "kind": "actor", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "priority": 42, "cls": "horde.wind", "cap": 3},
+-      "*/behind": {"layers": [{"sound": "windup.medium", "gain_db": -7.0, "pitch": 0.85}, {"sound": "beam.count", "gain_db": -9.0, "pitch": 0.8}], "priority": 66, "cls": "horde.behind", "cap": 1, "caption": "[attack from behind]"}
++      "*/behind": {"layers": [{"sound": "windup.medium", "gain_db": -7.0, "pitch": 0.85}, {"sound": "beam.count", "gain_db": -9.0, "pitch": 0.8}], "priority": 66, "cls": "horde.behind", "cap": 1, "whole_cap": 6, "caption": "[attack from behind]"}
+     },
+     "horde_pack": {
+       "hit": {"silent": "the blow's own damage makes its hit sound (the brawl's)"},
+@@ -131,7 +132,7 @@
+       "*": {"layers": [{"sound": "horde.heart", "gain_db": -2.0, "pitch": 0.8}], "priority": 94, "cls": "coop.brink", "cap": 1, "caption": "[nearly beaten]"}
+     },
+     "horde_down": {
+-      "*": {"layers": [{"sound": "horde.down", "gain_db": -3.0, "pitch": 1.0}, {"sound": "impact.heavy", "gain_db": -7.0, "pitch": 0.6}], "priority": 90, "cls": "horde.down", "cap": 1, "caption": "[down]"}
++      "*": {"layers": [{"sound": "horde.down", "gain_db": -3.0, "pitch": 1.0}, {"sound": "impact.heavy", "gain_db": -7.0, "pitch": 0.6}], "priority": 90, "cls": "horde.down", "cap": 1, "whole_cap": 2, "caption": "[down]"}
+     },
+     "horde_up": {
+       "*": {"layers": [{"sound": "horde.up", "gain_db": -6.0, "pitch": 1.0}], "priority": 70, "cls": "horde.up", "cap": 1, "caption": "[back up]"}
+@@ -166,8 +167,8 @@
+     },
+     "horde_shrug": {"*": {"silent": "a winding-up grunt shrugs a light off: the light is already heard; a thud of its own waits for Orb to play it"}},
+     "horde_over": {
+-      "cleared": {"layers": [{"sound": "horde.wave", "gain_db": -6.0, "pitch": 1.25}, {"sound": "horde.up", "gain_db": -8.0, "pitch": 1.2}], "priority": 85, "cls": "horde.over", "cap": 1, "ambient": true},
+-      "down": {"layers": [{"sound": "horde.down", "gain_db": -2.0, "pitch": 0.8}, {"sound": "arena.shift", "gain_db": -6.0, "pitch": 0.6}], "priority": 85, "cls": "horde.over", "cap": 1, "ambient": true},
++      "cleared": {"layers": [{"sound": "horde.wave", "gain_db": -6.0, "pitch": 1.25}, {"sound": "horde.up", "gain_db": -8.0, "pitch": 1.2}], "priority": 85, "cls": "horde.over", "cap": 1, "whole_cap": 2, "ambient": true},
++      "down": {"layers": [{"sound": "horde.down", "gain_db": -2.0, "pitch": 0.8}, {"sound": "arena.shift", "gain_db": -6.0, "pitch": 0.6}], "priority": 85, "cls": "horde.over", "cap": 1, "whole_cap": 2, "ambient": true},
+       "time": {"layers": [{"sound": "arena.shift", "gain_db": -6.0, "pitch": 0.55}], "priority": 85, "cls": "horde.over", "cap": 1, "ambient": true}
+     }
+   },
+diff --git a/audio/tools/warning_check.gd b/audio/tools/warning_check.gd
+new file mode 100644
+index 000000000..e80ae0b90
+--- /dev/null
++++ b/audio/tools/warning_check.gd
+@@ -0,0 +1,136 @@
++extends SceneTree
++## The Pile-On's warnings by ear: how many of the cues' voices really play when enemies wind up together (docs/audio/pile-on-warnings.md).
++## It counts voices in the real player, not cues made: a class cap can take a layer after the cue was made.
++## bash tools/godot-run.sh --headless --script res://audio/tools/warning_check.gd
++
++var bank: AudioBank
++var vo: AudioVoices
++var ac: AudioCues
++var S: SimState
++var fails: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print("%s  %s" % ["ok  " if c else "FAIL", what])
++	if not c:
++		fails += 1
++
++
++func _initialize() -> void:
++	_run.call_deferred()
++
++
++## The voices playing after `events` are said on one tick, as "sound class pitch".
++func say(events: Array) -> Array:
++	for p in vo._pool:
++		p.stop()
++	ac.reset(41)
++	for c in ac.consume(S, events):
++		vo.play(c, S.fighters[0].x)
++	var out: Array = []
++	for i in range(vo._pool.size()):
++		if vo._pool[i].playing and String(vo._meta[i].cls).begins_with("horde."):
++			out.append("%s %.2f" % [vo._meta[i].cls, vo._pool[i].pitch_scale])
++	return out
++
++
++func cue(kind: String, text: String, source: String, n: int) -> Array:
++	var out: Array = []
++	for i in range(n):
++		var e := SimState.FxEvent.new()
++		e.type = "cue"
++		e.kind = kind
++		e.text = text
++		e.source = source
++		e.actor = float(mini(SimHorde.seats + i, S.fighters.size() - 1))
++		out.append(e)
++	return out
++
++
++func _run() -> void:
++	bank = AudioBank.new()
++	S = SimCore.createSim()
++	SimCore.newMatch(S, 41, {"p1": false, "p2": true}, {"v2": [true, true], "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "horde": true})
++	vo = AudioVoices.new(bank)
++	root.add_child(vo)
++	await process_frame
++	ac = AudioCues.new(bank)
++	DirHorde._c().play.rear["enabled"] = false      # the warning from behind as main and the testers' copy have it
++	for f in S.fighters:
++		f.x = S.fighters[0].x
++	print("horde %s, %d bodies" % [str(S.hordeOn), S.fighters.size()])
++	var key: String = String(S.fighters[0].keys)
++	var W: Dictionary = ac.horde.cfg.get("layers_whole", {})
++	var plain: Array = say(cue("horde_wind", key, "", 3))
++	ok(plain.size() == 3, "three wind-ups on one tick are three voices: %s" % str(plain))
++	var down: Array = [["a warning from behind", "horde_wind", key, "behind", 1, 2], ["three from behind on one tick", "horde_wind", key, "behind", 3, 6], ["down", "horde_down", "", "", 1, 2], ["over, cleared", "horde_over", "cleared", "", 1, 2]]
++	for on in [false, true]:
++		ac.horde.cfg["layers_whole"] = {"enabled": on}
++		for row in down:
++			var got: Array = say(cue(row[1], row[2], row[3], row[4]))
++			if on:
++				ok(got.size() == row[5], "switch on, %s: all %d layers play: %s" % [row[0], row[5], str(got)])
++			else:
++				ok(got.size() == 1, "switch off (the control: today's fault), %s: one voice only: %s" % [row[0], str(got)])
++	ac.horde.cfg["layers_whole"] = W
++	_ears(key)
++	print("WARNING CHECK: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++## Wind-ups `n` of them said on one tick by enemies `up` body heights above the target, played as the ticks come:
++## [tick, sound, class, pitch] for every cue sounded, and in `playing` the warning voices at the end.
++var playing: Array = []
++
++
++func wind(n: int, key: String, up: float, fill: int = 0) -> Array:
++	for p in vo._pool:
++		p.stop()
++	ac.reset(41)
++	for i in range(3):
++		S.fighters[SimHorde.seats + i].y = S.fighters[0].y + up * DirBands.BH
++	for i in range(fill):
++		vo.play(ac.make_cue("impact.heavy", S.fighters[0].x, S.fighters[0].y, -6.0, 1.0, 60, "Sfx", "", 0, "", S), S.fighters[0].x)
++	var out: Array = []
++	var ev: Array = cue("horde_wind", key, "", n)
++	for t in range(30):
++		S.tick = 1000 + t
++		for c in ac.consume(S, ev if t == 0 else []):
++			if String(c.cls).begins_with("horde."):
++				out.append([t, c.sound, c.cls, snappedf(c.pitch, 0.01)])
++				vo.play(c, S.fighters[0].x)
++	playing = []
++	for i in range(vo._pool.size()):
++		if vo._pool[i].playing and String(vo._meta[i].cls) in ["horde.wind", "horde.knock"]:
++			playing.append(String(vo._meta[i].cls))
++	return out
++
++
++func _ears(key: String) -> void:
++	var was: Dictionary = ac.horde.cfg.get("ears", {})
++	if was.is_empty():
++		print("(no `ears` in the data: the rows by ear are not run)")
++		return
++	var E: Dictionary = was.duplicate(true)
++	E["enabled"] = false
++	ac.horde.cfg["ears"] = E
++	var off: Array = wind(3, key, 0.0)
++	ok(off.size() == 3 and off.all(func(r): return r[0] == 0 and r[1] == "windup.medium"), "switch off (the control: today), three at once start on one tick with one sound: %s" % str(off))
++	var off_up: Array = wind(1, key, 3.0)
++	ok(off_up.size() == 1 and off_up[0][1] == "windup.medium", "switch off (the control), from above sounds as from ahead: %s" % str(off_up))
++	E["enabled"] = true
++	var on: Array = wind(3, key, 0.0)
++	var knocks: Array = on.filter(func(r): return r[2] == "horde.knock")
++	var ticks: Array = knocks.map(func(r): return r[0])
++	ok(knocks.size() == 3 and ticks == [0, int(E.step_ticks), 2 * int(E.step_ticks)], "switch on, three at once are counted out, a knock each, %d ticks apart: %s" % [int(E.step_ticks), str(ticks)])
++	var pitches: Array = knocks.map(func(r): return r[3])
++	ok(pitches.size() == 3 and absf(pitches[1] - pitches[0]) > 0.1 and absf(pitches[2] - pitches[0]) > 0.1 and absf(pitches[2] - pitches[1]) > 0.1, "each at its own pitch: %s" % str(pitches))
++	ok(playing.size() == 6, "three warnings hold six voices, none taken: %s" % str(playing))
++	for row in [["above", 3.0, "horde.wind.above"], ["below", -3.0, "horde.wind.below"], ["ahead", 0.0, "windup.medium"]]:
++		var got: Array = wind(1, key, row[1])
++		ok(got.any(func(r): return r[1] == row[2]), "switch on, from %s: %s" % [row[0], str(got.map(func(r): return r[1]))])
++	# what gives way in a full pool: read, not a bar
++	for fill in [10, 12, 14, 16]:
++		wind(3, key, 0.0, fill)
++		print("with %d louder voices already sounding, three warnings hold %d of six (dropped %s)" % [fill, playing.size(), str(vo.dropped)])
++	ac.horde.cfg["ears"] = was
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index ed9c0afc7..db5b7a097 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "layers_whole"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/tools/schemas/audio-horde-cues.schema.json b/tools/schemas/audio-horde-cues.schema.json
+index b21210a59..0561bcbc5 100644
+--- a/tools/schemas/audio-horde-cues.schema.json
++++ b/tools/schemas/audio-horde-cues.schema.json
+@@ -13,6 +13,7 @@
+     "sounds"
+   ],
+   "properties": {
++    "layers_whole": {"type": "object", "additionalProperties": false, "required": ["enabled"], "properties": {"_": {"type": "string"}, "enabled": {"type": "boolean"}}},
+     "schema": {
+       "const": 1
+     },
+@@ -73,7 +74,8 @@
+               "type": "string",
+               "minLength": 1
+             },
+-            "cap": {
++            "whole_cap": {"type": "integer", "minimum": 1},
++          "cap": {
+               "type": "integer",
+               "minimum": 1
+             },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d375..35d290bed 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1499,6 +1499,15 @@
+       "to": true,
+       "needs": ["planet_change"]
+     },
+-    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true}
++    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true},
++    {
++      "id": "layers_whole",
++      "what": "Pile-On's two-part sounds (the warning from behind, going down, the fight's end) play both parts; today one takes the other's voice",
++      "owner": "Audio and Music (docs/audio/pile-on-warnings.md)",
++      "file": "audio/data/horde_cues.json",
++      "path": ["layers_whole", "enabled"],
++      "from": false,
++      "to": true
++    }
+   ]
+ }
