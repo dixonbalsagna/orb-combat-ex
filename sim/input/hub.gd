@@ -324,6 +324,7 @@ func _pad(dev: int, slot: int) -> SimLayout:
 		_pad_key[dev] = str(pad_identity.call(dev))
 	if not pads.has(dev):
 		pads[dev] = SimLayout.new(SimInputData.preset(_hand_preset(pad_preset_of(slot), slot), _me(slot)))
+		_apply_hold_styles(pads[dev], slot)   # before the press that made it: a toggled guard toggles on a new pad's first press too
 	return pads[dev]
 
 
@@ -754,6 +755,7 @@ func intent(slot: int) -> SimIntent:
 				pads[d].set_mode_style(style)
 				pads[d].set_stance_oneshot(stance_oneshot_of(slot))
 				pads[d].set_sent(bool(sent_pref[slot]))
+				pads[d].guard_down = bool(_guard_down[slot])
 				pads[d].set_send(int(send_pref[slot]))
 				pads[d].set_latch_charge(latch_charge_of(slot))
 				pads[d].set_charges_off(charges_off_of(slot))
@@ -782,6 +784,7 @@ func intent(slot: int) -> SimIntent:
 			kl.set_mode_style(style)
 			kl.set_stance_oneshot(stance_oneshot_of(slot))
 			kl.set_sent(bool(sent_pref[slot]))
+			kl.guard_down = bool(_guard_down[slot])
 			kl.set_send(int(send_pref[slot]))
 			kl.set_latch_charge(latch_charge_of(slot))
 			kl.set_charges_off(charges_off_of(slot))
@@ -1096,6 +1099,14 @@ func on_events(events: Array, S: SimState = null, end_sure: bool = true) -> void
 				_let_go_both()
 				return
 		return
+	for s in range(2):
+		_guard_down[s] = DirHorde.guardDown(S, S.fighters[s]) or DirFinish.holding(S.fighters[s])
+		# The layout hears it at once: a press is acted on as it arrives, before the next tick is built.
+		if slot_device[s] == "pad":
+			if pads.has(slot_pad[s]):
+				pads[slot_pad[s]].guard_down = _guard_down[s]
+		elif slot_device[s] != "touch":
+			_kb_layout(s).guard_down = _guard_down[s]
 	if S.game.ko == null:
 		_ko_put = false
 	elif end_sure and not _ko_put:
@@ -1103,6 +1114,7 @@ func on_events(events: Array, S: SimState = null, end_sure: bool = true) -> void
 		_let_go_both()
 
 
+var _guard_down: Array = [false, false]   # per slot, read after each step: own blow has the guard down, or a last hit holds them (a toggled guard pressed then stays on)
 var _ko_put: bool = false   # this KO has put the toggled holds away (once: a toggle pressed after it is the player's own)
 
 

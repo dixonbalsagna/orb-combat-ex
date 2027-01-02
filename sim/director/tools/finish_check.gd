@@ -2887,7 +2887,8 @@ func _cutRow() -> void:
 	var bad: Array = []
 	for w in LEFT5:
 		var still: Dictionary = {}
-		for how in ["nothing", "hit", "guard", "dodge back", "dodge through"]:
+		for how in ["nothing", "hit", "guard", "dodge back", "dodge through", "a small hit, spoils on", "a bruiser's hit, spoils on"]:   # (horde.json spoils, docs/design/swarm.md section 3: a small blow ends nothing, a bruiser's the stop, as any did)
+			DirHorde.setSpoilsForce(1 if how.ends_with("spoils on") else 0)
 			var S := _scene(soil, 5.0)
 			var o: int = _other(S, 1.4)
 			var loose: Array = [-1]
@@ -2898,7 +2899,7 @@ func _cutRow() -> void:
 				i.my = float(w[2]) if t <= 3 else 0.0
 				if since < 1 or how == "nothing":
 					return
-				i.light = since == 1 or (since == 5 and how != "hit")   # one X before the dodge or the guard, and one after
+				i.light = since == 1 or (since == 5 and how != "hit" and not how.ends_with("spoils on"))   # one X before the dodge or the guard, and one after
 				i.guard = since >= 2 and since <= 4 and how == "guard"
 				i.guardPress = since == 2 and how == "guard"
 				i.dodge = since == 2 and how.begins_with("dodge")
@@ -2912,13 +2913,16 @@ func _cutRow() -> void:
 				if r.hit >= 0 and t == int(r.hit) + 3 and how != "nothing":
 					S2.fighters[o].hd.phase = 3
 					S2.fighters[o].hd.at = S2.tick + 1
+					S2.fighters[o].hd.kind = 2 if how.begins_with("a bruiser") else 1
 			var r: Dictionary = _feel(S, soil, 5.0, 1.0, play, 60, true, each)
 			var went: int = int(r.left) - int(r.hit)
 			var ok: bool = r.hit >= 0
 			if how == "nothing":
 				still = r
 				ok = ok and went == n and loose[0] == n
-			elif how == "hit":
+			elif how.begins_with("a small"):   # (the stop runs its length, and the X pressed in it is thrown as it ends)
+				ok = ok and went == n and loose[0] == n and not r.starts.is_empty() and int(r.starts[0][0]) == int(r.left) and r.way == still.way
+			elif how == "hit" or how.begins_with("a bruiser"):
 				ok = ok and went == 3 and loose[0] == 3 and not r.starts.is_empty() and int(r.starts[0][0]) == int(r.left)
 			else:   # (the X before it is off; the X after it is thrown on its own tick, but for the one who guarded: the pack blow's guard still holds them)
 				ok = ok and went == n and loose[0] == 2 and (r.starts.is_empty() if how == "guard" else not r.starts.is_empty() and int(r.starts[0][0]) == int(r.hit) + 5)
@@ -2927,6 +2931,7 @@ func _cutRow() -> void:
 				res.append("%s: the striker free after %d, the body gone after %d" % [how, loose[0], went])
 			if not ok:
 				bad.append([w[0], how, loose[0], went, r.way, r.starts, r.vx, r.vy, still.get("vx"), still.get("vy")])
+	DirHorde.setSpoilsForce(-1)
 	_ok(bad.is_empty(), "a hit, a guard and a dodge in the stop, five ways (%s) %s" % ["; ".join(PackedStringArray(res)), str(bad.slice(0, 5))])
 
 
@@ -3029,6 +3034,7 @@ func _nobody() -> void:
 
 ## Online, a late input takes the match back into a finish: from a snapshot on every tick, before the press to after the send, the same inputs give the same match.
 func _rewind() -> void:
+	DirHorde.setSpoilsForce(0)   # (one of them is cut short by a small enemy's hit: with horde.json spoils on it isn't)
 	var S0 := _scene(0.0, 3.0)
 	var soil: float = _soilX(S0)
 	var bad: Array = []

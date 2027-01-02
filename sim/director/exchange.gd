@@ -1110,6 +1110,8 @@ static func _transforms(S: SimState) -> void:
 			S.dirS.cool = SimMathx.jmax(S.dirS.cool, hold)
 			DirPress.onCool(S)   # (a live form step's hold holds a player too)
 			f.stunTicks = maxi(f.stunTicks, int(pz.ticks))
+			if S.hordeOn and DirSwarm.on():
+				DirSwarm.changes(S, f, int(pz.ticks))   # Pile-On as a swarm (off on main): none of this player's enemies lands a blow while it's held
 		if int(pz.get("version", SimPause.LIVE)) != SimPause.LIVE:
 			DirSwing.atPause(S, f)   # a form's pause: nothing moves, so it's the easiest place to turn
 		DirCalm.atPause(S, f, pz)   # the calm-moment turn's first moment (Game Design's 5a): a pausing step, the pivot fixed as it starts

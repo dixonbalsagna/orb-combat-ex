@@ -6,5 +6,9 @@
   "hz.swing_bruiser": {"dur":24,"phases":[{"pose":"hz.swing_bruiser.top","ticks":1},{"pose":"hz.swing_bruiser.swing","ticks":4},{"pose":"hz.swing_bruiser.hang","w":1}],"_wave":"horde1","name":"swing_bruiser","alt":null},
   "hz.wind_speed": {"dur":12,"phases":[{"pose":"hz.wind_speed.crouch","w":1},{"pose":"hz.wind_speed.coil","ticks":4}],"_wave":"horde1","name":"wind_speed","alt":null},
   "hz.swing_speed": {"dur":24,"phases":[{"pose":"hz.swing_speed.coil","ticks":1},{"pose":"hz.swing_speed.lunge","ticks":3},{"pose":"hz.swing_speed.hang","w":1}],"_wave":"horde1","name":"swing_speed","alt":null},
-  "hz.fell": {"dur":15,"phases":[{"pose":"hz.fell.whip","ticks":4},{"pose":"hz.fell.over","ticks":6},{"pose":"hz.fell.hit","ticks":5}],"_wave":"horde1","name":"fell","alt":null}
+  "hz.fell": {"dur":15,"phases":[{"pose":"hz.fell.whip","ticks":4},{"pose":"hz.fell.over","ticks":6},{"pose":"hz.fell.hit","ticks":5}],"_wave":"horde1","name":"fell","alt":null},
+  "hz.post_wind_fodder": {"dur":24,"phases":[{"pose":"hz.post_wind_fodder.go","ticks":6},{"pose":"hz.post_wind_fodder.top","w":1}],"_wave":"horde1","name":"post_wind_fodder","alt":null},
+  "hz.post_wind_bruiser": {"dur":32,"phases":[{"pose":"hz.post_wind_bruiser.go","ticks":6},{"pose":"hz.post_wind_bruiser.top","w":1}],"_wave":"horde1","name":"post_wind_bruiser","alt":null},
+  "hz.post_wind_speed": {"dur":24,"phases":[{"pose":"hz.post_wind_speed.go","ticks":6},{"pose":"hz.post_wind_speed.top","w":1}],"_wave":"horde1","name":"post_wind_speed","alt":null},
+  "hz.post_wind_above": {"dur":24,"phases":[{"pose":"hz.post_wind_above.go","ticks":6},{"pose":"hz.post_wind_above.top","w":1}],"_wave":"horde1","name":"post_wind_above","alt":null}
  }}

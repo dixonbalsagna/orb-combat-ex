@@ -31,6 +31,14 @@
         "stick_turn_deg": {"type": "number", "minimum": 10, "maximum": 180}
       }
     },
+    "posts": {"type": "object", "additionalProperties": false, "patternProperties": {"^_": true}, "description": "The swarm's posts and wind-ups (docs/animation/pile-on-posts.md).",
+      "required": ["enabled", "weight", "in_ticks", "hold", "above_bh", "below_bh", "far_bh", "close_bh", "step_speed", "step_lean", "calm_bob", "kinds", "close", "off", "shoulder", "above", "below", "far", "wind", "wind_above", "held"],
+      "properties": {"enabled": {"type": "boolean"}, "weight": {"type": "number", "minimum": 0, "maximum": 1}, "in_ticks": {"type": "integer", "minimum": 1}, "hold": {"type": "integer", "minimum": 0},
+        "above_bh": {"type": "number"}, "below_bh": {"type": "number"}, "far_bh": {"type": "number"}, "close_bh": {"type": "number"}, "step_speed": {"type": "number", "exclusiveMinimum": 0}, "step_lean": {"type": "number"}, "calm_bob": {"type": "number", "minimum": 0, "maximum": 1},
+        "kinds": {"type": "object", "additionalProperties": false, "patternProperties": {"^(fodder|bruiser|speedster)$": {"type": "object", "additionalProperties": false, "properties": {"ticks_mul": {"type": "number", "exclusiveMinimum": 0}, "dy_mul": {"type": "number"}, "step": {"type": "number"}, "pose": {"type": "object", "additionalProperties": {"type": "string"}}}}}},
+        "close": {"$ref": "#/$defs/post"}, "off": {"$ref": "#/$defs/post"}, "shoulder": {"$ref": "#/$defs/post"}, "above": {"$ref": "#/$defs/post"}, "below": {"$ref": "#/$defs/post"}, "far": {"$ref": "#/$defs/post"},
+        "wind": {"$ref": "#/$defs/kinds"}, "wind_above": {"type": "object", "additionalProperties": false, "properties": {"fodder": {"type": "string"}, "bruiser": {"type": "string"}, "speedster": {"type": "string"}}},
+        "held": {"type": "object", "additionalProperties": false, "required": ["from_tick", "tighten", "tremble", "shake", "tremble_ticks"], "properties": {"from_tick": {"type": "integer", "minimum": 0}, "tighten": {"type": "number"}, "tremble": {"type": "number"}, "shake": {"type": "number"}, "tremble_ticks": {"type": "integer", "minimum": 2}}}}},
     "juggle": {
       "type": "object",
       "additionalProperties": false,
@@ -176,6 +184,7 @@
   "patternProperties": {"^_": true},
   "additionalProperties": false,
   "$defs": {
+    "post": {"type": "object", "additionalProperties": false, "required": ["pose", "ticks", "dy"], "properties": {"pose": {"type": "string"}, "ticks": {"type": "number", "exclusiveMinimum": 0}, "dy": {"type": "number"}}},
     "juggle_order": {"type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true, "items": {"type": "string"}},
     "juggle_piece": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string"}},
     "kinds": {

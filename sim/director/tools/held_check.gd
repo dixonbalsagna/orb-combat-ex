@@ -304,7 +304,25 @@ func _mash() -> void:
 
 ## What stops it: a hit on the player, at once; the enemy past 1.5 bh or gone; and it never moves on to someone else.
 func _stops() -> void:
-	# a hit: the small enemy's own blow lands on tick 30
+	# a hit: an enemy's own blow lands on tick 30. With horde.json spoils on (docs/design/swarm.md section 3) a small one stops nothing, and a bruiser's does
+	for q in [[1, "a small enemy's"], [3, "a fast one's"], [2, "a bruiser's"]]:
+		DirHorde.setSpoilsForce(1)
+		var U: SimState = _scene(1, 1000.0, 1.0, 1, false, 12.0, [[int(q[0]), -1.0]])
+		var s: Dictionary = _play(U, func(t): return _x(t, 0, 100), 120, func(Q, t):
+			if t == 28:
+				var f = Q.fighters[SimHorde.seats + 1]
+				f.x = SimWrap.wrap(Q.fighters[0].x + 0.9 * BH)
+				f.y = Q.fighters[0].y
+				f.hd.phase = 3
+				f.hd.at = Q.tick + 2)
+		var hit: Array = _cues(s, "horde_pack", "hit")
+		var on: int = s.throws.filter(func(p): return not hit.is_empty() and int(p[0]) > int(hit[0][0])).size()
+		var end: Array = _cues(s, "burst", "end")
+		if int(q[0]) == 2:
+			_ok(hit.size() == 1 and on == 0 and end.size() == 1 and String(end[0][4].cause) == "hit", "stops, spoils on: %s blow ends the flurry (%d blows after it)" % [q[1], on])
+		else:
+			_ok(hit.size() == 1 and on >= 5 and end.size() == 1 and String(end[0][4].cause) == "letgo", "stops, spoils on: %s blow lands and the flurry goes on till X is let go (%d blows after it, ended by %s)" % [q[1], on, String(end[0][4].cause) if end.size() == 1 else "-"])
+	DirHorde.setSpoilsForce(0)   # (the rows below: the rule as it was)
 	var S: SimState = _scene(1, 1000.0, 1.0, 1, false, 12.0, [[1, -1.0]])
 	var hitAt: Array = [-1]
 	var r: Dictionary = _play(S, func(t): return _x(t, 0, 200), 120, func(Q, t):
@@ -362,6 +380,7 @@ func _stops() -> void:
 		DirHorde._heldLanded(o, o.fighters[0], o.fighters[SimHorde.seats], 1, true)
 		last.append(DirHorde._tg(o.fighters[0], DirHorde.H_AT) != 0)
 	_ok(last == [true, false], "stops: a blow that ends the flurry itself (the last of the run) starts nothing more as it lands (%s)" % str(last))
+	DirHorde.setSpoilsForce(-1)
 
 
 ## Anything else pressed goes first, on its own tick: the flurry's blow on the way is called off, and X does nothing until pressed again.
