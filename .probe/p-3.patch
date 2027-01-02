@@ -1,0 +1,19 @@
+--- a/sim/director/tools/neutral_aim_check.gd
++++ b/sim/director/tools/neutral_aim_check.gd
+@@ -205,6 +205,8 @@
+ 	SimInputData.clear_overrides()
+ 	# --- the same promise on the readable beam, read from its line: at the rival on either side; held away, away from him
+ 	DirBeamSpace.setForce(1)
++	for s in [0, 1]:   # the rows above put the pad's strike button away again
++		SimInputData.set_overrides("arena", SimInputRemap.diff(a, rb["preset"]), s)
+ 	var at: bool = true
+ 	var off: bool = true
+ 	for dev in ["kb0", "kb1", "pad"]:
+@@ -218,6 +220,7 @@
+ 	ok(at, "readable beam, no direction held: it goes at the rival on either side, and the held aim stays none")
+ 	ok(off, "readable beam, control: a direction held away from a rival on the left goes right, away from him")
+ 	DirBeamSpace.setForce(-1)
++	SimInputData.clear_overrides()
+ 	DirStick.setForce(-1)
+ 	_computer()
+ 	print("NEUTRAL AIM: %d check(s) failed" % fails)
