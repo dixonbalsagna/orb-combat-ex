@@ -99,7 +99,9 @@
     "cap": 2,
     "move": {"sound": "ui.move", "gain_db": -6.0},
     "confirm": {"sound": "ui.confirm", "gain_db": -3.0},
-    "back": {"sound": "ui.back", "gain_db": -4.0}
+    "back": {"sound": "ui.back", "gain_db": -4.0},
+    "saved": {"sound": "ui.saved", "gain_db": -1.0, "own_player": true},
+    "not_saved": {"sound": "ui.unsaved", "gain_db": -1.0, "own_player": true}
   },
   "beds": {
     "wind": {
@@ -114,6 +116,12 @@
     }
   },
   "sounds": {
+    "ui.saved": {"rate": 32000, "variants": 1, "drive": 0, "peak_db": -10, "layers": [
+      {"type": "tone", "f": 440, "f_to": 440, "tau": 0.05, "attack": 0.004, "t60": 0.16, "gain": 0.9, "h2": 0.2},
+      {"type": "tone", "f": 660, "f_to": 660, "tau": 0.05, "attack": 0.004, "t60": 0.28, "gain": 1.0, "h2": 0.2, "at": 0.14}]},
+    "ui.unsaved": {"rate": 32000, "variants": 1, "drive": 0, "peak_db": -10, "layers": [
+      {"type": "tone", "f": 294, "f_to": 294, "tau": 0.05, "attack": 0.004, "t60": 0.16, "gain": 0.9, "h2": 0.2},
+      {"type": "tone", "f": 185, "f_to": 175, "tau": 0.05, "attack": 0.004, "t60": 0.28, "gain": 1.0, "h2": 0.35, "at": 0.14}]},
     "build.hit": {"rate": 24000, "variants": 3, "drive": 0.3, "peak_db": -5, "jitter": {"f": 0.08, "t60": 0.12, "gain": 0.1}, "layers": [
       {"type": "tone", "f": 110, "f_to": 48, "tau": 0.04, "attack": 0.002, "t60": 0.34, "gain": 1.0, "drive": 0.5, "h2": 0.25},
       {"type": "noise", "filter": "lp", "f": 700, "f_to": 220, "tau": 0.1, "q": 0.7, "attack": 0.002, "t60": 0.24, "gain": 0.8},
