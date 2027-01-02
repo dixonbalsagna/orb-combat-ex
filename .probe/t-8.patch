@@ -1,0 +1,31 @@
+diff --git a/sim/input/test/guard_toggle_blow_test.gd b/sim/input/test/guard_toggle_blow_test.gd
+index 1885999b3..46be0e68e 100644
+--- a/sim/input/test/guard_toggle_blow_test.gd
++++ b/sim/input/test/guard_toggle_blow_test.gd
+@@ -84,13 +84,25 @@ func _match_row() -> void:
+ 	pad.call("lb", false)
+ 	run.call(90)
+ 	var A = h.S.fighters[0]
+-	DirFinish._hold(h.S, A, h.S.fighters[1], 60, 0, false, 0, 0)   # staged: the finish's hold, as a last hit leaves it
++	h.S.jugOn = true    # the finish holds a juggled body, and its step runs only with juggling and its own switch on
++	DirFinish.force = 1
++	var M = null        # the finish holds a pack body: its step refuses a seat (SimJuggle.send, kind 0)
++	for f in h.S.fighters:
++		if f.hd != null and f.hd.kind != 0 and not f.out and f.hd.phase != 7:
++			M = f
++			break
++	ok(M != null, "last hit: there is an enemy of the pack to hold (without this the next two rows prove nothing)")
++	A.state = "free"    # a struck or busy striker lets its finish go on the next tick
++	A.stunTicks = 0
++	if M != null:
++		DirFinish._hold(h.S, A, M, 60, 0, false, 0, 0)   # staged: the finish's hold, as a last hit leaves it
+ 	run.call(1)
+ 	ok(DirFinish.holding(A) and A.input.guard, "last hit: they stand in the finish's hold with the toggled guard on (without this the next row proves nothing)")
+ 	pad.call("lb", true)
+ 	run.call(1)
+ 	ok(not DirFinish.holding(A) and A.input.guard, "last hit: a press of the toggled guard frees them on that tick, the guard up (held %s, guard %s)" % [str(DirFinish.holding(A)), str(A.input.guard)])
+ 	pad.call("lb", false)
++	DirFinish.force = -1
+ 	DirHorde.setSpoilsForce(-1)
+ 
+ 
