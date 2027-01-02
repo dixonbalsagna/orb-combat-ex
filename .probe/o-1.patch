@@ -1,0 +1,21 @@
+diff --git a/sim/core/tools/rush_over_check.gd b/sim/core/tools/rush_over_check.gd
+index 9768f37..7e4c22d 100644
+--- a/sim/core/tools/rush_over_check.gd
++++ b/sim/core/tools/rush_over_check.gd
+@@ -29,7 +29,7 @@ func _stage(over: bool, out: Dictionary) -> SimState:
+ 	var best: float = 0.0
+ 	var at: float = 0.0
+ 	for b in S.buildings:
+-		if not b.alive or WorldStructures.curH(b) <= best:
++		if not b.alive or WorldStructures.curH(b) <= best or not SimBox.span(b, A.z, SimDepth.rx, SimDepth.rz):   # it must reach his depth
+ 			continue
+ 		var ya: float = WorldTerrain.groundY(S, SimWrap.wrap(b.x - SIDE)) + 2.0 * BH
+ 		var yb: float = WorldTerrain.groundY(S, SimWrap.wrap(b.x + SIDE)) + 2.0 * BH
+@@ -47,6 +47,7 @@ func _stage(over: bool, out: Dictionary) -> SimState:
+ 	r.tgt = B
+ 	r.off = -OFF
+ 	r.end = S.T + 60.5 * SimConst.DT
++	B.z = A.z
+ 	A.rush = r
+ 	return S
+ 
