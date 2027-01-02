@@ -1,0 +1,13 @@
+diff --git a/sim/director/tools/swarm_check.gd b/sim/director/tools/swarm_check.gd
+index 0f6e310..88c6244 100644
+--- a/sim/director/tools/swarm_check.gd
++++ b/sim/director/tools/swarm_check.gd
+@@ -75,6 +75,8 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
+ 			if whole:
+ 				S.fighters[s].hp = S.fighters[s].maxhp
+ 				S.fighters[s].brink = false
++			elif s == 0 and t >= 300 and r.downs == 0:
++				S.fighters[s].hp = 0.0   # (on the last legs from 5 s in: the next blow that lands puts this player down)
+ 			ins[s] = _pad(S, s, t)
+ 		if forms and t % 300 == 200:
+ 			var A = S.fighters[0]
