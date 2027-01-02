@@ -642,6 +642,13 @@
         "touch"
       ],
       "properties": {
+        "reach": {
+          "type": "object",
+          "description": "How far from where a body lands its blast can harm a house, in body heights, along and in depth together. enabled false: no limit, and left out of what is hashed.",
+          "required": ["enabled", "bh"],
+          "additionalProperties": false,
+          "properties": {"enabled": {"type": "boolean"}, "bh": {"type": "number", "minimum": 4, "maximum": 200}}
+        },
         "laterShare": {
           "description": "The share of the area damage of the speed a later contact removes.",
           "type": "number",

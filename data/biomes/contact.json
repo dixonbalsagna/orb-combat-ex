@@ -52,7 +52,8 @@
   "area": {
     "slam": 0.75,
     "touch": 0.4,
-    "laterShare": 0.0
+    "laterShare": 0.0,
+    "reach": {"enabled": false, "bh": 32}
   },
   "slope": {
     "speedCap": 1.25
