@@ -1,0 +1,465 @@
+diff --git a/data/fight/swing.json b/data/fight/swing.json
+index 4dd9d7c..d366d27 100644
+--- a/data/fight/swing.json
++++ b/data/fight/swing.json
+@@ -1,6 +1,7 @@
+ {
+   "_note": "The turntable and the field world (Game Design's docs/world/ring-any-angle/game-design.md sections 2, 10, 11; docs/architecture/field-ground.md; sim/core/field.gd, sim/core/swing.gd). Read only by a match on setup.planetGen 3: with any other generation nothing here is read. Every number is a first value.",
+   "schema": "fight.swing/1",
++  "waterFollows": false,
+   "causes": {
+     "_note": "Peak in degrees a second; in and out in ticks: the rate rises over in, holds, falls over out. Game Design's rates, Camera's ramps (camera.md section 5). A launch's 20 keeps the whip clean; 10 out is ruled.",
+     "launch": {
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index ed9c0af..86dc0c5 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -14,8 +14,8 @@ extends RefCounted
+ 
+ const LIST: String = "res://tools/trial-switches.json"
+ ## No "horde" here, on purpose: these switches are laid over a match's setup, Pile-On or not, and that setup names the mode.
+-const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "dashThrough": true, "fallWhenDown": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
+-const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet", "dash_through": "dashThrough", "fall_when_down": "fallWhenDown"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
++const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "dashThrough": true, "fallWhenDown": true, "waterFollows": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
++const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet", "dash_through": "dashThrough", "fall_when_down": "fallWhenDown", "water_follows": "waterFollows"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
+                          # data/combat/depth.json "walls"): SimCore.newMatch copies setup.get("walls", the data's) into S.wallsOn, and SimReplay.dataHash folds depth.json in
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+diff --git a/sim/core/field.gd b/sim/core/field.gd
+index f2cf561..950b044 100644
+--- a/sim/core/field.gd
++++ b/sim/core/field.gd
+@@ -114,7 +114,11 @@ static func data() -> Dictionary:
+ ## The swing's data: a replay on another rate law is refused.
+ static func dataHash() -> String:
+ 	var h := SimHash.Hasher.new()
+-	FighterData._canon(h, data())
++	var d: Dictionary = data()
++	if d.get("waterFollows") == false:   # off, a switch is not there: matches saved before it still play
++		d = d.duplicate()
++		d.erase("waterFollows")
++	FighterData._canon(h, d)
+ 	return h.hex()
+ 
+ 
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index 03ffa1c..8340972 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -266,6 +266,7 @@ static func _mHead(J: MatchJob) -> void:
+ 	S.wayOverOn = S.wallsOn and setup.get("wayOver", SimDepth.wayOver()) == true   # the turn up a wall (SimFighter.wallTurn), only with the walls: depth.json's "wayOver", or the setup's
+ 	S.dashThroughOn = S.wallsOn and setup.get("dashThrough", SimDepth.dashThrough()) == true   # a high form's dash through houses (depth.json dashThrough)
+ 	S.fallDownOn = setup.get("fallWhenDown", SimDepth.fallWhenDown()) == true
++	S.waterFollowsOn = setup.get("waterFollows", SimSwing.data().get("waterFollows", false)) == true   # (data/fight/swing.json)
+ 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
+ 	S.frame0 = null
+ 	S.swing = null
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index c66148e..d80e5aa 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -93,6 +93,7 @@ var dashThroughOn: bool = false      # a high form's dash goes through houses (d
+ var startWet: float = 0.0   # water under the start taken (0: dry)
+ var startMoved: int = 0     # baked starts passed over for water
+ var fallDownOn: bool = false   # trial fall_when_down
++var waterFollowsOn: bool = false   # trial water_follows: the water kept by column goes with the line's ground
+ var powerOn: bool = false             # one energy model (sim/core/power.gd): data/fight/power.json's switch or the setup's
+ var powerFlat: float = 5000.0         # ... flat-out flight's base for this match
+ var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)
+diff --git a/sim/core/swing.gd b/sim/core/swing.gd
+index d5c3044..3fa21cc 100644
+--- a/sim/core/swing.gd
++++ b/sim/core/swing.gd
+@@ -388,6 +388,12 @@ static func tick(S: SimState) -> void:
+ 			on.append(_standing(S, f))
+ 		_stOn = false   # the ground moves under them now
+ 		_applyTurn(S.frame, px, deg * sw.way)
++		if S.waterFollowsOn:   # the columns stand for other ground now: what was kept by column goes (the sea and the lakes are read from the planet)
++			S.water.fill(0.0)
++			S.waterWin.clear()
++			if S.stage != null and not S.stage.split:   # two fights on one line: the other's windows too
++				for r in S.stage.fights:
++					r.waterWin.clear()
+ 		for q in range(pair.size()):
+ 			if on[q]:   # standing, he stays on the ground as it moves under him, down as well as up: a free fighter has no gravity, so ground turned out from under him would leave him hanging, airborne by the law, and the swing would run at full speed that way only
+ 				pair[q].y = SimFighter.floorFor(S, pair[q], pair[q].x, pair[q].z)
+diff --git a/sim/core/tools/frame_check.gd b/sim/core/tools/frame_check.gd
+index 069619f..a4a51db 100644
+--- a/sim/core/tools/frame_check.gd
++++ b/sim/core/tools/frame_check.gd
+@@ -735,6 +735,7 @@ func _waterHold() -> void:
+ 	var hashes: Array = []
+ 	for run in range(2):
+ 		var S := start3()
++		S.waterFollowsOn = false   # this row is the wait before kept water flows again; with water_follows on, a turn drops the water instead
+ 		var stepN := func(n: int) -> void:
+ 			for t in range(n):
+ 				SimCore.step(S)
+diff --git a/sim/core/tools/turned_water_check.gd b/sim/core/tools/turned_water_check.gd
+new file mode 100644
+index 0000000..7546492
+--- /dev/null
++++ b/sim/core/tools/turned_water_check.gd
+@@ -0,0 +1,274 @@
++extends SceneTree
++## Water kept by column goes with the line's ground (data/fight/swing.json waterFollows; a setup's "waterFollows").
++## The fault, 1 January 2027: after the line had turned, a dig refilled columns from the start line's list of lakes, so a lake stood
++## over dry land and shots burst on it. Both settings run. Off is today: it must show the fault, and what is real is compared with it.
++var fails: int = 0
++var was: Dictionary = {}   # the switch off: what each real water read after its dig
++var windows: int = 0   # the flow windows open a few ticks into the last turn
++
++
++func _ok(c: bool, what: String) -> void:
++	print(("ok    " if c else "FAIL  ") + what)
++	if not c:
++		fails += 1
++
++
++func _x(i: int) -> float:
++	return (float(i) + 0.5) * SimConst.COL
++
++
++func _ground(S: SimState, i: int) -> float:
++	return WorldTerrain.groundY(S, _x(i))
++
++
++func _depth(S: SimState, i: int) -> float:
++	return WorldWater.depthAt(S, _x(i))
++
++
++func _own(S: SimState, i: int) -> float:   # the planet's own water there, which is what the picture draws
++	return SimField.nativeDepth(S, i, WorldTerrain.lowD(S)[i])
++
++
++func _far(S: SimState, i: int) -> bool:
++	return absf(SimWrap.sdx(S.fighters[0].x, _x(i))) > 3000.0 and absf(SimWrap.sdx(S.fighters[1].x, _x(i))) > 3000.0
++
++
++func _count(S: SimState, x: float) -> int:
++	var n: int = 0
++	for e in S.out.fx:
++		if e.type == "splash" and absf(SimWrap.sdx(x, e.x)) < 1500.0:
++			n += 1
++	S.out.fx.clear()
++	return n
++
++
++## A charged shot from height y over column i: [splashes, how far it flew along the line in its first 12 ticks].
++func _shot(S: SimState, i: int, y: float, ux: float, uy: float) -> Array:
++	S.shots.clear()
++	S.out.fx.clear()
++	var sh = SimShots.fire(S, 0, "charged", {"x": _x(i), "y": y, "z": 0.0, "ux": ux, "uy": uy})
++	if sh == null:
++		return [-1, 0.0]
++	var n: int = 0
++	var far: float = 0.0
++	for k in range(180):
++		SimCore.step(S)
++		n += _count(S, _x(i))
++		if k < 12 and S.shots.has(sh):
++			far = maxf(far, absf(SimWrap.sdx(_x(i), sh.x)))
++		if S.shots.is_empty():
++			break
++	return [n, far]
++
++
++## The second fighter, sent down from height y over column i: the splashes it makes. He is put back afterwards.
++func _fall(S: SimState, i: int, y: float) -> int:
++	var f = S.fighters[1]
++	var was_x: float = f.x
++	var was_y: float = f.y
++	S.out.fx.clear()
++	f.launchBy = S.fighters[0]
++	f.launchT = 1.0
++	f.launchPower = 1.0
++	f.launchSpecial = false
++	f.state = "launched"
++	f.stateT = 0.0
++	f.hp = 1.0e9
++	f.x = _x(i)
++	f.y = y
++	f.z = 0.0
++	f.vx = 0.0
++	f.vy = -600.0
++	f.slide = 0.0
++	f.bounces = 0.0
++	f.wet = false
++	f.aimB = -1
++	f.splashed = PackedInt32Array()
++	var n: int = 0
++	for k in range(120):
++		SimCore.step(S)
++		n += _count(S, _x(i))
++		if n > 0 or f.state != "launched":
++			break
++	f.state = "free"
++	f.stateT = 0.0
++	f.x = was_x
++	f.y = was_y
++	f.vx = 0.0
++	f.vy = 0.0
++	f.slide = 0.0
++	f.wet = false
++	for k in range(30):
++		SimCore.step(S)
++	S.out.fx.clear()
++	return n
++
++
++func _turn(S: SimState, deg: float) -> bool:
++	if not SimSwing.ask(S, {"deg": deg, "cause": "launch"}):
++		return false
++	for k in range(2000):
++		SimCore.step(S)
++		if k == 3 or (k < 3 and not S.swing.active):
++			windows = S.waterWin.size()
++		if not S.swing.active:
++			return true
++	return false
++
++
++func _kept(S: SimState) -> int:
++	var n: int = 0
++	for i in range(SimConst.NC):
++		n += 1 if S.water[i] > 0.0 else 0
++	return n
++
++
++func _dig(S: SimState, i: int) -> void:
++	WorldCrater.dig(S, _x(i), WorldCrater.impactEnergy(1200.0, 2.0), S.fighters[0], "impact")
++
++
++## A dig in the bed of a real water. With the switch on the surface stays where it was and the depth is the planet's own (what
++## the picture draws); where both settings are right (the start line's deep column), the two are the same. Off only prints.
++func _bed(S: SimState, on: bool, key: String, i: int, what: String, asBefore: bool) -> void:
++	var g0: float = _ground(S, i)
++	var level: float = g0 + _depth(S, i)
++	_dig(S, i)
++	var g1: float = _ground(S, i)
++	var d: float = _depth(S, i)
++	_ok(g1 < g0 - 5.0, "%s: the dig took %.0f off the bed (column %d)" % [what, g0 - g1, i])
++	if not on:
++		was[key] = d
++		print("      today: %s: %.0f deep, the planet's own %.0f, surface %.0f (was %.0f)" % [what, d, _own(S, i), g1 + d, level])
++		return
++	_ok(absf(g1 + d - level) < 5.0 and absf(d - _own(S, i)) < 0.5, "%s: %.0f deep, the surface still at %.0f (was %.0f), the planet's own %.0f" % [what, d, g1 + d, level, _own(S, i)])
++	if asBefore:
++		_ok(was.has(key) and absf(float(was[key]) - d) < 5.0, "%s: the depth it had with the switch off (%.1f, off %.1f)" % [what, d, float(was.get(key, -1.0))])
++
++
++## The columns round a dig in a lake that hold another depth by column than the planet has there.
++func _wrong(S: SimState, i: int) -> int:
++	var n: int = 0
++	for k in range(-60, 61):
++		var c: int = posmod(i + k, SimConst.NC)
++		if S.water[c] > 0.0 and absf(S.water[c] - _own(S, c)) > 0.5:
++			n += 1
++	return n
++
++
++func _run(on: bool) -> void:
++	var S := SimState.new()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 5, "planetGen": 3, "planetSize": "big", "waterFollows": on})
++	print("--- waterFollows %s" % ("on" if S.waterFollowsOn else "off"))
++	_ok(S.waterFollowsOn == on and S.frame != null, "the match reads the switch, on a field world")
++	_ok(SimSwing.data().get("waterFollows") == false, "main's data has it off")
++	var lk = []
++	var deep: int = -1
++	var most: float = 150.0
++	for l in S.planetRing.get("lakes", []):
++		for k in range(int(l[3])):
++			var i: int = posmod(int(l[0]) + k, SimConst.NC)
++			if _far(S, i) and _ground(S, i) > WorldWater.SEA_LEVEL + 100.0 and _own(S, i) > most:
++				most = _own(S, i)
++				deep = i
++				lk = l
++	var sea: int = -1
++	for i in range(0, SimConst.NC, 7):
++		if _far(S, i) and _ground(S, i) < WorldWater.SEA_LEVEL - 300.0:
++			sea = i
++			break
++	_ok(deep >= 0 and sea >= 0, "a real lake (column %d, %.0f deep) and sea (column %d) on the start line" % [deep, most, sea])
++	if deep < 0 or sea < 0:
++		return
++	var s: Array = _shot(S, deep, _ground(S, deep) + _depth(S, deep) + 150.0, 0.05, -1.0)
++	_ok(s[0] == 1, "start line, a shot into the lake: one splash (%d)" % s[0])
++	var n: int = _fall(S, deep, _ground(S, deep) + _depth(S, deep) + 200.0)
++	_ok(n >= 1, "start line, a body falling into the lake splashes (%d)" % n)
++	var inC: int = deep
++	while _depth(S, posmod(inC + 1, SimConst.NC)) >= 20.0 and inC - deep < int(lk[3]):
++		inC += 1
++	var outC: int = inC + 1
++	while _depth(S, posmod(outC, SimConst.NC)) > 0.0 and outC - inC < 60:
++		outC += 1
++	inC = posmod(inC, SimConst.NC)
++	outC = posmod(outC, SimConst.NC)
++	s = _shot(S, inC, _ground(S, inC) + _depth(S, inC) + 150.0, 0.05, -1.0)
++	_ok(s[0] == 1, "just inside the lake's edge (column %d, %.0f deep): one splash (%d)" % [inC, _depth(S, inC), s[0]])
++	s = _shot(S, outC, _ground(S, outC) + 150.0, 0.05, -1.0)
++	if on:
++		_ok(_depth(S, outC) <= 0.0 and was.get("shore", -1) == s[0], "just outside it (column %d, dry): as today (%d splash, off %d: a blast this near reaches the water)" % [outC, s[0], int(was.get("shore", -1))])
++	else:
++		was["shore"] = s[0]
++	var away: int = posmod(outC + 8, SimConst.NC)
++	s = _shot(S, away, _ground(S, away) + 150.0, 0.05, -1.0)
++	_ok(_depth(S, away) <= 0.0 and s[0] == 0, "eight columns further out (column %d, dry): none (%d)" % [away, s[0]])
++	_bed(S, on, "lake0", deep, "start line, the lake", true)
++	var w: int = _wrong(S, deep)
++	if on:
++		_ok(w == 0, "start line, round that dig every column holds the planet's own water or none (%d do not)" % w)
++	else:
++		print("      today: start line, %d columns round that dig hold another depth than the planet has there" % w)
++	_bed(S, on, "sea0", sea, "start line, the sea", true)
++	S.waterWin.append([sea, 60, 0, 0])   # a flow window open at the turn, as a hole by a shore would leave one
++	var held: int = _kept(S)
++	_ok(held > 0, "before the turn water is kept by column (%d), with a flow window open (%d)" % [held, S.waterWin.size()])
++	_ok(_turn(S, 2.0), "the line turns 2 degrees")
++	held = _kept(S)
++	_ok((held == 0) == on, "after the turn %d columns keep water (off keeps the old ground's; on none)" % held)
++	_ok((windows == 0) == on, "a few ticks into the turn %d flows are open (off keeps them; on none)" % windows)
++	var lake2: int = -1
++	var sea2: int = -1
++	most = 100.0
++	for i in range(SimConst.NC):
++		if _far(S, i) and _ground(S, i) > WorldWater.SEA_LEVEL + 100.0 and _own(S, i) > most:
++			most = _own(S, i)
++			lake2 = i
++	for i in range(0, SimConst.NC, 7):
++		if _far(S, i) and _ground(S, i) < WorldWater.SEA_LEVEL - 300.0:
++			sea2 = i
++			break
++	_ok(lake2 >= 0 and sea2 >= 0, "turned line: a real lake (column %d, %.0f deep) and sea (column %d)" % [lake2, most, sea2])
++	if lake2 >= 0:
++		n = _fall(S, lake2, _ground(S, lake2) + _depth(S, lake2) + 200.0)
++		_ok(n >= 1, "turned line, a body falling into the lake splashes (%d)" % n)
++		s = _shot(S, lake2, _ground(S, lake2) + _depth(S, lake2) + 150.0, 0.05, -1.0)
++		_ok(s[0] == 1, "turned line, a shot into the lake: one splash (%d)" % s[0])
++		_bed(S, on, "lake1", lake2, "turned line, the lake", false)
++		w = _wrong(S, lake2)
++		if on:
++			_ok(w == 0, "turned line, round that dig every column holds the planet's own water or none (%d do not)" % w)
++		else:
++			print("      today: turned line, %d columns round that dig hold another depth than the planet has there" % w)
++	if sea2 >= 0:
++		_bed(S, on, "sea1", sea2, "turned line, the sea", false)
++	var dry: int = -1
++	var turned: float = 2.0
++	for a in range(8):
++		if not _turn(S, 25.0):
++			break
++		turned += 25.0
++		for k in range(int(lk[3])):
++			var i: int = posmod(int(lk[0]) + k, SimConst.NC)
++			if _far(S, i) and _ground(S, i) > WorldWater.SEA_LEVEL + 100.0 and float(lk[2]) - _ground(S, i) > 400.0 and _own(S, i) <= 0.0:
++				dry = i
++				break
++		if dry >= 0:
++			break
++	_ok(dry >= 0, "the line turned %.0f degrees; column %d of the old list's lake is dry land now (ground %.0f, the list's level %.0f)" % [turned, dry, _ground(S, dry) if dry >= 0 else 0.0, float(lk[2])])
++	if dry < 0:
++		return
++	_dig(S, dry)
++	var over: float = _depth(S, dry)
++	s = _shot(S, dry, _ground(S, dry) + 150.0, 1.0, 0.3)
++	if on:
++		_ok(over <= 0.0 and s[0] == 0 and s[1] > 150.0, "dug dry land on the turned line: no water (%.0f), the shot flies (%.0f along, %d splash)" % [over, s[1], s[0]])
++	else:
++		_ok(over > 200.0 and s[0] >= 1, "TODAY, switch off: %.0f of water over dry land and the shot bursts (%d splash, %.0f along)" % [over, s[0], s[1]])
++	n = _fall(S, dry, _ground(S, dry) + _depth(S, dry) + 200.0)
++	_ok((n == 0) == on, "a body falling there: %d splash (off splashes on nothing; on none)" % n)
++
++
++func _init() -> void:
++	_run(false)
++	_run(true)
++	print("line_water_check: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/sim/world/lakes.gd b/sim/world/lakes.gd
+index 652d90d..dd6f44f 100644
+--- a/sim/world/lakes.gd
++++ b/sim/world/lakes.gd
+@@ -252,6 +252,9 @@ static func refill(S: SimState, c0: int, cols: int) -> void:
+ 	var n: int = SimConst.NC
+ 	var dfm: PackedFloat32Array = WorldTerrain.lowD(S)
+ 	var fieldRivers: bool = WorldRivers.enabled() and WorldRivers.K_MAJ_N > 0 and S.planetGen >= 3 and S.frame != null   # a big river is a planet record: refilling its columns of the line it was planned on leaves phantom water when the line swings
++	# The list is by column of the line as it started. Once a field world's line has turned, a column stands for other ground, so
++	# the planet is asked: its own water where the column stands now, or none (waterFollows; data/fight/swing.json).
++	var follow: bool = S.waterFollowsOn and S.frame != null
+ 	for lk in lakes:
+ 		if fieldRivers and lk.size() > 4:
+ 			continue
+@@ -259,7 +262,12 @@ static func refill(S: SimState, c0: int, cols: int) -> void:
+ 			var c: int = (c0 + k + n) % n
+ 			var off: int = (c - int(lk[0]) + n) % n
+ 			if off < int(lk[3]):
+-				S.water[c] = maxf(0.0, float(lk[2]) - (WorldTerrain.baseAt(S, c) + dfm[c]))
++				var d: float = maxf(0.0, float(lk[2]) - (WorldTerrain.baseAt(S, c) + dfm[c]))
++				if follow and d > 0.0:
++					d = WorldWater.ownDepth(S, c, dfm[c])
++					if d <= 0.0:
++						continue
++				S.water[c] = d
+ 
+ 
+ ## Put the water in S.water (after WorldWater.init has sized it): the depth from the valley floor to the lake's level. The surface (ground plus depth) is the flat level.
+diff --git a/sim/world/water.gd b/sim/world/water.gd
+index 0fe3e5c..e241638 100644
+--- a/sim/world/water.gd
++++ b/sim/world/water.gd
+@@ -333,6 +333,18 @@ static func _fineBase(S: SimState, i: int) -> float:
+ 	return h
+ 
+ 
++## The planet's own water at column i (what the picture draws), read at the fine ground whatever far scope the caller is in.
++static func ownDepth(S: SimState, i: int, low: float) -> float:
++	var held: int = 0
++	while SimField._far > 0:
++		SimField.near()
++		held += 1
++	var d: float = SimField.nativeDepth(S, i, low)
++	for k in range(held):
++		SimField.far()
++	return d
++
++
+ ## Terrain changed around column c0 (half width cols) and the lowest ground there is minG: keep the reservoir
+ ## columns full, and open a flow window if any of it is below sea level.
+ static func touched(S: SimState, c0: int, cols: int, minG: float) -> void:
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 2f3e749..6689962 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -2,6 +2,7 @@
+   "_about": "The reasons and the ratchet of tools/check-scripts-table.mjs (A-CODE-04, 2026-11-14). `reasons`: a check or test script that is NOT run in CI or in the landing gate on purpose, with why (a soak, a measurement for one owner's park, a tool that needs a window): { 'path': 'reason' }. A script with no reason, not in CI and not in the gate is UNREVIEWED; `unreviewedMax` is the number of those allowed, and it only goes down as owners wire their scripts into a workflow or give a reason (the EP routes the question to each owner). A script that is run has no reason.",
+   "unreviewedMax": 0,
+   "reasons": {
++    "sim/core/tools/turned_water_check.gd": "Simulation's, for a switch that is off (data/fight/swing.json waterFollows; trial water_follows): two matches on a big planet with turns of the line; it gets its CI step in the commit that turns the row on",
+     "sim/core/tools/start_wet_check.gd": "Simulation's, for a match whose start lies in water: planet 7 at the medium size, on the new planets, which are off (planet_change). Its first row is red without them. It goes into CI when they go on; until then it is run with them on GitHub.",
+     "render/tools/line_count_check.gd": "Rendering's count of what the line in front of the fighters costs a beam (docs/rendering/pending/line-keep): whole matches on a big planet, too long for CI; run by hand on GitHub, with its controls",
+     "sim/world/tools/ground_read_check.gd": "Performance's before-and-after read of the ground short cut (WorldRanges.belt), with its control; run by hand",
+diff --git a/tools/schemas/fight-swing.schema.json b/tools/schemas/fight-swing.schema.json
+index 14bdea1..4ac7998 100644
+--- a/tools/schemas/fight-swing.schema.json
++++ b/tools/schemas/fight-swing.schema.json
+@@ -42,6 +42,7 @@
+     "schema": {
+       "const": "fight.swing/1"
+     },
++    "waterFollows": {"type": "boolean"},
+     "standingLimit": {
+       "type": "number",
+       "minimum": 0,
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..2fdc2ec 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1499,6 +1499,7 @@
+       "to": true,
+       "needs": ["planet_change"]
+     },
+-    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true}
++    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true},
++    {"id": "water_follows", "what": "Water no longer stays behind over dry land after the fight has travelled round the planet, where shots splashed on nothing.", "owner": "Simulation (Orb, 1 January 2027; sim/core/swing.gd, sim/world/water.gd)", "file": "data/fight/swing.json", "path": ["waterFollows"], "from": false, "to": true}
+   ]
+ }
