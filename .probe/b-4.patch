@@ -1,0 +1,99 @@
+diff --git a/render/camera/tests/jolt_count.gd b/render/camera/tests/jolt_count.gd
+index 0e7e053..115bc63 100644
+--- a/render/camera/tests/jolt_count.gd
++++ b/render/camera/tests/jolt_count.gd
+@@ -1,7 +1,8 @@
+ extends SceneTree
+ ## How often a player meets a jolt of the picture as the game is today (throw-wide off), and what the picture is doing then (docs/camera/pending/jolt-count). A reading, not a check: it's red only if
+ ## a part of it didn't run, or if the tallies of tt2 don't come out again (KNOWN).
+-##   godot --headless --path . --script res://render/camera/tests/jolt_count.gd -- --seeds=12,18,14,3,4 [--minutes=17]
++##   godot --headless --path . --script res://render/camera/tests/jolt_count.gd -- --seeds=12,18,14,3,4 [--minutes=17] [--why=0.26]
++## --why=N: round every step of N or more it also prints what the camera was doing, tick by tick (WHY lines: eight ticks before to five after; twelve stretches a camera and match, and it says when there are more). "half 0" in a line is none. The count is the same with it and without.
+ ## The computer plays both fighters, and every camera watches the SAME match, level, with the game's own settings: one player against the computer, and two people on one screen, each with throw-wide off (TODAY,
+ ## what is counted) and on with no top (MARKS: it says when a struggle's throw is on, and proves the reading against tt2).
+ ## A picture is one half (or the one view) on one tick. It's over the line when it moves by more than 0.094 of the width, half the zoom's change counted in, as throw_top_read.gd has it. Pictures over the line less than
+@@ -26,6 +27,7 @@ var minutes: float = 17.0
+ var sums: Dictionary = {}
+ var right: bool = true
+ var known: int = 0
++var why: float = 0.0     # --why: steps from here up are traced; 0: none
+ 
+ 
+ func _init() -> void:
+@@ -34,6 +36,8 @@ func _init() -> void:
+ 			seeds = Array(a.substr(8).split(",", false)).map(func(v): return int(v))
+ 		elif a.begins_with("--minutes="):
+ 			minutes = float(a.substr(10))
++		elif a.begins_with("--why="):
++			why = float(a.substr(6))
+ 	if seeds.is_empty():
+ 		print("jolt_count: FAILED to start: --seeds=1,2,...")
+ 		quit(2)
+@@ -70,7 +74,7 @@ func _cam(S: SimState, who: int, red: bool, today: bool) -> Dictionary:
+ 	r.tw_step = 0.0
+ 	r.throw_wide = not today
+ 	r.reset(S, VW, VH)
+-	return {"who": who, "rig": r, "today": today, "prev": null, "was_on": false, "slam": false, "sep": 0.0, "open": [null, null], "over": 0, "rows": [], "more": 0}
++	return {"who": who, "rig": r, "today": today, "prev": null, "was_on": false, "slam": false, "sep": 0.0, "open": [null, null], "past": [], "after": 0, "dumps": 0, "over": 0, "rows": [], "more": 0}
+ 
+ 
+ func _match(sd: int) -> void:
+@@ -113,6 +117,8 @@ func _match(sd: int) -> void:
+ 				c.was_on = on
+ 				if hurt and not thrown:
+ 					flown[int(c.who == 2)] = t
++			if c.today and why > 0.0:
++				_trace(c, t, sd, S, went)
+ 			_see(c, t, sd, went, 0 if thrown else (1 if t - int(flown[int(c.who == 2)]) <= AFTER else 2))
+ 		S.fighters[0].ai = ai[0]
+ 		S.fighters[1].ai = ai[1]
+@@ -146,6 +152,49 @@ static func _who(c: Dictionary) -> String:
+ 	return "one player" if int(c.who) == 0 else "two people"
+ 
+ 
++## --why: one line a tick of camera c, held back until a step of `why` or more, then printed with the eight before it and the five after it. It only reads.
++func _trace(c: Dictionary, t: int, sd: int, S: SimState, went: Array) -> void:
++	var r: SplitRig = c.rig
++	var fr: SplitFrame = r.current()
++	var prev: SplitFrame = c.prev
++	var most: float = 0.0
++	var skipped: bool = fr.cut or r._ov_kind != "" or r.intro_active or r.fold_active or r._lg_slot >= 0 or r._lg_rel   # (the ticks _see doesn't ask)
++	var l: String = "  WHY seed %d, %s, t=%.3f s:%s%s shot %s %s of %d, weight %.3f, %.2f s old; split %.3f, one half's share %.3f of half %d, sides turning %.2f; door of half %d at %.4f, from %.3f; time left %.3f; cut-in '%s', blown high '%s'; beaten %s %.2f" % [
++		sd, _who(c), float(t) / 60.0, " CUT" if fr.cut else "", " (not asked)" if skipped else "", "'" + r.solo_kind + "'", r.solo_phase, r.solo_slot + 1, r.solo_w, r.solo_t,
++		r.sep, r.e, r.e_slot + 1, r.swing_t, r._slam_slot + 1, r._slam_p, r._slam_sep0, r._slam_last_rem, r._ov_kind, r._pk_phase, "nobody" if S.game.ko == null else str(S.fighters.find(S.game.ko) + 1), S.game.koT]
++	for i in range(2):
++		var f = S.fighters[i]
++		var z: float = float(fr.cam_z[i])
++		var d: Vector2 = Vector2.ZERO
++		var step: float = 0.0
++		if prev != null:
++			d = Vector2(SimWrap.sdx(float(prev.cam_x[i]), float(fr.cam_x[i])), float(fr.cam_y[i]) - float(prev.cam_y[i])) * z / VW
++			step = d.length() + 0.5 * absf(log(z / maxf(float(prev.cam_z[i]), 0.0001)))
++			if Top._share(fr, i) >= 0.2 and Top._share(prev, i) >= 0.2 and not skipped:
++				most = maxf(most, step)
++		var own: float = SimWrap.sdx(float(fr.cam_x[i]), float(f.x)) * z / VW
++		var aim: float = SimWrap.sdx(float(r._fx[i]), float(f.x)) * z / VW
++		var drawn: String = "none" if r._mp[i] == null else "%.3f" % (SimWrap.sdx(float(r._mp[i].x), float(f.x)) * z / VW)
++		l += " | half %d: share %.2f, step %.4f (%.4f, %.4f), zoom %.4f; its player %.3f off its middle, %s%s, went (%.4f, %.4f); the player is %.3f from the aim and %s from the last drawn point, soft %s, place %.3f" % [
++			i + 1, Top._share(fr, i), step, d.x, d.y, z, own, f.state, " rushing" if f.rush != null else "", float(went[i].x) * z / VW, float(went[i].y) * z / VW, aim, drawn, r._soft_on[i], float(r._anchors[i].x) / VW]
++	c.past.append(l)
++	if most >= why:
++		if int(c.after) <= 0:
++			c.dumps += 1
++			if int(c.dumps) == 13:
++				print("  WHY: seed %d, %s: more than twelve; the later ones aren't traced" % [sd, _who(c)])
++		if int(c.dumps) <= 12:
++			print("  WHY: seed %d, %s: a step of %.4f at t=%.3f s" % [sd, _who(c), most, float(t) / 60.0])
++			c.after = 6
++	if int(c.after) > 0:
++		for x in c.past:
++			print(x)
++		c.past.clear()
++		c.after -= 1
++	while c.past.size() > 8:
++		c.past.pop_front()
++
++
+ ## One tick of camera c. went: how each fighter moved this tick, units; where: what the match is doing (WHERE).
+ func _see(c: Dictionary, t: int, sd: int, went: Array, where: int) -> void:
+ 	var r: SplitRig = c.rig
