@@ -1,0 +1,60 @@
+World: beam_reach, print only, not for landing: under each past house, who took it down (the script call chain), the blow's kind and keep, and whether a beam limit was on. On perf/joined-9 + 11-body-2 + 12-cause. NOT parsed, not run.
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 01419df..c8d531a 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -108,6 +108,11 @@ static func beamReachOn(S: SimState, A, x: float, hitX: float = -1.0, hitZ: floa
+ 		beamHitZ = hitZ
+ 
+ 
++## Checks only: with noteFalls on, who took each building down, by its index. Nothing in the sim reads it.
++static var noteFalls: bool = false
++static var fellBy: Dictionary = {}
++
++
+ static func beamReachOff() -> void:
+ 	beamReach = -1.0
+ 
+@@ -861,6 +866,12 @@ static func damageBuilding(S: SimState, b, d: float, cause, mode: String = "burs
+ 	var gy: float = baseY(S, b)
+ 	if b.hp <= 0.0:
+ 		b.alive = false
++	if noteFalls:
++		var who: String = "limit %s, %s, keep %.2f, called from" % ["on" if beamReach >= 0.0 else "off", mode, keep]
++		for bt in Engine.capture_script_backtraces():
++			for i in range(1, mini(bt.get_frame_count(), 7)):
++				who += " %s:%d %s" % [bt.get_frame_file(i).get_file(), bt.get_frame_line(i), bt.get_frame_function(i)]
++		fellBy[int(b.idx)] = who
+ 		S.world.structuresLost += 1.0
+ 		WorldCollateral.fell(S, b, cause)   # the meters read the city wrecked: menace and power, anguish, the budget (bystanders.md sections 3 and 4)
+ 		if S.formsOn:   # forms: what fell and who brought it down, for the hero's Witness fill (sim/core/forms.gd; CD-05: the city wrecked, not the dead)
+diff --git a/sim/world/tools/beam_reach_check.gd b/sim/world/tools/beam_reach_check.gd
+index 3b80faa..d00f94d 100644
+--- a/sim/world/tools/beam_reach_check.gd
++++ b/sim/world/tools/beam_reach_check.gd
+@@ -22,6 +22,8 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	A.y = M.y
+ 	S.horde.mark[0] = SimHorde.seats
+ 	DirHorde._ts(A, DirHorde.T_ON, 1)
++	WorldStructures.noteFalls = true
++	WorldStructures.fellBy.clear()
+ 	var stood: Array = S.buildings.filter(func(b): return b.alive)
+ 	var x0: float = A.x
+ 	var z0: float = float(A.z) if S.depthOn else 0.0
+@@ -69,7 +71,7 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	var out: Array = []
+ 	for b in stood:
+ 		if not b.alive and not hit.has(int(b.idx)):
+-			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, (-1.0 if splash.has(int(b.idx)) else float(beside.get(int(b.idx), INF)))])
++			out.append([SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x0, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(mx, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z0) - SimBox.halfZ(b))) / BH, (-1.0 if splash.has(int(b.idx)) else float(beside.get(int(b.idx), INF))), str(WorldStructures.fellBy.get(int(b.idx), "not noted"))])
+ 	SimCore.dispose(S)
+ 	return out
+ 
+@@ -118,6 +120,7 @@ func _runs() -> void:
+ 						row[2 if near else 3] += 1
+ 					if not near:
+ 						print("    past%s: form %d, flash %d, street x %.0f: %.1f bh, his body %.1f bh off (-1: splashed)" % [" (splash of a house he hit)" if d[2] < 0.0 else (" (by his body: landing or slide)" if d[2] <= BODY_BH else " (the beam's)"), tier, st, float(p[0]), d[0], d[2]])
++						print("      " + d[3])
+ 		print("  form %d, reach %d bh: fell on allowed ground / past it, off %d / %d, on %d / %d" % [tier, int(reach[tier - 1]), row[0], row[1], row[2], row[3]])
+ 		withinOff += row[0]
+ 		pastOff += row[1]
