@@ -826,7 +826,7 @@ static func _pointBlast(S: SimState, A, D, mid: float, digs: bool = true) -> voi
 	var y: float = A.y + 38.0 + (D.y - A.y) * mid - 8.0
 	var r: float = (70.0 + hi.tier * 32.0) * SimConst.WS
 	if digs:
-		_blast(S, hi, x, y, r)
+		_blast(S, hi, x, y, r, false)
 		return
 	SimFx.spark(S, x, y, 26, "#fff1b5", 900.0)
 	SimFx.ring(S, x, y, r * 2.6, "#ffe2a0", 0.5, 20.0)
@@ -907,15 +907,19 @@ static func _tierIx(f) -> int:
 
 ## A blast that belongs to A's beam (its impact, or a clash's end): the beam's structure factor and what is left of its
 ## cap apply, and the buildings it levels count against the beam. With no live beam of A, the gate is taken from A's tier.
-static func _blast(S: SimState, A, x: float, y: float, r: float) -> void:
+static func _blast(S: SimState, A, x: float, y: float, r: float, hits: bool = true) -> void:
 	var bm = null
 	for b in S.beams:
 		if b.A == A:
 			bm = b
+	# beam_reach (stages.json): a blast that hits him has its circle where it lands; the struggle's meeting blast has none of its own
+	WorldStructures.beamReachOn(S, A, bm.ox if bm != null else A.x, x if hits else (bm.touchX if bm != null else -1.0), (float(A.z) if S.depthOn else 0.0) if hits else (bm.touchZ if bm != null else 0.0))
 	if bm == null:
-		WorldStructures.explode(S, x, y, r, A, float(A.ld.beamStructure[_tierIx(A)]), maxi(1, int(SimMathx.jround(float(A.ld.beamLevelCapShare[_tierIx(A)]) * WorldStructures.ringCount(S)))), BEAM_KEEP)
+		WorldStructures.explode(S, x, y, r, A, float(A.ld.beamStructure[_tierIx(A)]), maxi(1, int(SimMathx.jround(float(A.ld.beamLevelCapShare[_tierIx(A)]) * WorldStructures.ringCount(S)))), BEAM_KEEP, WorldStructures.beamZ(null, x, y))
+		WorldStructures.beamReachOff()
 		return
-	bm.levelled += WorldStructures.explode(S, x, y, r, A, bm.sf, maxi(0, bm.cap - bm.levelled), BEAM_KEEP)
+	bm.levelled += WorldStructures.explode(S, x, y, r, A, bm.sf, maxi(0, bm.cap - bm.levelled), BEAM_KEEP, WorldStructures.beamZ(bm, x, y))
+	WorldStructures.beamReachOff()
 
 
 static func fireBeam(S: SimState, A, ox: float, oy: float, ux: float, uy: float, len: float, variant: String) -> void:
@@ -936,7 +940,9 @@ static func fireBeam(S: SimState, A, ox: float, oy: float, ux: float, uy: float,
 
 static func sampleBeam(S: SimState, b, s: float) -> void:
 	SimField.far()
+	WorldStructures.beamReachOn(S, b.A, b.ox, b.touchX, b.touchZ)
 	_sampleBeamRead(S, b, s)
+	WorldStructures.beamReachOff()
 	SimField.near()
 
 
@@ -948,7 +954,9 @@ static func _sampleBeamRead(S: SimState, b, s: float) -> void:
 ## a place the stream has carved already, under its front: the groove and the looks as every tick before, not the buildings and trees again.
 static func sampleAt(S: SimState, b, x: float, y: float, uy: float, hurt: bool = true) -> void:
 	SimField.far()
+	WorldStructures.beamReachOn(S, b.A, b.ox, b.touchX, b.touchZ)
 	_sampleRead(S, b, x, y, uy, hurt)
+	WorldStructures.beamReachOff()
 	SimField.near()
 
 
@@ -973,7 +981,7 @@ static func _sampleRead(S: SimState, b, x: float, y: float, uy: float, hurt: boo
 		if fx.has("sparks"):
 			SimFx.spark(S, x, g + 6.0, int(fx.sparks.n), String(fx.sparks.col), float(fx.sparks.speed))
 	if hurt:
-		b.levelled += WorldStructures.damageArea(S, x, y, (26.0 + P * 8.0) * SimConst.WS * float(vr.get("areaMul", 1.0)) * pm[0], (110.0 + P * 75.0) * b.sf * pm[1], A, false, 0.0, maxi(0, b.cap - b.levelled), BEAM_KEEP, 1.0, String(vr.get("trees", "area")))
+		b.levelled += WorldStructures.damageArea(S, x, y, (26.0 + P * 8.0) * SimConst.WS * float(vr.get("areaMul", 1.0)) * pm[0], (110.0 + P * 75.0) * b.sf * pm[1], A, false, 0.0, maxi(0, b.cap - b.levelled), BEAM_KEEP, 1.0, String(vr.get("trees", "area")), WorldStructures.beamZ(b, x, y))
 	if y < WorldWater.seaTop(S, x) + 30.0:
 		SimFx.beamSplash(S, x)   # the consumer rolls the prototype's 60% splash
 	if fx.has("fire") and y < g + float(fx.fire.withinAbove) * SimConst.WS:
@@ -1098,6 +1106,24 @@ static func carryCut(S: SimState, b, why: String) -> void:
 		_carryCue(S, b, "cut", why, c, pn, 0.0)
 
 
+## beam_reach: where this beam first touched an enemy (the nearest along its line of those it has hit), kept for the circle round it.
+static func _noteTouch(S: SimState, b) -> void:
+	if b.touchX >= 0.0 or b.touched == 0 or not WorldStructures.beamReachLive():
+		return
+	var best: float = INF
+	for f in S.fighters:
+		if f == b.A or (b.touched & SimCross.bit(f)) == 0:
+			continue
+		var dx: float = SimWrap.sdx(b.ox, f.x)
+		var dy: float = (f.y + DirBeamSpace.CHEST) - b.oy
+		var off: float = SimBeamSeg.dist(b, dx, dy) if b.segOn else absf(dx * b.uy - dy * b.ux)
+		var along: float = dx * b.ux + dy * b.uy
+		if off <= b.hw + float(DirBeamSpace.cfg().bodyR) and along < best:
+			best = along
+			b.touchX = SimWrap.wrap(f.x)
+			b.touchZ = float(f.z) if S.depthOn else 0.0
+
+
 static func beamStep(S: SimState, dt: float) -> void:
 	for i in range(S.beams.size() - 1, -1, -1):
 		var b = S.beams[i]
@@ -1120,6 +1146,7 @@ static func beamStep(S: SimState, dt: float) -> void:
 			else:
 				np = SimMathx.jmin(1.0, b.p + b.sv / maxf(1.0, b.len))   # the beam in space (brief 2 trial): its front at its own speed
 				DirBeamSpace.touch(S, b, b.p * b.len, np * b.len)   # its touch: the front, then every tick inside it
+			_noteTouch(S, b)
 		var s0: float = b.p * b.len
 		var s1: float = np * b.len
 		if b.stopAt >= 0.0:

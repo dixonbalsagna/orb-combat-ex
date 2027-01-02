@@ -54,7 +54,8 @@
       "minimum": 0.05,
       "maximum": 1,
       "description": "One floors hit (a brunt or a shot through a skyscraper) wears a building's core by at most this share of its hit points. 1 is off; the loader clamps to 0.05..1."
-    }
+    },
+    "beamReach": {"type": "object", "required": ["enabled", "bh", "hitBh"], "additionalProperties": false, "properties": {"_about": {"type": "string"}, "enabled": {"type": "boolean"}, "hitBh": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "minimum": 0, "maximum": 100}}, "bh": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number", "exclusiveMinimum": 0, "maximum": 4000}}}, "description": "A beam's reach for felling houses, by form."}
   },
   "additionalProperties": false,
   "patternProperties": {
