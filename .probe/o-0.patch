@@ -1,0 +1,137 @@
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index a328158..172f7c4 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -262,6 +262,51 @@ func _soilX(_S: SimState) -> float:
+ 	return _soil   # found once, before the rows (_init)
+ 
+ 
++## Where the rows stand whose bodies must fly and slide as they do in open country: level soil by find_ground's own rule, not in the mountains and with none ahead (to the right) within a
++## mountainside's reach, because a finish sent at one is another finish. That is the other rows' own place when it is such soil, else the first on the big planets of GROUND, in their order.
++## Leaves the scenes on that planet; _homeAgain takes them back. Where no planet has one: a FAIL that says so, and the rows stand where the others do.
++var _open: Array = []   # [planet, x], looked for once
++func _openX() -> float:
++	if _open.is_empty():
++		var F = load("res://sim/world/tools/find_ground.gd")
++		var S := _scene(0.0, 3.0)
++		if F.soilFits(S, _soil) == "" and WorldBiomes.biomeAt(_soil) != "mountains":
++			_open = [0, _soil]
++		for p in (GROUND if _open.is_empty() else []):
++			_planet = p
++			_base.clear()
++			S = _scene(0.0, 3.0)
++			for x in F._round(0.0, 5.0 * BH):
++				if _noMountain(x) and F.soilFits(S, x) == "":
++					_open = [p, x]
++					break
++			if not _open.is_empty():
++				break
++		_ok(not _open.is_empty(), "open country for the rows that need it, no mountains near: %s" % ("none on the big planets %s, so they stand where the others do" % str(GROUND) if _open.is_empty() else
++			"planet %s, x %.0f (%s)" % ["as the others" if int(_open[0]) == 0 else str(_open[0]), _open[1], WorldBiomes.biomeAt(_open[1])]))
++		if _open.is_empty():
++			_open = [0, _soil]
++	if _planet != int(_open[0]):
++		_planet = int(_open[0])
++		_base.clear()
++	return float(_open[1])
++
++
++func _noMountain(x: float) -> bool:
++	var d: float = -30.0 * BH
++	while d <= DirLaunch.MOUNTAIN_REACH * SimPower.distScale():
++		if WorldBiomes.biomeAt(SimWrap.wrap(x + d)) == "mountains":
++			return false
++		d += 300.0
++	return true
++
++
++func _homeAgain() -> void:
++	if _planet != 0:
++		_planet = 0
++		_base.clear()
++
++
+ ## Where a body stands for the slide's level row: the first dry stretch on the big planets of GROUND, in their order, that rises no more than LEVEL from 2 bh behind it to `ahead` bh in front, going
+ ## right, with no building within 3 bh of it. Leaves the scenes on that planet; _planet = 0 takes them back. INF, and a FAIL with each planet's levellest, where none of them has one.
+ func _levelX(ahead: float) -> float:
+@@ -698,10 +743,27 @@ func _restRow() -> void:
+ 			ways.append(w)
+ 			DirFinish._remember(A, w)
+ 		got[arm[0]] = {"ways": ways, "share": 100.0 * across / maxf(1.0, could), "could": could, "three": three}
++	# twice up already and the body low: where up suits it and only across is open beside it, so today's pick does bring it a third time now and then
++	var third: Array = []
++	for n_ in [12.0, 0.0]:
++		sl.enabled = true
++		sl.atRest = n_
++		var S := _scene(soil, 0.6)
++		var A = S.fighters[0]
++		var M = S.fighters[_body(S)]
++		M.y = WorldTerrain.groundY(S, M.x) + 0.6 * BH
++		var ups: int = 0
++		for q in range(900):
++			S.tick += 97
++			DirHorde._ts(A, DirHorde.T_ROOF, S.tick + 1)   # (no building and no mountainside this once: either outdoes a third time up)
++			DirFinish._remember(A, DirFinish.UP)
++			DirFinish._remember(A, DirFinish.UP)
++			ups += 1 if int(DirFinish._pick(S, A, M, 1, false, true)[0]) == DirFinish.UP else 0
++		third.append(ups)
+ 	sl.enabled = was[0]
+ 	sl.atRest = was[1]
+ 	_ok(got.on.could > 100 and got.on.share >= 60.0 and got.none.share < 50.0, "at rest with the long slide on, across is picked in %.0f in 100 of the %d cases where the body would slide; control, atRest 0: %.0f" % [got.on.share, got.on.could, got.none.share])
+-	_ok(got.on.three == 0 and got.none.three > 0, "  ... and no way three times running (%d; control, atRest 0: %d)" % [got.on.three, got.none.three])
++	_ok(got.on.three == 0 and third[0] == 0 and third[1] > 0, "  ... and no way three times running (%d of 900; %d of 900 picks with up twice already on a low body; control, atRest 0: %d of them)" % [got.on.three, third[0], third[1]])
+ 	_ok(got.off.ways == got.none.ways and got.aimed.ways == got["aimed none"].ways and got.on.ways != got.none.ways, "  ... with the slide off, or for a press that isn't at rest, every pick is as it was")
+ 
+ 
+@@ -746,7 +808,7 @@ func _strikes(S: SimState, plain: int, last: int) -> Array:
+ ## Toward on a low body: along the ground, at the row's speed, with World's share of the trench; and how far it slides.
+ func _lowRow() -> void:
+ 	var S0 := _scene(0.0, 3.0)
+-	var soil: float = _soilX(S0)
++	var soil: float = _openX()
+ 	var l: Dictionary = DirFinish.cfg().line.low
+ 	var bad: Array = []
+ 	var slides: Array = []
+@@ -803,6 +865,7 @@ func _lowRow() -> void:
+ 			if absf(deg + float(l.groundDeg)) > 0.1:
+ 				wrong.append([snappedf(M6.x, 1.0), hx, snappedf(deg, 0.1)])
+ 	_ok(wrong.is_empty() and tilted >= 5, "low over %d roofs and %d places on the water, both ways: %.0f degrees down every time, though the ground beneath tilts more than 5 degrees in %d; %d not %s" % [over[0], over[1], float(l.groundDeg), tilted, wrong.size(), str(wrong.slice(0, 4))])
++	_homeAgain()
+ 
+ 
+ ## finish.sendBack: aimed at the side the enemy isn't on, a finish goes that way, past the striker (Combat, docs/combat/pending/pull-through); every other finish stays as it is.
+@@ -1272,7 +1335,7 @@ func _evenRow() -> void:
+ 	var by: float = float(was[1]) if float(was[1]) > 0.0 else 2.0
+ 	k.enabled = true
+ 	sl.set = "near"
+-	var soil: float = _soilX(_scene(0.0, 3.0))
++	var soil: float = _openX()
+ 	var view: float = float(k.viewBh) * BH
+ 	var n: int = 0
+ 	var most: Array = [0.0, 0.0]     # the most the line turns from one height to the next, one of the two too high to come down in view: with blendBh, and with it 0
+@@ -1326,6 +1389,7 @@ func _evenRow() -> void:
+ 	_ok(jumps.is_empty() and seen[0] > 0 and seen[1] > 0, "%d plans, two tiers, four blows, toward and past, the stick from a step down to two up, with the slide and without, blendBh %.1f: once too high to come down in view the line turns %.1f degrees at most from one height to the next, 5 the bar (%d between the steepest and the stick's own, %d in view and not at the slide's speed); %d turn more %s" % [n, by, most[0], seen[0], seen[1], jumps.size(), str(jumps.slice(0, 3))])
+ 	_ok(float(most[1]) > 12.0, "negative control: with blendBh 0 it turns %.1f degrees at one height (more than 12)" % most[1])
+ 	_ok(differ.is_empty(), "blendBh turns only that line: a line that comes down in view is the same to the bit, and so is every speed and what slides %s" % str(differ.slice(0, 2)))
++	_homeAgain()
+ 
+ 
+ ## Low as the blow lands is always enough for the ground line; low at the press alone counts up to line.low.pressBh as it lands (Game Design, docs/design/
+@@ -1733,7 +1797,8 @@ func _slideRow() -> void:
+ 	var miss: Array = []
+ 	var said: Array = []
+ 	_planet = 0
+-	_base.clear()   # (the big planet goes)
++	_base.clear()   # (the level row's planet goes)
++	soil = _openX()
+ 	S0 = _scene(0.0, 3.0)   # (the planet as the scenes have it: a finish may have turned it since)
+ 	var places: Array = []
+ 	var gone: Dictionary = {"water": 0, "a hill that stops a slide": 0, "falls away": 0, "a building": 0}
+@@ -1913,6 +1978,7 @@ func _slideRow() -> void:
+ 	c.set = was[1]
+ 	WorldTrench.setOn(was[2])
+ 	WorldTrench.setSized(was[3])
++	_homeAgain()
+ 
+ 
+ ## A player's finish never uses the strike of their own last one, whoever it was on (finish.ownLast; Combat's rule and pools, docs/combat/pending/last-strike,
