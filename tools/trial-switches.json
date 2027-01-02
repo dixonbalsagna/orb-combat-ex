@@ -3,7 +3,7 @@
   "featureLines": {
     "dev_keys": "the developer keys: extra keys for trying things out in a match (Orb's own builds only, never in a package for friends)"
   },
-  "onInMain": ["whole_body","look_profiles","own_opening","see_through","building_collapse","finish_room","reduced_layout_calm","calm_sweep","calm_town","run_calm","soft_blows","layout_calm_normal","pile_on_calm","pile_wider","swing_still","swing_line","height_tilt","many_above","ground_depth","ground_cracks","ground_scars","streets_laid","place_mask","near_houses","trees_whole","crater_bands","starts","brawl_hits","aura_pick","pile_on_teaching","fast_settle","landmark_swing","meet","beam_trial","grab_charge","ballistic_shots","flee_rules","beam_segments","well","walls","plain_fight","crater_cut_only","heap_records","people_run","kept_target","roof_send","pack_landing","fall_flight","far_flat_out","entry_ease","rest_swing","rear_third","pile_on_tips","rest_lens","down_grace","pile_tough","pile_juggle","pile_aimed_finish","pile_knock","pile_charge","pile_charge_lands","pile_beams","pile_energy","pile_host_waves","pile_attack_speed","pile_charge_shrug"],
+  "onInMain": ["whole_body","look_profiles","own_opening","see_through","building_collapse","finish_room","reduced_layout_calm","calm_sweep","calm_town","run_calm","soft_blows","layout_calm_normal","pile_on_calm","pile_wider","swing_still","swing_line","height_tilt","many_above","ground_depth","ground_cracks","ground_scars","streets_laid","place_mask","near_houses","trees_whole","crater_bands","starts","brawl_hits","aura_pick","pile_on_teaching","fast_settle","landmark_swing","meet","beam_trial","grab_charge","ballistic_shots","flee_rules","beam_segments","well","walls","plain_fight","crater_cut_only","heap_records","people_run","kept_target","roof_send","pack_landing","fall_flight","far_flat_out","entry_ease","rest_swing","rear_third","pile_on_tips","rest_lens","down_grace","pile_tough","pile_juggle","pile_aimed_finish","pile_knock","pile_charge","pile_charge_lands","pile_beams","pile_energy","pile_host_waves","pile_attack_speed","pile_charge_shrug","water_follows"],
   "rows": [
     {
       "id": "reduced_pan_cap",
@@ -883,7 +883,6 @@
       "to": true,
       "needs": ["planet_change"]
     },
-    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true},
-    {"id": "water_follows", "what": "Water no longer stays behind over dry land after the fight has travelled round the planet, where shots splashed on nothing.", "owner": "Simulation (Orb, 1 January 2027; sim/core/swing.gd, sim/world/water.gd)", "file": "data/fight/swing.json", "path": ["waterFollows"], "from": false, "to": true}
+    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true}
   ]
 }
