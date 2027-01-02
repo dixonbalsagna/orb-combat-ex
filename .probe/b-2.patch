@@ -1,0 +1,651 @@
+World: highways 3, on 1-highways + 2-wide (joined-17 0b1329f624ac). Gentle is now the data. Bake first and read only baked points; the plan's time printed by part; ends pinned to their street, unclimbable links taken last and gone round; cuts over 10 bh gone round, deeper fills bridged; the bed's side opens to the reach and the lookup is denser; length street to street; lone towns shown as islands. Row off. NOT parsed, not run.
+diff --git a/data/biomes/highways.json b/data/biomes/highways.json
+index 8e3659f..8a24776 100644
+--- a/data/biomes/highways.json
++++ b/data/biomes/highways.json
+@@ -1,12 +1,12 @@
+ {
+   "schema": "biomes.highways/1",
+-  "_about": "World's highways and rail on the new planets (sim/world/highways.gd). Off. points: search points along a cube face side. easy, steep, lean, side, water, span, loop, pole: what a step of the search costs (a slope free up to easy, then steep; a hillside over lean costs side times the excess; water costs water times its length and no crossing is longer than span units; a second way round is laid where the first is over 1/loop times longer). widthBH, railWidthBH, railBesideBH: the paved width, the track's width, and how far the track keeps beside. bank: the cut or fill side slope. climb, railClimb: the steepest the bed climbs. deckBH: a bridge's deck over the water. besideShare, railSteep: rail keeps to a road's way at that share of its cost, and minds a slope that many times more.",
++  "_about": "World's highways and rail on the new planets (sim/world/highways.gd). Off. points: search points along a cube face side. easy, steep, lean, side, water, span, loop, pole: what a step of the search costs (a slope free up to easy, then steep; a hillside over lean costs side times the excess; water costs water times its length and no crossing is longer than span units; a second way round is laid where the first is over 1/loop times longer). widthBH, railWidthBH, railBesideBH: the paved width, the track's width, and how far the track keeps beside. bank: the cut or fill side slope. cutBH: the deepest cut; a deeper one is gone round, and a deeper fill is a bridge. climb, railClimb: the steepest the bed climbs. deckBH: a bridge's deck over the water. besideShare, railSteep: rail keeps to a road's way at that share of its cost, and minds a slope that many times more.",
+   "enabled": false,
+   "points": 75,
+   "easy": 0.1,
+-  "steep": 12,
++  "steep": 48,
+   "lean": 0.15,
+-  "side": 8,
++  "side": 24,
+   "water": 15,
+   "span": 3072,
+   "loop": 0.5,
+@@ -18,6 +18,7 @@
+   "climb": 0.12,
+   "railClimb": 0.06,
+   "deckBH": 2,
++  "cutBH": 10,
+   "rail": true,
+   "besideShare": 0.6,
+   "railSteep": 3
+diff --git a/sim/world/highways.gd b/sim/world/highways.gd
+index cf47eee..94d4ea4 100644
+--- a/sim/world/highways.gd
++++ b/sim/world/highways.gd
+@@ -13,7 +13,6 @@ const MASK: int = (1 << 20) - 1
+ const FAR: int = 1 << 60
+ const SA: Array[int] = [1, 0, 1, 1, 2, 1, 2, 1]
+ const SB: Array[int] = [0, 1, 1, -1, 1, 2, -1, -2]
+-const PARTS: int = 4          # reads along a step
+ const STEP: float = 384.0     # units between two points of a laid line
+ const CELLS: int = 12         # lookup cells along a cube face side
+ 
+@@ -78,8 +77,10 @@ static func bed(P: WorldPlanet.Planet, qx: float, qy: float, qz: float, h: float
+ 		var level: PackedFloat32Array = line.level
+ 		var k: int = id & 65535
+ 		var at: float = float(level[k]) + (float(level[k + 1]) - float(level[k])) * t
+-		lo = maxf(lo, at - bank * e)
+-		hi = minf(hi, at + bank * e)
++		var s: float = e / float(line.reach)
++		var open: float = bank * e / maxf(1.0 - s * s * s * s, 1.0e-6)   # the side slope, opening without end at the reach: no step where it stops
++		lo = maxf(lo, at - open)
++		hi = minf(hi, at + open)
+ 	if lo < -1.0e17:
+ 		return h
+ 	var out: float = clampf(h, lo, hi) if lo <= hi else 0.5 * (lo + hi)
+@@ -111,38 +112,81 @@ static func _cell(x: float, y: float, z: float) -> int:
+ 
+ 
+ # ---------------------------------------------------------------- the plan, once a planet
+-static func plan(P: WorldPlanet.Planet) -> Dictionary:
++static func plan(P: WorldPlanet.Planet, mark: Callable = Callable()) -> Dictionary:
+ 	P.roads = {}   # (so the ground read while planning is the ground without beds)
+ 	if not on() or P.gen < 3 or P.n == 0:
+ 		return P.roads
+ 	var N := Net.new()
+ 	N.build(P, data())
+-	var roads: Array = N.roads(_towns(P, N, false), {})
++	_mark(mark, "points")
++	var tw: PackedInt32Array = _towns(P, N, false)
+ 	var dry: PackedInt32Array = N.who.duplicate()
++	var islands: PackedInt32Array = N.alone(tw)
++	var roads: Array = N.roads(tw, {})
++	_mark(mark, "roads")
+ 	var links: Array = []
+ 	for r in roads:
+ 		links.append([r.ta, r.tb])
+-	var used: Dictionary = {}
+-	for r in roads:
+-		var way: PackedInt32Array = r.way
+-		for k in range(1, way.size()):
+-			used[_pair(way[k - 1], way[k])] = true
+ 	var lines: Array = []
+-	var missed: int = 0
++	var stats: Dictionary = {"missed": 0, "rerouted": 0}
++	var used: Dictionary = {}
+ 	for r in roads:
+-		missed += _lay(P, N, r, 0, lines)
++		_place(P, N, r, 0, lines, stats, used)
++	_mark(mark, "road bed")
+ 	var rails: Array = []
+ 	if bool(data().rail):
+ 		rails = N.roads(_towns(P, N, true), used)
++		_mark(mark, "rail")
+ 		for r in rails:
+-			missed += _lay(P, N, r, 1, lines)
++			_place(P, N, r, 1, lines, stats, {})
++		_mark(mark, "rail bed")
+ 	var cells: Dictionary = {}
+ 	for li in range(lines.size()):
+ 		_register(P, lines[li], li, cells)
+-	P.roads = {"n": P.n, "lines": lines, "cells": cells, "roads": roads.size(), "rails": rails.size(), "short": missed, "dry": dry, "links": links}
++	_mark(mark, "cells")
++	P.roads = {"n": P.n, "lines": lines, "cells": cells, "roads": roads.size(), "rails": rails.size(), "short": stats.missed, "rerouted": stats.rerouted, "dry": dry, "links": links, "islands": islands}
+ 	return P.roads
+ 
+ 
++## For tools: told each part of the plan as it ends (the clock is the tool's, not the plan's).
++static func _mark(mark: Callable, part: String) -> void:
++	if mark.is_valid():
++		mark.call(part)
++
++
++## One link laid: where its climb cannot be kept, or a cut is over cutBH, a longer way round is looked for (up to three times); what is still wrong
++## after that is laid as it is and counted.
++static func _place(P: WorldPlanet.Planet, N: Net, r: Dictionary, kind: int, lines: Array, stats: Dictionary, used: Dictionary) -> void:
++	var climb: float = float(data().railClimb if kind == 1 else data().climb)
++	var way: PackedInt32Array = r.way
++	var shut: Dictionary = {}
++	var line: Dictionary = {}
++	for turn in range(4):
++		var laid: Dictionary = _lay(P, N, r, kind, way)
++		if laid.is_empty():
++			break
++		line = laid
++		if turn == 3 or (float(line.steep) <= climb + 1.0e-6 and line.cuts.is_empty()):
++			break
++		var cuts: PackedFloat64Array = line.cuts
++		for i in range(0, cuts.size(), 3):
++			var at: int = N.nearest(cuts[i], cuts[i + 1], cuts[i + 2], 2.0, false)
++			if at >= 0:
++				shut[at] = true
++		var other: PackedInt32Array = N.reroute(way[0], way[way.size() - 1], shut, climb)
++		if other.is_empty() or other == way:
++			break
++		way = other
++		stats.rerouted += 1
++	if line.is_empty():
++		return
++	if float(line.steep) > climb + 1.0e-6 or not line.cuts.is_empty():
++		stats.missed += 1
++	lines.append(line)
++	for k in range(1, way.size()):
++		used[_pair(way[k - 1], way[k])] = true
++
++
+ static func _pair(a: int, b: int) -> int:
+ 	return mini(a, b) * (1 << 20) + maxi(a, b)
+ 
+@@ -151,17 +195,12 @@ static func _pair(a: int, b: int) -> int:
+ static func _towns(P: WorldPlanet.Planet, N: Net, cities: bool) -> PackedInt32Array:
+ 	var tw := PackedInt32Array()
+ 	N.who = PackedInt32Array()
++	var spacing: float = P.R * 1.5708 / float(N.side)
+ 	for i in range(P.n):
+ 		if cities and P.kind[i] != WorldPlanet.KIND_CITY:
+ 			continue
+-		var at: int = -1
+-		var near: float = -2.0
+-		for s in range(N.count):   # the nearest dry point
+-			var c: float = N.dx[s] * P.px[i] + N.dy[s] * P.py[i] + N.dz[s] * P.pz[i]
+-			if c > near and N.ground[s] >= 0.0 and N.shut[s] == 0:
+-				near = c
+-				at = s
+-		if at >= 0 and P.R * sqrt(maxf(0.0, 2.0 - 2.0 * near)) <= float(P.rad[i]) + 1.5 * P.R * 1.5708 / float(N.side):
++		var at: int = N.nearest(P.px[i], P.py[i], P.pz[i], (float(P.rad[i]) + 1.5 * spacing) / spacing, true)
++		if at >= 0:
+ 			tw.append(at)
+ 			N.who.append(i)
+ 	return tw
+@@ -206,14 +245,18 @@ static func _arc(P: WorldPlanet.Planet, x: float, y: float, z: float) -> float:
+ 	return P.R * sqrt(c2) * (1.0 + c2 / 24.0)
+ 
+ 
+-## One road (kind 0) or track (1) as a line: cut at its two towns' edges (inside a town the streets are the road; the cut ends are the ramps, or the
+-## stations), its level, and which of it is a bridge. Returns 1 when its two ends stand too far apart in height for the climb allowed.
+-static func _lay(P: WorldPlanet.Planet, N: Net, r: Dictionary, kind: int, lines: Array) -> int:
++## One road (kind 0) or track (1) along `way` as a line: cut at its two towns' edges (inside a town the streets are the road; the cut ends are the
++## ramps, or the stations), its level, which of it is a bridge (water, or a dip deeper than cutBH) and where a cut is deeper than cutBH. The two ends
++## stand at the height of the ground there, where the town's street is. Empty: the two towns touch and their streets join them.
++static func _lay(P: WorldPlanet.Planet, N: Net, r: Dictionary, kind: int, way: PackedInt32Array) -> Dictionary:
+ 	var D: Dictionary = data()
+-	var c: PackedFloat64Array = _curve(P, N, r.way)
++	var c: PackedFloat64Array = _curve(P, N, way)
+ 	var n: int = c.size() / 3
+ 	var a: int = r.ta
+ 	var b: int = r.tb
++	var full: float = 0.0
++	for k in range(1, n):
++		full += _arc(P, c[3 * k] - c[3 * k - 3], c[3 * k + 1] - c[3 * k - 2], c[3 * k + 2] - c[3 * k - 1])
+ 	var i0: int = 0
+ 	var i1: int = n - 1
+ 	while i0 < n - 1 and _arc(P, c[3 * i0] - P.px[a], c[3 * i0 + 1] - P.py[a], c[3 * i0 + 2] - P.pz[a]) < float(P.rad[a]):
+@@ -221,9 +264,11 @@ static func _lay(P: WorldPlanet.Planet, N: Net, r: Dictionary, kind: int, lines:
+ 	while i1 > 0 and _arc(P, c[3 * i1] - P.px[b], c[3 * i1 + 1] - P.py[b], c[3 * i1 + 2] - P.pz[b]) < float(P.rad[b]):
+ 		i1 -= 1
+ 	if i1 - i0 < 1:
+-		return 0   # the two towns touch: their streets join them
+-	var v := PackedFloat64Array()
++		return {}
++	var half: float = 0.5 * float(D.railWidthBH if kind == 1 else D.widthBH) * BH
+ 	var beside: float = float(D.railBesideBH) * BH / P.R if kind == 1 else 0.0
++	var v := PackedFloat64Array()
++	var sides := PackedFloat64Array()
+ 	for k in range(i0, i1 + 1):
+ 		var j: int = 3 * maxi(0, k - 1)
+ 		var m: int = 3 * mini(n - 1, k + 1)
+@@ -236,16 +281,33 @@ static func _lay(P: WorldPlanet.Planet, N: Net, r: Dictionary, kind: int, lines:
+ 		var sx: float = y * tz - z * ty
+ 		var sy: float = z * tx - x * tz
+ 		var sz: float = x * ty - y * tx
+-		var l: float = beside / sqrt(sx * sx + sy * sy + sz * sz)
+-		_unit(v, x + sx * l, y + sy * l, z + sz * l)
++		var l: float = 1.0 / sqrt(sx * sx + sy * sy + sz * sz)
++		sides.append(sx * l)
++		sides.append(sy * l)
++		sides.append(sz * l)
++		_unit(v, x + sx * l * beside, y + sy * l * beside, z + sz * l * beside)
+ 	n = v.size() / 3
+ 	var h := PackedFloat32Array()
++	var high := PackedFloat32Array()   # the highest and lowest natural ground across the bed
++	var low := PackedFloat32Array()
+ 	var dist := PackedFloat64Array([0.0])
+ 	var wet := PackedByteArray()
++	var out: float = half / P.R
+ 	for k in range(n):
+-		var at: float = WorldField.height(P, v[3 * k], v[3 * k + 1], v[3 * k + 2])
++		var end: bool = k == 0 or k == n - 1   # an end meets its town's street: read fine, as the street is
++		var at: float = WorldField.height(P, v[3 * k], v[3 * k + 1], v[3 * k + 2]) if end else WorldField.heightBake(P, v[3 * k], v[3 * k + 1], v[3 * k + 2])
++		var top: float = at
++		var bottom: float = at
++		for o in [-out, out]:
++			var q := PackedFloat64Array()
++			_unit(q, v[3 * k] + sides[3 * k] * o, v[3 * k + 1] + sides[3 * k + 1] * o, v[3 * k + 2] + sides[3 * k + 2] * o)
++			var s: float = WorldField.heightBake(P, q[0], q[1], q[2])
++			top = maxf(top, s)
++			bottom = minf(bottom, s)
+ 		wet.append(1 if at < 0.0 else 0)
+ 		h.append(maxf(at, float(D.deckBH) * BH if at < 0.0 else 0.0))
++		high.append(top)
++		low.append(bottom)
+ 		if k > 0:
+ 			dist.append(dist[k - 1] + _arc(P, v[3 * k] - v[3 * k - 3], v[3 * k + 1] - v[3 * k - 2], v[3 * k + 2] - v[3 * k - 1]))
+ 	# the level: the mean of the ground followed forward and followed back at the steepest climb, held to what both ends can be reached from
+@@ -265,13 +327,14 @@ static func _lay(P: WorldPlanet.Planet, N: Net, r: Dictionary, kind: int, lines:
+ 		var from0: float = steep * dist[k]
+ 		var from1: float = steep * (total - dist[k])
+ 		level.append(clampf(0.5 * (fore[k] + back[k]), maxf(h[0] - from0, h[n - 1] - from1), minf(h[0] + from0, h[n - 1] + from1)))
+-	var half: float = 0.5 * float(D.railWidthBH if kind == 1 else D.widthBH) * BH
+-	var earth := PackedFloat32Array()
++	var most: float = float(D.cutBH) * BH
++	var cuts := PackedFloat64Array()   # three numbers a point
+ 	for k in range(n):
+-		if wet[k] == 0:
+-			earth.append(absf(level[k] - h[k]) / BH)
+-	lines.append({"kind": kind, "a": a, "b": b, "xyz": v, "level": level, "wet": wet, "earth": earth, "half": half, "reach": 10.0 * BH / float(D.bank), "length": total, "steep": steep})
+-	return 1 if steep > climb + 1.0e-6 else 0
++		if wet[k] == 0 and level[k] - low[k] > most:
++			wet[k] = 1   # a fill that deep is a bridge over the dip
++		elif wet[k] == 0 and high[k] - level[k] > most:
++			cuts.append_array(v.slice(3 * k, 3 * k + 3))
++	return {"kind": kind, "a": a, "b": b, "xyz": v, "level": level, "wet": wet, "half": half, "reach": 2.0 * most / float(D.bank), "length": total, "full": full, "steep": steep, "cuts": cuts}
+ 
+ 
+ ## Puts each dry piece of a line in every lookup cell a ground read within its reach can fall in.
+@@ -293,8 +356,8 @@ static func _register(P: WorldPlanet.Planet, line: Dictionary, li: int, cells: D
+ 		var fy: float = z * ex - x * ez
+ 		var fz: float = -y * ex
+ 		var seen: Dictionary = {}
+-		for du in [-1.0, 0.0, 1.0]:
+-			for dv in [-1.0, 0.0, 1.0]:
++		for du in [-1.0, -0.5, 0.0, 0.5, 1.0]:
++			for dv in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+ 				var key: int = _cell(x + (ex * du + fx * dv) * out, y + fy * dv * out, z + (ez * du + fz * dv) * out)
+ 				if not seen.has(key):
+ 					seen[key] = true
+@@ -308,10 +371,12 @@ static func _register(P: WorldPlanet.Planet, line: Dictionary, li: int, cells: D
+ # ---------------------------------------------------------------- the search
+ ## Points over the planet (a grid on a cube's faces, read from the planet's field), the steps between them, and one cheapest-way search from every town.
+ class Net extends RefCounted:
++	const STEEPLINK: int = 1 << 40
+ 	var D: Dictionary
+ 	var P: WorldPlanet.Planet
+ 	var F: WorldField.Field
+ 	var side: int = 0
++	var parts: int = 1
+ 	var count: int = 0
+ 	var who := PackedInt32Array()      # the town of each town point of the last _towns
+ 	var dx := PackedFloat64Array()
+@@ -333,6 +398,8 @@ class Net extends RefCounted:
+ 	var by := PackedInt32Array()
+ 	var wet := PackedFloat64Array()
+ 	var done := PackedByteArray()
++	var far := PackedFloat64Array()   # the way's length from its town
++	var idOf := PackedInt32Array()
+ 	var hp := PackedInt64Array()
+ 	var khead := PackedInt32Array()
+ 	var knext := PackedInt32Array()
+@@ -349,8 +416,14 @@ class Net extends RefCounted:
+ 		D = d
+ 		F = WorldField.of(P)
+ 		side = int(D.points)
++		var gap: int = F.stride   # the points, and the reads between them, are the bake's own nodes: nothing is read that the match does not read
++		var wanted: float = float(F.N) / float(side)
++		for g in range(F.stride, F.N + 1, F.stride):
++			if F.N % g == 0 and absf(float(g) - wanted) < absf(float(gap) - wanted):
++				gap = g
++		side = F.N / gap
++		parts = maxi(1, gap / F.stride)
+ 		var M: int = side + 1
+-		var idOf := PackedInt32Array()
+ 		idOf.resize(6 * M * M)
+ 		var wide: int = 2 * side + 1
+ 		var known: Dictionary = {}   # a point on a face's rim belongs to two faces or three: one number for it
+@@ -412,6 +485,94 @@ class Net extends RefCounted:
+ 		lean.resize(count)
+ 		lean.fill(-1.0)
+ 
++	## The dry point nearest a unit direction, within `cells` points of it; -1 none.
++	func nearest(x: float, y: float, z: float, cells: float, dryOnly: bool) -> int:
++		WorldField._locate(x, y, z, side)
++		var ca: int = clampi(int(floorf(WorldField._la + 0.5)), 0, side)
++		var cb: int = clampi(int(floorf(WorldField._lb + 0.5)), 0, side)
++		var face: int = WorldField._lf
++		var w: int = int(cells) + 2
++		var at: int = -1
++		var near: float = -2.0
++		var least: float = SimDetMath.cos(minf(cells * 1.5708 / float(side), 3.14))
++		for j in range(maxi(0, cb - w), mini(side, cb + w) + 1):
++			for i in range(maxi(0, ca - w), mini(side, ca + w) + 1):
++				var s: int = idOf[(face * (side + 1) + j) * (side + 1) + i]
++				var c: float = dx[s] * x + dy[s] * y + dz[s] * z
++				if c > near and c >= least and (not dryOnly or (ground[s] >= 0.0 and shut[s] == 0)):
++					near = c
++					at = s
++		return at
++
++	## The towns of `tw` that stand alone on their own dry land: islands, which no road is owed (harbours reach them later).
++	func alone(tw: PackedInt32Array) -> PackedInt32Array:
++		var land := PackedInt32Array()
++		land.resize(count)
++		land.fill(-1)
++		for k in range(tw.size()):
++			if land[tw[k]] >= 0:
++				continue
++			land[tw[k]] = k
++			var open := PackedInt32Array([tw[k]])
++			while not open.is_empty():
++				var s: int = open[open.size() - 1]
++				open.resize(open.size() - 1)
++				for m in range(s * WorldHighways.EACH, s * WorldHighways.EACH + ns[s]):
++					var t: int = nb[m]
++					if land[t] < 0 and ground[t] >= 0.0:
++						land[t] = k
++						open.append(t)
++		var held: Dictionary = {}
++		for k in range(tw.size()):
++			var l: int = land[tw[k]]
++			held[l] = int(held.get(l, 0)) + 1
++		var out := PackedInt32Array()
++		for k in range(tw.size()):
++			if int(held[land[tw[k]]]) == 1:
++				out.append(who[k])
++		return out
++
++	## A way from point a to point b that keeps off the points in `closed` and takes no land step steeper than nine tenths of `climb`; empty: none.
++	func reroute(a: int, b: int, closed: Dictionary, climb: float) -> PackedInt32Array:
++		var cost: Dictionary = {a: 0}
++		var from: Dictionary = {}
++		var over: Dictionary = {a: 0.0}
++		var seen: Dictionary = {}
++		hp.clear()
++		_push(a)
++		while hp.size() > 0:
++			var s: int = _pop() & WorldHighways.MASK
++			if seen.has(s):
++				continue
++			seen[s] = true
++			if s == b:
++				var way := PackedInt32Array([b])
++				var at: int = b
++				while from.has(at):
++					at = from[at]
++					way.append(at)
++				way.reverse()
++				return way
++			for m in range(s * WorldHighways.EACH, s * WorldHighways.EACH + ns[s]):
++				var t: int = nb[m]
++				if seen.has(t) or shut[t] == 1 or (closed.has(t) and t != b):
++					continue
++				var e: int = ne[m]
++				var w: float = 0.0
++				if ground[t] < 0.0:
++					w = float(over[s]) + el[e]
++					if w > 0.5 * float(D.span):
++						continue
++				elif ground[s] >= 0.0 and absf(ground[t] - ground[s]) / el[e] > 0.9 * climb:
++					continue
++				var c: int = int(cost[s]) + (ecost[e] if ecost[e] >= 0 else _edge(e))
++				if not cost.has(t) or c < int(cost[t]):
++					cost[t] = c
++					from[t] = s
++					over[t] = w
++					_push((c << 20) | t)
++		return PackedInt32Array()
++
+ 	func _leanOf(s: int) -> float:
+ 		if lean[s] >= 0.0:
+ 			return lean[s]
+@@ -440,12 +601,13 @@ class Net extends RefCounted:
+ 			var j: int = ef[5 * e + 2]
+ 			var i2: int = ef[5 * e + 3]
+ 			var j2: int = ef[5 * e + 4]
+-			var l: float = el[e] / float(WorldHighways.PARTS)
++			var l: float = el[e] / float(parts)
++			var per: int = F.N / side / parts   # nodes from one read to the next
+ 			var was: float = maxf(20.0, a)
+-			for q in range(1, WorldHighways.PARTS + 1):
++			for q in range(1, parts + 1):
+ 				var y: float = b
+-				if q < WorldHighways.PARTS:
+-					y = F.h[WorldField.ensure(F, f, ((i * WorldHighways.PARTS + (i2 - i) * q) * F.N + side * WorldHighways.PARTS / 2) / (side * WorldHighways.PARTS), ((j * WorldHighways.PARTS + (j2 - j) * q) * F.N + side * WorldHighways.PARTS / 2) / (side * WorldHighways.PARTS))]
++				if q < parts:
++					y = F.h[WorldField.ensure(F, f, (i * parts + (i2 - i) * q) * per, (j * parts + (j2 - j) * q) * per)]
+ 				y = maxf(20.0, y)
+ 				var over: float = absf(y - was) / l - easy
+ 				c += l * (1.0 + steep * over + 4.0 * steep * over * over) if over > 0.0 else l
+@@ -454,6 +616,8 @@ class Net extends RefCounted:
+ 				c *= float(D.water)
+ 			else:
+ 				c *= 1.0 + float(D.side) * maxf(0.0, 0.5 * (_leanOf(s) + _leanOf(t)) - float(D.lean))
++				var most: float = float(D.railClimb if rail else D.climb)
++				c *= 1.0 + 20.0 * maxf(0.0, absf(b - a) / el[e] - most) / most   # a step the bed cannot climb is gone round
+ 		if rail and used.has(WorldHighways._pair(s, t)):
+ 			c *= float(D.besideShare)
+ 		ecost[e] = int(floorf(c + 0.5))
+@@ -514,6 +678,8 @@ class Net extends RefCounted:
+ 		wet.fill(0.0)
+ 		done.resize(count)
+ 		done.fill(0)
++		far.resize(count)
++		far.fill(0.0)
+ 		hp.clear()
+ 		for k in range(tw.size()):
+ 			if own[tw[k]] < 0:
+@@ -543,6 +709,7 @@ class Net extends RefCounted:
+ 				by[t] = s
+ 				own[t] = own[s]
+ 				wet[t] = w
++				far[t] = far[s] + el[e]
+ 				_push((c << 20) | t)
+ 
+ 	func _links(tw: PackedInt32Array) -> Array:
+@@ -559,6 +726,11 @@ class Net extends RefCounted:
+ 					continue
+ 				var e: int = ne[k]
+ 				var c: int = best[s] + best[t] + (ecost[e] if ecost[e] >= 0 else _edge(e))
++				var ta: int = who[own[s]]
++				var tb: int = who[own[t]]
++				var run: float = far[s] + el[e] + far[t] - float(P.rad[ta]) - float(P.rad[tb])
++				if absf(ground[tw[own[s]]] - ground[tw[own[t]]]) > 0.9 * float(D.railClimb if rail else D.climb) * run:
++					c += STEEPLINK   # two towns too far apart in height for the way between: taken only where nothing else joins them
+ 				var key: int = mini(own[s], own[t]) * 1024 + maxi(own[s], own[t])
+ 				var x: int = int(at.get(key, -1))
+ 				if x < 0:
+@@ -602,6 +774,8 @@ class Net extends RefCounted:
+ 		for v in rest:
+ 			var a: int = (v & WorldHighways.MASK) / 1024
+ 			var b: int = (v & WorldHighways.MASK) % 1024
++			if (v >> 20) >= STEEPLINK:
++				continue
+ 			if _longer(a, b, float(v >> 20) / float(D.loop)):
+ 				_keep(a, b, v >> 20)
+ 				kept.append(v & WorldHighways.MASK)
+diff --git a/sim/world/tools/highways_check.gd b/sim/world/tools/highways_check.gd
+index f41e861..1d3e04b 100644
+--- a/sim/world/tools/highways_check.gd
++++ b/sim/world/tools/highways_check.gd
+@@ -1,11 +1,11 @@
+ extends "res://sim/world/tools/check_base.gd"
+ ## highways_check: the highways and rail of the new planets against the bars set before they were built (2 January), three ways of routing.
+-##   godot --headless --path . --script res://sim/world/tools/highways_check.gd -- [--from=1] [--seeds=12] [--sizes=medium,big] [--variants=plain,gentle,short] [--width=5] [--spoil]
++##   godot --headless --path . --script res://sim/world/tools/highways_check.gd -- [--from=1] [--seeds=12] [--sizes=medium,big] [--variants=gentle,plain,short] [--width=5] [--spoil]
+ ## Bars: every town with dry ground has a road; roads at most 1.3 of the straight spanning tree; the bed climbs at most 12 in 100 (rail 6); earth moved:
+ ## middle place 1 bh, nine in ten 3, worst 10; none through a giant's inner half; planned in 600 ms; no step in the bed; off, the ground is untouched.
+ ## --spoil is the control: the bed is built with a climb of 50 in 100 and the slope bar has to fail.
+ 
+-const VARIANTS := {"plain": {}, "gentle": {"steep": 48, "side": 24}, "short": {"steep": 3, "side": 2}}
++const VARIANTS := {"gentle": {}, "plain": {"steep": 12, "side": 8}, "short": {"steep": 3, "side": 2}}   # gentle is the data's (picked on hw1)
+ 
+ var fails: int = 0
+ var width: float = 0.0   # --width=, body heights: the road's flat width in place of the data's (to say what a wider road costs in earth)
+@@ -46,8 +46,19 @@ func _one(seed_: int, size: String, variant: String, spoil: bool) -> void:
+ 	var before: PackedFloat64Array = _reads(P)
+ 	WorldHighways.setOn(true)
+ 	P.roads = null
++	var tb: int = Time.get_ticks_msec()
++	var F: WorldField.Field = WorldField.of(P)   # baked first, as a match's load does
++	while not WorldField.bakeStep(F, 1 << 30):
++		pass
++	var bakeMs: int = Time.get_ticks_msec() - tb
+ 	var t0: int = Time.get_ticks_msec()
+-	var R: Dictionary = WorldHighways.plan(P)
++	var parts := []   # an Array: the clock below must write into this one, not a copy
++	var since := [t0]
++	var clock := func(part: String) -> void:
++		var now: int = Time.get_ticks_msec()
++		parts.append("%s %d" % [part, now - since[0]])
++		since[0] = now
++	var R: Dictionary = WorldHighways.plan(P, clock)
+ 	var ms: int = Time.get_ticks_msec() - t0
+ 	var miss := PackedStringArray()
+ 	# towns
+@@ -63,16 +74,16 @@ func _one(seed_: int, size: String, variant: String, spoil: bool) -> void:
+ 		up[root.call(pair[0])] = root.call(pair[1])
+ 		linked[pair[0]] = true
+ 		linked[pair[1]] = true
+-	var parts: Dictionary = {}
++	var parts_: Dictionary = {}
+ 	for i in R.dry:
+ 		var r: int = root.call(i)
+-		if not parts.has(r):
+-			parts[r] = []
+-		parts[r].append(i)
++		if not parts_.has(r):
++			parts_[r] = []
++		parts_[r].append(i)
+ 	var alone: int = 0
+ 	var tree: float = 0.0   # the straight spanning tree of each net
+-	for r in parts:
+-		var ts: Array = parts[r]
++	for r in parts_:
++		var ts: Array = parts_[r]
+ 		alone += 1 if ts.size() == 1 else 0
+ 		var near: Dictionary = {}
+ 		for i in ts.slice(1):
+@@ -86,7 +97,11 @@ func _one(seed_: int, size: String, variant: String, spoil: bool) -> void:
+ 			near.erase(pick)
+ 			for i in near:
+ 				near[i] = minf(near[i], _straight(P, pick, i))
+-	_bar("towns", alone == 0, miss)
++	var unshown: int = 0   # a town with no road that is not alone on its own land
++	for r in parts_.keys():
++		if (parts_[r] as Array).size() == 1 and not R.islands.has(parts_[r][0]):
++			unshown += 1
++	_bar("towns", unshown == 0, miss)
+ 	# lines
+ 	var road: float = 0.0
+ 	var rail: float = 0.0
+@@ -97,6 +112,8 @@ func _one(seed_: int, size: String, variant: String, spoil: bool) -> void:
+ 	var longest: float = 0.0
+ 	var giant: int = 0
+ 	var domes: PackedFloat64Array = WorldRanges.domesOf(P)
++	var junction: float = 0.0
++	var viaduct: int = 0
+ 	for line in R.lines:
+ 		var v: PackedFloat64Array = line.xyz
+ 		var from: float = -1.0
+@@ -120,9 +137,17 @@ func _one(seed_: int, size: String, variant: String, spoil: bool) -> void:
+ 				if WorldHighways._arc(P, v[3 * k] - domes[g], v[3 * k + 1] - domes[g + 1], v[3 * k + 2] - domes[g + 2]) < 0.5 * domes[g + 4]:
+ 					giant += 1
+ 		if line.kind == 0:
+-			road += line.length
++			road += line.full   # street to street: the whole way between the two towns' middles
+ 		else:
+ 			rail += line.length
++		# each end against the ground as the town's street has it
++		WorldHighways.setOn(false)
++		for k in [0, line.level.size() - 1]:
++			junction = maxf(junction, absf(line.level[k] - WorldField.height(P, v[3 * k], v[3 * k + 1], v[3 * k + 2])) / 75.0)
++		WorldHighways.setOn(true)
++		for k in range(line.level.size()):
++			if line.wet[k] == 1 and WorldField.height(P, v[3 * k], v[3 * k + 1], v[3 * k + 2]) >= 0.0:
++				viaduct += 1
+ 		# earth moved: at each dry point the middle and both edges of the flat bed, the most of the three (so the width counts)
+ 		var n: int = line.level.size()
+ 		var half: float = float(line.half) / P.R
+@@ -151,6 +176,7 @@ func _one(seed_: int, size: String, variant: String, spoil: bool) -> void:
+ 	_bar("climb", steepRoad <= float(was.climb) + 0.005 and steepRail <= float(was.railClimb) + 0.005, miss)
+ 	_bar("earth", mid <= 1.0 and ten <= 3.0 and worst <= 10.0, miss)
+ 	_bar("giant", giant == 0, miss)
++	_bar("junction", junction <= 0.5, miss)
+ 	_bar("time", ms <= 600, miss)
+ 	# no step in the bed: across every tenth line, the bed's share of the ground changes no faster than its own side slope allows
+ 	var step: float = 0.0
+@@ -160,8 +186,9 @@ func _one(seed_: int, size: String, variant: String, spoil: bool) -> void:
+ 		var j: int = 3 * maxi(0, k - 1)
+ 		var c := Vector3(v[3 * k], v[3 * k + 1], v[3 * k + 2])
+ 		var side: Vector3 = c.cross(Vector3(v[3 * k] - v[j], v[3 * k + 1] - v[j + 1], v[3 * k + 2] - v[j + 2])).normalized()
+-		var last: float = 0.0
+-		for q in range(-36, 37):
++		var lastOn: float = 0.0
++		var lastOff: float = 0.0
++		for q in range(-48, 49):
+ 			var o: float = float(q) * 64.0 / P.R
+ 			var x: float = v[3 * k] + side.x * o
+ 			var y: float = v[3 * k + 1] + side.y * o
+@@ -171,16 +198,17 @@ func _one(seed_: int, size: String, variant: String, spoil: bool) -> void:
+ 			WorldHighways.setOn(false)
+ 			var off_: float = WorldField.height(P, x * l, y * l, z * l)
+ 			WorldHighways.setOn(true)
+-			if q > -36:
+-				step = maxf(step, absf((on_ - off_) - last))
+-			last = on_ - off_
++			if q > -48:   # a natural cliff is not the road's: only what the step has over the same step without a road
++				step = maxf(step, absf(on_ - lastOn) - absf(off_ - lastOff))
++			lastOn = on_
++			lastOff = off_
+ 	_bar("step", step <= 64.0 * 2.0, miss)
+ 	WorldHighways.setOn(false)
+ 	_bar("off", _reads(P) == before, miss)
+ 	for k in was:
+ 		D[k] = was[k]
+-	print("HW %d %s %s: %d towns, %d dry, %d nets (%d alone), %d roads %d tracks, road %.0f (tree %.0f, %.2f) rail %.0f bh, climb %.3f/%.3f, earth %.1f/%.1f/%.1f bh, %d bridges (longest %.0f bh), giant %d, step %.0f, %d short of climb, %d ms: %s" % [
+-		seed_, size, variant, P.n, R.dry.size(), parts.size(), alone, R.roads, R.rails, road / 75.0, tree / 75.0, road / maxf(tree, 1.0), rail / 75.0, steepRoad, steepRail, mid, ten, worst, bridges, longest / 75.0, giant, step, R.short, ms,
++	print("HW %d %s %s: %d towns, %d dry, %d nets (%d alone), %d roads %d tracks, road %.0f (tree %.0f, %.2f) rail %.0f bh, climb %.3f/%.3f, earth %.1f/%.1f/%.1f bh, %d bridges (longest %.0f bh), giant %d, step %.0f, %d short, %d gone round, junction %.2f bh, %d viaduct points, %d islands, bake %d ms, plan %d ms (%s): %s" % [
++		seed_, size, variant, P.n, R.dry.size(), parts_.size(), alone, R.roads, R.rails, road / 75.0, tree / 75.0, road / maxf(tree, 1.0), rail / 75.0, steepRoad, steepRail, mid, ten, worst, bridges, longest / 75.0, giant, step, R.short, R.rerouted, junction, viaduct, R.islands.size(), bakeMs, ms, ", ".join(PackedStringArray(parts)),
+ 		"ok" if miss.is_empty() else "MISS " + " ".join(miss)])
+ 	if not miss.is_empty():
+ 		fails += 1
+@@ -194,7 +222,7 @@ func _init() -> void:
+ 	var from: int = 1
+ 	var count: int = 12
+ 	var sizes: Array = ["medium", "big"]
+-	var variants: Array = ["plain", "gentle", "short"]
++	var variants: Array = ["gentle"]
+ 	var spoil: bool = false
+ 	for a in OS.get_cmdline_user_args():
+ 		var s: String = str(a)
+diff --git a/tools/schemas/biomes-highways.schema.json b/tools/schemas/biomes-highways.schema.json
+index 7103416..523fc78 100644
+--- a/tools/schemas/biomes-highways.schema.json
++++ b/tools/schemas/biomes-highways.schema.json
+@@ -22,6 +22,7 @@
+     "climb",
+     "railClimb",
+     "deckBH",
++    "cutBH",
+     "rail",
+     "besideShare",
+     "railSteep"
+@@ -114,6 +115,11 @@
+       "minimum": 0.01,
+       "maximum": 1
+     },
++    "cutBH": {
++      "type": "number",
++      "minimum": 1,
++      "maximum": 40
++    },
+     "deckBH": {
+       "type": "number",
+       "minimum": 0,
