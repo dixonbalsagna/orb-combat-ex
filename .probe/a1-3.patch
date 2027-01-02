@@ -1,0 +1,164 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index dfc3901..8a7886c 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -1082,6 +1082,7 @@ func _as_new() -> void:
+ 	_tw_h = 0.0
+ 	_tw_by = [0.0, 0.0]
+ 	_tw_seen = [-9.0, -9.0]
++	_tw_z = [0.0, 0.0]
+ 	_tw_short_on = false
+ 	_tw_last = [null, null]
+ 	_tw_v = [Vector2.ZERO, Vector2.ZERO]
+@@ -4581,10 +4582,12 @@ func _tw_keep(S: SimState) -> void:
+ 		_tw_v[i] = Vector2(SimWrap.sdx(_tw_last[i].x, now.x), now.y - _tw_last[i].y) * _od[i].z / vw if _tw_last[i] != null else Vector2.ZERO
+ 		_tw_last[i] = now
+ 		_tw_seen[i] = time
++		_tw_z[i] = _outs[i].z * _punch_mult()
+ 		if not two and not alone:
+ 			_tw_v[1 - i] = _tw_v[i]
+ 			_tw_last[1 - i] = now
+ 			_tw_seen[1 - i] = time
++			_tw_z[1 - i] = _tw_z[i]
+ 		if not two and not alone and i == 0:
+ 			# (the half that isn't drawn yet stands where the one view does, so the picture between two ticks goes on from there as the split opens)
+ 			var h: Vector3 = _outs[1]
+@@ -4620,9 +4623,15 @@ func _tw_hold(i: int, o: Vector3, c: Vector3, by: Vector2) -> Vector2:
+ 	var k: float = vw / maxf(c.z, 0.001)
+ 	if tw_step > 0.0 and _tw_last[i] != null and time - float(_tw_seen[i]) < 1.5 * DT:
+ 		var base: Vector2 = Vector2(SimWrap.sdx(_tw_last[i].x, o.x), o.y - _tw_last[i].y) / k   # (the picture's step without the push)
+-		var most: float = maxf(tw_step - 0.5 * absf(log(c.z / maxf(float(_od_before[i].z), 0.0001))), CamParams.TRAVEL_MAX)
++		var was_z: float = maxf(float(_od_before[i].z), 0.0001)
++		var now_z: float = c.z
++		if tw_zoom:   # (throw-wide-4: against the picture as it was DRAWN last. With the travel budget off _od_before is this tick's own camera, so the zoom's half counted as nothing)
++			was_z = maxf(float(_tw_z[i]), 0.0001)
++			now_z = _outs[i].z * c.z / maxf(o.z, 0.0001) * _punch_mult()
++		var big: float = now_z / maxf(c.z, 0.0001)   # (a blow's push is in the drawn picture, and makes every move in it that much bigger)
++		var most: float = maxf(tw_step - 0.5 * absf(log(now_z / was_z)), CamParams.TRAVEL_MAX) / big
+ 		var step: Vector2 = base + by / k
+-		var held: Vector2 = (_tw_v[i] + (step - _tw_v[i]).limit_length(tw_step)).limit_length(most)
++		var held: Vector2 = (_tw_v[i] + (step - _tw_v[i]).limit_length(tw_step / big)).limit_length(most)
+ 		if held.distance_to(step) > 0.0001:
+ 			tw_held += 1
+ 			by = (held - base) * k
+@@ -7427,6 +7436,8 @@ var _tw_v: Array = [Vector2.ZERO, Vector2.ZERO]
+ var throw_wide: bool = CamPlaces.piece("throwWide")   # throw-wide (CamParams.TW_*; data/camera/swing.json pieces, off on main; docs/camera/pending/throw-wide): _tw_tick
+ var tw_step: float = CamParams.TW_STEP   # throw-wide-3 (docs/camera/pending/throw-wide-3): _tw_hold; 0: off, for the control
+ var _tw_seen: Array = [-9.0, -9.0]        # ... when _tw_last was set
++var tw_zoom: bool = true                  # throw-wide-4 (docs/camera/pending/throw-wide-4): the top counts the zoom too, by the picture as it was drawn last; off: throw-wide-3 as it was, for the control
++var _tw_z: Array = [0.0, 0.0]             # ... each half's zoom as it was drawn then
+ var _tw_short_on: bool = false            # ... this throw is counted already
+ var tw_held: int = 0                      # ... pushes held back, throws with somebody past the edge, on how many ticks, and how far at most (widths)
+ var tw_short_throws: int = 0
+@@ -8258,6 +8269,9 @@ func _slam_handover() -> void:
+ 	_od_shown[0] = _od_shown[k]
+ 	for arr in [_mp, _mv, _ma, _mav, _mavs, _soft_on, _ozs, _ozv]:   # the mass stage's and the zoom ease's memory
+ 		arr[0] = arr[k]
++	if tw_zoom:
++		for arr in [_tw_last, _tw_v, _tw_z, _tw_seen, _tw_by, _tw_was]:   # throw-wide-4: ... and a throw's, or its top holds the one view toward the picture of the half that closed
++			arr[0] = arr[k]
+ 
+ 
+ func _outputs(S: SimState) -> void:
+diff --git a/render/camera/tests/throw_top_read.gd b/render/camera/tests/throw_top_read.gd
+index d177010..edd2ea4 100644
+--- a/render/camera/tests/throw_top_read.gd
++++ b/render/camera/tests/throw_top_read.gd
+@@ -10,6 +10,9 @@ extends SceneTree
+ ## --parts: the level cameras only, and for each throw with a step over the line every tick near it or over it, taken apart (ROW lines): what the picture would have done without throw-wide's push (throw-wide's own one view is in that), the push,
+ ## what came after that, and the zoom's half. The PARTS lines count the ticks over the line by what put them there. With seed 12 among the seeds its throw at 356.37 s must show tt1's 0.1621 and 0.1316.
+ 
++## --mend: a CHECK of throw-wide-4 (docs/camera/pending/throw-wide-4). The level cameras three times: top off, top on as throw-wide-3 had it (the control), and with the zoom counted. Red if with the zoom counted
++## any throw has a step or a change of pace over the line, if the control has none, or if either player is out of the picture longer at a stretch than with the top off in the same throw.
++
+ const LikeGame := preload("res://render/camera/tests/like_game.gd")
+ const VW := 1280.0
+ const VH := 720.0
+@@ -23,6 +26,8 @@ var minutes: float = 17.0
+ var sums: Dictionary = {}
+ var proof: bool = false
+ var parts: bool = false
++var mend: bool = false
++var runs: Dictionary = {}    # --mend: each throw's longest stretch not whole, by seed, start and who plays: [top off, zoom counted], each [player 1, player 2], null while that camera hasn't had the throw
+ const NEAR := 0.07       # --parts: a tick from this step on gets a row ...
+ const ROWS := 40         # ... this many a throw at most; how many were left out is printed
+ var known: Dictionary = {}   # --parts: seed 12's throw, by camera
+@@ -37,6 +42,8 @@ func _init() -> void:
+ 			minutes = float(a.substr(10))
+ 		elif a == "--parts":
+ 			parts = true
++		elif a == "--mend":
++			mend = true
+ 		elif a == "--proof":
+ 			proof = true
+ 			seeds = [3]
+@@ -71,10 +78,39 @@ func _init() -> void:
+ 				var right: bool = absf(got - float(it[1])) < 0.0002
+ 				same = same and right
+ 				print("KNOWN %s: seed 12, the throw at 356.37 s, %s: %.4f (tt1 had %.4f)" % ["ok" if right else "FAILED", it[0], got, it[1]])
++	if mend:
++		same = _judge() and same
+ 	print("throw_top_read: %d of %d matches played in %.1f minutes; NOT played: %s" % [seeds.size() - left.size(), seeds.size(), float(Time.get_ticks_msec() - t0) / 60000.0, str(left)])
+ 	quit(0 if left.is_empty() and throws > 0 and none == 0 and same else 1)
+ 
+ 
++func _judge() -> bool:
++	var good: bool = true
++	for who in ["one player", "two people"]:
++		var old: Dictionary = sums["%s, pitch 0, top on" % who]
++		var mended: Dictionary = sums["%s, pitch 0, top on, the zoom counted" % who]
++		var line: bool = int(mended.n) > 0 and int(mended.step) == 0 and int(mended.pace) == 0
++		print("MEND %s: %s, the zoom counted: %d of %d throws over the line, the most %.4f; pace %d, the most %.4f" % ["ok" if line else "FAIL", who, mended.step, mended.n, mended.most, mended.pace, mended.turn])
++		var fails: bool = int(old.step) > 0
++		print("CONTROL %s: %s, throw-wide-3 as it was: %d of %d throws over the line, the most %.4f (it must have some)" % ["ok" if fails else "FAIL", who, old.step, old.n, old.most])
++		good = good and line and fails
++	var longer: int = 0
++	var both: int = 0
++	for key in runs:
++		var r: Array = runs[key]
++		if r[0] == null or r[1] == null:
++			print("  ALONE %s: only the camera with %s had this throw" % [key, "the top off" if r[1] == null else "the zoom counted"])
++			continue
++		both += 1
++		for k in range(2):
++			if int(r[1][k]) > int(r[0][k]):
++				longer += 1
++				print("  LONGER %s: player %d not whole for %d ticks at a stretch, with the top off %d" % [key, k + 1, r[1][k], r[0][k]])
++	print("SAME %s: both cameras had %d of %d throws" % ["ok" if both == runs.size() and both > 0 else "FAIL", both, runs.size()])
++	print("WHOLE %s: %d times a player is out longer at a stretch than with the top off, in the %d throws both had" % ["ok" if longer == 0 and both > 0 else "FAIL", longer, both])
++	return good and longer == 0 and both == runs.size() and both > 0
++
++
+ func _rig(S: SimState, red: bool, pitch: float, top: bool, sweep: bool, budget: bool = false) -> SplitRig:
+ 	var r: SplitRig
+ 	if sweep:   # as split_sweep.gd sets its own
+@@ -103,10 +139,14 @@ func _match(sd: int) -> void:
+ 		for top in [false, true]:
+ 			cams.append(_cam("the sweep's own, pitch 49, top %s" % ["on" if top else "off"], -1, _rig(S, false, 49.0, top, true), top))
+ 	for who in ([] if proof else [0, 2]):
+-		for pitch in ([0.0] if parts else [0.0, 49.0]):
++		for pitch in ([0.0] if parts or mend else [0.0, 49.0]):
+ 			for top in [false, true]:
+-				cams.append(_cam("%s, pitch %d, top %s" % ["one player" if who == 0 else "two people", int(pitch), "on" if top else "off"], who, _rig(S, red, pitch, top, false), top))
+-	if not proof and not parts:
++				var r: SplitRig = _rig(S, red, pitch, top, false)
++				r.tw_zoom = false   # (throw-wide-3 as it was)
++				cams.append(_cam("%s, pitch %d, top %s" % ["one player" if who == 0 else "two people", int(pitch), "on" if top else "off"], who, r, top))
++			if mend:
++				cams.append(_cam("%s, pitch 0, top on, the zoom counted" % ["one player" if who == 0 else "two people"], who, _rig(S, red, pitch, true, false), true))
++	if not proof and not parts and not mend:
+ 		cams.append(_cam("two people, pitch 49, top off, the travel budget ON (not the game)", 2, _rig(S, red, 49.0, false, false, true), false))
+ 	var t: int = 0
+ 	while t < MOST and not (S.game.ko != null and S.game.koT > 3.0):
+@@ -270,6 +310,11 @@ func _end(c: Dictionary, sd: int) -> void:
+ 			print(l)
+ 		if int(n.left) > 0:
+ 			print("  ROW: %d more ticks of this throw near the line or over it aren't printed" % n.left)
++	if mend and (not c.top or "zoom" in String(c.name)):
++		var key: String = "seed %d, %s, from t=%.2f s" % [sd, "one player" if int(c.who) == 0 else "two people", float(n.at) / 60.0]
++		if not runs.has(key):
++			runs[key] = [null, null]
++		runs[key][int(c.top)] = [int(n.long[0]), int(n.long[1])]
+ 	if parts and sd == 12 and absf(float(n.at) / 60.0 - 356.37) < 0.05:
+ 		known[c.name] = n.step
+ 
