@@ -25,6 +25,8 @@
         "throwWide": { "type": "boolean" },
         "throwWhole": { "type": "boolean" },
         "joinOwn": { "type": "boolean" },
+        "cutAim": { "type": "boolean" },
+        "doorWhole": { "type": "boolean" },
         "calmBrawl": { "type": "boolean" },
         "launchRoom": { "type": "boolean" },
         "launchRoomTop": { "type": "boolean" },

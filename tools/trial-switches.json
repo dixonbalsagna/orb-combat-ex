@@ -309,6 +309,24 @@
       "to": true
     },
     {
+      "id": "cut_aim",
+      "what": "When somebody is beaten and the picture changes to the winner, it stays on the winner instead of shooting past them.",
+      "owner": "Camera (docs/camera/pending/jolt-mend)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "cutAim"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "door_whole",
+      "what": "When a fighter rushes in and the split screen closes, it never snaps shut: a rush too short for the quick move lets the halves join softly.",
+      "owner": "Camera (docs/camera/pending/jolt-mend)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "doorWhole"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "swing_line",
       "what": "While the course swings round between waves, the ground in front of the fighters holds still: it no longer sinks and jumps back up every few frames as the view turns.",
       "owner": "Rendering (docs/rendering/pending/swing-line)",
