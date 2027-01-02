@@ -969,8 +969,10 @@ func _init() -> void:
 	_ok(int(pair.seats.get(0, 0)) > 5 and int(pair.seats.get(1, 0)) > 5 and pair.near >= space and pair.least >= int(sw.warningTicks.normal.fodder) and pair.shared == 0 and pair.setsTwo == 0,
 		"two players: each is swung at (%d and %d), and the rules hold for each (%d ticks apart at the least, shown for %d; %d set off to step in, never two at once)" % [int(pair.seats.get(0, 0)), int(pair.seats.get(1, 0)), pair.near, pair.least, pair.sets])
 	sw.damageMul.hard = [6]
+	sw.damageMulTwo.hard = [6]   # (the number while two are up)
 	var falls: Dictionary = _play(22, 1, true, "hard", "", "", false)
 	sw.damageMul.hard = [1]
+	sw.damageMulTwo.hard = [1]
 	_ok(falls.downs > 0 and falls.afterDown > 0 and falls.near >= space and falls.shared == 0, "a player goes down in the middle of it (%d), %d swings follow, and the rules still hold (%d ticks apart)" % [falls.downs, falls.afterDown, falls.near])
 	d.play.rear.enabled = rear0
 	d.swarm.enabled = on0

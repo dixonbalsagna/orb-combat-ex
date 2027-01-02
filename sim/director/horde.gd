@@ -111,7 +111,7 @@ static func _lone(S: SimState) -> void:
 	var cut: int = 0
 	if R.size2 == 1:
 		var want: int = int(floor(float(R.up) / float(_c().two.countMul) + 0.5))
-		cut = clampi(R.up - want, 0, _left(R))
+		cut = clampi(R.up - want - DirSwarmFour.owed(S), 0, _left(R))   # (one that flies off the field is one of them)
 		for _n in range(cut):
 			var big: int = 0
 			for i in range(1, 3):
@@ -143,6 +143,7 @@ static func tick(S: SimState, dt: float) -> void:
 	_run(S)
 	if S.horde.over != 0:
 		return
+	DirSwarmFour.tick(S)   # four places when two play: who comes over, who leaves (swarm.four; nothing at three)
 	_marks(S)
 	DirPileChase.ends(S)   # (chase)
 	if roofOn():
@@ -312,7 +313,7 @@ static func _run(S: SimState) -> void:
 		return
 	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var f = S.fighters[k]
-		if f.out and f.hd.t > 0 and S.tick >= f.hd.t and _left(R) > 0:
+		if f.out and f.hd.t > 0 and S.tick >= f.hd.t and _left(R) > 0 and not DirSwarmFour.shut(S, k):
 			_refill(S, k)
 
 
@@ -373,6 +374,8 @@ static func _refill(S: SimState, k: int) -> void:
 ## A place's mark when it arrives: the seated player with fewer pack bodies on them; on a tie, the one whose latest pack blow was due longest ago
 ## (three places over two seats always leave one with two: a tie to the lower slot kept the pack 2 to 1 on seat 0 for the whole run), then the lower slot.
 static func _markFor(S: SimState) -> int:
+	if DirSwarmFour.on(S):
+		return DirSwarmFour.markFor(S)
 	var best: int = 0
 	var bn: int = 1 << 20
 	var bd: int = 1 << 30
@@ -491,6 +494,18 @@ static func _away(S: SimState, k: int, how: String) -> void:
 	f.hd.t = 0 if SimHorde.isFlight(k) else S.tick + int(_c().respawn.ticks)   # a flight slot that has landed is free again: no refill (GB-019)
 	SimHorde.park(f)
 	SimHorde.unaim(S, f)   # parked 30,000 up: a rush still homing on it would fly its mover there (Camera's find, 2026-12-06)
+
+
+## One that left the fight (DirSwarmFour) is out of every picture: off the wave, not beaten, and nobody comes for it.
+static func leaves(S: SimState, k: int) -> void:
+	var f = S.fighters[k]
+	S.horde.up -= 1
+	SimFx.cue(S, f, "horde_gone", SimHorde.KINDS[f.hd.kind], "")
+	f.out = true
+	f.hd.phase = 0
+	f.hd.t = 0
+	SimHorde.park(f)
+	SimHorde.unaim(S, f)
 
 
 ## A winding body's blow is over (it came due, or was spoiled): its lane is free again after the gap.
@@ -2380,7 +2395,7 @@ static func _roofRead(S: SimState) -> void:
 ## The fold's side for pack place k at seat P: +1 or -1 toward P's nearest house in roof reach, for roof.fold.places of every three places; 0 for the
 ## rest, and for every place when the fold is off (the switch, no house in reach). Read from P's own mark.
 static func _foldSide(S: SimState, P, k: int) -> float:
-	if not roofOn() or P == null or P.hd == null or P.hd.kind != 0 or (k - SimHorde.seats) % 3 >= int(_rc().fold.places):
+	if not roofOn() or P == null or P.hd == null or P.hd.kind != 0 or (k - SimHorde.seats) % SimHorde.places >= int(_rc().fold.places):
 		return 0.0
 	return float(signi(_tg(P, T_RNEAR)))
 
@@ -3323,9 +3338,11 @@ static func _marks(S: SimState) -> void:
 			elif M.out or M.hd.phase == 6:
 				R.mark[k] = _nearestPack(S, f)
 		elif f.hd.phase != 3 and (M.out or M.hd.phase == 7):
-			R.mark[k] = _markFor(S)
+			if not DirSwarmFour.holds(S):
+				R.mark[k] = _markFor(S)
 		elif f.hd.phase != 3 and DirBands.dist(f, M) > float(_c().play.leashBh) * DirBands.BH:
-			R.mark[k] = _nearestSeat(S, f, R.mark[k])   # past the leash: the nearer seat that is up (by count it could pick the farther, and flip back the next tick: the body hung between two seats far apart)
+			var to: int = _nearestSeat(S, f, R.mark[k])
+			R.mark[k] = to if to == R.mark[k] or DirSwarmFour.mayTurn(S, f, R.mark[k], to) else R.mark[k]   # past the leash: the nearer seat that is up (by count it could pick the farther, and flip back the next tick: the body hung between two seats far apart)
 
 
 ## The nearest seat that is up to f, or `keep` when none is nearer than it.

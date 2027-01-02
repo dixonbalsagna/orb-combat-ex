@@ -9,7 +9,7 @@
     "schema": { "const": "fight.horde/1" },
     "enabled": { "type": "boolean" },
     "seats": { "const": 2 },
-    "places": { "const": 3 },
+    "places": { "enum": [3, 4] },
     "pack": {
       "type": "object",
       "required": ["fodder", "bruiser", "speedster", "twoPlayers"],
@@ -759,7 +759,7 @@
     "swarm": {
       "type": "object",
       "description": "Pile-On as a swarm, in place of the lanes and the circle (sim/director/swarm.gd; docs/design/swarm.md). Off on main. A pair of whole numbers is a range a draw picks from, the least first; a post's pairs are body heights ahead of its player and above.",
-      "required": ["enabled", "everyTicks", "warningTicks", "restTicks", "waitTicks", "rearGapTicks", "damageMul", "cutIn", "payback", "posts", "likes", "moveTicks", "easeBh", "change", "score", "comeIn", "seen", "stepIn", "rowMost", "high", "openTicks", "sameSide"],
+      "required": ["enabled", "everyTicks", "warningTicks", "restTicks", "waitTicks", "rearGapTicks", "damageMul", "damageMulTwo", "four", "cutIn", "payback", "posts", "likes", "moveTicks", "easeBh", "change", "score", "comeIn", "seen", "stepIn", "rowMost", "high", "openTicks", "sameSide"],
       "additionalProperties": false,
       "properties": {
         "enabled": { "type": "boolean" },
@@ -795,7 +795,7 @@
         },
         "restTicks": {
           "type": "object",
-          "required": ["one", "two", "part"],
+          "required": ["one", "two", "fourSlower", "part"],
           "additionalProperties": false,
           "properties": {
             "one": {
@@ -809,6 +809,16 @@
               }
             },
             "two": {
+              "type": "object",
+              "required": ["easy", "medium", "hard"],
+              "additionalProperties": false,
+              "properties": {
+                "easy": { "type": "integer", "minimum": 0, "maximum": 600 },
+                "medium": { "type": "integer", "minimum": 0, "maximum": 600 },
+                "hard": { "type": "integer", "minimum": 0, "maximum": 600 }
+              }
+            },
+            "fourSlower": {
               "type": "object",
               "required": ["easy", "medium", "hard"],
               "additionalProperties": false,
@@ -849,6 +859,28 @@
             "easy": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "number", "minimum": 0, "maximum": 10 } },
             "medium": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "number", "minimum": 0, "maximum": 10 } },
             "hard": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "number", "minimum": 0, "maximum": 10 } }
+          }
+        },
+        "damageMulTwo": {
+          "type": "object",
+          "required": ["easy", "medium", "hard"],
+          "additionalProperties": false,
+          "properties": {
+            "easy": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "number", "minimum": 0, "maximum": 10 } },
+            "medium": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "number", "minimum": 0, "maximum": 10 } },
+            "hard": { "type": "array", "minItems": 1, "maxItems": 12, "items": { "type": "number", "minimum": 0, "maximum": 10 } }
+          }
+        },
+        "four": {
+          "type": "object",
+          "required": ["crossTicks", "crossBh", "hitTicks", "besideBh", "goneBh"],
+          "additionalProperties": false,
+          "properties": {
+            "crossTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+            "crossBh": { "type": "number", "minimum": 0, "maximum": 100 },
+            "hitTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+            "besideBh": { "type": "number", "minimum": 0, "maximum": 5 },
+            "goneBh": { "type": "number", "minimum": 10, "maximum": 100 }
           }
         },
         "cutIn": {

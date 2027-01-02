@@ -115,15 +115,17 @@ static func warning(S: SimState, kind: int, behind: bool) -> int:
 ## An enemy's own rest after its own swing: less with two players up, and a quarter shorter or longer by the seed.
 static func _rest(S: SimState, f) -> int:
 	var c: Dictionary = cfg().restTicks
-	var n: int = int(_lv(c.two if DirHorde.two(S) else c.one))
+	var two: bool = DirHorde.two(S)
+	var n: int = int(_lv((c.fourSlower if DirSwarmFour.on(S) and S.pace == "slower" else c.two) if two else c.one))
 	var part: int = int(round(float(n) * float(c.part)))
 	return n - part + _draw(S, "swarm.rest", 2 * part + 1, S.fighters.find(f))
 
 
-## What an enemy's blow takes: the file's own for its kind (never a pace set's), by the level and by how many waves the run has (the last number for a longer one).
+## What an enemy's blow takes: the file's own for its kind (never a pace set's), by the level and by how many waves the run has (the last number for a longer one). While two are up it has numbers of its own
+## (damageMulTwo); it counts who is up at the blow itself, so the next one after a player goes down is one player's already.
 static func damage(S: SimState, f) -> float:
 	SimHorde.data()
-	var by: Array = _lv(cfg().damageMul)
+	var by: Array = _lv(cfg().damageMulTwo if DirHorde.two(S) and DirHorde.ups(S) >= 2 else cfg().damageMul)
 	return float(SimHorde._d.pack[SimHorde.KINDS[f.hd.kind]].blow.damage) * float(by[clampi(DirHorde.runCount(S) - 1, 0, by.size() - 1)])
 
 
@@ -152,6 +154,7 @@ static func struck(S: SimState, A, M) -> void:
 	_s(A, W_SN, _g(A, W_SN) + 1 if again else 1)
 	_s(A, W_SB, m)
 	_s(A, W_ST, S.tick + 1)
+	DirSwarmFour.wasHit(S, M)
 
 
 ## Seat A beat the enemy in place k (broke it open, or felled it), and it flies off: M, in the place it has now. With no speed across it counts as the side of A it's on.
@@ -163,12 +166,12 @@ static func beat(S: SimState, A, k: int, M) -> void:
 	var to: float = SimWrap.sdx(M.x, M.rush.px) if M.rush != null and M.rush.tgt == null else M.vx
 	if absf(to) < 1.0:
 		to = SimWrap.sdx(A.x, M.x)
-	_s(A, W_PAY + k - SimHorde.seats, 1 if to >= 0.0 else 2)
+	_owes(A, k, 1 if to >= 0.0 else 2)
 
 
 ## The side the enemy coming in at place k for player P comes from: where the last one P beat there flew; 0.0, nobody's (the first of a wave, or one that comes in for the other player).
 static func side(S: SimState, P, k: int) -> float:
-	var v: int = _g(P, W_PAY + k - SimHorde.seats)
+	var v: int = _owed(P, k)
 	_forget(S, k)
 	if v == 0 or not bool(cfg().payback.enabled) or skipForTests == "payback":
 		return 0.0
@@ -177,12 +180,28 @@ static func side(S: SimState, P, k: int) -> float:
 
 static func _forget(S: SimState, k: int) -> void:
 	for s in range(SimHorde.seats):
-		if _g(S.fighters[s], W_PAY + k - SimHorde.seats) != 0:
-			_s(S.fighters[s], W_PAY + k - SimHorde.seats, 0)
+		if _owed(S.fighters[s], k) != 0:
+			_owes(S.fighters[s], k, 0)
+
+
+## The side W_PAY has for place k at player P; the places past the third (DirSwarmFour) share a slot of their own, two bits each.
+static func _owed(P, k: int) -> int:
+	var i: int = k - SimHorde.seats
+	return _g(P, W_PAY + i) if i < SimHorde.PLACES else (_g(P, DirSwarmFour.W_PAY4) >> (2 * (i - SimHorde.PLACES))) & 3
+
+
+static func _owes(P, k: int, v: int) -> void:
+	var i: int = k - SimHorde.seats
+	if i < SimHorde.PLACES:
+		_s(P, W_PAY + i, v)
+		return
+	var b: int = 2 * (i - SimHorde.PLACES)
+	_s(P, DirSwarmFour.W_PAY4, (_g(P, DirSwarmFour.W_PAY4) & ~(3 << b)) | (v << b))
 
 
 ## A wave starts: nobody in it comes in for one of the last wave's.
 static func wave(S: SimState) -> void:
+	DirSwarmFour.wave(S)
 	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		_forget(S, k)
 
@@ -447,7 +466,7 @@ static func _pack(S: SimState, s: int) -> Array:
 	var out: Array = []
 	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		var f = S.fighters[k]
-		if not f.out and f.hd.kind != 0 and f.hd.phase >= 2 and f.hd.phase <= 5 and S.horde.mark[k] == s:
+		if not f.out and f.hd.kind != 0 and f.hd.phase >= 2 and f.hd.phase <= 5 and S.horde.mark[k] == s and not DirSwarmFour.leaving(f):
 			out.append(k)
 	out.sort_custom(func(a, b): return _older(S, a, b))
 	if _m != null:
@@ -528,6 +547,8 @@ static func _take(S: SimState, P, s: int, f) -> void:
 			v -= 1000
 		elif _few(S, P, n, k):
 			v -= 500   # (with no place inside to be had, rather out there than in a house)
+		elif DirSwarmFour.beside(S, P, n, k, false):
+			v -= 300   # (the other player's enemy waits there)
 		elif n == held:
 			v -= int(c.again)
 		if v > top:
@@ -545,6 +566,7 @@ static func _sets(S: SimState, P, s: int, f, n: int) -> void:
 	_s(f, W_SEAT, s + 1)
 	_s(f, W_SIDE, _g(P, W_AHEAD))
 	_s(f, W_AGAIN, 0)
+	DirSwarmFour.took(S, f)
 	if _g(f, W_BACK) != 0 and not _back(f, P, n):
 		_s(f, W_BACK, 0)   # (this one is further out: it hasn't hung there yet)
 	var per: Array = cfg().moveTicks
@@ -688,7 +710,7 @@ static func _floored(S: SimState, P, z: float, x: float, y: float) -> PackedFloa
 ## Whether enemy k can hold post n now: no building there; nobody above a player who's high up, or for one who leans down over a town; and below only with air under the player (airBh over the ground or
 ## the water, roofBh over a house). A post outside the picture is shut too when a building stands where its step in would end.
 static func _open(S: SimState, P, n: int, k: int) -> bool:
-	return n >= 0 and _clear(S, P, n, k) and not _few(S, P, n, k)
+	return n >= 0 and _clear(S, P, n, k) and not _few(S, P, n, k) and not DirSwarmFour.beside(S, P, n, k, true)
 
 
 ## ... the one rule of these that isn't about the place: nobody hangs back outside the picture while fewer than stepIn.fromPack enemies are on the player.
@@ -868,6 +890,9 @@ static func _start(S: SimState, f, P) -> void:
 
 ## Enemy f's stick on one tick, in the fight (phase 2) or winding up (phase 3), in place of the circle. i.dash is set by the caller.
 static func play(S: SimState, f, P, i: SimIntent) -> void:
+	if DirSwarmFour.leaving(f):
+		DirSwarmFour.fly(S, f, P, i)
+		return
 	if f.hd.phase == 3 and _in(S, f, P, i):
 		return
 	var k: int = S.fighters.find(f)

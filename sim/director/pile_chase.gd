@@ -644,14 +644,14 @@ static func _owed(S: SimState, A) -> void:
 				_s(A, P_OWE, 0)   # somebody is in reach of the chaser: the ordinary clock has it
 				return
 			continue
-		if f.hd.phase != 2 or S.tick < f.hd.ready:
+		if f.hd.phase != 2 or S.tick < f.hd.ready or DirSwarmFour.leaving(f):
 			continue
 		if d < nd:
 			nd = d
 			near = f
 		for q in range(SimHorde.seats):
 			var P = S.fighters[q]
-			if q != s and not P.out and P.hd.phase == 2 and DirBands.dist(f, P) <= gd:
+			if q != s and not P.out and P.hd.phase == 2 and DirBands.dist(f, P) <= gd and DirSwarmFour.room(S, q):
 				gd = DirBands.dist(f, P)
 				give = f
 				who = q
@@ -688,7 +688,7 @@ static func home(S: SimState, f) -> void:
 
 static func _home(S: SimState, f, s: int) -> void:
 	_s(f, P_X, 0)
-	if S.fighters[s].hd.phase == 2 and not S.fighters[s].out:
+	if S.fighters[s].hd.phase == 2 and not S.fighters[s].out and DirSwarmFour.room(S, s):
 		S.horde.mark[S.fighters.find(f)] = s
 
 
