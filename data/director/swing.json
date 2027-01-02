@@ -39,6 +39,7 @@
   "maxDeg": 180.0,
   "landmark": {
     "enabled": false,
+    "warmAtLoad": false,
     "viewHalfDeg": 25.5,
     "minDeg": 20.0,
     "order": ["city", "town", "peak"],
