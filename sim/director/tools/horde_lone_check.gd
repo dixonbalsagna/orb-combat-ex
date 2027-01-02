@@ -154,7 +154,7 @@ func _run(seed: int, idle: bool = false) -> Dictionary:
 			if String(e.kind) == "horde_arrive" and r.downAt >= 0 and r.spawnWorth < 0.0 and not r.cleared:
 				var f = S.fighters[int(e.actor)]
 				r.spawnWorth = f.hd.worth
-				r.spawnBase = float(SimHorde.packCfg(f.hd.kind).worth)
+				r.spawnBase = _oneWorth(S, f.hd.kind)
 		S.out.fx.clear()
 		S.out.feed.clear()
 		if idle and r.downAt >= 0 and r.seat0DownAt < 0 and S.fighters[0].hd.phase == 7:
@@ -177,6 +177,14 @@ func _run(seed: int, idle: bool = false) -> Dictionary:
 	r.waveCount = waveCount
 	SimCore.dispose(S)
 	return r
+
+
+## What an enemy of that kind has for one player in the wave that's on: with toughByWave on (trial row pile_tough) its own worth there, more by the wave up to maxMul, and without twoMul; off, the kind's.
+func _oneWorth(S: SimState, kind: int) -> float:
+	var t: Dictionary = SimHorde.data().toughByWave
+	if not DirHorde.toughOn():
+		return float(SimHorde.packCfg(kind).worth)
+	return float(t.worth[SimHorde.KINDS[kind]]) * minf(1.0 + float(t.perWave) * float(S.horde.wave - 1), float(t.maxMul))
 
 
 func _init() -> void:
@@ -213,7 +221,7 @@ func _init() -> void:
 		ok(int(first.lone) == 1 and int(first.gapAfter) == g1 and int(first.gapBefore) != g1, "at the down: one player up, the gap back to the one-player %d (from %d)" % [g1, int(first.gapBefore)])
 		ok(int(first.up1) == int(first.want), "at the down: the wave's remaining count x 1/countMul (%d -> %d)" % [int(first.up0), int(first.up1)])
 		ok(bool(first.worthKept), "at the down: the live bodies keep their toughness")
-		ok(float(first.spawnWorth) == float(first.spawnBase), "after the down: a new spawn comes at one-player toughness (%.1f)" % float(first.spawnWorth))
+		ok(float(first.spawnWorth) > 0.0 and absf(float(first.spawnWorth) - float(first.spawnBase)) < 1.0e-6, "after the down: a new spawn comes at one-player toughness (%.1f, want %.1f%s)" % [float(first.spawnWorth), float(first.spawnBase), ", by the wave" if DirHorde.toughOn() else ""])
 		var nx: Dictionary = first.next
 		ok(not nx.is_empty() and int(nx.lone) == 0 and int(nx.size2) == 1 and bool(nx.seat0Up) and int(nx.gap) != g1, "the next wave: two-player values back, seat 0 up (gap %s)" % str(nx.get("gap", "?")))
 		var again: Dictionary = _run(int(lohi[0]))

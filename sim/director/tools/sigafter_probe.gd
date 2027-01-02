@@ -614,7 +614,7 @@ func _trees(at: Dictionary, rows: Dictionary) -> void:
 # ---------------------------------------------------------------- persona: the personality term
 
 func _persona(at: Dictionary) -> void:
-	# A town on a gen 2 planet: the same beam by the carer and by the villain, near people, with the term off and on.
+	# A town on a gen 2 planet: the same beam by the carer and by the villain, near people, with the term off and on; then with the plain fight on (ADR 0014), where nobody's beam may read it.
 	var p = null
 	for sd in GEN2_SEEDS:
 		var S := SimCore.createSim()
@@ -630,16 +630,19 @@ func _persona(at: Dictionary) -> void:
 		ok(false, "persona: no populated place on the planets read")
 		return
 	var w: Dictionary = {}
-	for pers in [false, true]:
+	for run in [["off", false, 0], ["on", true, 0], ["plain", true, 1]]:
 		for who in [1.0, -1.0]:
-			_on(false, pers)
+			_on(false, run[1])
+			DirPlainFight.setForce(run[2])   # (whatever the data says)
 			var S := _match(p)
 			S.fighters[0].care = who
 			var r: Dictionary = _fire(S, float(p[2]), "HIT", "")
-			w["%s %s" % ["on" if pers else "off", "hero" if who > 0.0 else "villain"]] = (r.scorchW.max() if not r.scorchW.is_empty() else 0.0)
+			w["%s %s" % [run[0], "hero" if who > 0.0 else "villain"]] = (r.scorchW.max() if not r.scorchW.is_empty() else 0.0)
 			SimCore.dispose(S)
+	DirPlainFight.setForce(-1)
 	var good: bool = w["off hero"] == w["off villain"] and w["on hero"] < w["off hero"] and w["on villain"] > w["off villain"]
 	ok(good, "persona: near people the groove's widest is %.1f (off, both); on, the carer's %.1f and the villain's %.1f" % [w["off hero"], w["on hero"], w["on villain"]])
+	ok(w["plain hero"] > 0.0 and w["plain hero"] == w["off hero"] and w["plain villain"] == w["off hero"], "persona: with the plain fight on it's the same for both, as with the term off (%.1f and %.1f)" % [w["plain hero"], w["plain villain"]])
 
 
 # ---------------------------------------------------------------- shape: crater_shape

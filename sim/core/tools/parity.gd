@@ -5402,14 +5402,20 @@ func _formBranchesFed() -> String:
 	if p.form.witness != 0.0:
 		return "his own wreck took Witness under 0 (%s)" % str(p.form.witness)
 	# Witness's masses are power.json's absorb (WorldBrunt.massOf): with forms on they're in a replay's and the LAN's data hash, power on or off
-	var dh0: String = SimReplay.dataHash({"forms": true, "power": false})
+	# (the gravity well reads power.json too, so forms are asked about with it off, and it has its own leg)
+	var well := {"forms": false, "power": false, "well": true}
+	var dw0: String = SimReplay.dataHash(well)
+	var dh0: String = SimReplay.dataHash({"forms": true, "power": false, "well": false})
 	SimPower.dataHash()
 	var ph: String = SimPower._hash
 	SimPower._hash = ph + "x"
-	var dh1: String = SimReplay.dataHash({"forms": true, "power": false})
-	var dh2: String = SimReplay.dataHash({"forms": false, "power": false})
+	var dh1: String = SimReplay.dataHash({"forms": true, "power": false, "well": false})
+	var dh2: String = SimReplay.dataHash({"forms": false, "power": false, "well": false})
+	var dw1: String = SimReplay.dataHash(well)
 	SimPower._hash = ph
-	if dh1 == dh0 or dh2 != SimReplay.dataHash({"forms": false, "power": false}):
+	if dw1 == dw0:
+		return "with the well on and forms off, power.json (the snap's speed) is not in the data hash"
+	if dh1 == dh0 or dh2 != SimReplay.dataHash({"forms": false, "power": false, "well": false}):
 		return "with forms on and the energy model off, power.json (Witness's masses) is not in the data hash, or it is with forms off"
 	# Trial: the opponent's form while his tier is no higher; then held
 	M.out.fx.clear()
