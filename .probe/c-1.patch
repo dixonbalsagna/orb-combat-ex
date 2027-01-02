@@ -1,0 +1,14 @@
+diff --git a/sim/core/tools/slide_check.gd b/sim/core/tools/slide_check.gd
+index d63b248..ca1a53c 100644
+--- a/sim/core/tools/slide_check.gd
++++ b/sim/core/tools/slide_check.gd
+@@ -92,7 +92,8 @@ func _tick(S: SimState) -> void:
+ ## Animation's staging (docs/animation/pending/slide-every-body): a pack body felled by the sim's own fall, then placed and sent by hand.
+ func _send(o: Dictionary) -> Dictionary:
+ 	var S: SimState = SimCore.createSim()
+-	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "hordeFlight": false})
++	# "meet" off (data/fight/meet.json): with it a sent pack body rebounds off a house, and none comes down under its slide
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "hordeFlight": false, "meet": false})
+ 	var G = null
+ 	var ticks: int = 0
+ 	while ticks < 600 and G == null:
