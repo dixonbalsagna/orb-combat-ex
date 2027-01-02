@@ -1,0 +1,28 @@
+diff --git a/render/camera/tests/jolt_count.gd b/render/camera/tests/jolt_count.gd
+index 6986021..89af438 100644
+--- a/render/camera/tests/jolt_count.gd
++++ b/render/camera/tests/jolt_count.gd
+@@ -75,6 +75,14 @@ func _init() -> void:
+ 	quit(0 if left.is_empty() and right and known > 0 and good else 1)
+ 
+ 
++## What a fighter's rush still has before it: seconds, whom it's at, and the way in body heights, across and up.
++func _rush_says(S: SimState, f) -> String:
++	var ru = f.rush
++	var to_x: float = float(ru.tgt.x) + float(ru.off) if ru.tgt != null else float(ru.px)
++	var to_y: float = float(ru.tgt.y) if ru.tgt != null else float(ru.py)
++	return " [%.3f s left, %s, %.1f across, %.1f up]" % [float(ru.end) - S.T, "at the other" if ru.tgt != null else "to a place", SimWrap.sdx(float(f.x), to_x) / 75.0, (to_y - float(f.y)) / 75.0]
++
++
+ ## A rush has landed: were the two halves still open (split over a half), and for how long after?
+ func _land(c: Dictionary, t: int, landed: bool) -> void:
+ 	if not c.today:
+@@ -241,7 +249,7 @@ func _trace(c: Dictionary, t: int, sd: int, S: SimState, went: Array) -> void:
+ 		var aim: float = SimWrap.sdx(float(r._fx[i]), float(f.x)) * z / VW
+ 		var drawn: String = "none" if r._mp[i] == null else "%.3f" % (SimWrap.sdx(float(r._mp[i].x), float(f.x)) * z / VW)
+ 		l += " | half %d: share %.2f, step %.4f (%.4f, %.4f), zoom %.4f; its player %.3f off its middle, %s%s, went (%.4f, %.4f); the player is %.3f from the aim and %s from the last drawn point, soft %s, place %.3f" % [
+-			i + 1, Top._share(fr, i), step, d.x, d.y, z, own, f.state, " rushing" if f.rush != null else "", float(went[i].x) * z / VW, float(went[i].y) * z / VW, aim, drawn, r._soft_on[i], float(r._anchors[i].x) / VW]
++			i + 1, Top._share(fr, i), step, d.x, d.y, z, own, f.state, " rushing" + _rush_says(S, f) if f.rush != null else "", float(went[i].x) * z / VW, float(went[i].y) * z / VW, aim, drawn, r._soft_on[i], float(r._anchors[i].x) / VW]
+ 	c.past.append(l)
+ 	if most >= why:
+ 		if int(c.after) <= 0:

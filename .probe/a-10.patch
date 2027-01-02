@@ -1,0 +1,61 @@
+diff --git a/sim/core/fighter.gd b/sim/core/fighter.gd
+index 0fd240c..58e972c 100644
+--- a/sim/core/fighter.gd
++++ b/sim/core/fighter.gd
+@@ -317,6 +317,19 @@ static func rushU(S: SimState, f) -> float:
+ 	return SimMathx.jclamp(1.0 - (r.end - S.T - SimConst.DT) / r.dur, 0.0, 1.0)
+ 
+ 
++## PROBE ONLY (Camera's jump, their run jm4): a line a tick for a rush of 70 bh or more, ticks 16800 to 18400. Never lands.
++static func probeRush(S: SimState, f, r, px: float, py: float, who: String) -> void:
++	if r == null or S.tick < 16800 or S.tick > 18400:
++		return
++	var tx: float = r.tgt.x + r.off if r.tgt != null else r.px
++	var ty: float = r.tgt.y if r.tgt != null else r.py
++	if absf(SimWrap.sdx(r.x0, tx)) < 70.0 * 75.0:
++		return
++	var left: float = Vector2(SimWrap.sdx(f.x, tx), ty - f.y).length() / 75.0
++	var ticks: float = (r.end - S.T) / SimConst.DT
++	print("  RUSH %s tick %d slot %d: %.1f,%.1f -> %.1f,%.1f = %.2f bh; left %.1f bh in %.2f ticks (asks %.2f bh a tick); T %.4f, end %.4f; target %.1f,%.1f off %.1f; state %s, loop %d, arc %.2f%s" % [who, S.tick, S.fighters.find(f), px, py, f.x, f.y, Vector2(SimWrap.sdx(px, f.x), f.y - py).length() / 75.0, left, ticks, left / maxf(ticks, 1.0), S.T, r.end, tx, ty, r.off, f.state, r.loop, r.arc, "; ENDED" if f.rush == null else ""])
++
++
+ static func stepRush(S: SimState, f, dt: float) -> void:
+ 	var r = f.rush
+ 	if r == null:
+@@ -1313,7 +1326,11 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
+ 	if S.slipOn:
+ 		SimPower.slipNote(f, f.rush == null and f.state == "free" and f.pr == null and not i.charge)
+ 	if f.rush != null:
++		var qr = f.rush
++		var qx: float = f.x
++		var qy: float = f.y
+ 		stepRush(S, f, dt)
++		probeRush(S, f, qr, qx, qy, "step")
+ 	elif f.pr != null and f.state == "free":
+ 		pass   # held or holding: the pair places him, after everybody has moved (sim/core/pair.gd)
+ 	elif f.state == "free" and S.takeOffOn and f.skd != null and f.skd.flyT > 0:
+diff --git a/sim/director/walls.gd b/sim/director/walls.gd
+index 6df4927..890de82 100644
+--- a/sim/director/walls.gd
++++ b/sim/director/walls.gd
+@@ -42,7 +42,11 @@ static func tick(S: SimState) -> void:
+ 			if S.meetOn and (f.rush.send or (S.wallsOn and not closing(S, f))) and _meetSend(S, f):   # (the walls off: a send only, a fighter's own move passes as before; a closing rush, the meeting after a dare, is never a send: it arcs)
+ 				continue   # a send met a face this tick (the projectile meeting): it flies on by what the meeting decided
+ 			if S.wallsOn and closing(S, f):
++				var qr = f.rush
++				var qx: float = f.x
++				var qy: float = f.y
+ 				_over(S, f)
++				SimFighter.probeRush(S, f, qr, qx, qy, "walls HELD OR LIFTED" if f.x != qx or f.y != qy else "walls, left alone")
+ 			continue
+ 		if f.state == "launched" or f.state == "down" or f.state == "juggled":
+ 			continue   # World's brunt: a body in flight, or lying where a knock brought it down; a juggled body is the juggle's (its own contact, SimJuggle)
+@@ -521,6 +525,8 @@ static func _shortOf(S: SimState, f, x0: float, x1: float) -> void:
+ 			return
+ 		SimBox.span(b, f.z, SimDepth.rx, SimDepth.rz)
+ 		var face: float = SimWrap.sdx(x0, b.x + (SimBox.lo if way > 0.0 else SimBox.hi)) * way - SimDepth.SKIN
++		if S.tick >= 16800 and S.tick <= 18400:
++			print("  RUSH short-of tick %d: inside house %d at x %.1f; its face %.1f along the rush" % [S.tick, S.buildings.find(b), b.x, face])
+ 		if s <= maxf(0.0, face):
+ 			return   # it began against this one
+ 		s = maxf(0.0, face)

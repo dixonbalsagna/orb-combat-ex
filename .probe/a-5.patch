@@ -1,0 +1,158 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index f5229bc..de1b9e6 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -30,6 +30,10 @@
+     "_throwWhole": "off; throw-whole (docs/camera/pending/throw-whole), with throw_wide only: a struggle's loser stays whole in their half while the split opens",
+     "joinOwn": false,
+     "_joinOwn": "off; join-own (docs/camera/pending/join-own): as the two halves of a split join or part, each starts from the picture it shows, not from where its fighter would stand in it, so it never moves by the difference in one tick",
++    "cutAim": false,
++    "_cutAim": "off; jolt-mend (docs/camera/pending/jolt-mend): a cut to another fighter also resets the aim the camera remembers, so the picture no longer runs on by a third of its width on the tick after it",
++    "doorWhole": false,
++    "_doorWhole": "off; jolt-mend (docs/camera/pending/jolt-mend): when a rush shuts the split, the move always plays from its beginning at its own pace. A rush too short for that joins the halves by the ordinary ease",
+     "throwWide": false,
+     "_throwWide": "off; throw-wide (docs/camera/pending/throw-wide), both flash settings: when a beam struggle ends in a one on one and its loser is thrown, one eased move takes the one view out with both of them in it, no push in first; a long throw opens the split while both are still whole, before they get too small, and a short one never splits; off, the loser leaves the picture and a split opens to catch them up",
+     "pileOnCalm": false,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index ed9c0af..50f9938 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index c386015..6bfc64d 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -1962,6 +1962,8 @@ func _slam_step(S: SimState) -> bool:
+ 			var rem: float = f.rush.end - S.T
+ 			if _tw_slot >= 0 and rem < CamParams.SLAM_TIME - 1.5 * DT:
+ 				continue   # (after a struggle's throw: a rush shorter than the door began it part way, a jump of a quarter of the width. The halves join by the ordinary ease)
++			if door_whole and rem < (CamParams.SLAM_TIME_REDUCED if reduced_motion else CamParams.SLAM_TIME) - 1.5 * DT:
++				continue   # (a rush shorter than the door began it part way: 0.38 of the width in a tick. The halves join by the ordinary ease)
+ 			if rem <= CamParams.SLAM_WINDOW and rem >= -DT:
+ 				_slam_slot = k
+ 				_slam_sep0 = sep
+@@ -1976,7 +1978,7 @@ func _slam_run(S: SimState) -> void:
+ 	var window: float = CamParams.SLAM_WINDOW
+ 	var slam_time: float = CamParams.SLAM_TIME_REDUCED if reduced_motion else CamParams.SLAM_TIME   # reduced motion: a near-cut
+ 	var rem: float = _slam_last_rem
+-	var alive: bool = f.rush != null and _rt(f.rush) != null
++	var alive: bool = f.rush != null and _rt(f.rush) != null and not (door_whole and _slam_last_rem <= 0.0)   # (landed with the door still on its way: his next rush isn't this door's)
+ 	if alive:
+ 		rem = f.rush.end - S.T
+ 		_slam_last_rem = rem
+@@ -1987,6 +1989,8 @@ func _slam_run(S: SimState) -> void:
+ 		return
+ 	else:
+ 		rem = 0.0   # the rush ended on contact this tick
++		if door_whole:
++			_slam_last_rem = 0.0
+ 	if rem > slam_time and not (slam_door_holds and _slam_p > 0.0):
+ 		var pr: float = clampf(1.0 - (rem - slam_time) / maxf(window - slam_time, 0.001), 0.0, 1.0)
+ 		sep = move_toward(sep, 1.0 - CamParams.SLAM_LEAN * pr, DT / 0.3)
+@@ -2000,6 +2004,13 @@ func _slam_run(S: SimState) -> void:
+ 		if p < _slam_p:
+ 			slam_door_held += 1
+ 		p = maxf(p, _slam_p)
++	if door_whole:
++		var tick_p: float = DT / slam_time
++		if _slam_p <= 0.0 and p > 2.5 * tick_p:
++			_slam_slot = -1   # the rush's end came nearer before the door had begun: no door, as for a rush too short for one
++			e_target = 0.0
++			return
++		p = minf(p, _slam_p + 1.5 * tick_p)   # ... and one that comes nearer with the door on its way never makes it skip: it shuts a few ticks after the contact
+ 	_slam_p = p
+ 	e_slot = _slam_slot
+ 	sliver = 0.0
+@@ -2008,7 +2019,7 @@ func _slam_run(S: SimState) -> void:
+ 	e = _smootherstep(p)
+ 	e_target = 1.0
+ 	sep = lerpf(_slam_sep0, 0.0, _smootherstep(p))
+-	if p >= 1.0 or rem <= 0.0:
++	if p >= 1.0 or (rem <= 0.0 and not door_whole):
+ 		_slam_heir = _slam_slot if (slam_door_holds and e >= CamParams.SLAM_HEIR_E) else -1   # (a contact before the door had shut leaves both panes on the screen: no handover)
+ 		_slam_slot = -1
+ 		sep = 0.0
+@@ -7315,6 +7326,8 @@ var slam_door_holds: bool = true                       # the slam's door never o
+                                                        # where it is until the contact (docs/camera/pending/gw1c-door-holds). Off: the door's place is the rush's time left, every tick
+ var _slam_p: float = 0.0                               # how far the door has shut, 0..1 (it only grows while slam_door_holds)
+ var _handed: int = -1                                  # this tick's handover (the pane whose picture the one view took), for the frame below
++var cut_aim: bool = CamPlaces.piece("cutAim")           # cut-aim (data/camera/swing.json pieces, off on main; docs/camera/pending/jolt-mend): _mass_stage
++var door_whole: bool = CamPlaces.piece("doorWhole")     # door-whole (the same): _slam_step, _slam_run
+ var _slam_heir: int = -1                               # the pane that had the screen as the door shut: the one view (pane 0) goes on from its drawn camera
+ var slam_door_held: int = 0                            # ticks a door was held against a re-timed rush (for the tests)
+ var merge_zoom_limit: bool = false                      # the zoom comes in slowly while the panes merge (docs/camera/buildings-in-frame.md section 13); off by default
+@@ -10806,6 +10819,11 @@ func _mass_stage(was_cut: bool) -> void:
+ 		if _mp[i] == null or was_cut:
+ 			_mp[i] = aim
+ 			_mv[i] = Vector2.ZERO
++			if cut_aim:
++				# the aim of the tick before was on somebody else: read as a speed, the whole way of the cut threw the soft catch to its limit (SPEED_EXCURSION) a tick later
++				_ma[i] = aim
++				_mav[i] = Vector2.ZERO
++				_mavs[i] = Vector2.ZERO
+ 			continue
+ 		var pp: Vector2 = _mp[i]
+ 		var aim_v: Vector2 = Vector2.ZERO if _ma[i] == null else Vector2(SimWrap.sdx(_ma[i].x, aim.x), aim.y - _ma[i].y)
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 4956780..7aea759 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -52,7 +52,7 @@ const SETTINGS: Array = [
+ 	"launch_room_sides", "launch_room_wide", "calm_sweep", "pile_top_speed", "lunge_gentle", "pile_calm", "roof_look", "juggle_look", "jug_lead", "jug_lean_v", "wind_move",
+ 	"reveal_high", "pitch_ease", "focus_ease", "two_lead", "calm_panes", "pane_open_hold", "pane_up", "curve", "curve_one", "calm_two", "target_frame", "reduced_pan_cap",
+ 	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager",
+-	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole", "join_own"
++	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole", "join_own", "cut_aim", "door_whole"
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index b276920..583ac25 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -25,6 +25,8 @@
+         "throwWide": { "type": "boolean" },
+         "throwWhole": { "type": "boolean" },
+         "joinOwn": { "type": "boolean" },
++        "cutAim": { "type": "boolean" },
++        "doorWhole": { "type": "boolean" },
+         "calmBrawl": { "type": "boolean" },
+         "launchRoom": { "type": "boolean" },
+         "launchRoomTop": { "type": "boolean" },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..9d67c01 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -271,6 +271,24 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "cut_aim",
++      "what": "When somebody is beaten and the picture changes to the winner, it stays on the winner instead of shooting past them.",
++      "owner": "Camera (docs/camera/pending/jolt-mend)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "cutAim"],
++      "from": false,
++      "to": true
++    },
++    {
++      "id": "door_whole",
++      "what": "When a fighter rushes in and the split screen closes, it never snaps shut: a rush too short for the quick move lets the halves join softly.",
++      "owner": "Camera (docs/camera/pending/jolt-mend)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "doorWhole"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "swing_line",
+       "what": "While the course swings round between waves, the ground in front of the fighters holds still: it no longer sinks and jumps back up every few frames as the view turns.",
