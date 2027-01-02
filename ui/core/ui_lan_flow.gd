@@ -38,6 +38,7 @@ var friend_building: int = -1    # the friend's PC's build so far, a percent (Ne
 var friend_far: int = -1         # the furthest it has been: past FRIEND_BUILT, a card with no percent means the friend is reading the notice
 var in_match: bool = false       # a network match is on this screen (until leave)
 var over: String = ""            # on the match-over card: "", "waiting" (this PC pressed Play again), "wants" (the friend did), "left"
+var quiet: bool = false           # Play again pressed and nothing heard for a while (NetLan.CARD_QUIET_MS)
 var gone: bool = false           # the friend is gone: the computer plays their side
 var line: String = ""            # the one network line in a match: "silent", "paused", "gone" or ""
 var aura_history: Array = []      # the auras worn before this one on the aura card, for Back one step
@@ -312,6 +313,7 @@ func row_ids() -> Array:
 ## What the link said, taken into the cards. Returns true when a card should be on screen for it. Lines and the match-over card are the match's (see in_match).
 func take(d: Dictionary) -> bool:
 	var st: String = str(d.get("state", ""))
+	quiet = bool(d.get("quiet", false))
 	if in_match:
 		match st:
 			"silent":

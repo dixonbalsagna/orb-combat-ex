@@ -63,9 +63,11 @@ func _pin_pad() -> void:
 	UiData.set_feature("pad_help", false)   # its trial row too: the older How to play rules read the seat's own kind; _pad_help_rules turns it on itself
 	UiData.set_feature("pad_page", false)
 	UiData.set_feature("pad_letters", false)
+	UiData.set_feature("start_level_mark", false)   # its trial row too: the older start-page rules read the host page without a Difficulty row; _start_level_mark_rules turns it on itself
 	UiData.set_feature("rematch_card", false)   # its trial row too: the older rules read the card with Play again alone; _rematch_card_rules turns it on itself
 	UiData.set_feature("full_sign", false)   # its trial row too: _full_sign_rules turns it on itself
 	UiData.set_feature("forms_live", false)   # its trial row too: the older rules read a build that tells no transform; a rule that needs the sign turns it on itself
+	UiData.set_feature("sign_off_globe", false)   # its trial row too: _sign_globe_rules turns it on and off itself
 
 
 func _reload() -> void:
@@ -119,6 +121,7 @@ func _run() -> void:
 	await _form_prompt_rules()
 	_form_sign_rules()
 	await _full_sign_rules()
+	await _sign_globe_rules()
 	await _intro_laststand_rules()
 	await _energy_rules()
 	await _incoming_rules()
@@ -149,6 +152,7 @@ func _run() -> void:
 	await _damage_facts_rules()
 	await _retired_words_rules()
 	await _report_this_rules()
+	await _report_notice_rules()
 	await _report_where_rules()
 	await _pause_saves_rules()
 	await _save_worker_rules()
@@ -230,10 +234,12 @@ func _run() -> void:
 	await _lists_apart_rules()
 	await _answer_alert_rules()
 	await _lan_card_rules()
+	await _lan_end_card_rules()
 	await _aura_rules()
 	await _waves_rules()
 	await _net_match_rules()
 	await _pace_rules()
+	await _start_level_mark_rules()
 	await _starts_rules()
 	_surprise_kept_rules()
 	await _online_rules()
@@ -258,6 +264,7 @@ func _run() -> void:
 	await _own_ending_rules()
 	await _lan_words_rules()
 	await _lan_flash_rules()
+	await _lan_after_end_rules()
 	await _answer_alert_split_rules()
 	await _brink_read_rules()
 	await _versus_flow_rules()
@@ -4507,6 +4514,41 @@ func _lan_flash_rules() -> void:
 	UiPrefs.path = prefs_before
 
 
+## A friend who goes after the match is over: no line says the computer plays their side, or that you play on (lan_gone_after_end; off is the control).
+func _lan_after_end_rules() -> void:
+	var prefs_before: String = UiPrefs.path
+	var mode_was: String = UiData.name_mode
+	var was = UiData._feature_override.get("lan_gone_after_end")
+	UiPrefs.path = "user://ui_prefs_test_lanafter.json"
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	hud.lan_link = _LanLink.new()
+	var me: UiFighterModel = hud.hub.model(0)
+	for mode in ["versus", "horde"]:
+		UiData.set_name_mode(mode)
+		var said: Dictionary = {}
+		for on in [true, false]:
+			UiData.set_feature("lan_gone_after_end", on)
+			hud.lan.card = "getting"
+			hud.net_state({"state": "starting"})
+			me.teach = ""
+			me.teach_left = 0.0
+			hud.hub.match_over = true
+			hud.net_state({"state": "gone"})
+			said[on] = me.teach
+			hud.hub.match_over = false
+		_ok(said[true] == "" and str(said[false]).begins_with("Your friend left."), "lan match over, %s: a friend who goes after the end gets no line about playing on ('%s'); off, it does ('%s')" % [mode, said[true], said[false]])
+	UiData.set_feature("lan_gone_after_end", was)
+	UiData.set_name_mode(mode_was)
+	hud._lan_leave()
+	hud.queue_free()
+	await process_frame
+	UiData.rf_net_lock = false
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
+	UiPrefs.path = prefs_before
+
+
 ## Accessibility's two fixes: a quiet game says so in words, and the code card's hints say what the keys do there.
 func _lan_words_rules() -> void:
 	var rail_before: bool = UiData.feature("menus_rail")
@@ -5648,6 +5690,223 @@ func _pace_rules() -> void:
 	UiPrefs.forget()
 
 
+## The Pile-On setup page's level and enemy attacks when they are not as usual (features.json start_level_mark): marked on the card, changed by the pad, on one PC, as a network host and as the joiner.
+## The control: run with `-- --control=start_level_mark` and the switch stays off here. The rows that want a mark or the network host's Difficulty row fail then; the two rows that want nothing marked
+## (the usual level and Normal; the switch turned off) pass either way, so they prove nothing by passing.
+func _start_level_mark_rules() -> void:
+	var on: bool = not OS.get_cmdline_user_args().has("--control=start_level_mark")
+	var prefs_before: String = UiPrefs.path
+	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
+	UiPrefs.path = "user://ui_prefs_test_level_mark.json"
+	UiPrefs.forget()
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	UiData.set_feature("menus_rail", true)
+	var horde_was = UiData.horde_override
+	UiData.horde_override = true
+	UiData.set_feature("host_waves", true)
+	UiData.set_feature("host_pace", true)
+	UiData.set_feature("start_level_mark", on)
+	print("note  start level mark: the switch is %s in these rows" % ("on" if UiData.feature("start_level_mark") else "OFF (the control)"))
+	var against: String = UiData.t("prompt.rail_against")
+	var attacks: String = UiMenu.word("pace")
+	var usual: String = UiMenu.level_of("")
+	var friend: String = UiData.t("prompt.lan_friend_fighter")   # the card's line that names the friend's fighter in a network Pile-On
+	var marked := func(p: Dictionary) -> Array: return (p.get("kv_marks", []) as Array).map(func(m): return str((p["kv"] as Array)[int(m["i"])][0]))
+	var says := func(p: Dictionary, key: String) -> String:
+		for line in p.get("kv", []):
+			if str(line[0]) == key:
+				return str(line[1])
+		return ""
+	var pad := func(h: UiHud, button: int) -> void:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.pressed = true
+		h._menu_input(e)
+	var go := func(h: UiHud, id: String) -> bool:
+		for i in range(h._menu_rows().size()):
+			if _lan_focused(h) == id:
+				return true
+			pad.call(h, JOY_BUTTON_DPAD_DOWN)
+		return _lan_focused(h) == id
+	var sizes: Array = [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1920, 1200), Vector2(2560, 1440)]
+
+	# One PC, one player and two: Easy and Slower are marked and fit; the usual pair is not, and nothing else moves.
+	var bad: Array = []
+	var bad_usual: Array = []
+	for size in sizes:
+		for players in [1, 2]:
+			var where: String = "%dx%d for %d" % [int(size.x), int(size.y), players]
+			var h: UiHud = await _lan_hud(size)
+			h.show_start_menu(false)
+			h._menu_cfg["mode"] = "horde"
+			h._menu_cfg["players"] = players
+			h._menu_cfg["ai_level"] = "easy"
+			h._menu_cfg["pace"] = "slower"
+			h._menu_go(UiMenu.PAGE_SETUP, 0)
+			await process_frame
+			var p: Dictionary = h.menu_plan()
+			var faults: String = _level_mark_faults(p)
+			if not bool(p["fits"]) or marked.call(p) != [attacks, against] or not str(says.call(p, against)).ends_with(UiMenu.word("ai_easy")) or faults != "":
+				bad.append("%s: fits %s, marked %s, %s" % [where, str(p["fits"]), str(marked.call(p)), faults])
+			h._menu_cfg["ai_level"] = usual
+			h._menu_cfg["pace"] = ""
+			h._menu_invalidate()
+			await process_frame
+			var q: Dictionary = h.menu_plan()
+			if not bool(q["fits"]) or not (marked.call(q) as Array).is_empty() or q["sum_card"] != p["sum_card"] or q["row_boxes"] != p["row_boxes"] or q["fs_n"] != p["fs_n"]:
+				bad_usual.append("%s: fits %s, marked %s, card %s against %s" % [where, str(q["fits"]), str(marked.call(q)), str(q["sum_card"]), str(p["sum_card"])])
+			h.queue_free()
+			await process_frame
+	_ok(bad.is_empty(), "start level mark: Easy and Slower are both marked on the Pile-On card, bigger, whole and clear of the other lines (%s)" % str(bad))
+	_ok(bad_usual.is_empty(), "start level mark: the usual level and Normal mark nothing, and the marks move nothing on the page (%s)" % str(bad_usual))
+
+	# Both changed with the pad where they stand, sent with Start and offered again.
+	for size in [Vector2(1280, 720), Vector2(1920, 1200)]:
+		UiPrefs.set_value("menu", {})
+		var hud: UiHud = await _lan_hud(size)
+		var started: Array = []
+		hud.menu_started.connect(func(c: Dictionary) -> void: started.append(c))
+		hud.show_start_menu(false)
+		hud._menu_cfg["mode"] = "horde"
+		hud._menu_cfg["players"] = 1
+		hud._menu_go(UiMenu.PAGE_SETUP, 0)
+		var none_first: bool = (marked.call(hud.menu_plan()) as Array).is_empty()
+		var at_level: bool = go.call(hud, "ai")
+		pad.call(hud, JOY_BUTTON_DPAD_LEFT)
+		var level_now: String = str(hud._menu_cfg["ai_level"])
+		var after_level: Array = marked.call(hud.menu_plan())
+		var at_pace: bool = go.call(hud, "pace")
+		pad.call(hud, JOY_BUTTON_DPAD_RIGHT)
+		var pace_now: String = str(hud._menu_cfg["pace"])
+		var after_pace: Array = marked.call(hud.menu_plan())
+		pad.call(hud, JOY_BUTTON_A)
+		var pace_a: String = str(hud._menu_cfg["pace"])
+		pad.call(hud, JOY_BUTTON_A)
+		_ok(none_first and at_level and level_now == "easy" and after_level == [against] and at_pace and pace_now == "slower" and after_pace == [attacks, against] and pace_a == "" and str(hud._menu_cfg["pace"]) == "slower",
+			"start level mark: at %dx%d the d-pad reaches both rows and Left, Right and A change them, and each is marked as it changes (%s %s %s %s)" % [int(size.x), int(size.y), level_now, str(after_level), pace_now, str(after_pace)])
+		var at_start: bool = go.call(hud, "start")
+		pad.call(hud, JOY_BUTTON_A)
+		var sent: bool = started.size() == 1 and str(started[0].get("ai_level", "")) == "easy" and str(started[0].get("pace", "")) == "slower"
+		hud.queue_free()
+		await process_frame
+		var again: UiHud = await _lan_hud(size)
+		again.show_start_menu(false)
+		again._menu_cfg["mode"] = "horde"
+		again._menu_go(UiMenu.PAGE_SETUP, 0)
+		_ok(at_start and sent and marked.call(again.menu_plan()) == [attacks, against], "start level mark: Start sends the pair and the page offers it again, marked (%s, %s)" % [str(started), str(marked.call(again.menu_plan()))])
+		again.queue_free()
+		await process_frame
+
+	# A network Pile-On's host: the Difficulty row is on its page, by the pad; Versus has neither row nor mark.
+	for size in [Vector2(1280, 720), Vector2(1920, 1200)]:
+		UiPrefs.set_value("menu", {})
+		UiPrefs.set_value("host_match", "pile_on")
+		var host: UiHud = await _lan_hud(size)
+		host.lan_link = _LanLink.new()
+		host.show_start_menu(false)
+		host._lan_open()
+		_lan_row(host, "host")
+		await process_frame
+		var label: String = UiMenu._label("ai", host._menu_cfg)
+		var h_level: bool = go.call(host, "ai")
+		pad.call(host, JOY_BUTTON_DPAD_LEFT)
+		var h_pace: bool = go.call(host, "pace")
+		pad.call(host, JOY_BUTTON_DPAD_RIGHT)
+		await process_frame
+		var hp: Dictionary = host.menu_plan()
+		var h_faults: String = _level_mark_faults(hp)
+		var h_named: String = UiData.display_name(str(host._menu_cfg["p2_fighter"]))
+		_ok(h_level and h_pace and h_named != "" and says.call(hp, friend) == h_named and label == UiMenu.word("level") and bool(hp["fits"]) and marked.call(hp) == [attacks, against] and says.call(hp, against) == "%s, %s" % [UiData.t("prompt.menu_against_pack"), UiMenu.word("ai_easy")] and h_faults == "",
+			"start level mark: at %dx%d the network host sets both by the pad, and both are marked and fit (%s, fits %s, marked %s, '%s', %s)" % [int(size.x), int(size.y), label, str(hp["fits"]), str(marked.call(hp)), says.call(hp, against), h_faults])
+		go.call(host, "net_mode")
+		pad.call(host, JOY_BUTTON_DPAD_RIGHT)
+		var vp: Dictionary = host.menu_plan()
+		var no_rows: bool = not host._menu_rows().has("ai") and (marked.call(vp) as Array).is_empty() and str(says.call(vp, against)).ends_with(UiData.t("prompt.lan_friend")) and says.call(vp, friend) == ""
+		pad.call(host, JOY_BUTTON_DPAD_LEFT)
+		go.call(host, "start")
+		pad.call(host, JOY_BUTTON_A)
+		var calls: Array = (host.lan_link as _LanLink).calls.filter(func(c): return str(c[0]) == "host")
+		_ok(no_rows and calls.size() == 1 and str((calls[0][1] as Dictionary).get("ai_level", "")) == "easy" and str((calls[0][1] as Dictionary).get("pace", "")) == "slower",
+			"start level mark: at %dx%d Versus has no Difficulty row and no mark, and Host sends the pair (%s %s)" % [int(size.x), int(size.y), str(no_rows), str(calls)])
+		host.queue_free()
+		await process_frame
+
+	# The joiner reads the host's pair and can change neither.
+	for size in [Vector2(1280, 720), Vector2(1920, 1200)]:
+		for info in [{"you": "RIVAL", "friend": "PROTAGONIST", "waves": 4, "pace": "slower", "level": "easy"}, {"you": "RIVAL", "friend": "PROTAGONIST", "waves": 4, "level": ""}]:
+			var j: UiHud = await _lan_hud(size)
+			j.lan_link = _LanLink.new()
+			j.show_start_menu(false)
+			j._lan_open()
+			_lan_row(j, "join")
+			j.net_state({"state": "join_warning", "match": info})
+			await process_frame
+			var held: Array = [str(j._menu_cfg.get("join_level", "?")), str(j._menu_cfg.get("join_pace", "?"))]
+			var no_row: bool = not j._menu_rows().has("ai") and not j._menu_rows().has("pace")
+			for i in range(j._menu_rows().size()):
+				pad.call(j, JOY_BUTTON_DPAD_LEFT)
+				pad.call(j, JOY_BUTTON_DPAD_RIGHT)
+				pad.call(j, JOY_BUTTON_DPAD_DOWN)
+			var jp: Dictionary = j.menu_plan()
+			var easy: bool = info.has("pace")
+			var j_faults: String = _level_mark_faults(jp)
+			var j_named: String = UiData.display_name(str(j._menu_cfg["p2_fighter"]))
+			_ok(j_named != "" and says.call(jp, friend) == j_named and no_row and held == [str(j._menu_cfg.get("join_level", "?")), str(j._menu_cfg.get("join_pace", "?"))] and bool(jp["fits"]) and marked.call(jp) == ([attacks, against] if easy else []) and str(says.call(jp, against)).ends_with(UiMenu.word("ai_easy" if easy else "ai_" + usual)) and j_faults == "",
+				"start level mark: at %dx%d the joiner's card names the friend's fighter and the host's level and marks what is not usual, and neither can be changed (fits %s, marked %s, '%s', %s)" % [int(size.x), int(size.y), str(jp["fits"]), str(marked.call(jp)), says.call(jp, against), j_faults])
+			j.queue_free()
+			await process_frame
+
+	# Switched off: the pages as they were.
+	UiData.set_feature("start_level_mark", false)
+	var off: UiHud = await _lan_hud(Vector2(1920, 1200))
+	off.show_start_menu(false)
+	off._menu_cfg["mode"] = "horde"
+	off._menu_cfg["ai_level"] = "easy"
+	off._menu_cfg["pace"] = "slower"
+	off._menu_go(UiMenu.PAGE_SETUP, 0)
+	var off_rows: Array = UiMenu.rows_page(UiMenu.PAGE_SETUP, {"mode": "lan"}, false, false)
+	_ok((marked.call(off.menu_plan()) as Array).is_empty() and not off_rows.has("ai"), "start level mark: switched off, nothing is marked and the network host page has no Difficulty row (%s)" % str(off_rows))
+	off.queue_free()
+	await process_frame
+	UiData.set_feature("host_pace", false)
+	UiData.set_feature("host_waves", false)
+	UiData.horde_override = horde_was
+	for k in was:
+		UiData.set_feature(k, was[k])
+	UiPrefs.path = prefs_before
+	UiPrefs.forget()
+
+
+## What is wrong with the marked lines of a setup page's card, or "": each bigger than the others, its words whole and inside its own line, its box inside the card.
+func _level_mark_faults(p: Dictionary) -> String:
+	var out := PackedStringArray()
+	var card: Rect2 = p["sum_card"]
+	var kv: Array = p["kv"]
+	var inset: float = float(p["pad"])
+	var lh: float = float(p["kv_lh"])
+	var top: float = card.position.y + inset + UiText.height(int(p["fs_kicker"])) * 1.5
+	for m in p.get("kv_marks", []):
+		var i: int = int(m["i"])
+		var r: Rect2 = m["rect"]
+		var fs: int = int(m["fs"])
+		var line: String = str(kv[i][0])
+		if fs <= int(p["fs_n"]):
+			out.append(line + " is no bigger")
+		if UiText.height(fs) > r.size.y + 0.01:
+			out.append(line + " is taller than its box")
+		if UiText.width(line, fs) + UiText.width(str(kv[i][1]), fs) + float(p["gap"]) > card.size.x - inset * 2.0:
+			out.append(line + " is cut")
+		if not card.grow(0.5).encloses(r):
+			out.append(line + " leaves the card")
+		if r.position.y < top + lh * float(i) - 0.01 or r.end.y > top + lh * float(i + 1) + 0.01:
+			out.append(line + " runs into another line")
+		if r.position.x + float(m["bar"]) > card.position.x + inset:
+			out.append(line + " has its bar under its words")
+	return ", ".join(out)
+
+
 func _waves_rules() -> void:
 	var prefs_before: String = UiPrefs.path
 	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}
@@ -6517,6 +6776,90 @@ func _start_pages_rules() -> void:
 	UiPrefs.path = prefs_before
 
 
+func _lan_end_card_rules() -> void:
+	# The friend goes with the match-over card up: its entries change under the player's thumb. lan_card_hold keeps the lit one lit; off is the control.
+	var prefs_before: String = UiPrefs.path
+	var card_was: bool = UiData.feature("rematch_card")
+	var hold_was = UiData._feature_override.get("lan_card_hold")
+	var drop_was = UiData._feature_override.get("lan_card_drop")
+	UiData.set_feature("lan_card_drop", false)   # either switch holds the lit entry: off here, so that lan_card_hold's own control can move
+	UiPrefs.path = "user://ui_prefs_test_lanend.json"
+	for card in [false, true]:
+		UiData.set_feature("rematch_card", card)
+		var got: Dictionary = {}
+		for hold in [true, false]:
+			UiData.set_feature("lan_card_hold", hold)
+			var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+			hud.lan_link = _RematchLink.new()
+			hud.lan.card = "getting"
+			hud.net_state({"state": "starting"})
+			hud.show_pause_menu(true)
+			hud.pause_menu_choose("again")
+			var was: Array = hud._pm_ids()
+			hud._pm_focus = maxi(was.find("menu"), 0)   # Main menu stays on both cards when the friend goes, and entries above it leave: held, the light follows it; unheld, it moves
+			var lit: String = str(was[clampi(hud._pm_focus, 0, was.size() - 1)])
+			hud.net_state({"state": "friend_left"})
+			var now: Array = hud._pm_ids()
+			var after: String = str(now[clampi(hud._pm_focus, 0, now.size() - 1)])
+			got[hold] = [lit, after, hud._pm_focus < now.size()]
+			hud._lan_leave()
+			hud.queue_free()
+			await process_frame
+		var on: Array = got[true]
+		var off: Array = got[false]
+		_ok(on[0] == on[1] and bool(on[2]) and off[0] != off[1], "lan match over, %s: the friend leaves and the lit entry stays lit (%s to %s); off, it moves (%s to %s)" % ["the three-choice card" if card else "the plain card", on[0], on[1], off[0], off[1]])
+	# In the middle of picking a fighter for the rematch.
+	UiData.set_feature("rematch_card", true)
+	var open: Dictionary = {}
+	for hold in [true, false]:
+		UiData.set_feature("lan_card_hold", hold)
+		var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+		hud.lan_link = _RematchLink.new()
+		hud.lan.card = "getting"
+		hud.net_state({"state": "starting"})
+		hud.show_pause_menu(true)
+		hud.pause_menu_choose("fighter")
+		hud.net_state({"state": "friend_left"})
+		var now: Array = hud._pm_ids()
+		open[hold] = [hud._pm_pick, str(now[clampi(hud._pm_focus, 0, now.size() - 1)])]
+		hud._lan_leave()
+		hud.queue_free()
+		await process_frame
+	_ok(not bool(open[true][0]) and not ["menu", "quit"].has(open[true][1]) and bool(open[false][0]), "lan match over: the friend leaves during the fighter pick and the pick closes, on nothing that leaves (%s); off, it stays open (%s)" % [str(open[true]), str(open[false])])
+	# lan_card_drop by itself: its drop says "gone" and takes Play again away, so it holds the lit entry too.
+	UiData.set_feature("rematch_card", false)
+	UiData.set_feature("lan_card_hold", false)
+	var dropped: Dictionary = {}
+	for drop in [true, false]:
+		UiData.set_feature("lan_card_drop", drop)
+		var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+		hud.lan_link = _RematchLink.new()
+		hud.lan.card = "getting"
+		hud.net_state({"state": "starting"})
+		hud.show_pause_menu(true)
+		hud.pause_menu_choose("again")
+		var was: Array = hud._pm_ids()
+		var at_again: int = was.find("again")
+		if at_again >= 0 and at_again + 1 < was.size() - 1:
+			hud._pm_focus = at_again + 1   # an entry under Play again that is not the last, so that an unheld light can move
+		var lit: String = str(was[clampi(hud._pm_focus, 0, was.size() - 1)])
+		hud.net_state({"state": "gone"})
+		var now: Array = hud._pm_ids()
+		dropped[drop] = [lit, str(now[clampi(hud._pm_focus, 0, now.size() - 1)])]
+		hud._lan_leave()
+		hud.queue_free()
+		await process_frame
+	_ok(dropped[true][0] == dropped[true][1] and dropped[false][0] != dropped[false][1], "lan match over, lan_card_drop alone: the friend is dropped and the lit entry stays lit (%s); with neither switch it moves (%s)" % [str(dropped[true]), str(dropped[false])])
+	UiData.set_feature("lan_card_drop", drop_was)
+	UiData.set_feature("lan_card_hold", hold_was)
+	UiData.set_feature("rematch_card", card_was)
+	UiData.rf_net_lock = false
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.forget()
+	UiPrefs.path = prefs_before
+
+
 func _lan_card_rules() -> void:
 	var prefs_before: String = UiPrefs.path
 	var rail_before: bool = UiData.feature("menus_rail")
@@ -6668,7 +7011,14 @@ func _lan_card_rules() -> void:
 	hud.net_state({"state": "friend_wants_rematch"})
 	var wants: bool = str(hud.pause_menu_plan()["facts_lines"]).contains("wants to play again")
 	hud.net_state({"state": "friend_left"})
-	var left: bool = str(hud.pause_menu_plan()["facts_lines"]).contains("went back to the menu") and not hud._pm_ids().has("again") and hud._pm_ids().has("menu")
+	var left: bool = str(hud.pause_menu_plan()["facts_lines"]).contains(UiLanFlow.word("left_or_dropped" if UiData.feature("lan_card_drop") else "left_menu")) and not hud._pm_ids().has("again") and hud._pm_ids().has("menu")
+	var drop_was = UiData._feature_override.get("lan_card_drop")
+	UiData.set_feature("lan_card_drop", true)
+	var said_drop: bool = str(hud.pause_menu_plan()["facts_lines"]).contains("Your friend left or the connection dropped.")
+	UiData.set_feature("lan_card_drop", false)
+	var said_off: bool = str(hud.pause_menu_plan()["facts_lines"]).contains("Your friend went back to the menu.")
+	UiData.set_feature("lan_card_drop", drop_was)
+	_ok(said_drop and said_off, "end card: a friend who is gone, by choice or not, 'left or the connection dropped' (switched off, the old line) (%s %s)" % [said_drop, said_off])
 	var leaves: int = link.count("leave")
 	hud.pause_menu_choose("menu")
 	var to_n0: bool = link.count("leave") == leaves + 1 and hud.is_start_menu_open() and hud.lan.card == "n0" and not hud.lan.in_match
@@ -10613,6 +10963,275 @@ func _frames(hud: UiHud, n: int) -> void:
 		await process_frame
 
 
+## report_notice (docs/ui/lan-report.md): a report's answer on its own plate, never over a fighter or a HUD box, cut after its time. The last row is the control: the same press
+## with the switch off puts up no plate, and for that reason alone (the hook is still called and the line still goes to the legend's row).
+func _report_notice_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var root_was: Vector2i = root.size
+	var path_was: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_report_notice.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
+	UiPrefs.set_value("taught_report_n", 2)   # the opening's "how to report" line stays out of the teaching row
+	UiData.set_feature("report_this", true)
+	UiData.set_feature("report_notice", true)
+	var saved_file := "saved/report-0001.json"
+	var saved_words: String = UiData.fmt("prompt.report_saved", {"file": saved_file.get_file()})   # the notice's: the name only
+	var bad_show := PackedStringArray()
+	var bad_dodge := PackedStringArray()
+	var bad_full := PackedStringArray()
+	var bad_mid := PackedStringArray()
+	for cs in [[Vector2(1920, 1080), false], [Vector2(1280, 720), false], [Vector2(960, 540), false], [Vector2(844, 390), true], [Vector2(390, 844), true]]:
+		for hints in ["auto", "off"]:
+			var sz: Vector2 = cs[0]
+			var tag: String = "%dx%d hints %s" % [int(sz.x), int(sz.y), hints]
+			root.size = Vector2i(sz)
+			var hud := UiHud.new()
+			hud.size = sz
+			root.add_child(hud)
+			await process_frame
+			hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+			hud.hub.model(0).ai = false
+			hud.hub.model(1).ai = true
+			hud.set_option("control_hints", hints)
+			hud.set_option("touch_ui", bool(cs[1]))
+			var body: Array = [sz * Vector2(0.4, 0.55), sz * Vector2(0.6, 0.55)]
+			var tall: Array = [sz.y * 0.1]
+			hud.anchor_fn = func(slot: int) -> Dictionary: return {"pos": body[slot % 2], "h": tall[0], "visible": true}
+			hud.lan_report_fn = func(_tg, _nt) -> String: return saved_file
+			await _frames(hud, 5)
+			_key_press(hud, KEY_F9)
+			await _frames(hud, 2)
+			var n: Dictionary = hud.report_note()
+			var said: bool = not n.is_empty() and str(n["text"]) == saved_words and bool(n["ok"]) and hud._l_rnote.sig != null and hud.hub.model(0).teach == ""
+			var over: String = _report_note_over(hud, body, float(tall[0]))
+			if not said or over != "":
+				bad_show.append("%s (said %s, over '%s', %s)" % [tag, said, over, str(n.get("rect", "no rect"))])
+			if not n.is_empty():
+				# A fighter flies into it: it moves, clear. A fighter fills the screen: it is not drawn, and comes back when the way is clear.
+				var first: Rect2 = n["rect"]
+				body[0] = first.get_center()
+				await _frames(hud, 3)
+				var moved: Dictionary = hud.report_note()
+				var moved_ok: bool = not moved.is_empty() and moved["rect"] != first and _report_note_over(hud, body, float(tall[0])) == ""
+				body[0] = sz * 0.5
+				tall[0] = sz.y * 2.0
+				await _frames(hud, 3)
+				var hidden: bool = hud.report_note().is_empty() and hud._l_rnote.sig == null
+				body[0] = sz * Vector2(0.4, 0.55)
+				tall[0] = sz.y * 0.1
+				await _frames(hud, 3)
+				var back: bool = not hud.report_note().is_empty()
+				if not (moved_ok and hidden and back):
+					bad_dodge.append("%s (%s %s %s)" % [tag, moved_ok, hidden, back])
+			# Fighters on the top places and on the foot places, in the middle column: there is still room between them, and it is used.
+			body[0] = sz * Vector2(0.5, 0.16)
+			body[1] = sz * Vector2(0.5, 0.78)
+			await _frames(hud, 3)
+			if hud.report_note().is_empty() or _report_note_over(hud, body, float(tall[0])) != "":
+				bad_mid.append("%s (%s)" % [tag, _report_note_over(hud, body, float(tall[0]))])
+			body[0] = sz * Vector2(0.4, 0.55)
+			body[1] = sz * Vector2(0.6, 0.55)
+			await _frames(hud, 3)
+			# The longest file name a save writes and the longest reason, at the full size: nothing cut, still clear.
+			var long_name := "lan-2dc39fbd-main-20270101-163817-report-2.json"
+			var why := ""
+			for k in UiHud.REPORT_WHY:
+				if UiData.t("prompt.report_why_" + str(k)).length() > UiData.t("prompt.report_why_" + why).length() or why == "":
+					why = str(k)
+			hud.lan_report_fn = func(_tg, _nt) -> String: return "saved/" + long_name
+			for refusal in [false, true]:
+				await _frames(hud, 90)
+				hud._rn_text = ""
+				if refusal:
+					hud.report_refused(why)
+				else:
+					hud._report_t = -100.0
+					hud.report_now(0)
+				await _frames(hud, 2)
+				var ln: Dictionary = hud.report_note()
+				var whole := ""
+				for line in ln.get("lines", []):
+					whole += str(line) + ("" if str(line).ends_with("-") else " ")
+				var wanted: String = UiData.t("prompt.report_why_" + why) if refusal else long_name
+				var full: bool = not ln.is_empty() and int(hud._rn_plan["fs"]) == UiText.px(36.0, hud.layout.s) and whole.contains(wanted) and not whole.contains("...")
+				if not full or _report_note_over(hud, body, float(tall[0])) != "":
+					bad_full.append("%s %s (%s, fs %s, %s)" % [tag, "reason" if refusal else "name", not ln.is_empty(), str(hud._rn_plan.get("fs", 0)), str(ln.get("lines", []))])
+			hud.queue_free()
+			await process_frame
+	_ok(bad_mid.is_empty(), "report notice: with fighters on its top and foot places it stands between them, over neither (%s)" % str(bad_mid))
+	_ok(bad_full.is_empty(), "report notice: at size 36 the longest file name and the longest reason stand whole and clear at the five sizes, control hints on and off (%s)" % str(bad_full))
+	_ok(bad_show.is_empty(), "report notice: F9 puts 'Report saved: <file>' on its own plate, over no fighter and no HUD box, with nothing in the legend's row, at five sizes (touch and upright among them), control hints on and off (%s)" % str(bad_show))
+	_ok(bad_dodge.is_empty(), "report notice: a fighter flying into it moves it to a clear place; with a fighter over the whole screen it is not drawn, and it comes back (%s)" % str(bad_dodge))
+
+	root.size = Vector2i(1280, 720)
+	var h := UiHud.new()
+	h.size = Vector2(1280, 720)
+	root.add_child(h)
+	await process_frame
+	h.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	h.hub.model(0).ai = false
+	h.hub.model(1).ai = true
+	var calls: Array = []
+	var good := func(_tg, _nt) -> String:
+		calls.append(1)
+		return saved_file
+	h.lan_report_fn = good
+	await _frames(h, 45)
+	var rang: int = h.rn_cues
+	_key_press(h, KEY_F9)
+	var kept: bool = h.report_refused("too soon") and str(h.report_note().get("text", "")) == saved_words   # inside a second of the save
+	var rung_once: bool = h.rn_cues == rang + 1   # the press rings; the swallowed refusal does not
+	await _frames(h, 330)   # 5.5 s
+	var still: bool = not h.report_note().is_empty()
+	await _frames(h, 60)    # 6.5 s
+	var gone: bool = h.report_note().is_empty() and h._l_rnote.sig == null and h._l_rnote.modulate.a == 1.0
+	_ok(kept and still and gone and rung_once, "report notice: 'saved' rings once, is up at 5.5 s and gone at 6.5 s, a clean cut, and a refusal inside a second of it does not replace it (%s %s %s %s)" % [kept, still, gone, rung_once])
+
+	h.lan_report_fn = func(_tg, _nt) -> String: return ""
+	_key_press(h, KEY_F9)
+	var failed: bool = str(h.report_note().get("text", "")) == UiData.t("prompt.report_failed") and h.report_note().get("ok", true) == false
+	await _frames(h, 330)   # 5.5 s
+	var failed_still: bool = not h.report_note().is_empty()
+	await _frames(h, 60)    # 6.5 s
+	var failed_gone: bool = h.report_note().is_empty()
+	h.lan_report_fn = good
+	var refused: bool = h.report_refused("menu") and str(h.report_note().get("text", "")) == UiData.fmt("prompt.report_not_saved", {"why": UiData.t("prompt.report_why_menu")}) and h.report_note().get("ok", true) == false
+	await _frames(h, 420)
+	MatchRecorder.take_failures()
+	_key_press(h, KEY_F9)
+	MatchRecorder._failed.append("solo-x-main-20270101-000000-report.json")
+	await _frames(h, 2)
+	var worker: bool = str(h.report_note().get("text", "")) == UiData.t("prompt.report_failed") and h.hub.model(0).teach == ""
+	_ok(failed and failed_still and failed_gone and refused and worker, "report notice: 'Could not save the report' stays 6 s; report_refused says 'Report not saved: <why>'; a match file that then fails to be written turns 'saved' into the failure (%s %s %s %s %s)" % [failed, failed_still, failed_gone, refused, worker])
+	var fn_was: Callable = h.lan_report_fn
+	h.lan_report_fn = func(_tags, _note) -> String: return "C:/Users/someone/saved/report-0002.json"
+	h._report_t = -100.0
+	h._rn_text = ""
+	h.report_now(0)
+	var named: String = h._rn_text
+	h._rn_text = ""
+	h.report_refused("C:/Users/someone/report.json: permission denied")
+	_ok(named.contains("report-0002.json") and not named.contains("someone") and h._rn_text == UiData.t("prompt.report_failed"), "report notice: the file's name and never its folder, and no reason but our own (%s / %s)" % [named, h._rn_text])
+	h.lan_report_fn = fn_was
+
+	await _frames(h, 420)
+	var rang_under: int = h.rn_cues
+	UiData.set_feature("menus_rail", true)   # the Rail has the detail card and the chip
+	h.show_pause_menu()
+	h._save_status = "Saved a moment ago"   # a line for the detail card
+	h._save_until = h._t + 60.0
+	h._unplug = [0]                         # and a dropped controller's chip
+	await _frames(h, 30)
+	var under: bool = h.report_refused("menu")   # a refusal told under an open screen
+	await _frames(h, 2)
+	var pn: Dictionary = h.report_note()
+	var pp: Dictionary = h.pause_menu_plan()
+	var on_top: bool = not pn.is_empty() and h._l_rnote.get_index() > h._l_pmenu.get_index()
+	var kept_off: Array = h._report_note_boxes()
+	var pause_bad := PackedStringArray()
+	for k in ["card", "detail_card", "chip"]:
+		var q: Rect2 = pp.get(k, Rect2())
+		if q.size.x <= 0.0:
+			pause_bad.append("no %s to keep off" % k)
+		elif not kept_off.has(q) or (not pn.is_empty() and q.intersects(pn["rect"])):
+			pause_bad.append(k)
+	h._unplug = []
+	h._save_status = ""
+	h._pm_close("test")
+	UiData.set_feature("menus_rail", held.get("menus_rail"))
+	_ok(h.rn_cues == rang_under + 1, "report notice: under the pause menu it is heard as well as seen (%d)" % (h.rn_cues - rang_under))
+	_ok(under and on_top and pause_bad.is_empty(), "report notice: a refusal shows over the pause menu, off its card, its detail card and its chip (%s %s %s %s)" % [under, on_top, str(pause_bad), str(pn.get("rect", "no rect"))])
+
+	await _frames(h, 420)
+	UiData.set_feature("answer_alert", true)
+	h.set_option("alert_preset", "calm")   # the caption at the bottom, no edge line
+	h.anchor_fn = func(slot: int) -> Dictionary: return {"pos": Vector2(300.0 if slot == 0 else 980.0, 300.0), "h": 60.0, "visible": true}
+	h.hub.consume({"type": "cue", "kind": "beam_window", "text": "start", "actor": 1, "target": 0, "n": 600, "k": 1})
+	await _frames(h, 4)
+	var cap := Rect2()
+	for mk in h._alert_marks:
+		var am: UiFighterModel = h.hub.models[0]
+		cap = UiAnswerAlert.caption_box(h.layout, mk["a"], mk["eff"], mk["d"], UiHints.preset_id(am, h._o()), 0, am.device)
+	_key_press(h, KEY_F9)
+	await _frames(h, 2)
+	var an: Dictionary = h.report_note()
+	var cap_ok: bool = cap.size.x > 0.0 and h._report_note_boxes().has(cap) and not an.is_empty() and not cap.intersects(an["rect"])
+	_ok(cap_ok, "report notice: with a beam alert's caption at the foot it stands off it (caption %s, notice %s)" % [str(cap), str(an.get("rect", "no rect"))])
+	var foe_note: Dictionary = h.report_note()
+	var foe_at: Vector2 = (foe_note.get("rect", Rect2()) as Rect2).get_center()
+	var foe_size: Vector2 = Vector2(60.0, 40.0) * h.layout.s
+	h._many_marks = [{"slot": 4, "side": -1, "pane": 0, "pos": foe_at, "size": foe_size, "dir": Vector2.LEFT, "label": "3"}]   # an enemy's marker where the notice stands
+	var foe_rect := Rect2(foe_at - foe_size * 0.5, foe_size)
+	h._report_note_step()
+	var foe_after: Dictionary = h.report_note()
+	_ok(not foe_note.is_empty() and h._report_note_boxes().has(foe_rect) and (foe_after.is_empty() or not foe_rect.intersects(foe_after["rect"])), "report notice: an enemy's edge marker where it stands moves it off (marker %s, notice %s)" % [str(foe_rect), str(foe_after.get("rect", "no rect"))])
+	h._many_marks = []
+	h.hub.consume({"type": "cue", "kind": "beam_window", "text": "end", "actor": 1, "target": 0})
+	UiData.set_feature("answer_alert", held.get("answer_alert"))
+	h.anchor_fn = Callable()
+
+	var bad_split := PackedStringArray()
+	var split: Array = [{"sep": 1.0, "c": Vector2(640.0, 360.0), "n": Vector2(1.0, 0.0), "gap": 6.0, "fade": 1.0, "sigma": 1, "pointer": "split",
+		"ring": {"angle_A": 1.0, "angle_B": 2.0, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": 1.0}}]
+	h.split_fn = func() -> Dictionary: return split[0]
+	h.anchor_fn = func(slot: int) -> Dictionary: return {"pos": Vector2(320.0 if slot == 0 else 960.0, 400.0), "h": 70.0, "visible": true}
+	h.hub.model(1).ai = false
+	for slot in [0, 1]:
+		await _frames(h, 420)
+		h.report_now(slot)
+		await _frames(h, 2)
+		var sn: Dictionary = h.report_note()
+		var r: Rect2 = sn.get("rect", Rect2())
+		if sn.is_empty() or (slot == 0 and r.end.x > 640.0) or (slot == 1 and r.position.x < 640.0):
+			bad_split.append("slot %d %s" % [slot, str(r)])
+	_ok(bad_split.is_empty(), "report notice: with the screen split it stands wholly in the presser's half (%s)" % str(bad_split))
+	var rang_two: int = h.rn_cues
+	h._report_note_show("a", false, 0)
+	h._report_note_show("a", false, 0)
+	h._report_note_show("b", false, 0)
+	_ok(h.rn_cues == rang_two + 2, "report notice: new words ring, the same words inside a second do not ring twice (%d)" % (h.rn_cues - rang_two))
+
+	await _frames(h, 420)
+	h.split_fn = Callable()
+	UiData.set_feature("report_notice", false)
+	var before: int = calls.size()
+	h.hub.model(0).teach = ""
+	_key_press(h, KEY_F9)
+	await _frames(h, 2)
+	var off_plate: bool = h.report_note().is_empty() and h._l_rnote.sig == null and not h.report_refused("menu")
+	var off_reason: bool = calls.size() == before + 1 and h.hub.model(0).teach == UiData.fmt("prompt.report_saved", {"file": saved_file})
+	_ok(off_plate and off_reason, "report notice control: switched off there is no plate, though the same press still saves and says it in the legend's row as today (%s %s)" % [off_plate, off_reason])
+	h.queue_free()
+	await process_frame
+	for k in ["report_this", "report_notice"]:
+		UiData.set_feature(k, held.get(k))
+	root.size = root_was
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+		UiPrefs.forget()
+	UiPrefs.path = path_was
+
+
+## What the report notice lies on, of the fighters (their torso boxes) and the HUD's boxes: "" for nothing.
+func _report_note_over(hud: UiHud, bodies: Array, tall: float) -> String:
+	var n: Dictionary = hud.report_note()
+	if n.is_empty():
+		return "not drawn"
+	var r: Rect2 = n["rect"]
+	if not Rect2(Vector2.ZERO, hud.layout.vp).encloses(r):
+		return "off the screen"
+	for q in bodies:
+		if r.intersects(UiHints.body_box({"pos": q, "h": tall}, hud.layout.vp)):
+			return "a fighter"
+	var boxes: Array = hud.layout.hud_rects() + [hud.layout.hints[0], hud.layout.hints[1]]
+	for b in boxes:
+		if (b as Rect2).size.x > 0.0 and (b as Rect2).size.y > 0.0 and r.intersects(b):
+			return "HUD box %s" % str(b)
+	return ""
+
+
 ## The form-ready prompt (docs/ui/hud-spec.md section 31): the chip's slot in the column at every size, its words and glyphs per layout, when it shows,
 ## the pulse (and its reduced-motion steady highlight), the legend and the prompt row giving way, the haptic edge, the touch button's pulse.
 ## What the trial row forms_live tells (docs/ui/hud-spec.md section 31): the sign, with the words for a hold or a single press, and Transform on the page of every button.
@@ -10799,6 +11418,142 @@ func _full_sign_rules() -> void:
 	for k in ["full_sign", "forms_live"]:
 		UiData.set_feature(k, held.get(k))
 	UiData.set_name_mode(mode_was)   # horde_charge is a Pile-On cue: the frames after it named the mode
+
+
+## sign_off_globe: the sign and the planet map, through the HUD, at many sizes: landscape and portrait, touch off and on, every map size, the split's narrow columns, both text sizes the columns grow with, the columns swapped.
+## (Whether the nameplates are drawn is not an input: the places come from the layout's rectangles, which are the same either way.) A sign is counted on the map when the chip, grown by its pulse, meets the map's box.
+func _sign_globe_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var size_was: float = UiText.size_mult
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	UiData.set_feature("planet_map", true)
+	UiData.set_feature("forms_live", true)
+	UiData.set_feature("full_sign", false)
+	var anchor_was: Callable = hud.anchor_fn
+	var shapes: Array = [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(2000, 1018), 1.0], [Vector2(1280, 800), 1.0], [Vector2(1024, 576), 1.0], [Vector2(960, 540), 1.0], [Vector2(1280, 1024), 1.0], [Vector2(2560, 1440), 1.0], [Vector2(2560, 1080), 1.0], [Vector2(3440, 1440), 1.0],
+		[Vector2(2400, 1080), 2.6], [Vector2(2560, 1600), 2.0], [Vector2(1170, 2532), 3.0], [Vector2(390, 844), 1.0]]
+	# Puts the HUD at one shape and one column's sign through one frame: {place, loud, rect, on_map, map_side}.
+	var lay_out := func(sz: Vector2, dpv: float, touch: bool, key: String, cap: bool, swapped: bool) -> void:
+		hud.size = sz
+		hud.dp = dpv
+		hud.opts["touch_ui"] = touch
+		hud.opts["planet_map"] = key
+		hud._swapped = swapped
+		hud.layout.col_cap = 0.0
+		hud.layout._map_held = []   # Auto forgets the size it stepped to, so each shape is laid as if met first
+		hud._last_size = Vector2.ZERO
+		hud._relayout()
+		if cap:
+			hud.layout.col_cap = UiSplit.col_cap(hud.layout)
+			hud.layout._map_held = []
+			hud._last_size = Vector2.ZERO
+			hud._relayout()
+	var sign_up := func(slot: int, in_way: bool) -> Dictionary:
+		var first: Rect2 = hud.layout.form[slot]
+		var body: Dictionary = {}
+		if in_way and first.has_area():
+			body = {"pos": first.get_center(), "h": first.size.y * 0.5, "visible": true}   # small, in the middle of the first place
+		hud.anchor_fn = func(_k): return body
+		var mm: UiFighterModel = hud.hub.models[slot]
+		mm.ai = false
+		mm.ko = false
+		mm.cinematic = ""
+		mm.form_free = true
+		mm.avail["transform"] = true
+		hud._form_at[slot] = -1
+		hud._form_pushed[slot] = false
+		hud._form_since[slot] = 9.0
+		hud._update_form(true)
+		var pl: Dictionary = hud._form_plan[slot]
+		var r: Rect2 = pl.get("rect", Rect2())
+		var map: Rect2 = hud.layout.map
+		var on_map: bool = not pl.is_empty() and map.size.y > 0.0 and r.grow(r.size.x * UiFormPrompt.PULSE_SCALE * 0.5).intersects(map)
+		return {"place": int(hud._form_at[slot]) if not pl.is_empty() else -1, "loud": mm.form_loud, "rect": r, "on_map": on_map, "map_side": first.position.x < hud.layout.vp.x * 0.5}
+	var runs: Array = []   # [with the switch, without it]
+	for mended in [true, false]:
+		UiData.set_feature("sign_off_globe", mended)
+		var t := {"cases": 0, "vp_bad": 0, "first": 0, "second": 0, "first_on": 0, "second_on": 0, "none": 0, "quiet": 0, "eg": "", "other": []}
+		for mult in [1.0, 1.5]:
+			UiText.size_mult = mult
+			for sh in shapes:
+				for touch in [false, true]:
+					for key in ["small", "medium", "large", "auto"]:
+						for cap in [false, true]:
+							for swapped in [false, true]:
+								lay_out.call(sh[0], sh[1], touch, key, cap, swapped)
+								if hud.layout.vp != sh[0]:
+									t["vp_bad"] += 1
+								for slot in range(2):
+									for in_way in [false, true]:
+										var got: Dictionary = sign_up.call(slot, in_way)
+										t["cases"] += 1
+										var place: int = got["place"]
+										if place == 0:
+											t["first"] += 1
+										elif place == 1:
+											t["second"] += 1
+										else:
+											t["none"] += 1
+											if hud.layout.form[slot].has_area() and not bool(got["loud"]):
+												t["quiet"] += 1
+										if bool(got["on_map"]):
+											t["first_on" if place == 0 else "second_on"] += 1
+											if t["eg"] == "":
+												t["eg"] = "%s touch=%s map=%s split=%s swapped=%s text=%.1f column %d: sign %s on map %s" % [sh[0], touch, key, cap, swapped, mult, slot + 1, got["rect"], hud.layout.map]
+										if not bool(got["map_side"]):
+											(t["other"] as Array).append([place, got["rect"]])
+		runs.append(t)
+	UiText.size_mult = 1.0
+	var on_t: Dictionary = runs[0]
+	var off_t: Dictionary = runs[1]
+	for run in [["on", on_t], ["off", off_t]]:
+		var d: Dictionary = run[1]
+		print("sign off globe %s: %d cases, placed first %d second %d none %d, on the map first %d second %d, no place and no chip asked %d%s" % [run[0], d["cases"], d["first"], d["second"], d["none"], d["first_on"], d["second_on"], d["quiet"], "" if d["eg"] == "" else " (first: " + str(d["eg"]) + ")"])
+	_ok(on_t["vp_bad"] == 0 and off_t["vp_bad"] == 0, "sign off globe: the HUD took every size it was given (%d, %d did not)" % [on_t["vp_bad"], off_t["vp_bad"]])
+	_ok(on_t["first_on"] == 0 and on_t["second_on"] == 0 and on_t["first"] > 0 and on_t["second"] > 0, "sign off globe: at every size, map size, touch, split and swap, neither place puts the sign on the planet map (first %d, second %d placed; %d and %d on the map)" % [on_t["first"], on_t["second"], on_t["first_on"], on_t["second_on"]])
+	_ok(on_t["quiet"] == 0, "sign off globe: wherever a column with room for a sign shows none, the prompt row's Transform chip is asked for (%d without it)" % on_t["quiet"])
+	_ok(off_t["first_on"] == 0 and off_t["second_on"] > 0, "sign off globe, control: with the switch off the second place puts the sign on the planet map %d times, the first place never (%d)" % [off_t["second_on"], off_t["first_on"]])
+	_ok(not (on_t["other"] as Array).is_empty() and on_t["other"] == off_t["other"], "sign off globe: the column without the map places its sign exactly as before (%d cases)" % (on_t["other"] as Array).size())
+	# The map's own column, at the playtest picture's size: with a body on the first place the sign takes the place just under the map. Without the switch it takes the 16% place, on the map.
+	var took: Array = []
+	for mended in [true, false]:
+		UiData.set_feature("sign_off_globe", mended)
+		lay_out.call(Vector2(2000, 1018), 1.0, false, "medium", false, false)
+		var got2: Dictionary = sign_up.call(0, true)
+		took.append([got2["place"], (got2["rect"] as Rect2).position.y, got2["on_map"]])
+	var under_map: float = hud.layout.map.end.y + 12.0 * hud.layout.s
+	_ok(took[0][0] == 1 and is_equal_approx(took[0][1], under_map) and not took[0][2], "sign off globe: the map's column takes the place just under the map (place %d, y %.1f for %.1f, on the map %s)" % [took[0][0], took[0][1], under_map, took[0][2]])
+	_ok(took[1][0] == 1 and is_equal_approx(took[1][1], 1018.0 * 0.16) and took[1][2], "sign off globe, control: with the switch off the same sign stands 16%% down, on the map (place %d, y %.1f, on the map %s)" % [took[1][0], took[1][1], took[1][2]])
+	# Bodies on both of that column's places: no sign, and the prompt row's Transform chip is asked for.
+	UiData.set_feature("sign_off_globe", true)
+	lay_out.call(Vector2(2000, 1018), 1.0, false, "medium", false, false)
+	var firsth: Rect2 = hud.layout.form[0]
+	var belowh := Rect2(Vector2(firsth.position.x, hud.layout.map.end.y + 12.0 * hud.layout.s), firsth.size)
+	hud.anchor_fn = func(k): return {"pos": (firsth if k == 0 else belowh).get_center(), "h": firsth.size.y * 0.5, "visible": true}
+	hud._form_at[0] = -1
+	hud._form_pushed[0] = false
+	hud._update_form(true)
+	_ok((hud._form_plan[0] as Dictionary).is_empty() and (hud.hub.models[0] as UiFighterModel).form_loud, "sign off globe: bodies on both places, no sign, and the Transform chip is asked for (place %d)" % int(hud._form_at[0]))
+	# A sign already up in the second place when the map comes back (the Planet map option, mid match) moves under it at once.
+	lay_out.call(Vector2(1280, 720), 1.0, false, "off", false, false)
+	var before: Dictionary = sign_up.call(0, true)
+	lay_out.call(Vector2(1280, 720), 1.0, false, "medium", false, false)
+	var under: Rect2 = hud.layout.form[0]
+	hud.anchor_fn = func(_k): return {"pos": under.get_center(), "h": under.size.y * 0.5, "visible": true}
+	hud._form_since[0] = 0.0
+	hud._update_form(true)
+	var after: Rect2 = (hud._form_plan[0] as Dictionary).get("rect", Rect2())
+	_ok(before["place"] == 1 and hud.layout.map.size.y > 0.0 and is_equal_approx(after.position.y, hud.layout.map.end.y + 12.0 * hud.layout.s), "sign off globe: a sign up in the second place with the map off moves under the map the moment it is on (before: place %d, y %.1f; after: y %.1f, map ends %.1f)" % [before["place"], (before["rect"] as Rect2).position.y, after.position.y, hud.layout.map.end.y])
+	hud.anchor_fn = anchor_was
+	hud.queue_free()
+	await process_frame
+	UiText.size_mult = size_was
+	for k in ["sign_off_globe", "planet_map", "forms_live", "full_sign"]:
+		UiData.set_feature(k, held.get(k))
 
 
 func _form_prompt_rules() -> void:
@@ -16392,6 +17147,7 @@ func _report_this_rules() -> void:
 		UiPrefs.forget()
 	for k in ["report_this", "save_match", "beam_teach", "refusal_words"]:
 		UiData.set_feature(k, null)
+	UiData.set_feature("report_notice", false)   # these rows read the answer in the legend's row, whatever a trial row says; _report_notice_rules follows with it on
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
 	root.add_child(hud)
@@ -16439,9 +17195,11 @@ func _report_this_rules() -> void:
 	var fail_ok: bool = m0.teach == "Could not save the report"
 	hud.lan_report_fn = good
 	await run.call(45)
-	var computer_ok: bool = hud.report_now(1) == ""
+	var computer_ok: bool = hud.report_now(1) != ""   # a computer's seat: saved as the first person's
+	await run.call(90)
 	hud.show_pause_menu()
-	var open_ok: bool = hud.report_now(0) == ""
+	var open_ok: bool = hud.report_now(0) != ""   # under the pause card too
+	await run.call(90)
 	hud._pm_close("test")
 	UiData.set_feature("report_this", false)
 	var before_off: int = calls.size()
@@ -16454,7 +17212,7 @@ func _report_this_rules() -> void:
 	var hint_ok: bool = int(UiPrefs.get_value("taught_report_n", 0)) >= 1   # the first matches say how to report a problem (once the confirmations have gone)
 	_ok(none_ok and hook_ok and gap_ok and fail_ok, "report this: F9 with no host hook says plainly it cannot; with a host's hook it saves now (tags and note empty), says 'Report saved: <file>' in the legend row, does not save twice inside a second, and says 'Could not save the report' when the host answers nothing (%s %s %s %s)" % [none_ok, hook_ok, gap_ok, fail_ok])
 	_ok(rb_alone and chord_ok and back_alone, "report this: View and RB together save a report; RB alone or View alone do nothing (%s %s %s)" % [rb_alone, chord_ok, back_alone])
-	_ok(computer_ok and open_ok and off_ok and hint_ok, "report this: not for the computer, not with a screen open, not with the switch off; the first matches say how to report a problem (%s %s %s %s)" % [computer_ok, open_ok, off_ok, hint_ok])
+	_ok(computer_ok and open_ok and off_ok and hint_ok, "report this: a computer's seat and an open screen still save, the switch off does not; the first matches say how to report a problem (%s %s %s %s)" % [computer_ok, open_ok, off_ok, hint_ok])
 	# The feedback panel: SAVE REPORT on a LAN build, with the ticked tags and the note.
 	hud.show_feedback("pause")
 	var save_btn: bool = (hud.feedback_plan()["save"] as Rect2).size.x > 0.0
@@ -20180,6 +20938,7 @@ func _save_worker_rules() -> void:
 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
 	hud.hub.model(0).ai = false
 	hud.hub.model(1).ai = true
+	UiData.set_feature("report_notice", false)   # the row below reads the legend's row
 	MatchRecorder.take_failures()
 	MatchRecorder._failed.append("solo-x-main-20260101-000000-pause.json")
 	hud.advance(1.0 / 30.0)

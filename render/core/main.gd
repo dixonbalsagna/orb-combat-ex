@@ -1901,6 +1901,8 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	if cfg.has("waves"):
 		_waves = int(cfg["waves"])
 	_pace = str(cfg.get("pace", ""))
+	if UiData.feature("start_level_mark"):
+		_ai_level = str(cfg.get("ai_level", _ai_level))   # the host's setup page has the Difficulty row under this switch (UI): its pick, not the last solo Start's
 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
 	su["intro"] = false
 	su["aiLevel"] = _ai_level
