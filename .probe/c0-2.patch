@@ -1,0 +1,238 @@
+diff --git a/render/camera/tests/jolt_count.gd b/render/camera/tests/jolt_count.gd
+new file mode 100644
+index 0000000..0e7e053
+--- /dev/null
++++ b/render/camera/tests/jolt_count.gd
+@@ -0,0 +1,232 @@
++extends SceneTree
++## How often a player meets a jolt of the picture as the game is today (throw-wide off), and what the picture is doing then (docs/camera/pending/jolt-count). A reading, not a check: it's red only if
++## a part of it didn't run, or if the tallies of tt2 don't come out again (KNOWN).
++##   godot --headless --path . --script res://render/camera/tests/jolt_count.gd -- --seeds=12,18,14,3,4 [--minutes=17]
++## The computer plays both fighters, and every camera watches the SAME match, level, with the game's own settings: one player against the computer, and two people on one screen, each with throw-wide off (TODAY,
++## what is counted) and on with no top (MARKS: it says when a struggle's throw is on, and proves the reading against tt2).
++## A picture is one half (or the one view) on one tick. It's over the line when it moves by more than 0.094 of the width, half the zoom's change counted in, as throw_top_read.gd has it. Pictures over the line less than
++## 12 ticks apart in the same half are ONE jolt; its kind and what the match was doing are those of its biggest step.
++
++const LikeGame := preload("res://render/camera/tests/like_game.gd")
++const Top := preload("res://render/camera/tests/throw_top_read.gd")
++const VW := 1280.0
++const VH := 720.0
++const LINE := 0.094 * 1.02
++const MOST := 36000      # ticks: ten minutes
++const APART := 12        # ticks between two jolts
++const AFTER := 120       # a blow's flight still counts as the jolt's neighbour for two seconds after it
++const LINES := 40        # jolts printed for each camera in each match
++const KINDS: Array = ["the door shuts", "the split opens", "the split closes", "full split, the halves change sides", "full split, no turn", "one half takes the screen", "the picture of one blown high up", "one view", "a shot of its own"]
++const WHERE: Array = ["a struggle's throw", "another blow's flight, or 2 s after one", "neither of them"]
++# tt2, throw-wide on with no top: pictures over the line in the throws of each seed, one player and two people
++const TT2: Dictionary = {2: [1, 3], 3: [6, 0], 4: [6, 5], 5: [2, 0], 12: [33, 27], 13: [5, 13], 14: [6, 5], 18: [9, 7], 29: [2, 1]}
++
++var seeds: Array = []
++var minutes: float = 17.0
++var sums: Dictionary = {}
++var right: bool = true
++var known: int = 0
++
++
++func _init() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--seeds="):
++			seeds = Array(a.substr(8).split(",", false)).map(func(v): return int(v))
++		elif a.begins_with("--minutes="):
++			minutes = float(a.substr(10))
++	if seeds.is_empty():
++		print("jolt_count: FAILED to start: --seeds=1,2,...")
++		quit(2)
++		return
++	var t0: int = Time.get_ticks_msec()
++	var left: Array = seeds.duplicate()
++	var longest: float = 0.0
++	while not left.is_empty():
++		var used: float = float(Time.get_ticks_msec() - t0) / 60000.0
++		if used + longest > minutes:
++			break
++		var s0: int = Time.get_ticks_msec()
++		_match(int(left.pop_front()))
++		longest = maxf(longest, float(Time.get_ticks_msec() - s0) / 60000.0)
++	for who in sums:
++		var s: Dictionary = sums[who]
++		var mins: float = maxf(float(s.ticks) / 3600.0, 0.001)
++		var all: int = 0
++		for k in range(KINDS.size()):
++			var n: Array = s.n[k]
++			var of: int = int(n[0]) + int(n[1]) + int(n[2])
++			all += of
++			print("KIND %s, today: %s: %d jolts, %.2f a minute; in %s %d, in %s %d, in %s %d; %d pictures, the most %.4f; %d jolts over 0.120; in %d the player went the same way at least 0.8 as fast" % [
++				who, KINDS[k], of, float(of) / mins, WHERE[0], n[0], WHERE[1], n[1], WHERE[2], n[2], s.pics[k], s.most[k], s.big[k], s.goes[k]])
++		print("ALL %s, today: %d jolts in %.1f minutes of fight, %.2f a minute; a struggle's throw was on for %.1f of those minutes; %d ticks weren't asked (a cut, or a shot composed beforehand)" % [who, all, mins, float(all) / mins, float(s.thrown) / 3600.0, s.not_asked])
++	print("jolt_count: %d of %d matches played in %.1f minutes; NOT played: %s; tt2's tallies %s" % [seeds.size() - left.size(), seeds.size(), float(Time.get_ticks_msec() - t0) / 60000.0, str(left), "weren't asked" if known == 0 else ("came out again" if right else "did NOT come out")])
++	quit(0 if left.is_empty() and right and known > 0 else 1)
++
++
++func _cam(S: SimState, who: int, red: bool, today: bool) -> Dictionary:
++	var r: SplitRig = LikeGame.rig(S, VW, VH, red)
++	r.travel_budget = false
++	r.pitch_deg = 0.0
++	r.tw_step = 0.0
++	r.throw_wide = not today
++	r.reset(S, VW, VH)
++	return {"who": who, "rig": r, "today": today, "prev": null, "was_on": false, "slam": false, "sep": 0.0, "open": [null, null], "over": 0, "rows": [], "more": 0}
++
++
++func _match(sd: int) -> void:
++	WorldDefault.setForTest(String(WorldDefault.data().get("mode", "planet")), false)   # (throw_top_read.gd's matches)
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, sd, {"p1": true, "p2": true}, {"horde": false})
++	S.dt = SplitRig.DT
++	var red: bool = sd % 2 == 0
++	var cams: Array = [_cam(S, 0, red, false), _cam(S, 0, red, true), _cam(S, 2, red, false), _cam(S, 2, red, true)]   # (each MARKS before its TODAY)
++	for c in cams:
++		if c.today and not sums.has(_who(c)):
++			var n: Array = []
++			for _k in KINDS:
++				n.append([0, 0, 0])
++			sums[_who(c)] = {"ticks": 0, "thrown": 0, "not_asked": 0, "n": n, "pics": _noughts(), "most": _noughts(), "big": _noughts(), "goes": _noughts()}
++	var at: Array = [Vector2(S.fighters[0].x, S.fighters[0].y), Vector2(S.fighters[1].x, S.fighters[1].y)]
++	var flown: Array = [-100000, -100000]   # one player, two people: the last tick somebody flew from a blow or lay there, a struggle's throw aside
++	var t: int = 0
++	while t < MOST and not (S.game.ko != null and S.game.koT > 3.0):
++		SimCore.step(S)
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		t += 1
++		var went: Array = []
++		for k in range(2):
++			var f = S.fighters[k]
++			went.append(Vector2(SimWrap.sdx(at[k].x, f.x), float(f.y) - at[k].y))
++			at[k] = Vector2(f.x, f.y)
++		var hurt: bool = S.fighters[0].state in ["launched", "down"] or S.fighters[1].state in ["launched", "down"]
++		var ai: Array = [S.fighters[0].ai, S.fighters[1].ai]
++		var thrown: bool = false
++		for c in cams:
++			S.fighters[0].ai = null
++			S.fighters[1].ai = null if c.who == 2 else ai[1]
++			c.rig.step(S, VW, VH, ev)
++			if not c.today:
++				var on: bool = c.rig._tw_slot >= 0
++				thrown = on or c.was_on   # (the tick it lets go too, as throw_top_read.gd)
++				c.was_on = on
++				if hurt and not thrown:
++					flown[int(c.who == 2)] = t
++			_see(c, t, sd, went, 0 if thrown else (1 if t - int(flown[int(c.who == 2)]) <= AFTER else 2))
++		S.fighters[0].ai = ai[0]
++		S.fighters[1].ai = ai[1]
++	print("MATCH seed %d: %d ticks, Reduce flashing %s, match hash %s" % [sd, t, "on" if red else "off", str(SimHash.stateHash(S).gameplay)])
++	for c in cams:
++		if c.today:
++			for i in range(2):
++				if c.open[i] != null:
++					_close(c, i, sd)
++			sums[_who(c)].ticks += t
++			for l in c.rows:
++				print(l)
++			if int(c.more) > 0:
++				print("  JOLT: %d more of this match, %s, aren't printed (they are counted)" % [c.more, _who(c)])
++		elif TT2.has(sd):
++			var want: int = int(TT2[sd][0 if int(c.who) == 0 else 1])
++			right = right and int(c.over) == want
++			known += 1
++			print("KNOWN %s: seed %d, %s, throw-wide on with no top: %d pictures over the line in its throws (tt2 had %d)" % ["ok" if int(c.over) == want else "FAILED", sd, _who(c), c.over, want])
++	SimCore.dispose(S)
++
++
++static func _noughts() -> Array:
++	var out: Array = []
++	for _k in KINDS:
++		out.append(0)
++	return out
++
++
++static func _who(c: Dictionary) -> String:
++	return "one player" if int(c.who) == 0 else "two people"
++
++
++## One tick of camera c. went: how each fighter moved this tick, units; where: what the match is doing (WHERE).
++func _see(c: Dictionary, t: int, sd: int, went: Array, where: int) -> void:
++	var r: SplitRig = c.rig
++	var fr: SplitFrame = r.current()
++	var prev: SplitFrame = c.prev
++	var kind: int = _kind(c, r)
++	c.prev = fr.duplicate()
++	c.slam = r._slam_slot >= 0 and r._slam_p > 0.0
++	c.sep = r.sep
++	if c.today and where == 0:
++		sums[_who(c)].thrown += 1
++	for i in range(2):
++		if c.open[i] != null and t - int(c.open[i].last) >= APART:
++			_close(c, i, sd)
++	if prev == null or fr.cut or r._ov_kind != "" or r.intro_active or r.fold_active or r._lg_slot >= 0 or r._lg_rel:   # (as throw_top_read.gd)
++		if c.today:
++			sums[_who(c)].not_asked += 1
++		return
++	for i in range(2):
++		if Top._share(fr, i) < 0.2 or Top._share(prev, i) < 0.2:
++			continue
++		var z: float = float(fr.cam_z[i])
++		var d: Vector2 = Vector2(SimWrap.sdx(float(prev.cam_x[i]), float(fr.cam_x[i])), float(fr.cam_y[i]) - float(prev.cam_y[i])) * z / VW
++		var move: float = d.length()
++		var step: float = move + 0.5 * absf(log(z / float(prev.cam_z[i])))
++		if step <= LINE:
++			continue
++		if not c.today:
++			c.over += int(where == 0)
++			continue
++		var way: Vector2 = d.normalized()   # (how far the player went the way the picture did; in one view the faster of the two)
++		var body: float = Vector2(went[i]).dot(way)
++		if not fr.shows(1 - i):
++			body = maxf(Vector2(went[0]).dot(way), Vector2(went[1]).dot(way))
++		body *= z / VW
++		var j = c.open[i]
++		if j == null:
++			j = {"from": t, "last": t, "pics": 0, "most": 0.0, "kind": kind, "where": where, "body": 0.0, "move": 0.0, "sep": 0.0}
++			c.open[i] = j
++		j.last = t
++		j.pics += 1
++		if step > float(j.most):
++			j.most = step
++			j.kind = kind
++			j.where = where
++			j.body = body
++			j.move = move
++			j.sep = r.sep
++
++
++## What the picture is doing this tick. The first that fits.
++static func _kind(c: Dictionary, r: SplitRig) -> int:
++	if r.solo_kind != "" or r.solo_w > 0.001:
++		return 8
++	if r._pk_phase != "" or r._pk_mix > 0.001:
++		return 6
++	if (r._slam_slot >= 0 and r._slam_p > 0.0) or c.slam:   # (not the lean before it)
++		return 0
++	if r.sep > float(c.sep) + 0.0001:
++		return 1
++	if r.sep < float(c.sep) - 0.0001:
++		return 2
++	if r.sep >= 0.999:
++		if r.e > 0.001:
++			return 5
++		return 3 if r.swing_t >= 0.0 else 4
++	return 7
++
++
++func _close(c: Dictionary, i: int, sd: int) -> void:
++	var j: Dictionary = c.open[i]
++	c.open[i] = null
++	var s: Dictionary = sums[_who(c)]
++	var k: int = int(j.kind)
++	var follows: bool = float(j.body) >= 0.8 * float(j.move) and float(j.move) >= 0.5 * float(j.most)   # (and the move is most of it, not the zoom)
++	s.n[k][int(j.where)] += 1
++	s.pics[k] += int(j.pics)
++	s.most[k] = maxf(float(s.most[k]), float(j.most))
++	s.big[k] += int(float(j.most) > 0.12)
++	s.goes[k] += int(follows)
++	if c.rows.size() >= LINES:
++		c.more += 1
++		return
++	c.rows.append("  JOLT seed %d, %s, t=%.2f s, half %d: %.4f, %d ticks over the line; %s; in %s; the picture moved %.4f, the player %.4f that way; split %.2f" % [sd, _who(c), float(j.from) / 60.0, i + 1, j.most, j.pics, KINDS[k], WHERE[int(j.where)], j.move, j.body, j.sep])
