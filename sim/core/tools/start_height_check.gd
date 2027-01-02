@@ -53,6 +53,50 @@ func _where(S: SimState, x: float, when: String) -> void:   # print only: the li
 		print("      %s, x %.1f: line %s; ground %.2f, water %.2f" % [when, at, turn, WorldTerrain.groundY(S, at), WorldWater.surfaceAt(S, at)])
 
 
+const SWING_BY: int = 600   # the first swing at the player begins within 10 s: named before the first run
+
+
+## The card's own height in Pile-On (starts.json many.highBH, highSmallBH): the player moves at the first tick, hangs there
+## with no hand on the stick, no body goes under the ground or falls before a blow, and the fight reaches him.
+func _cardHigh(size: String, bh: float) -> void:
+	var more: Dictionary = {"horde": true, "manyStarts": true, "startHeight": bh}
+	var C := _match(more, size, {"p1": false, "p2": true})
+	var push := SimIntent.new()
+	push.mx = 1.0
+	var x0: float = C.fighters[0].x
+	SimCore.step(C, [push])
+	_ok(C.fighters[0].state == "free" and SimWrap.sdx(x0, C.fighters[0].x) > 0.0, "%s, %.0f bh: the player moves at the first tick (%s, %.1f)" % [size, bh, C.fighters[0].state, SimWrap.sdx(x0, C.fighters[0].x)])
+	SimCore.dispose(C)
+	var S := _match(more, size, {"p1": false, "p2": true})
+	var P = S.fighters[0]
+	var y0: float = P.y
+	var low: float = y0
+	var swing: int = -1
+	var under: int = 0
+	var loose: int = 0
+	for t in range(SWING_BY):
+		SimCore.step(S)
+		for e in S.out.fx:
+			if swing < 0 and str(e.get("kind")) == "horde_wind":
+				swing = t
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if swing < 0:
+			low = minf(low, P.y)
+		for k in range(S.fighters.size()):
+			var f = S.fighters[k]
+			if f.out:
+				continue
+			if swing < 0 and (f.state == "launched" or f.state == "down"):
+				loose += 1
+			if k > 0 and f.y < WorldTerrain.groundY(S, f.x) - 2.0:
+				under += 1
+	_ok(under == 0, "%s: no body of the other side is ever under the ground (%d body ticks)" % [size, under])
+	_ok(swing >= 0, "%s: the first swing at him begins within %d ticks (at %d)" % [size, SWING_BY, swing])
+	_ok(loose == 0 and low >= y0 - WorldBrunt.BH, "%s: before it he hangs where he was put and nobody is falling (sank %.1f bh, %d body ticks loose)" % [size, (y0 - low) / WorldBrunt.BH, loose])
+	SimCore.dispose(S)
+
+
 func _init() -> void:
 	var air: Dictionary = {"manyStarts": true, "startHeight": 60}
 	var G := _match({})
@@ -113,6 +157,9 @@ func _init() -> void:
 	for k in range(1, P.fighters.size()):
 		others += 1 if P.fighters[k].y != Pg.fighters[k].y else 0
 	_ok(P.hordeOn and absf(P.fighters[0].y - py) < 0.5 and others == 0, "Pile-On with one seat: the player at %.0f (got %.0f), the bodies away as on the ground (%d moved)" % [py, P.fighters[0].y, others])
+	var card: Dictionary = WorldStarts.data().many
+	_cardHigh("big", float(card.highBH))
+	_cardHigh("small", float(card.highSmallBH))
 	var K := _match(air)
 	var dry: int = -1
 	var wet: int = -1
@@ -129,5 +176,5 @@ func _init() -> void:
 			K.fighters[k].x = x
 		var under: float = WorldWater.surfaceAt(K, x) if c == wet else WorldTerrain.groundY(K, x)
 		_ok(absf(_high(SimIntro._airY(K)) - under - K.startAir) < 0.5, "over %s: 60 body heights above it (%.0f)" % ["water" if c == wet else "dry land", under])
-	print("start_height_check: %d check(s) failed" % fails)
+	print("START HEIGHT: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)

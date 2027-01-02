@@ -668,6 +668,42 @@ func _between() -> Dictionary:
 		row.append(DirSwarm.POSTS[DirSwarm.post(S, k + 2)])
 		r.few.append(row)
 	DirSwarm.skipForTests = ""
+	# the player turns between the choice and the warning (or doesn't): [does it begin, the mark, the ticks it's shown, is the turn from behind taken, what its blow does from 1 bh off on the side it began
+	# on, why it missed], and the same with the place not asked again. Last, as the blows hurt the player.
+	r.side = {}
+	for skip in ["", "label"]:
+		for w in ["gets behind", "gets behind, no turn", "no longer behind"]:
+			_line_up(S, P, -1)
+			P.hd.due = 0
+			if w == "no longer behind":
+				P.face = -P.face
+			DirSwarm._decide(S, f, P, 1)
+			S.tick += DirSwarm.lead()
+			P.face = -P.face
+			if w == "gets behind, no turn":
+				P.hd.ready = S.tick + 100
+			var turn: int = P.hd.ready
+			S.out.fx.clear()
+			DirSwarm.skipForTests = skip
+			DirSwarm._due(S, k)
+			DirSwarm.skipForTests = ""
+			var got: Array = [f.hd.phase == 3, "", f.hd.at - S.tick, P.hd.ready > S.tick and P.hd.ready != turn, "", ""]
+			for e in S.out.fx:
+				if e.type == "cue" and String(e.kind) == "horde_wind":
+					got[1] = String(e.source)
+			if f.hd.phase == 3:
+				S.tick = f.hd.at
+				f.x = SimWrap.wrap(P.x + signf(SimWrap.sdx(P.x, f.x)) * BH)
+				f.y = P.y
+				P.hp = P.maxhp
+				S.out.fx.clear()
+				DirHorde._strike(S, f)
+				for e in S.out.fx:
+					if e.type == "cue" and String(e.kind) == "horde_pack":
+						got[4] = String(e.text)
+						got[5] = str(e.get("reason"))
+			r.side[w + skip] = got
+	r.shown = [DirSwarm.warning(S, f.hd.kind, false), DirSwarm.warning(S, f.hd.kind, true)]
 	SimCore.dispose(S)
 	DirSwarm.setForce(-1)
 	return r
@@ -927,6 +963,11 @@ func _init() -> void:
 	_ok(b3.sees == [true, false], "  one who stands 4.25 to the side may be chosen with them together, and not with them apart (%s)" % [b3.sees])
 	# the step into the picture
 	_ok(b3.gone == [true, 2, false, false] and b3.stays == [true, 3, false, true], "called off, it's rested and free, and its side is too (%s); with the player staying it starts (%s)" % [b3.gone, b3.stays])
+	var sd: Dictionary = b3.side
+	_ok(sd["gets behind"][0] and sd["gets behind"][1] == "behind" and sd["gets behind"][2] >= int(b3.shown[1]) and sd["gets behind"][3] and sd["gets behind"][4] == "hit", "the player turns away before the warning shows: it's marked, shown for %d ticks or more, takes the turn from behind, and its blow lands (%s)" % [int(b3.shown[1]), sd["gets behind"]])
+	_ok(not sd["gets behind, no turn"][0], "  with the turn from behind not free it doesn't begin (%s)" % [sd["gets behind, no turn"]])
+	_ok(sd["no longer behind"][0] and sd["no longer behind"][1] == "" and sd["no longer behind"][2] >= int(b3.shown[0]) and sd["no longer behind"][2] < int(b3.shown[1]) and not sd["no longer behind"][3], "  the player turns to face it: no mark, the ordinary time (%d), and the turn from behind is there again (%s)" % [int(b3.shown[0]), sd["no longer behind"]])
+	_ok(sd["gets behindlabel"][1] == "" and sd["gets behindlabel"][4] == "miss" and sd["gets behindlabel"][5] == "rear" and sd["gets behind, no turnlabel"][0] and sd["no longer behindlabel"][1] == "behind", "  control, the place not asked again: unmarked from behind, and the blow misses by rule (%s); it begins with no turn free (%s); marked in front (%s)" % [sd["gets behindlabel"], sd["gets behind, no turnlabel"], sd["no longer behindlabel"]])
 	_ok(b3.twin == [2, true, -1], "with two due on one tick, calling one off leaves the other's side held (%s)" % [b3.twin])
 	_ok(b3.again == [true, false], "one who's called back from its step has to hang back again before the next (%s)" % [b3.again])
 	_ok(b3.comes == [true, false, true], "the player who flies up to one who hangs back is struck at from there, if it had its half a second out there or has waited past the bar (%s)" % [b3.comes])

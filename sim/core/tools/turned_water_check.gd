@@ -283,8 +283,73 @@ func _run(on: bool) -> void:
 		_ok((n == 0) == on, "a body falling there: %d splash (off splashes on nothing; on none)" % n)
 
 
+func _wait(S: SimState, ticks: int) -> void:
+	for t in range(ticks):
+		SimCore.step(S)
+		S.out.fx.clear()
+		S.out.feed.clear()
+
+
+func _overDry(S: SimState) -> int:   # columns with water standing on land above the sea where the planet has none of its own
+	var n: int = 0
+	for c in range(SimConst.NC):
+		if _depth(S, c) > 1.0 and _ground(S, c) > WorldWater.SEA_LEVEL + 1.0 and _own(S, c) <= 0.0:
+			n += 1
+	return n
+
+
+## The sea in a hole at the shore, through turns of the line and back (water_follows; a crater's sea water is written by column).
+func _shore() -> void:
+	var S := SimState.new()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 5, "planetGen": 3, "planetSize": "big", "waterFollows": true})
+	var hole: int = -1
+	var tries: int = 0
+	for i in range(SimConst.NC):
+		var g: float = _ground(S, i)
+		if tries < 8 and _far(S, i) and _depth(S, i) <= 0.0 and g > WorldWater.SEA_LEVEL + 5.0 and g < WorldWater.SEA_LEVEL + 90.0 and (_depth(S, posmod(i - 30, SimConst.NC)) > 50.0 or _depth(S, posmod(i + 30, SimConst.NC)) > 50.0):
+			tries += 1
+			for n in range(4):
+				_dig(S, i)
+			_wait(S, 900)
+			if _depth(S, i) > 20.0:
+				hole = i
+				break
+	_ok(hole >= 0, "a hole dug at the shore that the sea fills (column %d, %d tried)" % [hole, tries])
+	if hole < 0:
+		return
+	var was: float = _depth(S, hole)
+	var bed: float = _ground(S, hole)
+	var lost: int = 0
+	var dry: int = _overDry(S)
+	for deg in [30.0, 90.0, -90.0, -30.0]:
+		_ok(_turn(S, deg), "the line turns %.0f degrees" % deg)
+		_wait(S, 60)
+		dry += _overDry(S)
+		if absf(_ground(S, hole) - bed) < 2.0:   # the hole is on this line
+			lost += 1 if _depth(S, hole) <= 0.5 * was else 0
+	_ok(absf(_ground(S, hole) - bed) < 2.0, "the line came back to the hole (bed %.1f, was %.1f)" % [_ground(S, hole), bed])
+	_ok(lost == 0 and _depth(S, hole) > 0.5 * was, "the hole holds its water each time it is on the line (%.0f of %.0f at the end, lost %d times)" % [_depth(S, hole), was, lost])
+	_ok(dry == 0, "no water stood over dry land (%d columns, summed over the lines)" % dry)
+	# The sea in a hole below sea level is worked out from the ground each time it is read (SimField.nativeDepth), so no turn can
+	# lose it: the rows above guard that. What a turn can lose is water that only the strip holds (S.water), so that is the control.
+	var high: int = -1
+	for i in range(SimConst.NC):
+		if _far(S, i) and _ground(S, i) > WorldWater.SEA_LEVEL + 400.0 and _depth(S, i) <= 0.0:
+			high = i
+			break
+	_ok(high >= 0, "a dry column well above the sea, for the control (column %d)" % high)
+	if high >= 0:
+		_dig(S, high)
+		S.water[high] = 60.0
+		var put: float = _depth(S, high)
+		_ok(_turn(S, 30.0) and _turn(S, -30.0), "the line turns away and back for the control")
+		_ok(put >= 50.0 and _depth(S, high) <= 0.5 * put, "CONTROL, water only the strip holds does not come back from a turn (%.0f, then %.0f)" % [put, _depth(S, high)])
+	SimCore.dispose(S)
+
+
 func _init() -> void:
 	_run(false)
 	_run(true)
-	print("turned_water_check: %d check(s) failed" % fails)
+	_shore()
+	print("TURNED WATER: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)

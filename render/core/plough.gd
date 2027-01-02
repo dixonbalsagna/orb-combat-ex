@@ -146,6 +146,14 @@ static func data() -> Dictionary:
 	return _data
 
 
+## A new match (SimHost._started): nothing of the one before is drawn. Its first picture is made before its first tick, so before tick() lets go of anything.
+func reset() -> void:
+	cuts = []
+	closing = []
+	_now = []
+	_lately.clear()
+
+
 ## A tick has been run (SimHost): what the frames between the last tick and this one draw. new_from: how many marks the store had before it.
 func tick(S: SimState, bodies: Array, new_from: int) -> void:
 	var was: Array = _now if _now.size() == bodies.size() else []
@@ -644,7 +652,7 @@ func _add(c: Slide, s0: float, s1: float, hw: float, td: float) -> void:
 func shown(host: SimHost, a: float) -> Array:
 	var out: Array = []
 	var n: int = host.S.fighters.size()
-	for i in range(cuts.size()):
+	for i in range(mini(cuts.size(), n + host.other_count())):   # (never a body the host doesn't know)
 		var c: Slide = cuts[i]
 		if c == null or c.segs.is_empty() or (i < n and host.away(i)):
 			continue
@@ -663,10 +671,10 @@ func shown(host: SimHost, a: float) -> Array:
 ## Where the ground opens in front of body i as it is drawn (VFX's pile and flying earth; PaneWorld.plough_edge): {"x": strip x of the open edge on his line, "z", "dir": the way he goes, "half": the
 ## trench's half width there, "deep": the depth it will have there, "run": how far he has ploughed since he came down, "left": how far he still goes, by a guess that is good near the stop}, units. Empty: he isn't ploughing.
 func edge(host: SimHost, i: int, a: float) -> Dictionary:
-	var c: Slide = cuts[i] if i < cuts.size() else null
+	var n: int = host.S.fighters.size()
+	var c: Slide = cuts[i] if i < mini(cuts.size(), n + host.other_count()) else null
 	if c == null or c.segs.is_empty():
 		return {}
-	var n: int = host.S.fighters.size()
 	var x: float = host.fighter_x(i, a) if i < n else host.other_x(i - n, a)
 	var s: float = SimWrap.sdx(c.x0, x) * c.dir
 	var f: float = shape().edge_at(c.end - s)

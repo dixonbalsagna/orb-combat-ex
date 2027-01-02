@@ -1,6 +1,6 @@
 extends SceneTree
 ## A tapped B in Pile-On lands as it's let go (docs/design/what-a-charge-buys.md; data/fight/horde.json quickTap, off on main; sim/director/quick_tap.gd):
-##   godot --headless --path . --script res://sim/director/tools/quick_tap_check.gd [-- --only=ticks,far,apart,mix,strikes,broken,whom,lying,flying,beam,chase,runs] [-- --ticks=3600]
+##   godot --headless --path . --script res://sim/director/tools/quick_tap_check.gd [-- --only=ticks,far,apart,mix,strikes,broken,whom,lying,flying,beam,beamstick,chase,runs] [-- --ticks=3600]
 ## Staged: seat 0 in the air and an enemy a body height ahead, held still and never worn down. A B held for every length from 1 tick to 47: the tick it lands. Pads that tap B at every pace: how far
 ## apart two land. What goes ahead of a B that's kept, and what calls it off. Which strike it is, for both fighters. Each has its control, the switch off. Then whole runs with a pad that only taps B.
 
@@ -41,7 +41,7 @@ func _init() -> void:
 	DirInterrupt.data().target.enabled = true
 	DirFinish.force = 1
 	ok(DirHorde.chargeOn() and DirBeamMove.strikeOn() and DirHorde.spoilsOn() and DirFinish.cfg().has("landing") and SimHorde.data().has("quickTap"), "the crowd's charges and their flashes are on for this check")
-	for r in [["ticks", _ticks], ["far", _far], ["apart", _apart], ["mix", _mix], ["strikes", _strikes], ["broken", _brokenOne], ["whom", _whom], ["lying", _lyingOpen], ["flying", _flyingOpen], ["beam", _afterBeam], ["chase", _chase], ["runs", _runs]]:
+	for r in [["ticks", _ticks], ["far", _far], ["apart", _apart], ["mix", _mix], ["strikes", _strikes], ["broken", _brokenOne], ["whom", _whom], ["lying", _lyingOpen], ["flying", _flyingOpen], ["beam", _afterBeam], ["beamstick", _afterStick], ["chase", _chase], ["runs", _runs]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -672,8 +672,11 @@ func _afterBeam() -> void:
 	var bad := {"got": 0, "off": 0, "blow": 0, "partner": 0, "reach": 0, "bent": 0, "twice": 0}
 	var over: float = -INF
 	var all: Array = []
+	# From just past today's leap to 19 bh. Today's leap is the lunge's own speed for its 20 ticks: 15.6 bh with a lunge of 3,500 units a second (everything on, as Orb plays), 17.8 with the 4,000 of main's data, where 17 bh is in reach of any leap.
+	var near: float = today / BH + 0.3
+	var gaps: Array = [near, 0.5 * (near + 19.0), 19.0]
 	for at in [10, 18]:
-		for gap in [17.0, 18.0, 19.0]:
+		for gap in gaps:
 			var on: Dictionary = _afterAt(1, "beam", at, gap)
 			var again: Dictionary = _afterAt(1, "beam", at, gap)
 			var off: Dictionary = _afterAt(0, "beam", at, gap)
@@ -692,9 +695,9 @@ func _afterBeam() -> void:
 			bad.twice += 0 if str(on) == str(again) and on.mine == again.mine and on.way == again.way else 1
 			over = maxf(over, on.over)
 			all.append([on.way, on.mine, on.t])
-			print("  an X %d ticks after the break, %.0f bh away: %s %d; the switch off %s; broken by a blow %s; by the partner's beam %s" % [at, gap, on.end, on.t, off.got, blow.got, partner.got])
+			print("  an X %d ticks after the break, %.1f bh away: %s %d; the switch off %s; broken by a blow %s; by the partner's beam %s" % [at, gap, on.end, on.t, off.got, blow.got, partner.got])
 	ok(want > today and bad.reach == 0 and stands == today, "the leap at one your beam broke open reaches %.1f units; at one a blow or the partner's beam broke, at one standing, and with the switch off, today's %.4f (%d wrong)" % [want, today, bad.reach])
-	ok(n >= 6 and bad.got == 0, "an X from 17 to 19 bh at one your beam broke open gets off and lands in all but %d of %d (0)" % [bad.got, n])
+	ok(n >= 6 and near < 18.9 and bad.got == 0, "an X from %.1f to 19 bh at one your beam broke open gets off and lands in all but %d of %d (0)" % [near, bad.got, n])
 	ok(bad.off == 0 and bad.blow == 0 and bad.partner == 0, "... and none gets off with the switch off (%d), at one a blow broke (%d), at one the partner's beam broke (%d)" % [bad.off, bad.blow, bad.partner])
 	ok(bad.bent == 0 and over <= 1.0, "... nobody jumps: the longest step is %.2f units past the longest a leap may take (1 at most), and the body flies the very way it does with the switch off in all but %d (0)" % [over, bad.bent])
 	ok(bad.twice == 0, "... and the same again gives the same to the last bit in all but %d (0). To compare with another PC: %s" % [bad.twice, Marshalls.raw_to_base64(var_to_bytes(all)).sha256_text().substr(0, 12)])
@@ -719,6 +722,77 @@ func _afterBeam() -> void:
 		short += 0 if DirHorde.leapReach(S, A, M) == want else 1
 	SimCore.dispose(S)
 	ok(up >= 20 and short == 0 and lay >= 0 and then == today, "it's so for all of its %d ticks in the air (short in %d), and today's again as it lies on the ground (tick %d, %.1f units)" % [up, short, lay, then])
+	DirHorde.setAfterForce(-1)
+	DirQuickTap.setForce(-1)
+
+## beams.after: one enemy stands `near` bh in front, another that seat 0's own beam broke open flies `far` bh off, `deg` degrees up from the first. The stick goes at the standing one, or (at broken) at the other, with the mark on the
+## broken one or not, and `w` (1 X, 2 Y, 3 B) is tapped. Whom the blow started at: "stands", "broken" or "nobody".
+func _stickAt(w: int, near: float, far: float, deg: float, marked: bool, broken: bool) -> String:
+	var S := _stage(1.0, "", near)
+	var A = S.fighters[0]
+	var F = S.fighters[SimHorde.seats + 1]
+	F.hd.phase = 5
+	F.hd.worth = 500.0
+	var M = S.fighters[SimHorde.seats]
+	DirHorde._break(S, A, M, 2, 0, -1, PackedFloat64Array([0.96, 0.28]), "beam", 1, 900.0)
+	var cx: float = SimDetMath.cos(deg * SimMathx.PI / 180.0)
+	var cy: float = SimDetMath.sin(deg * SimMathx.PI / 180.0)
+	var got: String = "nobody"
+	for t in range(16):
+		if t <= 3:
+			_still(A)
+			S.horde.mark[0] = S.fighters.find(M if marked else F)
+			DirHorde._ts(A, DirHorde.T_BLOW, 0)
+		if t <= (6 if w == 3 else 3):   # (a B goes as it's let go, at 6: they're where the row says until then)
+			F.x = SimWrap.wrap(A.x + near * BH)
+			F.y = A.y
+			M.x = SimWrap.wrap(A.x + far * BH * cx)
+			M.y = A.y + far * BH * cy
+		A.ki = 100.0
+		var i := SimIntent.new()
+		i.mode = 0
+		i.mx = cx if broken else 1.0
+		i.my = cy if broken else 0.0
+		i.light = w == 1 and t == 3
+		i.heavy = w == 2 and t == 3
+		i.sig = w == 3 and t == 3
+		i.lightHeld = w == 1 and t >= 3 and t < 6
+		i.heavyHeld = w == 2 and t >= 3 and t < 6
+		i.sigHeld = w == 3 and t >= 3 and t < 6
+		SimCore.step(S, [i, null, null, null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var k: int = DirHorde._tg(A, DirHorde.T_BLOW) - 1
+		if t >= 3 and k >= 0 and A.hd.at != 0:
+			got = "broken" if S.fighters[k] == M else ("stands" if S.fighters[k] == F else "nobody")
+			break
+	SimCore.dispose(S)
+	return got
+
+
+## With the longer leap on, the stick at a standing enemy still means that one (Game Design, 2 January 2027).
+func _afterStick() -> void:
+	DirQuickTap.setForce(0)
+	DirHorde.setAfterForce(1)
+	var n: int = 0
+	var wrong: Array = []
+	var m: int = 0
+	var off: Array = []
+	for w in [1, 2, 3]:
+		for p in [[5.0, 16.5], [10.0, 19.0], [14.5, 21.5]]:
+			for deg in [0.0, 4.0, 10.0, 30.0, 90.0, 180.0]:
+				for marked in [true, false]:
+					var who: String = _stickAt(w, p[0], p[1], deg, marked, false)
+					n += 1
+					if who != "stands":
+						wrong.append("%s %.1f/%.1f bh, %d deg%s: %s" % [["X", "Y", "B"][w - 1], p[0], p[1], int(deg), ", marked" if marked else "", who])
+			for deg in [30.0, 90.0, 180.0]:
+				var at: String = _stickAt(w, p[0], p[1], deg, false, true)
+				m += 1
+				if at != "broken":
+					off.append("%s %.1f/%.1f bh, %d deg: %s" % [["X", "Y", "B"][w - 1], p[0], p[1], int(deg), at])
+	ok(wrong.is_empty(), "the stick at one standing 5 to 14.5 bh off, one your beam broke open flying 16.5 to 21.5 bh off, at 0 to 180 degrees between them, marked or not: X, Y and B go at the standing one in all but %d of %d (0) %s" % [wrong.size(), n, str(wrong)])
+	ok(off.is_empty(), "... and with the stick at the broken one they go at that one in all but %d of %d (0) %s" % [off.size(), m, str(off.slice(0, 8))])
 	DirHorde.setAfterForce(-1)
 	DirQuickTap.setForce(-1)
 

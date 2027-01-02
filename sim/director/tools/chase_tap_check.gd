@@ -171,6 +171,7 @@ func _early() -> void:
 	_expect(fastest <= float(DirChaseTap.cfg().maxSpeed) * 1.6, "the rush never jumps (%.0f)" % fastest)
 	_expect(D.hp < hp, "... and the blow lands")
 	SimCore.dispose(S)
+	DirSwing.setLmForce(0)   # (these two are about a blow that reaches a landing: he has to come down first, as they were staged)
 	var took: Array = []
 	for guard in [false, true]:
 		S = _fresh(0.0)
@@ -209,9 +210,48 @@ func _early() -> void:
 		else:
 			_expect(float(took[1]) > 0.0 and float(took[1]) < 0.6 * float(took[0]), "... an ordinary blow: his guard takes it (%.0f against %.0f)" % [took[1], took[0]])
 		SimCore.dispose(S)
+	DirSwing.setLmForce(1)
+	for guard in [false, true]:
+		_turned(guard)
+	DirSwing.setLmForce(-1)
 
 
 ## The hint's cue: once a send, for a player, and not for a knock-back.
+## The same press with the landmark swing's switch on (swing.json landmark): the chase then turns the world further, so the ground comes up under him sooner or later, and the chase may meet him in the air
+## instead. Either is the follow-up arriving.
+func _turned(guard: bool) -> void:
+	var S := _fresh(0.0)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	_send(S)
+	_gone(S, 10)
+	D.vx = 0.0
+	D.x = SimWrap.wrap(A.x + 9000.0)
+	D.vy = -3000.0
+	D.y = SimFighter.floorFor(S, D, D.x, D.z) + 700.0
+	_tap(S, "heavy")
+	var g := SimIntent.new()
+	g.guard = guard
+	var how: String = ""
+	var at: int = -1
+	var taken: float = 0.0
+	var most: float = 0.0
+	for k in range(260):
+		var was: float = D.hp
+		_step(S, null, g)
+		if S.swing != null and S.swing.active:
+			most = maxf(most, absf(float(S.swing.deg)))
+		if how == "":
+			how = "as he gets up" if _cues.has("chase:rise") else ("in the air" if _cues.has("chase:catch") else "")
+			at = k
+		if how != "":
+			taken += maxf(0.0, was - D.hp)
+			if k >= at + 5:
+				break
+	_expect(how != "" and taken > 0.0, "with the landmark swing on, %s (the world's turn: %.0f degrees): the blow arrives %s, tick %d, %.0f taken" % ["guarding" if guard else "open", most, how if how != "" else "NOT AT ALL", at, taken])
+	SimCore.dispose(S)
+
+
 func _readyCue() -> void:
 	var S := _fresh(100.0)
 	_send(S)

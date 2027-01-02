@@ -333,6 +333,9 @@ static func _due(S: SimState, k: int) -> void:
 		if bool(cfg().seen.lookAgain) and skipForTests != "late" and not (_inBox(f, P, 0.0) and _inBox(f, P, SimConst.DT)):
 			off(S, f)
 			return
+		if not _sideAgain(S, f, P):
+			off(S, f)
+			return
 		_s(f, W_START, 0)
 		_start(S, f, P)
 
@@ -866,6 +869,45 @@ static func _decide(S: SimState, f, P, how: int, cuts: bool = false) -> void:
 	_s(f, W_REAR, 1 if rear else 0)
 	_s(f, W_HOW, how)
 	_s(f, W_CUTS, 1 if cuts else 0)
+
+
+## Enemy f's warning would show now, and the two have moved since the choice, or P has turned: its place is asked again (docs/design/swarm.md section 3, "No blow from nowhere"). In P's rear third by now,
+## it's marked and shown for as long as any blow from there, and takes the turn from behind; false when that turn isn't free, and it stays at its post, as one held back there does. Out of it by now, it's an
+## ordinary swing, and the turn is there again. One who gets behind P after this is left as it is.
+static func _sideAgain(S: SimState, f, P) -> bool:
+	var rear: bool = _rear(f, P)
+	if rear == (_g(f, W_REAR) == 1) or skipForTests == "label":
+		return true
+	if rear and S.tick < P.hd.ready and skipForTests != "gap":
+		return false
+	var due: int = S.tick + (maxi(warning(S, f.hd.kind, rear), _way(S, f, P)) if skipForTests != "warning" else 10)
+	if skipForTests != "space":
+		due = _spaced(S, f, P, due)
+	_s(f, W_REAR, 1 if rear else 0)
+	_s(f, W_LAND, due)
+	P.hd.due = maxi(P.hd.due, due)
+	P.hd.ready = due + DirHorde.rearGap() - int(DirHorde._rearCfg().windupTicks) if rear else mini(P.hd.ready, S.tick)   # (as in _decide)
+	return true
+
+
+## The first tick from `due` on that is play.spacingTicks or more from every blow another enemy has due at P, before it or after.
+static func _spaced(S: SimState, f, P, due: int) -> int:
+	var space: int = int(SimHorde.data().play.spacingTicks)
+	var p: int = S.fighters.find(P)
+	var ats: Array = []
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		var b = S.fighters[k]
+		if b == f or b.out:
+			continue
+		if b.hd.phase == 3 and S.horde.mark[k] == p:
+			ats.append(b.hd.at)
+		elif _g(b, W_START) != 0 and _g(b, W_TO) == p + 1:
+			ats.append(_g(b, W_LAND))
+	ats.sort()
+	for at_ in ats:
+		if absi(at_ - due) < space:
+			due = at_ + space
+	return due
 
 
 ## Its warning starts.

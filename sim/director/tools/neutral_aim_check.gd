@@ -94,6 +94,8 @@ func _beam(dev: String, rivalLeft: bool, dir: String) -> Dictionary:
 					r.wide = true
 				elif String(e.kind) == "beam_fire":
 					r.fire = true
+					if not S.beams.is_empty():
+						r["dx"] = float(S.beams[-1].ux)
 			if String(e.type) == "cue" and String(e.kind) == "beam_window":
 				r.window = true
 		S.out.fx.clear()
@@ -156,6 +158,7 @@ func _say(dev: String, rivalLeft: bool, dir: String, r: Dictionary) -> String:
 func _init() -> void:
 	SimInputData.load_and_apply()
 	DirStick.setForce(1)
+	DirBeamSpace.setForce(0)   # these rows read the window: the beam before the readable one (beamPlays.space)
 	ok(DirBeamAim.on() and DirBeamPlay.stationary(), "front.aim is on (main's data): the beam goes where the stick aims")
 	# The pad's strike button: unbound on Arena by default, bound to R3 in Remap (an optional row), for both slots.
 	SimInputData.clear_overrides()
@@ -190,6 +193,22 @@ func _init() -> void:
 	DirBeamAim.setForce(-1)
 	print("      front.aim off: " + _say("kb0", true, "none", offL) + "; " + _say("kb0", true, "away", offA))
 	ok(not bool(offL.wide) and not bool(offA.wide) and (offL.aims as Dictionary).keys() == [0] and (offA.aims as Dictionary).keys() == [0], "front.aim off: nothing is aimed and nothing goes wide")
+	SimInputData.clear_overrides()
+	# --- the same promise on the readable beam, read from its line: at the rival on either side; held away, away from him
+	DirBeamSpace.setForce(1)
+	for s in [0, 1]:   # the rows above put the pad's strike button away again
+		SimInputData.set_overrides("arena", SimInputRemap.diff(a, rb["preset"]), s)
+	var at: bool = true
+	var off: bool = true
+	for dev in ["kb0", "kb1", "pad"]:
+		for left in [true, false]:
+			var r: Dictionary = _beam(dev, left, "none")
+			at = at and bool(r.fire) and float(r.get("dx", 0.0)) * (-1.0 if left else 1.0) > 0.0 and (r.aims as Dictionary).keys() == [0]
+		var w: Dictionary = _beam(dev, true, "away")
+		off = off and bool(w.fire) and float(w.get("dx", 0.0)) > 0.0
+	ok(at, "readable beam, no direction held: it goes at the rival on either side, and the held aim stays none")
+	ok(off, "readable beam, control: a direction held away from a rival on the left goes right, away from him")
+	DirBeamSpace.setForce(-1)
 	SimInputData.clear_overrides()
 	DirStick.setForce(-1)
 	_computer()

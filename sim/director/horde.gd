@@ -2827,6 +2827,8 @@ static func _pointPick(S: SimState, A, reach: float, sx: float, sy: float, right
 	var p: int = cone[1]
 	if p < 0 or p == t:
 		return -1
+	if dT > reach and DirBands.dist(A, S.fighters[p]) <= reach:
+		return p   # (beams.after: one only the longer leap reaches never holds the stick back from one in reach of the ordinary leap)
 	if T != null and dT <= _reachTo(S, A, T, reach) and _inCone(A, T, sx, sy) and _lineD(A, T, sx, sy) <= float(cone[0]) + float(c.tieBh) * DirBands.BH:
 		return -1   # the target's near tie, first: a target in reach, in the cone, within tieBh of the best line is kept
 	return p

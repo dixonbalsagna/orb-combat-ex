@@ -18,6 +18,7 @@ var _cues: Array = []
 
 
 func _init() -> void:
+	DirBeamSpace.setForce(0)   # first the beam before the readable one; the same rows with it on follow
 	DirStick.setForce(1)
 	DirBeamPlay.setFrontForce(1)
 	DirBeamMove.setForce(1)
@@ -42,6 +43,26 @@ func _init() -> void:
 	_expect(brawlOn.brawl and not brawlOn.brawlBeam and not brawlOn.fired and brawlOn.replaced == 1, "on, at close range: a Y that begins a brawl after the release: the beam is dropped and doesn't end the brawl")
 	_expect(gOff.fired and gOff.replaced == 0, "negative control, off: after a guard press the waiting beam fires later anyway (+%d ticks)" % gOff.firedAt)
 	_expect(brawlOff.brawl and brawlOff.fired, "negative control, off: after the brawl's Y the waiting beam fires later (brawl ended by it %s)" % str(brawlOff.brawlBeam))
+	# the readable beam: the same rows, the press inside its tell (tick 3: it leaves the hands about 6 after the release)
+	DirBeamSpace.setForce(1)
+	om["dropOnPress"] = true
+	var sy: Dictionary = _wait(1200.0, "heavy", 3)
+	var sg: Dictionary = _wait(1200.0, "guard", 3)
+	var sn: Dictionary = _wait(1200.0, "", 3)
+	var ss: Dictionary = _wait(1200.0, "same", 3)
+	var sb: Dictionary = _wait(60.0, "heavy", 3)
+	DirBeamMove.keepForTests = true
+	var ky: Dictionary = _wait(1200.0, "heavy", 3)
+	var kg: Dictionary = _wait(1200.0, "guard", 3)
+	DirBeamMove.keepForTests = false
+	om["dropOnPress"] = was
+	DirBeamSpace.setForce(-1)
+	_expect(sy.replaced == 1 and not sy.fired, "readable beam: a Y press after the release drops it, and no beam comes")
+	_expect(sg.replaced == 1 and not sg.fired, "readable beam: a guard press after the release drops it too")
+	_expect(sn.fired and sn.replaced == 0, "readable beam: with nothing pressed it fires")
+	_expect(ss.after and ss.replaced == 0, "readable beam: a press on the release's own tick is part of the release")
+	_expect(sb.brawl and not sb.brawlBeam and not sb.fired and sb.replaced == 1, "readable beam, close: a Y that begins a brawl drops it, and it doesn't end the brawl")
+	_expect(ky.fired and kg.fired and ky.replaced == 0, "negative control, the mend off: after a Y or a guard press the readable beam still fires")
 	DirBeamMove.setForce(-1)
 	DirBeamPlay.setFrontForce(-1)
 	DirStick.setForce(-1)
@@ -102,7 +123,7 @@ func _rb(start: bool, release: bool, held: bool, dir: int = SimStrikeRead.RIGHT)
 
 ## A stage 1 hold, let go while the target is held (stunned 40 ticks): it waits. Then press ("heavy": Y, "guard": a guard press, "":
 ## nothing, "same": a Y on the release's own tick) 8 ticks after the release (at once for "same"), and play 110 ticks.
-func _wait(gap: float, press: String) -> Dictionary:
+func _wait(gap: float, press: String, at: int = 7) -> Dictionary:
 	var S := _fresh(gap)
 	var A = S.fighters[0]
 	var D = S.fighters[1]
@@ -119,13 +140,13 @@ func _wait(gap: float, press: String) -> Dictionary:
 	_cues.clear()
 	for k in range(110):
 		var i := SimIntent.new()
-		if k == 7 and press == "heavy":
+		if k == at and press == "heavy":
 			i.heavy = true
-		if k == 7 and press == "guard":
+		if k == at and press == "guard":
 			i.guardPress = true
 			i.guard = true
 		_step(S, i)
-		if k == 7 or (press == "same" and k == 0):
+		if k == at or (press == "same" and k == 0):
 			out.after = DirBeamMove.pending(A)
 		if DirBrawl.inBrawl(S, A):
 			out.brawl = true

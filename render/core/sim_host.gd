@@ -161,6 +161,7 @@ func _started(su: Dictionary, remember: bool) -> void:
 	feed.clear()
 	hub.release_all()
 	jitter = Vector2.ZERO
+	plough.reset()
 	_cur = _capture()
 	_prev = _cur
 	_ocur = _ocapture()
