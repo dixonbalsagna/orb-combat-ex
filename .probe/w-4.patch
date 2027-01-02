@@ -1,0 +1,25 @@
+diff --git a/sim/core/tools/start_height_check.gd b/sim/core/tools/start_height_check.gd
+index fb9d3c8..5a6205e 100644
+--- a/sim/core/tools/start_height_check.gd
++++ b/sim/core/tools/start_height_check.gd
+@@ -67,8 +67,18 @@ func _init() -> void:
+ 	_run(Ge, 900)
+ 	_ok(Ge.intro.left <= 0 and int(Ge.storeN) > 0, "control: the entrance on the ground digs (%d marks in the planet's store)" % int(Ge.storeN))
+ 	var Ae := _match({"intro": true, "manyStarts": true, "startHeight": 60})
+-	_run(Ae, 900)
+-	_ok(Ae.intro.left <= 0 and _at(Ae, _level(Ae, 60.0)), "the entrance in the air: both stop at the level (%.0f and %.0f, level %.0f)" % [Ae.fighters[0].y, Ae.fighters[1].y, _level(Ae, 60.0)])
++	var ye: float = _level(Ae, 60.0)   # the level where they start, read before anything has run
++	var xe: float = Ae.fighters[0].x
++	var there: bool = false
++	var gap: float = 0.0
++	for t in range(900):
++		_run(Ae, 1)
++		var from: float = maxf(absf(Ae.fighters[0].y - ye), absf(Ae.fighters[1].y - ye))
++		there = there or from < 0.5
++		if there:
++			gap = maxf(gap, from)
++	_ok(Ae.intro.left <= 0 and there and gap < 0.5, "the entrance in the air: both arrive at the start's level and never leave it (%.0f and %.0f, level %.0f, at most %.0f off)" % [Ae.fighters[0].y, Ae.fighters[1].y, ye, gap])
++	print("      900 ticks on: slot 0 has moved %.0f along, and the level under them now reads %.0f" % [SimWrap.sdx(xe, Ae.fighters[0].x), _level(Ae, 60.0)])
+ 	_ok(int(Ae.storeN) == 0 and Ae.craters.size() == 0, "and dig nothing (%d marks, %d craters)" % [int(Ae.storeN), Ae.craters.size()])
+ 	var As := _match({"intro": "skip", "manyStarts": true, "startHeight": 12})
+ 	_ok(_at(As, _level(As, 12.0)) and int(As.storeN) == 0, "the skipped entrance: both at 12 body heights, nothing dug")
