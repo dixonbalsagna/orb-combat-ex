@@ -1,0 +1,121 @@
+diff --git a/sim/director/tools/beam_push_check.gd b/sim/director/tools/beam_push_check.gd
+index ef3f1e0..e8c81bb 100644
+--- a/sim/director/tools/beam_push_check.gd
++++ b/sim/director/tools/beam_push_check.gd
+@@ -10,6 +10,7 @@ const BH: float = 75.0
+ 
+ var fails: int = 0
+ var checks: int = 0
++var pours: Dictionary = {}   # by flash: the ticks a beam along a street pours, a piece each
+ 
+ 
+ func ok(c: bool, what: String) -> void:
+@@ -111,6 +112,7 @@ func _shot(st: int, tier: int, at: Array, worth: float, line: Array = [], ground
+ 		M.y = SimFighter.floorFor(S, M, M.x, M.z)
+ 	M.hd.worth = worth
+ 	S.horde.mark[0] = SimHorde.seats
++	DirBeamMove._s(A, DirBeamMove.M_FIRED, st)   # as its let-go does: it pours as long as that flash's beam. Without it one single piece flies out
+ 	DirBeamSpace.fire(S, A, st)
+ 	var b = S.beams[S.beams.size() - 1]
+ 	if not line.is_empty():   # the line as the row wants it: the body is put on it
+@@ -390,7 +392,7 @@ func _runs() -> void:
+ func _streets(S: SimState, most: int) -> Array:
+ 	var line: Array = []
+ 	for b in S.buildings:
+-		if b.alive and absf(float(b.z)) - 0.5 * float(b.d) <= 60.0:
++		if b.alive and float(b.z) <= WorldBrunt.BR_Z_FRONT and -float(b.z) <= WorldBrunt.BR_Z_BACK:   # (the game's own rule for a house in a flying body's way: WorldBrunt)
+ 			line.append(b)
+ 	var found: Array = []
+ 	for b in line:
+@@ -428,9 +430,12 @@ func _street(x: float, st: int, tier: int, v: int, down: bool) -> Array:
+ 	S.horde.mark[0] = SimHorde.seats
+ 	DirHorde._ts(A, DirHorde.T_ON, 1)
+ 	var stood: Array = S.buildings.filter(func(b): return b.alive)
++	var x0: float = A.x
+ 	if v >= 0:
++		DirBeamMove._s(A, DirBeamMove.M_FIRED, st)   # as its let-go does: it pours as long as that flash's beam. Without it one single piece flies out
+ 		DirBeamSpace.fire(S, A, st)
+ 		var b = S.beams[S.beams.size() - 1]
++		pours[st] = b.holdT
+ 		var ux: float = SimWrap.sdx(b.ox, M.x)
+ 		var uy: float = M.y + DirBeamSpace.CHEST - b.oy
+ 		var n: float = SimDetMath.hypot(ux, uy)
+@@ -445,6 +450,7 @@ func _street(x: float, st: int, tier: int, v: int, down: bool) -> Array:
+ 	var hit := {}
+ 	var through: int = 0
+ 	var went: bool = false
++	var why: Array = [M.hd.worth, 1000.0, 0.0, 0.0, {}]   # one never thrown: what it had left, the nearest and the farthest it was, how far the beam got, what was said of it
+ 	for t in range(360):
+ 		if not went:
+ 			A.power = 0.0 if st < 3 or tier > 1 else 100.0
+@@ -458,7 +464,15 @@ func _street(x: float, st: int, tier: int, v: int, down: bool) -> Array:
+ 			i.sigHeld = t < hold
+ 			i.mx = 1.0 if t >= hold and not went else 0.0
+ 		SimCore.step(S, [i, null, null, null, null])
+-		went = went or DirHorde.broken(M) or M.out
++		if not went:
++			why[1] = minf(why[1], SimDetMath.hypot(SimWrap.sdx(A.x, M.x), M.y - A.y) / BH)
++			why[2] = maxf(why[2], SimDetMath.hypot(SimWrap.sdx(A.x, M.x), M.y - A.y) / BH)
++			for b in S.beams:
++				why[3] = maxf(why[3], b.p * b.len / BH)
++			for e in S.out.fx:
++				if e.type == "cue" and int(e.actor) >= 0 and S.fighters[int(e.actor)] == M:
++					why[4][String(e.kind) + " " + String(e.text)] = t
++		went = went or DirHorde.broken(M) or M.out or M.hd.phase == 6
+ 		for e in S.out.fx:
+ 			if e.type == "building_hit" and int(e.actor) >= 0 and S.fighters[int(e.actor)] == M:
+ 				hit[int(e.b)] = true
+@@ -467,18 +481,29 @@ func _street(x: float, st: int, tier: int, v: int, down: bool) -> Array:
+ 		S.out.feed.clear()
+ 	var fell: int = 0
+ 	var own: int = 0
++	var rows: Array = [0, 0, 0, 0]   # the houses that fell with no body near, by how far from the fight's plane their nearer wall stands: under 1 bh, 1 to 5, 5 to 15, farther
++	var far: float = 0.0   # ... the farthest along the street of those in the first two
+ 	for b in stood:
+ 		if not b.alive:
+ 			if hit.has(int(b.idx)):
+ 				fell += 1
+ 			else:
+ 				own += 1
++				var z: float = maxf(0.0, absf(float(b.z)) - 0.5 * float(b.d)) / BH
++				rows[0 if z < 1.0 else (1 if z < 5.0 else (2 if z < 15.0 else 3))] += 1
++				if z < 5.0:
++					far = maxf(far, absf(SimWrap.sdx(x0, b.x)) / BH)
++	if not went:
++		why[0] = M.hd.worth
++		print("    not thrown at x %.0f, flash %d, form %d, %s: it has %.2f left; %.1f to %.1f bh from the player; the beam got %.1f bh; said of it %s" % [x, st, tier, "from above" if down else "level", why[0], why[1], why[2], why[3], str(why[4])])
+ 	SimCore.dispose(S)
+-	return [through, hit.size(), fell, own, went]
++	return [through, hit.size(), fell, own, went, rows, far]
+ 
+ 
+ ## How many houses an enemy thrown along a street breaks: by today's beam, by the pushed one, and by a charged B at the same form and flash (the yardstick). A count, with no limit of its own.
+ func _houses() -> void:
++	var world = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/craters.json"))   # World's two switches for a beam against the ground and the houses (docs/world/pending/beam-ground)
++	print("  World's beamGroove in this tree: %s; beamDepth: %s" % [str(world.get("beamGroove", {}).get("enabled", "not there")), str(world.get("beamDepth", {}).get("enabled", "not there"))])
+ 	var G := _stage([])
+ 	var at: Array = _streets(G, 4)
+ 	SimCore.dispose(G)
+@@ -490,14 +515,21 @@ func _houses() -> void:
+ 				var sum: Array = [0, 0, 0, 0]
+ 				var worst: int = 0
+ 				var n: int = 0
++				var rows: Array = [0, 0, 0, 0]
++				var far: float = 0.0
+ 				for p in at:
+ 					var r: Array = _street(float(p[0]), st, tier, w[1], w[2])
+ 					n += 1 if r[4] else 0
+ 					for q in range(4):
+ 						sum[q] += int(r[q])
++						rows[q] += int(r[5][q])
++					far = maxf(far, r[6])
+ 					worst = maxi(worst, int(r[2]))
+ 				thrown += n
+-				print("  form %d, flash %d, %s: %d thrown; went through %d houses, touched %d, of those %d fell (%d at most from one throw); %d fell without a body" % [tier, st, w[0], n, sum[0], sum[1], sum[2], worst, sum[3]])
++				print("  form %d, flash %d, %s: %d thrown; went through %d houses, touched %d, of those %d fell (%d at most from one throw); %d fell without a body, in %d shots" % [tier, st, w[0], n, sum[0], sum[1], sum[2], worst, sum[3], at.size()])
++				if sum[3] > 0:
++					print("      ... those %d by how far off the fight's plane they stand: under 1 bh %d, 1 to 5 bh %d, 5 to 15 bh %d, farther %d; the farthest along the street of the first two %.0f bh" % [sum[3], rows[0], rows[1], rows[2], rows[3], far])
++	ok(not pours.is_empty() and pours.values().all(func(h): return h > 5), "each of these beams pours as a real one does: %s pieces by flash" % str(pours))
+ 	ok(thrown >= 12 * at.size(), "%d enemies thrown along a street (half of them all at least)" % thrown)
+ 	DirHorde.setPushForce(-1)
+ 

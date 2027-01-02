@@ -1,0 +1,243 @@
+World: beam_depth, a beam harms what it passes near (switch beam_depth, off). On top of 1 and 2. sim/director/beam.gd is Encounter's: three call lines, for the EP's grant. NOT parsed, not run.
+diff --git a/data/biomes/craters.json b/data/biomes/craters.json
+index 7b17ba3..b00b65a 100644
+--- a/data/biomes/craters.json
++++ b/data/biomes/craters.json
+@@ -56,6 +56,11 @@
+     "width": [0.7, 0.8, 0.9, 1.0],
+     "depth": [0.75, 0.85, 0.95, 1.0]
+   },
++  "beamDepth": {
++    "_about": "A beam harms what it passes near (Orb, 1 January 2027: far buildings fell from a slight breeze). Its reach into depth, from the beam's own depth, is its reach along the ground times this factor, by the firer's form 1 to 4. Off: left out of what is hashed, and a blast reaches as before.",
++    "enabled": false,
++    "reach": [1.0, 1.0, 1.25, 1.5]
++  },
+   "struggleMeet": {
+     "enabled": false,
+     "_note": "Where a beam struggle does its damage: the meeting point (docs/world/struggle-meet.md; numbers from Game Design, docs/design/power-scale.md 'By stage, as data for World'; Legal RL-232, RL-242, RL-243, RL-246). Read by sim/world/struggle_meet.gd, apart from the module's switch. Off: nothing calls it and a match is as it was. energy: each beam brings its fighter's energy times its stage share (E(level) x stage / count); E_meet is the two added, times sigMul if either is a signature. fEnd: the share of E_meet dug by the ending (overwhelm and letGo are times the run's share of fullRunSec). The bowl is radius.k x sqrt(dug energy), its depth depthShare of it, dug once under the point by the special dig. heightReach: the energy is cut by 1 - height / (ofRadius x the radius before the cut), height the point's lowest above the ground in the last second; above the reach it is an air burst (no bowl). minE: under it a dent, so a scorch instead. perPulse: no digging while it runs. during: the ring at the point grows from ringFromBh to ringToBh body heights, at most one every ringMinGapSec, and the buildings inside it take the beam's damage. wave: the radius is the crater's (radiusOfCrater); fallReach: the share of the radius inside which a building falls, dent: the hit points a building takes from there to the lip, falling to nothing at the lip, keep: the share a building past the level cap is left at; glassHpShare: a tower within the radius before the height cut is taken to this share of its hit points (windows out, stage 1: keep it under stages.json hpAt[0]); bodyHeight: units. overwhelmCarve: the winner's beam carves from the point outward (Encounter's); carveAlongBeams false: the beams carve nothing from the moment their fronts meet (Encounter's).",
+diff --git a/sim/director/beam.gd b/sim/director/beam.gd
+index 9e8e1d6..8072f7c 100644
+--- a/sim/director/beam.gd
++++ b/sim/director/beam.gd
+@@ -913,9 +913,9 @@ static func _blast(S: SimState, A, x: float, y: float, r: float) -> void:
+ 		if b.A == A:
+ 			bm = b
+ 	if bm == null:
+-		WorldStructures.explode(S, x, y, r, A, float(A.ld.beamStructure[_tierIx(A)]), maxi(1, int(SimMathx.jround(float(A.ld.beamLevelCapShare[_tierIx(A)]) * WorldStructures.ringCount(S)))), BEAM_KEEP)
++		WorldStructures.explode(S, x, y, r, A, float(A.ld.beamStructure[_tierIx(A)]), maxi(1, int(SimMathx.jround(float(A.ld.beamLevelCapShare[_tierIx(A)]) * WorldStructures.ringCount(S)))), BEAM_KEEP, WorldStructures.beamZ(null, x, y))
+ 		return
+-	bm.levelled += WorldStructures.explode(S, x, y, r, A, bm.sf, maxi(0, bm.cap - bm.levelled), BEAM_KEEP)
++	bm.levelled += WorldStructures.explode(S, x, y, r, A, bm.sf, maxi(0, bm.cap - bm.levelled), BEAM_KEEP, WorldStructures.beamZ(bm, x, y))
+ 
+ 
+ static func fireBeam(S: SimState, A, ox: float, oy: float, ux: float, uy: float, len: float, variant: String) -> void:
+@@ -973,7 +973,7 @@ static func _sampleRead(S: SimState, b, x: float, y: float, uy: float, hurt: boo
+ 		if fx.has("sparks"):
+ 			SimFx.spark(S, x, g + 6.0, int(fx.sparks.n), String(fx.sparks.col), float(fx.sparks.speed))
+ 	if hurt:
+-		b.levelled += WorldStructures.damageArea(S, x, y, (26.0 + P * 8.0) * SimConst.WS * float(vr.get("areaMul", 1.0)) * pm[0], (110.0 + P * 75.0) * b.sf * pm[1], A, false, 0.0, maxi(0, b.cap - b.levelled), BEAM_KEEP, 1.0, String(vr.get("trees", "area")))
++		b.levelled += WorldStructures.damageArea(S, x, y, (26.0 + P * 8.0) * SimConst.WS * float(vr.get("areaMul", 1.0)) * pm[0], (110.0 + P * 75.0) * b.sf * pm[1], A, false, 0.0, maxi(0, b.cap - b.levelled), BEAM_KEEP, 1.0, String(vr.get("trees", "area")), WorldStructures.beamZ(b, x, y))
+ 	if y < WorldWater.seaTop(S, x) + 30.0:
+ 		SimFx.beamSplash(S, x)   # the consumer rolls the prototype's 60% splash
+ 	if fx.has("fire") and y < g + float(fx.fire.withinAbove) * SimConst.WS:
+diff --git a/sim/world/craters.gd b/sim/world/craters.gd
+index 3ed5e96..58140f4 100644
+--- a/sim/world/craters.gd
++++ b/sim/world/craters.gd
+@@ -240,6 +240,14 @@ static func beamGroove(tier: int) -> Array:
+ 	return [float(g.depth[i]), float(g.width[i])]
+ 
+ 
++## How far in depth a beam's harm reaches, as a factor on its reach along the ground (craters.json beamDepth; 1 with the block off).
++static func beamDepthReach(tier: int) -> float:
++	var g: Dictionary = parsed().get("beamDepth", {})
++	if g.is_empty():
++		return 1.0
++	return maxf(0.01, float(g.reach[clampi(tier - 1, 0, 3)]))
++
++
+ static func parsed() -> Dictionary:
+ 	if not _loaded:
+ 		_load()
+@@ -367,6 +375,8 @@ static func _load() -> void:
+ 	_d = j
+ 	if j.get("beamGroove", {}).get("enabled", false) != true:   # off: the block is not in what is hashed, so a match plays and reads as before it
+ 		j.erase("beamGroove")
++	if j.get("beamDepth", {}).get("enabled", false) != true:
++		j.erase("beamDepth")
+ 	_parsed = j
+ 	K_ON = bool(j.enabled)
+ 	K_BUILT = bool(j.touchBuilt)
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 167b16f..b739063 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -960,16 +960,16 @@ static func packArea(S: SimState, f, by, x: float, y: float, r0: float, dmg: flo
+ 	_spare = -1
+ 
+ 
+-static func damageArea(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area") -> int:
++static func damageArea(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area", zAt: float = NAN) -> int:
+ 	SimField.far()
+ 	WorldCollateral.shelterScope(1)   # every scatter in it asks for shelter from x: its candidates are read once (WorldCollateral.shelter)
+-	var r: int = _damageAreaRead(S, x, y, r0, dmg, cause, beam, evt, capLeft, keep, reachMul, treeMode)
++	var r: int = _damageAreaRead(S, x, y, r0, dmg, cause, beam, evt, capLeft, keep, reachMul, treeMode, zAt)
+ 	WorldCollateral.shelterScope(-1)
+ 	SimField.near()
+ 	return r
+ 
+ 
+-static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area") -> int:
++static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area", zAt: float = NAN) -> int:
+ 	var levelled: int = 0
+ 	S.world.fallTick = -1.0
+ 	var tf: float = 1.0
+@@ -994,7 +994,13 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 		var d: float = absf(SimWrap.sdx(x, b.x)) - b.w / 2.0
+ 		if d > r:
+ 			continue
+-		if S.depthOn and not beam:
++		if not is_nan(zAt):
++			# A beam's pass (craters.json beamDepth): it harms what it passes near, measured from its own depth at the spot, not every row behind it.
++			var bg: float = maxf(0.0, absf(zAt - b.z) - SimBox.halfZ(b)) / WorldCraters.beamDepthReach(int(cause.tier) if (cause != null and "tier" in cause) else 1)
++			d = SimDetMath.hypot(maxf(d, 0.0), bg)
++			if d > r:
++				continue
++		elif S.depthOn and not beam:
+ 			# L3: a blast reaches a building by its distance in plan, from the blast's depth to the footprint's nearest point
+ 			var gz: float = maxf(0.0, absf(zc - b.z) - b.d * 0.5)
+ 			d = SimDetMath.hypot(maxf(d, 0.0), gz)
+@@ -1042,9 +1048,20 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 	return levelled
+ 
+ 
++## A beam's own depth at a point of its path, or NAN with craters.json beamDepth off (the depth rules as before). b null: a blast with no live beam, on the fight's
++## plane. A beam's depth is its origin's (oz) and its change along it (zs).
++static func beamZ(b, x: float, y: float) -> float:
++	if not WorldCraters.parsed().has("beamDepth"):
++		return NAN
++	if b == null:
++		return 0.0
++	return float(b.oz) + float(b.zs) * SimDetMath.hypot(SimWrap.sdx(b.ox, x), y - b.oy)
++
++
+ ## sf, capLeft and keep (the beam tier gate): the structure-damage factor and the cap of the beam this blast belongs to,
+ ## passed to damageArea. Returns the number of buildings levelled.
+-static func explode(S: SimState, x: float, y: float, r: float, cause, sf: float = 1.0, capLeft: int = -1, keep: float = 0.0) -> int:
++## zAt: the beam's depth where it ends (beamZ; NAN: as before).
++static func explode(S: SimState, x: float, y: float, r: float, cause, sf: float = 1.0, capLeft: int = -1, keep: float = 0.0, zAt: float = NAN) -> int:
+ 	SimFx.spark(S, x, y, 26, "#fff1b5", 900.0)
+ 	SimFx.ring(S, x, y, r * 2.6, "#ffe2a0", 0.5, 20.0)
+ 	SimFx.ring(S, x, y, r * 1.5, "#ff8a3d", 0.7, 10.0)
+@@ -1053,7 +1070,7 @@ static func explode(S: SimState, x: float, y: float, r: float, cause, sf: float
+ 	# The crater digs first, then the buildings it reaches are levelled and their heaps added.
+ 	if y < WorldTerrain.groundY(S, x) + r:
+ 		WorldCrater.dig(S, x, WorldCrater.explodeEnergy(cause.tier), cause, "beam", 0.0, 1.0, true)
+-	var levelled: int = damageArea(S, x, y, r * 1.8, (130.0 + cause.tier * 110.0) * sf, cause, false, 0.0, capLeft, keep)
++	var levelled: int = damageArea(S, x, y, r * 1.8, (130.0 + cause.tier * 110.0) * sf, cause, false, 0.0, capLeft, keep, -1.0, "area", zAt)
+ 	SimFx.shake(S, 16.0, x)
+ 	SimClock.hold(S, 0.08, cause)
+ 	return levelled
+diff --git a/sim/world/tools/beam_depth_check.gd b/sim/world/tools/beam_depth_check.gd
+new file mode 100644
+index 0000000..4f6933e
+--- /dev/null
++++ b/sim/world/tools/beam_depth_check.gd
+@@ -0,0 +1,55 @@
++extends SceneTree
++## beam_depth (craters.json): a beam harms what it passes near. One beam-path blast (the same call the beam makes, at form 1) in front of a house near the
++## fight's plane and in front of a house far behind it, each in a fresh match, with the block off and on. Off, both are harmed (the control: today a far house
++## falls to a blast it is nowhere near in depth); on, only the near one. The last line is the verdict.
++##
++##   godot --headless --path . --script res://sim/world/tools/beam_depth_check.gd
++
++var failed: int = 0
++
++
++func _say(ok: bool, what: String) -> void:
++	if not ok:
++		failed += 1
++	print("%s %s" % ["ok  " if ok else "FAIL", what])
++
++
++## The hp a house lost to one blast in front of it: house chosen as the first one whose nearest face is lo to hi units from the fight's plane.
++func _blow(lo: float, hi: float, block: Dictionary) -> Array:
++	var P: Dictionary = WorldCraters.parsed()
++	if block.is_empty():
++		P.erase("beamDepth")
++	else:
++		P["beamDepth"] = block
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 1, {}, {})
++	var out: Array = [-1.0, 0.0]
++	for b in S.buildings:
++		if b.alive and not WorldSettle.noTarget(b.landmark) and WorldStructures.dz(b) >= lo and WorldStructures.dz(b) <= hi:
++			var had: float = b.hp
++			S.fighters[0].tier = 1
++			var x: float = b.x
++			var y: float = WorldStructures.baseY(S, b) + 50.0
++			WorldStructures.damageArea(S, x, y, 272.0, 400.0, S.fighters[0], false, 0.0, -1, 0.0, 1.0, "area", WorldStructures.beamZ(null, x, y))
++			out = [had - b.hp, WorldStructures.dz(b) / 75.0]
++			break
++	SimCore.dispose(S)
++	return out
++
++
++func _initialize() -> void:
++	var j = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/craters.json"))
++	var block: Dictionary = j.get("beamDepth", {}).duplicate(true)
++	block["enabled"] = true
++	print("beam depth check: the data file has it %s" % ("on" if WorldCraters.parsed().has("beamDepth") else "off"))
++	for house in [["near", 0.0, 300.0], ["far", 1100.0, 2000.0]]:
++		var off: Array = _blow(house[1], house[2], {})
++		var on: Array = _blow(house[1], house[2], block)
++		if off[0] < 0.0:
++			_say(false, "no %s house found" % house[0])
++		elif house[0] == "near":
++			_say(off[0] > 0.0 and on[0] > 0.0, "near house, %.1f bh back: lost %.0f hp off, %.0f on" % [off[1], off[0], on[0]])
++		else:
++			_say(off[0] > 0.0 and on[0] == 0.0, "far house, %.1f bh back: lost %.0f hp off, %.0f on" % [off[1], off[0], on[0]])
++	print("BEAM DEPTH CHECK: %s (%d failed)" % ["PASS" if failed == 0 else "FAIL", failed])
++	quit(0 if failed == 0 else 1)
+diff --git a/tools/schemas/biomes-craters.schema.json b/tools/schemas/biomes-craters.schema.json
+index 661d7c9..72868d9 100644
+--- a/tools/schemas/biomes-craters.schema.json
++++ b/tools/schemas/biomes-craters.schema.json
+@@ -68,6 +68,17 @@
+         "depth": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0.25, "maximum": 2 } }
+       }
+     },
++    "beamDepth": {
++      "type": "object",
++      "description": "How far in depth a beam's harm reaches (WorldCraters.beamDepthReach). Optional: missing or off, as before.",
++      "required": ["enabled", "reach"],
++      "additionalProperties": false,
++      "patternProperties": { "^_": { "type": "string" } },
++      "properties": {
++        "enabled": { "type": "boolean" },
++        "reach": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0.25, "maximum": 4 } }
++      }
++    },
+     "globe": {
+       "type": "object",
+       "description": "The planet store's rules for a mark (WorldCraters.globe*; docs/world/globe-step2.md). Optional: missing, the defaults are these numbers with repeats 0. Read whether or not the module is on.",
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8c53ea5..13c9fc5 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -374,6 +374,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "beam_depth",
++      "what": "A beam only knocks down what it passes near, not everything far behind it.",
++      "owner": "World (docs/world/pending/beam-ground/)",
++      "file": "data/biomes/craters.json",
++      "path": ["beamDepth", "enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "streets_laid",
+       "what": "Streets stay in the towns: roads, kerbs and sidewalks are painted where the towns were built, so they no longer run along your heading over hills and fields after the course turns, no longer slide about during a turn, and a crater no longer seems to dig up a road.",
