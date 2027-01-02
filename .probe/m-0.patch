@@ -1,0 +1,21 @@
+World: probe.gd's three aimed-launch rows run with the projectile meeting off (as juggle_check and walls_check do). On 2dc39fbd1. NOT parsed, not run.
+diff --git a/sim/world/tools/probe.gd b/sim/world/tools/probe.gd
+index c10152d..33e35d9 100644
+--- a/sim/world/tools/probe.gd
++++ b/sim/world/tools/probe.gd
+@@ -524,6 +524,7 @@ func _init() -> void:
+ 	var rgb := SimRng.new(77)
+ 	for n in range(240):
+ 		var Sb2 := fresh(1 + n % 5)
++		Sb2.meetOn = false   # the aimed-only rule these rows are about; with the meeting on (data/fight/meet.json) a sent body meets any building in its way
+ 		var Ab = Sb2.fighters[1]
+ 		var Db = Sb2.fighters[0]
+ 		Ab.tier = float(1 + int(rgb.next() * 4.0))
+@@ -603,6 +604,7 @@ func _init() -> void:
+ 	var rgc := SimRng.new(5)
+ 	for n in range(120):
+ 		var Sc2 := fresh(1 + n % 3)
++		Sc2.meetOn = false   # the aimed-only rule these rows are about; with the meeting on (data/fight/meet.json) a sent body meets any building in its way
+ 		var Dc = Sc2.fighters[0]
+ 		var Ac = Sc2.fighters[1]
+ 		Dc.hp = 1.0e9
