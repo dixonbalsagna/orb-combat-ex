@@ -1,0 +1,184 @@
+World: body_depth (off): a thrown body's landing and skid reach into depth from the body only as far as along the street (craters.json bodyDepth, as beam_depth). One line in sim/core/fighter.gd (Simulation's) and one arm in net/tools/trial.gd (Netcode's). beam_reach_check turns it on for its pour and tests the switch. On perf/joined-9 + 11-body-2 + 12-cause; 14 not needed. NOT parsed, not run.
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 01419df..32455f0 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -1020,12 +1020,29 @@ static var _spare: int = -1   # the house this launch holed (WorldBrunt.holedBy)
+ 
+ 
+ ## damageArea for a landing of f sent by `by`: as any landing, or with buildings held back by the pack's rule (and always without the house his own roof send holed). bowl: the radius of the bowl (or the trench's half width) it made.
++static var _round: bool = false   # set for one call by bodyArea: the blow's circle reaches into depth as far as along the street, and no farther
++
++
++## craters.json bodyDepth: a thrown body's landing and skid take only what they pass near, not everything far behind it.
++static func bodyDepthOn() -> bool:
++	var P: Dictionary = WorldCraters.parsed()
++	return P.has("bodyDepth") and bool(P.bodyDepth.get("enabled", false))
++
++
++## damageArea for a thrown body's own blow at depth z (the body's). With bodyDepth off it is the plain call.
++static func bodyArea(S: SimState, x: float, y: float, r0: float, dmg: float, by, evt: float, z: float) -> int:
++	_round = bodyDepthOn()
++	var n: int = damageArea(S, x, y, r0, dmg, by, false, evt, -1, 0.0, -1.0, "area", z if _round else NAN)
++	_round = false
++	return n
++
++
+ static func packArea(S: SimState, f, by, x: float, y: float, r0: float, dmg: float, bowl: float, evt: float = 0.0) -> void:
+ 	_scope = WorldBrunt.packScope(S, f, by)
+ 	_bowlR = bowl
+ 	_bowlZ = f.z
+ 	_spare = WorldBrunt.holedBy(f)
+-	damageArea(S, x, y, r0, dmg, by, false, evt)
++	bodyArea(S, x, y, r0, dmg, by, evt, f.z)
+ 	_scope = 0
+ 	_spare = -1
+ 
+@@ -1070,7 +1087,7 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 			continue
+ 		if not is_nan(zAt) and not S.depthOn:   # with depth on a beam has no depth of its own yet (oz, zs are never set): the rule below measures from the firer
+ 			# A beam's pass (craters.json beamDepth): it harms what it passes near, measured from its own depth at the spot, not every row behind it.
+-			var bg: float = maxf(0.0, absf(zAt - b.z) - SimBox.halfZ(b)) / WorldCraters.beamDepthReach(int(cause.tier) if (cause != null and "tier" in cause) else 1)
++			var bg: float = maxf(0.0, absf(zAt - b.z) - SimBox.halfZ(b)) / (1.0 if _round else WorldCraters.beamDepthReach(int(cause.tier) if (cause != null and "tier" in cause) else 1))
+ 			d = SimDetMath.hypot(maxf(d, 0.0), bg)
+ 			if d > r:
+ 				continue
+diff --git a/sim/world/slide.gd b/sim/world/slide.gd
+index 1d72c84..e7172d6 100644
+--- a/sim/world/slide.gd
++++ b/sim/world/slide.gd
+@@ -160,7 +160,7 @@ static func step(S: SimState, f, dt: float) -> void:
+ 		if idx <= SAMPLE_MAX:
+ 			SimFx.slideDust(S, f.x, y2, vN, hw * 2.0, "paved" if pav else "ground", idx)
+ 		SimFx.debris(S, f.x, y2 + 4.0, 3 if pav else 2, "#8f8b84" if pav else "#6d6a66", 500.0)
+-		WorldStructures.damageArea(S, f.x, y2 + 5.0, hw * 2.0, (0.22 + 0.12 * by.tier) * PATH_AREA * vN, by, false, f.slideEvt)
++		WorldStructures.bodyArea(S, f.x, y2 + 5.0, hw * 2.0, (0.22 + 0.12 * by.tier) * PATH_AREA * vN, by, f.slideEvt, f.z)
+ 		if f.slideAcc > 0.0:
+ 			SimDamage.hurt(S, f, f.slideAcc, by)
+ 			f.slideAcc = 0.0
+diff --git a/sim/core/fighter.gd b/sim/core/fighter.gd
+index 0fd240c..4a5d7c2 100644
+--- a/sim/core/fighter.gd
++++ b/sim/core/fighter.gd
+@@ -76,7 +76,7 @@ static func impact(S: SimState, f, g: float, sp: float) -> void:
+ 		SimFx.ring(S, f.x, g + 10.0, 700.0 + spN * 0.2, "#ffffff", 0.45, 10.0, f.z)
+ 		var slideStart: bool = not slam
+ 		var touch: float = WorldSlide.TOUCH_AREA if slideStart else 1.0
+-		WorldStructures.damageArea(S, f.x, g + 5.0, r * 1.7, spN * (0.22 + 0.12 * tier) * touch, by)
++		WorldStructures.bodyArea(S, f.x, g + 5.0, r * 1.7, spN * (0.22 + 0.12 * tier) * touch, by, 0.0, f.z)
+ 		SimFx.shake(S, SimMathx.jmin(30.0, spN * 0.01), f.x, f.z)
+ 		SimClock.hold(S, 0.06, f, by)
+ 		SimDamage.hurt(S, f, spN * 0.018 * (WorldSlide.TOUCH_DMG if slideStart else 1.0), by)
+diff --git a/data/biomes/craters.json b/data/biomes/craters.json
+index b00b65a..5f64be8 100644
+--- a/data/biomes/craters.json
++++ b/data/biomes/craters.json
+@@ -56,6 +56,10 @@
+     "width": [0.7, 0.8, 0.9, 1.0],
+     "depth": [0.75, 0.85, 0.95, 1.0]
+   },
++  "bodyDepth": {
++    "_about": "A thrown body's landing and skid take only what they pass near: their circle reaches into depth from the body as far as it reaches along the street (Orb, 1 January 2027: far buildings fell from a slight breeze).",
++    "enabled": false
++  },
+   "beamDepth": {
+     "_about": "A beam harms what it passes near (Orb, 1 January 2027: far buildings fell from a slight breeze). Its reach into depth, from the beam's own depth, is its reach along the ground times this factor, by the firer's form 1 to 4. Off: left out of what is hashed, and a blast reaches as before.",
+     "enabled": false,
+diff --git a/tools/schemas/biomes-craters.schema.json b/tools/schemas/biomes-craters.schema.json
+index 72868d9..dd33d8b 100644
+--- a/tools/schemas/biomes-craters.schema.json
++++ b/tools/schemas/biomes-craters.schema.json
+@@ -68,6 +68,14 @@
+         "depth": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number", "minimum": 0.25, "maximum": 2 } }
+       }
+     },
++    "bodyDepth": {
++      "type": "object",
++      "description": "A thrown body's landing and skid reach into depth from the body only as far as along the street. Optional: missing or off, as before.",
++      "required": ["enabled"],
++      "additionalProperties": false,
++      "patternProperties": { "^_": { "type": "string" } },
++      "properties": { "enabled": { "type": "boolean" } }
++    },
+     "beamDepth": {
+       "type": "object",
+       "description": "How far in depth a beam's harm reaches (WorldCraters.beamDepthReach). Optional: missing or off, as before.",
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 65d9c1a..33ded4d 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -457,6 +457,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "body_depth",
++      "what": "A thrown fighter's landing and slide only knock down what they pass near, not everything far behind.",
++      "owner": "World (docs/world/pending/beam-ground/)",
++      "file": "data/biomes/craters.json",
++      "path": ["bodyDepth", "enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "streets_laid",
+       "what": "Streets stay in the towns: roads, kerbs and sidewalks are painted where the towns were built, so they no longer run along your heading over hills and fields after the course turns, no longer slide about during a turn, and a crater no longer seems to dig up a road.",
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index e18d907..0b66dc3 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -168,6 +168,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				WorldStructures.setBeamReach(_held(id, on, WorldStructures.beamReachLive()))   # a beam fells houses only near its firer and where it strikes (World's data/biomes/stages.json beamReach): every match
+ 			"beam_groove":
+ 				craterBlock("beamGroove", on)   # a beam along the ground cuts a groove (World's data/biomes/craters.json beamGroove): every match
++			"body_depth":
++				craterBlock("bodyDepth", on)   # a thrown body's landing and skid take what they pass near
+ 			"beam_depth":
+ 				craterBlock("beamDepth", on)   # a beam harms what it passes near, not every row behind (the same file's beamDepth)
+ 			"many_starts":
+diff --git a/sim/world/tools/beam_reach_check.gd b/sim/world/tools/beam_reach_check.gd
+index c782cea..9226cda 100644
+--- a/sim/world/tools/beam_reach_check.gd
++++ b/sim/world/tools/beam_reach_check.gd
+@@ -22,6 +22,7 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	A.y = M.y
+ 	S.horde.mark[0] = SimHorde.seats
+ 	DirHorde._ts(A, DirHorde.T_ON, 1)
++	WorldCraters.parsed()["bodyDepth"] = {"enabled": true}   # a thrown body's own blows are not the beam's subject: they reach what they pass near
+ 	var stood: Array = S.buildings.filter(func(b): return b.alive)
+ 	var x0: float = A.x
+ 	var z0: float = float(A.z) if S.depthOn else 0.0
+@@ -74,6 +75,26 @@ func _fallen(x: float, st: int, tier: int, offBh: float = 5.0) -> Array:
+ 	return out
+ 
+ 
++## body_depth: a thrown body's blow beside a house takes it; the same blow 30 bh in front of it takes it with the switch off and not with it on.
++func _body() -> void:
++	var P: Dictionary = WorldCraters.parsed()
++	var was: Dictionary = (P.get("bodyDepth", {"enabled": false}) as Dictionary).duplicate()
++	var stood: Array = []
++	for on in [false, true]:
++		for back in [0.0, 30.0]:
++			P["bodyDepth"] = {"enabled": on}
++			var S := _stage([])
++			var picks: Array = S.buildings.filter(func(b): return b.alive and b.kind == "house" and b.landmark == 0 and absf(b.z) < 100.0 * BH)
++			var h = picks[0]
++			WorldStructures.bodyArea(S, h.x, WorldStructures.baseY(S, h) + 5.0, 6.0 * BH, 1.0e9, S.fighters[0], 0.0, h.z + back * BH)
++			stood.append(h.alive)
++			SimCore.dispose(S)
++	P["bodyDepth"] = was
++	ok(not stood[0] and not stood[2], "a body's blow beside a house takes it, body_depth off and on")
++	ok(not stood[1], "control: with body_depth off it also takes a house 30 bh behind it")
++	ok(stood[3], "with body_depth on the house 30 bh behind it stands")
++
++
+ ## The parent's start-up sets the switches, calls its row lists and ends; only this file's rows run.
+ func _rows() -> void:
+ 	pass
+@@ -138,5 +159,6 @@ func _runs() -> void:
+ 	ok(at_him > 0 and beyond == 0, "enemy 20 bh off at form 1: houses beside him fall (%d), none past the reach outside the circle (%d)" % [at_him, beyond])
+ 	WorldStructures.setBeamReach(false)
+ 	ok(pastOff > 0, "control: with the limit off houses fall past the reach (%d)" % pastOff)
++	_body()
+ 	ok(pastOn == 0, "with it on, none does (%d)" % pastOn)
+ 	ok(withinOff > 0 and 10 * withinOn >= 9 * withinOff, "on the allowed ground at least 9 in 10 of today's fall (%d of %d)" % [withinOn, withinOff])
