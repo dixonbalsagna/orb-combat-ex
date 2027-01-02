@@ -1,0 +1,34 @@
+World: continents 4, on 3-lands. between() still measured the old warped gap after 3-lands moved the band to the mildly warped point, so ice removal and the count's dry-band test read a different band from the one that is sunk. The count says why when a planet has no river, with the switch on and off. NOT parsed, not run.
+diff --git a/sim/world/continents.gd b/sim/world/continents.gd
+index b35c251..fe3fe95 100644
+--- a/sim/world/continents.gd
++++ b/sim/world/continents.gd
+@@ -251,7 +251,7 @@ static func between(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> b
+ 	if not live(P) or of(P).size() < 2:
+ 		return false
+ 	var q: Array = _near(P, px, py, pz)
+-	return float(q[2]) - float(q[1]) < float(data().channel)
++	return float(q[3]) < float(data().channel)   # the band apply sinks: q[3], from the mildly warped point
+ 
+ 
+ ## Whether a point is on the solid middle of land `land`: where the placing may be told to put a town.
+diff --git a/sim/world/tools/continents_count.gd b/sim/world/tools/continents_count.gd
+index d2b3215..52e3c9a 100644
+--- a/sim/world/tools/continents_count.gd
++++ b/sim/world/tools/continents_count.gd
+@@ -191,6 +191,15 @@ func _rivers(seed_: int, size: String, map: bool) -> void:
+ 	print("RIVERS %d %s: %d rivers, %d start low, %d stop short of the sea, %d run uphill, %d cross a band dry: %s" % [seed_, size, count, low, short, back, dry,
+ 		"ok" if good else ("FAIL: NO RIVERS AT ALL" if count == 0 else "FAIL")])
+ 	riverFails += 0 if good else 1
++	if count == 0:   # why: the refusals with the lands on, and the same planet with them off
++		for on in [true, false]:
++			WorldContinents.setOn(on)
++			var Q: WorldPlanet.Planet = _make(seed_, size)
++			var J := WorldCourse.new(Q)
++			while not J.step(1 << 40):
++				pass
++			print("RIVERWHY %d %s, lands %s: %d rivers, heads refused %s" % [seed_, size, "on" if on else "off", J.out.size(), J.fails])
++		WorldContinents.setOn(true)
+ 	WorldRivers.setOn(false)
+ 
+ 

@@ -1,0 +1,92 @@
+World: continents 5, on 4-lands: the giants' count rule the EP passed (no other ground over a giant; a giant not more than 50 units under its switch-off height; both printed; --spoil-peak is its control and must turn every seed red). Count script only. NOT parsed, not run.
+diff --git a/sim/world/tools/continents_count.gd b/sim/world/tools/continents_count.gd
+index 52e3c9a..5a579c8 100644
+--- a/sim/world/tools/continents_count.gd
++++ b/sim/world/tools/continents_count.gd
+@@ -60,7 +60,7 @@ func _one(seed_: int, size: String, map: bool) -> void:
+ 	var domes: PackedFloat64Array = WorldRanges.domesOf(O)
+ 	var summits: Array = []
+ 	for g in range(0, domes.size(), WorldRanges.DOME):
+-		summits.append(WorldPlanet.ground(O, domes[g], domes[g + 1], domes[g + 2]))
++		summits.append(_summit(O, domes, g))
+ 	WorldContinents.setOn(true)
+ 	var t1: int = Time.get_ticks_msec()
+ 	var P: WorldPlanet.Planet = _make(seed_, size)
+@@ -112,13 +112,19 @@ func _one(seed_: int, size: String, map: bool) -> void:
+ 	var high: float = -1.0e9
+ 	for v in WorldClimate.gridOf(P).ht:
+ 		high = maxf(high, v)
+-	for g in range(summits.size()):   # the giant: its middle as high as with the switch off
+-		var at: int = g * WorldRanges.DOME
+-		var now: float = WorldPlanet.ground(P, domes[at], domes[at + 1], domes[at + 2])
+-		if now < float(summits[g]) - 1.0:
++	# the giants' rule (EP, 2 January): no other ground stands over a giant, and a giant is not more than 50 units under its switch-off height
++	var other: float = _other(P, domes)
++	var spoiled: bool = OS.get_cmdline_user_args().has("--spoil-peak")
++	var giants := PackedStringArray()
++	for g in range(summits.size()):
++		var now: float = _summit(P, domes, g * WorldRanges.DOME)
++		var rival: float = maxf(other, now + 200.0) if spoiled else other   # the control: another peak raised over it
++		giants.append("%.0f (off %.0f)" % [now, summits[g]])
++		if rival > now:
++			miss.append("ground at %.0f stands over the giant at %.0f" % [rival, now])
++		if now < float(summits[g]) - 50.0:
+ 			miss.append("giant at %.0f, off %.0f" % [now, summits[g]])
+-	if high < offHigh - 100.0:
+-		miss.append("highest %.0f, off %.0f" % [high, offHigh])
++	print("GIANTS %d %s: %s, other ground up to %.0f" % [seed_, size, ", ".join(giants), other])
+ 	var said := PackedStringArray()
+ 	for l in order:
+ 		said.append("%d+%d" % [towns[l][0], towns[l][1]])
+@@ -154,6 +160,51 @@ func _one(seed_: int, size: String, map: bool) -> void:
+ 		print("MAP|%d|%s|%02d|%s" % [seed_, size, grid.size() - 1 - r, "".join(PackedStringArray(grid[r]))])
+ 
+ 
++## The highest ground of the giant whose numbers start at `g` of `domes`: its middle and rings out to four tenths of its foot, climbed once more round
++## the best of them.
++func _summit(P: WorldPlanet.Planet, domes: PackedFloat64Array, g: int) -> float:
++	var c := Vector3(domes[g], domes[g + 1], domes[g + 2]).normalized()
++	var e1: Vector3 = c.cross(Vector3(0.0, 1.0, 0.0) if absf(c.y) < 0.9 else Vector3(1.0, 0.0, 0.0)).normalized()
++	var e2: Vector3 = c.cross(e1)
++	var foot: float = domes[g + 4] / P.R
++	var best: float = WorldPlanet.ground(P, c.x, c.y, c.z)
++	var at := Vector2.ZERO
++	var span: float = 0.4 * foot
++	for pass_ in range(3):
++		var from: Vector2 = at
++		for i in range(-4, 5):
++			for j in range(-4, 5):
++				var o: Vector2 = from + Vector2(float(i), float(j)) * (span * 0.25)
++				var d: Vector3 = (c + e1 * o.x + e2 * o.y).normalized()
++				var h: float = WorldPlanet.ground(P, d.x, d.y, d.z)
++				if h > best:
++					best = h
++					at = o
++		span *= 0.25
++	return best
++
++
++## The highest of the climate grid's heights outside every giant's foot.
++func _other(P: WorldPlanet.Planet, domes: PackedFloat64Array) -> float:
++	var grid = WorldClimate.gridOf(P)
++	var best: float = -1.0e9
++	for i in range(grid.ht.size()):
++		if grid.ht[i] <= best:
++			continue
++		var r: int = i / grid.w
++		var y: float = -1.0 + (float(r) + 0.5) * 2.0 / float(grid.h)
++		var c: float = sqrt(1.0 - y * y)
++		var x: float = c * grid._cs[i - r * grid.w]
++		var z: float = c * grid._sn[i - r * grid.w]
++		var own: bool = false
++		for g in range(0, domes.size(), WorldRanges.DOME):
++			var v := Vector3(domes[g], domes[g + 1], domes[g + 2]).normalized()
++			own = own or Vector3(x, y, z).distance_to(v) * P.R < domes[g + 4]
++		if not own:
++			best = grid.ht[i]
++	return best
++
++
+ ## The big rivers, which the game has off today ("The big rivers wait": no trial row turns them on): switched on here, and the planet made again.
+ func _rivers(seed_: int, size: String, map: bool) -> void:
+ 	WorldRivers.setOn(true)
