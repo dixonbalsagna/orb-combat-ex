@@ -1,0 +1,35 @@
+World: lists only, on perf/joined-14. Nine of World's check scripts from the parks were missing from tools/world-checks.json (all switches off, run by hand), and the two statics town_room added to settlements.gd had no kind. No game code.
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 94a0fc6..6283bac 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -225,6 +225,14 @@
+     "step_count": 95
+   },
+   "leaveOut": {
++    "beam_depth_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/beam-ground)",
++    "beam_groove_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/beam-ground)",
++    "beam_reach_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/beam-ground)",
++    "landing_reach_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/landing-reach)",
++    "many_starts_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/many-starts)",
++    "town_digest": "probe, no verdict: prints a digest a town to compare two trees",
++    "town_room_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/town-room)",
++    "town_streets_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/town-streets)",
+     "ground_read_check": "Performance: reads each planet twice, a plain way and a short way, over 24 planet setups; minutes long. Run it when WorldRanges.belt changes.",
+     "gen3_ground": "helper, not a check: the setup and switches of the generation 3 rows of farsites_check and planet_world_check (the planet change on, in memory, and put back)",
+     "giants_sheet": "a picture tool, no verdict: prints the giants' height grids and profiles for giants_sheet.mjs; ranges_check holds their rules",
+diff --git a/tools/world-statics.json b/tools/world-statics.json
+index 2b2450d..ce3d5a3 100644
+--- a/tools/world-statics.json
++++ b/tools/world-statics.json
+@@ -310,7 +310,9 @@
+       "_errors": "data",
+       "_loaded": "data",
+       "_widest": "bind",
+-      "_widestDiag": "bind"
++      "_widestDiag": "bind",
++      "layingOf": "memo",
++      "gapOf": "memo"
+     },
+     "plateb": {
+       "_loaded": "data",
