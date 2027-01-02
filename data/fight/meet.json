@@ -1,7 +1,7 @@
 {
   "schema": "fight.meet/1",
   "_note": "A sent body meets a building: Game Design's rulings-2026-12-19.md section 2 (a hit body is a projectile), the interface docs/architecture/projectile-meet.md, sim/core/meet.gd. The values are Combat's (docs/combat/pending/meet-values/meet.combat.json); the switch is Simulation's, and Tools' trial row for Orb's build",
-  "enabled": false,
+  "enabled": true,
   "_enabled": "the one switch (S.meetOn; a setup may set its own \"meet\"). Off, every send meets buildings as before and a match is the same to the bit",
   "glanceDeg": 40,
   "_glanceDeg": "degrees: shallower than this to the face glances, at any energy (ricochet.json maxAngle)",

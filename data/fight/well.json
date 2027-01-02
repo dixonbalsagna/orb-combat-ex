@@ -1,6 +1,6 @@
 {
   "schema": "fight.well/1",
-  "enabled": false,
+  "enabled": true,
   "_enabled": "the gravity well (Orb's mechanic, 2026-11-08; the spec is docs/design/gravity-well-reading.md). Off on main, on in Orb's build (tools/trial-switches.json row well). A setup's \"well\" overrides it for a match. Off, nothing runs and nothing is hashed. Read by sim/core/well.gd (SimWell); the snap's numbers are Encounter's to read (docs/sim/well-api.md)",
   "size": {
     "baseBh": 12.5,

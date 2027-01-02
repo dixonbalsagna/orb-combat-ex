@@ -38,7 +38,7 @@
   "bigMin": 16.0,
   "maxDeg": 180.0,
   "landmark": {
-    "enabled": false,
+    "enabled": true,
     "viewHalfDeg": 25.5,
     "minDeg": 20.0,
     "order": ["city", "town", "peak"],

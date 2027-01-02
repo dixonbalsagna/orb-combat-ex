@@ -64,7 +64,7 @@
     "hapticStages": true,
     "dodgeHeld": true,
     "webRumble": true,
-    "hapticTarget": false,
+    "hapticTarget": true,
     "targetActions": false,
     "targetClicks": false,
     "dpadTaunts": false,

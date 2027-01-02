@@ -65,7 +65,7 @@
     "alert_vfx": false,
     "alert_audio": false,
     "alert_rumble": false,
-    "target_tap_live": false,
+    "target_tap_live": true,
     "menus_rail": true,
     "menu_modes": true,
     "testers_package": false,

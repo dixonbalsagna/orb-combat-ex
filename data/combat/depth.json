@@ -3,7 +3,7 @@
   "schema": "combat.depth/1",
   "enabled": false,
   "_enabled": "the one switch. SimCore.newMatch copies it into S.depthOn unless the match's setup has its own \"depth\". Off until the director's depth window: with it off nothing below is read by a match, and this file is not in a replay's data hash",
-  "walls": false,
+  "walls": true,
   "_walls": "ADR 0015, buildings collide (Game Design's rulings-2026-12-19.md): the contact rule (sim/core/fighter.gd, docs/design/depth.md section 2) for every body, depth on or off; with depth off it runs at the line's own depth, so a building across the line is a wall and one beside it isn't met. A swing stops short of carrying a player, partner or rival into a building, and eases a pack body out (sim/core/swing.gd). SimCore.newMatch copies it into S.wallsOn unless the setup has its own \"walls\". Off is today's game. With it on this file is in a replay's data hash",
   "maxBhPerSec": 1.2,
   "_maxBhPerSec": "the cap: the most a drift in depth moves a fighter, outside a flight or a rush. It holds the capped velocity (Fighter.vz) and a free fighter's ease to his home depth (depth.md section 3)",
@@ -17,7 +17,7 @@
   "_capExempt": "the causes of depth the cap does not hold: SimFighter.addDepth puts them in the exempt velocity (Fighter.vzX). The causes are push, carry, home, magnet, shove, sidestep and giveGround. A knock-back is one motion along the line (Game Design's ruling). The sidestep is assumed exempt and a give-ground step capped until Game Design rules on them",
   "dashThrough": {"enabled": false, "fromTier": 4, "minShare": 0.6, "damageShare": 1.0},
   "fallWhenDown": {"enabled": false, "minDrop": 0.5},
-  "wayOver": {"enabled": false, "keep": 0.85, "leadTicks": 6, "ease": 0.5, "leastBhPerSec": 6, "startBhPerSec": 1, "touchBh": 0.25},
+  "wayOver": {"enabled": true, "keep": 0.85, "leadTicks": 6, "ease": 0.5, "leastBhPerSec": 6, "startBhPerSec": 1, "touchBh": 0.25},
   "_wayOver": "the turn up a wall, only with walls on (the EP's rule, 2026-12-25; sim/core/fighter.gd wallTurn). A flight or a dash that comes to a building's side is not stopped at it: it turns up, over the edge, and goes on level. The stick steeper than 45 degrees below level runs it down instead; the stick away, a charge, a hit, a grab, a beam's hold or the building falling ends the turn where the body is. A walk still stops. keep: the share of the speed kept through the turn. leadTicks: the turn starts this many ticks' travel before the face. ease: the share a tick the velocity comes round to where the turn wants it. leastBhPerSec: the slowest climb, and the slowest pace over the edge. startBhPerSec: slower than this toward the wall, with no stick toward it, nothing turns. touchBh: how near the face the wall_meet event is told. enabled off is today's walls; a setup's \"wayOver\" may set it for one match",
   "wayOut": {"afterTicks": 60, "bhPerSec": 2, "turns": 1, "stickDead": 0.05, "dropBh": 1},
   "_wayOut": "the way out of a building, only with walls on (the EP's rule, 2026-12-25; sim/core/fighter.gd wayOut). A body inside a standing building at the line walks or flies out any way. After afterTicks live ticks inside since it could move, it keeps full control while it holds its way out, may turn back turns times, and is otherwise walked the nearest open way at bhPerSec body heights a second: never through a second building, or off ground that falls more than dropBh under it. A stick under stickDead asks for no way"

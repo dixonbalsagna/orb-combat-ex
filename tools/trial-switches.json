@@ -3,7 +3,7 @@
   "featureLines": {
     "dev_keys": "the developer keys: extra keys for trying things out in a match (Orb's own builds only, never in a package for friends)"
   },
-  "onInMain": ["whole_body","look_profiles","own_opening","see_through","building_collapse","finish_room","reduced_layout_calm","calm_sweep","calm_town","run_calm","soft_blows","layout_calm_normal","pile_on_calm","pile_wider","swing_still","swing_line","height_tilt","many_above","ground_depth","ground_cracks","ground_scars","streets_laid","place_mask","near_houses","trees_whole","crater_bands","starts","brawl_hits","aura_pick","pile_on_teaching","fast_settle"],
+  "onInMain": ["whole_body","look_profiles","own_opening","see_through","building_collapse","finish_room","reduced_layout_calm","calm_sweep","calm_town","run_calm","soft_blows","layout_calm_normal","pile_on_calm","pile_wider","swing_still","swing_line","height_tilt","many_above","ground_depth","ground_cracks","ground_scars","streets_laid","place_mask","near_houses","trees_whole","crater_bands","starts","brawl_hits","aura_pick","pile_on_teaching","fast_settle","landmark_swing","meet","beam_trial","grab_charge","ballistic_shots","flee_rules","beam_segments","well","walls","plain_fight","crater_cut_only","heap_records","people_run","kept_target","roof_send","pack_landing","fall_flight","far_flat_out","entry_ease","rest_swing","rear_third","pile_on_tips","rest_lens","down_grace","pile_tough","pile_juggle","pile_aimed_finish","pile_knock","pile_charge","pile_charge_lands","pile_beams","pile_energy","pile_host_waves","pile_attack_speed","pile_charge_shrug"],
   "rows": [
     {
       "id": "reduced_pan_cap",
@@ -22,111 +22,6 @@
       "path": ["enabled"],
       "from": false,
       "to": true
-    },
-    {
-      "id": "landmark_swing",
-      "what": "taking the fight to the city (brief 3): a launch with no target of its own swings the world toward the biggest landmark you can see behind the fight, a city first, so the fight lands there; never a swing under 20 degrees; holding the stick down keeps the fight where it is",
-      "owner": "Encounter (the combat-overhaul directive, section 5)",
-      "file": "data/director/swing.json",
-      "path": ["landmark", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "meet",
-      "what": "A body sent into a building now meets it instead of simply stopping: a shallow hit glances off, a hard one crashes through (and hurts what it breaks), a very hard one sticks in the wall, a slower one bounces back, and a broken Pile-On body bounces off. The building remembers: each earlier send that struck it makes the next one hit a tier harder, up to two. A launched or sliding body also breaks or stops at the front-row house it passes in front of on screen.",
-      "owner": "Simulation (docs/architecture/projectile-meet.md); Game Design (rulings 2026-12-19 section 2); Combat's values; World (data/biomes/brunt.json repeatMarks, reachBH)",
-      "file": "data/fight/meet.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true,
-      "more": [
-        { "file": "data/biomes/brunt.json", "path": ["repeatMarks"], "from": 0, "to": 2 },
-        { "file": "data/biomes/brunt.json", "path": ["reachBH"], "from": 0, "to": 3 }
-      ]
-    },
-    {
-      "id": "beam_trial",
-      "what": "the beam you can read (brief 2, a trial): the stick beam flies at a speed you can see and hurts for every moment you are inside it (step out early and it misses, late and you take part); LT's dash is the way out; two beams that meet start a struggle you push by holding the stick toward your rival and flicking on the pulse, with a two-pulse count-in",
-      "owner": "Encounter (the combat-overhaul directive, section 1)",
-      "file": "data/director/interrupts.json",
-      "path": ["beamPlays", "space", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "grab_charge",
-      "what": "grab and charges (brief 1): no grab from outside reach, a full charge is grab-proof, the computer slips, gives ground or guards more than it grabs, a shorter clinch and longer gaps between grabs, and B held at range charges in place",
-      "owner": "Encounter (Game Design's grab-and-charges.md)",
-      "file": "data/director/interrupts.json",
-      "path": ["grabCharge", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "ballistic_shots",
-      "what": "shots that fly: shots that fly (docs/design/ballistic-shots.md): a seeker is aimed and turns at most 3 degrees a tick (the charged shot 2), so a timed sidestep makes it miss and a dodged shot never comes back; a lob flies a real arc; the ground and the water stop every shot; the charged shot craters where it lands",
-      "owner": "Simulation",
-      "file": "data/fight/shots.json",
-      "path": ["ballistic", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "flee_rules",
-      "what": "running away costs (docs/design/grab-and-charges.md section 3): flying flat out with LT tires you (a full wind lasts about 17 s, and out of wind flat out is 20% slower); your wind comes back only when you stop running; no energy comes back while you fly away beyond mid range; and after a second and a half of running your guard doesn't hold until you have turned round (only with shots that fly: without them a winded runner, 3,780 a second, still outflies a fresh chaser's 3,500)",
-      "owner": "Simulation",
-      "file": "data/fight/vitals.json",
-      "path": ["flee", "enabled"],
-      "from": false,
-      "to": true,
-      "needs": ["ballistic_shots"]
-    },
-    {
-      "id": "beam_segments",
-      "what": "the beam as a stream (docs/ep/proposals/combat-overhaul-directive.md section 2): the beam in space is made of pieces that fly out one after another, so it bends when you turn it with the right stick (slowly: 24 degrees a second, 12 at the top stage) and anyone it touches takes damage",
-      "owner": "Simulation",
-      "file": "data/fight/beamseg.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true,
-      "needs": ["beam_trial"]
-    },
-    {
-      "id": "well",
-      "what": "the gravity well (Orb's own mechanic; docs/design/gravity-well-reading.md): each fighter has a well around him, 12.5 body heights at base, bigger with his tier, his form and while he charges, with an edge band past it; two fighters who let go of their sticks inside a well drift slowly together (at most a quarter of flying speed, never closer than 2.5 body heights, and never after a knock-back until they move again). The snap that pulls a press in is Encounter's, on top, and isn't in yet",
-      "owner": "Simulation (sim/core/well.gd; the snap: Encounter)",
-      "file": "data/fight/well.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "kept_target",
-      "what": "you keep your target (Pile-On): your fighter keeps facing one enemy until you change it, the picture holds that enemy in view, and when your target changes without you choosing it you hear a low knock and feel a small tap in the controller; nothing is drawn on anybody. One switch for the parts that go together: the director's kept target, the controller tap, the camera's target frame and the Target tap rows in the Controls settings (the tap and the frame do nothing without the kept target, and the frame's gate read is Camera's)",
-      "owner": "Game Design's target spec; Encounter (the kept target), Controls (the tap, docs/controls/target-tap.md), Camera (the target frame, docs/camera/pending/w11-target-frame)",
-      "file": "data/director/interrupts.json",
-      "path": ["target", "enabled"],
-      "from": false,
-      "to": true,
-      "more": [
-        { "file": "data/input/timing.json", "path": ["switches", "hapticTarget"], "from": false, "to": true },
-        { "file": "data/camera/swing.json", "path": ["pieces", "hordeTargetFrame"], "from": false, "to": true },
-        { "file": "ui/data/features.json", "path": ["features", "target_tap_live"], "from": false, "to": true }
-      ]
-    },
-    {
-      "id": "walls",
-      "what": "Buildings are solid. You can't fly or walk through one, so you go over it: a lunge or a dash arcs over a building in its way, the computer climbs over them, and the swinging ring never carries you into one. A light knock stops you against it; a hard one slams you into it or carries you through it. You'll meet them near towns.",
-      "owner": "Simulation and Encounter (ADR 0015; docs/architecture/walls.md); Game Design (rulings 2026-12-19)",
-      "file": "data/combat/depth.json",
-      "path": ["walls"],
-      "from": false,
-      "to": true,
-      "needs": ["see_through", "near_houses"],
-      "more": [
-        { "file": "data/combat/depth.json", "path": ["wayOver", "enabled"], "from": false, "to": true }
-      ]
     },
     {
       "id": "calm_brawl",
@@ -370,110 +265,11 @@
       "needs": ["planet_map"]
     },
     {
-      "id": "roof_send",
-      "what": "Rooftop smashes: a beaten weak enemy can be knocked down through a house roof into the street.",
-      "owner": "Game Design (rulings 2026-12-11 section 1); World (the arcs and the house), Encounter (the send)",
-      "file": "data/biomes/roof.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "pack_landing",
-      "what": "Towns last longer: a knocked-out weak enemy's landing breaks only what it crashes into, at low power.",
-      "owner": "Game Design (rulings 2026-12-11 section 1c); World (the landing)",
-      "file": "data/biomes/packland.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "fall_flight",
-      "what": "The field stays full: when you launch an enemy, the next one comes in while it is still flying.",
-      "owner": "Game Design (rulings 2026-12-11 section 2, GB-019); Simulation (the flight slots), Encounter (the refill)",
-      "file": "data/fight/horde.json",
-      "path": ["flight", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "far_flat_out",
-      "what": "Pile-On's pack keeps up when you fly off flat out: bodies more than 19 body heights away fly flat out back to you; closer in they circle at their own pace, as they do now.",
-      "owner": "Game Design (rulings 2026-12-14 section 1); Encounter (docs/director/pending/far-flat-out)",
-      "file": "data/fight/horde.json",
-      "path": ["play", "farFlatOut"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "entry_ease",
-      "what": "Pile-On's new enemies slow to a stop over their last few metres instead of arriving at full speed.",
-      "owner": "Game Design (rulings 2026-12-14 section 4); Encounter (docs/director/pending/entry-ease)",
-      "file": "data/fight/horde.json",
-      "path": ["play", "entryEaseTicks"],
-      "from": 0,
-      "to": 8
-    },
-    {
-      "id": "rest_swing",
-      "what": "In Pile-On the way you fly turns between waves: in each rest the world swings round you, 45 to 135 degrees, toward ground you haven't fought over yet.",
-      "owner": "Game Design (rulings 2026-12-15 section 1.1); Encounter (docs/director/pending/rest-swing)",
-      "file": "data/fight/horde.json",
-      "path": ["rest", "swing", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "rear_third",
-      "what": "Pile-On's enemies rarely hit you from behind, and you always hear it coming: a blow from behind you comes at most once every 8 seconds at Medium, and the warning plays half a second before it lands.",
-      "owner": "Game Design (rulings 2026-12-13 section 5); Encounter (docs/director/pending/rear-third)",
-      "file": "data/fight/horde.json",
-      "path": ["play", "rear", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "pile_on_tips",
-      "what": "In Pile-On a heavy blow that knocks an enemy out turns the course a few degrees, easing in, toward a town or city behind the fight you haven't seen yet, or a building just off the course, at most once every 3 seconds. A building turn waits until the knocked body lands. With none in reach the course doesn't turn.",
-      "owner": "Game Design (rulings 2026-12-15 sections 2.1 and its note, 5.2, 6.1 and 7); Encounter (docs/director/pending/tips-lens-rows, docs/director/runs/53a89648/tips-ready/park, docs/director/runs/670a3fc5/building-tip-wait/park)",
-      "file": "data/fight/horde.json",
-      "path": ["tip", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
       "id": "rest_land",
       "what": "In Pile-On, the turn between waves looks for a side with no hill in front of the fight.",
       "owner": "Encounter (docs/director/pending/rest-land/)",
       "file": "data/fight/horde.json",
       "path": ["rest", "swing", "land", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "rest_lens",
-      "what": "In Pile-On on medium and larger planets, the turn between waves brings a town, a skyline or a mountain into view behind the fight, one you haven't seen yet where there is one. On the small planet it's off.",
-      "owner": "Game Design (rulings 2026-12-15 sections 4.1, 5, 6.1, 8 and 9; rulings 2026-12-18 section 9); Encounter (docs/director/pending/tips-lens-rows, docs/director/pending/lens-medium, docs/director/runs/f06369b8/lens-lever/park)",
-      "file": "data/fight/horde.json",
-      "path": ["rest", "swing", "lens", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "plain_fight",
-      "what": "Fights read no towns, care or hero and villain roles: the computer heads at its rival or backs off by its own rules, without leading the fight to or from towns or leaning at walls, and a launch, a throw, a swing and a beam score the same whoever attacks.",
-      "owner": "Game Design (rulings 2026-12-18 section 1; ADR 0014 and its amendment); Encounter (docs/director/runs/5c543aa6/plain-fight, docs/director/pending/plain-grace-rows); QA's duel read (f469ecb7d) and Game Design's addendum (801babcea)",
-      "file": "data/director/plain_fight.json",
-      "path": ["enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "down_grace",
-      "what": "In Pile-On, once your plate says NEARLY BEATEN you have two seconds before a blow can put you down: a blow that lands then is an ordinary hit. Each player has their own two seconds.",
-      "owner": "Game Design (rulings 2026-12-18 section 8); Encounter (docs/director/pending/down-warning, docs/director/pending/plain-grace-rows)",
-      "file": "data/fight/horde.json",
-      "path": ["down", "lastGrace"],
       "from": false,
       "to": true
     },
@@ -512,53 +308,6 @@
       "path": ["globe", "rimEase"],
       "from": false,
       "to": true
-    },
-    {
-      "id": "crater_cut_only",
-      "what": "A crater on a slope no longer fills in its low side into a raised drum, and a blow inside an older crater digs down from it: craters only ever cut into the ground.",
-      "owner": "World (docs/world/crater-new-base.md); Orb's rule of 2026-12-18",
-      "file": "data/biomes/craters.json",
-      "path": ["globe", "cutOnly"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "heap_records",
-      "what": "The rubble of a knocked-down house now stays by the house when the course turns, and lies in a round mound where it stood.",
-      "owner": "World (docs/world/heaps-as-records.md); the EP's go, 2026-12-18",
-      "file": "data/biomes/craters.json",
-      "path": ["globe", "heapRecords"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "pile_tough",
-      "what": "Pile-On's enemies take more hits to beat, more each wave, and from the second wave the big ones block some blows from the front.",
-      "owner": "Game Design (rulings 2026-12-20 section 1); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
-      "file": "data/fight/horde.json",
-      "path": ["toughByWave", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "pile_juggle",
-      "what": "In Pile-On a beaten enemy breaks open and flies, both players can keep hitting it in the air, and then you finish it. Without the aimed finish, the finish is a slam into the ground, and a slam press always slams.",
-      "owner": "Game Design (rulings 2026-12-20 sections 2 and 3); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
-      "file": "data/fight/horde.json",
-      "path": ["juggle", "enabled"],
-      "from": false,
-      "to": true,
-      "needs": ["fall_flight"]
-    },
-    {
-      "id": "pile_aimed_finish",
-      "what": "In Pile-On the blow that ends a juggle goes where you point: up, across, down, or between. With the stick at rest the game picks, and not the same way each time. An enemy low to the ground is sent ploughing along it.",
-      "owner": "Game Design (rulings 2026-12-20 section 2a); Combat (docs/combat/pending/aimed-finish); Encounter (docs/director/pending/aimed-finish)",
-      "file": "data/fight/horde.json",
-      "path": ["juggle", "finish", "enabled"],
-      "from": false,
-      "to": true,
-      "needs": ["pile_juggle"]
     },
     {
       "id": "pile_finish_back",
@@ -641,71 +390,6 @@
       "needs": ["pile_juggle"]
     },
     {
-      "id": "pile_knock",
-      "what": "In Pile-On a blow that does not beat an enemy knocks it back along the line of the blow, and one in the air stays at its height.",
-      "owner": "Game Design (rulings 2026-12-20 section 3); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
-      "file": "data/fight/horde.json",
-      "path": ["knock", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "pile_charge",
-      "what": "In Pile-On you can hold B or a right-stick strike to charge it up, as in a duel.",
-      "owner": "Game Design (rulings 2026-12-20 section 5); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
-      "file": "data/fight/horde.json",
-      "path": ["charge", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "pile_charge_lands",
-      "what": "In Pile-On a charged blow lands as you let go, as in a duel, instead of winding up again after the hold.",
-      "owner": "Game Design (rulings 2026-12-22 section 12 (4)); Encounter (docs/director/pending/charge-lands)",
-      "file": "data/fight/horde.json",
-      "path": ["charge", "landsOnRelease"],
-      "from": false,
-      "to": true,
-      "needs": ["pile_charge"]
-    },
-    {
-      "id": "pile_beams",
-      "what": "In Pile-On RB and the right stick fire your beam: it hits every enemy on its line and never your partner.",
-      "owner": "Game Design (rulings 2026-12-20 section 5); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
-      "file": "data/fight/horde.json",
-      "path": ["beams", "enabled"],
-      "from": false,
-      "to": true,
-      "needs": ["beam_trial"]
-    },
-    {
-      "id": "pile_energy",
-      "what": "In Pile-On knocking an enemy out gives you energy, and a slam gives a little more.",
-      "owner": "Game Design (rulings 2026-12-20 section 5); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
-      "file": "data/fight/horde.json",
-      "path": ["energyOnFall", "enabled"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "pile_host_waves",
-      "what": "In Pile-On the host picks how many waves to fight, 1 to 12. It starts at 6 (it was 8).",
-      "owner": "Game Design (rulings 2026-12-20 section 4); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
-      "file": "data/fight/horde.json",
-      "path": ["play", "hostWaves"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "pile_attack_speed",
-      "what": "In Pile-On the host picks how fast the enemies attack: today's speed, or a slower one with fewer attacks and a longer warning before each.",
-      "owner": "Combat (docs/combat/game-speed.md)",
-      "file": "data/fight/horde.json",
-      "path": ["pace", "offered"],
-      "from": false,
-      "to": true
-    },
-    {
       "id": "slide_out",
       "what": "A body still moving fast when its bounces run out slides on and slows down instead of stopping dead.",
       "owner": "World (docs/world/ground-contact.md, A fast body slides out)",
@@ -713,16 +397,6 @@
       "path": ["tumble", "endBelow"],
       "from": 0,
       "to": 900
-    },
-    {
-      "id": "pile_charge_shrug",
-      "what": "In Pile-On one light hit doesn't spoil a charged blow once it has flashed: it hurts, and the charge goes on. A second hit, or a bruiser's blow, still spoils it.",
-      "owner": "Game Design (rulings 2026-12-22 section 12 (4)); Encounter (docs/director/pending/charge-shrug)",
-      "file": "data/fight/horde.json",
-      "path": ["charge", "shrugsLight"],
-      "from": false,
-      "to": true,
-      "needs": ["pile_charge"]
     },
     {
       "id": "pile_held_x",
@@ -922,15 +596,6 @@
       "from": false,
       "to": true,
       "needs": ["plough_debris"]
-    },
-    {
-      "id": "people_run",
-      "what": "People near a fight run before it reaches them: a fighter within about 8 body heights of a house, on or near the ground, sends everyone in it running. Nobody is ever hurt.",
-      "owner": "World (data/biomes/collateral.json bystanders.warnBh)",
-      "file": "data/biomes/collateral.json",
-      "path": ["bystanders", "warnBh"],
-      "from": 0,
-      "to": 8
     },
     {
       "id": "water_built_bed",

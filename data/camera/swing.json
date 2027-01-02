@@ -7,7 +7,7 @@
   "_pileWider": "off at 0; pile-wider (docs/camera/pending/pile-wider): with Reduce flashing on, how much further out the whole Pile-On view stands, one view and each half of a split (a share: 0.12 is 12 percent). A steady share: no zoom move comes of it, and nobody is drawn under 43 px at 720p for it in the one view. One on one and a beam struggle's own shot stay as they are",
   "pieces": {
     "reducedPanCap": false,
-    "hordeTargetFrame": false,
+    "hordeTargetFrame": true,
     "manyAbove": true,
     "_manyAbove": "off; many-above (docs/camera/pending/many-above): in a Pile-On an enemy who has left the picture by its top is marked at the top edge, from where they are on the screen, in one view and in each half of a split. Off: only one far over the fight (8 body heights) is, and never in a split.",
     "wholeBody": true,
