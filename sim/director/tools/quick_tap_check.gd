@@ -1,6 +1,6 @@
 extends SceneTree
 ## A tapped B in Pile-On lands as it's let go (docs/design/what-a-charge-buys.md; data/fight/horde.json quickTap, off on main; sim/director/quick_tap.gd):
-##   godot --headless --path . --script res://sim/director/tools/quick_tap_check.gd [-- --only=ticks,far,apart,mix,strikes,broken,whom,chase,runs] [-- --ticks=3600]
+##   godot --headless --path . --script res://sim/director/tools/quick_tap_check.gd [-- --only=ticks,far,apart,mix,strikes,broken,whom,lying,flying,chase,runs] [-- --ticks=3600]
 ## Staged: seat 0 in the air and an enemy a body height ahead, held still and never worn down. A B held for every length from 1 tick to 47: the tick it lands. Pads that tap B at every pace: how far
 ## apart two land. What goes ahead of a B that's kept, and what calls it off. Which strike it is, for both fighters. Each has its control, the switch off. Then whole runs with a pad that only taps B.
 
@@ -41,7 +41,7 @@ func _init() -> void:
 	DirInterrupt.data().target.enabled = true
 	DirFinish.force = 1
 	ok(DirHorde.chargeOn() and DirBeamMove.strikeOn() and DirHorde.spoilsOn() and DirFinish.cfg().has("landing") and SimHorde.data().has("quickTap"), "the crowd's charges and their flashes are on for this check")
-	for r in [["ticks", _ticks], ["far", _far], ["apart", _apart], ["mix", _mix], ["strikes", _strikes], ["broken", _brokenOne], ["whom", _whom], ["chase", _chase], ["runs", _runs]]:
+	for r in [["ticks", _ticks], ["far", _far], ["apart", _apart], ["mix", _mix], ["strikes", _strikes], ["broken", _brokenOne], ["whom", _whom], ["lying", _lyingOpen], ["flying", _flyingOpen], ["chase", _chase], ["runs", _runs]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -393,8 +393,8 @@ func _whom() -> void:
 	var same: bool = true
 	var lands: int = 0
 	var scenes: int = 0
-	# (with the finish off a body lies 30 ticks and a B takes 31 to land, so none ever lands on one: counted apart. With it on, the press keeps the body)
-	var plain: int = 0
+	# (a body lies 30 ticks and a B takes 31 to land, so none lands on one with the stick at rest, the finish on or off: what juggle.pressKeeps mends, and its own rows are _lyingOpen's. Here that switch is off)
+	DirHorde.setKeepForce(0)
 	for q in [[0, 0], [0, 4], [0, 8], [0, 16], [0, 32], [1, 0], [1, 4], [1, 8], [1, 16], [1, 32]]:
 		var wait: int = q[1]
 		DirFinish.force = q[0]
@@ -407,10 +407,199 @@ func _whom() -> void:
 			scenes += 1
 			same = same and on == was
 			if was[1].size() > 0 and was[1][0][1] == "land":
-				lands += q[0]
-				plain += 1 - q[0]
+				lands += 1
 	ok(scenes >= 2 and same, "a tap at one lying on the ground, the stick at rest, %d scenes: the same as with the switch off" % scenes)
-	ok(lands >= 1, "... and with the finish on today's B lands on one lying there in %d of them (1 at least, or the row above proves nothing); with it off in %d" % [lands, plain])
+	ok(scenes >= 2 and lands == 0, "... and today's B lands on one lying there in %d of them (0: it comes a tick late, juggle.pressKeeps)" % lands)
+	DirHorde.setKeepForce(-1)
+	DirFinish.force = -1
+	DirQuickTap.setForce(-1)
+
+# ------------------------------------------------------------------------------------------- an enemy lying open as you press (juggle.pressKeeps)
+
+## One broken open that came down `wait` ticks ago, seat 0 `side` bh beside it: [the match, it's still lying there broken open].
+func _down(wait: int, side: float) -> Array:
+	var S := _stage()
+	var A = S.fighters[0]
+	var M = S.fighters[SimHorde.seats]
+	DirHorde._break(S, A, M, 1, 0)
+	var since: int = -1
+	for _t in range(400):
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		if not DirHorde.broken(M):
+			break
+		if since >= 0 or DirHorde._onGround(M):
+			since += 1
+		if since >= wait:
+			break
+	A.x = SimWrap.wrap(M.x + side * BH)
+	A.y = SimFighter.floorFor(S, A, A.x, A.z)
+	A.face = -side
+	_still(A)
+	S.horde.mark[0] = S.fighters.find(M)
+	S.out.fx.clear()
+	S.out.feed.clear()
+	return [S, since >= wait and DirHorde.broken(M) and DirHorde._onGround(M)]
+
+
+## A tap of `who` with the stick at `at` at that one, the switch v. spoil: the tick the blow is spoiled on, as a hit on the player would; -1 never. got: the blow got off at it; end: "land", "whiff" or "";
+## t: that tick; own: the tick its own window closes; gone: the tick it was no longer there; others: ticks past its own window in which a second player could have hit it.
+func _atLying(v: int, who: String, at: Array, wait: int, side: float, spoil: int = -1) -> Dictionary:
+	DirHorde.setKeepForce(v)
+	var d: Array = _down(wait, side)
+	var S: SimState = d[0]
+	var A = S.fighters[0]
+	var M = S.fighters[SimHorde.seats]
+	var r := {"got": false, "end": "", "t": -1, "own": DirHorde._tg(M, DirHorde.T_JG) - 1 - S.tick, "gone": -1, "others": 0}
+	if d[1]:
+		for t in range(70):
+			A.ki = 100.0
+			var i := SimIntent.new()
+			i.mode = 0
+			var down: bool = t < 3
+			match who:
+				"B":
+					i.sig = t == 0
+					i.sigHeld = down
+				"Y":
+					i.heavy = t == 0
+					i.heavyHeld = down
+				_:
+					i.light = t == 0
+					i.lightHeld = down
+			if t <= 4:
+				i.mx = float(at[0])
+				i.my = float(at[1])
+			if t == spoil:
+				A.hd.at = 0
+				A.hd.t = 0
+				A.rush = null
+			SimCore.step(S, [i, null, null, null, null])
+			if t <= 5 and A.hd.at != 0 and DirHorde._blowBody(S, A) == M and DirHorde.broken(M) and DirHorde._onGround(M):
+				r.got = true
+			for e in S.out.fx:
+				if e.type == "cue" and int(e.actor) == 0 and String(e.kind) == "horde_blow" and String(e.text) in ["land", "half", "whiff"] and String(r.end) == "":
+					r.end = "whiff" if String(e.text) == "whiff" else "land"
+					r.t = t
+			S.out.fx.clear()
+			S.out.feed.clear()
+			if r.end != "":
+				break
+			if not DirHorde.broken(M) or M.out:
+				r.gone = t if r.gone < 0 else r.gone
+			elif t > int(r.own) and DirHorde._jugOk(M):
+				r.others += 1
+	SimCore.dispose(S)
+	return r
+
+
+## juggle.pressKeeps.lying: an enemy lying open as you press stays open to that blow until it arrives. Every weight, the stick at rest, up, down, away and toward; the control is the switch off. Then a blow that's
+## spoiled: it holds nobody any longer. And a second player's blow finds it closed at its own time.
+func _lyingOpen() -> void:
+	DirQuickTap.setForce(0)
+	DirFinish.force = 1
+	for who in ["B", "X", "Y"]:
+		var ways: Array = [["at rest", 0.0, 0.0], ["up", 0.0, 1.0], ["down", 0.0, -1.0], ["away", -1.0, 0.0], ["toward", 1.0, 0.0]]
+		for w in (ways if who == "B" else [ways[0], ways[4]]):
+			var n: int = 0
+			var on: int = 0
+			var off: int = 0
+			var says: Array = []
+			for wait in ([0, 8, 24] if who == "B" else [0, 24]):
+				for side in [-1.0, 1.0]:
+					var at: Array = [float(w[1]) * -side, w[2]]   # (away and toward, from the side the player stands on)
+					var a: Dictionary = _atLying(1, who, at, wait, side)
+					var b: Dictionary = _atLying(0, who, at, wait, side)
+					says.append("%d: %s %d, off %s %d" % [wait, a.end, a.t, b.end, b.t])
+					if not a.got:
+						continue
+					n += 1
+					on += 1 if a.end == "land" else 0
+					off += 1 if b.end == "land" else 0
+			var least: int = 4 if who == "B" else 2
+			var control: bool = off == 0 if who == "B" and w[0] != "toward" else true
+			ok(n >= least and on == n and control, "a tap of %s at one lying on the ground, the stick %s: it lands in %d of %d that got off; the switch off %d%s (lying for: the blow, its tick) %s" % [who, w[0], on, n, off, " (0)" if who == "B" and w[0] != "toward" else "", "; ".join(says)])
+	var late: int = 0
+	var others: int = 0
+	var held: int = 0
+	var m: int = 0
+	for wait in [16, 24]:
+		for side in [-1.0, 1.0]:
+			var q: Dictionary = _atLying(1, "B", [0.0, 0.0], wait, side, 20)
+			if not q.got or int(q.own) >= 19:
+				continue
+			m += 1
+			held += 1 if int(q.gone) >= 20 else 0
+			late += 1 if int(q.gone) < 0 or int(q.gone) > 21 else 0
+			others += int(q.others)
+	ok(m >= 2 and held == m and late == 0, "a B at one lying there, spoiled on its 20th tick, past the enemy's own time: in %d scenes it lay there until then in %d (all), and longer in %d (0)" % [m, held, late])
+	ok(m >= 2 and others == 0, "... and in that time a second player could have hit it on %d ticks (0)" % others)
+	DirHorde.setKeepForce(-1)
+	DirFinish.force = -1
+	DirQuickTap.setForce(-1)
+
+
+## juggle.pressKeeps.flying, off: the same for one broken open and still in the air. An X from `gap` bh away, `at` ticks after the break: [the blow's end, its tick, the body's way until then].
+func _atFlying(v: int, at: int, gap: float) -> Array:
+	DirHorde.setKeepForce(v)
+	var S := _stage()
+	var A = S.fighters[0]
+	var M = S.fighters[SimHorde.seats]
+	DirHorde._break(S, A, M, 1, 0)
+	var way: Array = []
+	var end: Array = ["", -1, way, true]
+	for t in range(at + 60):
+		if t == at:
+			if not DirHorde.broken(M) or DirHorde._onGround(M) or not DirHorde._jugOk(M):
+				break
+			A.x = SimWrap.wrap(M.x - gap * BH)
+			A.y = M.y
+			A.face = 1.0
+			_still(A)
+			S.horde.mark[0] = S.fighters.find(M)
+		A.ki = 100.0
+		var i := SimIntent.new()
+		i.mode = 0
+		i.light = t == at
+		i.lightHeld = t >= at and t < at + 3
+		SimCore.step(S, [i, null, null, null, null])
+		for e in S.out.fx:
+			if t >= at and e.type == "cue" and int(e.actor) == 0 and String(e.kind) == "horde_blow" and String(e.text) in ["land", "half", "whiff"]:
+				end[0] = "whiff" if String(e.text) == "whiff" else "land"
+				end[1] = t
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if end[1] >= 0:
+			break
+		way.append([M.x, M.y])
+		end[3] = not DirHorde._onGround(M)
+	SimCore.dispose(S)
+	return end
+
+
+func _flyingOpen() -> void:
+	DirQuickTap.setForce(0)
+	DirFinish.force = 1
+	var n: int = 0
+	var on: int = 0
+	var off: int = 0
+	var bent: int = 0
+	for at in [26, 32, 38, 44]:
+		for gap in [3.0, 8.0, 12.0]:
+			var a: Array = _atFlying(2, at, gap)
+			var b: Array = _atFlying(0, at, gap)
+			print("  an X %d ticks after the break, %.0f bh away: %s %d%s; the switch off %s %d" % [at, gap, a[0], a[1], "" if a[3] else " (it had come down)", b[0], b[1]])
+			if a[1] < 0 or b[1] < 0:
+				continue
+			n += 1
+			on += 1 if a[0] == "land" else 0
+			off += 1 if b[0] == "land" else 0
+			for k in range(mini(a[2].size(), b[2].size())):
+				if a[2][k] != b[2][k]:
+					bent += 1
+					break
+	ok(n >= 6 and on == n and off < n, "an X at one still flying open: it lands in %d of %d (all); the switch off %d (fewer)" % [on, n, off])
+	ok(n >= 6 and bent == 0, "... and until the blow lands the body flies the very way it does with the switch off, in all but %d (0)" % bent)
+	DirHorde.setKeepForce(-1)
 	DirFinish.force = -1
 	DirQuickTap.setForce(-1)
 
@@ -421,9 +610,10 @@ func _two(marked: int, off: float) -> SimState:
 	var F = S.fighters[SimHorde.seats + 1]
 	F.hd.phase = 5
 	F.hd.worth = 500.0
-	S.fighters[SimHorde.seats].hd.phase = 5
-	DirHorde._break(S, S.fighters[0], S.fighters[SimHorde.seats], 1, 0)
-	S.horde.mark[0] = SimHorde.seats + marked
+	var M = S.fighters[SimHorde.seats]
+	M.hd.phase = 5
+	DirHorde._break(S, S.fighters[0], M, 1, 0)
+	S.horde.mark[0] = S.fighters.find(M if marked == 0 else F)   # (the enemy, not its place: with the flight slots on, one that's broken open flies on in another slot, and its old place is empty)
 	DirHorde._ts(S.fighters[0], DirQuickTap.T_LAST, S.tick + 1)
 	return S
 
@@ -449,7 +639,7 @@ func _lying(v: int, wait: int, side: float) -> Array:
 	A.y = SimFighter.floorFor(S, A, A.x, A.z)
 	A.face = -side
 	_still(A)
-	S.horde.mark[0] = SimHorde.seats
+	S.horde.mark[0] = S.fighters.find(M)
 	if v == 1:
 		DirHorde._ts(A, DirQuickTap.T_LAST, S.tick + 1)
 	var r: Array = [lies, _watch(S, [[0, 3, "B", 0.0]], 60) if lies else []]

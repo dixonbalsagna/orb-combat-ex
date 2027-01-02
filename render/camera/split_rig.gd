@@ -6289,7 +6289,7 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
 	var stays: Array = []
 	for e in _sld:
 		_sld_walk(S, e)
-		if sld_lets and not e.let and _sld_fights(S, S.fighters[e.by], e.k):
+		if sld_lets and not e.let and _sld_fights(S, S.fighters[e.by], e.k) and not (slide_stays and _sld_shows(S, e.by)):
 			e.let = true   # (the player's own fight first: they're at somebody else)
 			e.no = e.no or e.go == 0.0
 		if e.ready and not e.no and e.go == 0.0 and e.end < 0:   # (each tick until it sets off: whether the picture can hold the stop and the players at all. The stop told, the players and the picture's size all still change)
@@ -6388,6 +6388,24 @@ static func _sld_fights(S: SimState, P, k: int) -> bool:
 		return false
 	var to = DirHorde._blowBody(S, P)
 	return to != null and to != S.fighters[k]
+
+
+## slide-stays: whether the last picture drawn shows player `by`, the enemy their blow in hand is for and everybody winding up at them, whole. It's a tick old, and the picture as the player has it (_shown, pile-wider's share in it).
+func _sld_shows(S: SimState, by: int) -> bool:
+	if _shown == null or _shown.sep > 0.0:
+		return false
+	var P = S.fighters[by]
+	var all: Array = [P, DirHorde._blowBody(S, P)]
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if not f.out and f.hd != null and f.hd.phase == 3 and int(S.horde.mark[k]) == by:
+			all.append(f)
+	for q in all:
+		for at in [[0.0, 2.0], [0.0, CamParams.CHEST], [0.0, CamParams.BODY_H - 2.0], [-CamParams.SLD_WHOLE, CamParams.CHEST], [CamParams.SLD_WHOLE, CamParams.CHEST]]:
+			var o: Vector2 = DrawnPlace.at(_shown, 0, float(q.x) + float(at[0]), float(q.y), float(q.z), float(at[1]))
+			if o.x < 0.0 or o.x > vw or o.y < 0.0 or o.y > vh:
+				return false
+	return true
 
 
 ## Whether a pack body is on its way from a player's finish: sent, no longer held, and not down yet.
@@ -7439,6 +7457,7 @@ var _cb_way_t: float = -100.0
 var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
 var slide_hold: bool = CamPlaces.piece("slideHold")   # slide-hold (CamParams.SH_*; data/camera/swing.json pieces, off): the picture goes over to where somebody a player sent along the ground stops: _sld_tick
 var _sld: Array = []                      # ... the slides it knows, one a finished body, from the leaving until the picture is back
+var slide_stays: bool = CamPlaces.piece("slideStays")   # slide-stays (docs/camera/pending/slide-stays; off), with slide_hold: it lets go for the player's next fight only once they, that enemy or one winding up at them isn't whole in the picture
 var sld_lets: bool = true                 # ... and lets go when the player goes for somebody else (a check turns it off)
 var sld_foes: bool = true                 # ... and leaves the enemies about to hit a player in the picture (a check turns it off)
 var sld_near: Array = [0, 0, 0]           # ... whom it saw this tick: winding up at a player, about to, only near them (these get no room; for the checks)

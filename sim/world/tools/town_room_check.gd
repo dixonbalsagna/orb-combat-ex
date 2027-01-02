@@ -245,13 +245,13 @@ func _initialize() -> void:
 				low = mini(low, mini(rec, gr))
 				var share: float = minf(float(rec) / float(maxi(1, off[id][0])), float(gr) / float(maxi(1, off[id][1])))
 				worst = minf(worst, share)
-				if rec < 30 or gr < 30 or share < 0.5:
+				if rec < 30 or gr < 30 or rec < int(off[id][0]) / 2 or gr < int(off[id][1]) / 2:   # half, rounded down (the EP's bar)
 					bad.append("%d%s %d/%d of %d/%d" % [id, " (first line)" if held.has(id) else "", rec, gr, off[id][0], off[id][1]])
 			for id in held:
 				if on.has(int(id)):
 					print("     planet %d look %d: first-line city %d holds %d by record, %d by ground (today %d and %d)" % [planet, lk, int(id), on[int(id)][0], on[int(id)][1], off[int(id)][0], off[int(id)][1]])
 			print("     planet %d %s: %d buildings (%.0f in 100 of today's); the smallest city %d, the worst share %.2f" % [planet, L.name, S.buildings.size(), 100.0 * float(S.buildings.size()) / float(offN), low, worst])
-			_say(bad.is_empty(), "planet %d %s: no city under 30 or under half of today's%s" % [planet, L.name, "" if bad.is_empty() else " (%d: %s)" % [bad.size(), ", ".join(bad.slice(0, 6))]])
+			_say(bad.is_empty(), "planet %d %s: no city under 30 or under half of today's (rounded down)%s" % [planet, L.name, "" if bad.is_empty() else " (%d: %s)" % [bad.size(), ", ".join(bad.slice(0, 6))]])
 			var over: int = 0
 			for id in on:
 				over += 1 if _laying(id) > 2 else 0

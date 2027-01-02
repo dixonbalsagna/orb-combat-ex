@@ -8,7 +8,6 @@ extends RefCounted
 ##  - Once a player is down or has left, three are left at the other from that tick. An empty place is shut first; with four still up, the one of those who only wait that's furthest away turns and flies off.
 ##    It attacks nobody, is gone once it's out of anybody's picture (goneBh), and comes off the wave. Until it's chosen, the enemies of the player who's down don't turn to the other. The last enemy of a wave
 ##    stays and fights.
-##  - Two enemies of different players don't wait within besideBh of each other: the one that took its post later takes another.
 ## State: integers beside DirSwarm's, in the same block.
 
 # on a seat (DirSwarm has 180 to 206):
@@ -18,7 +17,6 @@ const W_SHUT: int = 209    # on the first seat: the places that stay empty until
 # on an enemy (DirSwarm has 180 to 197):
 const W_GONE: int = 198    # 1 it's leaving
 const W_HIT: int = 199     # when it was last hit, on the run's clock, plus 1
-const W_TOOK: int = 200    # when it took its post, on the run's clock, plus 1
 
 
 static func cfg() -> Dictionary:
@@ -252,33 +250,3 @@ static func _cross(S: SimState) -> void:
 		if best >= 0:
 			S.horde.mark[best] = s   # (its post with the other is free from this tick: DirSwarm._due)
 			SimEvents.feed(S, P.name + " SWARM", String(S.fighters[best].keys) + " comes over: nobody was there")
-
-
-# ---- two players' enemies side by side ----
-
-static func took(S: SimState, f) -> void:
-	if on(S):
-		DirHorde._ts(f, W_TOOK, S.horde.t + 1)
-
-
-## Whether an enemy of another player waits within besideBh of player P's post n. held: enemy k stands there already, and only those who took theirs before it count.
-static func beside(S: SimState, P, n: int, k: int, held: bool) -> bool:
-	if not on(S) or _without("beside"):
-		return false
-	var s: int = S.fighters.find(P)
-	var w: PackedFloat64Array = DirSwarm._rests(S, P, n, k)
-	var mine: int = DirHorde._tg(S.fighters[k], W_TOOK)
-	var kept = DirSwarm._m   # (what was worked out for P's own enemies doesn't hold for the other player's)
-	DirSwarm._m = null
-	var near: bool = false
-	for j in range(SimHorde.seats, SimHorde.placeEnd()):
-		var q: int = S.horde.mark[j]
-		if near or j == k or q == s or not live(S, j) or S.fighters[j].hd.phase != 2 or DirSwarm.post(S, j) < 0 or S.fighters[q].out:
-			continue
-		var its: int = DirHorde._tg(S.fighters[j], W_TOOK)
-		if held and (its > mine or (its == mine and j > k)):
-			continue
-		var v: PackedFloat64Array = DirSwarm._rests(S, S.fighters[q], DirSwarm.post(S, j), j)
-		near = SimDetMath.hypot(SimWrap.sdx(SimWrap.wrap(w[0]), SimWrap.wrap(v[0])), w[1] - v[1]) < float(cfg().besideBh) * DirBands.BH
-	DirSwarm._m = kept
-	return near

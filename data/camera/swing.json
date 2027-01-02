@@ -22,6 +22,8 @@
     "_cleanZoom": "off; clean-zoom (docs/camera/pending/second-match): a match opens at its own size instead of easing in from the size the last one ended at",
     "slideHold": false,
     "_slideHold": "off; slide-hold (docs/camera/pending/slide-hold): when a player finishes an enemy along the ground in a Pile-On, the picture goes over once, eased, so that the place where the enemy stops is in it with the player, stays a moment and goes back. No wider for it, and the player always stays in it.",
+    "slideStays": false,
+    "_slideStays": "off; slide-stays (docs/camera/pending/slide-stays), with slideHold only: when the player goes for somebody else, the picture stays over for the slide as long as the player, that enemy and anybody winding up at the player are whole in it. Off, it lets go at once",
     "calmBrawl": false,
     "_calmBrawl": "off; calm-brawl (docs/camera/pending/calm-brawl), with wholeBody and finishRoom only, under Reduce flashing only: in a one-player Pile-On the fighter moves about a larger part of the picture before it follows, whoever keeps going one way gets room ahead, and the room above an enemy sent up opens and shuts more slowly",
     "swingStill": false,

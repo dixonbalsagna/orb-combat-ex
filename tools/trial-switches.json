@@ -1196,6 +1196,16 @@
       "needs": ["pile_charge_lands"]
     },
     {
+      "id": "pile_press_keeps",
+      "what": "In Pile-On a hit you throw at an enemy lying on the ground lands, whichever way you point. Before, a tapped B always came just too late unless you pointed at them.",
+      "owner": "Combat (docs/combat/pending/press-keeps)",
+      "file": "data/fight/horde.json",
+      "path": ["juggle", "pressKeeps", "lying"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_juggle"]
+    },
+    {
       "id": "pile_held_x",
       "what": "In Pile-On holding X keeps quick blows coming at the same enemy, fast at first and then slower, as it does one on one. Tapping X fast still beats an enemy sooner, and only a new press finishes one.",
       "owner": "Game Design (rulings 2026-12-20 section 2b); Combat (docs/combat/pending/held-x)",

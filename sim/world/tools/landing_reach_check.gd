@@ -18,6 +18,14 @@ func _say(ok: bool, what: String) -> void:
 
 
 ## A stretch of slams in one downtown. Returns the houses that lost hit points, the times a landing hurt one at FAR or more from it, the felled, and the ground.
+func _differ(a: PackedByteArray, b: PackedByteArray) -> int:
+	var n: int = absi(a.size() - b.size())
+	for i in range(mini(a.size(), b.size())):
+		if a[i] != b[i]:
+			n += 1
+	return n
+
+
 func _run(form: float, cap: float, bare: bool = false) -> Dictionary:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 1, {}, {"intro": false})
@@ -36,7 +44,7 @@ func _run(form: float, cap: float, bare: bool = false) -> Dictionary:
 	if bare:   # no house standing: the ground then holds the blast's own craters and no heap
 		for b in S.buildings:
 			b.alive = false
-	var fresh: PackedByteArray = var_to_bytes(S.deform)
+	var fresh: PackedByteArray = var_to_bytes([S.deform, S.store])   # on a field world the craters are the store's records, not deform
 	var D = S.fighters[0]
 	var A = S.fighters[1]
 	var hp0: Array = []
@@ -87,7 +95,7 @@ func _run(form: float, cap: float, bare: bool = false) -> Dictionary:
 				if Vector2(maxf(0.0, absf(SimWrap.sdx(float(sp[0]), b.x)) - b.w / 2.0), maxf(0.0, absf(float(sp[1]) - b.z) - SimBox.halfZ(b))).length() <= CAP:
 					inFelled += 1
 					break
-	var ground: PackedByteArray = var_to_bytes(S.deform)
+	var ground: PackedByteArray = var_to_bytes([S.deform, S.store])
 	SimCore.dispose(S)
 	return {"inFelled": inFelled, "hurt": hurt, "far": far, "felled": felled, "ground": ground, "dug": ground != fresh, "houses": most}
 
@@ -111,6 +119,9 @@ func _init() -> void:
 		# A fallen house's rubble is ground too where heaps are not records (main's rows), and fewer fall with the limit on: the craters are compared with none standing.
 		var bare0: Dictionary = _run(float(t), 0.0, true)
 		var bare1: Dictionary = _run(float(t), CAP, true)
+		var again: Dictionary = _run(float(t), 0.0, true)   # the same run a second time: whether two runs can be held to the byte at all
+		print("     form %d, no house standing: bytes of ground that differ, cap off and on %d, cap off twice %d" % [t, _differ(bare0.ground, bare1.ground), _differ(bare0.ground, again.ground)])
+		_say(bare0.ground == again.ground, "form %d: the same run twice gives the same ground (no house standing)" % t)
 		_say(bare0.dug and bare0.ground == bare1.ground, "form %d: the crater is the same byte for byte (no house standing, so no heap)" % t)
 	_say(farOff > 0, "control: with the limit off some house %.0f bh or more away is hurt (%d)" % [FAR / BH, farOff])
 	print("LANDING REACH CHECK: %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])

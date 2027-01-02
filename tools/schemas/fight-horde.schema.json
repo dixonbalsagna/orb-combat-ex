@@ -465,6 +465,14 @@
         "capTicks": { "type": "integer", "minimum": 1 },
         "ceilingBh": { "type": "number", "minimum": 0, "maximum": 20 },
         "bounceBh": { "type": "number", "minimum": 0 },
+        "pressKeeps": {
+          "type": "object",
+          "description": "an enemy broken open who was open to a player as they pressed stays open to that blow until it lands or ends: lying on the ground, or flying. Both off on main.",
+          "required": ["lying", "flying"],
+          "properties": { "lying": { "type": "boolean" }, "flying": { "type": "boolean" } },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
         "ground": {
           "type": "object",
           "required": ["windowTicks", "blows", "bounceBh", "windows"],
@@ -563,9 +571,9 @@
                 },
                 "slide": {
                   "type": "object",
-                  "required": ["enabled", "set", "touchBh", "toDeg", "speed", "turnTicks", "sets"],
+                  "required": ["enabled", "atRest", "set", "touchBh", "toDeg", "speed", "turnTicks", "sets"],
                   "properties": {
-                    "enabled": { "type": "boolean" }, "set": { "enum": ["near", "film"] },
+                    "enabled": { "type": "boolean" }, "atRest": { "type": "number", "minimum": 0, "maximum": 100 }, "set": { "enum": ["near", "film"] },
                     "touchBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "toDeg": { "type": "number", "minimum": -90, "maximum": 0 }, "turnTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
                     "speed": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "minItems": 2, "maxItems": 2 },
                     "sets": {
@@ -873,13 +881,12 @@
         },
         "four": {
           "type": "object",
-          "required": ["crossTicks", "crossBh", "hitTicks", "besideBh", "goneBh"],
+          "required": ["crossTicks", "crossBh", "hitTicks", "goneBh"],
           "additionalProperties": false,
           "properties": {
             "crossTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
             "crossBh": { "type": "number", "minimum": 0, "maximum": 100 },
             "hitTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
-            "besideBh": { "type": "number", "minimum": 0, "maximum": 5 },
             "goneBh": { "type": "number", "minimum": 10, "maximum": 100 }
           }
         },

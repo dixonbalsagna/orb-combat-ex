@@ -172,7 +172,7 @@ func _play(seed_: int, skip: String = "", then_: String = "", two: bool = true, 
 		S.out.fx.clear()
 		S.out.feed.clear()
 	for f in S.fighters:
-		for w in [DirSwarmFour.W_PAY4, DirSwarmFour.W_ALONE, DirSwarmFour.W_SHUT, DirSwarmFour.W_GONE, DirSwarmFour.W_HIT, DirSwarmFour.W_TOOK]:
+		for w in [DirSwarmFour.W_PAY4, DirSwarmFour.W_ALONE, DirSwarmFour.W_SHUT, DirSwarmFour.W_GONE, DirSwarmFour.W_HIT]:
 			if f.hd.kind == 0 and w < 207 or f.hd.kind != 0 and w > 206:
 				continue   # (each number is used on a player or on an enemy, and the other may hold something else there)
 			r.slots += 1 if DirHorde._tg(f, w) != 0 else 0
@@ -248,15 +248,14 @@ func _init() -> void:
 	_ok(c.over > 0, "  control, all dealt to one: %d ticks" % c.over)
 	# nobody stays without
 	_ok(on.without <= 120, "nobody stays without for over 2 s while the other has two who only wait near by (%d ticks at the longest; %d came over in %d matches)" % [on.without, on.crosses, on.n])
-	c = _some(21, 12, func(a): return a.without > 120, "crossing")
-	_ok(c.without > 120, "  control, nobody comes over: %d ticks, in %d matches" % [c.without, c.n])
 	var x: Dictionary = _some(21, 12, func(a): return a.crosses >= 3)
 	_ok(x.crosses > 0 and x.hitNear > 60, "one that was hit in the last 60 ticks never comes over (%d came over in %d matches, %s)" % [x.crosses, x.n, "none of them ever hit" if x.hitNear >= 1 << 20 else "the soonest %d ticks after" % int(x.hitNear)])
-	c = _some(21, 20, func(a): return a.hitNear <= 60, "hit")
-	_ok(c.hitNear <= 60, "  control, that left out: %d ticks after, in %d matches (%d came over)" % [int(c.hitNear), c.n, c.crosses])
-	# side by side
-	c = _some(21, 4, func(a): return a.n >= 4, "beside")
-	_ok(c.nearTicks > 0 and on.nearTicks * c.pairTicks < c.nearTicks * on.pairTicks, "two who wait for different players keep out of each other's place (nearer than 1.5 body heights on %d of %d ticks; control, that left out: %d of %d)" % [on.nearTicks, on.pairTicks, c.nearTicks, c.pairTicks])
+	# ... both staged: in play the cases are too rare for a control
+	var by: Array = [_comes("", false), _comes("crossing", false), _comes("", true), _comes("hit", true), _comes("", false, 30.0)]
+	_ok(by[0] == 60 and by[1] == -1, "staged, with three who only wait beside them: one comes over after %d ticks; control, that left out: %d (never)" % [by[0], by[1]])
+	_ok(by[2] > 60 + 30 and by[3] == 60, "  ... all three hit at tick 30: after %d; control, that left out: %d" % [by[2], by[3]])
+	_ok(by[4] == -1, "  ... all three 30 body heights away: %d (never)" % by[4])
+	print("     (no bar: two who wait for different players are nearer than 1.5 body heights on %d of %d ticks)" % [on.nearTicks, on.pairTicks])
 	# a player goes down
 	var down: Dictionary = _some(31, 12, func(a): return a.gone >= 3, "", "down", true)
 	_ok(down.lone > 0 and down.over == 0 and down.fourth == 0, "a player goes down: never four at the other (%d ticks of %d), and the fourth starts no swing (%d)" % [down.over, down.lone, down.fourth])
@@ -317,6 +316,48 @@ func _numbers(sw: Dictionary) -> void:
 	var few: Array = _rests("slower", 3)
 	var plain: Array = _rests("", 4)
 	_ok(four.min() >= 15 and four.max() <= 25 and few.max() <= 13 and plain.max() <= 13, "on Easy with slower attacks an enemy's own rest is about 20 ticks with four (%d to %d), 10 with three (%d to %d) and without slower attacks (%d to %d)" % [four.min(), four.max(), few.min(), few.max(), plain.min(), plain.max()])
+
+
+## The second player has nobody, and the first three who only wait, `off` body heights from the second: after how many of the run's ticks one comes over; -1 not within 200. hit: all three are struck at tick 30.
+func _comes(skip: String, hit: bool, off: float = 5.0) -> int:
+	var S := _match(53, true, 4)
+	for t in range(240):
+		SimCore.step(S, _still(S))
+		S.out.fx.clear()
+		S.out.feed.clear()
+	DirSwarm.skipForTests = skip
+	S.horde.rest = 0
+	S.horde.size2 = 1
+	S.horde.lone = 0
+	for s in range(2):
+		S.fighters[s].hd.phase = 2
+		S.fighters[s].hd.at = 0
+		DirHorde._ts(S.fighters[s], DirSwarmFour.W_ALONE, 0)
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		var f = S.fighters[k]
+		f.out = k == SimHorde.seats + 3
+		f.hd.kind = 1
+		f.hd.phase = 2
+		f.pr = null
+		f.x = SimWrap.wrap(S.fighters[1].x + (off + float(k)) * BH)
+		f.y = S.fighters[1].y
+		f.z = S.fighters[1].z
+		S.horde.mark[k] = 0
+		for w in [DirSwarm.W_START, DirSwarm.W_STEP, DirSwarmFour.W_GONE, DirSwarmFour.W_HIT]:
+			DirHorde._ts(f, w, 0)
+	var came: int = -1
+	for n in range(200):
+		if hit and n == 30:
+			for k in range(SimHorde.seats, SimHorde.seats + 3):
+				DirSwarmFour.wasHit(S, S.fighters[k])
+		DirSwarmFour._cross(S)
+		if Array(S.horde.mark).slice(SimHorde.seats, SimHorde.seats + 3).has(1):
+			came = n
+			break
+		S.horde.t += 1
+	SimCore.dispose(S)
+	DirSwarm.skipForTests = ""
+	return came
 
 
 ## Nobody presses anything.

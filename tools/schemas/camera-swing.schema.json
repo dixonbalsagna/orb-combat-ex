@@ -32,6 +32,7 @@
         "launchRoomTop": { "type": "boolean" },
         "cleanZoom": { "type": "boolean" },
         "slideHold": { "type": "boolean" },
+        "slideStays": { "type": "boolean" },
         "pileOnCalm": { "type": "boolean" },
         "swingView": { "type": "boolean" },
         "peakLaunch": { "type": "boolean" },

@@ -43,7 +43,7 @@ func _stand(entries: Dictionary, size: String = "medium") -> void:
 				if absf(h) > 0.1:
 					bad.append("planet %d %s %.2f" % [p, f.name, h])
 			SimCore.dispose(S)
-		ok(bad.is_empty() and (n > 0 or (WorldStarts.setName() != "" and entries.values().all(func(e): return not e.has("arena")))) and (size != "medium" or n == (entries.size() if WorldStarts.setName() == "" else entries.values().filter(func(e): return e.has("arena")).size())), "%s, the entrance %s: both stand on the ground at the first tick with control on all %d starts (most %.2f body heights off: %s)" % [size, "played" if how is bool else "skipped", n, most, str(bad)])
+		ok(bad.is_empty() and (n > 0 or (WorldStarts.setName() != "" and entries.values().all(func(e): return not e.has("arena")))) and (size != "medium" or (n == entries.values().filter(func(e): return e.has("arena")).size() and WorldDefault.data().random.pool.all(func(p): return not entries.has(int(p)) or entries[int(p)].has("arena")))), "%s, the entrance %s: both stand on the ground at the first tick with control on all %d starts the file has (no start: planets %s, where the match starts as today; every planet the game draws has one) (most %.2f body heights off: %s)" % [size, "played" if how is bool else "skipped", n, str(entries.keys().filter(func(k): return not entries[k].has("arena"))), most, str(bad)])
 
 
 func _init() -> void:
@@ -92,7 +92,7 @@ func _init() -> void:
 			var got: int = 0
 			for m in range(8):
 				var d: Dictionary = Q.start("surprise", m, {"mode": "duel"})
-				if d.get("kind", "") == kind:
+				if d.get("kind", "") == kind and String(d.get("card", "ground")) == "ground":   # (with many starts on, only the ground card takes the scene)
 					got += 1
 					if str(d.arena.c) != str(want.c) or str(d.arena.t) != str(want.t):
 						missed.append("%s %s match %d" % [key, kind, m])

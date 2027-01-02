@@ -547,8 +547,6 @@ static func _take(S: SimState, P, s: int, f) -> void:
 			v -= 1000
 		elif _few(S, P, n, k):
 			v -= 500   # (with no place inside to be had, rather out there than in a house)
-		elif DirSwarmFour.beside(S, P, n, k, false):
-			v -= 300   # (the other player's enemy waits there)
 		elif n == held:
 			v -= int(c.again)
 		if v > top:
@@ -566,7 +564,6 @@ static func _sets(S: SimState, P, s: int, f, n: int) -> void:
 	_s(f, W_SEAT, s + 1)
 	_s(f, W_SIDE, _g(P, W_AHEAD))
 	_s(f, W_AGAIN, 0)
-	DirSwarmFour.took(S, f)
 	if _g(f, W_BACK) != 0 and not _back(f, P, n):
 		_s(f, W_BACK, 0)   # (this one is further out: it hasn't hung there yet)
 	var per: Array = cfg().moveTicks
@@ -710,7 +707,7 @@ static func _floored(S: SimState, P, z: float, x: float, y: float) -> PackedFloa
 ## Whether enemy k can hold post n now: no building there; nobody above a player who's high up, or for one who leans down over a town; and below only with air under the player (airBh over the ground or
 ## the water, roofBh over a house). A post outside the picture is shut too when a building stands where its step in would end.
 static func _open(S: SimState, P, n: int, k: int) -> bool:
-	return n >= 0 and _clear(S, P, n, k) and not _few(S, P, n, k) and not DirSwarmFour.beside(S, P, n, k, true)
+	return n >= 0 and _clear(S, P, n, k) and not _few(S, P, n, k)
 
 
 ## ... the one rule of these that isn't about the place: nobody hangs back outside the picture while fewer than stepIn.fromPack enemies are on the player.

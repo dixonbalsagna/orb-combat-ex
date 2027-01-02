@@ -597,6 +597,33 @@ static func setKnockForce(v: int) -> void:
 	_knockForce = v
 
 
+## juggle.pressKeeps (both off on main): an enemy broken open who was open to you as you pressed stays open to that blow until it lands or ends: to that blow alone, and nothing holds the body, which flies or lies
+## as it would. lying: on the ground, where it's open for ground.windowTicks (30) and a tapped B lands on its 31st. flying: in the air (windowTicks, 45). A last hit's press keeps its body by itself (T_JC).
+static func keepsOpen(onGround: bool) -> bool:
+	if _keepForce >= 0:
+		return _keepForce & (1 if onGround else 2) != 0
+	return bool(_jc().get("pressKeeps", {}).get("lying" if onGround else "flying", false))
+
+
+static var _keepForce: int = -1   # tools: -1 the data's two switches, else 1 lying + 2 flying
+
+
+static func setKeepForce(v: int) -> void:
+	_keepForce = v
+
+
+## Seat A's blow is on its way to M, pressed while M was open to it, and nobody else has finished M since.
+static func _opens(S: SimState, A, M) -> bool:
+	return A.hd != null and A.hd.at != 0 and _tg(A, T_OP) != 0 and not A.out and not M.out and broken(M) and _tg(M, T_JSB) == 0 and _blowBody(S, A) == M
+
+
+static func _keptOpen(S: SimState, M) -> bool:
+	for q in range(SimHorde.seats):
+		if _opens(S, S.fighters[q], M):
+			return true
+	return false
+
+
 ## Section 1: toughness doubles and grows a tenth a wave, and bruisers guard from the third wave (horde.json toughByWave; off on main).
 static func toughOn() -> bool:
 	return bool(_c().get("toughByWave", {}).get("enabled", false)) if _toughForce < 0 else _toughForce == 1
@@ -1376,11 +1403,17 @@ static func _jugTick(S: SimState, k: int) -> void:
 					_ts(f, T_JGB, 0)
 				_ts(f, T_JG, S.tick + int(c.ground.windowTicks) + 1)
 				SimFx.cue(S, f, "horde_bounce", "land", SimHorde.KINDS[f.hd.kind])   # it lies open to blows on its torso and limbs
+			elif _keptOpen(S, f):
+				_ts(f, T_JOK, 0)   # (as below: a blow pressed at it in the air is on its way)
+				return
 			else:
 				_jugDown(S, k, false)
 				return
 		elif S.tick >= end:
-			_jugDown(S, k, false)
+			if not _keptOpen(S, f):
+				_jugDown(S, k, false)
+				return
+			_ts(f, T_JOK, 0)   # its time is up for everybody but the one whose blow is on its way: it lies there until that blow lands or ends
 			return
 		_ts(f, T_JOK, 1)
 		return
@@ -1431,9 +1464,14 @@ static func _pressJug(S: SimState, A, M, w: int) -> bool:
 			_ts(A, T_PP, 0)
 		if S.jugOn and _tg(A, T_JB) != 0:
 			_ts(A, T_JB, 0)
+		if _tg(A, T_OP) != 0:
+			_ts(A, T_OP, 0)
 		return false
 	var s: int = S.fighters.find(A)
 	_ts(A, T_JB, S.fighters.find(M) + 1)
+	var open: bool = _jugOk(M) and keepsOpen(_onGround(M))   # (juggle.pressKeeps: open to this blow until it arrives)
+	if open or _tg(A, T_OP) != 0:
+		_ts(A, T_OP, 1 if open else 0)
 	var slam: bool = _slams(S, M, w, _tg(A, T_KDIR), s, A.hd.at, _tg(A, T_CL) - 1 if chargeOn() else -1)   # (the cap's clock read at the blow's contact)
 	var code: int = (2 if w >= 3 else 3) if slam else (1 if _onGround(M) else 0)
 	if DirFinish.on(S):
@@ -2246,6 +2284,7 @@ const T_JA: int = 49     # ... the seat whose blow last met it, plus 1 (UI's hin
 const T_JC: int = 50     # ... its slam's claim: the seat whose press said "slam", plus 1; 0 none (the press is kept: _claimTick)
 const T_JCT: int = 51    # ... the claim's tick plus 1
 const T_PP: int = 52     # on a seat: the piece its blow in hand drew at the press, 1 + pool's low three bits + 8 x its index + 1024 x the pool's rest (pieceBy); 0 none
+const T_OP: int = 240    # on a seat: 1 while its blow in hand was pressed at a body open to it then (juggle.pressKeeps; the body is T_JB's)
 const T_JB: int = 53     # on a seat: the broken body its blow in hand was pressed at, plus 1 (the blow keeps it, as a kept target's does); 0 none
 const T_JN: int = 54
 const T_CH: int = 54     # on a seat (section 5, charge.enabled): its hold's start, the live tick plus 1; 0 none
@@ -3062,7 +3101,7 @@ static func _heldOff(A) -> void:
 	A.hd.at = 0
 	A.hd.t = 0
 	A.rush = null
-	for slot in [T_PP, T_JB]:
+	for slot in [T_PP, T_JB, T_OP]:
 		if _tg(A, slot) != 0:
 			_ts(A, slot, 0)
 
@@ -3237,9 +3276,12 @@ static func _land(S: SimState, A) -> void:
 	var h = A.hd
 	var M = _blowBody(S, A)   # the mark (with the kept target: the body this blow was thrown at)
 	var w: int = h.w
+	var mine: bool = M != null and _opens(S, A, M)   # (read before the blow is spent: juggle.pressKeeps)
 	h.at = 0
 	h.t = 0
 	A.rush = null
+	if _tg(A, T_OP) != 0:
+		_ts(A, T_OP, 0)
 	DirQuickTap.landed(S, A)
 	var ride: PackedFloat64Array = DirPileChase.meets(A, M)   # a chase's blow: the body's speed as it's met
 	var lvl: int = _tg(A, T_CL) - 1 if chargeOn() else -1   # section 5: the blow's level, read now and cleared (a press kept behind it is its own)
@@ -3259,7 +3301,7 @@ static func _land(S: SimState, A) -> void:
 	var tol: float = maxf(float(DirData.contact().reach), _offset() * 1.5) + SimDetMath.hypot(M.vx, M.vy) * SimConst.DT   # (a seat steps before the pack: its step-in ends where the body was, and the body has moved one tick since)
 	if DirPileChase.lands(S, A, M, w, lvl, tol):
 		pass   # one more blow at a body already finished, sent where the stick points now (chase)
-	elif _gone(M) or M.hd.kind == 0 or DirBands.dist(A, M) > tol:
+	elif (_gone(M) and not mine) or M.hd.kind == 0 or DirBands.dist(A, M) > tol:
 		SimFx.cue(S, A, "horde_blow", "whiff", "")
 		met = false
 	elif broken(M):

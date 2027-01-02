@@ -36,7 +36,7 @@ func _init() -> void:
 		quit(1)
 		return
 	_soil = float(flat.x)
-	for r in [["waits", _waits], ["ways", _ways], ["away", _awayRow], ["up", _upRow], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["lands", _landsRow], ["upagain", _upAgainRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
+	for r in [["waits", _waits], ["ways", _ways], ["away", _awayRow], ["up", _upRow], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["rest", _restRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["lands", _landsRow], ["upagain", _upAgainRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -669,6 +669,40 @@ func _goes() -> void:
 		c.append([how, r2.way, SimDetMath.hypot(float(r2.vx), float(r2.vy) + 16.7)])
 	var level: Array = ["across", "into"] if String(DirFinish.cfg().toward) == "across" else ["across", "downAway", "into"]
 	_ok(c[0][1] in level and c[1][1] in level and c[2][1] == "up", "past the cap X and Y toward, and a flick up, finish: %s" % str(c))
+
+
+## The stick at rest with the long slide on (line.slide.atRest): across comes more often where the body would slide, nothing comes three times running, and every other press picks as it did.
+func _restRow() -> void:
+	var sl: Dictionary = SimHorde.data().juggle.finish.line.slide
+	var was: Array = [sl.enabled, sl.atRest]
+	var soil: float = _soilX(_scene(0.0, 3.0))
+	var got: Dictionary = {}
+	for arm in [["off", false, 12.0, true], ["none", true, 0.0, true], ["on", true, 12.0, true], ["aimed", true, 12.0, false], ["aimed none", true, 0.0, false]]:
+		sl.enabled = arm[1]
+		sl.atRest = arm[2]
+		var S := _scene(soil, 3.0)
+		var A = S.fighters[0]
+		var M = S.fighters[_body(S)]
+		var ways: Array = []
+		var could: int = 0
+		var across: int = 0
+		var three: int = 0
+		for q in range(900):
+			S.tick += 97
+			M.y = WorldTerrain.groundY(S, M.x) + [0.6, 1.6, 2.4, 3.2, 4.4, 5.0, 7.0][q % 7] * BH
+			var w: int = int(DirFinish._pick(S, A, M, 1, false, arm[3])[0])
+			if DirFinish._slides(S, A, M, 1):
+				could += 1
+				across += 1 if w == DirFinish.ACROSS else 0
+			three += 1 if q > 1 and ways[q - 1] == w and ways[q - 2] == w else 0
+			ways.append(w)
+			DirFinish._remember(A, w)
+		got[arm[0]] = {"ways": ways, "share": 100.0 * across / maxf(1.0, could), "could": could, "three": three}
+	sl.enabled = was[0]
+	sl.atRest = was[1]
+	_ok(got.on.could > 100 and got.on.share >= 60.0 and got.none.share < 50.0, "at rest with the long slide on, across is picked in %.0f in 100 of the %d cases where the body would slide; control, atRest 0: %.0f" % [got.on.share, got.on.could, got.none.share])
+	_ok(got.on.three == 0 and got.none.three > 0, "  ... and no way three times running (%d; control, atRest 0: %d)" % [got.on.three, got.none.three])
+	_ok(got.off.ways == got.none.ways and got.aimed.ways == got["aimed none"].ways and got.on.ways != got.none.ways, "  ... with the slide off, or for a press that isn't at rest, every pick is as it was")
 
 
 ## Plain B many times over, the stick at rest and toward: how often each way, the same way running, never straight down, never up toward.

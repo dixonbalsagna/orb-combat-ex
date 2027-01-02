@@ -411,7 +411,7 @@ static func settle(S: SimState, A, M, a: int, right: bool, r: int) -> Array:
 		ASK_AWAY:
 			if sendBack():
 				return [PAST, 0]   # (never planned into something at first: what's on its line is met by the ordinary rule)
-	return _pick(S, A, M, r, false)
+	return _pick(S, A, M, r, false, a == ASK_REST)
 
 
 static func _aimed(S: SimState, A, M, r: int, way: int, lo: float, hi: float) -> Array:
@@ -453,8 +453,9 @@ static func ceiling(S: SimState, M, cb: float) -> float:
 
 
 ## The game's pick, by section 2a's own table: base, what suits the body's height, a keyed noise, and less for the ways this player's last two
-## finishes went. Never straight down. It reads and writes nothing of the planner's.
-static func _pick(S: SimState, A, M, r: int, forward: bool) -> Array:
+## finishes went. Never straight down. It reads and writes nothing of the planner's. rest: no stick asked for anything; with line.slide on, across then has slide.atRest more where the body would come
+## down in view and slide, and no way comes a third time running while another is open.
+static func _pick(S: SimState, A, M, r: int, forward: bool, rest: bool = false) -> Array:
 	var c: Dictionary = cfg().pick
 	var lowB: bool = low(S, M)
 	var bh: float = height(S, M) / DirBands.BH
@@ -466,12 +467,15 @@ static func _pick(S: SimState, A, M, r: int, forward: bool) -> Array:
 	var top: float = -INF
 	var piece: int = 0
 	var s: int = S.fighters.find(A)
+	var more: float = float(cfg().line.slide.get("atRest", 0.0)) if rest and slideOn() else 0.0
 	whyForTests = []
 	for q in ways:
 		if q == UP and DirHorde._tg(M, DirHorde.T_JR) == 1:
 			continue   # never a rising blow after a rising blow
 		if q == DOWN_AWAY and lowB:
 			continue   # on a low body it would be the same thing as across
+		if more > 0.0 and DirHorde._tg(A, F_L1) == q and DirHorde._tg(A, F_L2) == q:
+			continue   # twice running is enough
 		var sc: float = float(c.base) + (float(c.suits) if suits == NAMES[q] else 0.0)
 		if q == INTO:
 			if not DirHorde._roofReady(S, A):
@@ -481,6 +485,8 @@ static func _pick(S: SimState, A, M, r: int, forward: bool) -> Array:
 				continue
 			piece = int(p.id)
 			sc = float(c.into)
+		if q == ACROSS and more > 0.0 and _slides(S, A, M, r):
+			sc += more
 		sc += float(c.noise) * SimRng.keyed(int(S.game.seed), "horde.finish", (S.tick * 4 + s) * 8 + q)
 		if DirHorde._tg(A, F_L1) == q:
 			sc -= float(c.repeat[0])
@@ -491,6 +497,18 @@ static func _pick(S: SimState, A, M, r: int, forward: bool) -> Array:
 			top = sc
 			best = q
 	return [best, piece if best == INTO else 0]
+
+
+## Whether M, sent across now by this row's blow with the stick at rest, comes down on open ground in view and slides there: _plan's own two tests, as M stands now.
+static func _slides(S: SimState, A, M, r: int) -> bool:
+	if not overGround(S, M):
+		return false
+	var view: float = float(cfg().line.stick.viewBh) * DirBands.BH
+	var hx: float = _hx(A, M)
+	var lowB: bool = low(S, M)
+	if not lowB and _touch(S, M, _line(float(cfg().line.slide.toDeg), hx), _levelSpeed(S, A, r, true), view) < 0.0:
+		return false
+	return float(slidePlan(S, A, M, hx, r, lowB)[2]) <= view
 
 
 # --------------------------------------------------------------------------------------------------------------- the blow: the send
