@@ -1,0 +1,71 @@
+diff --git a/sim/world/brunt.gd b/sim/world/brunt.gd
+index 06fdf36..9588559 100644
+--- a/sim/world/brunt.gd
++++ b/sim/world/brunt.gd
+@@ -64,6 +64,7 @@ const MARK_SIZED: int = -1000              # ... and MARK_SIZED minus the plan's
+ const MARK_LANDED: int = -5                # ... and one -5 once that thrown body has had its first touch of the ground: a skip off water before it is not one (WorldContact)
+ const MARK_ROOF: int = -3                  # ... and one -3 on a launch aimed down into a roof (the roof send)
+ const MARK_DEEP: int = -7                  # ... and one -7 while a sent body sliding on a bed is slowed by the water (contact.json water.bed)
++const MARK_HOLE: int = -8                  # ... and one of -8 to -15 on a last hit that opens its own hole where it touches (Encounter's DirFinish MARK_HOLE, MARK_OPEN; docs/design/the-throw-in-pile-on.md section 9)
+ const MARK_CAUGHT: int = -6               # ... and one -6 once a body has come off a house of the front row: for the rest of this send the reach meets only what it would go through
+ const MARK_PASS: int = -500000             # ... and MARK_PASS minus a building's index on a flight that went through it with the projectile meeting on (S.meetOn): it is not met again
+ const MARK_DOWN: int = -100000             # ... and MARK_DOWN minus how far from its first touch a thrown body last came down again (WorldContact, the deeper trench: its stretch starts there)
+@@ -2337,3 +2338,11 @@ static func pancake(S: SimState, b, by, evt: float, cx: float, f) -> Dictionary:
+ 		b.hp = 0.0
+ 		WorldStructures.collapse(S, b, by, "burst", cx, evt)
+ 	return res
++
++
++## A last hit that opens its own hole (MARK_HOLE): it ploughs on through any hole, and its furrow is its own size with no least width.
++static func ownHole(f) -> bool:
++	for v in f.splashed:
++		if v <= MARK_HOLE and v > MARK_HOLE - 8:
++			return true
++	return false
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index f353005..63a0972 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -121,6 +121,7 @@ class Body:
+ 	var feet: bool = false        # the launch is a knock-back skid (a slide on the feet): a wall ends it with the bump, never the silent halt
+ 	var z: float = 0.0            # depth (T: the row the ground is read on when depth is on)
+ 	var rics: int = 0             # Simulation's ricochets in this send's row so far (SimRicochet.inRow): a glance's cap
++	var own: bool = false         # it opens its own hole where it touches (WorldBrunt.ownHole)
+ 	var sized: bool = false       # the send carries its own trench size (trench.json sized): it slides to a stop, no roll and no bounce
+ 	var swallow: bool = false     # biomes W6: the launch is a MARSH SWALLOW (its first landing is a slam that embeds; the runtime's only)
+ 	var grip: float = 1.0         # the ground's friction on him, as a multiple: LT digging (sim/core/skid.gd); 1 with no dig
+@@ -1140,7 +1141,7 @@ static func _holeKind(S: SimState, b: Body, speed: float, x: float, x1: float) -
+ 	var h: float = maxf(_holeAt(S, x), _holeAt(S, x1))
+ 	if h <= 0.0:
+ 		return 0
+-	return 1 if h <= float(WorldTrench.data().plow.holeShare) * _trenchDeep(S, b, speed, b.x) else 2
++	return 1 if b.own or h <= float(WorldTrench.data().plow.holeShare) * _trenchDeep(S, b, speed, b.x) else 2
+ 
+ 
+ ## The height a thrown body's line takes at x, `run` on from where it is. Through a hole it makes for the ground, but no deeper than the trench's floor under the
+@@ -1460,6 +1461,7 @@ static func toBody(S: SimState, f) -> Body:
+ 	b.thrown = f.splashed.has(WorldBrunt.MARK_THROWN)
+ 	b.deep = f.splashed.has(WorldBrunt.MARK_DEEP)
+ 	b.sized = trenchShare(f) > 0.0
++	b.own = WorldBrunt.ownHole(f)
+ 	b.bounces = f.bounces
+ 	b.contacts = f.jContacts
+ 	b.t = f.jT
+@@ -1616,7 +1618,7 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
+ 	var pav: bool = WorldSlide._paved(f.x)
+ 	var tierF: float = 1.0 + K_FUR[3] * (by.tier - 1.0)
+ 	var depth: float = minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * b.vN) * tierF) * _gv(S, 4, f.x)
+-	var deepThrow: bool = b.thrown and not b.feet and WorldTrench.thrownOn()   # trench.json thrown: all the way to the body
++	var deepThrow: bool = b.thrown and not b.own and not b.feet and WorldTrench.thrownOn()   # trench.json thrown: all the way to the body
+ 	var sized: Array = sizedTrench(S, f, by, lookAt(S, f.x)) if b.sized else []
+ 	if not sized.is_empty():   # trench.json sized: the blow's size, not the speed's, from the first touch to the stop
+ 		WorldCrater.carveSegment(S, xa, f.x, sized[1], pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(sized[2]), f.z, sized[0], f.slideX0)
+@@ -1743,7 +1745,7 @@ static func _thrownLands(S: SimState, f, by, b: Body, off: float) -> void:
+ 
+ ## The thrown-body rule holds for this slide: on the ground it touched, not at sea.
+ static func _thrownCuts(S: SimState, f, b: Body) -> bool:
+-	return b.thrown and not f.slideFeet and f.slideEvt != 0.0 and WorldTrench.thrownOn() and not WorldTerrain.seaAt(S, f.x)
++	return b.thrown and not b.own and not f.slideFeet and f.slideEvt != 0.0 and WorldTrench.thrownOn() and not WorldTerrain.seaAt(S, f.x)
+ 
+ 
+ ## Wear is paid through here: a journey takes at most K_WCAP of its single-impact budget (the first contact's speed times 0.018) in all.
