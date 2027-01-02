@@ -53,6 +53,8 @@ static var _errors: Array = []
 static var skipFrom: int = 0         # a press skips from this tick on
 static var fallHeight: float = 0.0   # units above the ground the fall starts from
 static var craterE: float = 0.0      # the entrance crater's energy (WorldCrater.dig)
+static var manyOn: bool = false       # many starts (data/fight/intro.json manyStarts; a setup's "manyStarts" overrides)
+static var manyMax: float = 0.0      # the highest "startHeight" a setup may ask, in body heights
 static var parts: Dictionary = {}    # id -> {type, mode, ticks, beats: [{t, kind, intent, who}]}
 static var templates: Array = []     # in the file's order: {id, weight, tone, clock, gapMin, gapMax, gapDef, notTwice, classic, fills, slots: [{who, pool, after, gap, with, draw}]}
 static var clockBend: Array = [0, 0] # the least and the most a match's facts may add to a template's clock
@@ -81,7 +83,14 @@ static func _ensure() -> void:
 		j = {}
 	var h := SimHash.Hasher.new()
 	h.text("intro")
-	FighterData._canon(h, j)
+	var many: Dictionary = j.get("manyStarts", {}) if j.get("manyStarts") is Dictionary else {}
+	manyOn = many.get("on", false) == true
+	manyMax = float(many.get("startHeightMax", 0.0))
+	var hashed: Dictionary = j
+	if not manyOn:   # off, many starts are not there: matches saved before them still play
+		hashed = j.duplicate()
+		hashed.erase("manyStarts")
+	FighterData._canon(h, hashed)
 	_hash = h.hex()
 	skipFrom = _tick("skipFrom", j.get("skipFrom"))
 	fallHeight = float(j.get("fallHeight", 0.0))
@@ -339,9 +348,10 @@ static func setup(S: SimState, su: Dictionary) -> void:
 		for k in _order(S):
 			_land(S, k)
 		_stand(S)
-	elif not WorldPlanetWorld.openingHover(S).is_empty():   # no entrance, and one of the pair starts in the air: both are placed from the first tick, level
+	elif S.startAir > 0.0 or not WorldPlanetWorld.openingHover(S).is_empty():   # no entrance, and one or both start in the air: placed from the first tick, level
 		for k in range(2):
-			S.fighters[k].y = _footAt(S, k)
+			if S.startAir <= 0.0 or _airSeat(S, k):
+				S.fighters[k].y = _footAt(S, k)
 
 
 ## One step of the sim (SimCore.step, before the pause and the hit-stop). True while the intro runs: the tick is a
@@ -506,14 +516,49 @@ static func _land(S: SimState, k: int) -> void:
 	SimFx.entranceLand(S, f, top, r)
 
 
+## The height a setup asks both to start at ("startHeight", body heights over the higher of the ground or the water), in units;
+## 0 for a start on the ground: not asked, many starts off, or outside 0 to the data's limit (said in the log).
+static func airHeight(su: Dictionary) -> float:
+	_ensure()
+	if su.get("manyStarts", manyOn) != true or not su.has("startHeight"):
+		return 0.0
+	var v: Variant = su.get("startHeight")
+	if not (v is int or v is float) or not (float(v) >= 0.0 and float(v) <= manyMax):
+		if not FighterData.quiet:
+			push_error("SimIntro: startHeight must be a number from 0 to %s body heights, got %s: the match starts on the ground" % [str(manyMax), str(v)])
+		return 0.0
+	return float(v) * WorldBrunt.BH
+
+
+## Slot k starts at the asked height: the two of the pair, or in Pile-On the seats with somebody on them.
+static func _airSeat(S: SimState, k: int) -> bool:
+	if S.startAir <= 0.0 or k > 1:
+		return false
+	var f = S.fighters[k]
+	return f.hd == null or (f.hd.kind == 0 and not f.out)
+
+
+## The level both start at: the asked height over the higher of the ground or the water under those who start there.
+static func _airY(S: SimState) -> float:
+	var top: float = -1.0e30
+	for k in range(2):
+		if _airSeat(S, k):
+			top = maxf(top, maxf(WorldTerrain.groundY(S, S.fighters[k].x), WorldWater.surfaceAt(S, S.fighters[k].x)))   # dry land has no surface
+	return top + S.startAir
+
+
 ## Where slot k is at the opening: the ground under them, or for the one who starts hovering (WorldPlanetWorld.openingHover) their height in the air.
 static func _footAt(S: SimState, k: int) -> float:
+	if _airSeat(S, k):
+		return _airY(S)
 	if _hovers(S, k):
 		return float(WorldPlanetWorld.openingHover(S)[1])
 	return WorldWater.floorAt(S, S.fighters[k].x)
 
 
 static func _hovers(S: SimState, k: int) -> bool:
+	if _airSeat(S, k):
+		return true
 	var h: Array = WorldPlanetWorld.openingHover(S)
 	return not h.is_empty() and int(h[0]) == k
 

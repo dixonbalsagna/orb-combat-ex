@@ -40,6 +40,30 @@ static func enabled() -> bool:
 	return data().get("enabled", false) == true
 
 
+## Many starting places (docs/design/where-a-fight-starts.md section C): on with Simulation's start height (data/fight/intro.json manyStarts.on, or the
+## setup's "manyStarts") and this file's `many` block. "Surprise me" then deals the cards instead of the ground alone.
+static func manyOn(setup_: Dictionary) -> bool:
+	if not data().has("many"):
+		return false
+	var ask: Dictionary = {"startHeight": 1}
+	if setup_.has("manyStarts"):
+		ask["manyStarts"] = setup_.manyStarts
+	return SimIntro.airHeight(ask) > 0.0
+
+
+## The next start of a match whose planet was drawn for it (NetLan.redraw): with many starts on, a card picked from the match's seed, so both PCs work out the
+## same; else, or where the file doesn't serve the planet, the baked ground answer. A card in the air carries "startHeight": the caller sets it with the arena.
+static func again(setup: Dictionary, matchSeed: int) -> Dictionary:
+	if manyOn(setup):
+		var J: Job = job(setup)
+		if J != null and J.done:
+			var n: int = 1 + int(SimRng.new(SimRng.deriveSeed(matchSeed, "startCard")).next() * 40.0) % 40
+			var got: Dictionary = J.start("surprise", n, {"first": false, "two": true, "mode": "pile-on" if setup.get("horde") == true else "duel"})
+			if not got.is_empty():
+				return got
+	return baked(setup)
+
+
 ## Which planets the baked answers and the hand picks are for (starts.json set): "" today's; "new-planet" the one planet change's, which has a file and picks of its own (starts.json sets).
 static func setName() -> String:
 	return str(data().get("set", ""))
@@ -920,6 +944,8 @@ class Job extends RefCounted:
 		var deals: Dictionary = {}   # the deal's own scenes on this planet, where the baked file serves this setup (a searched job answers the same)
 		if (kind == "surprise" or WorldStarts._dealHand) and WorldPlanetSize.colsOf(setup) >= SimConst.PLANET_NC_MEDIUM and not WorldStarts._bakedKinds(setup).is_empty():   # (the deal's scenes are medium's ground)
 			deals = WorldStarts.picks("dealSpot" if WorldPlanetSize.colsOf(setup) == SimConst.PLANET_NC_MEDIUM else "dealSpotBig").get(str(int(setup.planet)), {})
+		if kind == "surprise" and WorldStarts.manyOn(setup):
+			return _many(n, opts, deals)
 		for m in range(n + 1):
 			var k: String = kind
 			if kind == "surprise":
@@ -932,26 +958,126 @@ class Job extends RefCounted:
 			var spot: Dictionary = _spot(k, m, used, opts)
 			if spot.is_empty():
 				return {}
-			if deals.has(k):   # starts.json dealSpot: the scene the deal gives this card on this planet
-				var kept: Dictionary = deals[k]
-				var a: Dictionary = kept.arena
-				spot = {"t": kept.at, "arena": {"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]}}
+			if deals.has(k):
+				spot = _kept(deals[k])
 			used.append(spot.t)
-			var arena: Dictionary
-			if spot.has("arena"):   # from the file
-				arena = spot.arena.duplicate(true)
-			else:
-				var was: Array = _bind()
-				var spec: Dictionary = WorldRingPick.throughSpec(spot.t, _cols, spot.phi)
-				arena = WorldRingPick.arenaOf(spec)
-				_unbind(was)
+			var arena: Dictionary = _arenaAt(spot)
 			out = {"kind": k, "arena": arena}
 		return out
 
+	## starts.json dealSpot: the scene the deal gives this card on this planet.
+	func _kept(kept: Dictionary) -> Dictionary:
+		var a: Dictionary = kept.arena
+		return {"t": kept.at, "arena": {"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]}}
+
+	func _arenaAt(spot: Dictionary) -> Dictionary:
+		if spot.has("arena"):   # from the file
+			return spot.arena.duplicate(true)
+		var was: Array = _bind()
+		var spec: Dictionary = WorldRingPick.throughSpec(spot.t, _cols, spot.phi)
+		var arena: Dictionary = WorldRingPick.arenaOf(spec)
+		_unbind(was)
+		return arena
+
+	## The many-starts deal's match `n`: the cards in turn. A ground card gives the next of the ground deal's kinds, as that deal gives it; "edge" a spot at the edge
+	## of a town; "high" such a spot with a start height. The sea has no places yet, so its card sits out. The answer adds "card", and "startHeight" in the air.
+	func _many(n: int, opts: Dictionary, deals: Dictionary) -> Dictionary:
+		var M: Dictionary = WorldStarts.data().many
+		var edge: Array = _edgeSpots(float(M.edgeBH))
+		var have: Array = []
+		for c in M.cards:
+			var name_: String = String(c)
+			if name_ == "ground" or (not edge.is_empty() and (name_ == "edge" or name_ == "high")):
+				have.append(name_)
+		var hand: Array = _manyHand(have, n)
+		var used: Array = []
+		var out: Dictionary = {}
+		var g: int = 0
+		for m in range(n + 1):
+			var card: String = String(hand[m])
+			var k: String = ""
+			var spot: Dictionary = {}
+			if card == "ground":
+				k = _card(g)
+				g += 1
+				if not found.has(k):
+					return {}
+				spot = _spot(k, m, used, opts)
+				if spot.is_empty():
+					return {}
+				if deals.has(k):
+					spot = _kept(deals[k])
+			else:
+				spot = _pick(edge, m, used)
+				k = String(spot.kind)
+			used.append(spot.t)
+			out = {"kind": k, "card": card, "spot": spot}
+		out["arena"] = _arenaAt(out.spot)
+		out.erase("spot")
+		if String(out.card) == "high":
+			var small: bool = WorldPlanetSize.colsOf(setup) < SimConst.PLANET_NC_MEDIUM
+			out["startHeight"] = float(M.highSmallBH if small else M.highBH)
+		return out
+
+	## The edge of a town: the spots already proven, of any kind of ground, whose nearest house is town.nearBH to `edgeBH` off; the kinds the deal plays first. A planet
+	## with none gives its nearest town spot inside town.farBH; with none of those, the edge and high cards sit out.
+	func _edgeSpots(edgeBH: float) -> Array:
+		var D: Dictionary = WorldStarts.data()
+		var skip: Array = _skipped()
+		var fit: Array = []
+		var nearest: Dictionary = {}
+		for round_ in range(2):
+			for k in KINDS:
+				if not found.has(k) or skip.has(k) != (round_ == 1):
+					continue
+				for s in found[k]:
+					if s.town < float(D.town.nearBH) * BH or s.town > float(D.town.farBH) * BH:
+						continue
+					var e: Dictionary = s.duplicate()
+					e["kind"] = k
+					if s.town <= edgeBH * BH:
+						fit.append(e)
+					elif nearest.is_empty() or s.town < nearest.town:
+						nearest = e
+			if not fit.is_empty():
+				return fit
+		return [] if nearest.is_empty() else [nearest]
+
+	## Each deal is the cards the planet can serve, shuffled the same way on every planet (so a new planet each match repeats no card either), no card twice running;
+	## the first deal opens on the ground (the first fight of a duel starts on the baked ground answer).
+	func _manyHand(have: Array, n: int) -> Array:
+		var hand: Array = []
+		var d: int = 0
+		while hand.size() <= n:
+			var r := SimRng.new(269 + d * 31 + 7)
+			var order: Array = []
+			for tries in range(64):
+				order = have.duplicate()
+				for i in range(order.size() - 1, 0, -1):
+					var j: int = int(r.next() * float(i + 1)) % (i + 1)
+					var swap: String = order[i]
+					order[i] = order[j]
+					order[j] = swap
+				var good: bool = d > 0 or order[0] == "ground"
+				var last: String = "" if hand.is_empty() else String(hand[-1])
+				for c in order:
+					if String(c) == last:
+						good = false
+					last = c
+				if good:
+					break
+			hand.append_array(order)
+			d += 1
+		return hand
+
+	## The kinds with no passing place on this planet at this size (starts.json dealSkip, dealSkipBig): the ground deal leaves them out.
+	func _skipped() -> Array:
+		var cols_: int = WorldPlanetSize.colsOf(setup)
+		return [] if cols_ < SimConst.PLANET_NC_MEDIUM else WorldStarts.picks("dealSkip" if cols_ == SimConst.PLANET_NC_MEDIUM else "dealSkipBig").get(str(int(setup.planet)), [])
+
 	## Which kind the deal gives match `m`: five cards a deal, shuffled by the planet's seed; a card with nothing on this planet passes its turn to the next.
 	func _card(m: int) -> String:
-		var cols_: int = WorldPlanetSize.colsOf(setup)
-		var skip: Array = [] if cols_ < SimConst.PLANET_NC_MEDIUM else WorldStarts.picks("dealSkip" if cols_ == SimConst.PLANET_NC_MEDIUM else "dealSkipBig").get(str(int(setup.planet)), [])   # kinds with no passing start on this planet (starts.json)
+		var skip: Array = _skipped()
 		var hand: Array = []
 		var last: String = ""
 		var d: int = 0
@@ -1006,6 +1132,11 @@ class Job extends RefCounted:
 			var there: Array = fit.filter(func(s): return s.town >= float(D.town.nearBH) * BH and s.town <= float(D.town.farBH) * BH)
 			if not there.is_empty():
 				fit = there
+		return _pick(fit, m, used)
+
+	## Of the next three of `fit` far enough from the last starts, the one with the least sea round it.
+	func _pick(fit: Array, m: int, used: Array) -> Dictionary:
+		var D: Dictionary = WorldStarts.data()
 		var apart: float = float(D.repeat.bh) * BH
 		var from: int = maxi(0, used.size() - int(D.repeat.n))
 		var cand: Array = []

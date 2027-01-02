@@ -5,6 +5,8 @@
   "_skipFrom": "a press on a human slot skips from this tick on",
   "fallHeight": 6000.0,
   "craterEnergy": 1.5,
+  "manyStarts": {"on": false, "startHeightMax": 120},
+  "_manyStarts": "fights start in many places (Orb, 1 January 2027). on: a setup may ask a height for both with startHeight, in body heights over the ground or the water, 0 to startHeightMax; trial row many_starts (World's)",
   "_fall": "fallHeight: units above the ground a fall starts from. craterEnergy: the entrance crater's energy (World's crater scale; 0 digs none)",
   "clockBend": {"min": -60, "max": 60},
   "_clockBend": "the most a match's facts may shorten or lengthen a template (facts.clock, in ticks); a bend that leaves no room is dropped",

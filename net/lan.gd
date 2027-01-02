@@ -253,10 +253,17 @@ static func redraw(su: Dictionary, matchSeed: int) -> Dictionary:
 	su["planet"] = int(d[0])
 	su["touch"] = int(d[1])
 	su.erase("arena")
+	su.erase("startHeight")   # the last start's height goes with its ground: whatever deals the next one sets it
 	su.erase("startKind")   # the card's word for the last planet's ground
-	var st: Dictionary = WorldStarts.baked(su)
+	var st: Dictionary = WorldStarts.again(su, matchSeed)   # the baked ground, or with many starts on the next card's start
 	if not st.is_empty():
 		su["arena"] = st.arena
+		if st.has("card"):   # a town or sky card keeps a Pile-On where it is; a ground card leaves it to go to town as usual
+			su.erase("startPicked")
+			if st.card != "ground":
+				su["startPicked"] = true
+		if st.has("startHeight"):
+			su["startHeight"] = st.startHeight
 	return su
 
 

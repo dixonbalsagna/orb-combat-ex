@@ -68,5 +68,7 @@
   "repeat": {
   "bh": 300,
   "n": 5
- }
+ },
+  "many": {"cards": ["ground", "ground", "edge", "edge", "sea", "high"], "edgeBH": 41, "highBH": 60, "highSmallBH": 40},
+  "_many": "Many starting places (docs/design/where-a-fight-starts.md section C), read only with data/fight/intro.json manyStarts.on: what Surprise me deals. ground: the deal by kind of ground. edge: a proven spot whose nearest house is town.nearBH to edgeBH off. high: such a spot, highBH body heights up (highSmallBH on a small planet). sea: no places yet, so the card sits out."
 }
