@@ -1,0 +1,40 @@
+--- a/net/tools/late_cue_check.gd
++++ b/net/tools/late_cue_check.gd
+@@ -4,6 +4,7 @@
+ ##   godot --headless --path . --script res://net/tools/late_cue_check.gd -- [--ticks=3600] [--seed=1] [--profile=p160] [--pileon] [--negative-control]
+ extends SceneTree
+ 
++const STEP_BAR: float = 10.0   # stick_stage heard twice or taken back, a minute, on either PC
+ const NEAR: int = 8
+ 
+ ## The bots hold no button, so no charge would ever be built: this holds heavy, then the signature, on a fixed round.
+@@ -59,6 +60,7 @@
+ 	var missing: Array = [0, 0]
+ 	var doubles: Array = [0, 0]
+ 	var kinds: Dictionary = {}   # kind: [true, missing on either PC]
++	var stage: Array = [0, 0]   # the given-twice that are stick_stage: a charge step guessed early, then sounding again on its own tick
+ 	var gone: Array = [{}, {}]   # kind: shown on that PC, and the true match has no such warning (a guess the re-run took back)
+ 	for w in want:
+ 		if not kinds.has(w[1]):
+@@ -87,6 +89,8 @@
+ 				for j in range(slow.got[k].size()):
+ 					if used[j] and _same(slow.got[k][i], slow.got[k][j]):
+ 						doubles[k] += 1
++						if slow.got[k][i][1] == "stick_stage":
++							stage[k] += 1
+ 						twice = true
+ 						break
+ 				if not twice and slow.got[k][i][0] < ticks - 5 * NEAR:   # nearer the end the true one may not be counted yet
+@@ -101,7 +105,11 @@
+ 	for kind in kinds:
+ 		print("  %-16s true %d, missing %d" % [kind, kinds[kind][0], kinds[kind][1]])
+ 	var staged: bool = want.size() > 0 and slow.rollbacks > 0
+-	var good: bool = staged and ((lost > 0) if control else (lost == 0 and doubles[0] + doubles[1] == 0))
++	var steps: Array = [0.0, 0.0]   # stick_stage's own bar: a guess at the other PC's stick, so some are its price
++	for k in range(2):
++		steps[k] = float(stage[k] + int(gone[k].get("stick_stage", 0))) / minutes
++	print("  CHARGE STEPS heard wrongly (stick_stage: twice %d, %d; with those taken back): %.1f and %.1f a minute, bar %.1f; other kinds given twice %d, %d" % [stage[0], stage[1], steps[0], steps[1], STEP_BAR, doubles[0] - stage[0], doubles[1] - stage[1]])
++	var good: bool = staged and ((lost > 0) if control else (lost == 0 and doubles[0] - stage[0] == 0 and doubles[1] - stage[1] == 0 and maxf(steps[0], steps[1]) <= STEP_BAR))
+ 	if not staged:
+ 		print("  nothing was tested: no warning happened, or the slow link never rolled back")
+ 	print("late_cue_check: %s" % ("PASS" if good else "FAIL"))
