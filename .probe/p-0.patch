@@ -1,0 +1,32 @@
+World: strength_take_check's two red rows on batch 2 (e82613066078) with data/fight/meet.json on. Check only, no game file. NOT parsed, not run.
+diff --git a/sim/world/tools/strength_take_check.gd b/sim/world/tools/strength_take_check.gd
+index 2d78c26..10aa39b 100644
+--- a/sim/world/tools/strength_take_check.gd
++++ b/sim/world/tools/strength_take_check.gd
+@@ -74,11 +74,11 @@ func _init() -> void:
+ 		var b = kinds[k]
+ 		for n in range(3):
+ 			b.marks = n
+-			var want: float = mass[k] * (1.0 if n == 0 else SimDetMath.pow(SimPower.energyTop, -(SimPower.tierShare / 3.0) * float(n)))
++			var want: float = mass[k] * (1.0 if n == 0 or S.meetOn else SimDetMath.pow(SimPower.energyTop, -(SimPower.tierShare / 3.0) * float(n)))
+ 			if absf(WorldBrunt.strength(S, b, _mid(S, b, 0.5)) - want) > 1.0e-9:
+ 				bad += 1
+ 		b.marks = 0
+-	ok(bad == 0, "strength is the mass (a house 1, a low tower 5, a tall tower 15), less its marks (%d of 9 off)" % bad)
++	ok(bad == 0, "strength is the mass (a house 1, a low tower 5, a tall tower 15), less its marks; with the meeting on the marks take nothing off (%d of 9 off, meeting %s)" % [bad, "on" if S.meetOn else "off"])
+ 	ok(WorldBrunt.strengthClass(kinds.house) == 0 and WorldBrunt.strengthClass(kinds.low) == 1 and WorldBrunt.strengthClass(kinds.tall) == 2, "the classes are 0, 1 and 2")
+ 	ok(WorldBrunt.lodgeSecs(1.0) == float(c.lodgeSeconds[0]) and WorldBrunt.lodgeSecs(4.0) == float(c.lodgeSeconds[3]) and WorldBrunt.lodgeSecs(1.0, true) == float(c.lodgeSpecialSeconds), "the embed's hold is the lodge's seconds by tier")
+ 
+@@ -124,7 +124,11 @@ func _init() -> void:
+ 	WorldBrunt.take(T1, T1.fighters[1], t1, y1, _word("through"), s1)
+ 	var oc2: Dictionary = WorldBrunt.outcomeOf(T2, t2, y1, _sp(s1 * 4.0), 1.0)
+ 	WorldBrunt.applyFloors(T2, t2, oc2, T2.fighters[0], 0.0, T2.fighters[1].x, T2.fighters[1], y1)
+-	ok(t1.fmask == t2.fmask and t1.hp == t2.hp and t1.alive == t2.alive and t1.fmask != (1 << t1.floors) - 1, "through a tower: the covered floors go as the ladder's own hit does on a twin (mask %d against %d)" % [t1.fmask & 0xffffffff, t2.fmask & 0xffffffff])
++	# with the meeting on, a building that has taken its whole mass comes down whatever floors went (brunt.gd's fall rule), and a pass costs the
++	# tower's strength, which is its whole mass while upperMass is 0; the floors struck are still the ladder's
++	var falls: bool = T1.meetOn and t1.taken + s1 >= WorldBrunt.massOf(t1) - 1.0e-9
++	var same: bool = t1.fmask == t2.fmask and (not t1.alive if falls else t1.hp == t2.hp and t1.alive == t2.alive)
++	ok(same and t1.fmask != (1 << t1.floors) - 1, "through a tower: the covered floors go as the ladder's own hit does on a twin, and with the meeting on a tower whose whole mass is taken then falls (mask %d against %d, standing %s against %s, should fall %s)" % [t1.fmask, t2.fmask, t1.alive, t2.alive, falls])
+ 
+ 	var E1 := _match()
+ 	var e1 = _find(E1, "tall")
