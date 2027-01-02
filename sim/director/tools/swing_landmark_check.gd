@@ -180,7 +180,7 @@ func _init() -> void:
 			mticks = int(a.substr(8))
 		elif a.begins_with("--cityBonus="):
 			DirLaunch.data().landmarkFit.bonus["city"] = float(a.substr(12))   # Game Design's first lever, to try a value (section 16a)
-	ok(not bool(DirSwing.cfg().get("landmark", {}).get("enabled", true)), "the switch is off on main (swing.json landmark.enabled false)")
+	ok(bool(DirSwing.cfg().get("landmark", {}).get("enabled", false)), "the switch is on in main (swing.json landmark.enabled true)")
 	DirSwing.setForce(1)
 	DirSwing.setLmForce(1)
 	# --- the acceptance: ten seeded tries

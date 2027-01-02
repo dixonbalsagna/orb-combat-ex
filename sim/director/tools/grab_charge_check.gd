@@ -1852,7 +1852,7 @@ func _init() -> void:
 	DirInterrupt.setGrabChargeForce(1)
 	var on1: Array = [DirGrapple.cfg().clinch.max, DirGrapple.cfg().lockout, DirGrapple.cfg().noRegrab, DirBands.data().lunge.speed, DirGrapple.cfg().throw.get("holdBreak", {}).is_empty()]
 	DirInterrupt.setGrabChargeForce(-1)
-	ok(bool(gc.get("enabled", true)) == trial, "the switch is %s (interrupts.json grabCharge.enabled)" % ("on in Orb's state" if trial else "off on main"))
+	ok(bool(gc.get("enabled", false)), "the switch is on in main (interrupts.json grabCharge.enabled)")
 	ok(miss1.is_empty() and miss2.is_empty() and gc.get("set", {}).size() > 0 and aigc.get("set", {}).size() > 0, "every dotted path of both set blocks names a value that exists (missed: %s %s)" % [str(miss1), str(miss2)])
 	ok(int(on1[0]) == int(gc.set["grapple.clinch.max"]) and int(on1[1]) == int(gc.set["grapple.lockout"]) and int(on1[2]) == int(gc.set["grapple.noRegrab"]) and float(on1[3]) == float(gc.set["bands.lunge.speed"]) and bool(on1[4]) and int(off0[0]) != int(on1[0]), "on, the merge replaces them (clinch %s, lockout %s, noRegrab %s, lunge %s, hold-break bonus gone %s); off, the file's (%s)" % [str(on1[0]), str(on1[1]), str(on1[2]), str(on1[3]), str(on1[4]), str(off0)])
 	print("  switches that may answer an A: " + _rowsNow(["pad_answers", "lone_pad", "dash_through", "walls"]))

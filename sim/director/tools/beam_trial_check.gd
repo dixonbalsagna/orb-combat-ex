@@ -674,7 +674,7 @@ func _init() -> void:
 			if not triesSet:
 				tries = 12
 	SimInputData.load_and_apply()
-	ok(not bool(DirBeamPlay.data().get("space", {}).get("enabled", true)), "the switch is off on main (interrupts.json beamPlays.space.enabled false)")
+	ok(bool(DirBeamPlay.data().get("space", {}).get("enabled", false)), "the switch is on in main (interrupts.json beamPlays.space.enabled true)")
 	DirBeamSpace.setForce(1)
 	# --- touch is damage
 	var never: Dictionary = _shot(1, 4000.0, "dashing")

@@ -144,7 +144,7 @@ func _init() -> void:
 		print("FLEE BRINK: 1 check(s) failed")
 		quit(1)
 		return
-	ok(not SimFlee.enabled(), "the flee rules are off on main (vitals.json flee.enabled false); every match here turns them on by its setup")
+	ok(SimFlee.enabled(), "the flee rules are on in main (vitals.json flee.enabled true); every match here also names them in its setup")
 	ok(SimFlee.brinkOpens and SimFlee.caughtDecisive == "turnedBack" and SimFlee.escFloor == 0.05, "flee.brink as ruled: turnedBackOpens %s, caughtIsDecisive \"%s\"; escape.floor %.2f" % [str(SimFlee.brinkOpens), SimFlee.caughtDecisive, SimFlee.escFloor])
 	# --- 1: the brink opens a turned back
 	var o1: Array = _open(true, true, true)

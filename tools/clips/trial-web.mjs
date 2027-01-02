@@ -88,7 +88,9 @@ export async function buildTrial({ out, rev = 'HEAD', parks = [], switches = [],
   if (switches.length) {
     const list = loadList(readFileSync(join(tree, ...LIST_FILE.split('/')), 'utf8'));
     if (list.problems.length) throw new Error(list.problems.join('; '));
-    record.flips = applyRows(tree, choose(list.rows, switches.join(',')));
+    const onMain = new Set(JSON.parse(readFileSync(join(tree, ...LIST_FILE.split('/')), 'utf8')).onInMain || []);   // already on in this commit's data
+    const left = switches.filter((s) => !onMain.has(s));
+    record.flips = left.length ? applyRows(tree, choose(list.rows, left.join(','))) : [];
     for (const l of record.flips) log(l);
   }
   copyFileSync(join(repo, 'tools', 'clips', 'script_driver.gd'), join(tree, ...DRIVER_IN_BUILD.split('/')));

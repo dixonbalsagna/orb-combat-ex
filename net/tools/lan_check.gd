@@ -2574,11 +2574,16 @@ func _farRows() -> void:
 	NetTrial.apply(false, true)
 
 
+## The eased entrance's ticks as the data file holds them (the switch is on in main and no longer a trial row).
+static func _easeTicks() -> int:
+	return int(JSON.parse_string(FileAccess.get_file_as_string("res://data/fight/horde.json")).play.entryEaseTicks)
+
+
 ## The Pile-On trial switches in data/fight/horde.json alone, whose build difference the hello must refuse: [name, off, on]. The far flat out and the eased
 ## entrance (at 0, and back at Tools' row's value); their rows in _pileOnControl turn them off in a running match.
 static func _hashOnly() -> Array:
 	return [["the far flat out", func() -> void: NetTrial.farFlatOut(false), func() -> void: NetTrial.farFlatOut(true)],
-		["the eased entrance", func() -> void: NetTrial.entryEase(0), func() -> void: NetTrial.entryEase(int(NetTrial.trialValue("entry_ease")))]]
+		["the eased entrance", func() -> void: NetTrial.entryEase(0), func() -> void: NetTrial.entryEase(_easeTicks())]]
 
 
 ## The Pile-On rows' negative control: a trial switch off on the second PC alone must put the PCs out of step, the kept target (read only
@@ -2595,7 +2600,7 @@ func _pileOnControl() -> void:
 	for row in _buildSwitches():
 		rows.append([row[0], row[3], row[4], PILE_ON_BREAK_FROM, [], row[5]])
 	rows.append(["the far flat out", func() -> void: SimHorde.data().play["farFlatOut"] = false, func() -> void: SimHorde.data().play["farFlatOut"] = true, PILE_ON_BREAK_FROM, FAR_ROAM, {}])
-	rows.append(["the eased entrance", func() -> void: SimHorde.data().play["entryEaseTicks"] = 0.0, func() -> void: SimHorde.data().play["entryEaseTicks"] = float(NetTrial.trialValue("entry_ease")), PILE_ON_BREAK_FROM, [], {}])
+	rows.append(["the eased entrance", func() -> void: SimHorde.data().play["entryEaseTicks"] = 0.0, func() -> void: SimHorde.data().play["entryEaseTicks"] = float(_easeTicks()), PILE_ON_BREAK_FROM, [], {}])
 	for row in rows:
 		NetBot.roam = row[4]
 		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3]}}, FAR_CONTROL_FRAMES if not row[4].is_empty() else PILE_ON_FRAMES if row[0] == "the pack landing" else PILE_ON_CONTROL_FRAMES, row[5])   # the pack landing: the row's whole match (on the new ground its first 360 frames hold one felled landing)
