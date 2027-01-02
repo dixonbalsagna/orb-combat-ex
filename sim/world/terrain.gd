@@ -61,6 +61,7 @@ class GenJob extends RefCounted:
 
 
 static func genBegin(S: SimState) -> GenJob:
+	WorldTownStreets.forget(S)
 	var J := GenJob.new()
 	J.r = SimRng.new(4242)
 	var NC: int = SimConst.NC

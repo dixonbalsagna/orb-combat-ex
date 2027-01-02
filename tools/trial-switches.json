@@ -366,6 +366,25 @@
       "to": true
     },
     {
+      "id": "town_room",
+      "what": "Towns have room: a fighter fits between any two houses, the houses on the street are low with the towers behind, and towns come in three looks, some with parks.",
+      "owner": "World (docs/world/pending/town-room/)",
+      "file": "data/biomes/town-room.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "town_streets",
+      "what": "Streets are painted in every town you fly to, not only along the line the match started on.",
+      "owner": "World (docs/world/pending/town-streets/); the paint is Rendering's",
+      "file": "data/biomes/town-streets.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["streets_laid"]
+    },
+    {
       "id": "beam_groove",
       "what": "A beam cuts a smaller groove at the lower forms.",
       "owner": "World (docs/world/pending/beam-ground/)",

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/biomes-town-streets",
+  "title": "biomes.town-streets/1",
+  "description": "data/biomes/town-streets.json: paint frames for the towns outside the first ring (docs/world/pending/town-streets/CONTRACT.md; WorldTownStreets). Policy: every key required, closed except keys starting with an underscore.",
+  "type": "object",
+  "required": ["schema", "_about", "enabled", "styleForce", "styleNeighbours"],
+  "additionalProperties": false,
+  "patternProperties": { "^_": true },
+  "properties": {
+    "schema": { "const": "biomes.town-streets/1" },
+    "_about": { "type": "string" },
+    "enabled": { "type": "boolean" },
+    "styleForce": { "type": "integer", "minimum": -1, "maximum": 2 },
+    "styleNeighbours": { "type": "integer", "minimum": 0, "maximum": 8 }
+  }
+}

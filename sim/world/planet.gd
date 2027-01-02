@@ -461,6 +461,7 @@ class Planet extends RefCounted:
 	var py := PackedFloat64Array()
 	var pz := PackedFloat64Array()
 	var rad := PackedFloat64Array()
+	var townLook := PackedInt32Array()       # by place id, a town's look (data/biomes/town-room.json): the survey fills it; absent or -1: drawn from the seed
 	var people := PackedInt32Array()         # a place's share of a full slice's people, per ten thousand of the planet's weight (see WorldPlanet.placeWeight)
 	var wf: Dictionary = {}                  # cell caches for the cellular noise (floes, bergs)
 	var wb: Dictionary = {}

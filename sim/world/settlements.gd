@@ -56,6 +56,9 @@ static func dataHash() -> String:
 	FighterData._canon(h, data())
 	h.text("biomes.lanes")
 	FighterData._canon(h, WorldLanes.data())
+	if WorldTownRoom.on():   # room between buildings lays other towns; off, the hash is as ever
+		h.text("biomes.town-room")
+		FighterData._canon(h, WorldTownRoom.data())
 	return h.hex()
 
 
@@ -301,6 +304,16 @@ static func assignPeople(out: Array, popShare: float) -> void:
 		out[shares[k][1]].pop += 1
 
 
+## Whether the block holding x (the blocks of district `name`, between its avenues) is left as a park: a draw by the block's number alone, so every
+## row of the block agrees and no other draw moves.
+static func _park(s: Dictionary, name: String, avenues: Array, x: float) -> bool:
+	var n: int = 0
+	for av in avenues:
+		if av[1] <= x:
+			n += 1
+	return SimRng.keyed(int(s.get("parkSeed", 0)), "park:%s:%s" % [s.id, name], n) < float(s.parkShare)
+
+
 ## Generate settlement s (an entry of data().settlements). Returns {"buildings": Array of Dictionary, "span": [a, b],
 ## "districts": Array of {name, look, a, b, avenues: [[x0, x1], ...]}, "rejected": int}. A building is {x, w, d, h, kind,
 ## shape, row, z, district, landmark, seed, floors, maxhp, pop}. It changes nothing in S.
@@ -313,7 +326,117 @@ static func sizeUp(b: Dictionary) -> void:
 	b.maxhp = h0 * (6.0 if b.kind == "tower" else 3.0) * b.hp_mult
 
 
+## Notes for checks, nothing in the sim reads them, by settlement id (town_room on): how many times it was laid, and what its gaps came out at
+## [the mean gap laid, bh; the mean gap the look asked; parks given up; cross streets and blocks back to today's; the gap cut].
+static var layingOf: Dictionary = {}
+static var gapOf: Dictionary = {}
+
+
+## The settlement s laid. With town_room on, a city strip is laid twice and no more: once as today lays it, which gives the count, and once as the look has
+## it, fitted first by sums so that it keeps at least shortShare (town-room.json) of today's houses.
 static func generate(S: SimState, s: Dictionary) -> Dictionary:
+	if not s.has("short"):
+		return _generate(S, s)
+	var short: Dictionary = s.short
+	var now: Dictionary = (short.today as Dictionary).duplicate(true)   # today's settings, on this very strip under this very name
+	now["id"] = s.id
+	now["span"] = s.span
+	now["pop_share"] = s.get("pop_share", 0.0)
+	layingOf[String(s.id)] = 0
+	var today: Array = _generate(S, now).buildings
+	return _generate(S, _fit(S, now, s, today, float(short.share), float(short.gap)))
+
+
+## s as it is to be laid: the look's own where the sums say the strip keeps `share` of today's houses, else it gives way in this order, each only as far as
+## the sums need: its parks, then its wider cross streets and shorter blocks, and last the gap between houses, never under floorBh.
+static func _fit(S: SimState, now: Dictionary, s: Dictionary, today: Array, share: float, floorBh: float) -> Dictionary:
+	var t: Dictionary = s.duplicate(true)
+	t.erase("short")
+	var asked: float = _meanGap(s)
+	var noParks: bool = false
+	var streets: bool = false
+	var cut: bool = false
+	if not today.is_empty():
+		var wm: float = 0.0
+		for bd in today:
+			wm += float(bd.w)
+		wm /= float(today.size())
+		var need: float = share * _slots(S, now, wm, -1.0)
+		if float(t.get("parkShare", 0.0)) > 0.0 and _slots(S, t, wm, -1.0) < need:
+			t["parkShare"] = 0.0
+			noParks = true
+		if _slots(S, t, wm, -1.0) < need:
+			streets = true
+			for i in range(t.districts.size()):
+				var td: Dictionary = t.districts[i]
+				var nd: Dictionary = now.districts[i]
+				td["avenue_bh"] = (nd.avenue_bh as Array).duplicate()
+				td["block_bh"] = [maxf(float(td.block_bh[0]), float(nd.block_bh[0])), maxf(float(td.block_bh[1]), float(nd.block_bh[1]))]
+		if _slots(S, t, wm, -1.0) < need:
+			cut = true
+			var lo: float = floorBh
+			var hi: float = maxf(asked, floorBh)
+			for n in range(12):
+				var mid: float = 0.5 * (lo + hi)
+				if _slots(S, t, wm, mid) >= need:
+					lo = mid
+				else:
+					hi = mid
+			for dd in t.districts:
+				dd["gap_bh"] = [minf(float(dd.gap_bh[0]), lo), minf(float(dd.gap_bh[1]), lo)]
+			t["gapFloor"] = floorBh * BH
+	gapOf[String(s.id)] = [_meanGap(t), asked, noParks, streets, cut]
+	return t
+
+
+static func _meanGap(s: Dictionary) -> float:
+	var sum: float = 0.0
+	for dd in s.districts:
+		sum += 0.5 * (float(dd.gap_bh[0]) + float(dd.gap_bh[1]))
+	return sum / float(maxi(1, (s.districts as Array).size()))
+
+
+## About how many houses of mean width wm the strip holds, by sums, nothing laid: each block of each row between its cross streets, parks left out.
+## gapBh under 0: each district's own mean gap. Only for comparing one way of laying the same strip with another.
+static func _slots(S: SimState, s: Dictionary, wm: float, gapBh: float) -> float:
+	var sp: Array = span(S, s)
+	var len_: float = sp[1] - sp[0]
+	var cum: float = 0.0
+	var n: float = 0.0
+	for dd in s.districts:
+		var da: float = sp[0] + cum * len_
+		cum += float(dd.share)
+		var db: float = sp[0] + cum * len_
+		var g: float = (gapBh if gapBh >= 0.0 else 0.5 * (float(dd.gap_bh[0]) + float(dd.gap_bh[1]))) * BH
+		var avenues: Array = _avenues(s, dd, da, db)
+		var a: float = da
+		for i in range(avenues.size() + 1):
+			var z: float = float(avenues[i][0]) if i < avenues.size() else db
+			if not (float(s.get("parkShare", 0.0)) > 0.0 and _park(s, String(dd.name), avenues, a)):
+				n += maxf(0.0, (z - a + g) / maxf(wm + g, 1.0) - 0.5) * float((dd.rows as Array).size())
+			if i < avenues.size():
+				a = float(avenues[i][1])
+	return n
+
+
+## The cross streets of district dd of s between da and db: decided once per district, shared by every row.
+static func _avenues(s: Dictionary, dd: Dictionary, da: float, db: float) -> Array:
+	var ra := SimRng.new(SimRng.deriveSeed(LAYOUT_SEED, "settle:%s:%s:avenues" % [s.id, dd.name]))
+	var avenues: Array = []
+	var ax: float = da
+	while true:
+		ax += ra.range_(dd.block_bh[0], dd.block_bh[1]) * BH
+		if ax >= db - float(dd.avenue_bh[1]) * BH:
+			break
+		var aw: float = ra.range_(dd.avenue_bh[0], dd.avenue_bh[1]) * BH
+		avenues.append([ax, ax + aw])
+		ax += aw
+	return avenues
+
+
+static func _generate(S: SimState, s: Dictionary) -> Dictionary:
+	if layingOf.has(String(s.id)):
+		layingOf[String(s.id)] += 1
 	var WS: float = SimConst.WS
 	var sp: Array = span(S, s)
 	var span_len: float = sp[1] - sp[0]
@@ -323,23 +446,14 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 	var cum: float = 0.0
 	var di: int = 0
 	var lms: Array = data().landmarks
+	var ends: Dictionary = {}   # with a gap floor (town-room.json): each row's last right edge, so the floor holds across two districts too
 	for dd in s.districts:
 		var da: float = sp[0] + cum * span_len
 		cum += float(dd.share)
 		var db: float = sp[0] + cum * span_len
 		var dc: float = 0.5 * (da + db)
 		var half: float = maxf(0.5 * (db - da), 1.0)
-		# avenues: decided once per district, shared by every row
-		var ra := SimRng.new(SimRng.deriveSeed(LAYOUT_SEED, "settle:%s:%s:avenues" % [s.id, dd.name]))
-		var avenues: Array = []
-		var ax: float = da
-		while true:
-			ax += ra.range_(dd.block_bh[0], dd.block_bh[1]) * BH
-			if ax >= db - float(dd.avenue_bh[1]) * BH:
-				break
-			var aw: float = ra.range_(dd.avenue_bh[0], dd.avenue_bh[1]) * BH
-			avenues.append([ax, ax + aw])
-			ax += aw
+		var avenues: Array = _avenues(s, dd, da, db)
 		dinfo.append({"name": dd.name, "look": dd.look, "a": da, "b": db, "avenues": avenues, "rows": dd.rows, "traffic": float(dd.get("traffic", 0.0))})
 		var first: int = out.size()
 		for row in dd.rows:
@@ -347,6 +461,8 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 				continue   # the foreground row stands between the camera and the fight: empty until Camera frames it (each row has its own stream, so no other building moves)
 			var r := SimRng.new(SimRng.deriveSeed(LAYOUT_SEED, "settle:%s:%s:row%d" % [s.id, dd.name, int(row)]))
 			var x: float = da + r.range_(0.0, 6.0) * BH
+			if s.has("gapFloor") and ends.has(int(row)):
+				x = maxf(x, float(ends[int(row)]) + float(s.gapFloor))
 			while x < db:
 				# one fixed set of draws per candidate, used or not
 				var uk: float = r.next()
@@ -379,18 +495,23 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 				if int(row) == 0:
 					h_bh = minf(h_bh, WorldTerrain.FG_H_MAX_BH)
 				x += w + gap
+				if float(s.get("parkShare", 0.0)) > 0.0 and _park(s, String(dd.name), avenues, cx):
+					continue   # its block is a park (town-room.json)
 				if not WorldTerrain._footOk(S, cx, w):
 					rejected += 1
 					continue
 				var h: float = h_bh * BH
 				# L1: the footprint lies inside its lane; the blocks are flush to their street, the scenery rows centred
 				var ln: Dictionary = laneOfRow(int(row))
+				if int(row) == 3 and s.has("rearDepth"):   # the rear row half as deep, not gone (town-room.json)
+					ln = {"kind": ln.kind, "top": float(ln.top), "bottom": float(ln.top) - (float(ln.top) - float(ln.bottom)) * float(s.rearDepth)}
 				var lw: float = float(ln.top) - float(ln.bottom)
 				var dd_bh: float = clampf(lw * fillf, _dmin, lw)
 				var amax: float = float(kd.get("aspect_max", data().get("aspect_max", 0.0)))
 				if amax > 0.0:
 					h = minf(h, amax * minf(w, dd_bh * BH))   # the aspect rule: no tower is thinner than a believable ratio of its height
 				var zc: float = (float(ln.top) - dd_bh * 0.5) if ln.kind == "block" else 0.5 * (float(ln.top) + float(ln.bottom))
+				ends[int(row)] = cx + w * 0.5
 				out.append({"x": cx, "w": w, "d": dd_bh * BH, "h": h, "kind": kd.kind, "shape": kd.shape, "row": int(row),
 					"z": zc * BH,
 					"district": di, "landmark": 0, "seed": seed_, "hp_mult": 1.0, "pop_mult": 1.0, "dens": float(dd.pop_density) * float(dd.get("row_pop", [1.0, 1.0, 1.0, 1.0])[int(row)])})
@@ -458,10 +579,15 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 				b2.kind = "tower" if lm.height_bh >= 12.0 else "house"
 				b2.hp_mult = float(lm.hp_mult)
 				b2.pop_mult = float(lm.pop_mult)
+				if s.has("gapFloor"):
+					ends[int(b2.row)] = maxf(float(ends.get(int(b2.row), -1.0e30)), float(b2.x) + float(b2.w) * 0.5)
 				# the landmark's footprint takes the room it needs: the neighbours it overlaps in its row go
-				for i in range(out.size() - 1, first - 1, -1):
-					if i != best and out[i].row == b2.row and absf(out[i].x - b2.x) < (out[i].w + b2.w) * 0.5:
+				var low: int = 0 if s.has("gapFloor") else first   # with a floor, the district before it gives way too
+				for i in range(out.size() - 1, low - 1, -1):
+					if i != best and out[i].row == b2.row and absf(out[i].x - b2.x) < (out[i].w + b2.w) * 0.5 + float(s.get("gapFloor", 0.0)):
 						out.remove_at(i)
+						if i < first:
+							first -= 1
 						if i < best:
 							best -= 1
 				# a plaza: the foreground row is cleared in front of it
