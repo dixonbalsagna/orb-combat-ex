@@ -1,0 +1,260 @@
+diff --git a/render/camera/tests/seen_bh_read.gd b/render/camera/tests/seen_bh_read.gd
+new file mode 100644
+index 0000000..5a0f77e
+--- /dev/null
++++ b/render/camera/tests/seen_bh_read.gd
+@@ -0,0 +1,254 @@
++extends SceneTree
++## Is an enemy in Pile-On whole in its player's own picture as it starts to wind up? The fight lets one start from play.seenBh body heights (8, data/fight/horde.json) "because the player can see it".
++##   godot --headless --path . --script res://render/camera/tests/seen_bh_read.gd -- --seeds=1000,1001 [--seen=20] [--pace=swarm] [--minutes=17]
++## Scenes, each seed: one player in the thick of it; one who keeps himself 12 body heights up; two who fight together; two who part and come back (the split). One player's match is watched by two cameras,
++## calm_brawl on and off; the game's own camera otherwise (like_game.gd), Reduce flashing on. His own picture is his half while two are drawn, else the one view.
++##   START rows  every wind-up that begins: how far off, where, and whether the whole body was inside (1280x720, as the shaders draw it). One that begins while the split opens or closes is counted apart. The check: none outside, and at least STARTS read for each camera.
++##   REACH rows  four times a second, without an enemy: would one standing so far off in that direction be whole in the picture? The distance that holds for each direction. Only printed.
++## --seen=20 is the control: it must find starts outside. --pace=swarm: lanes open 20 ticks after a blow, blows may land together, 10 ticks to settle (swarm-read's stand-in for the new Pile-On).
++## Not asked: a body behind a hill, a house or the interface.
++
++const LikeGame := preload("res://render/camera/tests/like_game.gd")
++const Calm := preload("res://render/camera/tests/pile_calm_check.gd")   # (its pads: the gates' player, and two who part and come back)
++const VW := 1280.0
++const VH := 720.0
++const TICKS := 2400
++const STARTS := 40        # the fewest wind-ups a camera must have read
++const UP := 12.0          # the high player's height over the ground, body heights
++const HALF := 12.0        # half a standing body's width, units
++const LEANS := 37.0       # ... and of one leaning all the way over: a second count
++const FAR: Array = [2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 10.0, 12.0, 16.0, 20.0]
++const WAYS: Array = ["level", "45 up", "straight up", "45 down", "straight down", "2 below him"]
++
++var seeds: Array = []
++var minutes: float = 17.0
++var tab: Dictionary = {}     # camera -> the starts
++var reach: Dictionary = {}   # camera and place -> way -> [asked, whole] for each of FAR
++
++
++func _init() -> void:
++	var play: Dictionary = SimHorde.data()["play"]
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--seeds="):
++			seeds = Array(a.substr(8).split(",", false)).map(func(v): return int(v))
++		elif a.begins_with("--seen="):
++			play["seenBh"] = float(a.substr(7))
++		elif a.begins_with("--minutes="):
++			minutes = float(a.substr(10))
++		elif a == "--pace=swarm":
++			for lv in play["gapTicks"]:
++				play["gapTicks"][lv] = 20
++			play["spacingTicks"] = 0
++			play["settleTicks"] = 10
++	if seeds.is_empty():
++		print("seen_bh_read: FAILED to start: --seeds=1000,1001,...")
++		quit(2)
++		return
++	print("seen_bh_read: a wind-up may start from %.1f body heights; pace %s, spacing %s, settle %s; rear %s; calmBrawl in the data %s" % [float(play["seenBh"]), str(play["gapTicks"]), str(play["spacingTicks"]), str(play["settleTicks"]), str(play["rear"]["enabled"]), str(CamPlaces.piece("calmBrawl"))])
++	var t0: int = Time.get_ticks_msec()
++	var left: Array = seeds.duplicate()
++	var longest: float = 0.0
++	while not left.is_empty():
++		var s0: int = Time.get_ticks_msec()
++		if float(s0 - t0) / 60000.0 + longest > minutes:
++			break
++		var sd: int = int(left.pop_front())
++		for scene in ["one", "one high", "two together", "two apart"]:
++			_match(sd, scene)
++		longest = maxf(longest, float(Time.get_ticks_msec() - s0) / 60000.0)
++	var bad: int = 0
++	for cam in tab:
++		var c: Dictionary = tab[cam]
++		var fine: bool = int(c.out) == 0 and int(c.n) >= STARTS
++		bad += int(not fine)
++		print("%s  START %s: %d wind-ups began, %d with the enemy not whole in his picture (%d of them still not after 10 ticks, %d not once before the blow); the nearest of those %.1f body heights off, the farthest start %.1f; by place %s; past %s; by distance %s; with a body as wide as one lying down %d not whole; %d more began while the split opened or closed" % ["ok   " if fine else "FAIL ", cam, c.n, c.out, c.late, c.never, c.near if int(c.out) > 0 else 0.0, c.far, str(c.place), str(c.edge), str(c.dist), c.wide, c.turn])
++	for key in reach:
++		for way in WAYS:
++			if not reach[key].has(way):
++				continue
++			var row: Array = reach[key][way]
++			var holds: float = 0.0
++			var going: bool = true
++			var said: Array = []
++			for j in range(FAR.size()):
++				if int(row[j][0]) == 0:
++					continue
++				going = going and int(row[j][1]) == int(row[j][0])
++				if going:
++					holds = FAR[j]
++				said.append("%d: %.1f%%" % [int(FAR[j]), 100.0 * float(row[j][1]) / float(row[j][0])])
++			print("REACH %s, %s: always whole up to %d body heights; whole at %s (%d asked at 2)" % [key, way, int(holds), ", ".join(said), row[0][0]])
++	print("seen_bh_read: %d of %d seeds played in %.1f minutes; NOT played: %s; %s" % [seeds.size() - left.size(), seeds.size(), float(Time.get_ticks_msec() - t0) / 60000.0, str(left), "passed" if bad == 0 and left.is_empty() else "FAILED"])
++	quit(0 if bad == 0 and left.is_empty() and not tab.is_empty() else 1)
++
++
++func _match(sd: int, scene: String) -> void:
++	var two: bool = scene.begins_with("two")
++	var su: Dictionary = Calm.PLAYS.duplicate(true)
++	su["aiLevel"] = Calm.LEVELS[posmod(sd, 3)]
++	su = WorldDefault.apply(su, sd, true)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, sd, {"p1": false, "p2": not two}, su)
++	S.out.fx.clear()
++	S.out.feed.clear()
++	var pads: Array = []
++	for s in range(2):
++		var p := Calm.Pad.new()
++		p.seat = s
++		p.seed = sd * 31 + s
++		pads.append(p)
++	var st: Dictionary = {}
++	var cams: Array = []
++	for on in ([true] if two else [true, false]):
++		var r: SplitRig = LikeGame.rig(S, VW, VH)
++		if not on:
++			r.calm_brawl = false
++			r.reset(S, VW, VH)
++		var cam: String = scene if two else "%s, calm_brawl %s" % [scene, "on" if on else "off"]
++		cams.append([cam, r, {}])
++		if not tab.has(cam):
++			tab[cam] = {"n": 0, "out": 0, "late": 0, "never": 0, "near": 1.0e9, "far": 0.0, "place": {}, "edge": {}, "dist": {}, "wide": 0, "turn": 0}
++	var phase: Dictionary = {}   # place -> whether it was winding up last tick
++	var t: int = 0
++	while t < TICKS:
++		var ins: Array = [null, null, null, null, null]
++		if scene == "two apart":
++			ins = Calm._roam(S, pads, st, t, sd)
++		else:
++			ins[0] = Calm._intent(S, pads[0], t)
++			if two:
++				ins[1] = Calm._intent(S, pads[1], t)
++			if scene == "one high" and not S.fighters[0].out and _over(S, S.fighters[0]) < UP:
++				ins[0].my = 1.0
++		SimCore.step(S, ins)
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for c in cams:
++			c[1].step(S, VW, VH, ev)
++		if S.horde.over != 0:
++			break
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var f = S.fighters[k]
++			var winds: bool = not f.out and f.hd != null and int(f.hd.phase) == 3
++			var s: int = int(S.horde.mark[k])
++			var P = S.fighters[s]
++			for c in cams:
++				var fr: SplitFrame = c[1].current()
++				if winds and not phase.get(k, false):
++					_start(c, fr, S, k, s, t)
++				elif c[2].has(k):
++					# one that began outside: when is it whole?
++					if not winds:
++						tab[c[0]].never += 1
++						tab[c[0]].late += int(t - int(c[2][k]) <= 10)
++						c[2].erase(k)
++					elif not _moves(fr) and _past(fr, s, f.x, f.y, float(f.z))[0] <= 0.5:
++						tab[c[0]].late += int(t - int(c[2][k]) > 10)
++						c[2].erase(k)
++			phase[k] = winds
++		if t % 15 == 0 and t > 120:
++			for s in range(2 if two else 1):
++				var P = S.fighters[s]
++				if P.out or P.hd == null or int(P.hd.phase) == 7:
++					continue
++				for c in cams:
++					_reach(c, c[1].current(), S, s)
++		t += 1
++	print("  MATCH seed %d, %s: %d ticks, %s" % [sd, scene, t, su["aiLevel"]])
++	SimCore.dispose(S)
++
++
++static func _over(S: SimState, f) -> float:
++	return (float(f.y) - SimFighter.floorFor(S, f, f.x, f.z)) / DirBands.BH
++
++
++## Whether the split is opening or closing.
++static func _moves(fr: SplitFrame) -> bool:
++	return fr.sep > 0.001 and fr.sep < 0.999
++
++
++static func _view(fr: SplitFrame, S: SimState, P) -> String:
++	return "%s, %s" % ["split" if fr.shows(0) and fr.shows(1) else "one view", "on the ground" if _over(S, P) < 0.5 else "in the air"]
++
++
++func _start(c: Array, fr: SplitFrame, S: SimState, k: int, s: int, t: int) -> void:
++	var o: Dictionary = tab[c[0]]
++	var f = S.fighters[k]
++	var P = S.fighters[s]
++	var dx: float = SimWrap.sdx(P.x, f.x) / DirBands.BH
++	var dy: float = (float(f.y) - float(P.y)) / DirBands.BH
++	var d: float = sqrt(dx * dx + dy * dy)
++	var past: Array = _past(fr, s, f.x, f.y, float(f.z))
++	var miss: bool = float(past[0]) > 0.5
++	c[2].erase(k)
++	if _moves(fr):
++		o.turn += 1   # (the line is drawn, but both halves still show nearly the one view: counted apart)
++		return
++	o.n += 1
++	o.wide += int(float(_past(fr, s, f.x, f.y, float(f.z), LEANS)[0]) > 0.5)
++	o.far = maxf(o.far, d)
++	var at: String = ("above" if dy > absf(dx) else ("below" if dy < -absf(dx) else ("ahead" if dx * float(P.face) > 0.0 else "behind"))) + (" and 1.5 or more lower" if dy <= -1.5 and -dy <= absf(dx) else "")
++	var place: String = _view(fr, S, P) + ", " + at
++	var bin: String = "%d to %d" % [int(d), int(d) + 1]
++	for it in [[o.place, place], [o.dist, bin]]:
++		if not it[0].has(it[1]):
++			it[0][it[1]] = [0, 0]   # [outside, of]
++		it[0][it[1]][0] += int(miss)
++		it[0][it[1]][1] += 1
++	if miss:
++		o.out += 1
++		o.near = minf(o.near, d)
++		o.edge[past[1]] = int(o.edge.get(past[1], 0)) + 1
++		c[2][k] = t
++		if int(o.out) <= 12:
++			print("  OUT seed %d tick %d, %s, %s: %.1f body heights off (%.1f across, %.1f up), %.0f px past %s; he himself %.0f px past the edge" % [int(S.game.seed), t, c[0], place, d, dx, dy, past[0], past[1], _past(fr, s, P.x, P.y, float(P.z))[0]])
++
++
++func _reach(c: Array, fr: SplitFrame, S: SimState, s: int) -> void:
++	if _moves(fr):
++		return
++	var P = S.fighters[s]
++	var key: String = "%s, %s" % [c[0], _view(fr, S, P)]
++	if not reach.has(key):
++		reach[key] = {}
++	for way in WAYS:
++		for side in ([1.0] if String(way).begins_with("straight") else [-1.0, 1.0]):
++			for j in range(FAR.size()):
++				var d: float = FAR[j]
++				var by := Vector2(d, 0.0)
++				match way:
++					"45 up":
++						by = Vector2(d, d) * sqrt(0.5)
++					"straight up":
++						by = Vector2(0.0, d)
++					"45 down":
++						by = Vector2(d, -d) * sqrt(0.5)
++					"straight down":
++						by = Vector2(0.0, -d)
++					"2 below him":
++						by = Vector2(sqrt(maxf(d * d - 4.0, 0.0)), -2.0)
++				var x: float = SimWrap.wrap(float(P.x) + by.x * side * DirBands.BH)
++				var y: float = float(P.y) + by.y * DirBands.BH
++				var g: float = SimFighter.floorFor(S, P, x, P.z)
++				if y < g:
++					if way != "level":
++						continue   # (nobody stands in the ground)
++					y = g
++				if not reach[key].has(way):
++					reach[key][way] = FAR.map(func(_v): return [0, 0])
++				reach[key][way][j][0] += 1
++				reach[key][way][j][1] += int(_past(fr, s, x, y, float(P.z))[0] <= 0.5)
++
++
++## How far a standing body at (x, y, z) is past the edge of seat s's own picture, or past the line between the halves: [px, which]. 0: whole in it.
++static func _past(g: SplitFrame, s: int, x: float, y: float, z: float, half: float = HALF) -> Array:
++	var i: int = s if g.shows(s) else 1 - s
++	var most: Array = [0.0, ""]
++	for p in [[0.0, 2.0], [0.0, 73.0], [-half, CamParams.CHEST], [half, CamParams.CHEST]]:
++		var q: Vector2 = DrawnPlace.at(g, i, x + p[0], y, z, p[1])
++		var l: float = (q - g.c).dot(g.n) * (1.0 if i == 0 else -1.0) if g.shows(1 - i) else 0.0
++		for w in [[maxf(-q.x, q.x - VW), "the side"], [-q.y, "the top"], [q.y - VH, "the bottom"], [l, "the line between the halves"]]:
++			if float(w[0]) > float(most[0]):
++				most = w
++	return most
