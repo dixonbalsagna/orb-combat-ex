@@ -1,0 +1,72 @@
+diff --git a/sim/director/tools/way_out_move_check.gd b/sim/director/tools/way_out_move_check.gd
+index 36f70d145..6bea363f5 100644
+--- a/sim/director/tools/way_out_move_check.gd
++++ b/sim/director/tools/way_out_move_check.gd
+@@ -20,9 +20,13 @@ func _init() -> void:
+ 	WorldStarts.data()["enabled"] = true
+ 	long = "--long" in OS.get_cmdline_user_args()
+ 	var spots: Array = []
++	# The throws these rows were written on: made with grabCharge off, which changes the held stick's blow and so the skids (batch 2, January 2027: one get-up of six left). Played with the tree's own switch.
++	DirInterrupt.setGrabChargeForce(0)
+ 	for k in [9, 5, 11]:
+ 		for tier in ([1, 2, 3, 4] if long else [1, 3]):
+ 			spots.append([k, tier, _make(k, tier, 1), _make(k, tier, 0)])
++	DirInterrupt.setGrabChargeForce(-1)
++	_ownThrows(spots)
+ 	for way in ["up", "takeoff"]:
+ 		for press in PRESS:
+ 			var r: Dictionary = _count(spots, way, press, 1, true)
+@@ -74,6 +78,41 @@ func _expect(ok: bool, what: String) -> void:
+ 		failed += 1
+ 
+ 
++## The same six throws made under the tree's own grabCharge, as it's played: however the skid ends, a button pressed in it comes out as they have control, or is refused and says so. Each one lost is named.
++func _ownThrows(staged: Array) -> void:
++	var on: bool = DirInterrupt.grabChargeOn()
++	var n: int = 0
++	var out: int = 0
++	var told: int = 0
++	var ways: Dictionary = {}
++	var lost: Array = []
++	var thrown: int = 0
++	for sp in staged:
++		var m: Dictionary = _make(sp[0], sp[1], 1)
++		thrown += 1 if m.thrown != "" else 0
++		print("  planet %d, tier %d: with grabCharge %s thrown %s; staged (off) %s" % [sp[0], sp[1], "on" if on else "off", m.thrown if m.thrown != "" else "NOT AT ALL", sp[2].thrown if sp[2].thrown != "" else "NOT AT ALL"])
++		if m.thrown == "":
++			continue
++		for way in ["up", "takeoff", "dug"]:
++			for press in (PRESS + ["bolt", "shot"]) if way != "dug" else ["X", "bolt", "shot"]:
++				var r: Dictionary = _play(m, way, press, true)
++				if r.ctrl < 0 or r.pressed < 0 or r.pressed > r.ctrl:
++					continue   # (no press in the skid: it ended before the moment for one)
++				n += 1
++				ways[r.way] = int(ways.get(r.way, 0)) + 1
++				var came: bool = (r.fired if press in ["bolt", "shot"] else r.flew) >= 0
++				if came:
++					out += 1
++				elif r.told != "":
++					told += 1
++				if not came and (r.told == "" or r.way in ["up", "takeoff"]):
++					lost.append("planet %d tier %d, asked %s, ended %s, %s: pressed %d ticks before control, %s" % [sp[0], sp[1], way, r.way, press, r.ctrl - r.pressed, "refused (%s)" % r.told if r.told != "" else "NOTHING came of it"])
++	for l in lost:
++		print("    LOST: " + l)
++	_expect(thrown == staged.size(), "with grabCharge %s the held stick throws them in %d of %d" % ["on" if on else "off", thrown, staged.size()])
++	_expect(n >= 20 and lost.is_empty(), "... and of %d buttons pressed in those skids (they end %s) %d come out and %d are refused and told; lost, or refused after a get-up or a take-off: %d (0)" % [n, str(ways), out, told, lost.size()])
++
++
+ func _count(spots: Array, way: String, press: String, on: int, kept: bool) -> Dictionary:
+ 	var out: Dictionary = {"n": 0, "flew": 0, "late": 0, "told": 0, "fired": 0, "hands": 0}
+ 	for sp in spots:
+@@ -133,7 +172,10 @@ func _make(k: int, tier: int, on: int) -> Dictionary:
+ 		S.out.feed.clear()
+ 		if D.state == "launched":
+ 			break
+-	return {"S": S, "snap": NetSnapshot.take(S), "w": w}
++	var how: String = ""
++	if D.state == "launched":
++		how = "at %.1f bh a second, %.0f degrees up" % [SimDetMath.hypot(D.vx, D.vy) / BH, rad_to_deg(atan2(D.vy, absf(D.vx)))]
++	return {"S": S, "snap": NetSnapshot.take(S), "w": w, "thrown": how}
+ 
+ 
+ ## The way out with the thrower over them, firing a bolt every 10 ticks, until a barrage closes or 100 ticks after control.
