@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "note": "The three city looks Orb approved on 2027-01-01 (docs/art/city-ground.md): pale, brick and garden. A town takes one. Sizes are world units (a fighter is 85 tall, a body height 75). road_width is the front street's carriageway; the side streets are 0.8 of it. house_roof is for pitched houses, roof for pavilions and tower tops. per_block counts pieces (every piece listed, 0 for none) in one block (about 40 body heights of street): every block takes street, plus one of park, square or housing. Read by art/concepts/city-ground/gen.mjs; nothing in the game reads it yet. Tools adds the schema.",
+  "looks": {
+    "pale": {
+      "name": "Pale and open",
+      "paving": "#a49a85", "joint": "#928e86", "road": "#41444b", "kerb": "#d6d0bf", "line": "#c8c2a8",
+      "square": "#bdb6a4", "square_ring": "#a8a192", "grass": "#749059", "path": "#b5aa8e", "verge": "#7d7c74", "water": "#3a88b4",
+      "road_width": 300, "paving_pattern": "slabs", "tree": "round",
+      "leaf": ["#4f8240", "#3b6a34"], "trunk": "#6d5236", "iron": "#343944", "wood": "#9a7148", "stone": "#c9c3b4", "lamp_light": "#ffd98a",
+      "roof": "#5a4d52", "house_roof": "#5a4d52", "house_walls": ["#bba997", "#a8a0a6", "#c2b49c"],
+      "awning": ["#e2d9c2", "#4c6982"],
+      "per_block": {
+      "street": {"bench": 0, "kiosk_or_shelter": 1, "planter": 0, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 6, "lamp": 5},
+      "park": {"bench": 3, "kiosk_or_shelter": 0, "planter": 0, "playground": 1, "cafe_set": 0, "stall": 0, "pavilion": 1, "fountain": 0, "pond": 1, "tree": 8, "lamp": 0},
+      "square": {"bench": 3, "kiosk_or_shelter": 0, "planter": 2, "playground": 0, "cafe_set": 1, "stall": 2, "pavilion": 0, "fountain": 1, "pond": 0, "tree": 3, "lamp": 0},
+      "housing": {"bench": 1, "kiosk_or_shelter": 0, "planter": 0, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 2, "lamp": 0}
+      }
+    },
+    "brick": {
+      "name": "Old brick town",
+      "paving": "#977866", "joint": "#8a6956", "road": "#4f4d4f", "kerb": "#bcae94", "line": "#a99c84",
+      "square": "#a8917a", "square_ring": "#8f7866", "grass": "#868c50", "path": "#a48e6a", "verge": "#7d7467", "water": "#3d7f9c",
+      "road_width": 190, "paving_pattern": "courses", "tree": "clipped",
+      "leaf": ["#838e45", "#566a2c"], "trunk": "#5f4630", "iron": "#2f3b36", "wood": "#8a5f3a", "stone": "#c0b199", "lamp_light": "#ffc975",
+      "roof": "#7a4638", "house_roof": "#7a4638", "house_walls": ["#c4a282", "#b48c74", "#cbb595"],
+      "awning": ["#e6d5b0", "#b3715e"],
+      "per_block": {
+      "street": {"bench": 0, "kiosk_or_shelter": 1, "planter": 6, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 0, "lamp": 5},
+      "park": {"bench": 3, "kiosk_or_shelter": 0, "planter": 0, "playground": 1, "cafe_set": 0, "stall": 0, "pavilion": 1, "fountain": 0, "pond": 1, "tree": 6, "lamp": 0},
+      "square": {"bench": 3, "kiosk_or_shelter": 0, "planter": 4, "playground": 0, "cafe_set": 2, "stall": 5, "pavilion": 0, "fountain": 1, "pond": 0, "tree": 2, "lamp": 0},
+      "housing": {"bench": 1, "kiosk_or_shelter": 0, "planter": 2, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 0, "lamp": 0}
+      }
+    },
+    "garden": {
+      "name": "Garden city",
+      "paving": "#b5af9b", "joint": "#969b96", "road": "#474d57", "kerb": "#c7cac2", "line": "#d3d4c6",
+      "square": "#c1c0b2", "square_ring": "#99a096", "grass": "#749058", "path": "#bfb59a", "verge": "#74905d", "water": "#3e93a8",
+      "road_width": 240, "paving_pattern": "bands", "tree": "cone",
+      "leaf": ["#3f785e", "#2d6244"], "trunk": "#73583c", "iron": "#4a5560", "wood": "#b08a5c", "stone": "#d2d4cc", "lamp_light": "#ffe6a8",
+      "roof": "#5e6e62", "house_roof": "#749058", "house_walls": ["#cfd0c6", "#c3c6bc", "#c9bfa8"],
+      "awning": ["#eef0e6", "#728f5b"],
+      "per_block": {
+      "street": {"bench": 0, "kiosk_or_shelter": 1, "planter": 4, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 4, "lamp": 5},
+      "park": {"bench": 2, "kiosk_or_shelter": 0, "planter": 0, "playground": 1, "cafe_set": 0, "stall": 0, "pavilion": 1, "fountain": 0, "pond": 1, "tree": 10, "lamp": 0},
+      "square": {"bench": 2, "kiosk_or_shelter": 0, "planter": 8, "playground": 0, "cafe_set": 1, "stall": 2, "pavilion": 0, "fountain": 1, "pond": 0, "tree": 4, "lamp": 0},
+      "housing": {"bench": 1, "kiosk_or_shelter": 0, "planter": 4, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 2, "lamp": 0}
+      }
+    }
+  }
+}

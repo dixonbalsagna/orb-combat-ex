@@ -173,10 +173,12 @@ static func yawOf(P: WorldPlanet.Planet, id: int) -> float:
 
 
 ## The plan of a place in its own frame: {"b": buildings (generate's dicts, x re-centred as "u", z as "v"), "dist": districts, "xc": the centre x of the stand-in strip}. Memoised by planet, place and the data.
-static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0) -> Dictionary:
+static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0, wide: bool = false) -> Dictionary:
+	# wide: a place the first line does not cross, whose streets may be wider than the fight's (town-room.json streetBh)
+	var ex: float = WorldTownRoom.extra(P, id) if wide else 0.0
 	# The shift is in the key exactly (its bits), not to the nearest 8 units: the layout is a pure function of the shift it is made for, so a memo hit gives what a fresh make would. With the shift rounded in the key, a layout made for
 	# 1.7 (the first ring's aligned shift) answered a call for 0 (a free place's) or the reverse, whichever came first: a world read back from the places cache differed from a fresh one in the last bits (docs/world/field-cache-determinism.md).
-	var key: String = "%d/%d/%d/%s/%s/%d%s" % [P.seed, id, int(P.kind[id]), WorldSettle.dataHash(), WorldField.dataHash(), (int(round(shift / 8.0)) if shiftBucketOverride else PackedFloat64Array([shift]).to_byte_array().decode_s64(0)), _sizeTag()]
+	var key: String = ("L%d/" % WorldTownRoom.look(P, id) if WorldTownRoom.on() else "") + ("W%d/" % int(ex) if ex > 0.0 else "") + "%d/%d/%d/%s/%s/%d%s" % [P.seed, id, int(P.kind[id]), WorldSettle.dataHash(), WorldField.dataHash(), (int(round(shift / 8.0)) if shiftBucketOverride else PackedFloat64Array([shift]).to_byte_array().decode_s64(0)), _sizeTag()]
 	if _memo.has(key):
 		return _memo[key]
 	var NC: int = SimConst.NC
@@ -188,6 +190,13 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0) -> Dict
 		arch[sd.id] = sd
 	var sd2: Dictionary = (arch[WorldPlanetWorld.ARCH_CITY] if city else arch[WorldPlanetWorld.ARCH_TOWN]).duplicate(true)
 	WorldDensity.apply(sd2, "city" if city else "town")
+	if WorldTownRoom.on():
+		WorldTownRoom.apply(sd2, city, WorldTownRoom.look(P, id), P.seed)
+	if ex > 0.0:   # the cross streets as wide as the streets between the rows
+		var wbh: float = WorldTownRoom.NARROW + ex / BH
+		for dd in sd2.districts:
+			var av: Array = dd.avenue_bh
+			dd.avenue_bh = [maxf(float(av[0]), wbh), maxf(float(av[1]), wbh)]
 	sd2.pop_share = 0.0
 	var S := SimState.new()
 	S.base.resize(NC)
@@ -196,7 +205,7 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0) -> Dict
 	# disc is wide at its offset. A ring at any bearing then crosses several bands, so an oblique cut stands about as many buildings as an aligned one; its own seeded layout each (the band number is in the id).
 	var pd: Dictionary = WorldField.data().get("plans", {})
 	var kmax: int = int(pd.get("bandsCity", 2)) if city else int(pd.get("bandsTown", 1))
-	var pitch: float = float(pd.get("pitchBH", 32.0)) * BH
+	var pitch: float = float(pd.get("pitchBH", 32.0)) * BH + 3.0 * ex   # three streets to a band
 	var xc: float = float(NC / 2) * COL
 	var out: Array = []
 	var dist: Array = []
@@ -217,7 +226,7 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0) -> Dict
 			dist.append(dd)
 		for e in g.buildings:
 			e["band"] = kb
-			e["z"] = float(e.z) + vk
+			e["z"] = float(e.z) + vk + (WorldTownRoom.rowShift(int(e.row), ex) if ex > 0.0 else 0.0)
 			e["district"] = int(e.district) + doff
 			e["pi"] = out.size()
 			out.append(e)
@@ -295,7 +304,10 @@ static func _lanes() -> Array:
 			continue
 		if int(l.row) == 0 and not fg:
 			continue
-		out.append({"row": int(l.row), "top": float(l.top) * BH, "bottom": float(l.bottom) * BH, "kind": String(l.kind)})
+		var bottom: float = float(l.bottom)
+		if int(l.row) == 3:   # town-room.json: the rear row's lane is shallower
+			bottom = float(l.top) - (float(l.top) - bottom) * WorldTownRoom.rearShare()
+		out.append({"row": int(l.row), "top": float(l.top) * BH, "bottom": bottom * BH, "kind": String(l.kind)})
 	return out
 
 
@@ -367,6 +379,13 @@ static func lay(S: SimState, P: WorldPlanet.Planet, id: int, circ: Dictionary, p
 			rest.append(_restOf(e, geo, q, cx, z))
 			continue
 		var row: int = int(lane.row)
+		# town-room.json: a neighbouring band's house that falls in one of these lanes is not laid there (its row is not the lane's: a tower on the street
+		# row, or a house closer than the floor). With the bands aligned on the line only such a house can differ; else the street row alone is guarded.
+		if WorldTownRoom.on() and int(e.row) != row and (aligned or row == 1):
+			rejected += 1
+			if int(e.get("landmark", 0)) > 0:
+				marks.append([cx, z, float(e.w), float(e.d)])
+			continue
 		var dd: float = minf(float(e.d), float(lane.top) - float(lane.bottom))
 		var zc: float = (float(lane.top) - dd * 0.5) if String(lane.kind) == "block" else 0.5 * (float(lane.top) + float(lane.bottom))
 		if (not wetAsBefore and inSea(S, P, circ, pointAtX(P, circ, cx, zc), cx, zc, float(e.w), dd)) or barredGround(P, pointAtX(P, circ, cx, zc)):   # not in the sea, on ice or on a peak (before the people are shared out, so none are lost with it)
@@ -745,7 +764,7 @@ class LayFreeJob extends RefCounted:
 		if not started:
 			started = true
 			yaw = WorldPlan.freeYaw(P, id, circ)
-			geo = WorldPlan.geometry(P, id, 0.0)
+			geo = WorldPlan.geometry(P, id, 0.0, true)
 			span = float(SimConst.NC) * SimConst.COL
 			gmax = WorldPlan.maxFootSlope()
 			lake_max = WorldPlan.lakeMax()

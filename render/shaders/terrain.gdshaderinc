@@ -200,6 +200,13 @@ void fragment() {
 	}
 	vec3 gd_place = (gd_on > 0 || gc_on > 0) ? gm_place(normalize(v_q)) : vec3(0.0);
 	vec2 gd_fw = max(fwidth(gd_place.xy), vec2(1.0e-4));   // before any branch: derivatives need every pixel of the quad
+	int tp_list = int(v_town + 0.5);   // the towns off the match's line that reach this tile (town_paint.gdshaderinc): 0 on most, and always with none sent
+	vec3 tp_dx = vec3(0.0);
+	vec3 tp_dy = vec3(0.0);
+	if (tp_list > 0) {   // (the whole tile goes one way here, so the derivatives have their quad)
+		tp_dx = dFdx(v_q) * (tp_r / length(v_q));
+		tp_dy = dFdy(v_q) * (tp_r / length(v_q));
+	}
 #endif
 	// The border zone (ground_field.gd zone_rows), read for this pixel's own column: the biomes either side (palette ids;
 	// its own both sides outside one) and its place across the zone, stepped in five hard bands. Read here, not passed
@@ -345,6 +352,14 @@ void fragment() {
 		}
 		c = mix(c, st.rgb * tk, st.a * v_street);
 	}
+#ifdef TILE_GROUND
+	// The other towns' paint, by the same tests. Where the match's own line lies through a town, in the depth of its streets, that line's paint is the only one; v_street alone doesn't say so: it goes by the
+	// place along the line, and is as strong half a planet to the side.
+	if (tp_list > 0 && !cb_dug && v_gs < rock_slope.x && v_base >= 0.0 && v_wet <= 0.0 && (v_street <= 0.001 || v_spx.y > tp_first.x || v_spx.y <= tp_first.y)) {
+		vec4 tp_c = tp_paint(normalize(v_q), tp_list, tp_dx, tp_dy);
+		c = mix(c, tp_c.rgb * tk, tp_c.a);
+	}
+#endif
 #ifdef TILE_GROUND
 	if (cb_dug) {
 		// crater bands: the layers, lit by which way the dug face looks (eight flat sides, as Art's crater), the floor darker with its stripes

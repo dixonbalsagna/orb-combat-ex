@@ -1,0 +1,7 @@
+{
+  "schema": "biomes.town-streets/1",
+  "_about": "Streets painted in the towns the first ring does not hold (docs/world/pending/town-streets/CONTRACT.md; read by sim/world/town_streets.gd and the ground shader). Paint only, not hashed. enabled: the town_streets trial row turns it on. styleForce: -1 draws each town's style (0, 1, 2: docs/art/city-ground.md A, B, C) from its place; 0 to 2 forces one. styleNeighbours: how many nearest places a town tries to differ from (0: each town draws its own, so a third of neighbours match).",
+  "enabled": false,
+  "styleForce": -1,
+  "styleNeighbours": 3
+}
