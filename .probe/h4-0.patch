@@ -1,0 +1,327 @@
+diff --git a/qa/beam-houses/count.gd b/qa/beam-houses/count.gd
+new file mode 100644
+index 0000000..8cc61cb
+--- /dev/null
++++ b/qa/beam-houses/count.gd
+@@ -0,0 +1,237 @@
++extends SceneTree
++## Houses felled far off after a beam (Orb, 1 January). Needs the measuring hooks of the same patch (WorldStructures.probe*), which the sim never reads.
++## QA and Balance; made with AI assistance.
++##   godot --headless --path . --script res://qa/beam-houses/count.gd -- [--arms=now,nopush,noreach] [--planets=7,4,5,9] [--forms=1,2,3,4] [--level=medium] [--seed=1300019] [--ticks=10800] [--part=1/4]
++## Arms: now (beam_reach on, pile_beams_push on), nopush (push off), noreach (beam_reach off: the control, it must show more far houses). Switches are set here and read back.
++## The player closes on the nearest enemy, strikes, and fires a beam every 200 ticks, held 2, 20, 45, 75 in turn. Their form and ki are WRITTEN each tick (a probe, not play).
++## A felled house: it fell, or lost its first storey, within 120 ticks of the player's beam release (counted once, to the latest). Past the reach: its nearest face farther
++## from the beam's start than stages.json beamReach.bh for that form, and outside hitBh round the touch. Box: within 12 bh of the player, sideways. On screen: the game's camera.
++
++const BH: float = 75.0
++const ARMS: Dictionary = {"now": [1, true], "nopush": [0, true], "noreach": [1, false]}
++const CAUSES: Array = ["beam", "thrown", "enemy", "send", "house", "else"]   # the beam itself, a body a beam threw, another enemy's fall, the player's own send, a house on it, the rest
++var sum: Dictionary = {}
++var reach: Array = []
++var hit_r: Array = []
++var lines: int = 0
++
++
++func _init() -> void:
++	var a: Dictionary = {}
++	for s in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = s.trim_prefix("--").split("=")
++		if not kv[0] in ["arms", "planets", "forms", "level", "seed", "ticks", "part"] or kv.size() != 2:
++			print("BH| REFUSED: unknown word " + s)
++			quit(3)
++			return
++		a[kv[0]] = kv[1]
++	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/stages.json")).beamReach
++	reach = j.bh
++	hit_r = j.hitBh
++	var arms: PackedStringArray = String(a.get("arms", "now,nopush,noreach")).split(",")
++	var forms: PackedStringArray = String(a.get("forms", "1,2,3,4")).split(",")
++	for arm in arms:
++		if not ARMS.has(arm):
++			print("BH| REFUSED: unknown arm " + arm)
++			quit(3)
++			return
++		for f in range(1, 5):
++			sum[[arm, f]] = _blank()
++	var list: Array = []
++	for planet in String(a.get("planets", "7,4,5,9")).split(","):
++		for f in forms:
++			list.append([int(planet), int(f)])
++	var part: PackedStringArray = String(a.get("part", "1/1")).split("/")
++	for n in range(int(part[0]) - 1, list.size(), int(part[1])):
++		for arm in arms:
++			if not _match(arm, list[n][0], list[n][1], a.get("level", "medium"), int(a.get("seed", "1300019")), int(a.get("ticks", "10800"))):
++				quit(3)
++				return
++	var tot: Dictionary = {}
++	for arm in arms:
++		tot[arm] = _blank()
++		for f in range(1, 5):
++			var r: Dictionary = sum[[arm, f]]
++			for k in r:
++				tot[arm][k] += r[k]
++			if r.beams > 0:
++				_print("%s, form %d" % [arm, f], r)
++		_print("%s, all forms" % arm, tot[arm])
++	var code: int = 0
++	if tot.has("noreach") and tot.has("now"):
++		var c: float = float(tot.noreach.past) / maxf(tot.noreach.beams, 1.0)
++		var n_: float = float(tot.now.past) / maxf(tot.now.beams, 1.0)
++		print("BH| control, beam_reach off: past reach %.3f a beam against %.3f: %s" % [c, n_, "SEEN" if c > n_ else "NOT SEEN"])
++		code = 0 if c > n_ else 1
++	quit(code)
++
++
++func _blank() -> Dictionary:
++	var r: Dictionary = {"beams": 0, "houses": 0, "past": 0, "past_screen": 0, "past_off_screen": 0, "past_out_box": 0}
++	for c in CAUSES:
++		r["all_" + c] = 0
++		r["past_" + c] = 0
++	return r
++
++
++func _print(name: String, r: Dictionary) -> void:
++	var by: PackedStringArray = []
++	var past: PackedStringArray = []
++	for c in CAUSES:
++		by.append("%s %d" % [c, r["all_" + c]])
++		past.append("%s %d" % [c, r["past_" + c]])
++	var per: float = 20.0 / maxf(r.beams, 1.0)
++	print("BHSUM| %s: beams %d, houses %d (%.2f a beam; %s); past reach %d (%s); of those on screen %d, off screen %d, outside the box %d; per 20 beams: past and on screen %.2f, past and off screen %.2f, past and outside the box %.2f" % [
++		name, r.beams, r.houses, float(r.houses) / maxf(r.beams, 1.0), ", ".join(by), r.past, ", ".join(past), r.past_screen, r.past_off_screen, r.past_out_box,
++		r.past_screen * per, r.past_off_screen * per, r.past_out_box * per])
++
++
++func _seen(f: SplitFrame, x: float, y: float, z: float) -> bool:
++	var p: Vector2 = f.screen_pos(0, x, y, z)
++	return p.x >= 0.0 and p.x <= 1280.0 and p.y >= 0.0 and p.y <= 720.0
++
++
++func _match(arm: String, planet: int, form: int, level: String, seed_: int, ticks: int) -> bool:
++	var setup: Dictionary = {"planet": planet, "planetGen": 3, "planetSize": "big", "touch": 3, "start": "crossing", "horde": true, "intro": false, "juggle": true,
++		"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "waves": 8, "aiLevel": level}
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed_, {"p1": false, "p2": true}, setup)
++	var was: bool = WorldStructures.beamReachLive()
++	DirHorde.setPushForce(ARMS[arm][0])
++	WorldStructures.setBeamReach(ARMS[arm][1])
++	if not S.hordeOn or int(S.planetGen) != 3 or DirHorde.beamPushOn() != (ARMS[arm][0] == 1) or WorldStructures.beamReachLive() != ARMS[arm][1]:
++		print("BH| REFUSED: arm %s did not read back (pile %s, generation %d)" % [arm, str(S.hordeOn), int(S.planetGen)])
++		return false
++	var rig := SplitRig.new()
++	rig.swing_view = CamPlaces.piece("swingView")
++	rig.peak_launch = CamPlaces.piece("peakLaunch")
++	rig.launch_director = CamPlaces.piece("launchDirector")
++	rig.close_brawl = CamPlaces.piece("closeBrawl")
++	rig.readable = CamPlaces.piece("readable")
++	rig.split_share = float(CamPlaces.data().get("splitShare", 0.0))
++	rig.follow_through = CamPlaces.piece("followThrough")
++	rig.flight_reveal = CamPlaces.piece("flightReveal")
++	rig.flat_mode = CamPlaces.flat_mode()
++	rig.test_human_slot = 0
++	S.out.fx.clear()
++	rig.reset(S, 1280.0, 720.0)
++	var r: Dictionary = sum[[arm, form]]
++	var beams: Array = []      # the player's releases: {t, x, z, b}
++	var known: Dictionary = {}
++	var origin: Dictionary = {}   # body index -> "beam" or "send": what broke or finished it
++	var done: Dictionary = {}
++	var hold: int = 0
++	var shots: int = 0
++	var quiet: int = 0
++	var t: int = 0
++	var fired0: int = r.beams
++	var houses0: int = r.houses
++	var past0: int = r.past
++	WorldStructures.probeOn = true
++	while t < ticks and S.horde.over == 0:
++		var i := SimIntent.new()
++		var A = S.fighters[0]
++		A.tier = float(form)
++		A.ki = 100.0
++		if not (A.out or A.hd.phase == 7):
++			if hold > 0:
++				i.sigHeld = hold > 1
++				hold -= 1
++			else:
++				var best = null
++				var near: float = 1e18
++				for k in range(2, S.fighters.size()):
++					var e_ = S.fighters[k]
++					if e_.out or e_.hd == null or e_.hd.kind == 0 or int(e_.hd.phase) in [6, 8]:
++						continue
++					var d: float = DirBands.dist(A, e_)
++					if d < near:
++						near = d
++						best = e_
++				if best != null:
++					var dx: float = SimWrap.sdx(A.x, best.x)
++					var dy: float = best.y - A.y
++					var d2: float = SimDetMath.hypot(dx, dy)
++					if d2 > 2.0 * BH:
++						i.mx = clampf(dx / maxf(d2, 1.0), -1.0, 1.0)
++						i.my = clampf(dy / maxf(d2, 1.0), -1.0, 1.0)
++					if A.hd.at == 0 and t % 200 == 30:
++						i.sig = true
++						i.sigHeld = true
++						hold = [2, 20, 45, 75][shots % 4]
++						shots += 1
++						quiet = t + 120
++					elif A.hd.at == 0 and d2 < 4.0 * BH and t >= quiet and t % 14 == 0:
++						i.light = (t / 14) % 3 != 0
++						i.heavy = not i.light
++		WorldStructures.probeLog.clear()
++		SimCore.step(S, [i, SimIntent.new(), null, null, null])
++		t += 1
++		rig.step(S, 1280.0, 720.0, S.out.fx.duplicate())
++		var view: SplitFrame = rig.current()
++		for b in S.beams:
++			if b.A == A and not known.has(b):
++				known[b] = true
++				r.beams += 1
++				beams.append({"t": t, "x": b.ox, "z": float(A.z) if S.depthOn else 0.0, "b": b})
++		for k in range(S.fighters.size()):
++			if S.fighters[k].state == "free":
++				origin.erase(k)
++		for ev in S.out.fx:
++			if ev.type != "cue":
++				continue
++			if ev.kind == "beam_touch":
++				origin[int(ev.actor)] = "beam"
++			elif ev.kind == "horde_break":
++				origin[int(ev.actor)] = "beam" if ev.cause in ["beam", "signature", "shot"] else "send"
++			elif ev.kind == "horde_finish":
++				origin[int(ev.actor)] = "beam" if ev.source == "shot" else "send"
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for n in range(WorldStructures.probeLog.size() - 1, -1, -1):   # the last harm of the tick is the one that did it
++			var rec: Array = WorldStructures.probeLog[n]
++			var b = rec[0]
++			if done.has(b.idx) or (b.alive and not (b.floors >= WorldBrunt.FLOORS_MIN and b.fmask != (1 << int(b.floors)) - 1)):
++				continue
++			done[b.idx] = true
++			if beams.is_empty() or t - beams[-1].t > 120:
++				continue
++			var rel: Dictionary = beams[-1]
++			var who: int = rec[1]
++			var cause: String = "else"
++			if rec[2]:
++				cause = "beam"
++			elif rec[3]:
++				cause = "house"
++			elif who > 0:
++				var o: String = origin.get(who, "send" if S.fighters[who].launchBy == A else "other")
++				cause = "thrown" if o == "beam" else ("send" if o == "send" else "enemy")
++			var R: float = float(reach[form - 1]) * DirBands.BH
++			var touch: float = rel.b.touchX
++			var past: bool = WorldStructures._faceDist(b, rel.x, rel.z) > R and (touch < 0.0 or WorldStructures._faceDist(b, touch, rel.b.touchZ) > float(hit_r[form - 1]) * DirBands.BH)
++			r.houses += 1
++			r["all_" + cause] += 1
++			if not past:
++				continue
++			var half: float = SimBox.halfX(b)
++			var y: float = WorldStructures.baseY(S, b) + b.h * 0.5
++			var screen: bool = _seen(view, b.x, y, b.z) or _seen(view, SimWrap.wrap(b.x - half), y, b.z) or _seen(view, SimWrap.wrap(b.x + half), y, b.z)
++			var box: bool = absf(SimWrap.sdx(A.x, b.x)) - half <= 12.0 * BH
++			r.past += 1
++			r["past_" + cause] += 1
++			r["past_screen" if screen else "past_off_screen"] += 1
++			r.past_out_box += 0 if box else 1
++			if lines < 200:
++				lines += 1
++				print("BHF| %s, planet %d, form %d, %s: %.0f bh from the player, %.0f bh from the beam's start, %s, %s" % [arm, planet, form, cause,
++					WorldStructures._faceDist(b, A.x, float(A.z) if S.depthOn else 0.0) / DirBands.BH, WorldStructures._faceDist(b, rel.x, rel.z) / DirBands.BH,
++					"on screen" if screen else "off screen", "in the box" if box else "outside the box"])
++	WorldStructures.probeOn = false
++	DirHorde.setPushForce(-1)
++	WorldStructures.setBeamReach(was)
++	print("BH| %s planet %d form %d: %d ticks, over %d, player's tier at the end %.0f; beams %d, houses %d, past reach %d" % [arm, planet, form, t, int(S.horde.over), S.fighters[0].tier,
++		r.beams - fired0, r.houses - houses0, r.past - past0])
++	if r.beams == fired0:
++		print("BH| REFUSED: no beam left the player in that match, so it says nothing")
++		return false
++	return true
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index b3f2eb8..b146fdd 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -587,7 +587,9 @@ static func _fightTick(S: SimState, inputs, dtReal: float, dt: float) -> bool:
+ 	for f in S.fighters:
+ 		if S.hordeOn and f.out:
+ 			continue   # the horde: an away body is not stepped (no power fills, no tier rises, no pause from an empty slot)
++		WorldStructures.probeBody = S.fighters.find(f)
+ 		SimFighter.stepFighter(S, f, dt)
++		WorldStructures.probeBody = -1
+ 	if S.pairOn:
+ 		SimPair.step(S, dt)   # held pairs fly from one point (sim/core/pair.gd); the director reads what they met this same tick
+ 	if S.bodyHitOn:
+diff --git a/sim/director/arc.gd b/sim/director/arc.gd
+index 2aba8c7..682f498 100644
+--- a/sim/director/arc.gd
++++ b/sim/director/arc.gd
+@@ -353,7 +353,9 @@ static func _towers(S: SimState, f, c: Dictionary) -> void:
+ 		if _through.is_valid():
+ 			_through.call(S, f, b, f.y, SimWrap.wrap(b.x - signf(f.vx) * b.w * 0.5) if SimBox.square(b) else SimBox.edge(b, float(f.z), signf(f.vx)), signf(f.vx), float(c.towerShare))
+ 		else:
++			WorldStructures.probeBody = S.fighters.find(f)
+ 			WorldStructures.damageBuilding(S, b, float(b.maxhp) * float(c.towerShare), f.launchBy, "burst", f.x, 0.0)
++			WorldStructures.probeBody = -1
+ 
+ 
+ ## The landing's speed is data, so the crater is capped and doesn't read the curve's. It can't end a match by itself.
+diff --git a/sim/world/brunt.gd b/sim/world/brunt.gd
+index 06fdf36..ba634aa 100644
+--- a/sim/world/brunt.gd
++++ b/sim/world/brunt.gd
+@@ -2206,7 +2206,9 @@ static func _splash(S: SimState, f, b, dmg: float, by, evt: float, cx: float, fa
+ 		if absf(SimWrap.sdx(b.x, nb.x)) - (widthX(b) + widthX(nb)) * 0.5 > SPLASH_W * widthX(b) or absf(nb.z - b.z) > SPLASH_Z:
+ 			continue
+ 		f.splashed.append(bi)
++		WorldStructures.probeSplash = true
+ 		WorldStructures.damageBuilding(S, nb, dmg * SPLASH_FRAC, by, "implode", cx, evt)
++		WorldStructures.probeSplash = false
+ 
+ 
+ # ===================================================================== floors: applying a hit and the pancake
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 32455f0..0a64f6a 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -79,6 +79,12 @@ static var _brHit: PackedFloat64Array = PackedFloat64Array()   # units, by form:
+ static var beamHitR: float = -1.0
+ static var beamHitX: float = 0.0
+ static var beamHitZ: float = 0.0
++# measuring only (qa/beam-houses): written here, read by the count tool, never by the sim
++static var probeOn: bool = false
++static var probeBody: int = -1
++static var probeBeam: bool = false
++static var probeSplash: bool = false
++static var probeLog: Array = []
+ 
+ 
+ ## Checks only.
+@@ -96,6 +102,7 @@ static func beamReachLive() -> bool:
+ 
+ ## x: the firer's end. hitX, hitZ: where the beam touched its enemy (hitX < 0: nowhere).
+ static func beamReachOn(S: SimState, A, x: float, hitX: float = -1.0, hitZ: float = 0.0) -> void:
++	probeBeam = true
+ 	if not _stLoaded:
+ 		_stLoad()
+ 	if _brOn and not _brBh.is_empty():
+@@ -109,6 +116,7 @@ static func beamReachOn(S: SimState, A, x: float, hitX: float = -1.0, hitZ: floa
+ 
+ 
+ static func beamReachOff() -> void:
++	probeBeam = false
+ 	beamReach = -1.0
+ 
+ 
+@@ -851,6 +859,8 @@ static func damageBuilding(S: SimState, b, d: float, cause, mode: String = "burs
+ 		d = SimMathx.jmin(d, b.hp - keep * b.maxhp)
+ 	if not b.alive or d <= 0.0:
+ 		return
++	if probeOn:
++		probeLog.append([b, probeBody, probeBeam, probeSplash])
+ 	var s0: int = stage(b)
+ 	var first: bool = WorldCollateral.occupied(S, b)   # lived-in and untouched: this blow empties it
+ 	b.hp -= d
