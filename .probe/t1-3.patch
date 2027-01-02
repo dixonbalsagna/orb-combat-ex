@@ -1,0 +1,13 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index c997a0532..9226ab10c 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1038,7 +1038,7 @@
+       "path": ["juggle", "finish", "line", "slide", "enabled"],
+       "from": false,
+       "to": true,
+-      "needs": ["pile_aimed_finish", "trench_sized", "slide_camera"]
++      "needs": ["pile_aimed_finish", "trench_sized"]
+     },
+     {
+       "id": "pile_stick_height",
