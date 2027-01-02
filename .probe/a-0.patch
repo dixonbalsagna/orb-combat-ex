@@ -1,0 +1,234 @@
+diff --git a/data/render/load.json b/data/render/load.json
+new file mode 100644
+index 0000000..2b864ab
+--- /dev/null
++++ b/data/render/load.json
+@@ -0,0 +1,7 @@
++{
++  "schema": "render.load/1",
++  "_about": "How long a load frame behind the loading screen works (render/core/sim_host.gd). Off: 14 ms (RenderLook.LOAD_STEP_MS), the picture's build steps 30. fill: whole screen refreshes, the count nearest frameMs, less reserveMs for the rest of the frame.",
++  "fill": false,
++  "frameMs": 33.0,
++  "reserveMs": 6.0
++}
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 87fd640..b53ac56 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["load_fill", "slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/main.gd b/render/core/main.gd
+index cbdeb31..601bff0 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -1053,9 +1053,15 @@ func _step_load() -> void:
+ ## panes' programs (render/core/boot.gd).
+ func _step_build() -> void:
+ 	var t0: int = Time.get_ticks_usec()
+-	while not _build_queue.is_empty() and Time.get_ticks_usec() - t0 < int(RenderLook.BOOT_STEP_MS * 1000.0):
++	var fill: bool = SimHost.loadFill()   # data/render/load.json: whole refreshes, as the sim's load frames
++	var most: int = SimHost.loadFillUs() if fill else int(RenderLook.BOOT_STEP_MS * 1000.0)
++	var last: int = 0
++	while not _build_queue.is_empty() and Time.get_ticks_usec() - t0 + last < most:
++		var a: int = Time.get_ticks_usec()
+ 		if (_build_queue[0] as Callable).call():
+ 			_build_queue.pop_front()
++		if fill:
++			last = Time.get_ticks_usec() - a
+ 	if not _build_queue.is_empty():
+ 		return
+ 	ui_hud.hide_loading()
+diff --git a/render/core/sim_host.gd b/render/core/sim_host.gd
+index 9adbe78..7824439 100644
+--- a/render/core/sim_host.gd
++++ b/render/core/sim_host.gd
+@@ -248,12 +248,49 @@ func load_progress() -> float:
+ 
+ ## One frame's slices of the load (SimRun.planetUnitsPerRead units, about 5 ms natively, until RenderLook.LOAD_STEP_MS has gone). When the planet is made the match starts, as new_match would have: the call it was waiting for runs now.
+ ## Returns true when it has started.
++## data/render/load.json "fill" (off on main): a load frame works whole screen refreshes less a reserve for the rest of the frame, and stops before a slice that
++## wouldn't fit, so the loading screen doesn't work 14 ms and then wait for the next refresh. Where a slice stops changes no value.
++static var _load_cfg: Dictionary = {}
++
++
++static func loadCfg() -> Dictionary:
++	if _load_cfg.is_empty():
++		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/render/load.json"))
++		_load_cfg = d if d is Dictionary else {"fill": false}
++	return _load_cfg
++
++
++static func loadFill() -> bool:
++	return loadCfg().get("fill", false) == true
++
++
++## What a filled load frame may work, in microseconds: the refreshes nearest to frameMs at the screen's own rate (60 where it says none), less reserveMs.
++static func loadFillUs() -> int:
++	var hz: float = DisplayServer.screen_get_refresh_rate()
++	if hz < 30.0:
++		hz = 60.0
++	var one: float = 1000.0 / hz
++	var n: int = maxi(1, roundi(float(loadCfg().get("frameMs", 33.0)) / one))
++	return int(maxf(RenderLook.LOAD_STEP_MS, float(n) * one - float(loadCfg().get("reserveMs", 6.0))) * 1000.0)
++
++
++## Whether this frame's load stops after the slice just done, which began at `a`: off, once LOAD_STEP_MS has gone since `t0`; filled, when one more such
++## slice would pass what the frame may work.
++static func loadSpent(t0: int, a: int) -> bool:
++	var now: int = Time.get_ticks_usec()
++	if not loadFill():
++		return now - t0 >= int(RenderLook.LOAD_STEP_MS * 1000.0)
++	return now - t0 + (now - a) >= loadFillUs()
++
++
+ func load_step() -> bool:
+ 	if load_job == null and match_job != null:   # the match's own start: pieces until the frame's load time (RenderLook.LOAD_STEP_MS) is spent, as the planet's load does (a planet's world is many small pieces, a unit a piece)
+ 		var tm: int = Time.get_ticks_usec()
++		var am: int = tm
+ 		while not match_job.step():
+-			if Time.get_ticks_usec() - tm >= int(RenderLook.LOAD_STEP_MS * 1000.0):
++			if loadSpent(tm, am):
+ 				return false
++			am = Time.get_ticks_usec()
+ 		match_job = null
+ 		_started(_start_args[0], _start_args[1])
+ 		_start_args = []
+@@ -261,9 +298,11 @@ func load_step() -> bool:
+ 	if load_job == null:
+ 		return false
+ 	var t0: int = Time.get_ticks_usec()
++	var a: int = t0
+ 	while not load_job.step(SimRun.planetUnitsPerRead):
+-		if Time.get_ticks_usec() - t0 >= int(RenderLook.LOAD_STEP_MS * 1000.0):
++		if loadSpent(t0, a):
+ 			return false
++		a = Time.get_ticks_usec()
+ 	var call: Array = _load_call
+ 	load_job = null
+ 	_load_call = []
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 53a6a42..83eb664 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -320136,6 +320136,54 @@
+         "pointer": "/ramp/top"
+       }
+     },
++    {
++      "id": "render-load-fill-required",
++      "schema": "render-load.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/fill"
++          ],
++          "file": "data/render/load.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-load-unknown-key",
++      "schema": "render-load.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/render/load.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "render-load-fill-type",
++      "schema": "render-load.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/fill": 1
++          },
++          "file": "data/render/load.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/fill"
++      }
++    },
+     {
+       "id": "render-streets-laid-required",
+       "schema": "render-streets.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 7e5367c..3ac05d0 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -475,6 +475,10 @@
+       "match": "data/render/still-ground.json",
+       "schema": "render-still-ground.schema.json"
+     },
++    {
++      "match": "data/render/load.json",
++      "schema": "render-load.schema.json"
++    },
+     {
+       "match": "data/render/streets.json",
+       "schema": "render-streets.schema.json"
+diff --git a/tools/schemas/render-load.schema.json b/tools/schemas/render-load.schema.json
+new file mode 100644
+index 0000000..15a539b
+--- /dev/null
++++ b/tools/schemas/render-load.schema.json
+@@ -0,0 +1,16 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/render-load",
++  "title": "render.load/1",
++  "description": "data/render/load.json: how long a load frame works (render/core/sim_host.gd, render/core/main.gd). Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "patternProperties": { "^_": {} },
++  "additionalProperties": false,
++  "required": ["schema", "fill", "frameMs", "reserveMs"],
++  "properties": {
++    "schema": { "const": "render.load/1" },
++    "fill": { "type": "boolean" },
++    "frameMs": { "type": "number", "minimum": 16, "maximum": 80 },
++    "reserveMs": { "type": "number", "minimum": 0, "maximum": 20 }
++  }
++}
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 4522919..d41d17c 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1788,6 +1788,17 @@
+     {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true},
+     {"id": "sign_off_globe", "what": "The planet map no longer lies over the Transform sign: where the sign's higher place would be on the map, it stands just under the map instead.", "owner": "UI (docs/ui/hud-spec.md section 31)", "file": "ui/data/features.json", "path": ["features", "sign_off_globe"], "from": false, "to": true},
+     {"id": "start_level_mark", "what": "On the Pile-On setup page, a difficulty or enemy attack speed that is not the usual one stands out on the card: bigger, in a box. Hosting over a network, you can set the difficulty there too.", "owner": "UI (docs/ui/pending/sprint-0101)", "file": "ui/data/features.json", "path": ["features", "start_level_mark"], "from": false, "to": true},
+-    {"id": "water_follows", "what": "Water no longer stays behind over dry land after the fight has travelled round the planet, where shots splashed on nothing.", "owner": "Simulation (Orb, 1 January 2027; sim/core/swing.gd, sim/world/water.gd)", "file": "data/fight/swing.json", "path": ["waterFollows"], "from": false, "to": true}
++    {"id": "water_follows", "what": "Water no longer stays behind over dry land after the fight has travelled round the planet, where shots splashed on nothing.", "owner": "Simulation (Orb, 1 January 2027; sim/core/swing.gd, sim/world/water.gd)", "file": "data/fight/swing.json", "path": ["waterFollows"], "from": false, "to": true},
++    {
++      "id": "load_fill",
++      "what": "A match loads sooner: behind the loading screen the game works for most of each frame instead of working briefly and waiting for the screen.",
++      "owner": "Performance (2 January; render/core/sim_host.gd, render/core/main.gd)",
++      "file": "data/render/load.json",
++      "path": [
++        "fill"
++      ],
++      "from": false,
++      "to": true
++    }
+   ]
+ }
