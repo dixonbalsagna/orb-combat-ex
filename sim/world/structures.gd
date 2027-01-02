@@ -62,7 +62,66 @@ static func stagesErrors() -> Array:
 static func stagesHash() -> String:
 	if not _stLoaded:
 		_stLoad()
-	return _stHash + "+undermine:" + str(_umDrop) if _umOn else _stHash
+	var h: String = _stHash + "+undermine:" + str(_umDrop) if _umOn else _stHash
+	return h + "+beamreach:" + str(_brBh) + str(_brHit) if _brOn else h
+
+
+## ---- beam_reach (stages.json beamReach): past its form's reach from the firer a beam scars a house and fells none, its own digging included ----
+static var _brOn: bool = false
+static var _brBh: PackedFloat64Array = PackedFloat64Array()   # units, by form
+# Set by DirBeam around a beam's own harm and cleared in the same call: never carried over a tick. beamReach < 0: no limit.
+static var beamReach: float = -1.0
+static var beamFromX: float = 0.0
+static var beamFromZ: float = 0.0
+static var _brHit: PackedFloat64Array = PackedFloat64Array()   # units, by form: the circle round where it touched its enemy
+static var beamHitR: float = -1.0
+static var beamHitX: float = 0.0
+static var beamHitZ: float = 0.0
+
+
+## Checks only.
+static func setBeamReach(on: bool) -> void:
+	if not _stLoaded:
+		_stLoad()
+	_brOn = on
+
+
+static func beamReachLive() -> bool:
+	if not _stLoaded:
+		_stLoad()
+	return _brOn
+
+
+## x: the firer's end. hitX, hitZ: where the beam touched its enemy (hitX < 0: nowhere).
+static func beamReachOn(S: SimState, A, x: float, hitX: float = -1.0, hitZ: float = 0.0) -> void:
+	if not _stLoaded:
+		_stLoad()
+	if _brOn and not _brBh.is_empty():
+		beamReach = _brBh[clampi(int(A.tier) - 1, 0, _brBh.size() - 1)]
+		beamFromX = x
+		beamFromZ = float(A.z) if S.depthOn else 0.0
+		var k: int = clampi(int(A.tier) - 1, 0, _brHit.size() - 1)
+		beamHitR = _brHit[k] if hitX >= 0.0 and k >= 0 else -1.0
+		beamHitX = hitX
+		beamHitZ = hitZ
+
+
+static func beamReachOff() -> void:
+	beamReach = -1.0
+
+
+const PAST_KEEP: float = 0.25   # a building past the limit is left at this share of its hit points
+
+
+## Is b past the beam's harm: its nearest face farther from the firer than the reach, and outside the circle round the touch?
+static func pastReach(b) -> bool:
+	if beamReach < 0.0 or _faceDist(b, beamFromX, beamFromZ) <= beamReach:
+		return false
+	return beamHitR < 0.0 or _faceDist(b, beamHitX, beamHitZ) > beamHitR
+
+
+static func _faceDist(b, x: float, z: float) -> float:
+	return SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z - z) - SimBox.halfZ(b)))
 
 
 ## ---- a small house whose ground is dug away (stages.json undermine; rulings-2026-12-22.md section 11) ----
@@ -177,7 +236,7 @@ static func undermined(S: SimState, x: float, reach: float, cause) -> int:
 		if absf(SimWrap.sdx(x, b.x)) - 0.5 * b.w > reach:
 			continue
 		# (No cut by depth: it measured from the fight's line, not from the hole, so a row of houses behind the line was never asked. holeDrop reads the ground at the house's own depth.)
-		if holeDrop(S, bi, b) <= _umDrop:
+		if pastReach(b) or holeDrop(S, bi, b) <= _umDrop:   # (beam_reach: a beam's digging past its reach takes no house)
 			continue
 		damageBuilding(S, b, b.hp, cause, "burst", x, 0.0)
 		fell += 1
@@ -245,8 +304,17 @@ static func _stLoad() -> void:
 	var um: Dictionary = j.get("undermine", {})
 	_umOn = bool(um.get("enabled", false))
 	_umDrop = float(um.get("dropBh", 1.0)) * BH
+	var br: Dictionary = j.get("beamReach", {})
+	_brOn = bool(br.get("enabled", false))
+	_brBh = PackedFloat64Array()
+	for v in br.get("bh", []):
+		_brBh.append(float(v) * BH)
+	_brHit = PackedFloat64Array()
+	for v in br.get("hitBh", []):
+		_brHit.append(float(v) * BH)
 	var kept: Dictionary = j.duplicate()
 	kept.erase("undermine")   # its part of the hash is added by stagesHash, only while on
+	kept.erase("beamReach")   # the same
 	var h := SimHash.Hasher.new()
 	h.text("biomes.stages")
 	FighterData._canon(h, kept)
@@ -960,16 +1028,16 @@ static func packArea(S: SimState, f, by, x: float, y: float, r0: float, dmg: flo
 	_spare = -1
 
 
-static func damageArea(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area") -> int:
+static func damageArea(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area", zAt: float = NAN) -> int:
 	SimField.far()
 	WorldCollateral.shelterScope(1)   # every scatter in it asks for shelter from x: its candidates are read once (WorldCollateral.shelter)
-	var r: int = _damageAreaRead(S, x, y, r0, dmg, cause, beam, evt, capLeft, keep, reachMul, treeMode)
+	var r: int = _damageAreaRead(S, x, y, r0, dmg, cause, beam, evt, capLeft, keep, reachMul, treeMode, zAt)
 	WorldCollateral.shelterScope(-1)
 	SimField.near()
 	return r
 
 
-static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area") -> int:
+static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: float, cause, beam: bool = false, evt: float = 0.0, capLeft: int = -1, keep: float = 0.0, reachMul: float = -1.0, treeMode: String = "area", zAt: float = NAN) -> int:
 	var levelled: int = 0
 	S.world.fallTick = -1.0
 	var tf: float = 1.0
@@ -994,7 +1062,13 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 		var d: float = absf(SimWrap.sdx(x, b.x)) - b.w / 2.0
 		if d > r:
 			continue
-		if S.depthOn and not beam:
+		if not is_nan(zAt) and not S.depthOn:   # with depth on a beam has no depth of its own yet (oz, zs are never set): the rule below measures from the firer
+			# A beam's pass (craters.json beamDepth): it harms what it passes near, measured from its own depth at the spot, not every row behind it.
+			var bg: float = maxf(0.0, absf(zAt - b.z) - SimBox.halfZ(b)) / WorldCraters.beamDepthReach(int(cause.tier) if (cause != null and "tier" in cause) else 1)
+			d = SimDetMath.hypot(maxf(d, 0.0), bg)
+			if d > r:
+				continue
+		elif S.depthOn and not beam:
 			# L3: a blast reaches a building by its distance in plan, from the blast's depth to the footprint's nearest point
 			var gz: float = maxf(0.0, absf(zc - b.z) - b.d * 0.5)
 			d = SimDetMath.hypot(maxf(d, 0.0), gz)
@@ -1013,6 +1087,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 		var kp: float = keep if (capLeft >= 0 and levelled >= capLeft and not own) else 0.0
 		if inRing and ringCap >= 0 and ringLevelled >= ringCap:
 			kp = RING_KEEP
+		if pastReach(b):   # beam_reach: scarred and left standing
+			kp = maxf(kp, maxf(keep, PAST_KEEP))   # a blow that carries no keep of its own leaves it standing too
 		var dd: float = dmg * (1.0 - SimMathx.jclamp(d / r, 0.0, 1.0) * 0.7)
 		var lv: float = leaveFrac()
 		if not beam and lv > 0.0 and b.hp > lv * b.maxhp * 1.0001:   # a blast cannot finish a standing building (stages.json leaveFrac): it leaves it at that share and the next blast takes it (the factor: what the first blast left can sit a rounding bit above the cap, and the second must still finish it)
@@ -1042,9 +1118,20 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 	return levelled
 
 
+## A beam's own depth at a point of its path, or NAN with craters.json beamDepth off (the depth rules as before). b null: a blast with no live beam, on the fight's
+## plane. A beam's depth is its origin's (oz) and its change along it (zs).
+static func beamZ(b, x: float, y: float) -> float:
+	if not WorldCraters.parsed().has("beamDepth"):
+		return NAN
+	if b == null:
+		return 0.0
+	return float(b.oz) + float(b.zs) * SimDetMath.hypot(SimWrap.sdx(b.ox, x), y - b.oy)
+
+
 ## sf, capLeft and keep (the beam tier gate): the structure-damage factor and the cap of the beam this blast belongs to,
 ## passed to damageArea. Returns the number of buildings levelled.
-static func explode(S: SimState, x: float, y: float, r: float, cause, sf: float = 1.0, capLeft: int = -1, keep: float = 0.0) -> int:
+## zAt: the beam's depth where it ends (beamZ; NAN: as before).
+static func explode(S: SimState, x: float, y: float, r: float, cause, sf: float = 1.0, capLeft: int = -1, keep: float = 0.0, zAt: float = NAN) -> int:
 	SimFx.spark(S, x, y, 26, "#fff1b5", 900.0)
 	SimFx.ring(S, x, y, r * 2.6, "#ffe2a0", 0.5, 20.0)
 	SimFx.ring(S, x, y, r * 1.5, "#ff8a3d", 0.7, 10.0)
@@ -1053,7 +1140,7 @@ static func explode(S: SimState, x: float, y: float, r: float, cause, sf: float 
 	# The crater digs first, then the buildings it reaches are levelled and their heaps added.
 	if y < WorldTerrain.groundY(S, x) + r:
 		WorldCrater.dig(S, x, WorldCrater.explodeEnergy(cause.tier), cause, "beam", 0.0, 1.0, true)
-	var levelled: int = damageArea(S, x, y, r * 1.8, (130.0 + cause.tier * 110.0) * sf, cause, false, 0.0, capLeft, keep)
+	var levelled: int = damageArea(S, x, y, r * 1.8, (130.0 + cause.tier * 110.0) * sf, cause, false, 0.0, capLeft, keep, -1.0, "area", zAt)
 	SimFx.shake(S, 16.0, x)
 	SimClock.hold(S, 0.08, cause)
 	return levelled

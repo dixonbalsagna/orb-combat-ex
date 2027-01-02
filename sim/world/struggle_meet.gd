@@ -225,7 +225,8 @@ static func ring(S: SimState, ev: Dictionary, frac: float) -> Dictionary:
 			best = f
 			bestCap = maxi(1, int(SimMathx.jround(float(f.ld.beamLevelCapShare[ix]) * float(WorldStructures.ringCount(S)))))
 	# one ring is one hit, by the stronger of the two beams: the same call a beam's blast makes (a standing building is left at leaveFrac of its hit points, the next ring may take it)
-	hurt = WorldStructures.damageArea(S, x, y, r, bestD, best, false, 0.0, bestCap, 0.25, 1.0, "none")
+	var zAt: float = float(ev.get("z", 0.0)) if WorldCraters.parsed().has("beamDepth") else NAN   # craters.json beamDepth: the ring harms what is near it, from its own depth
+	hurt = WorldStructures.damageArea(S, x, y, r, bestD, best, false, 0.0, bestCap, 0.25, 1.0, "none", zAt)
 	SimFx.cue(S, S.fighters[int(ev.a.slot)], "struggle_ring", "", "")
 	var e = S.out.fx[S.out.fx.size() - 1]
 	e.x = x

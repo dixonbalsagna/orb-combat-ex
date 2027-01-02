@@ -634,6 +634,9 @@ static func deepen(S: SimState, x: float, cause, k: float, z: float = NAN) -> fl
 ## vk is the variant's [depth factor, width factor]: its row's scorch in data/combat/sigvariants.json, which the
 ## director passes; [1, 1] is the plain groove. variant is the name the scorch event carries.
 static func scorch(S: SimState, x: float, P: float, variant: String, cause, z: float = NAN, vk: Array = [1.0, 1.0]) -> void:
+	var by: Array = WorldCraters.beamGroove(int(cause.tier) if (cause != null and "tier" in cause) else int(round(P)))   # the groove by the firer's form (craters.json beamGroove; off: empty)
+	if not by.is_empty():
+		vk = [float(vk[0]) * float(by[0]), float(vk[1]) * float(by[1])]
 	SimField.far()
 	_scorchRead(S, x, P, variant, cause, z, vk)
 	SimField.near()
@@ -659,6 +662,9 @@ static func _scorch(S: SimState, x: float, P: float, variant: String, cause, vk:
 	var hw: float = (SCORCH_HW0 + SCORCH_HW_P * P) * vk[1]
 	var depth: float = (SCORCH_D0 + SCORCH_D_P * P) * vk[0]
 	var inten: float = clampf(SCORCH_INT0 + SCORCH_INT_P * P, 0.0, 1.0)
+	var byW: Array = WorldCraters.beamGroove(int(cause.tier) if (cause != null and "tier" in cause) else int(round(P)))
+	if not byW.is_empty():   # the view reads a groove's width back from its burn (render/core/ground_field.gd groove_half): burn as the narrower beam would
+		inten = clampf(SCORCH_INT0 + SCORCH_INT_P * ((SCORCH_HW0 + SCORCH_HW_P * P) * float(byW[1]) - SCORCH_HW0) / SCORCH_HW_P, 0.0, 1.0)
 	var y0: float = WorldTerrain.groundY(S, x)
 	var stored: bool = false
 	if S.planetGen >= 3 and "store" in S:   # gen 3: the sample is also a record at a planet point (burn and groove); S.scorch below is written as ever and laid again from the store after a swing (WorldStore.layScorch); with a frame the groove is the store's, not S.deform's

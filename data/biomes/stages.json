@@ -13,5 +13,11 @@
     "_about": "A small house whose ground is dug away breaks with it (docs/design/rulings-2026-12-22.md section 11). enabled: on, a house under five floors (not a landmark) whose ground under its middle or a side is more than dropBh body heights below what it was built on falls on the tick of the dig, whatever its hit points; a beam's level limit does not count it. A felled pack body's landing or blast at tiers 1 and 2 breaks none. Folded into a replay's data hash only when on.",
     "enabled": false,
     "dropBh": 1.0
+  },
+  "beamReach": {
+    "_about": "beam_reach: past this far from the one who fired it (body heights, to the house's nearest face; by form 1 to 4) a beam scars a house and fells none, and its digging takes no house. hitBh: a house may also fall this near the point where the beam touched its enemy. Folded into a replay's data hash only when on.",
+    "enabled": false,
+    "bh": [10, 14, 20, 28],
+    "hitBh": [4, 5, 6, 8]
   }
 }
