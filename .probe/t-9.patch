@@ -1,0 +1,337 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index db55ea0..6bed437 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -902,6 +902,8 @@ jobs:
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/spoils_check.gd'
+       - name: 'A long charge hits everybody around (Pile-On, horde.json chargeAround: who is within reach at the second and third flash, for how much, how they leave, on a miss too, and never a partner, a beaten body, the ground or a house; staged, with the switch off and the first flash as the controls, and in whole runs; Combat)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/charge_around_check.gd'
++      - name: 'An aimed B is never weaker (Pile-On, horde.json juggle.finish.breakAtLeast: the same moment with the stick pointed and at rest, each form and flash; what stays; the switch off is the control; Combat)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/aimed_b_check.gd'
+       - name: 'Body hits (Pile-On: what a sent body does to another it touches: who is hit, from what speed, broken, off its feet and back, knocked, pushed or sent on, never a player, and a send into a building still gets there; each touch staged; Encounter, about 2 min)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/body_hit_check.gd'
+       - name: 'Body contact (Pile-On: a body in flight meets another along its whole path, at any speed and across the seam; the sent one loses by how square it was; once a flight, through a change of slot and a rewind; switched off, nothing changes)'
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 93ff1dc..ae73bd7 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -115,6 +115,7 @@
+   "juggle": {"enabled": false, "hangGrav": 0.6, "hangTicks": 40, "fullPaceFrom": 900, "paceFloor": 0.25, "reboundKeep": 0.6, "slam": {"speed": 2000.0, "bh": 6}, "send": {"light": {"bh": 1, "riseDeg": 60}, "medium": {"bh": 2, "riseDeg": 42}, "heavy": {"bh": 3, "riseDeg": 30}}, "stickUpRiseDeg": 75, "stickDownRiseDeg": -45, "coneDeg": 20, "popBh": 0.5, "popRiseDeg": 70, "plannerShare": {"heavy": 0.5, "level1": 0.5, "level2": 0.75, "level3": 1}, "windowTicks": 45, "rehitMul": 0.85, "capBlows": 6, "capTicks": 150, "ceilingBh": 1, "bounceBh": 1.5, "ground": {"windowTicks": 30, "blows": 3, "bounceBh": 0.5, "windows": 1}, "finish": {
+     "enabled": false, "closingBlow": false, "holdLevel": 2, "downTicks": 210, "toward": "across", "stickPast": 0.3,
+     "straightDeg": {"upDown": 28, "toward": 28}, "sendBack": false, "breakAim": false, "ownLast": false, "upAgain": false,
++    "breakAtLeast": false, "_breakAtLeast": "(off) a charged blow aimed across, past the striker or down and away that breaks a body sends it no slower than the same blow let go with the stick at rest, which has no fullMax (juggle.plannerShare of the launch speed: the faster of the two at forms 3 and 4). Up, the spike, a low body's slide and every last hit stay (Game Design, docs/design/what-a-charge-buys.md, An aimed B is never weaker than one that isn't). It needs breakAim",
+     "share": {"light": [0.5, 0.35], "heavy": [0.7, 0.5], "level2": [0.85, 0.6], "level3": [1.0, 0.7]}, "fullMax": 2800, "fullMaxUp": 2200,
+     "pick": {"base": 10, "suits": 2, "into": 14, "partner": 4, "noise": 12, "repeat": [8, 4], "lowBh": 2, "highBh": 6,
+       "suitsAt": {"low": "up", "middle": "across", "high": "downAway"}, "forward": ["across", "downAway", "into"]},
+diff --git a/sim/director/finish.gd b/sim/director/finish.gd
+index 9c363ef..80a7c0c 100644
+--- a/sim/director/finish.gd
++++ b/sim/director/finish.gd
+@@ -590,7 +590,7 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r:
+ 			var ur: Array = c.riseDeg.up
+ 			plan = _line(float(ur[0]) + (float(ur[1]) - float(ur[0])) * _draw(S, s, at) if way == UP else float(c.riseDeg.upAway), hx)
+ 		ACROSS:
+-			v = float(sh[0]) * minf(full, float(c.fullMax))
++			v = _levelSpeed(S, A, r, fin)
+ 			if not isLow:
+ 				line = _sendDeg(S, A, M, hx, v, t)
+ 				plan = _line(float(line[0]), hx)
+@@ -599,11 +599,11 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r:
+ 				v = float(c.line.low.speed[r])
+ 				plan = _line(_pastDeg(S, M, hx, v), hx)
+ 			else:
+-				v = float(sh[0]) * minf(full, float(c.fullMax))
++				v = _levelSpeed(S, A, r, fin)
+ 				line = _sendDeg(S, A, M, hx, v, t)
+ 				plan = _line(float(line[0]), hx)
+ 		DOWN_AWAY:
+-			v = float(sh[0]) * minf(full, float(c.fullMax))
++			v = _levelSpeed(S, A, r, fin)
+ 			var dr: Array = c.line.downAway
+ 			plan = _line(float(dr[0]) + (float(dr[1]) - float(dr[0])) * _draw(S, s, at), hx)
+ 	if isLow:   # along the ground, down and away the same
+@@ -630,6 +630,27 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r:
+ 	return {"way": way, "low": isLow, "plan": plan, "v": v, "high": bool(line[1]), "slide": slide}
+ 
+ 
++## The speed of a send across, past the striker or down and away, by the blow's row. A finish's: its share of what the player has, fullMax at most, so it stays in the picture. A break's (fin
++## false: sendBroken, always a charged blow) with finish.breakAtLeast on is never under what the same blow let go with the stick at rest sends with, which has no such limit (DirHorde._send by
++## _launchShare): at forms 3 and 4 that's the faster one (Game Design, what-a-charge-buys.md: "An aimed B is never weaker than one that isn't"). DirHorde.beamSpeed goes by the same two.
++static func _levelSpeed(S: SimState, A, r: int, fin: bool) -> float:
++	var v: float = float(cfg().share[ROWS[r]][0]) * minf(SimPower.fullSpeed(A), float(cfg().fullMax))
++	if fin or not S.powerOn or not breakAtLeast():
++		return v
++	return maxf(v, SimPower.speed(A, SimPower.share("koFallback")) * DirHorde._launchShare(r))   # (r: a charged blow's row is its level)
++
++
++static var _leastForce: int = -1   # tools: -1 the data's switch (finish.breakAtLeast), 0 off, 1 on
++
++
++static func setBreakAtLeastForce(v: int) -> void:
++	_leastForce = v
++
++
++static func breakAtLeast() -> bool:
++	return bool(cfg().get("breakAtLeast", false)) if _leastForce < 0 else _leastForce == 1
++
++
+ static func _leave(S: SimState, A, M, p: Dictionary, at: int, what: String = "finish ") -> void:
+ 	SimFx.launchPlan(S, A, M, what + NAMES[int(p.way)] + (" low" if p.low else ""), String(p.plan.name))   # the debug feed's line
+ 	DirLaunch.doLaunch(S, A, M, p.plan, forceFor(S, A, M, p.plan, float(p.v)), false, (at * 4 + S.fighters.find(A)) & 0x3fffffff)
+diff --git a/sim/director/tools/aimed_b_check.gd b/sim/director/tools/aimed_b_check.gd
+new file mode 100644
+index 0000000..40ad8a1
+--- /dev/null
++++ b/sim/director/tools/aimed_b_check.gd
+@@ -0,0 +1,239 @@
++extends SceneTree
++## A charged B aimed by the left stick is never weaker than the same B let go with the stick at rest (Game Design, docs/design/what-a-charge-buys.md; horde.json juggle.finish.breakAtLeast, off on main):
++##   godot --headless --path . --script res://sim/director/tools/aimed_b_check.gd
++## One staged moment, an enemy in the air a body height ahead with one point of toughness left, played again for every form, power and flash: the stick at rest (several of the planner's picks),
++## across, back past the player, and down and away. Judged: the speed the send was given, before a launch stretches its level part (a level send gains by that and a steep one doesn't). The control is the switch off,
++## which has to be slower at forms 3 and 4. Then what stays as it is: up, straight down, an enemy low over the ground, a last hit; and a beam of the same flash, which goes by the same two speeds.
++
++const PLAYS: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
++const BH: float = 75.0
++const HOLD: Array = [3, 14, 30, 48]
++const REST: Array = [0.0, 0.0]
++const ACROSS: Array = [1.0, 0.0]
++const DOWN_AWAY: Array = [0.75, -0.75]
++const PAST: Array = [-1.0, 0.0]
++
++var fails: int = 0
++var checks: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	checks += 1
++	if not c:
++		fails += 1
++	print(("ok    " if c else "FAIL  ") + what)
++
++
++## Seat 0 in the air over its start, the bodies [x, y, kind] bh from it, everybody still and the pack's turns shut (horde_check.gd's _stage).
++func _stage(bodies: Array, extra: Dictionary = {}) -> SimState:
++	var su: Dictionary = PLAYS.duplicate(true)
++	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
++	su.merge(extra, true)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 21, {"p1": false, "p2": true}, su)
++	for _t in range(40):
++		SimCore.step(S, [SimIntent.new(), null, null, null, null])
++	var R = S.horde
++	R.rest = 0
++	R.wave = maxi(R.wave, 1)
++	R.mix = PackedInt32Array([0, 0, 0])
++	R.up = 99
++	var A = S.fighters[0]
++	var top: float = -INF
++	for j in range(-24, 25):
++		top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(A.x + float(j) * 100.0)))
++	A.y = top + 12.0 * BH
++	A.face = 1.0
++	for n in range(3):
++		var k: int = SimHorde.seats + n
++		var f = S.fighters[k]
++		if n < bodies.size():
++			var b: Array = bodies[n]
++			SimHorde.fresh(S, k, String(SimHorde.packCfg(int(b[2])).fighter), SimWrap.wrap(A.x + float(b[0]) * BH), A.y + float(b[1]) * BH)
++			f.out = false
++			SimHorde.clearBody(f.hd)
++			f.hd.kind = int(b[2])
++			f.hd.worth = 500.0
++			S.horde.mark[k] = 0
++		elif not f.out:
++			DirHorde._away(S, k, "check")
++	for i in range(R.lane.size()):
++		R.lane[i] = S.tick + 100000
++	for k in range(S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out:
++			continue
++		f.vx = 0.0
++		f.vy = 0.0
++		f.rush = null
++		f.state = "free"
++		f.stunTicks = 0
++		f.hd.at = 0
++		f.hd.t = 0
++		f.hd.buf = 0
++		if k >= SimHorde.seats:
++			f.hd.phase = 5
++			f.hd.t = S.tick + 100000
++	A.ki = 100.0
++	A.hp = A.maxhp
++	S.out.fx.clear()
++	S.out.feed.clear()
++	return S
++
++
++## A B held to flash st at form tier and power, let go with the stick at `at`, the switch v: {lvl: the flash it went at, v: the send's own speed, deg: its rise, up: it went up, say: the way or plan}.
++## felled: the run's falls so far, which the planner's draws are keyed on. low: both stand on the ground.
++func _blow(st: int, tier: int, power: float, at: Array, v: int, felled: int = 0, low: bool = false) -> Dictionary:
++	DirFinish.setBreakAtLeastForce(v)
++	var S := _stage([[1.0, 0.0, 1]], {"juggle": true, "bodyHit": true})
++	var A = S.fighters[0]
++	var M = S.fighters[SimHorde.seats]
++	A.tier = tier
++	M.hd.worth = 1.0
++	S.horde.felled = felled
++	S.horde.mark[0] = SimHorde.seats
++	DirHorde._ts(A, DirHorde.T_ON, 1)
++	if low:
++		A.x = _soil
++		A.y = SimFighter.floorFor(S, A, A.x, A.z)
++		M.x = SimWrap.wrap(A.x + BH)
++		M.y = SimFighter.floorFor(S, M, M.x, M.z)
++	var r := {"lvl": -1, "v": 0.0, "deg": 0.0, "say": "", "up": false, "beam": 0.0, "broke": false}
++	var since: int = -1
++	for t in range(int(HOLD[st]) + 80):
++		A.power = power
++		A.ki = 100.0
++		if not r.broke:
++			M.hd.phase = 5
++			M.hd.t = S.tick + 1000
++		var i := SimIntent.new()
++		i.mode = 0
++		i.sig = t == 0
++		i.sigHeld = t < int(HOLD[st])
++		i.mx = float(at[0]) if t >= int(HOLD[st]) else 0.0
++		i.my = float(at[1]) if t >= int(HOLD[st]) else 0.0
++		r.beam = DirHorde.beamSpeed(A, st)
++		SimCore.step(S, [i, null, null, null, null])
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "horde_charge" and String(e.text) == "release":
++				r.lvl = int(e.source)
++			elif e.type == "launch_plan":
++				r.say = String(e.chosen)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if r.broke or DirHorde.broken(M) or M.hd.phase == 6:
++			r.broke = true
++			since += 1
++			var vx: float = (M.vx / maxf(M.launchT, 1e-6)) if M.state == "launched" else (M.jug.vx if M.jug != null else 0.0)
++			var vy: float = M.vy if M.state == "launched" else (M.jug.vy if M.jug != null else 0.0)
++			r.v = SimDetMath.hypot(vx, vy)
++			r.deg = atan2(vy, absf(vx)) * 180.0 / SimMathx.PI
++			r.up = vy > 0.9 * r.v
++			if r.v > 0.0 or since >= 8:
++				break   # (a spike starts to move a tick or more after its blow)
++	SimCore.dispose(S)
++	DirFinish.setBreakAtLeastForce(-1)
++	return r
++
++
++var _soil: float = 0.0
++
++
++func _rules(on: bool) -> bool:
++	DirBeamMove.setForce(1 if on else -1)
++	DirHorde.setChargeForce(1 if on else -1)
++	DirHorde.setPushForce(1 if on else -1)
++	DirBeamMove.setStrikeForce(1 if on else -1)
++	DirHorde.setToughForce(1 if on else -1)
++	DirFinish.force = 1 if on else -1
++	if on:
++		SimHorde.data().juggle.finish["breakAim"] = true   # (this run's own copy of the data)
++		SimHorde.data().juggle.finish["sendBack"] = true   # (back past the player)
++	return DirHorde.chargeOn() and DirBeamMove.strikeOn()
++
++
++func _same() -> void:
++	var slower: Dictionary = {1: 0, 2: 0, 3: 0, 4: 0}   # the switch off: aimed sends slower than the one at rest, by form
++	for c in [[1, 0.0], [1, 100.0], [2, 0.0], [2, 100.0], [3, 0.0], [3, 100.0], [4, 0.0], [4, 100.0]]:
++		for st in [1, 2, 3]:
++			var rest: float = 0.0
++			var picks: Array = []
++			var lvl: int = -1
++			for fe in [0, 1, 2, 3]:
++				var q: Dictionary = _blow(st, c[0], c[1], REST, 1, fe)
++				lvl = int(q.lvl)
++				rest = maxf(rest, q.v)
++				picks.append("%s %.0f" % [q.say, q.v])
++			if lvl != st:
++				print("  form %d, power %.0f: no flash %d there (it goes at %d)" % [c[0], c[1], st, lvl])
++				continue
++			for w in [["across", ACROSS], ["back past the player", PAST], ["down and away", DOWN_AWAY]]:
++				var on: Dictionary = _blow(st, c[0], c[1], w[1], 1)
++				var off: Dictionary = _blow(st, c[0], c[1], w[1], 0)
++				slower[c[0]] += 1 if off.v < 0.999 * rest else 0
++				ok(on.v >= 0.999 * rest and on.v >= 0.999 * off.v and absf(on.v / maxf(1.0, on.beam) - 1.0) < 0.01, "form %d, power %.0f, flash %d, %s: %.0f a second at %.0f degrees; the stick at rest %.0f at most (%s); a beam of that flash %.0f; off %.0f at %.0f degrees%s" % [
++					c[0], c[1], st, w[0], on.v, on.deg, rest, ", ".join(picks), on.beam, off.v, off.deg, " (slower)" if off.v < 0.999 * rest else ""])
++	ok(slower[3] >= 2 and slower[4] >= 6 and slower[1] == 0, "the control, the switch off: an aimed B is the slower one in %d cases at form 3 and %d at form 4 (some), %d at form 1 and %d at form 2" % [slower[3], slower[4], slower[1], slower[2]])
++
++
++## What the page says stays.
++func _stays() -> void:
++	for w in [["straight up", [0.0, 1.0], false], ["straight down", [0.0, -1.0], false], ["across, both on the ground", ACROSS, true], ["down and away, both on the ground", DOWN_AWAY, true]]:
++		var on: Dictionary = _blow(3, 4, 100.0, w[1], 1, 0, w[2])
++		var off: Dictionary = _blow(3, 4, 100.0, w[1], 0, 0, w[2])
++		ok(on.lvl == 3 and on.broke and off.broke and on.v > 0.0 and on.v == off.v and on.deg == off.deg and on.say == off.say, "%s at form 4, flash 3: %.0f a second at %.0f degrees, as with the switch off (%.0f at %.0f), %s" % [w[0], on.v, on.deg, off.v, off.deg, on.say])
++	var two: Array = []
++	for k in [1, 0]:   # a last hit, played: one broken open, then a B let go at its first flash with the stick across
++		DirFinish.setBreakAtLeastForce(k)
++		var Q := _stage([[1.0, 0.0, 1]], {"juggle": true, "bodyHit": true})
++		var P = Q.fighters[0]
++		var M = Q.fighters[SimHorde.seats]
++		P.tier = 4
++		P.power = 100.0
++		DirHorde._break(Q, P, M, 1, 0)
++		Q.horde.mark[0] = SimHorde.seats
++		DirHorde._ts(P, DirHorde.T_ON, 1)
++		var got: Array = [false, 0.0, 0.0]
++		for t in range(60):
++			P.ki = 100.0
++			var i := SimIntent.new()
++			i.mode = 0
++			i.sig = t == 0
++			i.sigHeld = t < 14
++			i.mx = 1.0
++			SimCore.step(Q, [i, null, null, null, null])
++			Q.out.fx.clear()
++			Q.out.feed.clear()
++			if M.hd.phase == 6 and (M.vx != 0.0 or M.vy != 0.0):
++				got = [true, M.vx, M.vy]
++				break
++		two.append(got)
++		SimCore.dispose(Q)
++	ok(two[0][0] and two[0] == two[1], "a last hit played at form 4, flash 1, across: sent at %.0f and %.0f a second, as with the switch off (%.0f and %.0f)" % [two[0][1], two[0][2], two[1][1], two[1][2]])
++	var S := _stage([])
++	var A = S.fighters[0]
++	A.tier = 4
++	A.power = 100.0
++	var v: Array = []
++	for k in [0, 1]:
++		DirFinish.setBreakAtLeastForce(k)
++		v.append([DirFinish._levelSpeed(S, A, 3, true), DirFinish._levelSpeed(S, A, 3, false)])
++	ok(v[0][0] == v[1][0] and v[1][1] > v[1][0], "a last hit at form 4, flash 3: %.0f on and off; a break's %.0f (off %.0f)" % [v[1][0], v[1][1], v[0][1]])
++	DirFinish.setBreakAtLeastForce(-1)
++	SimCore.dispose(S)
++
++
++func _init() -> void:
++	WorldPin.oldOpening()
++	print("finish.breakAtLeast in this tree's data: %s" % str(SimHorde.data().juggle.finish.get("breakAtLeast")))
++	ok(_rules(true), "the crowd's charges and their flashes are on for this check")
++	var G := _stage([])
++	var flat: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(G, 0.0)
++	SimCore.dispose(G)
++	ok(flat.ok, "ground for the standing rows: %s" % str(flat.why))
++	_soil = float(flat.get("x", 0.0))
++	_same()
++	_stays()
++	_rules(false)
++	print("AIMED B: %d check(s), %d failed" % [checks, fails])
++	quit(1 if fails > 0 or checks < 2 else 0)
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 636f3bf..33ea5a1 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -514,6 +514,7 @@
+             "toward": { "enum": ["forward", "across", "pick"] },
+             "sendBack": { "type": "boolean" },
+             "breakAim": { "type": "boolean" },
++            "breakAtLeast": { "type": "boolean" },
+             "ownLast": { "type": "boolean" },
+             "upAgain": { "type": "boolean" },
+             "stickPast": { "type": "number", "minimum": 0, "maximum": 1 },

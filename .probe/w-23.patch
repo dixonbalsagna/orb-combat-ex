@@ -1,0 +1,43 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index fe7defc..d52dd3c 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -49,7 +49,7 @@ const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_abov
+                          # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
+                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
+                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
+-const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "pile_swarm", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_hits_spoil_less", "pile_charge_around", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
++const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rest_land", "pile_swarm", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_hits_spoil_less", "pile_charge_around", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_aim_not_weaker", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+@@ -63,7 +63,7 @@ const PILE_ON_ONLY: Array = ["pile_stand_clear", "pile_circle_clear", "kept_targ
+                          # hash holds it. The eased entrance (play.entryEaseTicks, a number of ticks: Tools' row says how many): only an arriving pack body reads it
+                          # (DirHorde._easeIn), and the same hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
+ # The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json (pile_stick_even and pile_low_lands a number, their row's "to"), read only in a horde match. pileKey below.
+-const PILE_KEYS: Dictionary = {"pile_stand_clear": ["play", "standClear"], "pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_hits_spoil_less": ["spoils", "enabled"], "pile_charge_around": ["chargeAround", "enabled"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"], "pile_stick_even": ["juggle", "finish", "line", "stick", "blendBh"], "pile_low_lands": ["juggle", "finish", "line", "low", "pressBh"], "pile_up_again": ["juggle", "finish", "upAgain"]}
++const PILE_KEYS: Dictionary = {"pile_stand_clear": ["play", "standClear"], "pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_aim_not_weaker": ["juggle", "finish", "breakAtLeast"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_hits_spoil_less": ["spoils", "enabled"], "pile_charge_around": ["chargeAround", "enabled"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"], "pile_stick_even": ["juggle", "finish", "line", "stick", "blendBh"], "pile_low_lands": ["juggle", "finish", "line", "low", "pressBh"], "pile_up_again": ["juggle", "finish", "upAgain"]}
+ const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
+ const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried", "eased"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
+                          # they went into, felled bodies that landed (the pack landing's), felled bodies that flew on in a flight slot (the fall flight's), and ticks of an arriving
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 04750a8..488aa51 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -861,6 +861,16 @@
+       "to": true,
+       "needs": ["pile_aimed_finish", "pile_charge"]
+     },
++    {
++      "id": "pile_aim_not_weaker",
++      "what": "In Pile-On a charged B you aim with the left stick sends an enemy it beats at least as hard as one you let go without aiming. You'll notice it in the two highest forms.",
++      "owner": "Game Design (docs/design/what-a-charge-buys.md); Combat (docs/combat/pending/aimed-b)",
++      "file": "data/fight/horde.json",
++      "path": ["juggle", "finish", "breakAtLeast"],
++      "from": false,
++      "to": true,
++      "needs": ["pile_break_aim"]
++    },
+     {
+       "id": "pile_own_last",
+       "what": "In Pile-On you never finish two enemies in a row with the same strike.",

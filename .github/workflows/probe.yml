@@ -1,0 +1,416 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  q:
+    name: "Joined Pile-On (7): aimed B, quick tap, charge around"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/q-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-15.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-16.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-17.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-18.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-19.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-20.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-21.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-22.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-23.patch
+          git apply --index --exclude='.github/workflows/*' .probe/q-24.patch
+          true
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/validate.js && node tools/trial-switches.mjs --check
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/quick_tap_check.gd -- --only=whom
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/aimed_b_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 4
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/quick_tap_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 5
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/charge_around_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t:
+    name: "Joined Pile-On (7): toggled guard, held charges, what a charge keeps"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-15.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-16.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-17.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-18.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-19.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-20.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-21.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-22.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-23.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t-24.patch
+          true
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/input/test/guard_toggle_blow_test.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/held_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/spoils_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  p:
+    name: "Joined Pile-On (7), switched off: parity, today's Pile-On check"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/p-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-15.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-16.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-17.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-18.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-19.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-20.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-21.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-22.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-23.patch
+          git apply --index --exclude='.github/workflows/*' .probe/p-24.patch
+          true
+          true
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/parity.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- "--only=$(node tools/horde-split.mjs c)"
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  w:
+    name: "Joined Pile-On (7), everything on, the copy's rows: the swarm's check, the raise, the masher"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/w-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-15.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-16.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-17.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-18.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-19.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-20.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-21.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-22.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-23.patch
+          git apply --index --exclude='.github/workflows/*' .probe/w-24.patch
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          sed -i 's/"endTouch": false, "push": {"enabled": false/"endTouch": true, "push": {"enabled": true/' data/fight/horde.json && grep -c '"endTouch": true, "push": {"enabled": true' data/fight/horde.json
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          sed -i 's/"endTouch": false, "push": {"enabled": false/"endTouch": true, "push": {"enabled": true/' data/fight/horde.json && grep -c '"endTouch": true, "push": {"enabled": true' data/fight/horde.json
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/swarm_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --set=tapraise
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/spoils_check.gd -- --only=mash
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 4
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/held_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  r:
+    name: "Joined Pile-On (7), everything on, two PCs with a late link"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/r-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-15.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-16.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-17.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-18.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-19.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-20.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-21.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-22.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-23.patch
+          git apply --index --exclude='.github/workflows/*' .probe/r-24.patch
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          sed -i 's/"endTouch": false, "push": {"enabled": false/"endTouch": true, "push": {"enabled": true/' data/fight/horde.json && grep -c '"endTouch": true, "push": {"enabled": true' data/fight/horde.json
+          grep -qx pile_swarm tools/copy-list.txt || printf 'pile_swarm\npile_hits_spoil_less\npile_charge_around\npile_aim_not_weaker\n' >> tools/copy-list.txt
+          node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
+          sed -i 's/"endTouch": false, "push": {"enabled": false/"endTouch": true, "push": {"enabled": true/' data/fight/horde.json && grep -c '"endTouch": true, "push": {"enabled": true' data/fight/horde.json
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=pileon --seeds=1,2 --profiles=lan,p80j
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
