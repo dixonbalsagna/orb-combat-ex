@@ -37,7 +37,8 @@ static func createFighter(def: Dictionary, x: float, keys: String, ai: bool) -> 
 ## the pair as in a 1v1, and they are the principals: the two the match is between. A body past them (a guard) stands
 ## GUARD_SPACING units beyond the second, and the next as far again, on the side away from the first. The director places
 ## the ring from stage 2 on; until then they stand.
-const MAX_BODIES: int = 5
+const MAX_BODIES: int = 16
+static var bodyLimit: int = MAX_BODIES   # what slotsOk and SimHorde.placesOf go by; only a check lowers it
 const GUARD_SPACING: float = 150.0   # 2 bh: "her guards stand 2 bh behind her, along the street" (empress-guards.md)
 
 
@@ -51,7 +52,7 @@ static func isPrincipal(S: SimState, f) -> bool:
 ## True when slots names 2 to MAX_BODIES (+ extra: a horde's flight slots, sim/core/horde.gd) fighters the data has (the roster's or the bench's). The same id may come more
 ## than once (a mirror, or two guards of one kind); a setup's names tell them apart in the feed.
 static func slotsOk(slots, extra: int = 0) -> bool:
-	if not (slots is Array) or slots.size() < 2 or slots.size() > MAX_BODIES + extra:
+	if not (slots is Array) or slots.size() < 2 or slots.size() > bodyLimit + extra:
 		return false
 	for id in slots:
 		if not (id is String) or not FighterData.has(id):

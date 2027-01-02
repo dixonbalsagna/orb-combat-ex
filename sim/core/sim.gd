@@ -389,6 +389,8 @@ static func _mSetupsA(J: MatchJob) -> void:
 	SimWell.setup(S, setup)
 	SimKick.setup(S, setup)
 	S.hordeOn = setup.get("horde", SimHorde.enabled()) == true   # the horde: the data's switch (data/fight/horde.json), or the setup's
+	S.hordePlaces = SimHorde.placesOf(setup) if S.hordeOn else SimHorde.PLACES
+	SimHorde.places = S.hordePlaces
 	S.jugOn = SimJuggle.onFor(S, setup)   # the pack's juggle: horde.json juggle.enabled, or the setup's "juggle" (sim/core/juggle.gd)
 	S.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0   # GB-019's flight slots: horde.json flight.enabled, or the setup's "hordeFlight" (sim/core/horde.gd carry)
 	S.pairOn = setup.get("pair", SimPair.enabled()) == true   # two bodies held together: data/fight/pair.json's switch, or the setup's "pair" (sim/core/pair.gd)
@@ -466,6 +468,7 @@ static func _arenaCols(setup: Dictionary) -> int:
 ## list's end has none). Returns
 ## false during hit-stop (no input consumed; the host keeps its key presses for the next tick), true otherwise.
 static func step(S: SimState, inputs = null) -> bool:
+	SimHorde.places = S.hordePlaces   # placeEnd and isFlight answer for the match being stepped (a restored one too)
 	var live: bool = _step(S, inputs)
 	S.bindCheck()   # a tick that replaced the buildings or the trees (a world's tool) binds them again; the calm turn binds its own
 	SimState.sealFresh()   # the generation records this tick made (the calm turn's) are sealed before a snapshot can share them
