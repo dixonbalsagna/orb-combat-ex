@@ -449,6 +449,13 @@ func _waits() -> void:
 
 
 func _hit() -> void:
+	for spoils in [0, 1]:   # (horde.json spoils, docs/design/swarm.md section 3: a grab is as it was, off and on)
+		DirHorde.setSpoilsForce(spoils)
+		_hitRows()
+	DirHorde.setSpoilsForce(-1)
+
+
+func _hitRows() -> void:
 	for hold in [false, true]:
 		var S := _scene()
 		var M = S.fighters[_put(S, 0, 2.0)]

@@ -3867,6 +3867,121 @@ func _test_off_feet_no_reel() -> void:
 	print("off its feet: %.3f rad from the plain fall; a standing reel %.2f rad from standing" % [apart, reel])
 
 
+## A tapped B's raise starts at the press (agency.json charge_plant.early): on the staged pack, a tap of 3 ticks and one of 8 both have the striking limb at the top by tick 9, and with the
+## switch off (today's raise) neither does. The piece is said at the press here as Combat's half will say it (on_b_piece).
+func _test_tap_raise() -> void:
+	AnimData.load_every_wave()
+	var was_p: bool = RenderAnim.horde_poses
+	var was_s: bool = RenderAnim.horde_strikes
+	var was_c: bool = RenderAnim.pile_charge
+	RenderAnim.horde_poses = true
+	RenderAnim.horde_strikes = true
+	RenderAnim.pile_charge = true
+	DirHorde.setChargeForce(1)
+	var E: Dictionary = AnimData.agency.charge_plant.early
+	var was_on: bool = bool(E.enabled)
+	var late: Array = []
+	var early: Array = []
+	var said: Array = []
+	for slot in [0, 1]:
+		for rel in [3, 8]:
+			var got: Array = []
+			for on in [false, true]:
+				E.enabled = on
+				got.append(_tap_raise_probe(slot, rel))
+			var who: String = "%s tap %d" % ["P" if slot == 0 else "R", rel]
+			said.append("%s: %.0f deg off the top today, %.0f with it (%s)" % [who, got[0].off, got[1].off, got[1].ks])
+			if not (got[1].off <= 25.0):
+				late.append("%s %.0f" % [who, got[1].off])
+			if not (got[0].off > 25.0):
+				early.append("%s %.0f" % [who, got[0].off])
+	E.enabled = was_on
+	RenderAnim.horde_poses = was_p
+	RenderAnim.horde_strikes = was_s
+	RenderAnim.pile_charge = was_c
+	DirHorde.setChargeForce(-1)
+	print("tap raise: " + "; ".join(said))
+	_expect(late.is_empty(), "tap raise: the striking limb is at the top by tick 9 on a tap of 3 and of 8 ticks (within 25 degrees); late: %s" % str(late))
+	_expect(early.is_empty(), "tap raise, the control: with the switch off today's raise is not at the top by tick 9; it was for: %s" % str(early))
+
+
+## The least the striking limb's bones are from the piece's chamber over ticks 1 to 9 after a press of B held `rel` ticks, in degrees, and the piece.
+func _tap_raise_probe(slot: int, rel: int) -> Dictionary:
+	SimInputData.load_and_apply()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false})
+	RenderAnim._fighters.clear()
+	var A = S.fighters[slot]
+	var k: int = -1
+	for t in range(500):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+		RenderAnim.consume(S, S.out.fx)
+		S.out.fx.clear()
+		for f in S.fighters:
+			f.hp = f.maxhp
+		for i in range(S.fighters.size()):
+			RenderAnim.solve(S, S.fighters[i])
+		if t > 150:
+			for i in range(SimHorde.seats, S.fighters.size()):
+				if S.fighters[i].hd.phase == 2 and not S.fighters[i].out:
+					k = i
+					break
+		if k >= 0:
+			break
+	var out: Dictionary = {"off": 999.0, "ks": "not staged"}
+	if k < 0:
+		return out
+	var M = S.fighters[k]
+	var af: AnimFighter = RenderAnim.fighter(S, A)
+	var piece: String = String(DirRecipe.rec().pools[DirRecipe.poolKey(A)]["brawl.heavy.advance"][0].id)
+	var id: String = AnimData.resolve_strike(af.pair_key, piece)
+	if not AnimData.keysets.has(id):
+		out.ks = "no piece " + piece
+		return out
+	out.ks = id
+	var ks: Dictionary = AnimData.keysets[id]
+	var limb: String = String(ks.limb)
+	var sd: String = "l" if limb.ends_with("_l") else "r"
+	var names: Array = ["thigh_" + sd, "shin_" + sd] if (limb.begins_with("foot") or limb.begins_with("knee")) else ["upper_arm_" + sd, "forearm_" + sd]
+	var top: AnimPose = AnimData.pose(String(ks["keys"][0]["pose"]), false)
+	for t in range(10):
+		A.hp = A.maxhp
+		A.ki = 100.0
+		A.power = 100.0
+		M.hd.phase = 5
+		M.hd.t = S.tick + 1000
+		M.hd.worth = 500.0
+		M.x = SimWrap.wrap(A.x + 1.5 * DirBands.BH)
+		M.y = A.y
+		M.vx = 0.0
+		M.vy = 0.0
+		S.horde.mark[slot] = k
+		for q in range(SimHorde.seats, SimHorde.placeEnd()):
+			S.fighters[q].hd.ready = S.tick + 600
+		var i := SimIntent.new()
+		i.mode = 0
+		i.sig = t == 0
+		i.sigHeld = t < rel
+		var ij: Array = [SimIntent.new(), SimIntent.new(), null, null, null]
+		ij[slot] = i
+		SimCore.step(S, ij)
+		if t == 0:
+			af.on_b_piece(piece, S.T, S.tick)
+		RenderAnim.consume(S, S.out.fx)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		for n in range(S.fighters.size()):
+			RenderAnim.solve(S, S.fighters[n])
+		if t == 0:
+			continue
+		var worst: float = 0.0
+		for b in names:
+			var bi: int = AnimRig.index[b]
+			worst = maxf(worst, rad_to_deg(2.0 * acos(clampf(absf(af.q[bi].dot(top.q[bi])), 0.0, 1.0))))
+		out.off = minf(float(out.off), worst)
+	return out
+
+
 func _test_pile_charge() -> void:
 	AnimData.load_every_wave()
 	var was_p: bool = RenderAnim.horde_poses
@@ -3875,6 +3990,7 @@ func _test_pile_charge() -> void:
 	RenderAnim.horde_poses = true
 	RenderAnim.horde_strikes = true
 	DirHorde.setChargeForce(1)
+	DirHorde.setSpoilsForce(0)   # (the pose of a charge that's lost: with horde.json spoils on a small blow never ends one)
 	var bad: Array = []
 	var seen: Array = []
 	var ch: Dictionary = DirHorde._c().charge
@@ -3938,6 +4054,7 @@ func _test_pile_charge() -> void:
 			if int(on.nan) > 0 or int(on.viol) > int(off.viol) or int(on.covered) > 0:
 				bad.append("%s: nan %d, joints past a limit %d (without it %d), contact covered %d" % [who, int(on.nan), int(on.viol), int(off.viol), int(on.covered)])
 	DirHorde.setChargeForce(-1)
+	DirHorde.setSpoilsForce(-1)
 	RenderAnim.pile_charge = was_c
 	RenderAnim.horde_poses = was_p
 	RenderAnim.horde_strikes = was_s
@@ -8090,6 +8207,109 @@ func _test_horde_carry() -> void:
 				odd += 1
 	_expect(S.fighters.size() == want and carried >= 6 and nan == 0 and odd == 0, "horde carry: %d slots hold up over repeated carries (%d carries in 700 ticks, %d bad numbers, %d seat slots moved)" % [want, carried, nan, odd])
 	print("horde carry: slot %d, %d ticks in flight, worst bone %.5f, parked picks %d" % [int(moved.slot), moved.rec.size(), worst, int(moved.parked_pick)])
+	RenderAnim.horde_poses = was_p
+
+
+## A pose's outline side on, from its joints (hands, feet, head, knees, elbows, hips, chest, each with its thickness): x the area of the hull round it, y the longest line across it.
+func _po_size(id: String) -> Vector2:
+	var gq: Array[Quaternion] = []
+	gq.resize(AnimRig.N)
+	var gp := PackedVector3Array()
+	gp.resize(AnimRig.N)
+	var P: AnimPose = AnimData.pose(id)
+	AnimPose.fk(P.q, P.hips, gq, gp)
+	var pts := PackedVector2Array()
+	for n in ["pelvis", "spine_2", "head", "hand_r", "hand_l", "foot_r", "foot_l", "shin_r", "shin_l", "forearm_r", "forearm_l"]:
+		var c := Vector2(gp[AnimRig.index[n]].x, gp[AnimRig.index[n]].y)
+		for i in range(8):
+			pts.append(c + Vector2.from_angle(TAU * i / 8.0) * (7.5 if n == "head" else 3.5))
+	var hull: PackedVector2Array = Geometry2D.convex_hull(pts)
+	var area: float = 0.0
+	var span: float = 0.0
+	for i in range(hull.size() - 1):   # (closed: the last point is the first)
+		area += hull[i].cross(hull[i + 1])
+		for k in range(i + 1, hull.size() - 1):
+			span = maxf(span, hull[i].distance_to(hull[k]))
+	return Vector2(absf(area) * 0.5, span)
+
+
+## The swarm's posts and wind-ups (horde.json posts; docs/animation/pile-on-posts.md): off, today's picture; on, waiting is compact and a wind-up is the one thing that sticks out.
+func _test_pile_posts() -> void:
+	AnimData.ensure_wave("horde1")
+	var C: Dictionary = AnimData.horde.get("posts", {})
+	var was: bool = bool(C.get("enabled", false))
+	var was_p: bool = RenderAnim.horde_poses
+	RenderAnim.horde_poses = true
+	var gq: Array[Quaternion] = []
+	gq.resize(AnimRig.N)
+	var gp := PackedVector3Array()
+	gp.resize(AnimRig.N)
+	# no hand held out while waiting; and a wind-up's outline is bigger than any post's
+	var poses: Array = C.values().filter(func(v): return v is Dictionary and v.has("pose")).map(func(v): return String(v.pose))
+	for K in C.get("kinds", {}).values():
+		for id in K.get("pose", {}).values():
+			poses.append(String(id))
+	var posts: Array = []
+	var hands: float = 0.0
+	for id in poses:
+		if posts.has(id):
+			continue
+		_expect(AnimData.pose_exists(id), "pile posts: the pose %s is drawn" % id)
+		if not AnimData.pose_exists(id):
+			continue
+		posts.append(id)
+		var W: AnimPose = AnimData.pose(id)
+		AnimPose.fk(W.q, W.hips, gq, gp)
+		for b in ["hand_r", "hand_l"]:
+			var d: Vector3 = gp[AnimRig.index[b]] - gp[AnimRig.index["spine_2"]]
+			hands = maxf(hands, Vector2(d.x, d.y).length())
+	_expect(hands <= 24.0, "pile posts: no post holds a hand out of the body (the furthest %.1f units from the chest; 24 at most)" % hands)
+	var big := Vector2.ZERO
+	for a in posts:
+		print("pile posts:   post %s %.0f units2, %.1f across" % [a, _po_size(a).x, _po_size(a).y])
+		big = big.max(_po_size(a))
+	var least: Dictionary = {".go": Vector3(INF, INF, 0.0), ".top": Vector3(INF, INF, 0.0)}
+	var named: Dictionary = {".go": "", ".top": ""}
+	for id in C.wind.values() + C.wind_above.values():
+		for at in [".go", ".top"]:
+			var z: Vector2 = _po_size(String(id) + at) if AnimData.pose_exists(String(id) + at) else Vector2.ZERO
+			print("pile posts:   %s%s %.2f of the area, %.1f longer" % [id, at, z.x / big.x, z.y - big.y])
+			if z.x / big.x < least[at].x:
+				named[at] = String(id)
+			least[at] = Vector3(minf(least[at].x, z.x / big.x), minf(least[at].y, z.y - big.y), 0.0)
+	print("pile posts: the biggest post %.0f units2, %.1f across; the smallest wind-up on its first tick %.2f of that area and %.1f longer (%s), whole %.2f and %.1f (%s)" % [big.x, big.y, least[".go"].x, least[".go"].y, named[".go"], least[".top"].x, least[".top"].y, named[".top"]])
+	_expect(least[".go"].x >= 1.15 and least[".top"].x >= 1.35 and least[".top"].y >= 8.0, "pile posts: every wind-up's outline is bigger than any post's, from its first tick (%.2f of the area; 1.15 at least) and far bigger whole (%.2f, 1.35 at least; %.1f longer, 8 at least)" % [least[".go"].x, least[".top"].x, least[".top"].y])
+	var count: Dictionary = {}
+	for on in [false, true]:
+		C["enabled"] = on
+		var S: SimState = _hz_start(7)
+		while main.host.ticks < 900:
+			main.frame(1.0 / 60.0)
+		var n: Dictionary = {}
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var af: AnimFighter = RenderAnim.fighter(S, S.fighters[k])
+			for key in af.debug:
+				if String(key).begins_with("horde_post_"):
+					n[key] = int(n.get(key, 0)) + int(af.debug[key])
+		count[on] = n
+	_expect((count[false] as Dictionary).is_empty(), "pile posts: off, no body takes a post (%s)" % [count[false]])
+	_expect(not (count[true] as Dictionary).is_empty(), "pile posts: on, the waiting bodies take posts from where they are (%s)" % [count[true]])
+	# the reading, staged: one body put at each place round its player
+	C["enabled"] = true
+	var S2: SimState = _hz_start(7)
+	for i in range(240):
+		main.frame(1.0 / 60.0)
+	var f = S2.fighters[2]
+	var P = DirBrawl.rivalOf(S2, f)
+	var af2: AnimFighter = RenderAnim.fighter(S2, f)
+	var read: Array = []
+	var face: float = float(P.face)
+	for row in [[2.2, 0.0], [4.5, 0.0], [-1.0, 2.8], [2.0, 3.0], [2.0, -2.0], [6.5, 0.0]]:
+		f.x = SimWrap.wrap(P.x + face * float(row[0]) * DirBands.BH)
+		f.y = P.y + float(row[1]) * DirBands.BH
+		read.append(af2._post_read(S2, f, P, C))
+	_expect(read == ["close", "off", "shoulder", "above", "below", "far"], "pile posts: each place round the player reads as its post (%s)" % [read])
+	C["enabled"] = was
 	RenderAnim.horde_poses = was_p
 
 
@@ -13669,11 +13889,13 @@ const SECTIONS := [
 	"_test_horde_arrive",
 	"_test_away_bodies",
 	"_test_target_body",
+	"_test_pile_posts",
 	"_test_pack_reel",
 	"_test_flurry_half",
 	"_test_grunt_shrug",
 	"_test_horde_juggle",
 	"_test_pile_charge",
+	"_test_tap_raise",
 	"_test_held_x_pile",
 	"_test_off_feet_no_reel",
 	"_test_wall_body",
@@ -13725,6 +13947,8 @@ const SECTIONS := [
 ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (with --part=i/n, the i-th share of the set). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
+	"tapraise": ["_test_tap_raise"],
+	"posts": ["_test_pile_posts"],
 	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
 	"tow": ["_test_tow"],
 	"heldx": ["_test_held_x_pile"],
@@ -13748,6 +13972,7 @@ const SETS := {
 		"_test_flurry_half",     # the flurry's half nudge: they sat red in Orb's state after the pack's pace changed, seen only by a whole run (2026-12-15; about 80 s)
 		"_test_horde_juggle",    # the broken body's juggle, slam and guard, staged from Encounter's cues
 		"_test_pile_charge",     # the charged strike held in Pile-On, on the real sim
+		"_test_tap_raise",     # a tapped B's raise from the press
 		"_test_held_x_pile",      # Pile-On's held X drawn as one on one's burst, beside a mashed one: a few seconds
 		"_test_off_feet_no_reel",  # a pack body knocked off its feet draws the fall, not the reel: a few seconds
 		"_test_wall_body",       # a sent body at a building, on the sim's own meeting: Simulation's, World's and Encounter's events
@@ -13791,7 +14016,7 @@ const SECONDS := {
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_tow": 28.0, "_test_shake": 17.5,
 	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
 	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_finish_hold": 30.0, "_test_finish_stop": 50.0, "_test_rush_brace": 12, "_test_rush_ring": 12, "_test_setback_hop": 60,
-	"_test_horde_arrive": 12.3, "_test_away_bodies": 8.0, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
+	"_test_horde_arrive": 12.3, "_test_away_bodies": 8.0, "_test_target_body": 66.2, "_test_pile_posts": 40.0, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
 	"_test_lead_in": 3.9, "_test_follow_through": 3, "_test_solve_carry": 3.1, "_test_bends": 4.4, "_test_styles": 4.3,
 	"_test_medium_wind": 2.4, "_test_energy_reach": 2.6, "_test_free_arm": 3.5, "_test_fix30": 3.7, "_test_plan_limb_same": 0.6,
 	"_test_burst_set": 2.3, "_test_cells": 37.7, "_test_strength_map": 2, "_test_depth": 5.5, "_test_body_tint": 0,
