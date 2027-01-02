@@ -1,0 +1,170 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index db149e2..6f7a52b 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -785,6 +785,7 @@ func planet_part(cfg: Dictionary) -> Dictionary:
+ ## seats on it and doesn't move them to a town (sim/core/horde.gd). Start's choices and a network host's alike; the flag goes to the other PC and into
+ ## the replay with the rest of the setup.
+ func _mark_pick(cfg: Dictionary) -> void:
++	UiStarts.card_setup(cfg, _planet_next)   # many starts: the dealt card's start height, and a spot Pile-On stays on
+ 	if str(cfg.get("start_kind", "")) != "" and str(cfg.get("ground", "surprise")) != "surprise" and _planet_next.has("arena"):
+ 		_planet_next["startPicked"] = true
+ 
+diff --git a/ui/core/ui_starts.gd b/ui/core/ui_starts.gd
+index fa1dda1..0d4f3b8 100644
+--- a/ui/core/ui_starts.gd
++++ b/ui/core/ui_starts.gd
+@@ -145,7 +145,7 @@ func peek(opts: Dictionary) -> Dictionary:
+ 		_peek_of = of
+ 		_peeked_n = n
+ 		var out: Dictionary = _ask(n, opts)
+-		if choice == SURPRISE and str(out.get("kind", "-")) == _last_kind():
++		if choice == SURPRISE and not out.has("card") and str(out.get("kind", "-")) == _last_kind():   # (a dealt card has its own order: no giving way)
+ 			var after: Dictionary = _ask(n + 1, opts)
+ 			if not after.is_empty():
+ 				out = after
+@@ -188,6 +188,27 @@ func next(setup: Dictionary, opts: Dictionary) -> Dictionary:
+ 	return got if not got.is_empty() else peek(opts)
+ 
+ 
++## Many starts (World's data/biomes/starts.json `many`): what a dealt card adds to the menu's choices. A start in the air carries its height; the edge of a town and
++## high up are chosen spots, so a Pile-On leaves the seats on them. Whatever an earlier card left is taken away first.
++static func card_into(cfg: Dictionary, got: Dictionary, pile: bool) -> void:
++	cfg.erase("startHeight")
++	cfg.erase("start_picked")
++	if got.has("startHeight"):
++		cfg["startHeight"] = got.startHeight
++	if pile and ["edge", "high"].has(str(got.get("card", ""))):
++		cfg["start_picked"] = true
++
++
++## ... and from those choices into the match's setup, where the setup has the card's arena.
++static func card_setup(cfg: Dictionary, setup: Dictionary) -> void:
++	if not setup.has("arena"):
++		return
++	if cfg.has("startHeight"):
++		setup["startHeight"] = cfg["startHeight"]
++	if cfg.get("start_picked", false) == true:
++		setup["startPicked"] = true
++
++
+ ## The match's start: the same, and one more match counted on this planet.
+ func start(opts: Dictionary, setup: Dictionary = {}) -> Dictionary:
+ 	var ready: Dictionary = first_start(setup, opts)
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 94208fb..b1e2420 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -2452,6 +2452,7 @@ static func _starts_merge(cfg: Dictionary, planet: Dictionary, got: Dictionary)
+ 
+ ## The match's ground on the choices Start sends: the planet, and World's arena for the choice. Nothing where there is no ground to pick.
+ func _starts_into(cfg: Dictionary) -> void:
++	UiStarts.card_into(cfg, {}, false)   # no card's keys from an earlier Start
+ 	if not cfg.has("ground"):
+ 		return
+ 	var p: Dictionary = _starts_planet(cfg)
+@@ -2462,6 +2463,7 @@ func _starts_into(cfg: Dictionary) -> void:
+ 	if got.is_empty():
+ 		return
+ 	_starts_merge(cfg, p, got)
++	UiStarts.card_into(cfg, got, str(_starts_opts(cfg)["mode"]) == "pile-on")
+ 	cfg["start_kind"] = str(got.get("kind", ""))
+ 	if str(cfg["ground"]) == UiStarts.SURPRISE and _pile_town(cfg):
+ 		cfg["start_kind"] = UiStarts.SURPRISE   # the players go to a town: the word the joining PC gets names no ground
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index d6812c6..1f3b02b 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -236,6 +236,7 @@ func _run() -> void:
+ 	await _pace_rules()
+ 	await _starts_rules()
+ 	_surprise_kept_rules()
++	await _many_starts_rules()
+ 	await _online_rules()
+ 	await _making_rules()
+ 	await _start_pages_rules()
+@@ -5074,6 +5075,7 @@ class FakeStarts:
+ 	var deal: Array = []
+ 	var done := false   # true from the start: a planet whose starts are all worked out ahead
+ 	var first_fit: Array = []   # the kinds with a spot that passes the first fight's rule; empty: all of them
++	var cards: Array = []   # many starts: the card of match n, round again; "high" comes with a start height
+ 
+ 	func step(_units: int) -> bool:
+ 		steps += 1
+@@ -5090,7 +5092,12 @@ class FakeStarts:
+ 		var dealt: String = str(deal[n % deal.size()]) if not deal.is_empty() else "folded range"
+ 		if bool(opts.get("first", false)) and not first_fit.is_empty() and not first_fit.has(dealt if kind == "surprise" else kind):
+ 			return {}   # as World does: no spot of this kind passes the first fight's rule
+-		return {"kind": dealt if kind == "surprise" else kind, "arena": {"cols": 2400, "turn": true, "at": n}}
++		var out := {"kind": dealt if kind == "surprise" else kind, "arena": {"cols": 2400, "turn": true, "at": n}}
++		if kind == "surprise" and not cards.is_empty():
++			out["card"] = str(cards[n % cards.size()])
++			if out["card"] == "high":
++				out["startHeight"] = 60.0
++		return out
+ 
+ 
+ ## Surprise me goes on from the last sitting: sheets on one planet, sharing only the filed preferences.
+@@ -5135,6 +5142,62 @@ func _surprise_kept_rules() -> void:
+ 	UiPrefs.forget()
+ 
+ 
++## Many starts (World's cards): the start height reaches the setup and does not outlive its card; a dealt card does not give way to the next; a Pile-On stays on
++## a town's edge and high up.
++func _many_starts_rules() -> void:
++	var prefs_before: String = UiPrefs.path
++	UiPrefs.path = "user://ui_prefs_test_many.json"
++	UiPrefs.forget()
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiStarts.on_override = 1
++	var deck: Array = []
++	UiStarts.job_override = func(_setup: Dictionary) -> Object:
++		var j := FakeStarts.new()
++		j.have = ["beds"]
++		j.deal = ["beds"]   # the same kind of ground every time: what the giving way is about
++		j.cards = deck
++		j.done = true
++		return j
++	# One menu, Start after Start on the same choices, as New match sends them again.
++	var run := func(mode: String, cards: Array, starts_n: int) -> Array:
++		deck.assign(cards)
++		UiPrefs.forget()
++		UiPrefs.set_value("surprise_ground", {})
++		var h: UiHud = await _lan_hud(Vector2(1280, 720))
++		h.set_process(false)
++		h.planet_fn = func(_c: Dictionary) -> Dictionary: return {"planet": 7, "planetGen": 3, "touch": 3}
++		var cfg := {"ground": "surprise", "mode": mode, "players": 1}
++		var out: Array = []
++		for i in range(starts_n):
++			h._starts_into(cfg)
++			out.append(cfg.duplicate(true))
++		h.queue_free()
++		await process_frame
++		return out
++	var game: Object = (load("res://render/core/main.gd") as GDScript).new()
++	var setup_of := func(cfg: Dictionary) -> Dictionary:
++		game.set("_planet_next", {"planet": 7, "arena": cfg.get("arena", {})})
++		game.call("_mark_pick", cfg)
++		return (game.get("_planet_next") as Dictionary).duplicate(true)
++	var pile: Array = await run.call("horde", ["high", "edge", "ground"], 3)
++	var heights: Array = pile.map(func(c): return setup_of.call(c).get("startHeight", 0.0))
++	_ok(heights == [60.0, 0.0, 0.0], "many starts: a start high up goes into the match's setup with its height, and the next card's setup has none (%s)" % str(heights))
++	var ats: Array = pile.map(func(c): return int((c.get("arena", {}) as Dictionary).get("at", -1)))
++	var plain: Array = await run.call("horde", [], 2)
++	var plain_ats: Array = plain.map(func(c): return int((c.get("arena", {}) as Dictionary).get("at", -1)))
++	_ok(ats == [0, 1, 2] and plain_ats == [0, 2], "many starts: dealt cards come in their order though the ground repeats; without cards the repeat still gives way (%s, %s)" % [str(ats), str(plain_ats)])
++	var duel: Array = await run.call("duel", ["high", "edge", "ground"], 3)
++	var picked: Array = pile.map(func(c): return setup_of.call(c).get("startPicked", false))
++	var duel_picked: Array = duel.map(func(c): return setup_of.call(c).get("startPicked", false))
++	_ok(picked == [true, true, false] and duel_picked == [false, false, false], "many starts: a Pile-On stays on a town's edge and high up, not on a ground card, and a duel says nothing (%s, %s)" % [str(picked), str(duel_picked)])
++	game.free()
++	UiStarts.job_override = Callable()
++	UiStarts.on_override = -1
++	UiPrefs.path = prefs_before
++	UiPrefs.forget()
++
++
+ func _starts_rules() -> void:
+ 	var prefs_before: String = UiPrefs.path
+ 	var was := {"menus_rail": UiData.feature("menus_rail"), "menu_modes": UiData.feature("menu_modes")}

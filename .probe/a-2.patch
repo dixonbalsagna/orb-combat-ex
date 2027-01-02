@@ -1,0 +1,29 @@
+diff --git a/sim/core/hash.gd b/sim/core/hash.gd
+index 4d446e8..e3c4c86 100644
+--- a/sim/core/hash.gd
++++ b/sim/core/hash.gd
+@@ -125,6 +125,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 		for v in S.hs.sec:
+ 			out.append(float(v))
+ 	_obj(out, S.intro, ["left", "t", "landed", "scenario", "first", "gap", "picks", "clock", "dug"])   # the intro phase
++	if S.startAir > 0.0:   # a start in the air, which the entrance's ticks read: only then, so every other match hashes as before
++		out.append(S.startAir)
+ 	if g.clash != null:
+ 		out.append(_idx(fs, g.clash.A))
+ 		out.append(_idx(fs, g.clash.D))
+diff --git a/sim/core/tools/start_height_check.gd b/sim/core/tools/start_height_check.gd
+index 9e62b07..82b0a0d 100644
+--- a/sim/core/tools/start_height_check.gd
++++ b/sim/core/tools/start_height_check.gd
+@@ -46,6 +46,11 @@ func _init() -> void:
+ 	var y: float = _level(A, 60.0)
+ 	_ok(A.startAir == 60.0 * WorldBrunt.BH and _at(A, y), "on, 60 body heights: both at %.0f (got %.0f and %.0f)" % [y, A.fighters[0].y, A.fighters[1].y])
+ 	_ok(A.fighters[0].x == G.fighters[0].x and A.fighters[1].x == G.fighters[1].x, "over the same spots as the ground start")
++	var H := _match(air)
++	var h1 = SimHash.stateHash(H).gameplay
++	H.startAir += WorldBrunt.BH
++	_ok(SimHash.stateHash(H).gameplay != h1, "on: the height is in the state hash")
++	_ok(SimHash.stateHash(off).gameplay == SimHash.stateHash(G).gameplay, "off: the state hashes as without startHeight")
+ 	_run(A, 180)
+ 	_ok(_at(A, y) and A.fighters[0].state == "free" and A.fighters[1].state == "free", "three seconds with nothing pressed: both still there, free (%.0f and %.0f)" % [A.fighters[0].y, A.fighters[1].y])
+ 	var Ge := _match({"intro": true})

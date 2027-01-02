@@ -1,0 +1,97 @@
+--- a/net/offer.gd
++++ b/net/offer.gd
+@@ -61,6 +61,13 @@
+ 	for k in su:   # the planet's dials (WorldDials; data/biomes/dials.json): a key that begins "dial" is one of the game's own, its step one the data's table holds. WorldDials clamps and casts what it reads, so anything else is refused here, never built as another step
+ 		if String(k).begins_with("dial") and not _step(String(k), su[k]):
+ 			return "the planet's dials"
++	if su.has("manyStarts") and not (su.manyStarts is bool):   # many starts for this match (SimIntro)
++		return "the start"
++	if su.has("startHeight"):   # both start this high (body heights): a number in data/fight/intro.json's range, or no match
++		SimIntro._ensure()
++		var h = su.startHeight
++		if not ((h is int or h is float) and is_finite(float(h)) and float(h) >= 0.0 and float(h) <= SimIntro.manyMax):
++			return "the start height"
+ 	if su.has("fights"):
+ 		var f = su.fights
+ 		if not ((f is int or f is float) and [1, 2].has(int(f))):
+@@ -125,7 +132,7 @@
+ ## A key from the other PC is named in the log only if it is one of the game's setup keys: any other text it sends stays out (Legal's
+ ## rule for the LAN log, game numbers only).
+ static func _name(k) -> String:
+-	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or WorldDials.KEYS.has(k) or ["planetSize", "arena", "startKind", "startPicked", "flee", "beamSeg", "cross", "outside", "waves", "pace"].has(k)):
++	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or WorldDials.KEYS.has(k) or ["planetSize", "arena", "startKind", "startPicked", "flee", "beamSeg", "cross", "outside", "waves", "pace", "manyStarts", "startHeight"].has(k)):
+ 		return String(k)
+ 	return "keys"
+ 
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -253,6 +253,7 @@
+ 	su["planet"] = int(d[0])
+ 	su["touch"] = int(d[1])
+ 	su.erase("arena")
++	su.erase("startHeight")   # the last start's height goes with its ground: whatever deals the next one sets it
+ 	su.erase("startKind")   # the card's word for the last planet's ground
+ 	var st: Dictionary = WorldStarts.baked(su)
+ 	if not st.is_empty():
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -100,6 +100,7 @@
+ 	var buildFrames: int = BUILD_FRAMES
+ 	var aura: Dictionary = {}     # this PC's player's look (the aura row), as main.gd's HUD would give it
+ 	var progressOn: bool = false   # the build-progress row: this game says how far its build is (main.gd's lan_build_progress)
++	var deafTo: String = ""   # this PC was built without this setup key: it carries it and its sim never reads it
+ 	var bendWorld: bool = false   # this PC's world comes out different (the world failure)
+ 	var ended: int = 0
+ 	var held: bool = false        # the held rows: SimHost.paused, as main.gd keeps it from the HUD's signals (_hold_for_overlay and the pause menu's)
+@@ -156,7 +157,11 @@
+ 		if left > 0:
+ 			left -= 1
+ 			if left == 0:
+-				SimCore.newMatch(host.S, int(job[0]), job[1], job[2])
++				var read: Dictionary = job[2]
++			if deafTo != "":
++				read = read.duplicate(true)
++				read.erase(deafTo)
++			SimCore.newMatch(host.S, int(job[0]), job[1], read)
+ 				host.setup_used = (job[2] as Dictionary).duplicate(true)
+ 				if bendWorld:
+ 					var b = host.S.base
+@@ -411,6 +416,7 @@
+ 			["world", {"bend": true}], ["slow", {"tamper": "slow"}]]:
+ 		await _failureRow(String(r[0]), r[1])
+ 	await _outOfStepRow()
++	await _startHeightRow()
+ 	for mode in [ONE_ON_ONE, PILE_ON]:
+ 		await _againRow(mode)
+ 	await _heldHostRow()
+@@ -716,6 +722,30 @@
+ 	return [h, j]
+ 
+ 
++## Many starts: the host's offer carries "startHeight", so both PCs start at it. The control: a joiner built without the
++## number keeps the key and starts on the ground, and is refused with the two-worlds card.
++func _startHeightRow() -> void:
++	var mode: Dictionary = {"horde": false, "manyStarts": true, "startHeight": 60}
++	for deaf in [false, true]:
++		var p: Array = await _join({"mode": mode})
++		var h: PC = p[0]
++		var j: PC = p[1]
++		if deaf:
++			j.game.deafTo = "startHeight"
++		_row(j.hud, "game:" + String(p[2]))
++		_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
++		_row(j.hud, "start")
++		_frames([h, j], 400, func() -> bool: return (h.hud.lan.in_match and j.hud.lan.in_match) or (h.hud.lan.card == "failed" and j.hud.lan.card == "failed"))
++		if not deaf:
++			var high: float = h.game.host.S.startAir
++			ok(h.hud.lan.in_match and j.hud.lan.in_match and high > 0.0 and j.game.host.S.startAir == high,
++				"a start in the air: both PCs are in the match, at one height (%.0f and %.0f units)" % [high, j.game.host.S.startAir])
++		else:
++			ok(j.hud.lan.card == "failed" and j.hud.lan.reason == "world" and h.hud.lan.card == "failed" and h.hud.lan.reason == "world",
++				"control: a joiner built without the height is refused, on both PCs, as two worlds (%s, %s)" % [j.hud.lan.reason, h.hud.lan.reason])
++		await _done([h, j])
++
++
+ func _outOfStepRow() -> void:
+ 	var p: Array = await _inMatch(Callable(), func(S: SimState, t: int) -> void:
+ 		if t == 120:

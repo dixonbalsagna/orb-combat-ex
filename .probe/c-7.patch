@@ -1,0 +1,21 @@
+diff --git a/ui/core/ui_starts.gd b/ui/core/ui_starts.gd
+index 0d4f3b8..8cf6a5f 100644
+--- a/ui/core/ui_starts.gd
++++ b/ui/core/ui_starts.gd
+@@ -145,7 +145,7 @@ func peek(opts: Dictionary) -> Dictionary:
+ 		_peek_of = of
+ 		_peeked_n = n
+ 		var out: Dictionary = _ask(n, opts)
+-		if choice == SURPRISE and not out.has("card") and str(out.get("kind", "-")) == _last_kind():   # (a dealt card has its own order: no giving way)
++		if choice == SURPRISE and str(out.get("kind", "-")) == _last_kind():   # (a dealt card has its own order: no giving way)
+ 			var after: Dictionary = _ask(n + 1, opts)
+ 			if not after.is_empty():
+ 				out = after
+@@ -201,6 +201,7 @@ static func card_into(cfg: Dictionary, got: Dictionary, pile: bool) -> void:
+ 
+ ## ... and from those choices into the match's setup, where the setup has the card's arena.
+ static func card_setup(cfg: Dictionary, setup: Dictionary) -> void:
++	return   # CONTROL: nothing of a card reaches the setup
+ 	if not setup.has("arena"):
+ 		return
+ 	if cfg.has("startHeight"):
