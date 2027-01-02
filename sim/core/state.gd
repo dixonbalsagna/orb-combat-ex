@@ -158,6 +158,52 @@ static func sealFresh() -> void:
 	_fresh.clear()
 
 
+const TREE_PLACE: int = 16            # columns a tree bucket is wide
+static var treeWalkAll: bool = false  # checks only: a lookup by place hands back every tree, the old walk
+static var treeLooks: int = 0         # checks only: trees handed back by those lookups; never state
+static var treeKeepIndex: bool = false  # checks only: a rollback that puts records back keeps the buckets (the fault)
+
+
+## Every tree that can be within r of x, ascending: the caller keeps its own distance test, so it does what a walk of every
+## tree did, in the same order. Records this state does not own (a tool's hand-built trees) are all handed back.
+func treesNear(x: float, r: float) -> PackedInt32Array:
+	var n: int = trees.size()
+	var nc: int = SimConst.NC
+	var col: float = SimConst.COL
+	var out := PackedInt32Array()
+	var own: bool = bound() and tBurn.size() == n and (n == 0 or (trees[0]._h == hold and trees[n - 1]._h == hold))
+	if treeWalkAll or not own or r * 2.0 >= float(nc - 4 * TREE_PLACE) * col:
+		for i in range(n):
+			out.append(i)
+	else:
+		if hold.tPlace.is_empty():
+			_placeTrees()
+		var c: int = int(floor((SimWrap.wrap(x) - r) / col)) - 1
+		var last: int = int(floor((SimWrap.wrap(x) + r) / col)) + 1
+		while c <= last:
+			var w: int = posmod(c, nc)
+			var k: int = w / TREE_PLACE
+			out.append_array(hold.tPlace[k])
+			c += mini((k + 1) * TREE_PLACE, nc) - w
+		out.sort()
+	treeLooks += out.size()
+	return out
+
+
+## The trees by place, made at the first lookup after a bind: a tree's place does not change in a match (a moved one drops it).
+func _placeTrees() -> void:
+	var nc: int = SimConst.NC
+	var by: Array = []
+	for k in range((nc + TREE_PLACE - 1) / TREE_PLACE):
+		by.append(PackedInt32Array())
+	for i in range(trees.size()):
+		var k: int = mini(int(SimWrap.wrap(trees[i].x) / SimConst.COL), nc - 1) / TREE_PLACE
+		var a: PackedInt32Array = by[k]
+		a.append(i)
+		by[k] = a
+	hold.tPlace = by
+
+
 ## Bind the records in S.buildings and S.trees to a new Hold: their per-tick fields move into this state's arrays, at
 ## their indices. A record bound to this state's hold is bound again in place (the calm turn's kept buildings stay the
 ## same objects), and its old hold is marked `moved`, so restoring an earlier snapshot binds it back (afterRestore). A
@@ -267,6 +313,8 @@ func afterRestore() -> void:
 		return
 	var h: Hold = hold
 	var gSame: bool = h.g == bG and h.tG == tG   # the records' g are the hold's (an engine compare of references)
+	if (h.moved or not gSame) and not treeKeepIndex:   # records go back to other places, so the trees' buckets go
+		h.tPlace = []
 	h.hp = bHp; h.alive = bAlive; h.fmask = bFmask; h.fdmg = bFdmg; h.marks = bMarks
 	h.fled = bFled; h.popAlive = bPopAlive; h.wear = bWear; h.taken = bTaken; h.g = bG
 	h.tAlive = tAlive; h.tBurn = tBurn; h.tG = tG
@@ -321,6 +369,7 @@ class Hold:
 	var bX := PackedFloat64Array()   # a field world's poses (empty on any other: the record's own x and z)
 	var bZ := PackedFloat64Array()
 	var bJ := PackedFloat64Array()   # ... and footprints, four numbers each (empty on any other: square)
+	var tPlace: Array = []        # the trees by place (treesNear), made at its first use
 	var owner: int = 0            # the instance id of the state it was bound for
 	var moved: bool = false       # a later bind (or restore) bound some of its records to another hold
 	var hp := PackedFloat64Array()
@@ -766,7 +815,10 @@ class TreeState:
 	var _burn: float = 0.0
 	var x: float:
 		get: return g.x
-		set(v): _w().x = v
+		set(v):
+			_w().x = v
+			if _h != null:
+				_h.tPlace = []
 	var h: float:
 		get: return g.h
 		set(v): _w().h = v
