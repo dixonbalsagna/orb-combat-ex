@@ -1,0 +1,248 @@
+World: switch landing_reach (off): a landing's blast harms no house farther from its spot than contact.json area.reach.bh (32). With its check. On 2dc39fbd1, and on top of beam-ground 1-6. Parsed and run headless: 2 rows red (forms 3 and 4, houses past the reach).
+diff --git a/data/biomes/contact.json b/data/biomes/contact.json
+index 57d2e94..5d5250a 100644
+--- a/data/biomes/contact.json
++++ b/data/biomes/contact.json
+@@ -52,7 +52,8 @@
+   "area": {
+     "slam": 0.75,
+     "touch": 0.4,
+-    "laterShare": 0.0
++    "laterShare": 0.0,
++    "reach": {"enabled": false, "bh": 32}
+   },
+   "slope": {
+     "speedCap": 1.25
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 3d5a615..f353005 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -66,6 +66,7 @@ static var K_WTOUCH: float = 0.3
+ static var K_WFEET: float = 1.0          # a knock-back skid pays this share of a launch's wear
+ static var K_WCAP: float = 1.0           # the most wear a journey pays, as a share of the single-impact budget
+ static var K_AREA_LATER: float = 0.5     # a later contact pays this share of the area damage of the speed it removes
++static var K_REACH: float = 0.0          # area.reach: how far from the landing its blast can harm a house, units (0: no limit)
+ static var K_AREA_SLAM: float = 1.0      # the first contact pays this share of the impact's area damage when it is a slam ...
+ static var K_AREA_TOUCH: float = 0.5     # ... and this share when it is anything else (the old slide's touch-down)
+ static var K_AIRDRAG: float = 0.55      # the horizontal drag base per second after a journey's first contact (0.55 is the launch's own flight)
+@@ -161,6 +162,9 @@ static func dataHash() -> String:
+ 	var h := SimHash.Hasher.new()
+ 	h.text("biomes.contact")
+ 	var c: Dictionary = _parsed
++	if not bool(((c.get("area", {}) as Dictionary).get("reach", {}) as Dictionary).get("enabled", false)):   # off: left out, the hash as it was
++		c = c.duplicate(true)
++		(c.get("area", {}) as Dictionary).erase("reach")
+ 	if not bool((c.get("leave", {}) as Dictionary).get("crestBack", false)):   # off: left out, the hash as it was
+ 		c = c.duplicate(true)
+ 		(c.get("leave", {}) as Dictionary).erase("crestBack")
+@@ -354,6 +358,8 @@ static func _cache() -> void:
+ 	K_AREA_LATER = float(D.get("area", {}).get("laterShare", 0.5))
+ 	K_AREA_SLAM = float(D.get("area", {}).get("slam", 1.0))
+ 	K_AREA_TOUCH = float(D.get("area", {}).get("touch", 0.5))
++	var reach: Dictionary = D.get("area", {}).get("reach", {})
++	K_REACH = float(reach.get("bh", 0.0)) * 75.0 if bool(reach.get("enabled", false)) else 0.0
+ 	K_GMUL = float(D.bounce.get("gravityMul", 1.0))
+ 	var em: Dictionary = D.get("embed", {})
+ 	K_EMB_MIN = float(em.get("minDepthBh", 1.75))
+@@ -1881,6 +1887,8 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
+ 		SimFx.dust(S, f.x, f.y, 4 if k == "slam" else 2, "", f.z)
+ 	SimFx.ring(S, f.x, f.y + 10.0, 700.0 + sp * 0.2, "#ffffff", 0.45, 10.0, f.z)
+ 	if area > 0.0:
++		WorldStructures.capReach = K_REACH
++		WorldStructures.capZ = f.z
+ 		WorldStructures.packArea(S, f, by, f.x, f.y + 5.0, r * 1.7, area, reached)
+ 	SimFx.shake(S, SimMathx.jmin(30.0, sp * 0.01), f.x, f.z)
+ 	SimClock.hold(S, 0.06, f, by)
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 167b16f..6bb40e6 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -20,6 +20,8 @@ const NEAR_MIN: float = 60.0 * SimConst.WS
+ ## target: it is the row the prototype had on the fighter plane.
+ const PLANE_ROW: float = 1.0
+ ## Blasts that are hits or impacts reach buildings this far in depth (from the plane to the nearest face); beams do not care.
++static var capReach: float = 0.0   # the next area blast harms no house farther than this from its spot, along and in depth together (a landing's blast; 0: no limit)
++static var capZ: float = 0.0       # that spot's depth
+ const Z_REACH: float = 260.0 * WS
+ const BEAM_Z_REACH: float = 46.0 * 75.0   # a beam runs through every row of a town's lanes (the back scenery ends at 44.5 body heights), and no farther to the side
+ ## Spatial index: buildings by the bucket of their centre. A query reaches every bucket within r plus the widest half width.
+@@ -981,6 +983,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 		ringCap = int(cause.ld.reachRingCap)
+ 	var r: float = r0 * tf
+ 	var ringLevelled: int = 0
++	var cap: float = capReach   # taken by this call alone
++	capReach = 0.0
+ 	var zc: float = float(cause.z) if (S.depthOn and cause != null and "z" in cause) else 0.0
+ 	var holes: PackedFloat64Array = _holesNow(S) if capLeft >= 0 else PackedFloat64Array()
+ 	for bi in near(S, x, r):
+@@ -991,6 +995,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
+ 			continue
+ 		if _scope != 0 and (_scope == 1 or SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(_bowlZ - b.z) - SimBox.halfZ(b))) > _bowlR):
+ 			continue   # a felled pack body's landing: no building, or only one its bowl reaches (the footprint within the radius)
++		if cap > 0.0 and SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x, b.x)) - b.w / 2.0), maxf(0.0, absf(capZ - b.z) - SimBox.halfZ(b))) > cap:
++			continue
+ 		var d: float = absf(SimWrap.sdx(x, b.x)) - b.w / 2.0
+ 		if d > r:
+ 			continue
+diff --git a/sim/world/tools/landing_reach_check.gd b/sim/world/tools/landing_reach_check.gd
+new file mode 100644
+index 0000000..df93c43
+--- /dev/null
++++ b/sim/world/tools/landing_reach_check.gd
+@@ -0,0 +1,109 @@
++extends SceneTree
++## contact.json area.reach (a landing's blast harms no house farther than this from its spot), on the real landing path: a body is sent straight
++## down into a downtown twice, at forms 1 to 4, with the limit off and on.
++##   godot --headless --path . --script res://sim/world/tools/landing_reach_check.gd
++const BH: float = 75.0
++const LEAST: float = 0.85   # a downtown stretch fells no less than this share of today's, at each form (the EP, 1 January 2027)
++const STRETCH: Array = [0.0, -12.0, 12.0, -6.0, 6.0, 0.0]   # the landings of one stretch, body heights from the densest spot
++
++var fails: int = 0
++var CAP: float = 0.0   # the data's reach, units
++var FAR: float = 0.0   # a body height past it
++
++
++func _say(ok: bool, what: String) -> void:
++	print("%s %s" % ["  ok  " if ok else "FAIL  ", what])
++	if not ok:
++		fails += 1
++
++
++## A stretch of slams in one downtown. Returns the houses that lost hit points, the times a landing hurt one at FAR or more from it, the felled, and the ground.
++func _run(form: float, cap: float) -> Dictionary:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 1, {}, {"intro": false})
++	WorldContact.K_REACH = cap
++	var best = null
++	var most: int = -1
++	for b in S.buildings:
++		var c: int = 0
++		for o in S.buildings:
++			if absf(SimWrap.sdx(b.x, o.x)) < 1500.0:
++				c += 1
++		if c > most:
++			most = c
++			best = b
++	var mid: float = best.x
++	var D = S.fighters[0]
++	var A = S.fighters[1]
++	var hp0: Array = []
++	for b in S.buildings:
++		hp0.append([b.hp, b.alive])
++	var spots: Array = []
++	var far: int = 0
++	for k in range(STRETCH.size()):
++		var at: float = SimWrap.wrap(mid + float(STRETCH[k]) * BH)
++		A.tier = form
++		D.hp = 1.0e9
++		D.state = "free"
++		D.x = at
++		D.y = WorldTerrain.groundY(S, at) + 900.0
++		D.vx = 0.0
++		D.vy = 0.0
++		var hpWas: Array = []
++		for b in S.buildings:
++			hpWas.append(b.hp)
++		S.out.fx.clear()
++		DirLaunch.doLaunch(S, A, D, {"ux": 0.05, "uy": -1.0, "fm": 1.0}, 2400.0)
++		var g: int = 0
++		var spot: Array = []
++		while D.state == "launched" and g < 900:
++			SimFighter.stepLaunched(S, D, SimConst.DT)
++			if spot.is_empty() and D.y <= WorldTerrain.groundY(S, D.x) + 120.0:
++				spot = [D.x, D.z]
++			S.out.fx.clear()
++			g += 1
++		if spot.is_empty():
++			spot = [D.x, D.z]
++		spots.append(spot)
++		for i in range(S.buildings.size()):
++			var b = S.buildings[i]
++			if b.hp < float(hpWas[i]) - 0.001 and Vector2(maxf(0.0, absf(SimWrap.sdx(float(spot[0]), b.x)) - b.w / 2.0), maxf(0.0, absf(float(spot[1]) - b.z) - SimBox.halfZ(b))).length() >= FAR:
++				far += 1
++	var hurt: int = 0
++	var inFelled: int = 0   # of the felled, those within the data's reach of one of the landings
++	var felled: int = 0
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		if b.hp >= float(hp0[i][0]) - 0.001:
++			continue
++		hurt += 1
++		if hp0[i][1] and not b.alive:
++			felled += 1
++			for sp in spots:
++				if Vector2(maxf(0.0, absf(SimWrap.sdx(float(sp[0]), b.x)) - b.w / 2.0), maxf(0.0, absf(float(sp[1]) - b.z) - SimBox.halfZ(b))).length() <= CAP:
++					inFelled += 1
++					break
++	var ground: PackedByteArray = var_to_bytes(S.deform)
++	SimCore.dispose(S)
++	return {"inFelled": inFelled, "hurt": hurt, "far": far, "felled": felled, "ground": ground, "houses": most}
++
++
++func _init() -> void:
++	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/contact.json"))
++	CAP = float(j.area.reach.bh) * BH
++	FAR = CAP + BH
++	var farOff: int = 0
++	for t in [1, 2, 3, 4]:
++		var off: Dictionary = _run(float(t), 0.0)
++		var on: Dictionary = _run(float(t), CAP)
++		farOff += int(off.far)
++		var kept: float = float(on.hurt) / float(maxi(1, int(off.hurt)))
++		print("     form %d: houses hurt %d off, %d on (kept %.0f in 100); felled %d off, %d on; past the reach %d off, %d on; %d houses within 20 bh of the spot" % [t, off.hurt, on.hurt, 100.0 * kept, off.felled, on.felled, off.far, on.far, off.houses])
++		print("     form %d: felled within the reach of a landing: %d off, %d on" % [t, off.inFelled, on.inFelled])
++		_say(int(off.felled) > 0, "form %d: today the stretch brings houses down at all (%d)" % [t, off.felled])
++		_say(float(on.felled) >= LEAST * float(off.felled), "form %d: a downtown stretch fells at least %.0f in 100 of today's (%d of %d)" % [t, 100.0 * LEAST, on.felled, off.felled])
++		_say(int(on.far) == 0, "form %d: with the limit on no house %.0f bh or more away is hurt (%d)" % [t, FAR / BH, on.far])
++		_say(off.ground == on.ground, "form %d: the crater is the same byte for byte" % t)
++	_say(farOff > 0, "control: with the limit off some house %.0f bh or more away is hurt (%d)" % [FAR / BH, farOff])
++	print("LANDING REACH CHECK: %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/copy-list.txt b/tools/copy-list.txt
+index 8285c31..3f8ef55 100644
+--- a/tools/copy-list.txt
++++ b/tools/copy-list.txt
+@@ -127,3 +127,4 @@ hold_sooner
+ rest_land
+ soft_line
+ throw_before
++landing_reach
+diff --git a/tools/schemas/biomes-contact.schema.json b/tools/schemas/biomes-contact.schema.json
+index b7e6b74..a6d2226 100644
+--- a/tools/schemas/biomes-contact.schema.json
++++ b/tools/schemas/biomes-contact.schema.json
+@@ -642,6 +642,13 @@
+         "touch"
+       ],
+       "properties": {
++        "reach": {
++          "type": "object",
++          "description": "How far from where a body lands its blast can harm a house, in body heights, along and in depth together. enabled false: no limit, and left out of what is hashed.",
++          "required": ["enabled", "bh"],
++          "additionalProperties": false,
++          "properties": {"enabled": {"type": "boolean"}, "bh": {"type": "number", "minimum": 4, "maximum": 200}}
++        },
+         "laterShare": {
+           "description": "The share of the area damage of the speed a later contact removes.",
+           "type": "number",
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..e3521d5 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -758,6 +758,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "landing_reach",
++      "what": "A body hitting the ground brings down houses far from where it lands",
++      "owner": "World (docs/world/pending/landing-reach/)",
++      "file": "data/biomes/contact.json",
++      "path": ["area", "reach", "enabled"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "throw_before",
+       "what": "Thrown out of a crater, the aim misreads the ground and can drive the body into the floor",
