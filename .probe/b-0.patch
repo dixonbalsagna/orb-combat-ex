@@ -1,0 +1,51 @@
+diff --git a/sim/director/tools/swarm_check.gd b/sim/director/tools/swarm_check.gd
+index 7d0b503..4afb7bf 100644
+--- a/sim/director/tools/swarm_check.gd
++++ b/sim/director/tools/swarm_check.gd
+@@ -78,6 +78,8 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
+ 	var came: Dictionary = {}                # a place -> the side the one it comes in for had flown to: 1, -1, or 0 not known here
+ 	var from: Dictionary = {}                # a place -> [who, the side it first stood on]
+ 	var free: int = -1                       # the first tick the first player moves again after a change of form
++	var said: int = 0
++	var trail: Dictionary = {}               # an enemy's slot -> its last 14 ticks, a line each
+ 	var ins: Array = []
+ 	ins.resize(S.fighters.size())
+ 	for t in range(TICKS):
+@@ -147,6 +149,11 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
+ 				if p == 0 and free >= 0:
+ 					r.heldWind += 1 if S.tick <= free else 0
+ 					r.afterLeast = mini(r.afterLeast, at - free) if at > free else r.afterLeast
++				if skip == "" and said < 3 and int(SimHorde.data().play.leadTicks) == 8 and (S.horde.t - int(c[0]) < 8 or at - int(due[p]) < int(SimHorde.data().play.spacingTicks)):
++					said += 1   # (what a red row needs: the last ticks of that enemy and its player, as they stood at each tick's end)
++					print("     WHY seed %d %s %s, tick %d, run %d: enemy %d (%s) starts, shown for %d, why '%s'; the last one due at %d, this one at %d; noted as decided %s" % [seed_, level, pace, S.tick, S.horde.t, k, S.fighters[k].keys, int(e.n), str(e.get("cause")), int(due[p]), at, str(dec.get(k, "never"))])
++					for l in trail.get(k, []):
++						print("         " + l)
+ 				r.near = mini(r.near, at - int(due[p]))
+ 				due[p] = at
+ 				if e.source == "behind":
+@@ -194,6 +201,15 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
+ 				r.hangs = maxi(r.hangs, n)
+ 				r.hangLeast = mini(r.hangLeast, n)
+ 			waits["o%d" % k] = 0
++		if arm == 1:
++			for k in range(SimHorde.seats, SimHorde.placeEnd()):
++				var f = S.fighters[k]
++				var line: Array = trail.get_or_add(k, [])
++				line.append("tick %d run %d: %s out %s phase %d at %d ready %d, mark %d, start %d land %d to %d how %d; player phase %d blow %d due %d, clock %d" % [S.tick, S.horde.t, f.keys, f.out, f.hd.phase, f.hd.at, f.hd.ready,
++					S.horde.mark[k], DirSwarm._g(f, DirSwarm.W_START) - 1, DirSwarm._g(f, DirSwarm.W_LAND), DirSwarm._g(f, DirSwarm.W_TO) - 1, DirSwarm._g(f, DirSwarm.W_HOW), S.fighters[0].hd.phase, S.fighters[0].hd.at,
++					S.fighters[0].hd.due, DirSwarm._g(S.fighters[0], DirSwarm.W_OFF) - 1])
++				if line.size() > 14:
++					line.pop_front()
+ 		r.feed += S.out.feed.filter(func(l): return l.tag.ends_with(" SWARM")).size()
+ 		for s in range(2 if two else 1):
+ 			var held: Dictionary = {}
+@@ -275,7 +291,8 @@ func _play(seed_: int, arm: int, two: bool, level: String, skip: String = "", pa
+ 			row[s] = int(row[s]) + 1 if maxi(side[0], side[1]) >= 3 else 0
+ 			r.threes = maxi(r.threes, int(row[s]))
+ 		for f in S.fighters:
+-			r.slots = r.slots or f.act.dirI.size() > DirHorde._tb() + DirSwarm.W_POST
++			for w in range(DirSwarm.W_CUT, DirSwarm.W_APART + 1):   # (its own numbers, by what they hold: others keep theirs past these, so the block's length says nothing)
++				r.slots = r.slots or DirSwarm._g(f, w) != 0
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 	r.hash = SimHash.stateHash(S).gameplay
