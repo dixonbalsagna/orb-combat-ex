@@ -37,7 +37,7 @@ jobs:
   read:
     name: Read ${{ matrix.clip }} on main
     runs-on: ubuntu-24.04
-    timeout-minutes: 300
+    timeout-minutes: 355   # GitHub's hosted jobs end at 360
     strategy:
       fail-fast: false
       matrix:

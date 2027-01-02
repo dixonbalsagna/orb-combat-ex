@@ -33,10 +33,10 @@ jobs:
           node-version: '24.19.0'
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as in ci.yml: the first step after the checkout, and the last thing here that touches a file.
-      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+      - name: Put the checkout in Orb's full state (the next copy's rows, tools/copy-list.txt, and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Animation check, in Orb's state (real matches through the full scene)"
@@ -64,10 +64,10 @@ jobs:
           node-version: '24.19.0'
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as above: the first step after the checkout, and the last thing here that touches a file.
-      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+      - name: Put the checkout in Orb's full state (the next copy's rows, tools/copy-list.txt, and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Rest swing sizes, negative control (only 45 to 60 degrees offered: the batch row alone must fail)"
@@ -133,10 +133,10 @@ jobs:
           node-version: '24.19.0'
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as above: the first step after the checkout, and the last thing here that touches a file.
-      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+      - name: Put the checkout in Orb's full state (the next copy's rows, tools/copy-list.txt, and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       # Netcode's: the game's own menus, loads and cards on two "PCs" joined by the in-memory link. No socket is opened and no address looked up.
@@ -162,10 +162,10 @@ jobs:
           node-version: '24.19.0'
       - uses: ./.github/actions/setup-godot
       # Orb's full state, as above: the first step after the checkout, and the last thing here that touches a file.
-      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
-        run: node tools/orb-state.mjs .
+      - name: Put the checkout in Orb's full state (the next copy's rows, tools/copy-list.txt, and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Orb's state is fully on (a second read, no key off)
-        run: node tools/orb-state.mjs . --check
+        run: node tools/orb-state.mjs . --check --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       # Netcode's: the game's own menus, loads and cards on two "PCs" joined by the in-memory link. No socket is opened and no address looked up.
@@ -189,7 +189,7 @@ jobs:
           node-version: '24.19.0'
       - uses: ./.github/actions/setup-godot
       - name: Put the checkout in Orb's full state (the new planets on)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "The bank rule, with its own control inside the check"
@@ -209,7 +209,7 @@ jobs:
           node-version: '24.19.0'
       - uses: ./.github/actions/setup-godot
       - name: Put the checkout in Orb's full state (the new planets on)
-        run: node tools/orb-state.mjs .
+        run: node tools/orb-state.mjs . --as-copy=tools/copy-list.txt
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "No hole's water stands over its own rim"

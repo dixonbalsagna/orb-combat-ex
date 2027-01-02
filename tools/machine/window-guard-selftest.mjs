@@ -74,7 +74,7 @@ export async function run() {
       const busy = idleDecision({ gpuMax: DEFAULTS.idleGpuPct + 1, fg: { coversMonitor: false } });
       check('the card busy: not started, exit 76', !busy.ok && busy.code === 76);
       const full = idleDecision({ gpuMax: 0, fg: { coversMonitor: true, exe: 'game' } });
-      check('a program full screen in front: not started, exit 77', !full.ok && full.code === 77 && /game/.test(full.why));
+      check('a program full screen in front: not started, exit 77', !full.ok && full.code === 77 && /full screen/.test(full.why) && !/game/.test(full.why));
     }
     // the proof
     {
@@ -137,13 +137,29 @@ export async function run() {
       check('the monitors are read', /"w":\d+/.test(mon.stdout), mon.stdout + mon.stderr);
       // whose a process is comes from the job, never from parent numbers: Windows gives an ended process's number to the next one
       const who = join(tmp, 'ours.json');
-      writeFileSync(who, JSON.stringify({ job: [10, 11], seen: [10, 11, 12, 14], alive: [10, 11, 13, 14], ask: [11, 12, 14, 13, 15] }));
+      const ev = (pid, created, inJob) => ({ pid, created, inJob });
+      writeFileSync(who, JSON.stringify({ job: [10], seen: [10, 12, 14], seenIds: ['10:100', '12:120', '14:140'], alive: [10, 13],
+        ask: [ev(10, 100, 1), ev(12, 120, -1), ev(12, 999, 0), ev(14, 0, -1), ev(13, 130, 0), ev(15, 0, -1), ev(11, 110, 1)] }));
       const w = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'selftest-ours', '-Spec', who], { encoding: 'utf8', timeout: 60000 });
       let ours = []; try { ours = JSON.parse(w.stdout.trim()); } catch { /* judged below */ }
-      check('in the job: ours', ours[0] === true, w.stdout + w.stderr);
-      check('was in the job and has ended: ours', ours[1] === true, w.stdout);
-      check('a reused number (ours ended, a process outside the job now runs under it): not ours', ours[2] === false, w.stdout);
-      check('a process outside the job, whatever its parent number says: not ours', ours[3] === false && ours[4] === false, w.stdout);
+      check('in the job when it came to the front: ours', ours[0] === true, w.stdout + w.stderr);
+      check('the same number and start time as one of ours that has ended: ours', ours[1] === true, w.stdout);
+      check('a reused number that is not ours, even after that process has ended too: passes', ours[2] === false, w.stdout);
+      check('one that could not be identified, on a number of ours: still counted, as before', ours[3] === true, w.stdout);
+      check('a process outside the job: not ours', ours[4] === false && ours[5] === false, w.stdout);
+      check('one of ours that no sample ever saw is caught by the job itself', ours[6] === true, w.stdout);
+      const id = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'selftest-ident'], { encoding: 'utf8', timeout: 90000 });
+      let who2 = {}; try { who2 = JSON.parse(id.stdout.trim()); } catch { /* judged below */ }
+      check('a real process of ours is identified and still trips the guard', who2.child?.inJob === 1 && who2.child.started && /^cmd$/i.test(who2.child.exe) && who2.child.ours === true, id.stdout + id.stderr);
+      check('a real process outside the job, on a number one of ours had, passes', who2.other?.inJob === 0 && who2.other.started && who2.other.ours === false, id.stdout + id.stderr);
+      const F = 'made-up-foreign';
+      const seen = { foregroundEvents: [{ ms: 5, hwnd: 9, pid: 12, started: '2027-01-01T00:00:00Z', program: F, title: F, ours: false, why: 'w' }, { ms: 6, hwnd: 8, pid: 13, started: '', program: 'cmd', ours: true, why: 'w' }], before: { exe: F, title: F }, after: { exe: F }, fgFullscreen: { exe: F } };
+      const kept = keptOfFront({ gpuMax: 1, fg: { exe: F, title: F } }, seen);
+      const printed = [judge({ ok: false, reason: 'foreground-fullscreen', ...seen }).findings, idleDecision({ gpuMax: 1, fg: { coversMonitor: true, exe: F } }).why, judge({ ok: true, reason: 'exited', ...seen }, { expectWindow: false })];
+      check("a foreign process's name appears neither in the proof nor in the printed lines", !JSON.stringify([kept, printed]).includes(F), JSON.stringify([kept, printed]));
+      check('the proof keeps each change with pid, start time and why, and a name only for ours', JSON.stringify(kept.result.events) === '[{"ms":5,"pid":12,"started":"2027-01-01T00:00:00Z","program":"another program","why":"w"},{"ms":6,"pid":13,"started":"","program":"cmd","why":"w"}]', JSON.stringify(kept.result.events));
+      const [inOurs, outside] = who2.left || [];
+      check('the probe itself sends a name only for a real process of ours, and says why another is not', inOurs?.ours === true && /^cmd$/i.test(inOurs.program) && outside?.ours === false && outside.program === 'another program' && /used again/.test(outside.why) && !!outside.started && !id.stdout.includes(F), id.stdout + id.stderr);
       const spec = join(tmp, 'spec.json');
       writeFileSync(spec, JSON.stringify({ exe: 'C:\\Windows\\System32\\cmd.exe', args: ['/c', 'ping -n 8 127.0.0.1 > nul'], cwd: 'C:\\Windows', limitS: 3, gpuStopPct: 0 }));
       const t0 = Date.now();

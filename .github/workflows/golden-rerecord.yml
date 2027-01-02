@@ -1,0 +1,27 @@
+# Re-records the golden once, for a batch of switches, on the branch it is started on (Simulation; docs/sim/pending/batch-2-record).
+# Hand-started only. Nothing is uploaded or pushed: the log holds every changed value and the new file as a patch.
+name: Golden re-record
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rerecord:
+    name: golden.gd, old against new, parity.gd
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Re-record, print old against new, check the new file
+        run: python3 sim/core/tools/rerecord.py

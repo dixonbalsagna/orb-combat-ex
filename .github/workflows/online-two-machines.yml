@@ -1,0 +1,125 @@
+# Play online between two separate GitHub machines, from source (Netcode, 2026-12-27; docs/net/pending/two-machines; Legal RL-556). By hand only, and
+# from a branch of its own, never main. Each machine runs one side (net/tools/two_machine_check.gd), asks the address server a player's game asks, and
+# the two connection codes cross through the Actions cache: by file only, under a key new each run, deleted once read and again at the end.
+# The run's output is printed only masked. No build, package, upload, summary or run file.
+name: Online between two machines (from source)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  side:
+    name: The ${{ matrix.side }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: write   # only to delete the two codes' cache entries (RL-556)
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [host, joiner]
+    env:
+      OTHER: ${{ matrix.side == 'host' && 'joiner' || 'host' }}
+      KEY_MINE: rl556-${{ matrix.side }}-${{ github.run_id }}-${{ github.run_attempt }}
+      KEY_THEIRS: rl556-${{ matrix.side == 'host' && 'joiner' || 'host' }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: From a branch of its own, never main
+        run: |
+          if [ "${GITHUB_REF_NAME}" = main ]; then echo 'start this on a branch of its own: the codes pass through that branch'\''s cache'; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: The add-on, at its pinned version and checksum
+        run: node tools/webrtc.mjs unpack . --targets linux
+      - name: Import
+        run: '"$GODOT" --headless --path . --import'
+      - name: The script parses, before anything goes on the network
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --check-only --script res://net/tools/two_machine_check.gd'
+      - name: Start this side (in the background; everything it prints goes to a file)
+        id: start
+        run: |
+          D="${RUNNER_TEMP}/tm"; mkdir -p "${D}" codes
+          nohup bash -c 'timeout 720 "$GODOT" --headless --path . --script res://net/tools/two_machine_check.gd -- --side="$1" --mine="$2/mine.txt" --theirs="$2/theirs.txt" --needles="$2/needles.txt" > "$2/raw.log" 2>&1; echo $? > "$2/exit"' run "${{ matrix.side }}" "${D}" > /dev/null 2>&1 &
+      - name: The host's code, written
+        if: matrix.side == 'host'
+        run: |
+          D="${RUNNER_TEMP}/tm"
+          for i in $(seq 1 120); do [ -s "${D}/mine.txt" ] && break; [ -f "${D}/exit" ] && break; sleep 1; done
+          [ -s "${D}/mine.txt" ] || { echo 'the host made no code'; exit 1; }
+          cp "${D}/mine.txt" codes/host.txt
+      - name: The host's code, to the cache
+        if: matrix.side == 'host'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: codes/host.txt
+          key: ${{ env.KEY_MINE }}
+      - name: Wait for the other side's code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          D="${RUNNER_TEMP}/tm"
+          for i in $(seq 1 90); do
+            n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/caches?key=${KEY_THEIRS}" --jq .total_count)
+            [ "${n}" != 0 ] && exit 0
+            [ -f "${D}/exit" ] && { echo 'this side ended first'; exit 1; }
+            sleep 4
+          done
+          echo "the other side's code never came"; exit 1
+      - name: The other side's code, from the cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: codes/${{ env.OTHER }}.txt
+          key: ${{ env.KEY_THEIRS }}
+          fail-on-cache-miss: true
+      - name: Hand it to this side, and delete it from the cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          D="${RUNNER_TEMP}/tm"
+          mv "codes/${OTHER}.txt" "${D}/theirs.part" && mv "${D}/theirs.part" "${D}/theirs.txt"
+          gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/caches?key=${KEY_THEIRS}" > /dev/null
+      - name: The joiner's reply, written
+        if: matrix.side == 'joiner'
+        run: |
+          D="${RUNNER_TEMP}/tm"
+          for i in $(seq 1 120); do [ -s "${D}/mine.txt" ] && break; [ -f "${D}/exit" ] && break; sleep 1; done
+          [ -s "${D}/mine.txt" ] || { echo 'the joiner made no reply'; exit 1; }
+          cp "${D}/mine.txt" codes/joiner.txt
+      - name: The joiner's reply, to the cache
+        if: matrix.side == 'joiner'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: codes/joiner.txt
+          key: ${{ env.KEY_MINE }}
+      - name: The output, masked, and the verdict
+        if: always() && steps.start.outcome == 'success'
+        run: |
+          D="${RUNNER_TEMP}/tm"
+          for i in $(seq 1 750); do [ -f "${D}/exit" ] && break; sleep 1; done
+          rc=0
+          node net/tools/log_mask.mjs --log "${D}/raw.log" --needles "${D}/needles.txt" > "${D}/masked.log" || rc=1
+          cat "${D}/masked.log"
+          node tools/gate.mjs --verdict --log "${D}/masked.log" || rc=1
+          [ "$(cat "${D}/exit" 2>/dev/null)" = 0 ] || { echo "the side's exit: $(cat "${D}/exit" 2>/dev/null || echo 'still running')"; rc=1; }
+          exit "${rc}"
+      - name: Delete both codes, whatever happened
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for k in "${KEY_MINE}" "${KEY_THEIRS}"; do
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/actions/caches?key=${k}" > /dev/null 2>&1 || true
+          done
+          rm -rf "${RUNNER_TEMP:?}/tm" codes

@@ -71,3 +71,7 @@ The self-test runs the whole chain with a stand-in engine (no Godot): the lock, 
 | (d) each record names tier, renderer and adapter | A capture run needs `--tier low` or `--tier high`; the proof's `record` holds the tier, the renderer the run asked for and the adapter the program's log named; `native-read` voids a proof with any missing. |
 | (e) one window at a time, Windows only | The lock; the guard refuses off Windows. |
 | (f) if the guard cannot prove the window stays off every screen, the run stops and says so | The probe stops the run at once (reason `visible-window` or `took-focus`) if a window of the program appears on the visible desktop or becomes the foreground window, and does not start (`cannot-prove-focus`) if the foreground-change event cannot be hooked. The proof says "STOPPED: the guard could not prove the window stays off every screen" and the run is no reading. |
+
+## Whose a window is (2027-01-01)
+
+A foreground change counts as ours by the process itself: in the job when it came to the front, or the same number and start time as one seen there. A number alone is not enough (Windows hands ended numbers out again, and the launcher's `sleep` loop leaves one a second); it is the fallback only when a process cannot be identified. The proof file lists every change with its time, pid, start time and why it was or was not judged ours; a program name only for a process of ours, anything else reads "another program". Never a title. A proof file stays private.

@@ -147,7 +147,7 @@ export const UNPROVEN_REASONS = ['visible-window', 'took-focus', 'cannot-prove-f
 /** Is the PC idle enough to start? gpu: the other programs' 3D use (percent, the highest of the samples); fg: the foreground window of window-probe.ps1. */
 export function idleDecision({ gpuMax, fg }, o = {}) {
   const gpuLimit = o.idleGpuPct ?? DEFAULTS.idleGpuPct;
-  if (fg && fg.coversMonitor) return { ok: false, code: 77, why: `a program is full screen in front (${fg.exe || 'unknown'}): Orb may be playing` };
+  if (fg && fg.coversMonitor) return { ok: false, code: 77, why: `a program is full screen in front: Orb may be playing` };
   if (typeof gpuMax === 'number' && gpuMax > gpuLimit) return { ok: false, code: 76, why: `the card is busy (${gpuMax.toFixed(1)}% on its 3D engine, over ${gpuLimit}%): Orb may be playing` };
   return { ok: true };
 }
@@ -158,7 +158,7 @@ export function judge(r, { expectWindow = true } = {}) {
   const f = [];
   if (!r) return { pass: false, findings: ['no result from window-probe.ps1'] };
   if (UNPROVEN_REASONS.includes(r.reason)) f.push(`STOPPED: the guard could not prove the window stays off every screen (${r.reason}${r.error ? ': ' + r.error : ''}); this run is no reading (Legal RL-469 (f))`);
-  else if (!r.ok) f.push(`the run did not complete as asked: ${r.reason}${r.error ? ' (' + r.error + ')' : ''}${r.fgFullscreen ? ' (' + r.fgFullscreen.exe + ' went full screen)' : ''}${BUSY_REASONS.includes(r.reason) ? ': the machine got busy, so this run is no reading (Legal RL-469 (a))' : ''}`);
+  else if (!r.ok) f.push(`the run did not complete as asked: ${r.reason}${r.error ? ' (' + r.error + ')' : ''}${r.fgFullscreen ? ' (another program went full screen)' : ''}${BUSY_REASONS.includes(r.reason) ? ': the machine got busy, so this run is no reading (Legal RL-469 (a))' : ''}`);
   if ((r.foregroundOnProgram ?? 1) !== 0) f.push(`a window of the program became the foreground window ${r.foregroundOnProgram} time(s): it took focus`);
   if ((r.windowsOnVisibleDesktop || []).length) f.push(`${r.windowsOnVisibleDesktop.length} window(s) of the program were on the desktop Orb sees`);
   const hid = r.windowsOnHiddenDesktop || [];
@@ -173,12 +173,14 @@ export function judge(r, { expectWindow = true } = {}) {
   return { pass: f.length === 0, findings: f, notes: { foregroundBeforeAfterSame: !!same, placement, foregroundChanges: (r.foregroundEvents || []).length } };
 }
 
-/** What the proof file keeps about the window in front: only whether it changed. Not its title, its program, its place or the changes one by one: that is the person's own business. Pure. */
+/** What the proof file keeps about the window in front: whether it changed, and each change as the time, pid, start time and why it was or was not judged ours (EP, 2027-01-01: a stopped run must be explainable).
+ *  A name only for a process of ours: what else Orb has open is not recorded. Never a title, a handle or a place. Pure. */
 export function keptOfFront(pre, res) {
   const preflight = { gpuMax: pre.gpuMax };
   if (!res) return { preflight, result: res };
   const { before, after, foregroundEvents, fgFullscreen, ...result } = res;
-  return { preflight, result: { ...result, foregroundChanged: !(before && after && before.hwnd === after.hwnd) || (foregroundEvents || []).length > 0 } };
+  return { preflight, result: { ...result, foregroundChanged: !(before && after && before.hwnd === after.hwnd) || (foregroundEvents || []).length > 0,
+    events: (foregroundEvents || []).map((e) => ({ ms: e.ms, pid: e.pid, started: e.started || '', program: e.ours ? e.program || 'unknown' : 'another program', why: e.why || '' })) } };
 }
 
 function ps(sub, extra = [], timeoutMs = 120000) {

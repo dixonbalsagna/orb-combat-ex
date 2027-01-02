@@ -5,7 +5,7 @@
     "collapse-normal": {
       "skip": 0,
       "ticks": 300,
-      "capMin": 270,
+      "capMin": 325,
       "holds": [
         "building_fall"
       ],
@@ -59,7 +59,7 @@
     "signature-normal": {
       "skip": 0,
       "ticks": 180,
-      "capMin": 180,
+      "capMin": 325,
       "holds": [
         "beam_outcome"
       ],
@@ -68,7 +68,7 @@
     "signature-reduced": {
       "skip": 0,
       "ticks": 180,
-      "capMin": 180,
+      "capMin": 325,
       "holds": [
         "beam_outcome"
       ],
@@ -86,7 +86,7 @@
     "rushcity-reduced": {
       "skip": 856,
       "ticks": 240,
-      "capMin": 240,
+      "capMin": 300,
       "holds": [
         "shot_hit"
       ],
