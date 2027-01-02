@@ -1,0 +1,27 @@
+diff --git a/sim/director/tools/held_check.gd b/sim/director/tools/held_check.gd
+index fdffca6..c66dd3d 100644
+--- a/sim/director/tools/held_check.gd
++++ b/sim/director/tools/held_check.gd
+@@ -677,6 +677,7 @@ func _matchesAt(v: int) -> void:
+ 			var ins: Array = [null, null, null, null, null]
+ 			for p in pads:
+ 				ins[p.seat] = _intent(S, p, t)
++			var was: Array = S.fighters.map(func(f): return [f, f.x, f.y])   # where each body was before this tick
+ 			SimCore.step(S, ins)
+ 			for s in range(2):
+ 				var A = S.fighters[s]
+@@ -705,6 +706,14 @@ func _matchesAt(v: int) -> void:
+ 						tot.afterUp += 1
+ 					if DirBands.dist(A, M) > 1.5 * BH + 0.01:
+ 						tot.far += 1
++						var told: String = ""
++						for w in was:
++							if w[0] == A or w[0] == M:
++								told += "; %s %s, moved %.1f units in this tick, its speed asks for %.1f" % ["the player" if w[0] == A else "the enemy", w[0].state, SimDetMath.hypot(SimWrap.sdx(w[1], w[0].x), w[0].y - w[2]), SimDetMath.hypot(w[0].vx, w[0].vy) * SimConst.DT]
++						for e in S.out.fx:
++							if e.type == "cue" and (int(e.actor) == s or int(e.actor) == S.fighters.find(M)):
++								told += "; %s %s (%d)" % [e.kind, e.text, int(e.actor)]
++						print("      far: seed %d, tick %d, seat %d, blow %d, %.3f bh as the tick ended%s" % [seed, t, s, n, DirBands.dist(A, M) / BH, told])
+ 					if DirHorde._tg(M, DirHorde.T_JC) == s + 1 or DirHorde.willSlam(S, A):
+ 						tot.claims += 1
+ 				o.n = n

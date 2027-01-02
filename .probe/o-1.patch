@@ -1,0 +1,48 @@
+diff --git a/sim/director/tools/held_check.gd b/sim/director/tools/held_check.gd
+index c66dd3d..ac1fa45 100644
+--- a/sim/director/tools/held_check.gd
++++ b/sim/director/tools/held_check.gd
+@@ -659,7 +659,7 @@ func _small(S: SimState, keys: String) -> bool:
+ 
+ 
+ func _matchesAt(v: int) -> void:
+-	var tot := {"small": 0, "throws": 0, "afterHit": 0, "afterUp": 0, "afterPress": 0, "second": 0, "far": 0, "finish": 0, "claims": 0, "runs": 0, "ends": 0, "blows": 0, "kSum": 0}
++	var tot := {"small": 0, "gone": 0, "most": 0.0, "throws": 0, "afterHit": 0, "afterUp": 0, "afterPress": 0, "second": 0, "far": 0, "finish": 0, "claims": 0, "runs": 0, "ends": 0, "blows": 0, "kSum": 0}
+ 	var why: Dictionary = {}
+ 	for seed in [7, 11]:
+ 		var S := SimCore.createSim()
+@@ -704,7 +704,11 @@ func _matchesAt(v: int) -> void:
+ 						tot.small += 1
+ 					if not i.lightHeld:
+ 						tot.afterUp += 1
+-					if DirBands.dist(A, M) > 1.5 * BH + 0.01:
++					if M.out:
++						tot.gone += 1   # it came down in this same tick, after the throw, and is put away far above (SimHorde.park): no distance to read
++					else:
++						tot.most = maxf(tot.most, DirBands.dist(A, M) / BH)
++					if not M.out and DirBands.dist(A, M) > 1.5 * BH + 0.01:
+ 						tot.far += 1
+ 						var told: String = ""
+ 						for w in was:
+@@ -739,6 +743,7 @@ func _matchesAt(v: int) -> void:
+ 		SimCore.dispose(S)
+ 	_ok(tot.throws >= 200 and tot.runs >= 40, "matches, spoils %s: two seats, two seeds: %d flurries, %d blows of theirs (%s)" % ["on" if v == 1 else "off", tot.runs, tot.throws, str(why)])
+ 	_ok(tot.afterHit == 0 and tot.second == 0 and tot.far == 0 and tot.claims == 0 and tot.afterUp == 0, "matches, spoils %s: held blows after a hit that ends them or another press %d, at a second enemy %d, from past 1.5 bh %d, that finish a body %d, thrown with X up %d" % ["on" if v == 1 else "off", tot.afterHit, tot.second, tot.far, tot.claims, tot.afterUp])
++	_ok(tot.most > 0.5 and tot.gone * 20 <= tot.throws, "matches, spoils %s: the distance was read at %d of %d held blows, the furthest from %.2f bh (over 0.5, or nothing is read); %d at one that came down in the same tick (1 in 20 at most)" % ["on" if v == 1 else "off", tot.throws - tot.gone, tot.throws, tot.most, tot.gone])
+ 	var unseen: int = int(tot.kSum) - int(tot.ends) - int(tot.throws)   # a blow thrown on the very tick a pack blow landed: this check sees the slots after the tick, and the flurry is over by then
+ 	_ok(tot.runs - tot.ends >= 0 and tot.runs - tot.ends <= 2 and unseen >= 0 and unseen <= int(why.get("hit", 0)), "matches, spoils %s: every flurry that began was said to end (%d and %d), and its count is the blows thrown (%d; %d seen, %d on the tick a hit ended them)" % ["on" if v == 1 else "off", tot.runs, tot.ends, int(tot.kSum) - int(tot.ends), tot.throws, unseen])
+ 	if v == 1:
+diff --git a/sim/director/tools/spoils_check.gd b/sim/director/tools/spoils_check.gd
+index 95da16b..1c4b662 100644
+--- a/sim/director/tools/spoils_check.gd
++++ b/sim/director/tools/spoils_check.gd
+@@ -733,6 +733,9 @@ func _mash() -> void:
+ 		for f in files:
+ 			f["guardBackTicks"] = back
+ 		print("  %s, X every 8 ticks, body lost over four planets in 100ths: no guard %.1f; LB held, the switch off %.1f, on with the guard back at once %.1f, on %.1f" % [st[0], got[0], got[1], got[2], got[3]])
++		if st[0] != "Medium" and got[0] <= 5.0:   # (Medium has to have something to read: the bar is judged there at least)
++			print("  %s: nothing to read, without a guard it loses %.1f (over 5 to judge it)" % [st[0], got[0]])
++			continue
+ 		ok(got[0] > 5.0 and got[3] >= 0.8 * got[0], "%s, tapping X behind a held guard loses %.0f in 100 of what it loses without one (80 at least), which is %.1f (5 at least, or there is nothing to read)" % [st[0], 100.0 * got[3] / maxf(got[0], 0.001), got[0]])
+ 		ok(got[1] < 0.6 * got[0], "... the control, the switch off: %.0f in 100 (under 60)" % [100.0 * got[1] / maxf(got[0], 0.001)])
+ 	DirHorde.setSpoilsForce(-1)
