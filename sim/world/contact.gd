@@ -66,6 +66,7 @@ static var K_WTOUCH: float = 0.3
 static var K_WFEET: float = 1.0          # a knock-back skid pays this share of a launch's wear
 static var K_WCAP: float = 1.0           # the most wear a journey pays, as a share of the single-impact budget
 static var K_AREA_LATER: float = 0.5     # a later contact pays this share of the area damage of the speed it removes
+static var K_REACH: float = 0.0          # area.reach: how far from the landing its blast can harm a house, units (0: no limit)
 static var K_AREA_SLAM: float = 1.0      # the first contact pays this share of the impact's area damage when it is a slam ...
 static var K_AREA_TOUCH: float = 0.5     # ... and this share when it is anything else (the old slide's touch-down)
 static var K_AIRDRAG: float = 0.55      # the horizontal drag base per second after a journey's first contact (0.55 is the launch's own flight)
@@ -161,6 +162,9 @@ static func dataHash() -> String:
 	var h := SimHash.Hasher.new()
 	h.text("biomes.contact")
 	var c: Dictionary = _parsed
+	if not bool(((c.get("area", {}) as Dictionary).get("reach", {}) as Dictionary).get("enabled", false)):   # off: left out, the hash as it was
+		c = c.duplicate(true)
+		(c.get("area", {}) as Dictionary).erase("reach")
 	if not bool((c.get("leave", {}) as Dictionary).get("crestBack", false)):   # off: left out, the hash as it was
 		c = c.duplicate(true)
 		(c.get("leave", {}) as Dictionary).erase("crestBack")
@@ -354,6 +358,8 @@ static func _cache() -> void:
 	K_AREA_LATER = float(D.get("area", {}).get("laterShare", 0.5))
 	K_AREA_SLAM = float(D.get("area", {}).get("slam", 1.0))
 	K_AREA_TOUCH = float(D.get("area", {}).get("touch", 0.5))
+	var reach: Dictionary = D.get("area", {}).get("reach", {})
+	K_REACH = float(reach.get("bh", 0.0)) * 75.0 if bool(reach.get("enabled", false)) else 0.0
 	K_GMUL = float(D.bounce.get("gravityMul", 1.0))
 	var em: Dictionary = D.get("embed", {})
 	K_EMB_MIN = float(em.get("minDepthBh", 1.75))
@@ -1881,6 +1887,8 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 		SimFx.dust(S, f.x, f.y, 4 if k == "slam" else 2, "", f.z)
 	SimFx.ring(S, f.x, f.y + 10.0, 700.0 + sp * 0.2, "#ffffff", 0.45, 10.0, f.z)
 	if area > 0.0:
+		WorldStructures.capReach = K_REACH
+		WorldStructures.capZ = f.z
 		WorldStructures.packArea(S, f, by, f.x, f.y + 5.0, r * 1.7, area, reached)
 	SimFx.shake(S, SimMathx.jmin(30.0, sp * 0.01), f.x, f.z)
 	SimClock.hold(S, 0.06, f, by)

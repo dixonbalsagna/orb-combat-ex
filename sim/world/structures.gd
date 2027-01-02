@@ -20,6 +20,8 @@ const NEAR_MIN: float = 60.0 * SimConst.WS
 ## target: it is the row the prototype had on the fighter plane.
 const PLANE_ROW: float = 1.0
 ## Blasts that are hits or impacts reach buildings this far in depth (from the plane to the nearest face); beams do not care.
+static var capReach: float = 0.0   # the next area blast harms no house farther than this from its spot, along and in depth together (a landing's blast; 0: no limit)
+static var capZ: float = 0.0       # that spot's depth
 const Z_REACH: float = 260.0 * WS
 const BEAM_Z_REACH: float = 46.0 * 75.0   # a beam runs through every row of a town's lanes (the back scenery ends at 44.5 body heights), and no farther to the side
 ## Spatial index: buildings by the bucket of their centre. A query reaches every bucket within r plus the widest half width.
@@ -1049,6 +1051,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 		ringCap = int(cause.ld.reachRingCap)
 	var r: float = r0 * tf
 	var ringLevelled: int = 0
+	var cap: float = capReach   # taken by this call alone
+	capReach = 0.0
 	var zc: float = float(cause.z) if (S.depthOn and cause != null and "z" in cause) else 0.0
 	var holes: PackedFloat64Array = _holesNow(S) if capLeft >= 0 else PackedFloat64Array()
 	for bi in near(S, x, r):
@@ -1059,6 +1063,8 @@ static func _damageAreaRead(S: SimState, x: float, y: float, r0: float, dmg: flo
 			continue
 		if _scope != 0 and (_scope == 1 or SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x, b.x)) - SimBox.halfX(b)), maxf(0.0, absf(_bowlZ - b.z) - SimBox.halfZ(b))) > _bowlR):
 			continue   # a felled pack body's landing: no building, or only one its bowl reaches (the footprint within the radius)
+		if cap > 0.0 and SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(x, b.x)) - b.w / 2.0), maxf(0.0, absf(capZ - b.z) - SimBox.halfZ(b))) > cap:
+			continue
 		var d: float = absf(SimWrap.sdx(x, b.x)) - b.w / 2.0
 		if d > r:
 			continue
