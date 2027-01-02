@@ -1,0 +1,477 @@
+diff --git a/audio/audio_horde.gd b/audio/audio_horde.gd
+index b5ff63499..075ec1eb2 100644
+--- a/audio/audio_horde.gd
++++ b/audio/audio_horde.gd
+@@ -16,6 +16,7 @@ var cues                                   # AudioCues
+ var _fallen: Dictionary = {}               # slot -> true: a body that has fallen once, so its second word (away) is not a second fall
+ var _knocks: Dictionary = {}               # player slot -> the sim ticks its change knocks sounded on, the last window's worth
+ var _halves: Array = []                    # this batch's flurry halves, {actor, source}, each used up by the light hit it belongs to
++var _warned: Dictionary = {}       # target keys -> the wind-up warnings lately, [said on tick, sounds on tick]
+ var _carried: Dictionary = {}              # flight slot -> the place its body left in this batch (the body's keys stay with the place)
+ var _guards: Array = []                    # this batch's guarding bruisers (their slots), each used up by the hit it met
+ var _catches: Dictionary = {}              # slot -> the number of this batch's catch on a broken body, used up by its hit
+@@ -39,6 +40,7 @@ func _init(p_cues) -> void:
+ 
+ 
+ func reset() -> void:
++	_warned.clear()
+ 	_fallen.clear()
+ 	_knocks.clear()
+ 	_halves.clear()
+@@ -226,9 +228,44 @@ func on_cue(S: SimState, e, out: Array) -> void:
+ 		db += float(rule.get("kind_db", {}).get(who, 0.0))
+ 	if rule.has("weight_pitch"):
+ 		pitch *= float(rule.weight_pitch.get(str(_weight_of(f)), 1.0))
++	if kind == "horde_wind" and bool(cfg.get("ears", {}).get("enabled", false)):
++		_ears(S, f, text, String(e.source), rule, db, pitch, out)
++		return
+ 	_emit(S, rule, f.x, f.y, db, pitch, out)
+ 
+ 
++## A wind-up warning, by ear (data `ears`): above or below the target it has its own shape; those to one player close
++## together are counted out, each with a knock and a pitch of its own, one step after another.
++func _ears(S: SimState, f, keys: String, source: String, rule: Dictionary, db: float, pitch: float, out: Array) -> void:
++	var E: Dictionary = cfg.ears
++	var r: Dictionary = rule
++	for P in S.fighters:
++		if String(P.keys) != keys:
++			continue
++		var up: float = (f.y - P.y) / DirBands.BH
++		var side: String = "above" if up >= float(E.above_bh) else ("below" if up <= -float(E.below_bh) else "")
++		if side != "" and source != "behind":      # from behind keeps its own sound, which is the thing to know
++			r = rule.duplicate()
++			r["layers"] = [E[side]]
++		break
++	var was: Array = _warned.get(keys, [])      # [said on tick, sounds on tick]
++	was = was.filter(func(w): return S.tick >= int(w[0]) and S.tick - int(w[0]) < int(E.stack_ticks))
++	var k: int = was.size()
++	var at: int = S.tick if was.is_empty() else maxi(S.tick, int(was.back()[1]) + int(E.step_ticks))
++	at = mini(at, S.tick + 2 * int(E.step_ticks))      # never later than two steps: the blow is on its way
++	was.append([S.tick, at])
++	_warned[keys] = was
++	var step: float = float(E.pitches[k % E.pitches.size()])
++	var mine: Array = []
++	_emit(S, r, f.x, f.y, db, pitch * step, mine)
++	_emit(S, {"layers": [E.knock], "priority": r.priority, "cls": "horde.knock", "cap": 3}, f.x, f.y, db, step, mine)
++	for c in mine:
++		if at > S.tick:
++			cues.brawl.later(c, at - S.tick)
++		else:
++			out.append(c)
++
++
+ # ---- the finish that goes where it's aimed (Game Design, rulings-2026-12-20 section 2a; sim/director/finish.gd, off unless juggle.finish.enabled)
+ 
+ ## Once a tick (note_tells): where each sent body is, while it is still on the field.
+diff --git a/audio/data/horde_cues.json b/audio/data/horde_cues.json
+index d8ec227f1..01fe5b6d0 100644
+--- a/audio/data/horde_cues.json
++++ b/audio/data/horde_cues.json
+@@ -33,6 +33,11 @@
+     "stakes": {"sound": "inset.stakes", "gain_db": -6.0, "priority": 52, "cls": "inset.stakes", "cap": 1},
+     "awesome": {"sound": "inset.awesome", "gain_db": -6.0, "priority": 52, "cls": "inset.awesome", "cap": 1}},
+   "layers_whole": {"_": "A sound of two layers whose class lets one voice play loses a layer: the second takes the first one's voice. On, such a rule plays under its own whole_cap (audio_horde.gd rule_for; docs/audio/pile-on-warnings.md).", "enabled": false},
++  "ears": {"_": "Pile-On's wind-up warnings by ear (docs/audio/pile-on-warnings.md). A speaker pans left and right, never up and down: a warning from above_bh over the target or below_bh under it has a shape of its own. Warnings to one player within stack_ticks of each other are counted out: each has a knock, a pitch of its own and starts step_ticks after the one before. The rear-third warning (rear) keeps its own.",
++    "enabled": false, "above_bh": 1.5, "below_bh": 1.5, "stack_ticks": 12, "step_ticks": 6, "pitches": [1.0, 1.19, 0.84],
++    "knock": {"sound": "horde.wind.knock", "gain_db": -12.0, "pitch": 1.0},
++    "above": {"sound": "horde.wind.above", "gain_db": -13.0, "pitch": 1.0},
++    "below": {"sound": "horde.wind.below", "gain_db": -13.0, "pitch": 1.0}},
+   "cues": {
+     "horde_charge": {
+       "start": {"silent": "nothing at the press: a tap is thrown a tick or two later and sounds as it did; a hold is heard from its first stage"},
+@@ -173,6 +178,9 @@
+     }
+   },
+   "sounds": {
++    "horde.wind.knock": {"rate": 32000, "variants": 2, "drive": 1.5, "peak_db": -6, "jitter": {"f": 0.05, "gain": 0.08}, "layers": [{"type": "tone", "f": 190, "f_to": 95, "tau": 0.02, "attack": 0.002, "t60": 0.07, "gain": 1.0, "h2": 0.35}]},
++    "horde.wind.above": {"rate": 32000, "variants": 2, "drive": 1.6, "peak_db": -6, "jitter": {"f": 0.05, "gain": 0.08}, "layers": [{"type": "tone", "f": 360, "f_to": 130, "tau": 0.08, "attack": 0.004, "t60": 0.24, "gain": 1.0, "h2": 0.45, "h3": 0.2}, {"type": "noise", "filter": "bp", "f": 900, "f_to": 300, "tau": 0.09, "q": 1.0, "attack": 0.004, "t60": 0.18, "gain": 0.35}]},
++    "horde.wind.below": {"rate": 32000, "variants": 2, "drive": 1.6, "peak_db": -6, "jitter": {"f": 0.05, "gain": 0.08}, "layers": [{"type": "tone", "f": 80, "f_to": 210, "tau": 0.11, "attack": 0.07, "t60": 0.28, "gain": 1.0, "h2": 0.45, "h3": 0.2}, {"type": "noise", "filter": "lp", "f": 250, "f_to": 700, "tau": 0.11, "q": 0.9, "attack": 0.08, "t60": 0.2, "gain": 0.35}]},
+     "horde.fell": {"rate": 32000, "variants": 3, "drive": 0.5, "peak_db": -6, "jitter": {"f": 0.06, "t60": 0.1, "gain": 0.12}, "layers": [
+       {"type": "tone", "f": 112, "f_to": 44, "tau": 0.065, "attack": 0.0014, "t60": 0.32, "gain": 1, "drive": 0.7, "h2": 0.2, "h3": 0},
+       {"type": "tone", "f": 190, "f_to": 78, "tau": 0.04, "attack": 0.001, "t60": 0.13, "gain": 0.85, "drive": 0.5, "h2": 0.05},
+diff --git a/audio/tools/horde_sound_check.gd b/audio/tools/horde_sound_check.gd
+index d5054177b..d73116d27 100644
+--- a/audio/tools/horde_sound_check.gd
++++ b/audio/tools/horde_sound_check.gd
+@@ -134,8 +134,18 @@ func _data(horde: bool) -> void:
+ 
+ 
+ ## The four new sounds, one after another, as the rules play them (wave, the two wear stages, the fall, the get-up).
++## A mapper for these rows: the warnings by ear (data `ears`) add cues of their own and have their own check (warning_check.gd).
++func _cues() -> AudioCues:
++	var a := AudioCues.new(bank)
++	var E: Dictionary = a.horde.cfg.get("ears", {}).duplicate(true)
++	if not E.is_empty():
++		E["enabled"] = false
++		a.horde.cfg["ears"] = E
++	return a
++
++
+ func _new_sounds() -> void:
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	var S := _match()
+ 	var line: Array = []
+@@ -178,7 +188,7 @@ func _heard(ac: AudioCues, S: SimState, events: Array) -> Array:
+ func _mapping() -> void:
+ 	print("--- the cues")
+ 	var S := _match()
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	var heard: Dictionary = {}
+ 	var gaps: PackedStringArray = PackedStringArray()
+@@ -254,7 +264,7 @@ func _mapping() -> void:
+ func _chase() -> void:
+ 	print("--- the chase")
+ 	var S := _match()
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	var got: Array = []
+ 	for text in ["start", "catch", "miss", "off", "owed"]:
+@@ -269,7 +279,7 @@ func _chase() -> void:
+ func _off() -> void:
+ 	print("--- switched off")
+ 	var S := _match()
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	ac.horde.cfg["enabled"] = false
+ 	var n: int = 0
+@@ -291,7 +301,7 @@ func _holds() -> void:
+ 	print("--- hold to go")
+ 	var cfg: Dictionary = bank.horde
+ 	var S := _match()
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	var loud: PackedStringArray = PackedStringArray()
+ 	for cause in HOLD_STOPS:
+@@ -382,7 +392,7 @@ func _sum(cs: Array) -> Dictionary:
+ func _finish() -> void:
+ 	print("--- the felling blow")
+ 	var S := _match()
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	var cfg: Dictionary = bank.horde
+ 	var r: Dictionary = cfg.cues.horde_fall.dropped
+@@ -421,7 +431,7 @@ func _rear_third() -> void:
+ 	var b: int = SimHorde.seats
+ 	var k1: String = String(S.fighters[0].keys)
+ 	var k2: String = String(S.fighters[1].keys)
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ok(not AudioHorde.both_seats(S) and AudioHorde.both_seats(T), "one player is one seat in play, two are two")
+ 
+ 	play.rear["enabled"] = false
+@@ -492,7 +502,7 @@ func _rear_third() -> void:
+ func _rear_voices(S: SimState, T: SimState, pick: String) -> void:
+ 	var vo := AudioVoices.new(bank)
+ 	root.add_child(vo)
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	ac.horde.cfg.rear["pick"] = pick
+ 	var x: float = S.fighters[0].x
+@@ -535,7 +545,7 @@ func _rear_match(alone: bool) -> void:
+ 	for sd in [41, 42]:
+ 		var S: SimState = SimCore.createSim()
+ 		SimCore.newMatch(S, sd, {"p1": false, "p2": alone}, {"v2": [true, true], "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "horde": true, "assists": [[], []]})
+-		var ac := AudioCues.new(bank)
++		var ac := _cues()
+ 		ac.reset(sd)
+ 		var ins: Array = []
+ 		for i in range(S.fighters.size()):
+@@ -569,7 +579,7 @@ func _guard() -> void:
+ 	print("--- a bruiser's guard")
+ 	var S := _match({"horde": true, "assists": [[], []]}, true)
+ 	var v: int = SimHorde.seats
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	var whole: bool = true
+ 	var shape: String = ""
+ 	for kind in ["light", "medium"]:
+@@ -622,7 +632,7 @@ func _guard_real() -> void:
+ 	var unknown: Dictionary = {}
+ 	for sd in [41, 42, 43]:
+ 		var S := _match({"horde": true, "assists": [[], []]}, true)
+-		var ac := AudioCues.new(bank)
++		var ac := _cues()
+ 		ac.reset(sd)
+ 		S.game.seed = sd
+ 		for t in range(12000):      # bruisers come with the second wave, later with the juggle on
+@@ -686,7 +696,7 @@ func _juggle(horde: bool) -> void:
+ 		ok(good and absf(peak - want) < 0.3 and secs > 0.1 and secs <= 1.0 and extra.has(id) == horde, "%-12s renders: %.2f s, peak %.1f dB, warmed %s" % [id, secs, peak, "in this build" if extra.has(id) else "not"])
+ 	var S := _match({"horde": true, "assists": [[], []]}, true)
+ 	var v: int = SimHorde.seats
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	var J: Dictionary = ac.horde.cfg.juggle
+ 
+ 	# the climb: the same run of blows with and without the catches' numbers, from the same seed, so only the climb differs.
+@@ -851,7 +861,7 @@ func _juggle_real() -> void:
+ 	var ruleless: Dictionary = {}   # and those of them with no sound to make
+ 	for sd in [41, 42, 43, 44]:
+ 		var S := _match({"horde": true, "juggle": true, "assists": [[], []]}, true)
+-		var ac := AudioCues.new(bank)
++		var ac := _cues()
+ 		ac.reset(sd)
+ 		S.game.seed = sd
+ 		for t in range(3600):
+@@ -985,7 +995,7 @@ func _charge(horde: bool) -> void:
+ 	ok(whole and int(R.priority) < int(bank.horde.rear.priority) and int(C.full.priority) < int(bank.horde.rear.priority), "every charge sound is in the bank, and the full tick (%d) and the spoil (%d) rank under the rear warning (%d)" % [int(C.full.priority), int(R.priority), int(bank.horde.rear.priority)])
+ 	var S := _match({"horde": true, "assists": [[], []]}, true)
+ 	var v0: int = SimHorde.seats
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	var coop_was = ac.coop.cfg.get("enabled", false)
+ 
+ 	# a tap: start and release a tick apart, and its blow
+@@ -1110,7 +1120,7 @@ func _charge_real() -> void:
+ 	var unknown: Dictionary = {}
+ 	for sd in [41, 42, 43, 44]:
+ 		var S := _match({"horde": true, "assists": [[], []]}, true)
+-		var ac := AudioCues.new(bank)
++		var ac := _cues()
+ 		ac.reset(sd)
+ 		ac.coop.cfg["enabled"] = false
+ 		S.game.seed = sd
+@@ -1208,7 +1218,7 @@ func _sweep_rows(horde: bool) -> void:
+ 		secs = float(buf.size()) / float(bank.rate_of("horde.sweep"))
+ 	ok(absf(peak - float(bank._recipe("horde.sweep").peak_db)) < 0.3 and secs > 0.3 and secs <= 0.8 and bank.extra_ids().has("horde.sweep") == horde, "horde.sweep renders: %.2f s, peak %.1f dB, warmed %s" % [secs, peak, "in this build" if bank.extra_ids().has("horde.sweep") else "not"])
+ 	var SW := _match({"horde": true, "assists": [[], []]}, true)
+-	var waiter := AudioCues.new(bank)
++	var waiter := _cues()
+ 	waiter.reset(41)
+ 	var at_once: Array = waiter.consume(SW, _touch(SW, 0, SimHorde.seats)).filter(func(c): return c.sound == "horde.sweep")
+ 	var waited: int = 0
+@@ -1221,7 +1231,7 @@ func _sweep_rows(horde: bool) -> void:
+ 	ok(int(W.rush.priority) < int(bank.horde.rear.priority) and int(W.each.priority) < int(W.rush.priority), "the rush (%d) ranks under the rear warning (%d) and over its own thuds (%d)" % [int(W.rush.priority), int(bank.horde.rear.priority), int(W.each.priority)])
+ 	var S := _match({"horde": true, "assists": [[], []]}, true)
+ 	var v0: int = SimHorde.seats
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	var one: Array = _tick_of(ac, S, 100, _touch(S, 0, v0))
+ 	ok(one.size() == 1 and one[0].sound == "horde.sweep" and one[0].cls == "horde.sweep" and one[0].caption == "", "the first body of a beam is one rush, no hit sound and no caption (%s)" % _cue_names(one))
+@@ -1301,7 +1311,7 @@ func _sweep_real() -> void:
+ 	for juggle in [false, true]:
+ 		for sd in [41, 42, 43, 44]:
+ 			var S := _match({"horde": true, "juggle": juggle, "assists": [[], []]}, true)
+-			var ac := AudioCues.new(bank)
++			var ac := _cues()
+ 			ac.reset(sd)
+ 			S.game.seed = sd
+ 			var last: int = -999999
+@@ -1376,7 +1386,7 @@ func _inset(horde: bool) -> void:
+ 		rows[id] = secs
+ 		ok(absf(peak - float(bank._recipe(id).peak_db)) < 0.3 and secs >= 0.3 and secs <= 0.8 and bank.extra_ids().has(id) == horde, "%-14s renders: %.2f s, peak %.1f dB, warmed %s" % [id, secs, peak, "in this build" if bank.extra_ids().has(id) else "not"])
+ 	var S := _match({"horde": true, "assists": [[], []]}, true)
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	var st: Array = _inset_run(ac, S, "stakes", 1, 1000)
+ 	var aw: Array = _inset_run(ac, S, "awesome", 1, 1000)
+@@ -1511,7 +1521,7 @@ func _inset_real() -> void:
+ 		var Q: SimState = _match({"horde": true, "assists": [[], []]}, false)
+ 		S.game.seed = sd
+ 		Q.game.seed = sd
+-		var ac := AudioCues.new(bank)
++		var ac := _cues()
+ 		ac.reset(sd)
+ 		var last_tell: int = -999999
+ 		for t in range(3600):
+@@ -1739,7 +1749,7 @@ func _roof() -> void:
+ 	WorldBrunt.setRoof(false)
+ 	var extra: Array = bank.extra_ids()
+ 	ok(not extra.has(ROOF_IDS[0]) and not extra.has(ROOF_IDS[1]), "World's switch off: the warm-up renders neither")
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	var S := _roof_match()
+ 	WorldBrunt.setRoof(true)
+ 	var spot: Array = _roof_spot(S)
+@@ -1880,7 +1890,7 @@ func _half() -> void:
+ 	print("--- the flurry's half")
+ 	var S := _match({"horde": true, "assists": [[], []]}, true)
+ 	var v: int = SimHorde.seats
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	var R: Dictionary = bank.horde.cues.horde_blow.get("half", {})
+ 	var light: Dictionary = AudioBank.load_json("res://audio/data/brawl_cues.json").hit.light
+ 	ok(R.has("layers") and R.layers.size() == 1 and String(R.layers[0].sound) == "horde.half" and bank.has_sound("horde.half") and String(R.cls) == String(light.cls) and int(R.cap) == int(light.cap) and float(R.layers[0].gain_db) <= 0.0 and float(R.layers[0].pitch) <= 1.0, "a half has a rule: one sound (horde.half, which the bank has), the plain light's class and cap, at or under its level and pitch")
+@@ -1929,8 +1939,8 @@ func _half() -> void:
+ 	# a run: the brawl's flurry mode (from the fourth light in a second the lite rattle) at each place of a run of lights 8 ticks apart: the half is never the louder
+ 	var worst: float = -99.0
+ 	var worst_rms: float = -99.0
+-	var ac_w := AudioCues.new(bank)
+-	var ac_h := AudioCues.new(bank)
++	var ac_w := _cues()
++	var ac_h := _cues()
+ 	ac_w.reset(42)
+ 	ac_h.reset(42)
+ 	var run_ok: bool = true
+@@ -1962,7 +1972,7 @@ func _half_real() -> void:
+ 	print("--- a real horde match, the flurry")
+ 	var S := _match({"horde": true, "assists": [[], []]}, true)
+ 	S.game.seed = 41
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	var said: int = 0
+ 	var lights: int = 0
+@@ -2050,7 +2060,7 @@ func _targets() -> void:
+ 	print("--- the change of target")
+ 	var cfg: Dictionary = bank.horde
+ 	var S := _match()
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	var A = S.fighters[0]
+ 	var K: String = String(S.fighters[1].keys)
+@@ -2120,7 +2130,7 @@ func _targets() -> void:
+ 
+ 	# the rations, a player at a time
+ 	var T: Dictionary = cfg.target_limit
+-	var lim := AudioCues.new(bank)
++	var lim := _cues()
+ 	lim.reset(41)
+ 	var log: Array = []
+ 	var press: Callable = func(tick: int, player: int, text: String, src: String) -> int:
+@@ -2134,7 +2144,7 @@ func _targets() -> void:
+ 	ok(other == 1, "another player's knock is their own (a different player, 1 tick later, sounds)")
+ 	var unc: Array = [press.call(1040, 1, "fall", K + "|1|0"), press.call(1046, 0, "fall", K + "|1|0"), press.call(1047, 1, "fall", K + "|1|0")]
+ 	ok(unc == [0, 0, 1], "a change nobody caused skips the 30-tick gap but not the 15: 9 ticks after a player's knock it is silent, 16 on it sounds; and a player whose second is full hears nothing more %s" % str(unc))
+-	var lim2 := AudioCues.new(bank)
++	var lim2 := _cues()
+ 	lim2.reset(41)
+ 	S.tick = 2000
+ 	var first: int = _heard(lim2, S, _event(S, 0, "horde_target", "point", K + "|1|0")).size()
+@@ -2150,7 +2160,7 @@ func _targets() -> void:
+ 	# a seeded storm of changes, two players: no player hears more than 2 knocks in any second, caused ones are never within 30 ticks, others never within 15
+ 	var rng := RandomNumberGenerator.new()
+ 	rng.seed = 41
+-	var st := AudioCues.new(bank)
++	var st := _cues()
+ 	st.reset(41)
+ 	var heard: Dictionary = {0: [], 1: []}
+ 	var causes: Array = [["point", "|1|0", false], ["press", "|1|0", false], ["fall", "|1|0", true], ["fall", "|1|1", false], ["leash", "|1|0", false], ["point", "|0|0", false]]
+@@ -2237,7 +2247,7 @@ func _real() -> void:
+ 		var S := _match({"horde": true, "assists": [[], []]}, true)
+ 		var Q: SimState = _match({"horde": true, "assists": [[], []]}, true) if sd == 41 else null
+ 		S.game.seed = sd
+-		var ac := AudioCues.new(bank)
++		var ac := _cues()
+ 		ac.reset(sd)
+ 		for t in range(6000):
+ 			if t == 1500 and sd == 41:
+@@ -2304,7 +2314,7 @@ func _flight() -> void:
+ 	var j: int = SimHorde.placeEnd()
+ 	var want: int = SimHorde.seats * SimHorde.perSeatOf(S)      # flight.perSeat, or perSeatJuggle with the juggle on
+ 	ok(SimHorde.flights(S) == want and S.fighters.size() == j + want, "with the flight on a horde match has %d slots, the flight slots %d to %d (%d a seat)" % [S.fighters.size(), j, S.fighters.size() - 1, SimHorde.perSeatOf(S)])
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(41)
+ 	var carry: SimState.FxEvent = _one(S, j, "horde_carry", "2", "fodder")
+ 	var first: Array = _fall_cues(ac, S, [_one(S, j, "horde_fall", "sent", "fodder"), carry])
+@@ -2392,7 +2402,7 @@ func _hold_refills(S: SimState) -> void:
+ func _flown(sd: int, w: int, carried: bool, unknown: Dictionary) -> Dictionary:
+ 	var S := _match({"horde": true, "hordeFlight": true, "assists": [[], []]}, true)
+ 	S.game.seed = sd
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(sd)
+ 	var got: Dictionary = {"cues": [], "slot": -1, "fell": -1, "landed": -1, "at_fall": 0, "at_landing": 0}
+ 	for t in range(2400):
+@@ -2429,7 +2439,7 @@ func _flown(sd: int, w: int, carried: bool, unknown: Dictionary) -> Dictionary:
+ func _same_tick(sd: int, whole: bool, unknown: Dictionary) -> Dictionary:
+ 	var S := _match({"horde": true, "hordeFlight": true, "assists": [[], []]}, true)
+ 	S.game.seed = sd
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(sd)
+ 	var got: Dictionary = {"slot": -1, "again": -1, "falls": 0, "at_flier": 0}
+ 	for t in range(2400):
+@@ -2519,7 +2529,7 @@ func _target_real() -> void:
+ 			S.game.seed = sd
+ 			if two:
+ 				SimCore.toggleAI(S, 1)
+-			var ac := AudioCues.new(bank)
++			var ac := _cues()
+ 			ac.reset(sd)
+ 			for t in range(4200):
+ 				var ins: Array = [_padH(t), _padH(t + 13) if S.fighters[1].ai == null else null, null, null, null]
+@@ -2715,7 +2725,7 @@ func _hold_real() -> void:
+ 		tcfg["enabled"] = true
+ 		tcfg.hold["enabled"] = c != "off"
+ 		var S := _stage(bodies)
+-		var ac := AudioCues.new(bank)
++		var ac := _cues()
+ 		ac.reset(41)
+ 		var A = S.fighters[0]
+ 		if c == "kept":
+@@ -2770,7 +2780,7 @@ func _hold_real() -> void:
+ 	for sd in [41, 42, 43, 44, 45, 46]:
+ 		var S := _match(STAGE, true)
+ 		S.game.seed = sd
+-		var ac := AudioCues.new(bank)
++		var ac := _cues()
+ 		ac.reset(sd)
+ 		var ws: Array = []
+ 		var last_go: int = -1000
+@@ -2875,7 +2885,7 @@ func _passive() -> void:
+ 	S.game.seed = 43
+ 	S.fighters[0].maxhp = 150.0      # a small body, so a few minutes of being struck is enough to wear it out (the pack's blows are 2 to 4)
+ 	S.fighters[0].hp = 150.0
+-	var ac := AudioCues.new(bank)
++	var ac := _cues()
+ 	ac.reset(43)
+ 	var seen: Dictionary = {}
+ 	var heard: Dictionary = {}
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index db5b7a097..d9cb739e7 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "layers_whole"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "layers_whole", "wind_ears"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/tools/schemas/audio-horde-cues.schema.json b/tools/schemas/audio-horde-cues.schema.json
+index 0561bcbc5..5f9d11ca5 100644
+--- a/tools/schemas/audio-horde-cues.schema.json
++++ b/tools/schemas/audio-horde-cues.schema.json
+@@ -13,6 +13,7 @@
+     "sounds"
+   ],
+   "properties": {
++    "ears": {"type": "object", "additionalProperties": false, "required": ["enabled", "above_bh", "below_bh", "stack_ticks", "step_ticks", "pitches", "knock", "above", "below"], "properties": {"_": {"type": "string"}, "enabled": {"type": "boolean"}, "above_bh": {"type": "number", "minimum": 0}, "below_bh": {"type": "number", "minimum": 0}, "stack_ticks": {"type": "integer", "minimum": 1}, "step_ticks": {"type": "integer", "minimum": 0}, "pitches": {"type": "array", "minItems": 1, "items": {"type": "number"}}, "knock": {"type": "object", "additionalProperties": false, "required": ["sound", "gain_db", "pitch"], "properties": {"sound": {"type": "string"}, "gain_db": {"type": "number"}, "pitch": {"type": "number"}}}, "above": {"type": "object", "additionalProperties": false, "required": ["sound", "gain_db", "pitch"], "properties": {"sound": {"type": "string"}, "gain_db": {"type": "number"}, "pitch": {"type": "number"}}}, "below": {"type": "object", "additionalProperties": false, "required": ["sound", "gain_db", "pitch"], "properties": {"sound": {"type": "string"}, "gain_db": {"type": "number"}, "pitch": {"type": "number"}}}}},
+     "layers_whole": {"type": "object", "additionalProperties": false, "required": ["enabled"], "properties": {"_": {"type": "string"}, "enabled": {"type": "boolean"}}},
+     "schema": {
+       "const": 1
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 35d290bed..dadf0f474 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1508,6 +1508,15 @@
+       "path": ["layers_whole", "enabled"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "wind_ears",
++      "what": "Pile-On's warnings are counted out by ear, and one from above or below sounds unlike one from ahead; nobody has heard it",
++      "owner": "Audio and Music (docs/audio/pile-on-warnings.md)",
++      "file": "audio/data/horde_cues.json",
++      "path": ["ears", "enabled"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }
