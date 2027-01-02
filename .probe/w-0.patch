@@ -1,0 +1,125 @@
+World: town_room: why 8's sum came out high: wider streets set a city's strips farther apart, and outer strips got shorter or dropped out (pale laid 76 city strips where brick laid 120), which a strip-by-strip sum cannot see. Now a city's street widening gives way until its strips keep stripKeep (0.75) of their length, and each strip's share is raised by what it lost. On town-room 8. NOT parsed, not run.
+diff --git a/data/biomes/town-room.json b/data/biomes/town-room.json
+index 0def441..4466572 100644
+--- a/data/biomes/town-room.json
++++ b/data/biomes/town-room.json
+@@ -8,6 +8,7 @@
+   "frontMaxBh": 12.0,
+   "frontLandmarkRow": 2,
+   "shortShare": 0.55,
++  "stripKeep": 0.75,
+   "rearDepth": 0.5,
+   "looks": [
+     { "name": "pale and open", "gapBh": { "city": 2.25, "town": 2.0 }, "blockMul": 1.2, "parkShare": 0.0, "streetBh": [8.75, 8.75] },
+diff --git a/sim/world/plan.gd b/sim/world/plan.gd
+index 6322ece..98376cc 100644
+--- a/sim/world/plan.gd
++++ b/sim/world/plan.gd
+@@ -192,6 +192,10 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0, wide: b
+ 	WorldDensity.apply(sd2, "city" if city else "town")
+ 	if WorldTownRoom.on():
+ 		WorldTownRoom.apply(sd2, city, WorldTownRoom.look(P, id), P.seed)
++	if ex > 0.0 and sd2.has("short"):   # the strips are shorter than today's at this width: each must keep more, for the city to keep its share
++		var short: Dictionary = (sd2.short as Dictionary).duplicate()
++		short["share"] = minf(1.0, float(short.share) * WorldTownRoom.stripLen(P, id, 0.0) / maxf(1.0, WorldTownRoom.stripLen(P, id, ex)))
++		sd2["short"] = short
+ 	if ex > 0.0:   # the cross streets as wide as the streets between the rows
+ 		var wbh: float = WorldTownRoom.NARROW + ex / BH
+ 		for dd in sd2.districts:
+diff --git a/sim/world/tools/town_room_check.gd b/sim/world/tools/town_room_check.gd
+index 5c00838..8106abe 100644
+--- a/sim/world/tools/town_room_check.gd
++++ b/sim/world/tools/town_room_check.gd
+@@ -160,6 +160,24 @@ func _layMs(P: WorldPlanet.Planet, held: Array) -> float:
+ 	return float(best) / 1000.0
+ 
+ 
++## What the looks' streets came out at in the cities off the first line, against what they asked, and how many gave some up to keep their strips.
++func _widths(planet: int, name_: String, P: WorldPlanet.Planet, cities: Array, held: Array) -> void:
++	var got: float = 0.0
++	var asked: float = 0.0
++	var narrowed: int = 0
++	var n: int = 0
++	for id in cities:
++		if held.has(id):
++			continue
++		var want: float = maxf(0.0, WorldTownRoom.streetBh(P, id) - WorldTownRoom.NARROW)
++		var have: float = WorldTownRoom.extra(P, id) / BH
++		got += have
++		asked += want
++		narrowed += 1 if have < want - 0.01 else 0
++		n += 1
++	print("planet %d %s: city streets %.2f bh on average where the look asks %.2f; %d of %d cities narrowed theirs" % [planet, name_, WorldTownRoom.NARROW + got / float(maxi(1, n)), WorldTownRoom.NARROW + asked / float(maxi(1, n)), narrowed, n])
++
++
+ ## What the looks' gaps came out at against what they asked (WorldSettle.gapOf), a strip at a time, and what gave way.
+ func _gaps(planet: int, name_: String, lk: int, wide: Array) -> void:
+ 	var sum: Array = [0.0, 0.0, 0, 0, 0]
+@@ -217,6 +235,7 @@ func _initialize() -> void:
+ 			print("planet %d %s: all cities lay in %.0f ms switch off, %.0f ms on, ratio %.2f; cities laid once %d, twice %d, three times %d, four times %d" % [planet, L.name, offMs, onMs, onMs / maxf(offMs, 0.001), times[0], times[1], times[2], times[3]])
+ 			var pl: Array = _plans(P, least, held)
+ 			_gaps(planet, String(L.name), lk, wide)
++			_widths(planet, String(L.name), P, on.keys(), held)
+ 			var worst: float = INF
+ 			var low: int = 1 << 30
+ 			var bad: Array = []
+diff --git a/sim/world/town_room.gd b/sim/world/town_room.gd
+index 69a3b92..89d7e7d 100644
+--- a/sim/world/town_room.gd
++++ b/sim/world/town_room.gd
+@@ -50,7 +50,33 @@ static func streetBh(P: WorldPlanet.Planet, id: int) -> float:
+ static func extra(P: WorldPlanet.Planet, id: int) -> float:
+ 	if not on() or WorldClimate.genNow() < 2:
+ 		return 0.0
+-	return maxf(0.0, streetBh(P, id) - NARROW) * 75.0
++	var ex: float = maxf(0.0, streetBh(P, id) - NARROW) * 75.0
++	if ex <= 0.0 or int(P.kind[id]) != WorldPlanet.KIND_CITY:
++		return ex
++	# a city's wider streets push its strips apart, and the outer ones get shorter or no longer fit in it: the widening gives way until the strips hold
++	# stripKeep (town-room.json) of the length they have at today's streets
++	var least: float = float(data().stripKeep) * stripLen(P, id, 0.0)
++	for i in range(10, 0, -1):
++		if stripLen(P, id, ex * float(i) / 10.0) >= least:
++			return ex * float(i) / 10.0
++	return 0.0
++
++
++## The length of a city's strips at street width ex, in columns (plan.gd lays the same strips).
++static func stripLen(P: WorldPlanet.Planet, id: int, ex: float) -> float:
++	var pd: Dictionary = WorldField.data().get("plans", {})
++	var kmax: int = int(pd.get("bandsCity", 2))
++	var pitch: float = float(pd.get("pitchBH", 32.0)) * 75.0 + 3.0 * ex
++	var rr: float = float(P.rad[id])
++	var sum: float = 0.0
++	for kb in range(-kmax, kmax + 1):
++		var vk: float = float(kb) * pitch
++		if absf(vk) >= rr:
++			continue
++		var half: int = mini(int(sqrt(rr * rr - vk * vk) / SimConst.COL), SimConst.NC / 2 - 2)
++		if half >= 20:
++			sum += float(half)
++	return sum
+ 
+ 
+ ## Where a plan's row moves, across, when its streets are ex units wider: the front street opens about its middle, each row behind stands
+diff --git a/tools/schemas/biomes-town-room.schema.json b/tools/schemas/biomes-town-room.schema.json
+index 1c3fdba..a3fb0a8 100644
+--- a/tools/schemas/biomes-town-room.schema.json
++++ b/tools/schemas/biomes-town-room.schema.json
+@@ -4,7 +4,7 @@
+   "title": "biomes.town-room/1",
+   "description": "data/biomes/town-room.json: room between buildings and the towns' three looks (WorldTownRoom). Policy: every key required, closed except notes.",
+   "type": "object",
+-  "required": ["schema", "_about", "enabled", "look", "gapFloorBh", "cityGapMul", "frontMaxBh", "frontLandmarkRow", "rearDepth", "shortShare", "looks"],
++  "required": ["schema", "_about", "enabled", "look", "gapFloorBh", "cityGapMul", "frontMaxBh", "frontLandmarkRow", "rearDepth", "shortShare", "stripKeep", "looks"],
+   "additionalProperties": false,
+   "patternProperties": { "^_": true },
+   "properties": {
+@@ -17,6 +17,7 @@
+     "frontMaxBh": { "type": "number", "minimum": 4, "maximum": 80 },
+     "frontLandmarkRow": { "type": "integer", "minimum": 2, "maximum": 3 },
+     "shortShare": { "type": "number", "minimum": 0, "maximum": 1 },
++    "stripKeep": { "type": "number", "minimum": 0, "maximum": 1 },
+     "rearDepth": { "type": "number", "minimum": 0.25, "maximum": 1 },
+     "looks": {
+       "type": "array", "minItems": 3, "maxItems": 3,

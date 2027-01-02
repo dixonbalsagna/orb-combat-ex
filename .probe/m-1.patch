@@ -1,0 +1,10 @@
+diff --git a/data/biomes/town-room.json b/data/biomes/town-room.json
+--- a/data/biomes/town-room.json
++++ b/data/biomes/town-room.json
+@@ -9,5 +9,5 @@
+   "frontLandmarkRow": 2,
+-  "shortShare": 0.55,
++  "shortShare": 0.6,
+   "stripKeep": 0.75,
+   "rearDepth": 0.5,
+   "looks": [
