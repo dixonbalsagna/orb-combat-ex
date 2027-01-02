@@ -1,0 +1,353 @@
+diff --git a/render/camera/tools/moment_film.gd b/render/camera/tools/moment_film.gd
+index 03dadbe..51d3d25 100644
+--- a/render/camera/tools/moment_film.gd
++++ b/render/camera/tools/moment_film.gd
+@@ -3,6 +3,8 @@ extends SceneTree
+ ##   node tools/machine/window-guard.mjs --limit 900 ... -- --path <copy> --fixed-fps 60 --rendering-driver opengl3 --audio-driver Dummy --script res://render/camera/tools/moment_film.gd --
+ ##     --seed=12 --from=323 --length=5 --players=1 --out=<folder> [--set=cut_aim:on,door_whole:off] [--jolt=325.833:0.3791] [--same=<film.json of the other arm>]
+ ##     [--flashing=reduced|normal] [--size=1280x720] [--settle=2] [--runup-limit=600]
++## --pile=planet:fight:held:size in place of --seed: a Pile-On with the scripted player of pile_fight.gd (pile_slides.gd prints the words). --slide=on|off: Encounter's long slide. --hash=: the match's hash at the
++##   first picture, as that run printed it.
+ ## The match is played by the game itself up to `settle` seconds before `from`, with nothing drawn (the sim, the effects and the camera step; no picture). Then it draws, and from `from` on it keeps every tick.
+ ## --players: who the camera takes for a person: 1 (the first fighter), 2 (both). The computer still plays them, as in the counts.
+ ## --set: switches of the camera (SplitRig), by their names there. What isn't named stays as the tree's data has it, but for what the counts set: travel_budget off, tw_step 0, throw_wide off.
+@@ -11,6 +13,7 @@ extends SceneTree
+ ## isn't in the film at its tick (within 0.0005 and one tick). Exit 0: it's that match, and every picture is there.
+ 
+ const SHARE := 0.2
++const Fight := preload("res://render/camera/tools/pile_fight.gd")
+ const AS_COUNTED: Dictionary = {"travel_budget": "off", "tw_step": "0", "throw_wide": "off"}   # what jolt_count.gd sets on today's camera (a tree without one of them has nothing to set)
+ 
+ var seed: int = -1
+@@ -29,6 +32,11 @@ var main
+ var vp: SubViewport
+ var ais: Array = []
+ var t0: int = 0
++var pile: PackedStringArray = []   # planet, fight, ticks held, size
++var slide: String = ""
++var hash_asked: String = ""
++var presses: Dictionary = {}
++var pressed_at: int = -1
+ 
+ 
+ func _initialize() -> void:
+@@ -44,6 +52,14 @@ func _initialize() -> void:
+ 			"--out": out = v
+ 			"--flashing": flashing = v
+ 			"--same": same = v
++			"--hash": hash_asked = v
++			"--slide": slide = v
++			"--pile":
++				pile = v.split(":")
++				if pile.size() != 4:
++					_void("--pile=planet:fight:held:size")
++					return
++				seed = Fight.match_seed(int(pile[0]), int(pile[1]))
+ 			"--settle": settle = float(v)
+ 			"--runup-limit": limit = float(v)
+ 			"--size": size = Vector2i(int(v.get_slice("x", 0)), int(v.get_slice("x", 1)))
+@@ -57,6 +73,9 @@ func _initialize() -> void:
+ 	if seed < 0 or out == "" or not players in [1, 2] or length <= 0.0 or not flashing in ["", "reduced", "normal"]:
+ 		_void("--seed, --out, --players=1|2, --length and --flashing=reduced|normal are asked for")
+ 		return
++	if not slide in ["", "on", "off"]:
++		_void("--slide=on or off")
++		return
+ 	if DisplayServer.get_name() == "headless":
+ 		_void("a headless run draws nothing")
+ 		return
+@@ -94,7 +113,18 @@ func _run() -> void:
+ 	main.ui_hud.opts["reduce_flashing"] = red
+ 	main._mode_picked = true
+ 	var ai: Dictionary = {"p1": true, "p2": true}
+-	main.start_match(seed, ai, {"horde": false})
++	var su: Dictionary = {"horde": false}
++	if slide != "":
++		Fight.long_slide(slide == "on")
++	if not pile.is_empty():
++		ai = {"p1": false, "p2": true}
++		su = Fight.setup(int(pile[0]), pile[3])
++		presses = Fight.pad()
++		main._horde = true
++		if flashing == "":
++			red = true   # (the game's own, and like_game's)
++			main.ui_hud.opts["reduce_flashing"] = true
++	main.start_match(seed, ai, su.duplicate(true))
+ 	var n: int = 0
+ 	while main.host.loading() or main.boot != null or not main._build_queue.is_empty():   # the planet and the start-up, a frame at a time
+ 		main.frame(0.0)
+@@ -106,18 +136,18 @@ func _run() -> void:
+ 	# The match once more, now with the very set-up the counts use and nothing of the host's own.
+ 	var host: SimHost = main.host
+ 	var S: SimState = host.S
+-	SimCore.newMatch(S, seed, ai, {"horde": false})
++	SimCore.newMatch(S, seed, ai, su.duplicate(true))
+ 	S.dt = SplitRig.DT
+-	host._started({"horde": false}, false)
++	host._started(su, false)
+ 	host.recorder.armed = false
+ 	main._match_built()
+ 	ais = [S.fighters[0].ai, S.fighters[1].ai]
+-	if ais[0] == null or ais[1] == null:
++	if pile.is_empty() and (ais[0] == null or ais[1] == null):
+ 		_void("the computer doesn't play both")
+ 		return
+ 	var r: SplitRig = main.split_rig
+ 	var said: Array = []
+-	for k in AS_COUNTED.keys().filter(func(x): return not sets.has(x) and r.get(x) != null):
++	for k in ({} if not pile.is_empty() else AS_COUNTED).keys().filter(func(x): return not sets.has(x) and r.get(x) != null):
+ 		sets[k] = AS_COUNTED[k]
+ 	for k in sets:
+ 		var was = r.get(k)
+@@ -133,7 +163,7 @@ func _run() -> void:
+ 	var first: int = int(round(from_s * 60.0)) + 1      # the first tick kept
+ 	var last: int = first + int(round(length * 60.0)) - 1
+ 	var draw_at: int = maxi(1, first - int(round(settle * 60.0)))
+-	print("FILM seed %d, %s, ticks %d to %d, Reduce flashing %s; %s; built in %.0f s" % [seed, "one player" if players == 1 else "two people", first, last, "on" if red else "off", ", ".join(said), _secs()])
++	print("FILM seed %d, %s, ticks %d to %d, Reduce flashing %s; the long slide %s; %s; built in %.0f s" % [seed, "one player" if players == 1 else "two people", first, last, "on" if red else "off", "on" if DirFinish.cfg().line.slide.enabled else "off", ", ".join(said), _secs()])
+ 	var run0: float = _secs()
+ 	RenderingServer.render_loop_enabled = false
+ 	while host.ticks < draw_at - 1:
+@@ -176,9 +206,13 @@ func _run() -> void:
+ 		prev = fr.duplicate()
+ 		if host.ticks >= first:
+ 			if host.ticks == first:
+-				_computer()   # (the state as the counts have it: the computer on both)
++				if pile.is_empty():
++					_computer()   # (the state as the counts have it: the computer on both)
+ 				hash0 = str(SimHash.stateHash(S).gameplay)
+ 				print("  the match at the first picture: %s" % hash0)
++				if hash_asked != "" and hash_asked != hash0:
++					_void("the match isn't the one the search saw (%s)" % hash_asked)
++					return
+ 				if same != "":
+ 					var other = JSON.parse_string(FileAccess.get_file_as_string(same))
+ 					if not other is Dictionary or String(other.get("hash", "")) != hash0:
+@@ -197,7 +231,8 @@ func _run() -> void:
+ 			await process_frame
+ 	var most: float = steps.max()
+ 	var at: int = first + steps.find(most)
+-	_computer()
++	if pile.is_empty():
++		_computer()
+ 	var f := FileAccess.open(out.path_join("film.json"), FileAccess.WRITE)
+ 	f.store_string(JSON.stringify({"seed": seed, "from_tick": first, "ticks": kept, "players": players, "reduce_flashing": red, "switches": said, "hash": hash0, "hash_end": str(SimHash.stateHash(S).gameplay), "steps": steps}))
+ 	f.close()
+@@ -211,14 +246,20 @@ func _run() -> void:
+ 
+ ## The computer plays this tick, both of them.
+ func _computer() -> void:
++	if not pile.is_empty():
++		if pressed_at != main.host.ticks:   # (once a tick: a frame that only waits doesn't press again)
++			pressed_at = main.host.ticks
++			main.host.film_in[0] = Fight.press(main.host.S, presses, main.host.ticks, int(pile[2]))
++		return
+ 	for k in range(2):
+ 		main.host.S.fighters[k].ai = ais[k]
+ 
+ 
+ ## ... and from here to the next tick the camera, the HUD and the picture see who is a person.
+ func _drained(events: Array, lines: Array) -> void:
+-	main.host.S.fighters[0].ai = null
+-	if players == 2:
++	if pile.is_empty():
++		main.host.S.fighters[0].ai = null
++	if pile.is_empty() and players == 2:
+ 		main.host.S.fighters[1].ai = null
+ 	main._on_drained(events, lines)
+ 
+diff --git a/render/camera/tools/pile_fight.gd b/render/camera/tools/pile_fight.gd
+new file mode 100644
+index 0000000..4966feb
+--- /dev/null
++++ b/render/camera/tools/pile_fight.gd
+@@ -0,0 +1,53 @@
++extends RefCounted
++## A Pile-On played by a script: slide_hold_check.gd's start and its player, with one press for every last hit and the stick held toward the enemy. pile_slides.gd looks for a moment in it, moment_film.gd films it.
++
++const Check := preload("res://render/camera/tests/slide_hold_check.gd")
++
++
++## The set-up of fight n on a planet, and its seed.
++static func setup(planet: int, size: String) -> Dictionary:
++	var su: Dictionary = {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size}
++	WorldStarts.data()["enabled"] = true
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	return su
++
++
++static func match_seed(planet: int, n: int) -> int:
++	return 900 + planet * 10 + n
++
++
++## Encounter's long slide (data/fight/horde.json, juggle.finish.line.slide), on or off. Before the match starts.
++static func long_slide(on: bool) -> void:
++	DirFinish.cfg().line.slide.enabled = on
++	DirFinish.cfg().line.slide.set = "near"
++	WorldTrench.setOn(true)   # (in both: it's what the slide digs with)
++
++
++static func pad() -> Dictionary:
++	return {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
++
++
++## What the player presses on tick t, and the body and energy they are given back before it. press: how many ticks B is held for a last hit (2: a tap, 32: all the way).
++static func press(S: SimState, p: Dictionary, t: int, held: int) -> SimIntent:
++	var was: int = p.hold
++	var i: SimIntent = Check._pad(S, 0, p, t)
++	if was == 0 and p.hold > 0:
++		p.hold = held
++		p.stick = Vector2(signf(p.stick.x), 0.0)
++		i.mx = p.stick.x
++		i.my = 0.0
++	var P = S.fighters[0]
++	P.hp = P.maxhp
++	P.ki = maxf(P.ki, 60.0)
++	return i
++
++
++## The body the player has just finished along the ground and that flies or slides now: its index, or -1.
++static func sent(S: SimState) -> int:
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.hd != null and DirHorde._tg(f, DirFinish.F_AT) != 0 and SplitRig._sld_flies(f) and DirHorde._tg(f, DirFinish.F_BY) % 8 == 1 and (DirHorde._tg(f, DirFinish.F_BY) / 8) == DirFinish.ACROSS:
++			return k
++	return -1
+diff --git a/render/camera/tools/pile_slides.gd b/render/camera/tools/pile_slides.gd
+new file mode 100644
+index 0000000..d29a233
+--- /dev/null
++++ b/render/camera/tools/pile_slides.gd
+@@ -0,0 +1,130 @@
++extends SceneTree
++## Looks for the three moments of the long slide's film: the FIRST enemy a player finishes toward their own side in each of many Pile-Ons, with Encounter's long slide on and the slide camera on. Up to that hit the
++## fight is the same with the slide off, so a film of both starts from one match.
++##   godot --headless --path . --script res://render/camera/tools/pile_slides.gd -- [--planets=7,4,5,9] [--fights=10] [--size=big] [--minutes=17]
++## SLIDE lines: how far the body slid on the ground, where it first touched and stopped, whether all of it lies in the picture from a quarter second before the stop to a quarter after, and the nearest house to its
++## way. PICK lines: the best of each kind, as moment_film.gd's --pile wants it. Red if a kind has none.
++
++const Fight := preload("res://render/camera/tools/pile_fight.gd")
++const BH := 75.0
++const EDGE := 15
++const OPEN := 14.0     # bh: no house nearer than this to the way is open ground ...
++const NEAR := 5.0      # ... and one this near is near houses
++const LEAST := 7.0     # bh: a slide shorter than this isn't the long one (Encounter's row TP-1)
++
++var best: Dictionary = {}
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var fights: int = 10
++	var size: String = "big"
++	var minutes: float = 17.0
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",")).map(func(v): return int(v))
++		elif a.begins_with("--fights="):
++			fights = int(a.substr(9))
++		elif a.begins_with("--size="):
++			size = a.substr(7)
++		elif a.begins_with("--minutes="):
++			minutes = float(a.substr(10))
++	Fight.long_slide(true)
++	var t0: int = Time.get_ticks_msec()
++	var played: int = 0
++	for n in range(fights):
++		for planet in planets:
++			if float(Time.get_ticks_msec() - t0) / 60000.0 < minutes:
++				_look(planet, size, n, 2 if n % 2 == 0 else 32)
++				played += 1
++	print("pile_slides: %d of %d fights in %.1f minutes, the long slide on: %s" % [played, fights * planets.size(), float(Time.get_ticks_msec() - t0) / 60000.0, DirFinish.cfg().line.slide.enabled])
++	var good: bool = true
++	for kind in ["open ground, a quick B", "a full hold", "near houses"]:
++		if best.has(kind):
++			print("PICK %s: %s" % [kind, best[kind].says])
++		else:
++			print("FAIL %s: no slide of %.0f bh or more that lies in the picture" % [kind, LEAST])
++			good = false
++	quit(0 if good else 1)
++
++
++func _look(planet: int, size: String, n: int, held: int) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, Fight.match_seed(planet, n), {"p1": false, "p2": true}, Fight.setup(planet, size))
++	S.out.fx.clear()
++	var r: SplitRig = Fight.Check.like_game(true)
++	r.reset(S, 1280.0, 720.0)
++	var p: Dictionary = Fight.pad()
++	var k: int = -1
++	var at: int = -1        # the tick of the hit
++	var stop: int = -1
++	var touch := NAN
++	var way: Array = []     # its places on the ground
++	var last := Vector3.ZERO
++	var seen: Array = []
++	var hash0: String = ""
++	var ring: Array = []    # the match's hash on the last 90 ticks: the film starts 60 before the hit
++	for t in range(3600):
++		if S.horde.over != 0:
++			break
++		SimCore.step(S, [Fight.press(S, p, t, held), null, null, null, null])
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		r.step(S, 1280.0, 720.0, ev)
++		if k < 0:
++			if t % 10 == 0:
++				ring.append([t + 1, str(SimHash.stateHash(S).gameplay)])
++				if ring.size() > 9:
++					ring.pop_front()
++			k = Fight.sent(S)
++			if k >= 0:
++				at = t + 1
++				hash0 = "%d:%s" % ring[maxi(0, ring.size() - 7)]
++		if k < 0:
++			continue
++		var f = S.fighters[k]
++		if stop < 0:
++			if not SplitRig._sld_flies(f):
++				stop = t + 1
++				if way.is_empty():
++					SimCore.dispose(S)
++					return   # (caught, or gone: no slide)
++			else:
++				last = Vector3(f.x, f.y, f.z)
++				if f.slide > 0.0:
++					if way.is_empty():
++						touch = absf(SimWrap.sdx(S.fighters[0].x, f.x)) / BH
++					way.append(Vector2(f.x, f.z))
++		seen.append(Fight.Check._in(r.current(), last.x, last.y, last.z, 37.0)[0])
++		if stop < 0 and seen.size() > EDGE:
++			seen.pop_front()
++		if stop >= 0 and t + 1 - stop >= EDGE:
++			break
++	if stop < 0 or way.is_empty():
++		SimCore.dispose(S)
++		return
++	var slid: float = absf(SimWrap.sdx(way[0].x, way[-1].x)) / BH
++	var near: float = 999.0
++	for b in S.buildings:
++		for q in way:
++			near = minf(near, maxf(0.0, Vector2(SimWrap.sdx(q.x, b.x), float(b.z) - q.y).length() - 0.5 * float(b.w)) / BH)
++	var whole: bool = seen.all(func(v): return v)
++	var words: String = "--pile=%d:%d:%d:%s --from=%.3f --hash=%s" % [planet, n, held, size, float(int(hash0.get_slice(":", 0)) - 1) / 60.0, hash0.get_slice(":", 1)]
++	var says: String = "%s | hit at tick %d, touches %.1f bh from the player, slides %.1f bh, stops at tick %d, %.1f bh from the player; whole in the picture %s; nearest house %.1f bh; level %d" % [
++		words, at, touch, slid, stop, absf(SimWrap.sdx(S.fighters[0].x, last.x)) / BH, "yes" if whole else "NO", near, int(S.fighters[0].tier)]
++	print("SLIDE %s" % says)
++	SimCore.dispose(S)
++	if not whole or slid < LEAST:
++		return
++	if held == 2 and near >= OPEN:
++		_take("open ground, a quick B", slid, says)
++	elif held != 2 and near >= OPEN:
++		_take("a full hold", slid, says)
++	if near <= NEAR:
++		_take("near houses", slid, says)
++
++
++func _take(kind: String, slid: float, says: String) -> void:
++	if not best.has(kind) or slid > float(best[kind].slid):
++		best[kind] = {"slid": slid, "says": says}

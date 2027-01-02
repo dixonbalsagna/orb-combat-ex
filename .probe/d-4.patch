@@ -1,0 +1,255 @@
+diff --git a/render/camera/tools/pile_strip.gd b/render/camera/tools/pile_strip.gd
+new file mode 100644
+index 0000000..526a270
+--- /dev/null
++++ b/render/camera/tools/pile_strip.gd
+@@ -0,0 +1,249 @@
++extends SceneTree
++## The landing strip (docs/camera/pending/landing-strip) in whole Pile-Ons played by a script: several cameras watch the same fights, and one count judges them all.
++##   godot --headless --path . --script res://render/camera/tools/pile_strip.gd -- [--planets=7,4,5,9] [--fights=2] [--size=big] [--level=3] [--ticks=3600] [--two] [--minutes=17]
++## The bars (set on 2 January 2027, before any count): the main picture is today's to the last figure on every tick; at most 6 strips a minute for each player; nobody under a strip on any tick; no more than 1 strip in 10 shut
++## in under a second; in 3 of 4 the body whole in it for a quarter second on each side of its stop; the strip's own picture over 6 body heights a second for at most 8 in 100 of the time it's open.
++## Controls: "in the middle" opens where the fighters are, so somebody must be under it; "today" must open none. FILM: the ten seconds with the most strips, for moment_film.gd. Exit 1 if a bar or a control fails.
++
++const Fight := preload("res://render/camera/tools/pile_fight.gd")
++const BH := 75.0
++const VW := 1280.0
++const VH := 720.0
++const EDGE := 15
++## name, and what this camera has other than today's
++const ARMS: Array = [["today", {}], ["strip", {"landing_strip": true}], ["every 5 s", {"landing_strip": true, "ls_gap": 5.0}], ["every 14 s", {"landing_strip": true, "ls_gap": 14.0}],
++	["wider view", {"landing_strip": true, "ls_tall": 4.5}], ["stands still", {"landing_strip": true, "panel_mode": "still"}], ["in the middle", {"landing_strip": true, "ls_blind": true}]]
++const BARRED: Array = [1]          # the camera the bars are for
++const BLIND := 6
++
++var n: Array = []                  # for each camera: what _tally adds up
++var ticks_played: int = 0
++var away: int = 0                  # ticks on which an enemy near enough to leap at is out of the picture (the same for every camera that keeps the main picture)
++var films: Array = []              # [strips in the ten seconds, says]
++var failed: int = 0
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var fights: int = 2
++	var size: String = "big"
++	var level: int = 3
++	var ticks: int = 3600
++	var two: bool = false
++	var minutes: float = 17.0
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",")).map(func(v): return int(v))
++		elif a.begins_with("--fights="):
++			fights = int(a.substr(9))
++		elif a.begins_with("--size="):
++			size = a.substr(7)
++		elif a.begins_with("--level="):
++			level = int(a.substr(8))
++		elif a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a.begins_with("--minutes="):
++			minutes = float(a.substr(10))
++		elif a == "--two":
++			two = true
++	for i in range(ARMS.size()):
++		n.append({"strips": 0, "open": 0, "under": 0, "short": 0, "fast": 0, "most": 0.0, "moved": 0, "landed": 0, "seen": 0, "stops": 0, "main": 0, "either": 0})
++	Fight.long_slide(true)
++	var t0: int = Time.get_ticks_msec()
++	var played: int = 0
++	for m in range(fights):
++		for planet in planets:
++			if float(Time.get_ticks_msec() - t0) / 60000.0 < minutes:
++				_play(planet, size, m, level, 2 if m % 2 == 0 else 46, two, ticks)
++				played += 1
++	var mins: float = maxf(float(ticks_played) / 3600.0, 0.001)
++	print("pile_strip: level %d, %s, %d of %d fights, %.1f minutes of play; a near enemy is out of today's picture %.1f s a minute" % [level, "two players" if two else "one player", played, fights * planets.size(), mins, float(away) / 60.0 / mins])
++	for i in range(ARMS.size()):
++		var c: Dictionary = n[i]
++		print("COUNT %s: %.1f strips a minute, open %.1f in 100 of the time; somebody under it on %d ticks; %d of %d shut in under a second; the body whole about its stop in %d of %d; its own picture over 6 bh a second %.1f in 100 of the time, %.1f at most; the main picture not today's on %d ticks; landings seen whole: %d of %d in the main picture, %d with the strip" % [
++			ARMS[i][0], float(c.strips) / mins, 100.0 * float(c.open) / maxf(ticks_played, 1.0), c.under, c.short, c.strips, c.seen, c.landed, 100.0 * float(c.fast) / maxf(c.open, 1.0), c.most, c.moved, c.main, c.stops, c.either])
++	for i in BARRED:
++		var c: Dictionary = n[i]
++		var who: String = ARMS[i][0]
++		_ok(int(c.strips) >= 5, "%s: it opened often enough to judge (%d)" % [who, c.strips])
++		_ok(int(c.moved) == 0, "%s: the main picture is today's on every tick (%d not)" % [who, c.moved])
++		_ok(float(c.strips) / mins <= 6.0 * (2.0 if two else 1.0), "%s: at most 6 a minute for each player (%.1f in all)" % [who, float(c.strips) / mins])
++		_ok(int(c.under) == 0, "%s: nobody under it (%d ticks)" % [who, c.under])
++		_ok(10 * int(c.short) <= int(c.strips), "%s: at most 1 in 10 shut in under a second (%d of %d)" % [who, c.short, c.strips])
++		_ok(4 * int(c.seen) >= 3 * int(c.landed), "%s: in 3 of 4 the body is whole in it about its stop (%d of %d)" % [who, c.seen, c.landed])
++		_ok(100.0 * float(c.fast) <= 8.0 * float(c.open), "%s: its own picture is over 6 bh a second at most 8 in 100 of the time (%d of %d ticks)" % [who, c.fast, c.open])
++	_ok(int(n[0].strips) == 0, "control: today's camera opens none (%d)" % n[0].strips)
++	_ok(int(n[BLIND].under) > 0, "control: in the middle of the picture somebody is under it (%d ticks)" % n[BLIND].under)
++	films.sort_custom(func(x, y): return x[0] > y[0])
++	for f in films.slice(0, 3):
++		print("FILM %s | 10 s with %d strips" % [f[1], f[0]])
++	print("pile_strip: %s" % ("every row passed" if failed == 0 else "%d rows FAILED" % failed))
++	quit(0 if failed == 0 else 1)
++
++
++func _ok(good: bool, says: String) -> void:
++	failed += int(not good)
++	print(("ok   " if good else "FAIL ") + says)
++
++
++func _play(planet: int, size: String, m: int, level: int, held: int, two: bool, ticks: int) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, Fight.match_seed(planet, m), {"p1": false, "p2": not two}, Fight.setup(planet, size, level))
++	S.out.fx.clear()
++	var rs: Array = []
++	for a in ARMS:
++		var r: SplitRig = Fight.Check.like_game(false)
++		for key in a[1]:
++			r.set(key, a[1][key])
++		r.reset(S, VW, VH)
++		rs.append(r)
++	var pads: Array = [Fight.pad(), Fight.pad()]
++	var fly: Dictionary = {}     # body: the finish watched now
++	var open: Array = ARMS.map(func(_a): return {})   # for each camera: the strip open now
++	var marks: Array = []        # [tick, hash] now and then
++	var opens: Array = []
++	for t in range(ticks):
++		if S.horde.over != 0:
++			break
++		var inps: Array = [Fight.press(S, pads[0], t, held), null, null, null, null]
++		if two:
++			S.fighters[1].hp = S.fighters[1].maxhp
++			S.fighters[1].ki = maxf(S.fighters[1].ki, 60.0)
++			inps[1] = Fight.Check._pad(S, 1, pads[1], t)
++		SimCore.step(S, inps)
++		ticks_played += 1
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for r in rs:
++			r.step(S, VW, VH, ev)
++		if t % 120 == 0 and not two:
++			marks.append([t + 1, str(SimHash.stateHash(S).gameplay)])
++		var base: SplitFrame = rs[0].current()
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var e = S.fighters[k]
++			if not e.out and DirBands.dist(S.fighters[0], e) <= DirHorde.lungeReach(S) and not _whole(base, 0, e.x, e.y, e.z):
++				away += 1
++				break
++		for i in range(ARMS.size()):
++			var fr: SplitFrame = rs[i].current()
++			n[i].moved += int(fr.cam_x != base.cam_x or fr.cam_y != base.cam_y or fr.cam_z != base.cam_z or fr.pitch != base.pitch or fr.tip != base.tip or fr.sep != base.sep or fr.focus_z != base.focus_z)
++			_strip(S, i, fr, open[i], t)
++			if rs[i].ls_log.size() > int(open[i].get("logged", 0)):
++				open[i]["logged"] = rs[i].ls_log.size()
++				if i == BARRED[0]:
++					opens.append(t + 1)
++		_landings(S, rs, fly, two)
++	for i in range(ARMS.size()):
++		_shut(i, open[i])
++	for q in marks:
++		var has: int = opens.filter(func(o): return o >= int(q[0]) + 60 and o <= int(q[0]) + 480).size()
++		if has > 0:
++			films.append([has, "--pile=%d:%d:%d:%s:%d --from=%.3f --hash=%s" % [planet, m, held, size, level, float(int(q[0]) - 1) / 60.0, q[1]]])
++	SimCore.dispose(S)
++
++
++## One tick of camera i's strip: who is under it, and how fast its own picture goes.
++func _strip(S: SimState, i: int, fr: SplitFrame, o: Dictionary, t: int) -> void:
++	if fr.panel.is_empty() or String(fr.panel.kind) != "landing":
++		_shut(i, o)
++		return
++	var p: Dictionary = fr.panel
++	if not o.has("from") or int(o.at) != t - 1:
++		_shut(i, o)
++		o["from"] = t
++		n[i].strips += 1
++	else:
++		var v: float = Vector2(SimWrap.sdx(float(o.x), float(p.cam_x)), float(p.cam_y) - float(o.y)).length() * 60.0 / BH
++		n[i].fast += int(v > 6.0)
++		n[i].most = maxf(n[i].most, v)
++	o["at"] = t
++	o["x"] = float(p.cam_x)
++	o["y"] = float(p.cam_y)
++	n[i].open += 1
++	if float(p.open) <= 0.001:
++		return
++	var r: Rect2 = p.rect
++	for f in S.fighters:
++		if f.out:
++			continue
++		var hit: bool = false
++		for pane in range(2):
++			if fr.shows(pane) and not hit:
++				var a: Vector2 = DrawnPlace.at(fr, pane, f.x, f.y, f.z)
++				var b: Vector2 = DrawnPlace.at(fr, pane, f.x, f.y, f.z, BH)
++				var h: float = absf(a.y - b.y)
++				hit = Rect2(a.x - 0.35 * h, minf(a.y, b.y), 0.7 * h, h).intersects(r) and (DrawnPlace.shown(fr, pane, a) or DrawnPlace.shown(fr, pane, b))
++		if hit:
++			n[i].under += 1
++			break
++
++
++func _shut(i: int, o: Dictionary) -> void:
++	if o.has("from"):
++		n[i].short += int(int(o.at) - int(o.from) + 1 < 60)
++		o.erase("from")
++
++
++## Each finish along the ground or down: whether its stop is seen whole, a quarter second before it to a quarter after, in the main picture and in each camera's strip.
++func _landings(S: SimState, rs: Array, fly: Dictionary, two: bool) -> void:
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		var at: int = 0 if f.hd == null else DirHorde._tg(f, DirFinish.F_AT)
++		if f.hd != null and SplitRig._sld_flies(f):
++			var by: int = DirHorde._tg(f, DirFinish.F_BY)
++			var s: int = by % 8 - 1
++			if (s == 0 or (two and s == 1)) and by / 8 != DirFinish.UP and by / 8 != DirFinish.UP_AWAY and (not fly.has(k) or fly[k].at != at):
++				fly[k] = {"at": at, "s": s, "last": Vector3.ZERO, "stop": -1, "seen": [], "main": [], "strip": ARMS.map(func(_a): return false)}
++		if not fly.has(k):
++			continue
++		var u: Dictionary = fly[k]
++		if u.stop < 0:
++			if SplitRig._sld_flies(f) and at == int(u.at):
++				u.last = Vector3(f.x, f.y, f.z)
++			else:
++				u.stop = S.tick
++		var now: Array = []
++		for i in range(ARMS.size()):
++			var fr: SplitFrame = rs[i].current()
++			var shown: bool = not fr.panel.is_empty() and String(fr.panel.kind) == "landing" and not rs[i].ls_log.is_empty() and int(rs[i].ls_log[-1][1]) == k
++			u.strip[i] = u.strip[i] or shown
++			now.append(shown and float(fr.panel.open) >= 0.99 and _in_strip(fr.panel, u.last))
++		u.seen.append(now)
++		u.main.append(_whole(rs[0].current(), rs[0].current().read_pane(int(u.s)), u.last.x, u.last.y, u.last.z))
++		if u.stop < 0 and u.seen.size() > EDGE:
++			u.seen.pop_front()
++			u.main.pop_front()
++		if u.stop >= 0 and S.tick - int(u.stop) >= EDGE:
++			var main: bool = u.main.all(func(v): return v)
++			for i in range(ARMS.size()):
++				var seen: bool = u.seen.all(func(v): return v[i])
++				n[i].stops += 1
++				n[i].main += int(main)
++				n[i].either += int(main or seen)
++				n[i].landed += int(u.strip[i])
++				n[i].seen += int(u.strip[i] and seen)
++			fly.erase(k)
++
++
++static func _whole(fr: SplitFrame, pane: int, x: float, y: float, z: float) -> bool:
++	for p in [[0.0, 2.0], [0.0, 73.0], [-37.0, CamParams.CHEST], [37.0, CamParams.CHEST]]:
++		if not DrawnPlace.shown(fr, pane, DrawnPlace.at(fr, pane, x + float(p[0]), y, z, float(p[1]))):
++			return false
++	return true
++
++
++## Whether all of a body there is in the strip, by the same lens as the main picture's with the strip's own camera.
++static func _in_strip(p: Dictionary, at: Vector3) -> bool:
++	var fr := SplitFrame.new()
++	fr.vw = float(p["size"].x)
++	fr.vh = float(p["size"].y)
++	fr.cam_x[0] = p.cam_x
++	fr.cam_y[0] = p.cam_y
++	fr.cam_z[0] = p.cam_z
++	var end: float = absf(float(p.slant)) * fr.vw / maxf(float(p.rect.size.x), 1.0)
++	for q in [[0.0, 2.0], [0.0, 73.0], [-37.0, CamParams.CHEST], [37.0, CamParams.CHEST]]:
++		var w: Vector2 = DrawnPlace.at(fr, 0, at.x + float(q[0]), at.y, at.z, float(q[1]))
++		if w.x < end or w.x > fr.vw - end or w.y < 0.0 or w.y > fr.vh:
++			return false
++	return true

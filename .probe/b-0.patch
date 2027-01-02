@@ -1,0 +1,337 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index bd051a8..709c9d9 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -69,6 +69,8 @@
+     "_craterTip": "off; crater-tip (docs/camera/pending/crater-tip), with lensFloor and the hole's opening only: when the land in front of a hole hides a player from the waist up for a sixth of a second, the picture tips down once, eased, by the least that shows them, and lets go when they're out",
+     "nearGround": false,
+     "_nearGround": "off; near-ground (docs/camera/near-ground-view.md): where the land between the camera and the fighters rises, the camera rises and tips down before it gets there, so the view is never from under the land; it stays up over hills and comes down slowly. Each half of a split on its own. Flat open country and the view from high up are as they were; a low shot is taken only where the camera still stands clear",
++    "landingStrip": false,
++    "_landingStrip": "off; the landing strip (docs/camera/pending/landing-strip): in a Pile-On, an enemy you finished that comes down outside your picture is shown in a strip at the edge of the screen; the main picture takes no notice of it",
+     "partnerInset": false,
+     "_partnerInset": "off on main; the partner inset (Game Design's rulings-2026-12-20 §8; docs/camera/partner-inset-plan.md): online and on LAN, your partner's big moments in the strip, the camera's scoring, holding back, hold and shot",
+     "layoutCalmNormal": false, "partnerView": false, "_partnerView": "off on main; the partner's picture (render/camera/partner_view.gd; GD rulings-2026-12-19 9.7): a small inset of your partner's view on your half of the split, on a tap of Up",
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 87fd640..7be1302 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["landing_strip", "slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 9b1332e..a03be86 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -998,6 +998,19 @@ const PINSET_SEEN_AHEAD: float = 0.1    # ... and the moment counts as in your p
+ const PINSET_SHUT_AHEAD: float = 0.3    # an open inset starts its wipe shut when a fighter of your fight will be in its band this soon (s)
+ const PINSET_EDGE: float = 0.02          # the strip at the end nearer the partner: this far in from the screen's edge (of the width)
+ 
++# --- the landing strip (docs/camera/pending/landing-strip; split_rig _ls_tick): an enemy you finished comes down outside your picture, and a strip at the screen's edge shows it ---
++const LS_SIZE: float = 0.75            # the strip, of the other strips' size (the same picture, drawn smaller: 44 in 100 of the width, 15 of the height)
++const LS_TALL: float = 3.2             # it shows this many body heights from its top to its bottom (and five times as many across)
++const LS_GAP: float = 9.0              # seconds from one's end to the next one's start, at least
++const LS_LEAST: float = 1.2            # seconds it's open, at least ...
++const LS_MOST: float = 3.0             # ... and at most
++const LS_AFTER: float = 0.6            # ... and it stays this long once the body has stopped
++const LS_START: float = 0.30           # the body begins this share of the strip's width behind its middle, so the strip stands still while it comes through
++const LS_BOX_X: Vector2 = Vector2(-0.38, 0.22)   # ... the strip moves only for a body outside these shares of its width, behind and ahead of its middle ...
++const LS_BOX_Y: float = 0.16           # ... and of its height, over and under it
++const LS_EASE: float = 7.0             # ... catching up at this much of what's lacking a second
++const LS_HARD: Vector2 = Vector2(0.43, 0.33)     # ... and never further off than this
++
+ # --- the winner in the wreckage (rule-of-cool.md row 8) ---
+ const FOCUS_EASE: float = 0.2          # 2v2: a finished fight's winner's framing turns to his focus across over this (Game Design: about 12 ticks)
+ const ACROSS_LEAD: float = 0.12        # ... leading toward it by this share of the width
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 21d1db2..df6f45f 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -252,6 +252,15 @@ var _lc_swap_ease: bool = false            # ... a held flip swapped in the one
+ var panels_dropped: int = 0              # panel requests refused: the ration, a stronger panel running, no free band
+ var panel_log: Array = []                # [match time, kind, slot] of each panel started
+ var _pn: Dictionary = {}                 # the running panel: kind, slot, prio, dur, t, band
++var landing_strip: bool = CamPlaces.piece("landingStrip")   # the landing strip (docs/camera/pending/landing-strip; off), Pile-On: _ls_tick
++var ls_gap: float = CamParams.LS_GAP     # ... seconds between two (a tool tries others)
++var ls_tall: float = CamParams.LS_TALL   # ... body heights from its top to its bottom
++var ls_blind: bool = false               # ... true: in the middle of the picture, whoever stands there (the check's control)
++var ls_log: Array = []                   # ... [tick, body, seat] of each one opened (for the checks)
++var _ls: Dictionary = {}                 # ... the one open now. Its own, not _pn: the main picture's rules ask whether _pn is empty, and this strip must not move that picture
++var _ls_last: float = -1.0e9             # ... when the last one shut
++var _ls_fly: Dictionary = {}             # ... with strips that stand still: the bodies on their way, [seat, the finish, the way they go], to be shown where they come to rest
++var _ls_had: Dictionary = {}             # ... body: the finish (DirFinish.F_AT) that has had its look, strip or not
+ var partner_inset: bool = CamPlaces.piece("partnerInset")   # the partner inset (rulings-2026-12-20 §8; data/camera/swing.json pieces, off on main)
+ var inset_mode: String = "all"           # the player's setting: "all", "big" (no show-offs), "stakes" or "off" (UI's)
+ var net_moments: Array = []              # online and on LAN: this frame's confirmed records (host.net_moments(), handed in by the host; §8's confirmed tick)
+@@ -1282,6 +1291,10 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_flash = 0.0
+ 	_push = [-1.0, -1.0]
+ 	_pn = {}
++	_ls = {}
++	_ls_last = -1.0e9
++	_ls_had = {}
++	_ls_fly = {}
+ 	_lc_last_t = -1.0e9
+ 	_lc_swap_ease = false
+ 	intro_active = false
+@@ -1502,6 +1515,8 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
+ 	_update_solo(S)
+ 	_update_panel(S)
+ 	_pi_tick(S, events)
++	if landing_strip:
++		_ls_tick(S)
+ 	_update_intro(S)
+ 	if follow_through:
+ 		_ft_tick(S)
+@@ -3278,6 +3293,183 @@ func _panel_request(S: SimState, kind: String, slot: int, late: bool = false) ->
+ 	panel_log.append([time, kind, slot])
+ 
+ 
++## The landing strip: an enemy a player here finished is out of that player's picture and still flying, so a strip at the edge of the screen, on the side it went to, shows it come down and slide to a stop.
++## The main picture takes no notice of it. It opens only where nobody is, shuts as somebody comes near, and gives way at once to every other strip.
++func _ls_tick(S: SimState) -> void:
++	if not _horde or _shown == null or panel_mode == "off" or not _pn.is_empty() or _ls_busy():
++		_ls_end(true)
++		return
++	var still: bool = reduced_motion or panel_mode == "still"
++	if not _ls.is_empty():
++		_ls_run(S)
++		if not _ls.is_empty():
++			return
++	var open_ok: bool = time - _ls_last >= ls_gap and not (_lc_on() and time - _lc_last_t < CamParams.LAYOUT_GAP_REDUCED)
++	for k in _ls_fly.keys():
++		var b = S.fighters[k]
++		if b.state == "launched" and not b.out:
++			continue
++		var c: Array = _ls_fly[k]
++		_ls_fly.erase(k)
++		if still and open_ok and not b.out and not _ls_in(c[0], b):
++			var at_rest: Rect2 = _ls_place(S, c[0], 1 if SimWrap.sdx(S.fighters[c[0]].x, b.x) >= 0.0 else -1)
++			if at_rest.size.x > 0.0:
++				_ls_open(S, k, c[0], c[1], at_rest, c[2], 0.0)
++				return
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd == null or not DirFinish.sent(f) or DirFinish.held(f):
++			continue
++		var at: int = DirHorde._tg(f, DirFinish.F_AT)
++		if int(_ls_had.get(k, -1)) == at:
++			continue
++		var by: int = DirHorde._tg(f, DirFinish.F_BY)
++		var s: int = by % 8 - 1
++		if s < 0 or s > 1 or s >= SimHorde.seats or by / 8 == DirFinish.UP or by / 8 == DirFinish.UP_AWAY or (s != net_seat if net_seat >= 0 else not _is_human(S, s)):
++			_ls_had[k] = at
++			continue
++		if f.state != "launched":
++			_ls_had[k] = at   # (it came to rest in the picture, or no strip was free for it)
++			continue
++		var side: float = 1.0 if SimWrap.sdx(S.fighters[s].x, f.x) >= 0.0 else -1.0
++		var way: float = signf(f.vx) if absf(f.vx) > CamParams.BODY_H else side
++		if still:
++			_ls_fly[k] = [s, at, way]   # (a strip that stands still shows where it comes to rest)
++			_ls_had[k] = at
++			continue
++		if not open_ok or _ls_in(s, f):
++			continue
++		var r: Rect2 = _ls_place(S, s, int(side))
++		if r.size.x <= 0.0:
++			continue
++		_ls_had[k] = at
++		_ls_open(S, k, s, at, r, way, CamParams.LS_START)
++		return
++
++
++## Moments of the main picture's own, and a layout that's changing.
++func _ls_busy() -> bool:
++	return solo_kind != "" or _pk_phase != "" or _pk_mix > 0.0 or intro_active or fold_active or _sw_ticks >= CamParams.SWING_SHOT_TICKS or (sep > 0.001 and sep < 0.999)
++
++
++func _ls_end(at_once: bool) -> void:
++	if at_once and not _ls.is_empty():
++		_ls = {}
++		_ls_last = time
++
++
++## Whether any of body f is in seat s's picture.
++func _ls_in(s: int, f) -> bool:
++	var pane: int = _shown.read_pane(s)
++	for p in [[0.0, 2.0], [0.0, CamParams.CHEST], [0.0, CamParams.BODY_H], [-0.5 * CamParams.BODY_H, CamParams.CHEST], [0.5 * CamParams.BODY_H, CamParams.CHEST]]:
++		if DrawnPlace.shown(_shown, pane, DrawnPlace.at(_shown, pane, float(f.x) + float(p[0]), float(f.y), float(f.z), float(p[1]))):
++			return true
++	return false
++
++
++## A place for it: on the side the body went to, else on the other; the bottom edge, else the other strips' top band. All of it in the seat's own part of a split screen, and nobody in it. No size: none.
++func _ls_place(S: SimState, s: int, side: int) -> Rect2:
++	var sz: Vector2 = _panel_rect(0).size * CamParams.LS_SIZE
++	var m: float = CamParams.PINSET_EDGE * vw
++	if ls_blind:
++		return Rect2((Vector2(vw, vh) - sz) * 0.5, sz)
++	var pane: int = _shown.read_pane(s)
++	for band in [1, 0]:
++		if band == 0 and not _top_band_fits():
++			continue
++		for d in [side, -side]:
++			var r := Rect2(Vector2(vw - sz.x - m if d > 0 else m, vh - sz.y if band == 1 else maxf(vh * CamParams.PANEL_TOP_Y, panel_floor)), sz)
++			var own: bool = true
++			if _shown.two_up():
++				for c in [r.position, r.position + Vector2(sz.x, 0.0), r.position + Vector2(0.0, sz.y), r.end]:
++					own = own and (_shown.weight1(c) >= 0.5) == (pane == 1)
++			if own and not _ls_taken(S, r, CamParams.PINSET_OPEN_AHEAD, CamParams.PINSET_CLEAR):
++				return r
++	return Rect2()
++
++
++## Whether anybody, player or enemy, is drawn in that place, or will be in `ahead` seconds.
++func _ls_taken(S: SimState, place: Rect2, ahead: float, clear: float) -> bool:
++	var r: Rect2 = place.grow(clear * vh)
++	for f in S.fighters:
++		if f.out:
++			continue
++		for pane in range(2):
++			if not _shown.shows(pane):
++				continue
++			for t in [0.0, ahead]:
++				var x: float = SimWrap.wrap(float(f.x) + float(f.vx) * t)
++				var y: float = float(f.y) + float(f.vy) * t
++				var feet: Vector2 = DrawnPlace.at(_shown, pane, x, y, float(f.z))
++				var head: Vector2 = DrawnPlace.at(_shown, pane, x, y, float(f.z), CamParams.BODY_H)
++				var h: float = absf(feet.y - head.y)
++				if Rect2(feet.x - h * 0.5, minf(head.y, feet.y), h, h).intersects(r):
++					return true
++	return false
++
++
++func _ls_open(S: SimState, k: int, s: int, at: int, r: Rect2, way: float, behind: float) -> void:
++	var f = S.fighters[k]
++	var size: Vector2 = _panel_rect(0).size
++	var z: float = size.y / (ls_tall * CamParams.BODY_H)
++	_ls = {"k": k, "slot": s, "at": at, "rect": r, "way": way, "px": size, "z": z, "depth": float(f.z), "t": 0.0, "shut": -1.0, "down": -1.0}
++	_ls["cx"] = SimWrap.wrap(float(f.x) + way * behind * size.x / z / _gk(f))
++	_ls["cy"] = _gy(f, SimWrap.sdx(float(_ls.cx), float(f.x))) - 0.5 * CamParams.LS_BOX_Y * size.y / z
++	ls_log.append([S.tick, k, s])
++
++
++## The one that's open: it stands still while the body comes through, and follows, eased, only one that would leave it.
++func _ls_run(S: SimState) -> void:
++	_ls.t += DT
++	var f = S.fighters[int(_ls.k)]
++	var close: float = CamParams.PANEL_CLOSE_REDUCED if flash_reduced else CamParams.PANEL_CLOSE
++	var least: float = CamParams.LS_MOST if reduced_motion or panel_mode == "still" else CamParams.LS_LEAST   # (a strip that stands still has nothing to hurry for)
++	if _ls.shut < 0.0:
++		var flies: bool = not f.out and f.hd != null and f.state == "launched" and DirHorde._tg(f, DirFinish.F_AT) == int(_ls.at)
++		if flies and _ls.down < 0.0:
++			_ls_follow(f)
++		elif _ls.down < 0.0:
++			_ls.down = _ls.t
++		if (_ls.down >= 0.0 and _ls.t >= maxf(float(_ls.down) + CamParams.LS_AFTER, least)) or _ls.t >= CamParams.LS_MOST:
++			_ls.shut = _ls.t
++		elif not ls_blind and ((flies and _ls_in(int(_ls.slot), f)) or _ls_taken(S, _ls.rect, maxf(CamParams.PINSET_SHUT_AHEAD, close + 2.0 * DT), CamParams.PINSET_CLEAR)):
++			_ls.shut = _ls.t   # (the body is back in the picture, or somebody will be under it: it shuts before they are)
++	if (_ls.shut >= 0.0 and _ls.t - float(_ls.shut) >= close) or (not ls_blind and _ls_taken(S, _ls.rect, 2.0 * DT, 0.0)):
++		_ls_end(true)
++
++
++func _ls_follow(f) -> void:
++	var wide: float = _ls.px.x / _ls.z
++	var tall: float = _ls.px.y / _ls.z
++	var dx: float = SimWrap.sdx(float(_ls.cx), float(f.x))
++	var ex: float = dx * _gk(f) / wide * float(_ls.way)   # (how far ahead of the strip's middle the body is, a share of its width)
++	var by: float = (maxf(ex - CamParams.LS_BOX_X.y, 0.0) + minf(ex - CamParams.LS_BOX_X.x, 0.0)) * minf(CamParams.LS_EASE * DT, 1.0)
++	by += maxf(ex - by - CamParams.LS_HARD.x, 0.0) + minf(ex - by + CamParams.LS_HARD.x, 0.0)
++	_ls.cx = SimWrap.wrap(float(_ls.cx) + by * wide * float(_ls.way))
++	var ey: float = (_gy(f, SimWrap.sdx(float(_ls.cx), float(f.x))) - float(_ls.cy)) / tall
++	var up: float = (maxf(ey - CamParams.LS_BOX_Y, 0.0) + minf(ey + CamParams.LS_BOX_Y, 0.0)) * minf(CamParams.LS_EASE * DT, 1.0)
++	up += maxf(ey - up - CamParams.LS_HARD.y, 0.0) + minf(ey - up + CamParams.LS_HARD.y, 0.0)
++	_ls.cy = float(_ls.cy) + up * tall
++
++
++## ... as the compositor takes it, in the shape _panel_frame gives.
++func _ls_frame() -> Dictionary:
++	var still: bool = reduced_motion or panel_mode == "still"
++	var ph: float = _ls.px.y
++	var z: float = _ls.z
++	var den: float = 1.0 / z + float(_ls.depth) / (CamParams.K_FACTOR * ph)   # (nearer or further than the fighters' plane, the body is drawn the same size: _panel_frame's own sum)
++	if den > 1.0e-6:
++		z = 1.0 / den
++	var open: float = 1.0
++	if not still:
++		open = smoothstep(0.0, CamParams.PANEL_OPEN_REDUCED if flash_reduced else CamParams.PANEL_OPEN, float(_ls.t))
++		if _ls.shut >= 0.0:
++			open *= 1.0 - smoothstep(0.0, CamParams.PANEL_CLOSE_REDUCED if flash_reduced else CamParams.PANEL_CLOSE, float(_ls.t) - float(_ls.shut))
++	var r: Rect2 = _ls.rect
++	return {"kind": "landing", "slot": int(_ls.slot), "open": open, "still": still, "band": 1, "rect": r, "slant": (1.0 if int(_ls.slot) == 0 else -1.0) * r.size.y * CamParams.PANEL_SLANT,
++		"size": Vector2i(int(ceil(_ls.px.x)), int(ceil(ph))), "cam_x": float(_ls.cx), "cam_y": clampf(float(_ls.cy) - (CamParams.PLANE_Y - 0.5) * ph / z, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP), "cam_z": z}
++
++
+ ## The partner inset (Game Design's rulings-2026-12-20 §8; docs/camera/partner-inset-plan.md): in a network match (net_seat), the partner's big
+ ## moments in the strip, as its `partner` kind. Each moment is a row of the table (CamParams.PINSET_*): stakes (always), awesome (3 or more),
+ ## show-off (1 or 2); the waits between them; held back while the moment is in your picture, while you are in your own big moment, or with no
+@@ -9635,6 +9827,8 @@ func _make_frame(S: SimState) -> SplitFrame:
+ 	_lf_lift(S, f)
+ 	_ct_tip(S, f)
+ 	f.panel = _panel_frame(S)
++	if f.panel.is_empty() and not _ls.is_empty():
++		f.panel = _ls_frame()
+ 	f.fade = clampf(_cut_fade / (CamParams.REDUCED_CUT_FADE if reduced_motion else CamParams.CUT_FADE), 0.0, 1.0) if _cut_fade > 0.0 else 0.0
+ 	_slam_done = false
+ 	# Which panes must be rendered.
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 9e2cdfd..95f0c52 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -42,7 +42,7 @@ const SETTINGS: Array = [
+ 	"net_launch_ease", "net_seat", "solo_split", "reduced_motion", "pitch_deg", "keep_opponent_in_view", "test_human_slot", "launch_follow", "zoom_pref", "pane_request_fn",
+ 	"lens_floor", "lens_floor_low", "lf_dug", "lf_step", "crater_tip", "near_ground", "height_tilt", "ht_horizon", "ht_cap", "struggle_one_view", "eased_merge",
+ 	"split_ignores_power", "split_line", "feather_mode", "flash_ask", "flash_cut", "flash_note", "pw_drawn", "pile_wider", "flash_reduced", "brawl_read", "panel_mode",
+-	"panel_flash_off", "reduced_layout_calm", "layout_calm_normal", "partner_inset", "inset_mode", "net_moments", "panel_floor", "launch_governor", "pacing", "turn_cut", "mass",
++	"panel_flash_off", "reduced_layout_calm", "layout_calm_normal", "partner_inset", "landing_strip", "ls_gap", "ls_tall", "ls_blind", "inset_mode", "net_moments", "panel_floor", "launch_governor", "pacing", "turn_cut", "mass",
+ 	"arrival_hold", "anticipation", "intent_feed", "nocut_hold", "angles", "rally_framing", "lean_step", "swing_view", "swing_poc_still", "swing_still", "playback",
+ 	"world_turning", "peak_launch", "landscape", "keep_human", "keep_human_v", "merged_lead", "blow_push", "flat_mode", "flight_reveal", "follow_through", "lead_ahead",
+ 	"split_share", "throw_open", "readable", "close_brawl", "launch_director", "depth_dolly", "dolly_near_cap", "slam_door_holds", "merge_zoom_limit", "flash_bundle",
+@@ -56,7 +56,7 @@ const SETTINGS: Array = [
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
+-	"double_panels", "brawl_focus_ticks", "last_stand_shots", "intro_cuts", "panels", "layout_calm_holds", "panels_dropped", "panel_log", "inset_cuts", "inset_log", "turn_cuts",
++	"double_panels", "brawl_focus_ticks", "last_stand_shots", "intro_cuts", "panels", "layout_calm_holds", "panels_dropped", "panel_log", "inset_cuts", "inset_log", "ls_log", "turn_cuts",
+ 	"carries", "whips", "arrivals", "ant_starts", "angle_shots", "sells", "rally_links", "rally_turns", "peak_shots", "scape_shots", "keep_human_ticks", "keep_human_v_ticks",
+ 	"nocut_holds", "blows", "cut_ins", "reveal_shots", "overshoots", "lag_whips", "lag_cuts", "dolly_near_caps", "stage_moves", "slam_door_held", "lag_pane_holds",
+ 	"opening_keeps", "split_look_ticks", "brink_ticks", "launch_holds", "launch_hold_cuts", "tw_keeps", "pan_cap_ticks", "pan_cap_gave", "travel_limited", "travel_cuts",
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 5bc565c..763ae69 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -53,6 +53,7 @@
+         "layoutCalmNormal": { "type": "boolean" },
+         "stripWaits": { "type": "boolean" },
+         "partnerInset": { "type": "boolean" },
++        "landingStrip": { "type": "boolean" },
+         "partnerView": { "type": "boolean" }
+       }
+     },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 4522919..02381f8 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -559,6 +559,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "landing_strip",
++      "what": "In Pile-On, when you send an enemy out of the picture, a thin strip at the edge of the screen shows them come down and slide to a stop.",
++      "owner": "Camera (docs/camera/pending/landing-strip)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "landingStrip"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "slide_camera",
+       "what": "In Pile-On, when you finish an enemy along the ground, the picture glides over to where they stop, with you still in it, and then comes back to you.",

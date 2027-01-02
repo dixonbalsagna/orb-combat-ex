@@ -1,0 +1,175 @@
+diff --git a/render/camera/tools/corner_seen.gd b/render/camera/tools/corner_seen.gd
+new file mode 100644
+index 0000000..90bfda7
+--- /dev/null
++++ b/render/camera/tools/corner_seen.gd
+@@ -0,0 +1,169 @@
++extends SceneTree
++## Where round a player an enemy can hang and be whole in the picture (Game Design's question for the one who shoots, docs/design/crowd-kinds.md): 4.6 body heights aside and 3 up, or 2.7 aside with two players apart.
++##   godot --headless --path . --script res://render/camera/tools/corner_seen.gd -- [--planets=7,4,5,9] [--fights=2] [--size=big] [--level=1] [--ticks=3600] [--minutes=17] [--players=1|2|0 for both]
++## Whole Pile-Ons played by a script, watched by the game's camera; every 4th tick after the first two seconds each place of a grid is asked for: a body there, feet, head and both shoulders, in the picture (in the player's own
++## half of a split). Nobody has to stand there. Cases: one player; two with one picture, within APART of each other and further; two with a split screen. BOTH: the left and the right place counted alike, as for an enemy that stays
++## on the side it's on. EITHER: at least one of the two is whole, as for one that picks its side. Each also for the ticks on which the player goes slower than SLOW. NEAREST: the place closest to the one asked for that is whole in
++## 99 of 100. An enemy that hangs there may change whom the camera keeps, and this doesn't know that.
++
++const Fight := preload("res://render/camera/tools/pile_fight.gd")
++const BH := 75.0
++const VW := 1280.0
++const VH := 720.0
++const APART := 6.0     # body heights between two players
++const SLOW := 10.0     # body heights a second
++const ASIDE := 0.2     # the grid: body heights between two places aside (from 0.4 to 9) ...
++const SIDES := 44
++const UPS: Array = [0.0, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
++const ASKED: Array = [[4.6, 3.0], [2.7, 3.0]]
++
++var cases: Dictionary = {}   # name -> {n, both: [whole per place], either: [...]}
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var fights: int = 2
++	var size: String = "big"
++	var level: int = 1
++	var ticks: int = 3600
++	var players: int = 0
++	var minutes: float = 17.0
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",")).map(func(v): return int(v))
++		elif a.begins_with("--fights="):
++			fights = int(a.substr(9))
++		elif a.begins_with("--size="):
++			size = a.substr(7)
++		elif a.begins_with("--level="):
++			level = int(a.substr(8))
++		elif a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a.begins_with("--players="):
++			players = int(a.substr(10))
++		elif a.begins_with("--minutes="):
++			minutes = float(a.substr(10))
++	Fight.long_slide(true)
++	var t0: int = Time.get_ticks_msec()
++	var played: int = 0
++	for m in range(fights):
++		for planet in planets:
++			for two in [false, true]:
++				if (players == 0 or players == (2 if two else 1)) and float(Time.get_ticks_msec() - t0) / 60000.0 < minutes:
++					_play(planet, size, m, level, two, ticks)
++					played += 1
++	print("corner_seen: %s planets %s, level %d, %d fights; the calm Pile-On camera on: %s" % [size, str(planets), level, played, CamPlaces.piece("pileOnCalm")])
++	var names: Array = cases.keys()
++	names.sort()
++	for key in names:
++		_tell(key, cases[key])
++	quit(0 if not cases.is_empty() else 1)
++
++
++func _tell(key: String, c: Dictionary) -> void:
++	if int(c.n) < 200:
++		print("CASE %s: %d looks, too few" % [key, c.n])
++		return
++	for q in ASKED:
++		var i: int = _at(q[0], q[1])
++		print("CASE %s: %.1f aside and %.0f up is whole in %.1f of 100 (BOTH sides alike), %.1f (EITHER side), of %d looks" % [key, q[0], q[1], 50.0 * float(c.both[i]) / float(c.n), 100.0 * float(c.either[i]) / float(c.n), c.n])
++		print("  NEAREST to it whole in 99 of 100: %s; picking its side: %s" % [_nearest(c.both, 2 * int(c.n), q), _nearest(c.either, int(c.n), q)])
++	for u in range(UPS.size()):
++		var far: Array = [-1.0, -1.0]
++		for a in range(SIDES):
++			if float(c.both[u * SIDES + a]) >= 0.99 * 2.0 * float(c.n):
++				far[0] = 0.4 + ASIDE * a
++			if float(c.either[u * SIDES + a]) >= 0.99 * float(c.n):
++				far[1] = 0.4 + ASIDE * a
++		print("  %.1f up: whole in 99 of 100 as far as %s aside; picking its side %s" % [UPS[u], "nowhere" if far[0] < 0.0 else "%.1f" % far[0], "nowhere" if far[1] < 0.0 else "%.1f" % far[1]])
++
++
++static func _at(aside: float, up: float) -> int:
++	return UPS.find(up) * SIDES + roundi((aside - 0.4) / ASIDE)
++
++
++static func _nearest(l: PackedInt64Array, of: int, q: Array) -> String:
++	var best: float = INF
++	var says: String = "none"
++	for u in range(UPS.size()):
++		for a in range(SIDES):
++			if float(l[u * SIDES + a]) >= 0.99 * float(of):
++				var d: float = Vector2(0.4 + ASIDE * a - float(q[0]), float(UPS[u]) - float(q[1])).length()
++				if d < best:
++					best = d
++					says = "%.1f aside, %.1f up" % [0.4 + ASIDE * a, UPS[u]]
++	return says
++
++
++func _play(planet: int, size: String, m: int, level: int, two: bool, ticks: int) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, Fight.match_seed(planet, m), {"p1": false, "p2": not two}, Fight.setup(planet, size, level))
++	S.out.fx.clear()
++	var r: SplitRig = Fight.Check.like_game(false)
++	r.reset(S, VW, VH)
++	var pads: Array = [Fight.pad(), Fight.pad()]
++	for t in range(ticks):
++		if S.horde.over != 0:
++			break
++		var inps: Array = [null, null, null, null, null]
++		for s in range(2 if two else 1):
++			S.fighters[s].hp = S.fighters[s].maxhp
++			S.fighters[s].ki = maxf(S.fighters[s].ki, 60.0)
++			inps[s] = Fight.Check._pad(S, s, pads[s], t)
++		SimCore.step(S, inps)
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		r.step(S, VW, VH, ev)
++		if t < 120 or t % 4 != 0:
++			continue
++		var fr: SplitFrame = r.current()
++		for s in range(2 if two else 1):
++			var P = S.fighters[s]
++			if P.out:
++				continue
++			var key: String = "one player"
++			if two:
++				var far: float = Vector2(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x), S.fighters[0].y - S.fighters[1].y).length() / BH
++				key = "two players, a split screen" if fr.two_up() else ("two players, one picture, apart" if far > APART else "two players, one picture, together")
++			var got: Array = _look(fr, P, s)
++			_add(key, got)
++			if Vector2(P.vx, P.vy).length() < SLOW * BH:
++				_add(key + ", going slowly", got)
++	SimCore.dispose(S)
++
++
++func _add(key: String, got: Array) -> void:
++	if not cases.has(key):
++		var none := PackedInt64Array()
++		none.resize(UPS.size() * SIDES)
++		cases[key] = {"n": 0, "both": none, "either": none.duplicate()}
++	var c: Dictionary = cases[key]
++	var both: PackedInt64Array = c.both
++	var either: PackedInt64Array = c.either
++	for i in range(got.size()):
++		both[i] += int(got[i])
++		either[i] += int(got[i] > 0)
++	c.both = both
++	c.either = either
++	c.n += 1
++
++
++## For each place of the grid: on how many of the two sides a body there is whole.
++func _look(fr: SplitFrame, P, s: int) -> Array:
++	var out: Array = []
++	var pane: int = fr.read_pane(s)
++	for up in UPS:
++		for a in range(SIDES):
++			var n: int = 0
++			for side in [-1.0, 1.0]:
++				n += int(_whole(fr, pane, float(P.x) + side * (0.4 + ASIDE * a) * BH, float(P.y) + float(up) * BH, float(P.z)))
++			out.append(n)
++	return out
++
++
++static func _whole(fr: SplitFrame, pane: int, x: float, y: float, z: float) -> bool:
++	for p in [[-37.0, CamParams.CHEST], [37.0, CamParams.CHEST], [0.0, 73.0], [0.0, 2.0]]:
++		if not DrawnPlace.shown(fr, pane, DrawnPlace.at(fr, pane, x + float(p[0]), y, z, float(p[1]))):
++			return false
++	return true

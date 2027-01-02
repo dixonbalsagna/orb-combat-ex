@@ -1,0 +1,266 @@
+diff --git a/render/camera/tools/moment_film.gd b/render/camera/tools/moment_film.gd
+index 51d3d25..996c1fa 100644
+--- a/render/camera/tools/moment_film.gd
++++ b/render/camera/tools/moment_film.gd
+@@ -3,7 +3,7 @@ extends SceneTree
+ ##   node tools/machine/window-guard.mjs --limit 900 ... -- --path <copy> --fixed-fps 60 --rendering-driver opengl3 --audio-driver Dummy --script res://render/camera/tools/moment_film.gd --
+ ##     --seed=12 --from=323 --length=5 --players=1 --out=<folder> [--set=cut_aim:on,door_whole:off] [--jolt=325.833:0.3791] [--same=<film.json of the other arm>]
+ ##     [--flashing=reduced|normal] [--size=1280x720] [--settle=2] [--runup-limit=600]
+-## --pile=planet:fight:held:size in place of --seed: a Pile-On with the scripted player of pile_fight.gd (pile_slides.gd prints the words). --slide=on|off: Encounter's long slide. --hash=: the match's hash at the
++## --pile=planet:fight:held:size[:level] in place of --seed: a Pile-On with the scripted player of pile_fight.gd (pile_slides.gd prints the words). --slide=on|off: Encounter's long slide. --hash=: the match's hash at the
+ ##   first picture, as that run printed it.
+ ## The match is played by the game itself up to `settle` seconds before `from`, with nothing drawn (the sim, the effects and the camera step; no picture). Then it draws, and from `from` on it keeps every tick.
+ ## --players: who the camera takes for a person: 1 (the first fighter), 2 (both). The computer still plays them, as in the counts.
+@@ -56,8 +56,8 @@ func _initialize() -> void:
+ 			"--slide": slide = v
+ 			"--pile":
+ 				pile = v.split(":")
+-				if pile.size() != 4:
+-					_void("--pile=planet:fight:held:size")
++				if not pile.size() in [4, 5]:
++					_void("--pile=planet:fight:held:size[:level]")
+ 					return
+ 				seed = Fight.match_seed(int(pile[0]), int(pile[1]))
+ 			"--settle": settle = float(v)
+@@ -118,7 +118,7 @@ func _run() -> void:
+ 		Fight.long_slide(slide == "on")
+ 	if not pile.is_empty():
+ 		ai = {"p1": false, "p2": true}
+-		su = Fight.setup(int(pile[0]), pile[3])
++		su = Fight.setup(int(pile[0]), pile[3], int(pile[4]) if pile.size() > 4 else 1)
+ 		presses = Fight.pad()
+ 		main._horde = true
+ 		if flashing == "":
+diff --git a/render/camera/tools/pile_fight.gd b/render/camera/tools/pile_fight.gd
+index 4966feb..2b92a9a 100644
+--- a/render/camera/tools/pile_fight.gd
++++ b/render/camera/tools/pile_fight.gd
+@@ -4,9 +4,11 @@ extends RefCounted
+ const Check := preload("res://render/camera/tests/slide_hold_check.gd")
+ 
+ 
+-## The set-up of fight n on a planet, and its seed.
+-static func setup(planet: int, size: String) -> Dictionary:
++## The set-up of a fight on a planet. level: the power level the player starts at, by the game's own training start (SimCore's startTier; it asks for 2 or more, 1 is a plain start).
++static func setup(planet: int, size: String, level: int = 1) -> Dictionary:
+ 	var su: Dictionary = {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size}
++	if level > 1:
++		su["startTier"] = level
+ 	WorldStarts.data()["enabled"] = true
+ 	var st: Dictionary = WorldStarts.baked(su)
+ 	if not st.is_empty():
+diff --git a/render/camera/tools/pile_slides.gd b/render/camera/tools/pile_slides.gd
+index d29a233..93edc3b 100644
+--- a/render/camera/tools/pile_slides.gd
++++ b/render/camera/tools/pile_slides.gd
+@@ -1,18 +1,23 @@
+ extends SceneTree
+-## Looks for the three moments of the long slide's film: the FIRST enemy a player finishes toward their own side in each of many Pile-Ons, with Encounter's long slide on and the slide camera on. Up to that hit the
+-## fight is the same with the slide off, so a film of both starts from one match.
+-##   godot --headless --path . --script res://render/camera/tools/pile_slides.gd -- [--planets=7,4,5,9] [--fights=10] [--size=big] [--minutes=17]
++## Counts how often a slide can be SEEN, and looks for the three moments of the long slide's film. Many Pile-Ons with Encounter's long slide on; in each the first three enemies the player finishes toward their own
++## side. The fight's camera is the game's, with the slide camera; today's camera (without it) watches the same fight. Only the FIRST slide of a fight can be filmed: up to that hit the fight is the same with the slide
++## off, so a film of both starts from one match.
++##   godot --headless --path . --script res://render/camera/tools/pile_slides.gd -- [--planets=7,4,5,9] [--fights=10] [--size=big] [--level=1] [--minutes=17]
++## --level: the player's power level at the start (the game's own training start). How far a slide is meant to go follows from how long B was held, not from this level.
+ ## SLIDE lines: how far the body slid on the ground, where it first touched and stopped, whether all of it lies in the picture from a quarter second before the stop to a quarter after, and the nearest house to its
+-## way. PICK lines: the best of each kind, as moment_film.gd's --pile wants it. Red if a kind has none.
++## way. COUNT lines: how many are whole in the picture, for each press and both cameras. PICK lines: the best of each kind, as
++## moment_film.gd's --pile wants it. Exit 0 if slides were counted; a kind without a moment says NONE.
+ 
+ const Fight := preload("res://render/camera/tools/pile_fight.gd")
+ const BH := 75.0
+ const EDGE := 15
+-const OPEN := 14.0     # bh: no house nearer than this to the way is open ground ...
+-const NEAR := 5.0      # ... and one this near is near houses
++const NEAR := 5.0      # bh: a standing house this near to the way is near houses; for open ground the pick with the farthest one is taken, and it says how far
++const EACH := 3        # slides counted in a fight
+ const LEAST := 7.0     # bh: a slide shorter than this isn't the long one (Encounter's row TP-1)
+ 
+ var best: Dictionary = {}
++var level: int = 1
++var tally: Dictionary = {}   # press: [slides, whole with the slide camera, whole with today's, ticks asked, ticks in with each]
+ 
+ 
+ func _init() -> void:
+@@ -27,6 +32,8 @@ func _init() -> void:
+ 			fights = int(a.substr(9))
+ 		elif a.begins_with("--size="):
+ 			size = a.substr(7)
++		elif a.begins_with("--level="):
++			level = int(a.substr(8))
+ 		elif a.begins_with("--minutes="):
+ 			minutes = float(a.substr(10))
+ 	Fight.long_slide(true)
+@@ -38,93 +45,106 @@ func _init() -> void:
+ 				_look(planet, size, n, 2 if n % 2 == 0 else 32)
+ 				played += 1
+ 	print("pile_slides: %d of %d fights in %.1f minutes, the long slide on: %s" % [played, fights * planets.size(), float(Time.get_ticks_msec() - t0) / 60000.0, DirFinish.cfg().line.slide.enabled])
+-	var good: bool = true
++	var all: int = 0
++	for held in tally:
++		var c: Array = tally[held]
++		all += int(c[0])
++		print("COUNT level %d, %s: %d slides; whole in the picture from a quarter second before the stop to a quarter after: %d with the slide camera, %d with today's; the body is whole on %d and %d in 100 of those ticks" % [
++			level, "a quick B" if held == 2 else "a full hold", c[0], c[1], c[2], roundi(100.0 * c[4] / maxf(c[3], 1.0)), roundi(100.0 * c[5] / maxf(c[3], 1.0))])
+ 	for kind in ["open ground, a quick B", "a full hold", "near houses"]:
+-		if best.has(kind):
+-			print("PICK %s: %s" % [kind, best[kind].says])
+-		else:
+-			print("FAIL %s: no slide of %.0f bh or more that lies in the picture" % [kind, LEAST])
+-			good = false
+-	quit(0 if good else 1)
++		print(("PICK %s: %s" % [kind, best[kind].says]) if best.has(kind) else ("NONE %s: no first slide of %.0f bh or more that lies in the picture" % [kind, LEAST]))
++	if all == 0:
++		print("FAIL no slide was seen at all")
++	quit(0 if all > 0 else 1)
+ 
+ 
+ func _look(planet: int, size: String, n: int, held: int) -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, Fight.match_seed(planet, n), {"p1": false, "p2": true}, Fight.setup(planet, size))
++	SimCore.newMatch(S, Fight.match_seed(planet, n), {"p1": false, "p2": true}, Fight.setup(planet, size, level))
+ 	S.out.fx.clear()
+-	var r: SplitRig = Fight.Check.like_game(true)
+-	r.reset(S, 1280.0, 720.0)
++	if int(S.fighters[0].tier) != level:
++		print("FAIL the player starts at level %d, not %d" % [int(S.fighters[0].tier), level])
++	var rs: Array = [Fight.Check.like_game(true), Fight.Check.like_game(false)]
++	for r in rs:
++		r.reset(S, 1280.0, 720.0)
+ 	var p: Dictionary = Fight.pad()
+-	var k: int = -1
+-	var at: int = -1        # the tick of the hit
+-	var stop: int = -1
+-	var touch := NAN
+-	var way: Array = []     # its places on the ground
+-	var last := Vector3.ZERO
+-	var seen: Array = []
+-	var hash0: String = ""
+-	var ring: Array = []    # the match's hash on the last 90 ticks: the film starts 60 before the hit
++	var nth: int = 0
++	var u: Dictionary = {}  # the slide watched now
++	var was: int = 0        # the finish (F_AT) of the last one
++	var ring: Array = []    # the match's hash every ten ticks: a film starts about 60 before the hit
+ 	for t in range(3600):
+-		if S.horde.over != 0:
++		if S.horde.over != 0 or nth >= EACH:
+ 			break
+ 		SimCore.step(S, [Fight.press(S, p, t, held), null, null, null, null])
+ 		var ev: Array = S.out.fx.duplicate()
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+-		r.step(S, 1280.0, 720.0, ev)
+-		if k < 0:
+-			if t % 10 == 0:
+-				ring.append([t + 1, str(SimHash.stateHash(S).gameplay)])
+-				if ring.size() > 9:
+-					ring.pop_front()
+-			k = Fight.sent(S)
+-			if k >= 0:
+-				at = t + 1
+-				hash0 = "%d:%s" % ring[maxi(0, ring.size() - 7)]
+-		if k < 0:
+-			continue
+-		var f = S.fighters[k]
+-		if stop < 0:
++		for r in rs:
++			r.step(S, 1280.0, 720.0, ev)
++		if nth == 0 and u.is_empty() and t % 10 == 0:
++			ring.append([t + 1, str(SimHash.stateHash(S).gameplay)])
++			if ring.size() > 9:
++				ring.pop_front()
++		if u.is_empty():
++			var k: int = Fight.sent(S)
++			if k < 0 or DirHorde._tg(S.fighters[k], DirFinish.F_AT) == was:
++				continue
++			was = DirHorde._tg(S.fighters[k], DirFinish.F_AT)
++			u = {"k": k, "at": t + 1, "stop": -1, "touch": 0.0, "way": [], "last": Vector3.ZERO, "seen": [[], []], "start": ring[maxi(0, ring.size() - 7)] if not ring.is_empty() else [0, ""]}
++		var f = S.fighters[u.k]
++		if u.stop < 0:
+ 			if not SplitRig._sld_flies(f):
+-				stop = t + 1
+-				if way.is_empty():
+-					SimCore.dispose(S)
+-					return   # (caught, or gone: no slide)
++				u.stop = t + 1
++				if u.way.is_empty():
++					u = {}   # (caught, or gone: no slide)
++					continue
+ 			else:
+-				last = Vector3(f.x, f.y, f.z)
++				u.last = Vector3(f.x, f.y, f.z)
+ 				if f.slide > 0.0:
+-					if way.is_empty():
+-						touch = absf(SimWrap.sdx(S.fighters[0].x, f.x)) / BH
+-					way.append(Vector2(f.x, f.z))
+-		seen.append(Fight.Check._in(r.current(), last.x, last.y, last.z, 37.0)[0])
+-		if stop < 0 and seen.size() > EDGE:
+-			seen.pop_front()
+-		if stop >= 0 and t + 1 - stop >= EDGE:
+-			break
+-	if stop < 0 or way.is_empty():
+-		SimCore.dispose(S)
+-		return
+-	var slid: float = absf(SimWrap.sdx(way[0].x, way[-1].x)) / BH
++					if u.way.is_empty():
++						u.touch = absf(SimWrap.sdx(S.fighters[0].x, f.x)) / BH
++					u.way.append(Vector2(f.x, f.z))
++		for i in range(2):
++			u.seen[i].append(Fight.Check._in(rs[i].current(), u.last.x, u.last.y, u.last.z, 37.0)[0])
++			if u.stop < 0 and u.seen[i].size() > EDGE:
++				u.seen[i].pop_front()
++		if u.stop >= 0 and t + 1 - int(u.stop) >= EDGE:
++			nth += 1
++			_told(S, u, planet, size, n, held, nth)
++			u = {}
++	SimCore.dispose(S)
++
++
++func _told(S: SimState, u: Dictionary, planet: int, size: String, n: int, held: int, nth: int) -> void:
++	var slid: float = absf(SimWrap.sdx(u.way[0].x, u.way[-1].x)) / BH
+ 	var near: float = 999.0
+ 	for b in S.buildings:
+-		for q in way:
+-			near = minf(near, maxf(0.0, Vector2(SimWrap.sdx(q.x, b.x), float(b.z) - q.y).length() - 0.5 * float(b.w)) / BH)
+-	var whole: bool = seen.all(func(v): return v)
+-	var words: String = "--pile=%d:%d:%d:%s --from=%.3f --hash=%s" % [planet, n, held, size, float(int(hash0.get_slice(":", 0)) - 1) / 60.0, hash0.get_slice(":", 1)]
+-	var says: String = "%s | hit at tick %d, touches %.1f bh from the player, slides %.1f bh, stops at tick %d, %.1f bh from the player; whole in the picture %s; nearest house %.1f bh; level %d" % [
+-		words, at, touch, slid, stop, absf(SimWrap.sdx(S.fighters[0].x, last.x)) / BH, "yes" if whole else "NO", near, int(S.fighters[0].tier)]
++		if b.alive:
++			for q in u.way:
++				near = minf(near, maxf(0.0, Vector2(SimWrap.sdx(q.x, b.x), float(b.z) - q.y).length() - 0.5 * float(b.w)) / BH)
++	var whole: Array = u.seen.map(func(l): return l.all(func(v): return v))
++	if not tally.has(held):
++		tally[held] = [0, 0, 0, 0, 0, 0]
++	var c: Array = tally[held]
++	c[0] += 1
++	c[3] += u.seen[0].size()
++	for i in range(2):
++		c[1 + i] += int(whole[i])
++		c[4 + i] += u.seen[i].count(true)
++	var words: String = "--pile=%d:%d:%d:%s:%d --from=%.3f --hash=%s" % [planet, n, held, size, level, float(int(u.start[0]) - 1) / 60.0, u.start[1]]
++	var says: String = "%s | hit at tick %d, touches %.1f bh from the player, slides %.1f bh, stops at tick %d, %.1f bh from the player; whole in the picture: %s with the slide camera, %s with today's; nearest standing house %.1f bh; the player's level now %d" % [
++		words if nth == 1 else "fight %d:%d, slide %d" % [planet, n, nth], u.at, u.touch, slid, u.stop, absf(SimWrap.sdx(S.fighters[0].x, u.last.x)) / BH, "yes" if whole[0] else "NO", "yes" if whole[1] else "NO", near, int(S.fighters[0].tier)]
+ 	print("SLIDE %s" % says)
+-	SimCore.dispose(S)
+-	if not whole or slid < LEAST:
++	if nth != 1 or not whole[0] or slid < LEAST:
+ 		return
+-	if held == 2 and near >= OPEN:
+-		_take("open ground, a quick B", slid, says)
+-	elif held != 2 and near >= OPEN:
++	if held == 2:
++		_take("open ground, a quick B", near, says)
++	else:
+ 		_take("a full hold", slid, says)
+ 	if near <= NEAR:
+ 		_take("near houses", slid, says)
+ 
+ 
+-func _take(kind: String, slid: float, says: String) -> void:
+-	if not best.has(kind) or slid > float(best[kind].slid):
+-		best[kind] = {"slid": slid, "says": says}
++func _take(kind: String, worth: float, says: String) -> void:
++	if not best.has(kind) or worth > float(best[kind].worth):
++		best[kind] = {"worth": worth, "says": says}
