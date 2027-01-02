@@ -1,0 +1,40 @@
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 646771dad..64ea4d90b 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -6128,7 +6128,8 @@ func _report_input(event: InputEvent) -> void:
+ 		down["back" if event.button_index == JOY_BUTTON_BACK else "rb"] = event.pressed
+ 		_pad_down[event.device] = down
+ 		if event.pressed and bool(down.get("back", false)) and bool(down.get("rb", false)):
+-			report_now(_report_slot(event.device))
++			var who: int = _report_slot(event.device)
++			report_now(who if who >= 0 else _report_slot(-1))   # a pad with no seat saves too, as F9 does
+ 
+ 
+ ## A match file is written after the card or the line that names it (MatchRecorder's worker). One a player asked for that could not be written is then said so, in place of "saved"; the cards' own files say nothing, as before.
+@@ -6194,12 +6195,21 @@ func report_where() -> String:
+ 
+ ## Save a report now for this person; returns the file name ("" when nothing was saved or it was not a moment to: a computer, a screen open, loading, or a second press inside a second).
+ func report_now(slot: int) -> String:
+-	if not UiData.feature("report_this") or is_loading() or _notice_open or _pm_open or _set_open or _howto_open or _fb_open or _rm_open or _t - _report_t < REPORT_GAP:
++	# Saved whenever a match is there: under a menu or a card too. The gap runs on the menus' clock (_ut), which goes on while
++	# the game is held. A second press inside it says nothing: the first one's line is still up.
++	if not UiData.feature("report_this") or _ut - _report_t < REPORT_GAP:
+ 		return ""
+-	var m: UiFighterModel = hub.model(slot)
+-	if m == null or m.ai:
++	if is_loading():
++		report_refused("loading", slot)
++		return ""
++	var m: UiFighterModel = hub.model(slot) if slot >= 0 else null
++	if m == null or m.ai:   # no seat, or the computer's: the first person's, else the first fighter there is
++		slot = _report_slot(-1)
++		m = hub.model(slot)
++	if m == null:
++		report_refused("seat", slot)
+ 		return ""
+-	_report_t = _t
++	_report_t = _ut
+ 	var file: String = ""
+ 	var line: String
+ 	if lan_report_fn.is_valid():

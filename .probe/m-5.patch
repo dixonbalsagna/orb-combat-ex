@@ -1,0 +1,88 @@
+diff --git a/ui/data/features.json b/ui/data/features.json
+index 160b6d1..adb25ea 100644
+--- a/ui/data/features.json
++++ b/ui/data/features.json
+@@ -48,6 +48,7 @@
+     "chip_clear": true,
+     "slam_hint": true,
+     "report_this": true,
++    "lan_gone_after_end": false,
+     "save_match": true,
+     "legend_quiet": true,
+     "quiet_hints": true,
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 94208fb..8670622 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -3737,6 +3737,8 @@ func _lan_slot() -> int:
+ 
+ ## Every frame of a network match: the two plates' tags.
+ func _lan_step() -> void:
++	if lan.in_match and lan_link != null and lan_link.get("lan") != null:
++		(lan_link.get("lan") as Object).set("endQuiet", UiData.feature("lan_gone_after_end"))   # Netcode's banner, by the same switch
+ 	if lan.card == "onmaking":   # no percent to show: how long it has been up, for its mark and its second line
+ 		if lan.since < 0.0:
+ 			lan.since = _ut
+@@ -3763,7 +3765,7 @@ func _lan_line(was: String) -> void:
+ 		if m.teach != UiLanFlow.word(lan.line) or m.teach_left < 0.5:
+ 			hub.say(m, UiLanFlow.word(lan.line), 2.0)
+ 	elif lan.line == "gone":
+-		if was != "gone" and not _lan_gone_down:
++		if was != "gone" and not _lan_gone_down and not (hub.match_over and UiData.feature("lan_gone_after_end")):   # nobody plays on in a finished match
+ 			hub.say(m, UiLanFlow.word("gone_alone" if UiData.name_mode == "horde" else "gone"), 6.0)
+ 	elif m.teach == UiLanFlow.word("silent") or m.teach == UiLanFlow.word("paused"):
+ 		m.teach = ""
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index d6812c6..f1f374a 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -258,6 +258,7 @@ func _run() -> void:
+ 	await _own_ending_rules()
+ 	await _lan_words_rules()
+ 	await _lan_flash_rules()
++	await _lan_after_end_rules()
+ 	await _answer_alert_split_rules()
+ 	await _brink_read_rules()
+ 	await _versus_flow_rules()
+@@ -4507,6 +4508,41 @@ func _lan_flash_rules() -> void:
+ 	UiPrefs.path = prefs_before
+ 
+ 
++## A friend who goes after the match is over: no line says the computer plays their side, or that you play on (lan_gone_after_end; off is the control).
++func _lan_after_end_rules() -> void:
++	var prefs_before: String = UiPrefs.path
++	var mode_was: String = UiData.name_mode
++	var was = UiData._feature_override.get("lan_gone_after_end")
++	UiPrefs.path = "user://ui_prefs_test_lanafter.json"
++	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
++	hud.lan_link = _LanLink.new()
++	var me: UiFighterModel = hud.hub.model(0)
++	for mode in ["versus", "horde"]:
++		UiData.set_name_mode(mode)
++		var said: Dictionary = {}
++		for on in [true, false]:
++			UiData.set_feature("lan_gone_after_end", on)
++			hud.lan.card = "getting"
++			hud.net_state({"state": "starting"})
++			me.teach = ""
++			me.teach_left = 0.0
++			hud.hub.match_over = true
++			hud.net_state({"state": "gone"})
++			said[on] = me.teach
++			hud.hub.match_over = false
++		_ok(said[true] == "" and str(said[false]).begins_with("Your friend left."), "lan match over, %s: a friend who goes after the end gets no line about playing on ('%s'); off, it does ('%s')" % [mode, said[true], said[false]])
++	UiData.set_feature("lan_gone_after_end", was)
++	UiData.set_name_mode(mode_was)
++	hud._lan_leave()
++	hud.queue_free()
++	await process_frame
++	UiData.rf_net_lock = false
++	if FileAccess.file_exists(UiPrefs.path):
++		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
++	UiPrefs.forget()
++	UiPrefs.path = prefs_before
++
++
+ ## Accessibility's two fixes: a quiet game says so in words, and the code card's hints say what the keys do there.
+ func _lan_words_rules() -> void:
+ 	var rail_before: bool = UiData.feature("menus_rail")

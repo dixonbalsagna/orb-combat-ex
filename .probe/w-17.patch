@@ -1,0 +1,81 @@
+diff --git a/sim/input/test/pad_report_check.gd b/sim/input/test/pad_report_check.gd
+index 570bf8e27..2d4431abc 100644
+--- a/sim/input/test/pad_report_check.gd
++++ b/sim/input/test/pad_report_check.gd
+@@ -1,10 +1,13 @@
+ extends "res://ui/tools/two_pads_card_check.gd"
+ ## View + RB on a pad saves a report, in every order and in a fight, as F9 does (Orb, 1 January 2027: on the new-planets copy
+ ## View + RB saved nothing and F9 did). Every press is a real pad or key event through main and the HUD; the host's save hook is
+-## replaced by a counter, so a "saved" here is one call of it. A Pile-On from the menu, entrance on.
++## replaced by a counter. Every row wants exactly one report and exactly one notice. A pause or match-over card also keeps the
++## match by itself (reason "pause" or "over"): that file is counted apart, and is not a report. A Pile-On from the menu, entrance on.
+ ##   bash tools/godot-run.sh --path . --script res://sim/input/test/pad_report_check.gd
+ 
+-var saves: Array = []
++var saves: Array = []    # the reports: View + RB, F9
++var keeps: Array = []    # what the cards keep by themselves
++var notes: Dictionary = {}   # when each notice was born -> [says saved, its words]
+ 
+ 
+ func _go() -> void:
+@@ -30,9 +33,15 @@ func _go() -> void:
+ 	went = await _menuChoose(p, PAD_A, "start") and went
+ 	await _frames(3000, func() -> bool: return not p.hud.is_start_menu_open() and int(m.host.S.tick) > 30)
+ 	ok(went and not p.hud.is_start_menu_open(), "the match starts from the menu (horde %s, report_this %s, pad_help %s)" % [str(m.host.S.hordeOn), str(UiData.feature("report_this")), str(UiData.feature("pad_help"))])
+-	p.hud.lan_report_fn = func(_tags: String, _note: String, _reason: String = "report") -> String:
++	p.hud.lan_report_fn = func(_tags: String, _note: String, reason: String = "report") -> String:
++		if reason != "report":
++			keeps.append(reason)
++			return "kept-%d.json" % keeps.size()
+ 		saves.append(int(m.host.S.tick))
+ 		return "report-%d.json" % saves.size()
++	process_frame.connect(func() -> void:
++		if p.hud._rn_text != "":
++			notes[p.hud._rn_born] = [p.hud._rn_ok, p.hud._rn_text])
+ 	await _frames(600)
+ 
+ 	# As the runner deals it (no pad listed at Start, so player one has the keyboard): the pad has pressed nothing in this match.
+@@ -62,6 +71,8 @@ func _go() -> void:
+ 	await _case(p, PAD_A, "after player one is knocked out (the end of it, card or not)", ["+back", "+rb", "-rb", "-back"])
+ 	var before: int = saves.size()
+ 	await _frames(90)
++	var last_note: float = p.hud._rn_born
++	notes.clear()
+ 	for down in [true, false]:
+ 		var k := InputEventKey.new()
+ 		k.keycode = KEY_F9
+@@ -69,7 +80,7 @@ func _go() -> void:
+ 		k.pressed = down
+ 		Input.parse_input_event(k)
+ 		await _frames(3)
+-	ok(saves.size() == before + 1, "F9 saves (the control: the hook and the counter work)")
++	_one("F9 (the control: the hook and the counters work)", before, last_note, "")
+ 	print("pad_report_check: %d checks, %d failed" % [checks, fails])
+ 	quit(0 if fails == 0 else 1)
+ 
+@@ -84,6 +95,9 @@ func _state(p: PC, dev: int) -> String:
+ func _case(p: PC, dev: int, what: String, steps: Array) -> void:
+ 	await _frames(90)   # past the HUD's one-a-second gap
+ 	var before: int = saves.size()
++	var kept: int = keeps.size()
++	var last_note: float = p.hud._rn_born
++	notes.clear()
+ 	var at_start: String = _state(p, dev)
+ 	var stick_dev: int = dev
+ 	for s in steps:
+@@ -107,4 +121,14 @@ func _case(p: PC, dev: int, what: String, steps: Array) -> void:
+ 			_button(p, dev, b, step.begins_with("+"))
+ 		await _frames(4)
+ 	await _frames(10)
+-	ok(saves.size() == before + 1, "%s: saved %d (before: %s) (after: %s)" % [what, saves.size() - before, at_start, _state(p, dev)])
++	_one(what, before, last_note, "cards kept %d, before: %s, after: %s" % [keeps.size() - kept, at_start, _state(p, dev)])
++
++
++## Exactly one report and exactly one notice since `before` and `last_note`, and the notice names that report.
++func _one(what: String, before: int, last_note: float, extra: String) -> void:
++	var fresh: Array = notes.keys().filter(func(k) -> bool: return k != last_note)
++	var good: bool = saves.size() == before + 1 and fresh.size() == 1
++	if good:
++		good = bool(notes[fresh[0]][0]) and String(notes[fresh[0]][1]).contains("report-%d.json" % saves.size())
++	var words: Array = fresh.map(func(k) -> String: return String(notes[k][1]))
++	ok(good, "%s: reports %d, notices %d %s (%s)" % [what, saves.size() - before, fresh.size(), str(words), extra])
