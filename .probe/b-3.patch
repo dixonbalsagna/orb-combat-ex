@@ -1,0 +1,135 @@
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index a210fac..8fb2150 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -16,6 +16,7 @@ var _base: Dictionary = {}   # the planet, two seats or one, and walls or none -
+ var _planet: int = 0   # the scenes' planet: 0 is PLAYS' own, any other a big one
+ var _zAt: float = 0.0   # the depth the scene's body hangs at (a roof's row)
+ var only: Array = []
++var seeds: int = 0
+ var _walls: bool = false   # the scenes stand in a match where bodies meet buildings, the front row included
+ 
+ 
+@@ -24,6 +25,8 @@ func _init() -> void:
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--only="):
+ 			only = Array(a.substr(7).split(","))
++		if a.begins_with("--seeds="):   # with --only=<the row of _high>: that many matches of two pads on X and Y, with the long slide off and with each of its two sets, printed
++			seeds = int(a.substr(8))
+ 	DirFinish.force = 1
+ 	DirHorde.setChargeForce(1)
+ 	DirBeamMove.setStrikeForce(1)
+@@ -1818,6 +1821,26 @@ func _fitRow() -> void:
+ 		var p: Dictionary = DirFinish._plan(S, A, M, DirFinish.ACROSS, true, 0, row, S.tick, 1.0, 0, 0)
+ 		if p.slide:
+ 			wide[row] = float(p.plan.trenchShare)
++	# from one tick's press to the next, at an enemy that rises or falls at 600 units a second; the control has no way back from the slide's steepest line to the other
++	var turns: Array = [0.0, 0.0]
++	var where: Array = ["", ""]
++	var steep: Dictionary = c.sets.picture.steep
++	var back_: Array = steep.backBh
++	for arm in range(2):
++		steep.backBh = back_ if arm == 0 else [float(steep.leastBh), float(steep.leastBh)]
++		for row in [2, 3]:
++			for up in [-999.0, 0.0, 11.25]:
++				var before: float = NAN
++				for j in range(36):
++					M.y = WorldTerrain.groundY(S, M.x) + 1.1 * BH + 10.0 * float(j)
++					var p: Dictionary = DirFinish._plan(S, A, M, DirFinish.ACROSS, false, 0, row, S.tick, 1.0, 0, 0 if up < -90.0 else DirFinish.LEVEL + roundi(up * 4.0))
++					var now: float = rad_to_deg(atan2(float(p.plan.uy), absf(float(p.plan.ux))))
++					if not is_nan(before) and absf(now - before) > float(turns[arm]):
++						turns[arm] = absf(now - before)
++						where[arm] = "level %d, stick %s, %.2f bh up, %.1f to %.1f" % [row, "at rest" if up < -90.0 else str(up), 1.1 + 10.0 * float(j) / BH, before, now]
++					before = now
++	steep.backBh = back_
++	_ok(float(turns[0]) <= 5.0 and float(turns[1]) > 5.0, "from one tick's press to the next the line of a last hit turns by 5 degrees at most, at an enemy moving at 600 units a second: %.1f (%s); control, no fade above the slides: %.1f (%s)" % [turns[0], where[0], turns[1], where[1]])
+ 	_ok(jumps.is_empty(), "an enemy a quarter of a body height higher up leaves on nearly the same line, 5 degrees at most or today's own turn there, and one step of 2 for the search: the most %.1f, today's set %.1f %s" % [jump[1], jump[0], str(jumps.slice(0, 4))])
+ 	_ok(thin.is_empty() and wide.size() == 3 and wide[2] >= wide[1] * 1.33 and wide[3] >= wide[2] * 1.33, "no slide is planned with under 3 bh left on the ground %s, and each level's trench, sent from half a body height up, is a third wider than the one before: %s" % [str(thin.slice(0, 4)), str(wide)])
+ 	var far: Array = [0, 0]
+@@ -2828,6 +2851,54 @@ func _pieceRow() -> void:
+ 	_ok(n >= 100 and lost[0] == 0 and lost[1] * 100 <= n, "%d sends down onto a house, %d houses, each planned again: from the same place %d lost the house they were pressed at, from 0.1 bh lower %d (at most 1 in 100)" % [n, houses.size(), lost[0], lost[1]])
+ 
+ 
++## Two pads that only press X and Y for 50 seconds: [the middle of both players' heights over the ground, in body heights, their last hits, how many of those were meant to slide (the cue says at the blow how far)].
++func _mid(sd: int) -> Array:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, sd, {"p1": false, "p2": false}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]})
++	var hs: Array = []
++	var ends: Array = [0, 0]
++	for t in range(3000):
++		var ins: Array = []
++		for p in range(2):
++			S.fighters[p].hp = S.fighters[p].maxhp
++			S.fighters[p].ki = maxf(S.fighters[p].ki, 60.0)
++			var i := SimIntent.new()
++			i.heavy = (t + 4 * p) % 50 == 0
++			i.light = not i.heavy and (t + 4 * p) % 8 == 0
++			ins.append(i)
++		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		for e in _drain(S):
++			if e.type == "cue" and String(e.kind) == "horde_finish":
++				ends[0] += 1
++				ends[1] += 1 if float(e.amount) > 0.0 else 0
++		if S.horde.over != 0:
++			break
++		for p in range(2):
++			hs.append(DirFinish.over(S, S.fighters[p]) / BH)
++	hs.sort()
++	SimCore.dispose(S)
++	return [snappedf(hs[hs.size() / 2], 0.1), ends[0], ends[1]]
++
++
++## The same over n matches, with the long slide off and with each set: every middle height in order, no verdict.
++func _midsOf(n: int) -> void:
++	var c: Dictionary = DirFinish.cfg().line.slide
++	var was: Array = [c.enabled, c.set]
++	for arm in [[false, "near"], [true, "near"], [true, "picture"]]:
++		c.enabled = arm[0]
++		c.set = arm[1]
++		var all: Array = []
++		var ends: Array = [0, 0]
++		for q in range(n):
++			var m: Array = _mid(4 if q == 0 else (1017191 if q == 1 else 7919 * q + 11))
++			all.append(float(m[0]))
++			ends = [ends[0] + int(m[1]), ends[1] + int(m[2])]
++		all.sort()
++		print("      two pads on X and Y, %d matches, %s: middle heights %s, the middle one %.1f, %d of 12 or more; %d last hits, %d of them meant to slide" % [n, "the long slide off" if not arm[0] else "the set '%s'" % arm[1], str(all), all[n / 2], all.filter(func(v): return v >= 12.0).size(), ends[0], ends[1]])
++	c.enabled = was[0]
++	c.set = was[1]
++
++
+ ## High up, the fight comes back down (finish.high): the pack's circle sinks under a player, a juggle's sends stop rising, and in whole matches two
+ ## pads that only mash X and Y, whom today's slam used to bring down, stay near the ground. Off with the finish.
+ func _high() -> void:
+@@ -2889,28 +2960,10 @@ func _high() -> void:
+ 	_ok(float(rise[0]) > 50.0 and absf(float(rise[1])) < 1.0, "a plain X on a juggled body low down sends it up (%.0f a second), and high up it goes level (%.0f)" % rise)
+ 	var mids: Array = []
+ 	for sd in [4, 1017191]:
+-		var S := SimCore.createSim()
+-		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]})
+-		var hs: Array = []
+-		for t in range(3000):
+-			var ins: Array = []
+-			for s in range(2):
+-				S.fighters[s].hp = S.fighters[s].maxhp
+-				S.fighters[s].ki = maxf(S.fighters[s].ki, 60.0)
+-				var i := SimIntent.new()
+-				i.heavy = (t + 4 * s) % 50 == 0
+-				i.light = not i.heavy and (t + 4 * s) % 8 == 0
+-				ins.append(i)
+-			SimCore.step(S, [ins[0], ins[1], null, null, null])
+-			_drain(S)
+-			if S.horde.over != 0:
+-				break
+-			for s in range(2):
+-				hs.append(DirFinish.over(S, S.fighters[s]) / BH)
+-		hs.sort()
+-		mids.append(snappedf(hs[hs.size() / 2], 0.1))
+-		SimCore.dispose(S)
++		mids.append(_mid(sd)[0])
+ 	_ok(mids.max() < 12.0, "two pads that only press X and Y fight at a middle height of %s bh in two matches (under 12; without the rule 18.7 and 14.5)" % str(mids))
++	if seeds > 0:
++		_midsOf(seeds)
+ 
+ 
+ ## The press to the blow (finish.landing.pressTicks): a finishing B lands 12 ticks after the press or 4 after the release, a lunge's flight on top;
