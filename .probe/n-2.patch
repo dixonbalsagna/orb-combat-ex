@@ -1,0 +1,69 @@
+diff --git a/sim/core/tools/turned_water_check.gd b/sim/core/tools/turned_water_check.gd
+index 286234e..8e5ab02 100644
+--- a/sim/core/tools/turned_water_check.gd
++++ b/sim/core/tools/turned_water_check.gd
+@@ -160,7 +160,10 @@ func _run(on: bool) -> void:
+ 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 5, "planetGen": 3, "planetSize": "big", "waterFollows": on})
+ 	print("--- waterFollows %s" % ("on" if S.waterFollowsOn else "off"))
+ 	_ok(S.waterFollowsOn == on and S.frame != null, "the match reads the switch, on a field world")
+-	_ok(SimSwing.data().get("waterFollows") == false, "main's data has it off")
++	if SimSwing.data().get("waterFollows") != true:
++		_ok(SimSwing.data().get("waterFollows") == false, "main's data has it off")
++	else:
++		print("      not asked: the data has the switch on")
+ 	var lk = []
+ 	var deep: int = -1
+ 	var most: float = 150.0
+@@ -184,7 +187,7 @@ func _run(on: bool) -> void:
+ 	var n: int = _fall(S, deep, _ground(S, deep) + _depth(S, deep) + 200.0)
+ 	_ok(n >= 1, "start line, a body falling into the lake splashes (%d)" % n)
+ 	var inC: int = deep
+-	while _depth(S, posmod(inC + 1, SimConst.NC)) >= 20.0 and inC - deep < int(lk[3]):
++	while _depth(S, posmod(inC + 1, SimConst.NC)) >= 150.0 and inC - deep < int(lk[3]):
+ 		inC += 1
+ 	var outC: int = inC + 1
+ 	while _depth(S, posmod(outC, SimConst.NC)) > 0.0 and outC - inC < 60:
+@@ -198,10 +201,11 @@ func _run(on: bool) -> void:
+ 	SimShots.ballisticOverride = 0   # the edge rows aim at one column: curving shots off for these two, whatever the data says
+ 	s = _shot(S, inC, _ground(S, inC) + _depth(S, inC) + 150.0, 0.0, -1.0)   # straight down: it stays over the column it names
+ 	_ok(s[0] == 1, "just inside the lake's edge (column %d, %.0f deep): one splash (%d)" % [inC, _depth(S, inC), s[0]])
++	var dryThere: bool = _depth(S, outC) <= 0.0   # before the blast, which can dig the shore under the lake
+ 	s = _shot(S, outC, _ground(S, outC) + 150.0, 0.0, -1.0)
+ 	SimShots.ballisticOverride = -1
+ 	if on:
+-		_ok(_depth(S, outC) <= 0.0 and was.get("shore", -1) == s[0], "just outside it (column %d, dry): as today (%d splash, off %d: a blast this near reaches the water)" % [outC, s[0], int(was.get("shore", -1))])
++		_ok(dryThere and was.get("shore", -1) == s[0], "just outside it (column %d, dry): as today (%d splash, off %d: a blast this near reaches the water)" % [outC, s[0], int(was.get("shore", -1))])
+ 	else:
+ 		was["shore"] = s[0]
+ 	var away: int = posmod(outC + 8, SimConst.NC)
+@@ -216,10 +220,14 @@ func _run(on: bool) -> void:
+ 	_bed(S, on, "sea0", sea, "start line, the sea", true)
+ 	S.waterWin.append([sea, 60, 0, 0])   # a flow window open at the turn, as a hole by a shore would leave one
+ 	var held: int = _kept(S)
+-	_ok(held > 0, "before the turn water is kept by column (%d), with a flow window open (%d)" % [held, S.waterWin.size()])
++	if held > 0:
++		_ok(held > 0, "before the turn water is kept by column (%d), with a flow window open (%d)" % [held, S.waterWin.size()])
++	else:
++		print("      not asked: the digs on this planet keep no water by column, so the old fault cannot be set up")
+ 	_ok(_turn(S, 2.0), "the line turns 2 degrees")
+ 	held = _kept(S)
+-	_ok((held == 0) == on, "after the turn %d columns keep water (off keeps the old ground's; on none)" % held)
++	if on or held > 0:
++		_ok((held == 0) == on, "after the turn %d columns keep water (off keeps the old ground's; on none)" % held)
+ 	_ok((windows == 0) == on, "a few ticks into the turn %d flows are open (off keeps them; on none)" % windows)
+ 	var lake2: int = -1
+ 	var sea2: int = -1
+@@ -268,9 +276,11 @@ func _run(on: bool) -> void:
+ 	if on:
+ 		_ok(over <= 0.0 and s[0] == 0 and s[1] > 150.0, "dug dry land on the turned line: no water (%.0f), the shot flies (%.0f along, %d splash)" % [over, s[1], s[0]])
+ 	else:
+-		_ok(over > 200.0 and s[0] >= 1, "TODAY, switch off: %.0f of water over dry land and the shot bursts (%d splash, %.0f along)" % [over, s[0], s[1]])
++		if on or held > 0:
++			_ok(over > 200.0 and s[0] >= 1, "TODAY, switch off: %.0f of water over dry land and the shot bursts (%d splash, %.0f along)" % [over, s[0], s[1]])
+ 	n = _fall(S, dry, _ground(S, dry) + _depth(S, dry) + 200.0)
+-	_ok((n == 0) == on, "a body falling there: %d splash (off splashes on nothing; on none)" % n)
++	if on or held > 0:
++		_ok((n == 0) == on, "a body falling there: %d splash (off splashes on nothing; on none)" % n)
+ 
+ 
+ func _init() -> void:

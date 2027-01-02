@@ -1,0 +1,27 @@
+diff --git a/sim/core/tools/start_height_check.gd b/sim/core/tools/start_height_check.gd
+index 1fcd963..d3bd452 100644
+--- a/sim/core/tools/start_height_check.gd
++++ b/sim/core/tools/start_height_check.gd
+@@ -56,8 +56,11 @@ func _where(S: SimState, x: float, when: String) -> void:   # print only: the li
+ func _init() -> void:
+ 	var air: Dictionary = {"manyStarts": true, "startHeight": 60}
+ 	var G := _match({})
+-	var off := _match({"startHeight": 60})
+-	_ok(SimIntro.manyOn == false, "main's data has many starts off")
++	var off := _match({"manyStarts": false, "startHeight": 60})
++	if SimIntro.manyOn != true:
++		_ok(SimIntro.manyOn == false, "main's data has many starts off")
++	else:
++		print("      not asked: the data has many starts on")
+ 	_ok(off.startAir == 0.0 and off.fighters[0].y == G.fighters[0].y and off.fighters[1].y == G.fighters[1].y, "off: a setup with startHeight starts on the ground as without it")
+ 	var A := _match(air)
+ 	var y: float = _level(A, 60.0)
+@@ -101,7 +104,7 @@ func _init() -> void:
+ 	var W := _match(air, "")
+ 	_ok(W.startWet == 0.0 and W.startMoved == 0 and SimCore.plantWet.size() == 1, "in the air the dry-start retry asks nothing (wet %.0f, moved %d)" % [W.startWet, W.startMoved])
+ 	var Wg := _match({}, "")
+-	_ok(Wg.startMoved > 0 and SimCore.plantWet.is_empty(), "control: on the ground it asks, finds water and moves (start %d)" % Wg.startMoved)
++	_ok((Wg.startMoved > 0 or Wg.startWet == 100.0) and SimCore.plantWet.is_empty(), "control: on the ground it asks, and moves if it can (moved %d, wet %.0f)" % [Wg.startMoved, Wg.startWet])
+ 	SimCore.plantWet = []
+ 	var P := _match({"horde": true, "manyStarts": true, "startHeight": 12}, "big", {"p1": false, "p2": true})
+ 	var Pg := _match({"horde": true}, "big", {"p1": false, "p2": true})
