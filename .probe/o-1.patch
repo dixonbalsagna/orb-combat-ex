@@ -1,0 +1,27 @@
+diff --git a/sim/core/tools/turned_water_check.gd b/sim/core/tools/turned_water_check.gd
+index 7546492..8a736db 100644
+--- a/sim/core/tools/turned_water_check.gd
++++ b/sim/core/tools/turned_water_check.gd
+@@ -191,9 +191,13 @@ func _run(on: bool) -> void:
+ 		outC += 1
+ 	inC = posmod(inC, SimConst.NC)
+ 	outC = posmod(outC, SimConst.NC)
+-	s = _shot(S, inC, _ground(S, inC) + _depth(S, inC) + 150.0, 0.05, -1.0)
++	var shore: String = "      the shore, column=the match's depth/the planet's own:"
++	for c in range(inC - 1, inC + 4):
++		shore += " %d=%.0f/%.0f" % [posmod(c, SimConst.NC), _depth(S, posmod(c, SimConst.NC)), _own(S, posmod(c, SimConst.NC))]
++	print(shore)
++	s = _shot(S, inC, _ground(S, inC) + _depth(S, inC) + 150.0, 0.0, -1.0)   # straight down: it stays over the column it names
+ 	_ok(s[0] == 1, "just inside the lake's edge (column %d, %.0f deep): one splash (%d)" % [inC, _depth(S, inC), s[0]])
+-	s = _shot(S, outC, _ground(S, outC) + 150.0, 0.05, -1.0)
++	s = _shot(S, outC, _ground(S, outC) + 150.0, 0.0, -1.0)
+ 	if on:
+ 		_ok(_depth(S, outC) <= 0.0 and was.get("shore", -1) == s[0], "just outside it (column %d, dry): as today (%d splash, off %d: a blast this near reaches the water)" % [outC, s[0], int(was.get("shore", -1))])
+ 	else:
+@@ -270,5 +274,5 @@ func _run(on: bool) -> void:
+ func _init() -> void:
+ 	_run(false)
+ 	_run(true)
+-	print("line_water_check: %d check(s) failed" % fails)
++	print("turned_water_check: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
