@@ -1,0 +1,42 @@
+diff --git a/audio/tools/menu_probe.gd b/audio/tools/menu_probe.gd
+new file mode 100644
+index 000000000..98232118d
+--- /dev/null
++++ b/audio/tools/menu_probe.gd
+@@ -0,0 +1,36 @@
++extends "res://audio/tools/leave_check.gd"
++## Probe, not a check: does the sim step, and what plays, while a menu is up?
++
++
++func say(p: PC, label: String, secs: float = 3.0) -> void:
++	var t0: int = p.main.host.ticks
++	var m0: int = Time.get_ticks_msec()
++	await settle(secs)
++	var S: SimState = p.main.host.S
++	printerr("PROBE %s: start_menu=%s pause_card=%s paused=%s ticks+%d in %.1fs ko=%s heard=%s rms=%.5f" % [label, p.hud.is_start_menu_open(), p.hud.is_pause_menu_open(), p.main.host.paused, p.main.host.ticks - t0, float(Time.get_ticks_msec() - m0) / 1000.0, SimCore.ended(S), str(heard(p)), await ambience_rms()])
++
++
++func _go() -> void:
++	printerr("PROBE loaded")
++	UiPrefs.path = "user://ui_prefs_menu_probe.json"
++	DirAccess.remove_absolute(UiPrefs.path)
++	keep_up = true
++	profile = "lan"
++	_newLink()
++	pc = [await _make("host", 0, HOST_AT)]
++	pc[0].main.get_viewport().audio_listener_enable_2d = true
++	var p: PC = pc[0]
++	printerr("PROBE booted")
++	await say(p, "boot, whatever is up")
++	await start_solo(p)
++	await say(p, "in the match", 4.0)
++	p.hud.show_pause_menu(false)
++	await say(p, "pause card")
++	p.hud.pause_menu_choose("menu")
++	await say(p, "main menu from the pause card", 5.0)
++	p.hud.menu_pick("back")
++	await say(p, "back in the match")
++	await end_match(p, "probe")
++	await say(p, "result card")
++	card(p, "menu")
++	await say(p, "main menu from the result card", 5.0)
