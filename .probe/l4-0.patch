@@ -1,0 +1,255 @@
+diff --git a/render/camera/tools/moment_film.gd b/render/camera/tools/moment_film.gd
+new file mode 100644
+index 0000000..03dadbe
+--- /dev/null
++++ b/render/camera/tools/moment_film.gd
+@@ -0,0 +1,249 @@
++extends SceneTree
++## Films a few seconds from the middle of a match the computer plays against itself: the very matches the camera's counts play (render/camera/tests/jolt_count.gd), so a jolt found there can be looked at.
++##   node tools/machine/window-guard.mjs --limit 900 ... -- --path <copy> --fixed-fps 60 --rendering-driver opengl3 --audio-driver Dummy --script res://render/camera/tools/moment_film.gd --
++##     --seed=12 --from=323 --length=5 --players=1 --out=<folder> [--set=cut_aim:on,door_whole:off] [--jolt=325.833:0.3791] [--same=<film.json of the other arm>]
++##     [--flashing=reduced|normal] [--size=1280x720] [--settle=2] [--runup-limit=600]
++## The match is played by the game itself up to `settle` seconds before `from`, with nothing drawn (the sim, the effects and the camera step; no picture). Then it draws, and from `from` on it keeps every tick.
++## --players: who the camera takes for a person: 1 (the first fighter), 2 (both). The computer still plays them, as in the counts.
++## --set: switches of the camera (SplitRig), by their names there. What isn't named stays as the tree's data has it, but for what the counts set: travel_budget off, tw_step 0, throw_wide off.
++## --flashing: as jolt_count.gd has it if it isn't named: Reduce flashing on for an even seed.
++## The film is VOID (exit 3, and a line that starts with VOID) when a switch isn't there, when the run-up takes too long, when the match isn't the one of --same's film at the first picture, or when --jolt's step
++## isn't in the film at its tick (within 0.0005 and one tick). Exit 0: it's that match, and every picture is there.
++
++const SHARE := 0.2
++const AS_COUNTED: Dictionary = {"travel_budget": "off", "tw_step": "0", "throw_wide": "off"}   # what jolt_count.gd sets on today's camera (a tree without one of them has nothing to set)
++
++var seed: int = -1
++var from_s: float = 0.0
++var length: float = 5.0
++var players: int = 1
++var out: String = ""
++var sets: Dictionary = {}
++var jolt: Array = []
++var same: String = ""
++var flashing: String = ""
++var size := Vector2i(1280, 720)
++var settle: float = 2.0
++var limit: float = 600.0
++var main
++var vp: SubViewport
++var ais: Array = []
++var t0: int = 0
++
++
++func _initialize() -> void:
++	t0 = Time.get_ticks_msec()
++	for a in OS.get_cmdline_user_args():
++		var k: String = a.get_slice("=", 0)
++		var v: String = a.substr(k.length() + 1)
++		match k:
++			"--seed": seed = int(v)
++			"--from": from_s = float(v)
++			"--length": length = float(v)
++			"--players": players = int(v)
++			"--out": out = v
++			"--flashing": flashing = v
++			"--same": same = v
++			"--settle": settle = float(v)
++			"--runup-limit": limit = float(v)
++			"--size": size = Vector2i(int(v.get_slice("x", 0)), int(v.get_slice("x", 1)))
++			"--jolt": jolt = [float(v.get_slice(":", 0)), float(v.get_slice(":", 1))]
++			"--set":
++				for p in v.split(",", false):
++					sets[p.get_slice(":", 0)] = p.get_slice(":", 1)
++			_:
++				_void("no such argument: %s" % a)
++				return
++	if seed < 0 or out == "" or not players in [1, 2] or length <= 0.0 or not flashing in ["", "reduced", "normal"]:
++		_void("--seed, --out, --players=1|2, --length and --flashing=reduced|normal are asked for")
++		return
++	if DisplayServer.get_name() == "headless":
++		_void("a headless run draws nothing")
++		return
++	RenderTileField.steady_fill = true   # (as flash_worst.gd: the ground fills by the work done, not by the machine's speed)
++	UiHud.notice_auto = false
++	WorldDefault.setForTest(String(WorldDefault.data().get("mode", "planet")), false)   # (jolt_count.gd's matches)
++	vp = SubViewport.new()
++	vp.size = size
++	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	root.add_child(vp)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vp.add_child(main)
++	_run.call_deferred()
++
++
++func _void(why: String) -> void:
++	print("VOID: %s" % why)
++	quit(3)
++
++
++func _secs() -> float:
++	return float(Time.get_ticks_msec() - t0) / 1000.0
++
++
++func _run() -> void:
++	await process_frame
++	var sv := SplitView.new()
++	main.split_view = sv
++	main.add_child(sv)
++	main._sync_split_options()
++	sv.attach(main)
++	main.host.vfx.auto_quality = false
++	var red: bool = flashing == "reduced" if flashing != "" else seed % 2 == 0
++	main.ui_hud.opts["reduce_flashing"] = red
++	main._mode_picked = true
++	var ai: Dictionary = {"p1": true, "p2": true}
++	main.start_match(seed, ai, {"horde": false})
++	var n: int = 0
++	while main.host.loading() or main.boot != null or not main._build_queue.is_empty():   # the planet and the start-up, a frame at a time
++		main.frame(0.0)
++		n += 1
++		if n > 20000 or _secs() > limit:
++			_void("the match wasn't built after %d frames, %.0f s" % [n, _secs()])
++			return
++		await process_frame
++	# The match once more, now with the very set-up the counts use and nothing of the host's own.
++	var host: SimHost = main.host
++	var S: SimState = host.S
++	SimCore.newMatch(S, seed, ai, {"horde": false})
++	S.dt = SplitRig.DT
++	host._started({"horde": false}, false)
++	host.recorder.armed = false
++	main._match_built()
++	ais = [S.fighters[0].ai, S.fighters[1].ai]
++	if ais[0] == null or ais[1] == null:
++		_void("the computer doesn't play both")
++		return
++	var r: SplitRig = main.split_rig
++	var said: Array = []
++	for k in AS_COUNTED.keys().filter(func(x): return not sets.has(x) and r.get(x) != null):
++		sets[k] = AS_COUNTED[k]
++	for k in sets:
++		var was = r.get(k)
++		if was == null:
++			_void("the camera has no switch called %s" % k)
++			return
++		r.set(k, (String(sets[k]) in ["on", "true", "1"]) if was is bool else float(sets[k]))
++		said.append("%s %s" % [k, r.get(k)])
++	r.flash_reduced = red
++	r.reset(S, float(size.x), float(size.y))
++	host.drained.disconnect(main._on_drained)
++	host.drained.connect(_drained)
++	var first: int = int(round(from_s * 60.0)) + 1      # the first tick kept
++	var last: int = first + int(round(length * 60.0)) - 1
++	var draw_at: int = maxi(1, first - int(round(settle * 60.0)))
++	print("FILM seed %d, %s, ticks %d to %d, Reduce flashing %s; %s; built in %.0f s" % [seed, "one player" if players == 1 else "two people", first, last, "on" if red else "off", ", ".join(said), _secs()])
++	var run0: float = _secs()
++	RenderingServer.render_loop_enabled = false
++	while host.ticks < draw_at - 1:
++		_computer()
++		host.tick(float(size.x), float(size.y))
++		if host.ticks % 1800 == 0:
++			print("  run-up: %d s of the match in %.0f s" % [host.ticks / 60, _secs() - run0])
++			await process_frame
++		if _secs() > limit:
++			RenderingServer.render_loop_enabled = true
++			_void("the run-up got to %.1f s of the match in %.0f s" % [float(host.ticks) / 60.0, _secs() - run0])
++			return
++	RenderingServer.render_loop_enabled = true
++	print("  run-up done: %d ticks in %.0f s" % [host.ticks, _secs() - run0])
++	DirAccess.make_dir_recursive_absolute(out)
++	var prev: SplitFrame = null
++	var steps: Array = []
++	var kept: int = 0
++	var hash0: String = ""
++	var found: float = -1.0
++	var guard: int = 0
++	while host.ticks < last:
++		var before: int = host.ticks
++		_computer()
++		if main.ui_hud._pm_open:
++			main.ui_hud._pm_close("resume")   # (a window without the focus pauses a match with a person in it)
++		main.frame(SimConst.DT)
++		guard += 1
++		if guard > (last - draw_at + 1) * 4 + 600:
++			_void("the match stands still at tick %d" % host.ticks)
++			return
++		if host.ticks == before:
++			await process_frame
++			continue
++		if host.ticks != before + 1:
++			_void("%d ticks in one picture at tick %d" % [host.ticks - before, host.ticks])
++			return
++		var fr: SplitFrame = r.current()
++		var step: float = 0.0 if prev == null or fr.cut else _step(prev, fr)
++		prev = fr.duplicate()
++		if host.ticks >= first:
++			if host.ticks == first:
++				_computer()   # (the state as the counts have it: the computer on both)
++				hash0 = str(SimHash.stateHash(S).gameplay)
++				print("  the match at the first picture: %s" % hash0)
++				if same != "":
++					var other = JSON.parse_string(FileAccess.get_file_as_string(same))
++					if not other is Dictionary or String(other.get("hash", "")) != hash0:
++						_void("the match isn't the one of %s" % same)
++						return
++			steps.append(snappedf(step, 0.0001))
++			if not jolt.is_empty() and absi(host.ticks - int(round(float(jolt[0]) * 60.0))) <= 1 and absf(step - float(jolt[1])) <= 0.0005:
++				found = step
++			await RenderingServer.frame_post_draw
++			var img: Image = vp.get_texture().get_image()
++			if img == null or img.is_empty() or img.save_png(out.path_join("frame-%06d.png" % (kept + 1))) != OK:
++				_void("no picture at tick %d" % host.ticks)
++				return
++			kept += 1
++		else:
++			await process_frame
++	var most: float = steps.max()
++	var at: int = first + steps.find(most)
++	_computer()
++	var f := FileAccess.open(out.path_join("film.json"), FileAccess.WRITE)
++	f.store_string(JSON.stringify({"seed": seed, "from_tick": first, "ticks": kept, "players": players, "reduce_flashing": red, "switches": said, "hash": hash0, "hash_end": str(SimHash.stateHash(S).gameplay), "steps": steps}))
++	f.close()
++	print("  the biggest step of the picture: %.4f of the width at %.3f s; %d pictures, %.0f s in all" % [most, float(at) / 60.0, kept, _secs()])
++	if not jolt.is_empty() and found < 0.0:
++		_void("no step of %.4f at %.3f s: this isn't the match the count saw, or not its camera" % [jolt[1], jolt[0]])
++		return
++	print("FILM ok")
++	quit(0 if kept == last - first + 1 else 3)
++
++
++## The computer plays this tick, both of them.
++func _computer() -> void:
++	for k in range(2):
++		main.host.S.fighters[k].ai = ais[k]
++
++
++## ... and from here to the next tick the camera, the HUD and the picture see who is a person.
++func _drained(events: Array, lines: Array) -> void:
++	main.host.S.fighters[0].ai = null
++	if players == 2:
++		main.host.S.fighters[1].ai = null
++	main._on_drained(events, lines)
++
++
++## How far the picture went in this tick, of the width: the move and half the zoom's change, the worse of the halves that hold a fifth of the screen (jolt_count.gd's measure).
++func _step(prev: SplitFrame, fr: SplitFrame) -> float:
++	var most: float = 0.0
++	for i in range(2):
++		if _share(fr, i) < SHARE or _share(prev, i) < SHARE:
++			continue
++		var z: float = float(fr.cam_z[i])
++		var d: Vector2 = Vector2(SimWrap.sdx(float(prev.cam_x[i]), float(fr.cam_x[i])), float(fr.cam_y[i]) - float(prev.cam_y[i])) * z / float(size.x)
++		most = maxf(most, d.length() + 0.5 * absf(log(z / float(prev.cam_z[i]))))
++	return most
++
++
++## The share of the screen half i has (throw_top_read.gd's).
++func _share(fr: SplitFrame, i: int) -> float:
++	if not fr.shows(i):
++		return 0.0
++	if not fr.shows(1 - i):
++		return 1.0
++	var n: int = 0
++	for gx in range(8):
++		for gy in range(5):
++			var w1: float = fr.weight1(Vector2((float(gx) + 0.5) * float(size.x) / 8.0, (float(gy) + 0.5) * float(size.y) / 5.0))
++			n += int((w1 >= 0.5) == (i == 1))
++	return float(n) / 40.0
