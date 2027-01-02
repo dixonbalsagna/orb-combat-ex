@@ -1,0 +1,48 @@
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index 021806f7ec6496e7792f2b1ad9a58e62b40e26e6..a92e2ade5bf49498ae3f7b3f93824fa465f8838f 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -3757,12 +3757,13 @@ func fore_houses(S: SimState, tg, eye: Vector3, cam_x: float, half: float, bodie
+ 			var bx: float = SimWrap.sdx(cam_x, b.g.x)
+ 			var base: float = _base_y(S, b, bi)
+ 			var hf: Vector3 = tg.house_fore(hold, pl, bx, b.g.z, b.w, dp, base, wide, _places(S, b, bi, dp) if base_keep and bi < _ft_dirs.size() else PackedVector3Array())
++			var goes: float = maxf(hf.x, tg.house_in_sight(hold, pl, hd, base)) if hf.z > 0.0 else hf.x
+ 			var old: int = int(was.get(bi, -1)) if fore_margin and out <= 0.0 else -1   # -1: one the picture doesn't show yet
+ 			var k: float = 0.5 if old < 0 else (1.0 if old == 0 else 0.0)
+ 			var st: int = 0
+ 			if hf.z >= lerpf(RenderLook.HOUSE_LINE.x, RenderLook.HOUSE_LINE.y, k):
+ 				var most: Vector2 = RenderLook.HOUSE_LEFT.max(RenderLook.HOUSE_LEFT_H * (_top[bi] - base))
+-				st = 1 if hf.x >= lerpf(most.x, most.y, k) else 0
++				st = 1 if goes >= lerpf(most.x, most.y, k) else 0
+ 				if old >= 0 and st != mini(old, 1) and (absi(S.tick - int(_fore_turned.get(bi, -1000))) < RenderLook.HOUSE_STAY or (old == 1 and absi(S.tick - _fore_full) < RenderLook.HOUSE_STAY)):
+ 					st = mini(old, 1)
+ 				if st == 1 and _body_near(tg, b, dp, bx, pl, bodies, lerpf(RenderLook.HOUSE_BODY.x, RenderLook.HOUSE_BODY.y, k)):
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 5be96ab83f4e33b24d963cd8d68c7718361e57de..e4b36ddb30d4bae74c5bcff8e55b1f72bcef6801 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -2222,6 +2222,24 @@ func house_fore(hold: Array, mid: Vector2, bx: float, bz: float, w: float, dp: f
+ 	return Vector3(maxf(base - bare, 0.0) * smoothstep(0.0, RenderLook.FORE_AT_LINE, back), low, back)
+ 
+ 
++## With the near ramp (RenderNearRamp.on) the land in front keeps nearly all its height, and the lens looks over it; but not over a house on it. So whether a house goes (PlanetView.fore_houses) is asked of the line from the lens
++## to the fight, as it was while that line held the land down: how far under its foot the line passes. 0 with the ramp off: house_fore has said it already.
++static var house_sight: bool = true   # tests only: false judges by the ramp alone, as at first (front_houses_count --by-the-ramp)
++func house_in_sight(hold: Array, mid: Vector2, hd: float, base: float) -> float:
++	if ramp == null or not house_sight:
++		return 0.0
++	var eye: Vector3 = hold[0]
++	var low: float = 1.0e9
++	for z in [maxf(mid.y - hd, 1.0), mid.y + hd]:
++		var t: float = minf(float(z) / eye.z, 0.95)
++		var line: float = 1.0e9
++		for x in [mid.x - hd, mid.x, mid.x + hd]:   # (the line's own ground where that sight line meets it, no dig on it)
++			line = minf(line, ramp.hold(1.0e9, _dir_of(Vector2(float(x) / (1.0 - t), 1.0)), _pv, _hd, _sd, field.R, 0.0))
++		if line < 1.0e8:
++			low = minf(low, lerpf(line, eye.y, t) - RenderLook.FORE_DROP * minf(float(z), 0.95 * eye.z))
++	return maxf(base - low, 0.0) * smoothstep(0.0, RenderLook.FORE_AT_LINE, mid.y - hd) if low < 1.0e8 else 0.0
++
++
+ ## The near ground's rule as this pane's ground holds it now, for house_fore: empty before the pane has drawn.
+ func house_hold() -> Array:
+ 	if mat == null or mat.get_shader_parameter("fore_cam") == null or _prof.is_empty():
