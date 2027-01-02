@@ -539,7 +539,7 @@ class Job extends RefCounted:
 			var close: float = SimDetMath.cos(minf((float(P.rad[i]) + BUILT_NEAR) / P.R, SimMathx.PI))
 			if not at.any(func(q): return q[0] * P.px[i] + q[1] * P.py[i] + q[2] * P.pz[i] > close):
 				continue
-			var geo: Dictionary = WorldPlan.geometry(P, i, 0.0)
+			var geo: Dictionary = WorldPlan.geometry(P, i, 0.0, true)
 			var yaw: float = WorldPlan.freeYaw(P, i, ring)
 			reads += geo.b.size() / 4
 			for e in geo.b:

@@ -4,6 +4,7 @@
 // this vertex's place in the strip's frame.
 #include "res://render/shaders/tile_read.gdshaderinc"
 #include "res://render/shaders/ground_borders.gdshaderinc"
+#include "res://render/shaders/town_paint.gdshaderinc"
 varying vec2 v_uv;
 varying float v_layer;   // with kind_edge on, the data's level rides on it in sixteenths: the fragment needs it, and it saves a varying
 varying float v_rad;
@@ -22,6 +23,7 @@ uniform float laid_x0 = 0.0;
 uniform float laid_r = 1.0;
 varying vec2 v_spx;      // ... this point's place along and across that line (the strip's frame, v_px, with the switch off)
 varying float v_gs;      // the ground's own slope here, before the bowls, the marks and the hold: the street paint's test
+varying float v_town;    // which list of towns reaches this tile (town_paint.gdshaderinc), the same at every corner; 0: none
 
 // A straight-sided wave, -1 to 1: a border wanders in straight runs, as the flat look draws an edge.
 float tile_tri(float x) {
@@ -173,6 +175,7 @@ void vertex() {
 		}
 	}
 	v_street = street_n > 0 ? street_weight(v_spx.x) : 0.0;
+	v_town = tp_n > 0 ? tp_list_of(MODEL_MATRIX[0].xyz, MODEL_MATRIX[3].xyz) : 0.0;
 	vec2 p = tile_chart(dir, hd, sd, pv);
 	v_pv = vec2(strip_x + p.x, p.y);
 	v_back = clamp((z_front - p.y) / (z_front - z_band_back), 0.0, 1.0);

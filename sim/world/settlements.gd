@@ -56,6 +56,9 @@ static func dataHash() -> String:
 	FighterData._canon(h, data())
 	h.text("biomes.lanes")
 	FighterData._canon(h, WorldLanes.data())
+	if WorldTownRoom.on():   # room between buildings lays other towns; off, the hash is as ever
+		h.text("biomes.town-room")
+		FighterData._canon(h, WorldTownRoom.data())
 	return h.hex()
 
 
@@ -301,6 +304,16 @@ static func assignPeople(out: Array, popShare: float) -> void:
 		out[shares[k][1]].pop += 1
 
 
+## Whether the block holding x (the blocks of district `name`, between its avenues) is left as a park: a draw by the block's number alone, so every
+## row of the block agrees and no other draw moves.
+static func _park(s: Dictionary, name: String, avenues: Array, x: float) -> bool:
+	var n: int = 0
+	for av in avenues:
+		if av[1] <= x:
+			n += 1
+	return SimRng.keyed(int(s.get("parkSeed", 0)), "park:%s:%s" % [s.id, name], n) < float(s.parkShare)
+
+
 ## Generate settlement s (an entry of data().settlements). Returns {"buildings": Array of Dictionary, "span": [a, b],
 ## "districts": Array of {name, look, a, b, avenues: [[x0, x1], ...]}, "rejected": int}. A building is {x, w, d, h, kind,
 ## shape, row, z, district, landmark, seed, floors, maxhp, pop}. It changes nothing in S.
@@ -313,7 +326,39 @@ static func sizeUp(b: Dictionary) -> void:
 	b.maxhp = h0 * (6.0 if b.kind == "tower" else 3.0) * b.hp_mult
 
 
+## Which laying each settlement got with town_room on, by its id: a note for checks, nothing in the sim reads it.
+static var layingOf: Dictionary = {}
+
+
+## The settlement s laid. With town_room on, a city that comes out short (under minHouses, or under shortShare of what today's laying of it holds) is laid
+## again with its gaps at the floor and no park, and one still short a third time with today's gaps behind the street row (town-room.json). So no city falls
+## short, on any planet, and its street row never goes under the floor.
 static func generate(S: SimState, s: Dictionary) -> Dictionary:
+	var res: Dictionary = _generate(S, s)
+	if not s.has("short"):
+		return res
+	var short: Dictionary = s.short
+	var today: Array = _generate(S, short.today).buildings
+	var need: int = maxi(int(short.min), int(ceil(float(short.share) * float(today.size()))))
+	var laying: int = 1
+	if (res.buildings as Array).size() < need:
+		var t: Dictionary = s.duplicate(true)
+		t.erase("short")
+		t["parkShare"] = 0.0
+		t["gapFloor"] = float(short.gap) * 75.0
+		for dd in t.districts:
+			dd["gap_bh"] = [float(short.gap), float(short.gap)]
+		res = _generate(S, t)
+		laying = 2
+		if (res.buildings as Array).size() < need:
+			t["innerToday"] = true
+			res = _generate(S, t)
+			laying = 3
+	layingOf[String(s.id)] = laying
+	return res
+
+
+static func _generate(S: SimState, s: Dictionary) -> Dictionary:
 	var WS: float = SimConst.WS
 	var sp: Array = span(S, s)
 	var span_len: float = sp[1] - sp[0]
@@ -323,6 +368,7 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 	var cum: float = 0.0
 	var di: int = 0
 	var lms: Array = data().landmarks
+	var ends: Dictionary = {}   # with a gap floor (town-room.json): each row's last right edge, so the floor holds across two districts too
 	for dd in s.districts:
 		var da: float = sp[0] + cum * span_len
 		cum += float(dd.share)
@@ -347,6 +393,8 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 				continue   # the foreground row stands between the camera and the fight: empty until Camera frames it (each row has its own stream, so no other building moves)
 			var r := SimRng.new(SimRng.deriveSeed(LAYOUT_SEED, "settle:%s:%s:row%d" % [s.id, dd.name, int(row)]))
 			var x: float = da + r.range_(0.0, 6.0) * BH
+			if s.has("gapFloor") and ends.has(int(row)) and not (s.get("innerToday", false) and int(row) != 1):
+				x = maxf(x, float(ends[int(row)]) + float(s.gapFloor))
 			while x < db:
 				# one fixed set of draws per candidate, used or not
 				var uk: float = r.next()
@@ -361,6 +409,8 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 				var w: float = (wr[0] + uw * (wr[1] - wr[0])) * BH
 				var fillf: float = dd.depth_fill[0] + ua * (dd.depth_fill[1] - dd.depth_fill[0])
 				var gap: float = (dd.gap_bh[0] + ug * (dd.gap_bh[1] - dd.gap_bh[0])) * BH
+				if s.get("innerToday", false) and int(row) != 1 and dd.has("gapToday"):   # the third laying: today's gaps behind the street row
+					gap = (float(dd.gapToday[0]) + ug * (float(dd.gapToday[1]) - float(dd.gapToday[0]))) * BH
 				var blocked: bool = false
 				for av in avenues:
 					if x < av[1] and x + w > av[0]:
@@ -379,18 +429,23 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 				if int(row) == 0:
 					h_bh = minf(h_bh, WorldTerrain.FG_H_MAX_BH)
 				x += w + gap
+				if float(s.get("parkShare", 0.0)) > 0.0 and _park(s, String(dd.name), avenues, cx):
+					continue   # its block is a park (town-room.json)
 				if not WorldTerrain._footOk(S, cx, w):
 					rejected += 1
 					continue
 				var h: float = h_bh * BH
 				# L1: the footprint lies inside its lane; the blocks are flush to their street, the scenery rows centred
 				var ln: Dictionary = laneOfRow(int(row))
+				if int(row) == 3 and s.has("rearDepth"):   # the rear row half as deep, not gone (town-room.json)
+					ln = {"kind": ln.kind, "top": float(ln.top), "bottom": float(ln.top) - (float(ln.top) - float(ln.bottom)) * float(s.rearDepth)}
 				var lw: float = float(ln.top) - float(ln.bottom)
 				var dd_bh: float = clampf(lw * fillf, _dmin, lw)
 				var amax: float = float(kd.get("aspect_max", data().get("aspect_max", 0.0)))
 				if amax > 0.0:
 					h = minf(h, amax * minf(w, dd_bh * BH))   # the aspect rule: no tower is thinner than a believable ratio of its height
 				var zc: float = (float(ln.top) - dd_bh * 0.5) if ln.kind == "block" else 0.5 * (float(ln.top) + float(ln.bottom))
+				ends[int(row)] = cx + w * 0.5
 				out.append({"x": cx, "w": w, "d": dd_bh * BH, "h": h, "kind": kd.kind, "shape": kd.shape, "row": int(row),
 					"z": zc * BH,
 					"district": di, "landmark": 0, "seed": seed_, "hp_mult": 1.0, "pop_mult": 1.0, "dens": float(dd.pop_density) * float(dd.get("row_pop", [1.0, 1.0, 1.0, 1.0])[int(row)])})
@@ -458,10 +513,15 @@ static func generate(S: SimState, s: Dictionary) -> Dictionary:
 				b2.kind = "tower" if lm.height_bh >= 12.0 else "house"
 				b2.hp_mult = float(lm.hp_mult)
 				b2.pop_mult = float(lm.pop_mult)
+				if s.has("gapFloor"):
+					ends[int(b2.row)] = maxf(float(ends.get(int(b2.row), -1.0e30)), float(b2.x) + float(b2.w) * 0.5)
 				# the landmark's footprint takes the room it needs: the neighbours it overlaps in its row go
-				for i in range(out.size() - 1, first - 1, -1):
-					if i != best and out[i].row == b2.row and absf(out[i].x - b2.x) < (out[i].w + b2.w) * 0.5:
+				var low: int = 0 if s.has("gapFloor") else first   # with a floor, the district before it gives way too
+				for i in range(out.size() - 1, low - 1, -1):
+					if i != best and out[i].row == b2.row and absf(out[i].x - b2.x) < (out[i].w + b2.w) * 0.5 + float(s.get("gapFloor", 0.0)):
 						out.remove_at(i)
+						if i < first:
+							first -= 1
 						if i < best:
 							best -= 1
 				# a plaza: the foreground row is cleared in front of it

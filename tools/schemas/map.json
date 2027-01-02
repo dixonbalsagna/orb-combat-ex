@@ -1086,6 +1086,18 @@
     {
       "match": "data/fight/walk.json",
       "schema": "fight-walk.schema.json"
+    },
+    {
+      "match": "data/art/city-ground.json",
+      "schema": "art-city-ground.schema.json"
+    },
+    {
+      "match": "data/biomes/town-streets.json",
+      "schema": "biomes-town-streets.schema.json"
+    },
+    {
+      "match": "data/biomes/town-room.json",
+      "schema": "biomes-town-room.schema.json"
     }
   ]
 }

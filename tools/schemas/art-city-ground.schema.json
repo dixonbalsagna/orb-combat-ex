@@ -1,0 +1,293 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/art-city-ground",
+  "title": "art city ground (version 1)",
+  "description": "data/art/city-ground.json: the three city looks (pale, brick, garden): ground tones, road width, tree kind, roof, wall and awning colours, and the pieces in one block (docs/art/city-ground.md). Read by art/concepts/city-ground/gen.mjs. Tones are lower-case #rrggbb. Version field: version. Policy: every key required, closed except keys starting with an underscore. The schema checks shape, not contrast: art/concepts/city-ground/contrast.mjs checks the ground tones against the fighters.",
+  "type": "object",
+  "required": [
+    "version",
+    "note",
+    "looks"
+  ],
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  },
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "note": {
+      "type": "string"
+    },
+    "looks": {
+      "type": "object",
+      "required": [
+        "pale",
+        "brick",
+        "garden"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "properties": {
+        "pale": {
+          "$ref": "#/$defs/look"
+        },
+        "brick": {
+          "$ref": "#/$defs/look"
+        },
+        "garden": {
+          "$ref": "#/$defs/look"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "tone": {
+      "type": "string",
+      "pattern": "^#[0-9a-f]{6}$"
+    },
+    "pair": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/tone"
+      },
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "block": {
+      "type": "object",
+      "required": [
+        "bench",
+        "kiosk_or_shelter",
+        "planter",
+        "playground",
+        "cafe_set",
+        "stall",
+        "pavilion",
+        "fountain",
+        "pond",
+        "tree",
+        "lamp"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "properties": {
+        "bench": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "kiosk_or_shelter": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "planter": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "playground": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "cafe_set": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "stall": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "pavilion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "fountain": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "pond": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "tree": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "lamp": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 40
+        }
+      }
+    },
+    "look": {
+      "type": "object",
+      "required": [
+        "name",
+        "paving",
+        "joint",
+        "road",
+        "kerb",
+        "line",
+        "square",
+        "square_ring",
+        "grass",
+        "path",
+        "verge",
+        "water",
+        "trunk",
+        "iron",
+        "wood",
+        "stone",
+        "lamp_light",
+        "roof",
+        "house_roof",
+        "road_width",
+        "paving_pattern",
+        "tree",
+        "leaf",
+        "house_walls",
+        "awning",
+        "per_block"
+      ],
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "paving": {
+          "$ref": "#/$defs/tone"
+        },
+        "joint": {
+          "$ref": "#/$defs/tone"
+        },
+        "road": {
+          "$ref": "#/$defs/tone"
+        },
+        "kerb": {
+          "$ref": "#/$defs/tone"
+        },
+        "line": {
+          "$ref": "#/$defs/tone"
+        },
+        "square": {
+          "$ref": "#/$defs/tone"
+        },
+        "square_ring": {
+          "$ref": "#/$defs/tone"
+        },
+        "grass": {
+          "$ref": "#/$defs/tone"
+        },
+        "path": {
+          "$ref": "#/$defs/tone"
+        },
+        "verge": {
+          "$ref": "#/$defs/tone"
+        },
+        "water": {
+          "$ref": "#/$defs/tone"
+        },
+        "trunk": {
+          "$ref": "#/$defs/tone"
+        },
+        "iron": {
+          "$ref": "#/$defs/tone"
+        },
+        "wood": {
+          "$ref": "#/$defs/tone"
+        },
+        "stone": {
+          "$ref": "#/$defs/tone"
+        },
+        "lamp_light": {
+          "$ref": "#/$defs/tone"
+        },
+        "roof": {
+          "$ref": "#/$defs/tone"
+        },
+        "house_roof": {
+          "$ref": "#/$defs/tone"
+        },
+        "road_width": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 600
+        },
+        "paving_pattern": {
+          "enum": [
+            "slabs",
+            "courses",
+            "bands"
+          ]
+        },
+        "tree": {
+          "enum": [
+            "round",
+            "clipped",
+            "cone"
+          ]
+        },
+        "leaf": {
+          "$ref": "#/$defs/pair"
+        },
+        "house_walls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tone"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "awning": {
+          "$ref": "#/$defs/pair"
+        },
+        "per_block": {
+          "type": "object",
+          "required": [
+            "street",
+            "park",
+            "square",
+            "housing"
+          ],
+          "additionalProperties": false,
+          "patternProperties": {
+            "^_": true
+          },
+          "properties": {
+            "street": {
+              "$ref": "#/$defs/block"
+            },
+            "park": {
+              "$ref": "#/$defs/block"
+            },
+            "square": {
+              "$ref": "#/$defs/block"
+            },
+            "housing": {
+              "$ref": "#/$defs/block"
+            }
+          }
+        }
+      }
+    }
+  }
+}
