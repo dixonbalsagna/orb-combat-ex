@@ -1,0 +1,805 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index 709c9d9..fa87b77 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -69,6 +69,8 @@
+     "_craterTip": "off; crater-tip (docs/camera/pending/crater-tip), with lensFloor and the hole's opening only: when the land in front of a hole hides a player from the waist up for a sixth of a second, the picture tips down once, eased, by the least that shows them, and lets go when they're out",
+     "nearGround": false,
+     "_nearGround": "off; near-ground (docs/camera/near-ground-view.md): where the land between the camera and the fighters rises, the camera rises and tips down before it gets there, so the view is never from under the land; it stays up over hills and comes down slowly. Each half of a split on its own. Flat open country and the view from high up are as they were; a low shot is taken only where the camera still stands clear",
++    "combatAngles": false,
++    "_combatAngles": "off; combat angles (docs/camera/pending/combat-angles): in a Pile-On on one picture, the camera tips a few degrees round the fighters at chosen moments, one at a time and eased; it never goes sideways and never changes whom it follows",
+     "landingStrip": false,
+     "_landingStrip": "off; the landing strip (docs/camera/pending/landing-strip): in a Pile-On, an enemy you finished that comes down outside your picture is shown in a strip at the edge of the screen; the main picture takes no notice of it",
+     "partnerInset": false,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 7be1302..6caa37d 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["landing_strip", "slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["combat_angles", "landing_strip", "slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index a03be86..0568e98 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -998,6 +998,18 @@ const PINSET_SEEN_AHEAD: float = 0.1    # ... and the moment counts as in your p
+ const PINSET_SHUT_AHEAD: float = 0.3    # an open inset starts its wipe shut when a fighter of your fight will be in its band this soon (s)
+ const PINSET_EDGE: float = 0.02          # the strip at the end nearer the partner: this far in from the screen's edge (of the width)
+ 
++# --- combat angles (docs/camera/angles-and-strip.md (a); split_rig _ca_tick): a shot tips the finished picture round the fighters, and may bring it a little nearer or up ---
++const CA_TIP: Vector2 = Vector2(-6.0, 10.0)   # degrees: never lower, never higher than these ...
++const CA_TIP_PACE: float = 10.0        # ... degrees a second at most
++const CA_NEAR: float = 0.12            # ln of the zoom at most ...
++const CA_NEAR_PACE: float = 0.10       # ... a second
++const CA_LIFT: float = 2.0             # body heights up or down at most ...
++const CA_LIFT_PACE: float = 3.0        # ... a second
++const CA_FLOOR: float = 1.0            # the lens is never brought under this many body heights over the fighters' ground (with lens_floor on, its own line holds)
++const CA_GAP: float = 2.0              # seconds from one shot's end to the next one's start, at least (a rival may wait longer)
++const CA_GAP_SKETCH: float = 6.0       # ... the sketch's and the bold one's
++const CA_LET: float = 0.5              # a shot given up eases out over this (s)
++
+ # --- the landing strip (docs/camera/pending/landing-strip; split_rig _ls_tick): an enemy you finished comes down outside your picture, and a strip at the screen's edge shows it ---
+ const LS_SIZE: float = 0.75            # the strip, of the other strips' size (the same picture, drawn smaller: 44 in 100 of the width, 15 of the height)
+ const LS_TALL: float = 3.2             # it shows this many body heights from its top to its bottom (and five times as many across)
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index df6f45f..536e500 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -252,6 +252,14 @@ var _lc_swap_ease: bool = false            # ... a held flip swapped in the one
+ var panels_dropped: int = 0              # panel requests refused: the ration, a stronger panel running, no free band
+ var panel_log: Array = []                # [match time, kind, slot] of each panel started
+ var _pn: Dictionary = {}                 # the running panel: kind, slot, prio, dur, t, band
++var combat_angles: String = "on" if CamPlaces.piece("combatAngles") else ""   # combat angles (docs/camera/pending/combat-angles; off), Pile-On, one view: "" none, "on" the picked one, else a rival's name (a tool)
++var ca_log: Array = []                   # ... [tick, seat, tag, tip, near, lift] of each shot begun (for the checks)
++var ca_gave: int = 0                     # ... shots given up for somebody who would have left the picture
++var _ca: Dictionary = {}                 # ... the one running (_ca_moment), with "s" its seat, "t" its seconds, "let" its way out begun
++var _ca_x: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0])   # ... tip, near and lift as drawn, and their paces a second
++var _ca_v: PackedFloat64Array = PackedFloat64Array([0.0, 0.0, 0.0])
++var _ca_last: float = -1.0e9             # ... when the last one was over
++var _ca_cam: Array = []                  # ... the frame's camera before it, [x, y, zoom, tip] for each half; empty when it changed nothing
+ var landing_strip: bool = CamPlaces.piece("landingStrip")   # the landing strip (docs/camera/pending/landing-strip; off), Pile-On: _ls_tick
+ var ls_gap: float = CamParams.LS_GAP     # ... seconds between two (a tool tries others)
+ var ls_tall: float = CamParams.LS_TALL   # ... body heights from its top to its bottom
+@@ -1291,6 +1299,13 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_flash = 0.0
+ 	_push = [-1.0, -1.0]
+ 	_pn = {}
++	_ca = {}
++	_ca_x = PackedFloat64Array([0.0, 0.0, 0.0])
++	_ca_v = PackedFloat64Array([0.0, 0.0, 0.0])
++	_ca_last = -1.0e9
++	_ca_cam = []
++	_ca_flight_next = 0.0
++	_ca_blow_last = -1.0e9
+ 	_ls = {}
+ 	_ls_last = -1.0e9
+ 	_ls_had = {}
+@@ -1517,6 +1532,8 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
+ 	_pi_tick(S, events)
+ 	if landing_strip:
+ 		_ls_tick(S)
++	if combat_angles != "":
++		_ca_tick(S, events)
+ 	_update_intro(S)
+ 	if follow_through:
+ 		_ft_tick(S)
+@@ -3293,6 +3310,635 @@ func _panel_request(S: SimState, kind: String, slot: int, late: bool = false) ->
+ 	panel_log.append([time, kind, slot])
+ 
+ 
++const CAF_RISE: float = -3.0         # a body sent up: the camera goes this far under it, degrees ...
++const CAF_RISE_HIGH: float = -2.0    # ... and this far when the height tilt is already at work (the horizon stays in the picture)
++const CAF_HT_LOW: float = 2.0        # ... which is from this much of it, degrees
++const CAF_ALONG: float = 5.0         # a body sent across, past or down and away, and one that went up and now comes down: over it
++const CAF_DOWN: float = 6.0          # a body driven straight down: over the place it's driven into
++const CAF_IN_LOW: float = 0.6        # s to get there ...
++const CAF_IN_HIGH: float = 1.0       # ... 6 degrees in this is 9 a second at its fastest
++const CAF_OUT: float = 1.2
++const CAF_MOST: float = 4.0
++const CAF_PRESS: float = 1.2         # the press may take this long to land its blow, s
++const CAF_REST: float = 0.7          # the angle stays this long after the body is down, s
++const CAF_UNSEEN: float = 0.5        # a body out of the picture this long ends it, s
++const CAF_TURN_V: float = 2.0        # a body sent up has turned over once it falls this fast, bh a second ...
++const CAF_TURN_H: float = 2.0        # ... with this much still under it, bh
++const CAF_DROP_V: float = 10.0       # the player's own fall or dive: this fast, bh a second ...
++const CAF_DROP_H: float = 10.0       # ... from this high, bh ...
++const CAF_DROP_HT: float = 3.0       # ... with this much height tilt to lose, degrees
++const CAF_DROP: float = 6.0          # the most of that tilt kept until they're down, degrees
++const CAF_DROP_REST: float = 0.5     # ... and this long after, s
++const CAF_LEVEL: float = 0.2         # a dive that has stopped falling this long has levelled off, s
++const CAF_APART: float = 7.0         # s from one start to the next
++const CAF_MISSED: float = 1.5        # ... and after a blow that sent nobody
++var _ca_flight_next: float = 0.0     # no start before this, on the rig's clock
++
++# ---- combat angles, rival "blow": the picture draws back while you hold, and swings through as the blow meets
++const CA_BLOW_FLASH: int = 2         # a hold counts from this flash on (28 ticks): a tap or a short hold moves nothing
++const CA_BLOW_LOAD: float = -3.0     # degrees while you hold, and after a last hit that goes up
++const CA_BLOW_NEAR: float = 0.05     # ... and this much nearer once the hold is at its top
++const CA_BLOW_AFTER: Array = [4.0, 4.0, 5.0, 6.0]   # degrees after a last hit, by its row (DirFinish.ROWS: light, heavy, level2, level3)
++const CA_BLOW_STAY: float = 1.0      # seconds the angle stays once the body has left
++const CA_BLOW_HELD: float = 4.0      # the longest hold it waits for, seconds
++const CA_BLOW_REST: float = 8.0      # seconds since the last of these angles held, before a charged blow has one
++const CA_BLOW_REST_PLAIN: float = 12.0   # ... and before an ordinary heavy last hit has one
++const CA_BLOW_HOLE: float = 0.1      # crater-tip is showing a player in a hole past this many degrees: never lower then
++var _ca_blow_last: float = -1.0e9    # the time one of these angles last held (the rig's own, never the sim's)
++
++# PLACE: the picture has a standing angle that suits where the fight is, and turns to another seldom and slowly.
++const CA_PLACE_TIP: Dictionary = {   # degrees, by place
++	"hole": 8.5,    # beside a hole or trench made just now: you look into it
++	"high": 5.0,    # high up: more of the planet under you (on top of the height tilt)
++	"last": -3.0,   # no more are coming, only the few still up: you and they against the sky
++	"tall": -3.0,   # among tall buildings or mountains: they stand over you
++	"sea": 7.0,     # low over water: the water fills the lower half
++	"ring": 6.5,    # enemies on both sides: you see the ring you're in
++	"front": -2.5,  # all of them on one side for a while: you face them, against the sky
++}
++const CA_PLACE_NEAR: float = 0.05       # nearer for the last ones, one player only
++const CA_PLACE_SETTLE: Dictionary = {"hole": 0.0, "high": 1.0, "last": 0.6, "tall": 1.5, "sea": 1.5, "ring": 1.5, "front": 3.0}   # s a place must last before the picture turns for it
++const CA_PLACE_GAP: float = 12.0        # s from the start of one turn to the next ...
++const CA_PLACE_GAP_SOON: float = 6.0    # ... but for these, which don't wait for you
++const CA_PLACE_SOON: Array = ["hole", "last", "high"]
++const CA_PLACE_PEAK: float = 6.0        # degrees a second at a turn's fastest
++const CA_PLACE_TURN_MIN: float = 1.5    # s, the shortest turn
++const CA_PLACE_READ: int = 12           # ticks between looks at the place
++const CA_PLACE_LAST: int = 4            # this many left of the wave: the places hold four, so nobody else comes
++const CA_PLACE_SAME: float = 2.5        # degrees: two places whose angles are nearer than this are one angle, and no turn is made
++const CA_PLACE_REACH: float = 8.0       # bh: an enemy this near across is in the fight ...
++const CA_PLACE_REACH_Y: float = 5.0     # ... and this near up or down
++const CA_PLACE_HIGH: float = 12.0       # bh over the ground or water: high up
++const CA_PLACE_LOW: float = 5.0         # bh: below it you're at the place; between the two the picture stays as it is
++const CA_PLACE_TALL: float = 3.0        # bh: a tall building; two of them within CA_PLACE_TALL_R bh make a tall place
++const CA_PLACE_TALL_R: float = 9.0
++const CA_PLACE_HOLE_R: float = 1.5      # bh: the least hole worth a look, from its middle ...
++const CA_PLACE_HOLE_DEEP: float = 0.7   # ... and down
++const CA_PLACE_HOLE_NEAR: float = 7.0   # bh from you, as it is made ...
++const CA_PLACE_HOLE_LEFT: float = 10.0  # ... and when you have left it
++const CA_PLACE_HOLE_STAY: float = 8.0   # s it counts as new
++const CA_PLACE_HOLE_LATE: float = 3.0   # s after it was made, past which no turn begins for it
++const CA_PLACE_HOLE_APART: float = 30.0 # s between two
++const CA_PLACE_TILT_TOP: float = 24.0   # degrees: the height tilt and ours together
++const CA_PLACE_REST: float = 2.0        # s the angle stands after a wave's last one has gone
++
++
++## Combat angles: one shot at a time, in the one view of a Pile-On. A rival says which moment begins one and how long it holds (_ca_<name>, _ca_<name>_holds); the pace, the limits and who must stay in the picture are the same for all.
++func _ca_tick(S: SimState, events: Array) -> void:
++	var rest: bool = not _horde or sep > 0.001 or split_wanted or reduced_motion or solo_kind != "" or _pk_phase != "" or _pk_mix > 0.0 or intro_active or fold_active or _sw_ticks >= CamParams.SWING_SHOT_TICKS or _cut_now
++	if _ca.is_empty():
++		if not rest and time - _ca_last >= CamParams.CA_GAP and absf(_ca_x[0]) < 0.05:
++			for s in range(mini(SimHorde.seats, 2)):
++				if S.fighters[s].out or (s != net_seat if net_seat >= 0 else not _is_human(S, s)):
++					continue
++				var c: Dictionary = _ca_moment(S, s, events)
++				if not c.is_empty():
++					_ca = c
++					_ca["s"] = s
++					_ca["t"] = 0.0
++					_ca["let"] = false
++					ca_log.append([S.tick, s, c.tag, c.tip, c.near, c.lift])
++					break
++	else:
++		_ca.t += DT
++		if not _ca.let and (rest or float(_ca.t) >= float(_ca.most) or S.fighters[int(_ca.s)].out or not _ca_holds(S, int(_ca.s), _ca)):
++			_ca.let = true
++			if rest:
++				_ca["out"] = minf(float(_ca["out"]), CamParams.CA_LET)
++	var aim: Array = [0.0, 0.0, 0.0]
++	var over: float = 1.0
++	if not _ca.is_empty():
++		over = maxf(float(_ca["out"] if _ca.let else _ca["in"]), 0.2)
++		if not _ca.let:
++			aim = [clampf(float(_ca.tip), CamParams.CA_TIP.x, CamParams.CA_TIP.y), clampf(float(_ca.near), -CamParams.CA_NEAR, CamParams.CA_NEAR * (1.5 if combat_angles == "bold" else 1.0)), clampf(float(_ca.lift), -CamParams.CA_LIFT, CamParams.CA_LIFT)]
++	var w: float = 4.75 / over   # (a spring that never swings past, 95 in 100 of the way in that time)
++	var most: Array = [CamParams.CA_TIP_PACE, CamParams.CA_NEAR_PACE * (3.5 if combat_angles == "bold" else 1.0), CamParams.CA_LIFT_PACE]   # (bold: to see where it gets too much)
++	for i in range(3):
++		_ca_v[i] = clampf((_ca_v[i] + w * w * (float(aim[i]) - _ca_x[i]) * DT) / ((1.0 + w * DT) * (1.0 + w * DT)), -float(most[i]), float(most[i]))
++		_ca_x[i] += _ca_v[i] * DT
++	if (_ca.is_empty() or _ca.let) and absf(_ca_x[0]) < 0.02 and absf(_ca_x[1]) < 0.0005 and absf(_ca_x[2]) < 0.005:
++		_ca_x.fill(0.0)
++		_ca_v.fill(0.0)
++		if not _ca.is_empty():
++			_ca = {}
++			_ca_last = time
++
++
++func _ca_moment(S: SimState, s: int, events: Array) -> Dictionary:
++	match combat_angles:
++		"on", "sketch":
++			return _ca_sketch(S, s, events, false) if time - _ca_last >= CamParams.CA_GAP_SKETCH else {}
++		"bold":
++			return _ca_sketch(S, s, events, true) if time - _ca_last >= CamParams.CA_GAP_SKETCH else {}
++		"blow":
++			return _ca_blow(S, s, events)
++		"flight":
++			return _ca_flight(S, s, events)
++		"place":
++			return _ca_place(S, s, events)
++		"control":   # (the count's: as far as the limits go, with nobody and nothing kept in the picture)
++			return {"tag": "control", "k": -1, "tip": CamParams.CA_TIP.x, "near": CamParams.CA_NEAR, "lift": CamParams.CA_LIFT, "in": 0.6, "out": 0.6, "most": 2.0}
++		_:
++			return {}
++
++
++func _ca_holds(S: SimState, s: int, c: Dictionary) -> bool:
++	match combat_angles:
++		"on", "sketch":
++			return _ca_sketch_holds(S, s, c, false)
++		"bold":
++			return _ca_sketch_holds(S, s, c, true)
++		"blow":
++			return _ca_blow_holds(S, s, c)
++		"flight":
++			return _ca_flight_holds(S, s, c)
++		"place":
++			return _ca_place_holds(S, s, c)
++		"control":
++			return true
++		_:
++			return false
++
++
++## The moment that begins a shot now for player s, or {}. Asked each tick while no shot runs. events: this tick's fx events.
++## The camera looks the way a body goes: from under one sent up, from over one that comes down or goes along the ground.
++func _ca_flight(S: SimState, s: int, events: Array) -> Dictionary:
++	if _ca_flight_next - time > CAF_APART:
++		_ca_flight_next = 0.0   # (a new match: the clock began again)
++	if time < _ca_flight_next or s < 0 or s >= SimHorde.seats or s >= S.fighters.size():
++		return {}
++	var P = S.fighters[s]
++	if P.out or P.hd == null:
++		return {}
++	var c: Dictionary = _ca_flight_blow(S, P)
++	if c.is_empty():
++		c = _ca_flight_drop(S, P)
++	if not c.is_empty():
++		_ca_flight_next = time + CAF_APART
++	return c
++
++
++## Whether the running shot c (that Dictionary, with "t", its seconds so far) still holds. False: it eases back over "out".
++func _ca_flight_holds(S: SimState, s: int, c: Dictionary) -> bool:
++	if String(c["tag"]) == "drop":
++		return _ca_flight_drop_holds(S, s, c)
++	var t: float = float(c["t"])
++	if float(c["down"]) >= 0.0:   # (first: once it's down its place may go to a new enemy)
++		return t - float(c["down"]) < CAF_REST
++	if int(c["k"]) < 0:
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var b = S.fighters[k]
++			if b.out or b.hd == null or not DirFinish.sent(b):
++				continue
++			var by: int = DirHorde._tg(b, DirFinish.F_BY)
++			if by % 8 - 1 != s or DirHorde._tg(b, DirFinish.F_AT) <= int(c["since"]):
++				continue
++			c["k"] = k
++			c["way"] = by >> 3
++			c["tip"] = _ca_flight_aim(by >> 3)   # (the way may have changed between the press and the blow)
++			break
++		if int(c["k"]) < 0:
++			if t < CAF_PRESS and S.fighters[s].hd.at != 0 and DirHorde._tg(S.fighters[s], DirFinish.F_PLAN) != 0:
++				return true
++			_ca_flight_next = minf(_ca_flight_next, time + CAF_MISSED)   # (it sent nobody)
++			return false
++	if is_zero_approx(float(c["tip"])):
++		return false   # (into a house or a mountainside: that has its own look)
++	var f = S.fighters[int(c["k"])]
++	if f.out or f.hd == null or not DirFinish.sent(f):
++		c["down"] = t
++		return true
++	if DirFinish.held(f):
++		return true
++	c["gone"] = 0.0 if _ls_in(s, f) else float(c["gone"]) + DT
++	if float(c["gone"]) > CAF_UNSEEN:
++		return false
++	if float(c["tip"]) < 0.0 and float(f.vy) < -CAF_TURN_V * CamParams.BODY_H and DirFinish.height(S, f) > CAF_TURN_H * CamParams.BODY_H:
++		c["tip"] = CAF_ALONG   # (the top of its arc: the camera goes over as the body turns over)
++	return true
++
++
++## The player's finishing press: where it will send the body is settled as it's thrown, so the swing is under way when the blow lands.
++func _ca_flight_blow(S: SimState, P) -> Dictionary:
++	if not DirFinish.on(S):
++		return {}
++	var plan: int = DirHorde._tg(P, DirFinish.F_PLAN)
++	if plan == 0 or P.hd.at == 0 or DirHorde._tg(P, DirHorde.T_JB) == 0:   # (a spoiled blow's way may stay written: only a blow in hand, at a broken body, counts)
++		return {}
++	var tip: float = _ca_flight_aim(plan & 7)
++	if is_zero_approx(tip):
++		return {}
++	return {"tag": "flight", "k": -1, "tip": tip, "near": 0.0, "lift": 0.0, "in": CAF_IN_LOW if tip < 0.0 else CAF_IN_HIGH, "out": CAF_OUT, "most": CAF_MOST,
++		"way": plan & 7, "since": S.tick, "down": -1.0, "gone": 0.0}
++
++
++## How far the camera goes for a body sent this way, degrees; 0 no shot.
++func _ca_flight_aim(way: int) -> float:
++	match way:
++		DirFinish.UP, DirFinish.UP_AWAY:
++			return CAF_RISE if ht < CAF_HT_LOW else CAF_RISE_HIGH
++		DirFinish.SPIKE:
++			return CAF_DOWN
++		DirFinish.ACROSS, DirFinish.DOWN_AWAY, DirFinish.PAST:
++			return CAF_ALONG
++	return 0.0
++
++
++## The player's own fall or dive from high up: today the height tilt goes back to level at up to 12 degrees a second while they drop.
++## The shot keeps what it gives up, so they go on looking down at where they'll land, and lets go once they're there.
++func _ca_flight_drop(S: SimState, P) -> Dictionary:
++	if P.rush != null or ht < CAF_DROP_HT or float(P.vy) > -CAF_DROP_V * CamParams.BODY_H:
++		return {}
++	if DirFinish.height(S, P) < CAF_DROP_H * CamParams.BODY_H:
++		return {}
++	return {"tag": "drop", "k": -1, "tip": 1.0, "near": 0.0, "lift": 0.0, "in": 0.3, "out": CAF_OUT, "most": CAF_MOST, "was": ht, "down": -1.0, "gone": 0.0}
++
++
++func _ca_flight_drop_holds(S: SimState, s: int, c: Dictionary) -> bool:
++	var P = S.fighters[s]
++	if P.out:
++		return false
++	var t: float = float(c["t"])
++	c["tip"] = clampf(float(c["was"]) - ht, 1.0, CAF_DROP)
++	if float(c["down"]) >= 0.0:
++		return t - float(c["down"]) < CAF_DROP_REST
++	if DirFinish.height(S, P) < CamParams.BODY_H:
++		c["down"] = t
++		return true
++	c["gone"] = 0.0 if float(P.vy) < -CamParams.BODY_H else float(c["gone"]) + DT
++	return float(c["gone"]) < CAF_LEVEL
++
++
++## The moment that begins a shot now for player s, or {}. Asked each tick while no shot runs.
++func _ca_blow(S: SimState, s: int, _events: Array) -> Dictionary:
++	if reduced_motion or not S.hordeOn or s >= SimHorde.seats or s >= S.fighters.size():
++		return {}
++	if (s != net_seat if net_seat >= 0 else not _is_human(S, s)):
++		return {}
++	var P = S.fighters[s]
++	if P.out or P.hd == null or P.hd.phase == 7:
++		return {}
++	if _ca_blow_last > time:
++		_ca_blow_last = -1.0e9   # (a new match: the clock began again)
++	var rest: float = time - _ca_blow_last
++	if rest < CA_BLOW_REST:
++		return {}
++	# a hold that has shown its second flash
++	if DirHorde._tg(P, DirHorde.T_CH) != 0:
++		if DirBeamMove.strikeLevel(P) < CA_BLOW_FLASH or _ct_up[0] > CA_BLOW_HOLE:
++			return {}
++		return {"tag": "charge", "k": -1, "tip": CA_BLOW_LOAD, "near": 0.0, "lift": 0.0, "in": 1.0, "out": 1.2, "most": 6.0, "met": false, "end": -1.0}
++	# a last hit on the tick it meets: a charged one whose hold had no angle, or after a longer rest an ordinary heavy
++	var v: int = _ca_blow_hit(S, P, true)
++	if v < 0:
++		return {}
++	var r: int = (v >> 1) & 3
++	if r < 1 or (r == 1 and rest < CA_BLOW_REST_PLAIN):
++		return {}
++	var tip: float = _ca_blow_after(v)
++	if tip < 0.0 and _ct_up[0] > CA_BLOW_HOLE:
++		return {}
++	return {"tag": "blow", "k": DirHorde._tg(P, DirFinish.F_HB) - 1, "tip": tip, "near": 0.0, "lift": 0.0, "in": 1.0, "out": 1.2, "most": 3.0, "met": true, "end": -1.0}
++
++
++## Whether the running shot c still holds. False: it eases back over "out".
++func _ca_blow_holds(S: SimState, s: int, c: Dictionary) -> bool:
++	var P = S.fighters[s]
++	if P.out or P.hd == null or P.hd.phase == 7:
++		return false
++	_ca_blow_last = time
++	if float(c["tip"]) < 0.0 and _ct_up[0] > CA_BLOW_HOLE:
++		return false
++	if not bool(c["met"]):
++		if DirHorde._tg(P, DirHorde.T_CH) != 0:   # still held
++			if DirBeamMove.strikeLevel(P) >= 3:
++				c["near"] = CA_BLOW_NEAR
++			return float(c["t"]) < CA_BLOW_HELD
++		var v: int = _ca_blow_hit(S, P, false)
++		if v < 0:   # let go and on its way; met without a last hit, missed or spoiled: back to level, from that very tick
++			return P.hd.at != 0 and DirHorde._tg(P, DirHorde.T_CL) > 0
++		c["met"] = true
++		c["k"] = DirHorde._tg(P, DirFinish.F_HB) - 1
++		c["tip"] = _ca_blow_after(v)   # the swing through begins on the tick of the contact, while both bodies stand still
++		return true
++	if float(c["end"]) < 0.0:
++		var b: int = int(c["k"])
++		if b >= 0 and b < S.fighters.size() and DirHorde._tg(P, DirFinish.F_HB) == b + 1:
++			return true   # the hold on impact
++		c["end"] = float(c["t"]) + CA_BLOW_STAY
++		c["near"] = 0.0   # the body leaves, and the picture opens with it
++	return float(c["t"]) < float(c["end"])
++
++
++## The last hit player P holds on impact now: its settled send (DirFinish.F_HP), or -1. fresh: only on the first ticks of that hold.
++func _ca_blow_hit(S: SimState, P, fresh: bool) -> int:
++	var b: int = DirHorde._tg(P, DirFinish.F_HB) - 1
++	if b < 0 or b >= S.fighters.size():
++		return -1
++	var M = S.fighters[b]
++	var v: int = DirHorde._tg(M, DirFinish.F_HP)
++	if fresh and DirHorde._tg(M, DirFinish.F_HE) - 1 - S.tick < DirFinish.holdFor((v >> 1) & 3) - 2:
++		return -1
++	return v
++
++
++## The angle after it: a body sent up is looked up at; one sent any other way is looked down on, further for a bigger blow.
++func _ca_blow_after(v: int) -> float:
++	var way: int = (v >> 3) & 7
++	if way == DirFinish.UP or way == DirFinish.UP_AWAY:
++		return CA_BLOW_LOAD
++	return float(CA_BLOW_AFTER[(v >> 1) & 3])
++
++
++## The moment that begins a shot now for player s, or {}. Asked each tick while no shot runs. events: this tick's fx events.
++## Also the place as it is now, for _ca_place_holds, which asks it with events [{"type": "ca_place_read"}].
++func _ca_place(S: SimState, s: int, events: Array) -> Dictionary:
++	var reading: bool = events.size() == 1 and events[0] is Dictionary and String(events[0].get("type", "")) == "ca_place_read"
++	if not reading and int(S.tick) % 120 != 0:
++		return {}   # (a look every two seconds: a shot the rig gave up is never asked for again at once)
++	if not S.hordeOn or S.horde.over != 0 or S.horde.rest > 0 or s < 0 or s >= SimHorde.seats:
++		return {}
++	var bh: float = CamParams.BODY_H
++	var p = S.fighters[s]
++	if p.out or p.ai != null or p.hd == null or p.hd.phase == 7 or p.state == "launched":
++		return {}
++	# the height of the lowest player, and how many play
++	var up: float = 1.0e18
++	var played: int = 0
++	for k in range(SimHorde.seats):
++		var q = S.fighters[k]
++		if q.out or q.ai != null:
++			continue
++		played += 1
++		up = minf(up, (float(q.y) - maxf(WorldTerrain.groundY(S, q.x), WorldWater.surfaceAt(S, q.x))) / bh)
++	# the enemies in the fight, by side of this player
++	var left: int = 0
++	var right: int = 0
++	for k in range(SimHorde.seats, mini(S.fighters.size(), S.horde.mark.size())):
++		var f = S.fighters[k]
++		if f.out or f.hd == null or f.hd.phase < 2 or f.hd.phase > 5:
++			continue
++		var dx: float = SimWrap.sdx(p.x, f.x)
++		if absf(dx) > CA_PLACE_REACH * bh or absf(float(f.y) - float(p.y)) > CA_PLACE_REACH_Y * bh:
++			continue
++		if dx < 0.0:
++			left += 1
++		else:
++			right += 1
++	var n: int = left + right
++	if not reading and n == 0:
++		return {}   # (it begins with a fight)
++	var tag: String = ""
++	if up >= CA_PLACE_HIGH:
++		tag = "high"
++	elif up > CA_PLACE_LOW:
++		tag = ""   # (sent up, a jump, a juggle: no place of its own)
++	elif S.horde.up >= 1 and S.horde.up <= CA_PLACE_LAST:
++		tag = "last"
++	else:
++		var wet: bool = true
++		for d in [-4.0, 0.0, 4.0]:
++			var wx: float = SimWrap.wrap(p.x + d * bh)
++			wet = wet and WorldWater.surfaceAt(S, wx) > WorldTerrain.groundY(S, wx)
++		if wet:
++			tag = "sea"
++		elif _biome_at(S, p.x) == "mountains":
++			tag = "tall"
++		else:
++			var tall: int = 0
++			for b in S.buildings:
++				if b.alive and float(b.h) >= CA_PLACE_TALL * bh and absf(_place_dx(S, p.x, b, float(b.x), float(b.z))) < CA_PLACE_TALL_R * bh + float(b.w) * 0.5:
++					tall += 1
++					if tall >= 2:
++						break
++			if tall >= 2:
++				tag = "tall"
++			elif n >= 3 and left >= 1 and right >= 1:
++				tag = "ring"
++			elif n >= 2 and (left == 0 or right == 0):
++				tag = "front"
++	if tag == "":
++		return {}
++	var tip: float = float(CA_PLACE_TIP[tag])
++	return {
++		"tag": tag, "k": -1, "tip": tip,
++		"near": CA_PLACE_NEAR if tag == "last" and played == 1 else 0.0, "lift": 0.0,
++		"in": maxf(CA_PLACE_TURN_MIN, 1.875 * absf(tip) / CA_PLACE_PEAK), "out": 2.0, "most": 3600.0,
++	}
++
++
++## Whether the running shot c (that Dictionary, with "t", its seconds so far) still holds. False: it eases back over "out".
++## The shot is the standing angle itself: it lasts as long as the fight, and its aim is turned here.
++func _ca_place_holds(S: SimState, s: int, c: Dictionary) -> bool:
++	if not S.hordeOn or S.horde.over != 0 or S.fighters[s].out or S.fighters[s].hd.phase == 7:
++		return false
++	var bh: float = CamParams.BODY_H
++	var p = S.fighters[s]
++	var t: float = float(c.get("t", 0.0))
++	if not c.has("goal"):
++		c["goal"] = float(c["tip"])      # the angle it is turning to, or stands at ...
++		c["from"] = float(c["tip"])      # ... and from
++		c["goal_near"] = float(c["near"])
++		c["from_near"] = float(c["near"])
++		c["turn_at"] = 0.0               # when the last turn began ...
++		c["turn"] = float(c["in"])       # ... and how long it takes
++		c["wish"] = String(c["tag"])     # the place read last ...
++		c["wish_t"] = 0.0                # ... and since when
++		c["rest"] = 0.0
++		c["hole_t"] = -1.0e9
++		c["hole_x"] = 0.0
++		c["hole_was"] = S.craters.back() if not S.craters.is_empty() else null
++		c["cut_was"] = S.slides.back() if not S.slides.is_empty() else null
++	c["rest"] = float(c["rest"]) + DT if S.horde.rest > 0 else 0.0
++	if float(c["rest"]) > CA_PLACE_REST:
++		return false
++	# a hole or a trench made this tick beside the player
++	var made: float = INF
++	var cr = S.craters.back() if not S.craters.is_empty() else null
++	if cr != null and not is_same(cr, c["hole_was"]) and float(cr.r) >= CA_PLACE_HOLE_R * bh and float(cr.depth) >= CA_PLACE_HOLE_DEEP * bh:
++		made = float(cr.x)
++	c["hole_was"] = cr
++	var sl = S.slides.back() if not S.slides.is_empty() else null
++	if sl != null and not is_same(sl, c["cut_was"]) and float(sl.depth) >= CA_PLACE_HOLE_DEEP * bh:
++		made = SimWrap.wrap(float(sl.x0) + 0.5 * SimWrap.sdx(float(sl.x0), float(sl.x1)))
++	c["cut_was"] = sl
++	if made != INF and t - float(c["hole_t"]) >= CA_PLACE_HOLE_APART and absf(SimWrap.sdx(p.x, made)) <= CA_PLACE_HOLE_NEAR * bh:
++		c["hole_t"] = t
++		c["hole_x"] = made
++	# the place now, a few times a second; one that can't be told (sent up, the rest between waves) changes nothing
++	if int(S.tick) % CA_PLACE_READ == 0 and S.horde.rest == 0:
++		var now: Dictionary = _ca_place(S, s, [{"type": "ca_place_read"}])
++		var tag: String = String(now.get("tag", ""))
++		var near: float = float(now.get("near", 0.0))
++		var age: float = t - float(c["hole_t"])
++		if age < CA_PLACE_HOLE_STAY and (String(c["tag"]) == "hole" or age < CA_PLACE_HOLE_LATE) and tag != "high" and absf(SimWrap.sdx(p.x, float(c["hole_x"]))) <= CA_PLACE_HOLE_LEFT * bh:
++			tag = "hole"
++			near = 0.0
++		if tag != "" and tag != String(c["wish"]):
++			c["wish"] = tag
++			c["wish_t"] = t
++		var gap: float = CA_PLACE_GAP_SOON if tag in CA_PLACE_SOON else CA_PLACE_GAP
++		if tag != "" and tag != String(c["tag"]) and t - float(c["wish_t"]) >= float(CA_PLACE_SETTLE[tag]) and t - float(c["turn_at"]) >= gap:
++			var to: float = float(CA_PLACE_TIP[tag])
++			c["tag"] = tag
++			if absf(to - float(c["goal"])) >= CA_PLACE_SAME or near != float(c["goal_near"]):   # (two places with much the same angle: no turn)
++				c["from"] = float(c["goal"])
++				c["goal"] = to
++				c["from_near"] = float(c["goal_near"])
++				c["goal_near"] = near
++				c["turn_at"] = t
++				c["turn"] = maxf(CA_PLACE_TURN_MIN, 1.875 * absf(to - float(c["from"])) / CA_PLACE_PEAK)
++	# the turn itself: even, eased at both ends
++	var w: float = _smootherstep(clampf((t - float(c["turn_at"])) / maxf(float(c["turn"]), DT), 0.0, 1.0))
++	var tip: float = lerpf(float(c["from"]), float(c["goal"]), w)
++	if tip > 0.0:   # (the height tilt and the tip for a hole you stand in do part of it already)
++		tip = clampf(tip - _ct_up[0], 0.0, maxf(CA_PLACE_TILT_TOP - ht, 0.0))
++	c["tip"] = tip
++	c["near"] = lerpf(float(c["from_near"]), float(c["goal_near"]), w)
++	return true
++
++
++## The first sketch (docs/camera/angles-and-strip.md (a)): 3 degrees lower while B is held past its second level and as you transform, 5 higher as somebody you finished comes down in the picture.
++func _ca_sketch(S: SimState, s: int, events: Array, bold: bool) -> Dictionary:
++	var P = S.fighters[s]
++	if P.hd == null:
++		return {}
++	for ev in events:
++		if String(_ef(ev, "type", "")) == "tier_up" and int(_ef(ev, "actor", -1)) == s:
++			return {"tag": "transform", "k": -1, "tip": -3.0, "near": 0.0, "lift": 0.0, "in": 0.7, "out": 1.0, "most": 1.5, "down": -1.0}
++	if _ca_charging(S, P) >= int(DirBeamMove.strikeCfg().stageTicks[1]) and (not bold or _ca_alone(S, s)):
++		return {"tag": "charge", "k": -1, "tip": -5.0 if bold else -3.0, "near": 0.18 if bold else 0.0, "lift": 0.0, "in": 0.7, "out": 0.7 if bold else 1.0, "most": 4.0, "down": -1.0}
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd == null or f.state != "launched" or not DirFinish.sent(f) or DirFinish.held(f) or DirHorde._tg(f, DirFinish.F_BY) % 8 - 1 != s or float(f.vy) > 0.0:
++			continue
++		if DirFinish.height(S, f) < 3.0 * CamParams.BODY_H and _ls_in(s, f):
++			return {"tag": "landing", "k": k, "tip": 8.0 if bold else 5.0, "near": 0.0, "lift": 0.0, "in": 0.8, "out": 1.0, "most": 3.5, "down": -1.0}
++	return {}
++
++
++func _ca_sketch_holds(S: SimState, s: int, c: Dictionary, bold: bool) -> bool:
++	var t: float = float(c["t"])
++	if String(c["tag"]) == "transform":
++		return true
++	var on: bool
++	if String(c["tag"]) == "charge":
++		on = S.fighters[s].hd != null and (_ca_charging(S, S.fighters[s]) > 0 or S.fighters[s].hd.at != 0) and (not bold or _ca_alone(S, s))
++	else:
++		var f = S.fighters[int(c["k"])]
++		on = not f.out and f.state == "launched"
++	if on:
++		c["down"] = -1.0
++	elif float(c["down"]) < 0.0:
++		c["down"] = t
++	return on or t - float(c["down"]) < (0.25 if String(c["tag"]) == "charge" else 0.8)
++
++
++## ... for how many ticks the player has held a charging B, 0 if none.
++func _ca_charging(S: SimState, P) -> int:
++	if not DirHorde.chargeOn() or DirHorde._tg(P, DirHorde.T_CH) == 0 or DirHorde._tg(P, DirHorde.T_CK) != 2 or DirHorde._heldGo(P):
++		return 0
++	return DirBrawl._now(S) - (DirHorde._tg(P, DirHorde.T_CH) - 1)
++
++
++## ... whether nobody but the one the player fights is within 7 body heights, and nobody winds up at a player.
++func _ca_alone(S: SimState, s: int) -> bool:
++	var P = S.fighters[s]
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd == null or k == int(S.horde.mark[s]):
++			continue
++		if f.hd.phase == 3 or Vector2(SimWrap.sdx(P.x, f.x), float(f.y) - float(P.y)).length() < 7.0 * CamParams.BODY_H:
++			return false
++	return true
++
++
++## ... laid on the finished frame. Whoever must be seen (the players, an enemy winding up at one, the one a player fights) and is whole without the shot stays so: the shot goes only as far as that allows, and is given up there.
++func _ca_apply(S: SimState, f: SplitFrame) -> void:
++	_ca_cam = []
++	if combat_angles == "" or (_ca_x[0] == 0.0 and _ca_x[1] == 0.0 and _ca_x[2] == 0.0):
++		return
++	var was: Array = [f.cam_x[0], f.cam_y[0], f.cam_z[0], f.tip[0]]
++	var free: bool = combat_angles == "control"
++	var low: float = -90.0 if free else _ca_lowest(S, f)
++	if _ca_x[0] < low:   # (the land is in the way: no lower than this, and no shot goes on against it)
++		_ca_x[0] = low
++		_ca_v[0] = maxf(_ca_v[0], 0.0)
++	var must: Array = []
++	for k in range(S.fighters.size()):
++		var g = S.fighters[k]
++		var asked: bool = k < SimHorde.seats or (g.hd != null and g.hd.phase == 3) or _ca_kept(S, k)
++		if asked and not free and not g.out and _ca_whole(f, g):
++			must.append(g)
++	var part: float = 1.0
++	_ca_lay(S, f, was, 1.0)
++	if not must.all(func(g): return _ca_whole(f, g)):
++		var lo: float = 0.0
++		var hi: float = 1.0
++		for _n in range(7):
++			var mid: float = 0.5 * (lo + hi)
++			_ca_lay(S, f, was, mid)
++			if must.all(func(g): return _ca_whole(f, g)):
++				lo = mid
++			else:
++				hi = mid
++		part = lo
++		_ca_lay(S, f, was, part)
++		for i in range(3):
++			_ca_x[i] *= part
++			_ca_v[i] = 0.0
++		if not _ca.is_empty() and not _ca.let:
++			_ca.let = true
++			_ca["out"] = CamParams.CA_LET
++			ca_gave += 1
++	_ca_cam = [was, [f.cam_x[1], f.cam_y[1], f.cam_z[1], f.tip[1]]]
++	f.tip[1] += _ca_x[0]   # (one view is one picture: both halves would open from it)
++
++
++func _ca_lay(S: SimState, f: SplitFrame, was: Array, part: float) -> void:
++	var z: float = float(was[2]) * exp(_ca_x[1] * part)
++	var P = S.fighters[int(_ca.get("s", 0))]
++	var dx: float = SimWrap.sdx(float(was[0]), float(P.x))
++	var share: float = 1.0 - float(was[2]) / z   # (nearer about the player: they keep their place on the screen)
++	f.cam_x[0] = SimWrap.wrap(float(was[0]) + dx * share)
++	f.cam_y[0] = float(was[1]) + (_gy(P, dx) - float(was[1])) * share + _ca_x[2] * part * CamParams.BODY_H
++	f.cam_z[0] = z
++	f.tip[0] = float(was[3]) + _ca_x[0] * part
++
++
++func _ca_kept(S: SimState, k: int) -> bool:
++	for s in range(mini(SimHorde.seats, 2)):
++		if int(S.horde.mark[s]) == k:
++			return true
++	return false
++
++
++static func _ca_whole(f: SplitFrame, g) -> bool:
++	for p in [[0.0, 2.0], [0.0, CamParams.BODY_H], [-0.5 * CamParams.BODY_H, CamParams.CHEST], [0.5 * CamParams.BODY_H, CamParams.CHEST]]:
++		var q: Vector2 = DrawnPlace.at(f, 0, float(g.x) + float(p[0]), float(g.y), float(g.z), float(p[1]))
++		if q.x < 0.0 or q.y < 0.0 or q.x > f.vw or q.y > f.vh:
++			return false
++	return true
++
++
++## ... the lowest tip the land allows now, degrees (0 or under): the lens stays over the highest of the players' ground and the land under it, by CA_FLOOR, or by lens_floor's own line with that on.
++func _ca_lowest(S: SimState, f: SplitFrame) -> float:
++	var pl: PackedFloat64Array = CamPlaces.frame_of(S)
++	if pl.is_empty():
++		return 0.0
++	var z: float = maxf(f.cam_z[0], 0.001)
++	var dist: float = vh / (2.0 * z * CamParams.TAN_HALF_FOV)
++	var p: float = deg_to_rad(f.pitch_of(0))
++	var far: float = dist * cos(p) + f.focus_z[0]
++	var lens: float = f.cam_y[0] + (CamParams.PLANE_Y - 0.5) * vh / z + dist * sin(p) + far * far / (2.0 * SimField.R)
++	var line: float = CamPlaces.land_top(S, pl, SimWrap.wrap(f.cam_x[0]), far) + CamParams.CA_FLOOR * CamParams.BODY_H
++	var over: float = CamParams.LF_SLOPE * dist + CamParams.LF_OVER * CamParams.BODY_H if lens_floor else CamParams.CA_FLOOR * CamParams.BODY_H
++	for s in range(mini(SimHorde.seats, 2)):
++		if not S.fighters[s].out:
++			line = maxf(line, _lf_ground(S, pl, S.fighters[s].x) + over)
++	return minf(rad_to_deg(asin(clampf(sin(p) - (lens - line) / dist, -1.0, 1.0)) - p), 0.0)
++
++
+ ## The landing strip: an enemy a player here finished is out of that player's picture and still flying, so a strip at the edge of the screen, on the side it went to, shows it come down and slide to a stop.
+ ## The main picture takes no notice of it. It opens only where nobody is, shuts as somebody comes near, and gives way at once to every other strip.
+ func _ls_tick(S: SimState) -> void:
+@@ -9728,9 +10374,14 @@ func _ct_need(S: SimState, f: SplitFrame, i: int, b: int, look: bool) -> float:
+ 
+ ## ... and the frame as it would be without the share.
+ func _pw_today() -> SplitFrame:
+-	if _pw_cam.is_empty() and _lf_up[0] == 0.0 and _lf_up[1] == 0.0 and _lf_wide[0] == 1.0 and _lf_wide[1] == 1.0 and _ct_up[0] == 0.0 and _ct_up[1] == 0.0:
++	if _ca_cam.is_empty() and _pw_cam.is_empty() and _lf_up[0] == 0.0 and _lf_up[1] == 0.0 and _lf_wide[0] == 1.0 and _lf_wide[1] == 1.0 and _ct_up[0] == 0.0 and _ct_up[1] == 0.0:
+ 		return _shown
+ 	var f: SplitFrame = _shown.duplicate()
++	for i in range(_ca_cam.size()):   # (combat angles: laid on last, so taken off first)
++		f.cam_x[i] = _ca_cam[i][0]
++		f.cam_y[i] = _ca_cam[i][1]
++		f.cam_z[i] = _ca_cam[i][2]
++		f.tip[i] = _ca_cam[i][3]
+ 	for i in range(2):   # (crater-tip)
+ 		f.tip[i] -= _ct_up[i]
+ 	if _pw_cam.is_empty():   # (lens-floor alone)
+@@ -9826,6 +10477,7 @@ func _make_frame(S: SimState) -> SplitFrame:
+ 	_pw_widen(f)
+ 	_lf_lift(S, f)
+ 	_ct_tip(S, f)
++	_ca_apply(S, f)
+ 	f.panel = _panel_frame(S)
+ 	if f.panel.is_empty() and not _ls.is_empty():
+ 		f.panel = _ls_frame()
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 95f0c52..3b5fd3f 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -42,7 +42,7 @@ const SETTINGS: Array = [
+ 	"net_launch_ease", "net_seat", "solo_split", "reduced_motion", "pitch_deg", "keep_opponent_in_view", "test_human_slot", "launch_follow", "zoom_pref", "pane_request_fn",
+ 	"lens_floor", "lens_floor_low", "lf_dug", "lf_step", "crater_tip", "near_ground", "height_tilt", "ht_horizon", "ht_cap", "struggle_one_view", "eased_merge",
+ 	"split_ignores_power", "split_line", "feather_mode", "flash_ask", "flash_cut", "flash_note", "pw_drawn", "pile_wider", "flash_reduced", "brawl_read", "panel_mode",
+-	"panel_flash_off", "reduced_layout_calm", "layout_calm_normal", "partner_inset", "landing_strip", "ls_gap", "ls_tall", "ls_blind", "inset_mode", "net_moments", "panel_floor", "launch_governor", "pacing", "turn_cut", "mass",
++	"panel_flash_off", "reduced_layout_calm", "layout_calm_normal", "partner_inset", "landing_strip", "combat_angles", "ls_gap", "ls_tall", "ls_blind", "inset_mode", "net_moments", "panel_floor", "launch_governor", "pacing", "turn_cut", "mass",
+ 	"arrival_hold", "anticipation", "intent_feed", "nocut_hold", "angles", "rally_framing", "lean_step", "swing_view", "swing_poc_still", "swing_still", "playback",
+ 	"world_turning", "peak_launch", "landscape", "keep_human", "keep_human_v", "merged_lead", "blow_push", "flat_mode", "flight_reveal", "follow_through", "lead_ahead",
+ 	"split_share", "throw_open", "readable", "close_brawl", "launch_director", "depth_dolly", "dolly_near_cap", "slam_door_holds", "merge_zoom_limit", "flash_bundle",
+@@ -56,7 +56,7 @@ const SETTINGS: Array = [
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
+-	"double_panels", "brawl_focus_ticks", "last_stand_shots", "intro_cuts", "panels", "layout_calm_holds", "panels_dropped", "panel_log", "inset_cuts", "inset_log", "ls_log", "turn_cuts",
++	"double_panels", "brawl_focus_ticks", "last_stand_shots", "intro_cuts", "panels", "layout_calm_holds", "panels_dropped", "panel_log", "inset_cuts", "inset_log", "ls_log", "ca_log", "ca_gave", "turn_cuts",
+ 	"carries", "whips", "arrivals", "ant_starts", "angle_shots", "sells", "rally_links", "rally_turns", "peak_shots", "scape_shots", "keep_human_ticks", "keep_human_v_ticks",
+ 	"nocut_holds", "blows", "cut_ins", "reveal_shots", "overshoots", "lag_whips", "lag_cuts", "dolly_near_caps", "stage_moves", "slam_door_held", "lag_pane_holds",
+ 	"opening_keeps", "split_look_ticks", "brink_ticks", "launch_holds", "launch_hold_cuts", "tw_keeps", "pan_cap_ticks", "pan_cap_gave", "travel_limited", "travel_cuts",
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 763ae69..3156db1 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -54,6 +54,7 @@
+         "stripWaits": { "type": "boolean" },
+         "partnerInset": { "type": "boolean" },
+         "landingStrip": { "type": "boolean" },
++        "combatAngles": { "type": "boolean" },
+         "partnerView": { "type": "boolean" }
+       }
+     },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 02381f8..3e4ad8a 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -559,6 +559,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "combat_angles",
++      "what": "In Pile-On, the camera tips a little round the fighters at the big moments, gently and one at a time.",
++      "owner": "Camera (docs/camera/pending/combat-angles)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "combatAngles"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "landing_strip",
+       "what": "In Pile-On, when you send an enemy out of the picture, a thin strip at the edge of the screen shows them come down and slide to a stop.",

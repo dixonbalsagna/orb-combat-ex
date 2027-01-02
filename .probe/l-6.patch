@@ -1,0 +1,204 @@
+diff --git a/render/camera/tools/pile_angles.gd b/render/camera/tools/pile_angles.gd
+new file mode 100644
+index 0000000..65f94e2
+--- /dev/null
++++ b/render/camera/tools/pile_angles.gd
+@@ -0,0 +1,198 @@
++extends SceneTree
++## Combat angles (docs/camera/pending/combat-angles) in whole Pile-Ons played by a script: today's camera and each rival watch the same fights, and one count judges them all.
++##   godot --headless --path . --script res://render/camera/tools/pile_angles.gd -- [--planets=7,4,5,9] [--fights=2] [--size=big] [--level=3] [--ticks=3600] [--minutes=17] [--arms=today,on,control]
++## sketch: 3 degrees lower on a charge, 5 higher at a landing. blow: with the hand's own move. flight: the way a body goes. place: a standing angle for where the fight is. bold: nearer and steeper than we would dare.
++## The bars (set on 2 January 2027, before any count). Felt: the angle comes to rest 2 degrees or more from where it stood 2 to 12 times a minute (there and back is two). Calm: against the player the picture goes sideways no faster than today's by more than
++## 0.5 body heights a second, is over 6 for no more than 1 in 100 more of the time, and turns back no more often than today's by 1 a minute; the tip never goes faster than 12 degrees a second beyond today's.
++## Safe: nobody winding up at the player, and not the player, is out of this picture on a tick when today's has them whole; the lens is never under LEAST body heights over the player's ground where today's isn't.
++## Control: shots as far as the limits go with nobody kept in the picture must lose somebody and bring the lens too low. TEN: the ten seconds with the most shots, for moment_film.gd. Exit 1 if a control fails or nothing was played;
++## the rivals' bars only print, as this is a contest.
++
++const Fight := preload("res://render/camera/tools/pile_fight.gd")
++const BH := 75.0
++const VW := 1280.0
++const VH := 720.0
++const LEAST := 0.9
++var arms: Array = ["today", "sketch", "blow", "flight", "place", "bold", "control"]
++var n: Array = []
++var ticks_played: int = 0
++var films: Dictionary = {}   # arm -> [[shots in ten seconds, says]]
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var fights: int = 2
++	var size: String = "big"
++	var level: int = 3
++	var ticks: int = 3600
++	var minutes: float = 17.0
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",")).map(func(v): return int(v))
++		elif a.begins_with("--fights="):
++			fights = int(a.substr(9))
++		elif a.begins_with("--size="):
++			size = a.substr(7)
++		elif a.begins_with("--level="):
++			level = int(a.substr(8))
++		elif a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a.begins_with("--minutes="):
++			minutes = float(a.substr(10))
++		elif a.begins_with("--arms="):
++			arms = Array(a.substr(7).split(","))
++	for arm in arms:
++		n.append({"shots": 0, "gave": 0, "felt": 0, "on": 0, "fast": 0.0, "over": 0, "looks": 0, "turns": 0, "tip_v": 0.0, "lost": 0, "me": 0, "low": 0, "least": 1.0e9, "tags": {}, "up": 0.0, "down": 0.0, "moves": 0})
++		films[arm] = []
++	Fight.long_slide(true)
++	var t0: int = Time.get_ticks_msec()
++	var played: int = 0
++	for m in range(fights):
++		for planet in planets:
++			if float(Time.get_ticks_msec() - t0) / 60000.0 < minutes:
++				_play(planet, size, m, level, 2 if m % 2 == 0 else 60, ticks)
++				played += 1
++	var mins: float = maxf(float(ticks_played) / 3600.0, 0.001)
++	print("pile_angles: level %d, %d of %d fights, %.1f minutes of play; charging on: %s, lens_floor %s, calm Pile-On %s, wider %s" % [level, played, fights * planets.size(), mins, DirHorde.chargeOn(), CamPlaces.piece("lensFloor"), CamPlaces.piece("pileOnCalm"), str(CamPlaces.data().get("pileWider", 0))])
++	var b: Dictionary = n[0]
++	var bad: int = int(played == 0)
++	for i in range(arms.size()):
++		var c: Dictionary = n[i]
++		print("COUNT %s: %.1f moves of 2 degrees or more a minute; %.1f shots a minute (%s), on %.0f in 100 of the time, %d of %d felt, %d given up; tip %.1f to %.1f degrees beyond today's, %.1f a second at most; sideways %.1f bh a second at most, over 6 %.1f in 100 of the time, %.1f turns back a minute; winding up and out of this picture alone %d ticks, the player %d; the lens under %.1f bh where today's isn't %d ticks, lowest %.1f" % [
++			arms[i], float(c.moves) / mins, float(c.shots) / mins, str(c.tags), 100.0 * float(c.on) / maxf(ticks_played, 1.0), c.felt, c.shots, c.gave, c.down, c.up, c.tip_v, c.fast, 100.0 * float(c.over) / maxf(c.looks, 1.0), float(c.turns) / mins, c.lost, c.me, LEAST, c.low, c.least])
++		if arms[i] == "today":
++			continue
++		if arms[i] == "control":
++			for row in [[int(c.lost) + int(c.me) > 0, "control: with nobody kept in the picture somebody is lost (%d ticks)" % (int(c.lost) + int(c.me))], [int(c.low) > 0, "control: with no care for the land the lens gets too low (%d ticks)" % c.low]]:
++				bad += int(not row[0])
++				print(("ok   " if row[0] else "FAIL ") + row[1])
++			continue
++		var per: float = float(c.moves) / mins
++		for row in [[per >= 2.0 and per <= 12.0, "felt: 2 to 12 moves a minute (%.1f)" % per],
++				[float(c.fast) <= float(b.fast) + 0.5, "calm: sideways no faster (%.1f, today %.1f)" % [c.fast, b.fast]], [100.0 * float(c.over - b.over) <= float(c.looks), "calm: no more time over 6 bh a second (%d looks, today %d)" % [c.over, b.over]],
++				[float(c.turns - b.turns) / mins <= 1.0, "calm: no more turns back (%d, today %d)" % [c.turns, b.turns]], [float(c.tip_v) <= 12.0, "calm: the tip's pace (%.1f degrees a second)" % c.tip_v],
++				[int(c.lost) == 0 and int(c.me) == 0, "safe: nobody lost (%d ticks winding up, %d the player)" % [c.lost, c.me]], [int(c.low) == 0, "safe: the lens over the land (%d ticks)" % c.low]]:
++			print("%s %s, %s" % ["MEETS" if row[0] else "MISSES", arms[i], row[1]])
++		films[arms[i]].sort_custom(func(x, y): return x[0] > y[0])
++		for f in films[arms[i]].slice(0, 2):
++			print("TEN %s %s | 10 s with %d shots" % [arms[i], f[1], f[0]])
++	quit(0 if bad == 0 else 1)
++
++
++func _play(planet: int, size: String, m: int, level: int, held: int, ticks: int) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, Fight.match_seed(planet, m), {"p1": false, "p2": true}, Fight.setup(planet, size, level))
++	S.out.fx.clear()
++	var rs: Array = []
++	for arm in arms:
++		var r: SplitRig = Fight.Check.like_game(false)
++		r.combat_angles = "" if arm == "today" else arm
++		r.reset(S, VW, VH)
++		rs.append(r)
++	var p: Dictionary = Fight.pad()
++	var was: Array = arms.map(func(_a): return 0.0)          # each picture's own tip a tick ago
++	var side: Array = arms.map(func(_a): return [])           # each picture's place beside the player, every 6 ticks
++	var rest: Array = arms.map(func(_a): return 0.0)         # the angle each picture last stood at
++	var gone: Array = arms.map(func(_a): return 0.0)         # ... the furthest from it since
++	var shot: Array = arms.map(func(_a): return [0, false])   # shots seen in the log, and whether the last one has been felt
++	var marks: Array = []
++	var begun: Array = arms.map(func(_a): return [])
++	for t in range(ticks):
++		if S.horde.over != 0:
++			break
++		SimCore.step(S, [Fight.press(S, p, t, held), null, null, null, null])
++		ticks_played += 1
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for r in rs:
++			r.step(S, VW, VH, ev)
++		if t % 120 == 0:
++			marks.append([t + 1, str(SimHash.stateHash(S).gameplay)])
++		var P = S.fighters[0]
++		var base: SplitFrame = rs[0].current()
++		var base_low: float = _lens(S, base, P)
++		var asked: Array = []   # those winding up at the player, and the player, whole in today's picture
++		for k in range(S.fighters.size()):
++			var g = S.fighters[k]
++			if not g.out and (k == 0 or (k >= SimHorde.seats and g.hd != null and g.hd.phase == 3 and int(S.horde.mark[0]) >= 0)) and _whole(base, g):
++				asked.append(k)
++		for i in range(arms.size()):
++			var fr: SplitFrame = rs[i].current()
++			var c: Dictionary = n[i]
++			var tip: float = fr.pitch_of(0) - base.pitch_of(0)
++			c.tip_v = maxf(c.tip_v, absf(tip - float(was[i])) * 60.0)
++			was[i] = tip
++			var d: float = tip - float(rest[i])
++			if absf(d) >= absf(gone[i]):
++				gone[i] = d
++			if absf(gone[i]) >= 2.0 and (absf(rs[i]._ca_v[0]) < 0.5 or absf(d) < absf(gone[i]) - 1.0):   # (it has come to rest, or turned round)
++				c.moves += 1
++				rest[i] = float(rest[i]) + float(gone[i])
++				gone[i] = tip - float(rest[i])
++			c.up = maxf(c.up, tip)
++			c.down = minf(c.down, tip)
++			var logged: Array = rs[i].ca_log
++			if logged.size() > int(shot[i][0]):
++				shot[i] = [logged.size(), false]
++				c.shots += 1
++				var tag: String = String(logged[-1][2])
++				c.tags[tag] = int(c.tags.get(tag, 0)) + 1
++				begun[i].append(t + 1)
++			if int(shot[i][0]) > 0 and not shot[i][1] and (absf(rs[i]._ca_x[0]) >= 2.0 or absf(rs[i]._ca_x[1]) >= 0.04):
++				shot[i][1] = true
++				c.felt += 1
++			c.on += int(absf(rs[i]._ca_x[0]) >= 0.5 or absf(rs[i]._ca_x[1]) >= 0.01)
++			for k in asked:
++				if not _whole(fr, S.fighters[k]):
++					if k == 0:
++						c.me += 1
++					else:
++						c.lost += 1
++			var low: float = _lens(S, fr, P)
++			c.least = minf(c.least, low)
++			c.low += int(low < LEAST and base_low >= LEAST)
++			if t % 6 == 0:
++				side[i].append(SimWrap.sdx(P.x, fr.cam_x[0]) / BH)
++	for i in range(arms.size()):
++		n[i].gave += rs[i].ca_gave
++		_swing(side[i], n[i])
++		for q in marks:
++			var has: int = begun[i].filter(func(o): return o >= int(q[0]) + 60 and o <= int(q[0]) + 480).size()
++			if has > 0:
++				films[arms[i]].append([has, "--pile=%d:%d:%d:%s:%d --from=%.3f --hash=%s" % [planet, m, held, size, level, float(int(q[0]) - 1) / 60.0, q[1]]])
++	SimCore.dispose(S)
++
++
++## The lens over the player's ground, body heights: where the camera stands, by CameraRig's own sum, over the land under the player.
++func _lens(S: SimState, fr: SplitFrame, P) -> float:
++	var z: float = maxf(fr.cam_z[0], 0.001)
++	var dist: float = VH / (2.0 * z * CamParams.TAN_HALF_FOV)
++	var far: float = dist * cos(deg_to_rad(fr.pitch_of(0))) + fr.focus_z[0]
++	return (fr.cam_y[0] + (CamParams.PLANE_Y - 0.5) * VH / z + dist * sin(deg_to_rad(fr.pitch_of(0))) + far * far / (2.0 * SimField.R) - WorldTerrain.groundY(S, P.x, P.z)) / BH
++
++
++func _swing(l: Array, c: Dictionary) -> void:
++	if l.is_empty():
++		return
++	var dir: int = 0
++	var ext: float = l[0]
++	for i in range(1, l.size()):
++		var v: float = absf(l[i] - l[i - 1]) * 10.0
++		c.fast = maxf(c.fast, v)
++		c.over += int(v > 6.0)
++		c.looks += 1
++		if dir >= 0 and l[i] < ext - 1.0 or dir <= 0 and l[i] > ext + 1.0:
++			c.turns += int(dir != 0)
++			dir = 1 if l[i] > ext else -1
++			ext = l[i]
++		elif dir > 0 and l[i] > ext or dir < 0 and l[i] < ext:
++			ext = l[i]
++
++
++static func _whole(fr: SplitFrame, g) -> bool:
++	for p in [[0.0, 2.0], [0.0, 73.0], [-37.0, CamParams.CHEST], [37.0, CamParams.CHEST]]:
++		var q: Vector2 = DrawnPlace.at(fr, 0, float(g.x) + float(p[0]), float(g.y), float(g.z), float(p[1]))
++		if q.x < 0.0 or q.y < 0.0 or q.x > VW or q.y > VH:
++			return false
++	return true
