@@ -46,6 +46,9 @@ pile_on_teaching
 pad_page
 pad_help
 rematch_card
+lan_card_hold
+lan_card_drop
+lan_gone_after_end
 forms_live
 planet_map
 planet_map_over
@@ -128,3 +131,6 @@ rest_land
 soft_line
 throw_before
 landing_reach
+report_notice
+start_level_mark
+sign_off_globe

@@ -104,6 +104,10 @@ static func rows(cfg: Dictionary, mid_match: bool, not_now: bool = false) -> Arr
 	return out
 
 
+## How much bigger a Pile-On's line that is not as usual is drawn on the setup's card (features.json start_level_mark).
+const MARK_SCALE := 1.35
+
+
 ## The A1 start menu's pages (docs/ui/menus-a1.md; features.json menu_modes): the list of modes, the match's setup, and Quit's question. Without a page the menu is the single card it always was.
 const PAGE_MODES := "modes"
 const PAGE_SETUP := "setup"
@@ -138,6 +142,8 @@ static func rows_page(page: String, cfg: Dictionary, mid_match: bool, not_now: b
 				out = ["p1", "f1", "f2"]
 				if UiData.horde_on():
 					out.push_front("net_mode")   # "Match": Pile-On, or the two against each other
+				if UiData.feature("start_level_mark") and net_pile(cfg):
+					out.append("ai")   # the pack's level: the host's pick, as on the Pile-On page of one PC
 				if UiModes.size_row():
 					out.append("psize")
 				if UiData.host_waves() and net_pile(cfg):
@@ -841,6 +847,8 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var you_val: String = word("pad" if str(cfg.get("p1", "kb")) == "pad" else "kb") + ", " + word("p1")
 	var against_val: String = ""
 	var net: bool = str(cfg.get("mode", "")).begins_with("lan")
+	var mark_on: bool = page == PAGE_SETUP and UiData.feature("start_level_mark")
+	var changed: Array = []   # the card's lines (by their left word) that are not as usual: the level, the enemy attacks
 	if net:
 		against_val = UiData.t("prompt.lan_friend")
 	elif int(cfg.get("players", 1)) == 2 and str(cfg.get("mode", "")) != "horde":
@@ -870,13 +878,28 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		if str(cfg.get("mode", "")) == "lan_join":
 			if str(cfg.get("join_pace", "")) != "":
 				kv.append([word("pace"), pace_label(str(cfg.get("join_pace", "")))])   # the host's, when it is not the usual speed
+				if mark_on:
+					changed.append(word("pace"))
 		elif UiData.host_pace() and (str(cfg.get("mode", "")) == "horde" or (str(cfg.get("mode", "")) == "lan" and net_pile(cfg))):
 			kv.append([word("pace"), pace_label(UiData.pace_of(cfg.get("pace", "")))])
+			if mark_on and UiData.pace_of(cfg.get("pace", "")) != "":
+				changed.append(word("pace"))
 	kv.append([UiData.t("prompt.rail_you"), you_val])
 	if page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde" and int(cfg.get("players", 1)) == 2:
 		kv.append([word("p2"), UiData.display_name(str(cfg.get("p2_fighter", ""))) + ", " + word("pad" if str(cfg.get("p2", "kb")) == "pad" else "kb")])   # a second player in Pile-On is with you, not against
+	var pack_level: String = ""   # the level the "Against" line names for the pack; "" where it names no pack
 	if page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde":
-		against_val = UiData.t("prompt.menu_against_pack") + ", " + word("ai_" + level_of(cfg.get("ai_level", DEFAULT_LEVEL)))
+		pack_level = level_of(cfg.get("ai_level", DEFAULT_LEVEL))
+	elif mark_on and str(cfg.get("mode", "")) == "lan" and net_pile(cfg):
+		pack_level = level_of(cfg.get("ai_level", DEFAULT_LEVEL))   # a network Pile-On: the friend is with you, and the pack is what you are against
+	elif mark_on and str(cfg.get("mode", "")) == "lan_join" and cfg.has("join_level") and str(cfg.get("join_mode", "pile_on")) != "duel":
+		pack_level = level_of(cfg.get("join_level", ""))   # the host's, as it was sent
+	if pack_level != "":
+		against_val = UiData.t("prompt.menu_against_pack") + ", " + word("ai_" + pack_level)
+		if mark_on and pack_level != level_of(""):
+			changed.append(UiData.t("prompt.rail_against"))
+		if net:
+			kv.append([UiData.t("prompt.lan_friend_fighter"), UiData.display_name(str(cfg.get("p2_fighter", "")))])   # the friend plays beside you: their fighter keeps its line
 	kv.append([UiData.t("prompt.rail_against"), against_val])
 	var pile_on: bool = page == PAGE_SETUP and str(cfg.get("mode", "")) == "horde"
 	var note_text: String = ""
@@ -953,6 +976,17 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var notice_card := Rect2() if mid else Rect2(cx, top, cw, notice_h)
 	var sum_top: float = top + (0.0 if mid else notice_h + gap * 2.0)
 	var sum_card := Rect2(cx, sum_top, cw, sum_h) if sum_h > 0.0 else Rect2()
+	# The marked lines, each inside its own line's height, so nothing else on the page moves: bigger, as big as the card's width takes, in a box with a bar.
+	var kv_marks: Array = []
+	if sum_h > 0.0:
+		var ky0: float = sum_top + cp + UiText.height(fs_kicker) * 1.5
+		for i in range(kv.size()):
+			if not changed.has(str(kv[i][0])):
+				continue
+			var fs_m: int = maxi(int(round(float(fs_n_used) * MARK_SCALE)), fs_n_used)
+			while fs_m > fs_n_used and UiText.width(str(kv[i][0]), fs_m) + UiText.width(str(kv[i][1]), fs_m) + gap * 3.0 > inner:
+				fs_m -= 1
+			kv_marks.append({"i": i, "fs": fs_m, "rect": Rect2(cx + cp * 0.4, ky0 + kv_lh * float(i) + 1.0, cw - cp * 0.8, kv_lh - 2.0), "bar": clampf(cp * 0.3, 4.0, 10.0)})
 	var sub_pos := Vector2(cx, sum_top + sum_h + gap * 1.5 + UiText.ascent(fs_small))
 	var ai_rect := Rect2()
 	var ai_pos := Vector2()
@@ -1003,7 +1037,7 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	return {"rail": true, "page": page, "card": screen, "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker") if tight < 2 else "", "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title, "tight": tight,
 		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": rail_ids, "rail_drawn": shown, "scroll": scrolled, "from": from_row, "to": to_row, "more_up": more_up, "more_down": more_down, "radio_rows": radio_rows, "fs": fs_r, "fs_o": fs_o2, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n_used, "fs_b": fs_b,
 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2(tog_w, tog_h),
-		"notice_card": notice_card, "side_kv": side_kv, "side_r": side_r, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
+		"notice_card": notice_card, "side_kv": side_kv, "side_r": side_r, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "notice_lines": notice_lines, "notice_pos": notice_card.position, "lh": lh_n, "mid": mid, "sum_card": sum_card, "kv": kv, "kv_marks": kv_marks, "kv_lh": kv_lh, "note_text": note_text, "note_lines": note_lines, "note_pos": Vector2(), "note_w": inner, "lh_s": lh_s,
 		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_sep": hint_sep, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
 		"slide": UiRail.slide(float(st.get("since", 99.0)), reduced), "bar_t": 1.0 if (reduced or prev < 0) else clampf(bar_since / UiRail.BAR_SECS, 0.0, 1.0),
 		"bar_y": UiRail.bar_y(row_ys, focus, prev, bar_since, reduced) if bar_vis else 0.0, "bar_vis": bar_vis}
@@ -1059,7 +1093,7 @@ static func _widest_start(fs: int) -> float:
 
 ## A rail row's label: the fighter rows say whose they are ("Computer's fighter" when the computer plays).
 static func _label(id: String, cfg: Dictionary) -> String:
-	if id == "ai" and str(cfg.get("mode", "")) == "horde":
+	if id == "ai" and (str(cfg.get("mode", "")) == "horde" or (str(cfg.get("mode", "")) == "lan" and UiData.feature("start_level_mark"))):
 		return word("level")   # in Pile-On the computer is the pack: the row says what it sets
 	if id == "f2" and str(cfg.get("mode", "")) == "horde":
 		return word("f2")   # a second player may join a horde run: this is their fighter, not a computer's
@@ -1219,11 +1253,28 @@ static func draw_rail(ci: CanvasItem, p: Dictionary) -> void:
 		UiRail.draw_card(ci, src, UiData.t("prompt.rail_this_match"), [], int(p["fs_kicker"]), fs_n, cs)
 	var cp: float = float(p["pad"])
 	var ky: float = src.position.y + cp + UiText.height(int(p["fs_kicker"])) * 1.5
+	var marks: Array = p.get("kv_marks", [])
+	var line_i: int = 0
 	for kvp in p["kv"]:
-		var base: float = ky + float(p["kv_lh"]) * 0.5 + float(fs_n) * 0.35
-		UiText.draw(ci, str(kvp[0]), Vector2(src.position.x + cp, base), fs_n, Color(dim, 0.95), -1)
-		UiText.draw(ci, str(kvp[1]), Vector2(src.end.x - cp, base), fs_n, ink, 1)
+		var fs_l: int = fs_n
+		var lab_c := Color(dim, 0.95)
+		var val_c: Color = ink
+		for m in marks:
+			if int(m["i"]) != line_i:
+				continue
+			# Not by colour alone: the words are bigger, the line has a box round it and a solid bar at its left.
+			var mr: Rect2 = m["rect"]
+			var mrs := Rect2(mr.position + cshift, mr.size)
+			UiIcons.rrect(ci, mrs, mrs.size.y * 0.18, Color(UiRail.GOLD, 0.16), Color(UiRail.GOLD, 1.0), maxf(2.0, cs * 2.5))
+			ci.draw_rect(Rect2(mrs.position, Vector2(float(m["bar"]), mrs.size.y)), UiRail.GOLD)
+			fs_l = int(m["fs"])
+			lab_c = ink
+			val_c = UiRail.GOLD
+		var base: float = ky + float(p["kv_lh"]) * 0.5 + float(fs_l) * 0.35
+		UiText.draw(ci, str(kvp[0]), Vector2(src.position.x + cp, base), fs_l, lab_c, -1)
+		UiText.draw(ci, str(kvp[1]), Vector2(src.end.x - cp, base), fs_l, val_c, 1)
 		ky += float(p["kv_lh"])
+		line_i += 1
 	if str(p["note_text"]) != "":
 		var ny: float = ky + 2.0
 		for nl in p["note_lines"]:
