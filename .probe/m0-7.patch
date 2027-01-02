@@ -1,0 +1,643 @@
+World: continents, step 1 (on joined-15 + survey 0 to 6). Two or three broad lands by seed (now and then one or four), parted by sea, with town quotas; data/biomes/continents.json enabled FALSE (trial continents, needs planet_change). A switch, not a new generation number: it goes into the data hash by itself, so saves and the network need no new rule, and no gen check changes. Off: ground() returns the ground unchanged. Count: sim/world/tools/continents_count.gd; off-is-unchanged: continents_digest.gd on both trees. Lines not World's own: tools/trial-switches.json, net/tools/trial.gd. NOT parsed, not run.
+diff --git a/data/biomes/continents.json b/data/biomes/continents.json
+new file mode 100644
+index 0000000..10f9186
+--- /dev/null
++++ b/data/biomes/continents.json
+@@ -0,0 +1,19 @@
++{
++  "schema": "biomes.continents/1",
++  "_about": "Two or three real continents (Orb, 1 January 2027; the EP's job of 2 January; docs/world/pending/continents/). Read by sim/world/continents.gd on a generation 3 planet. Off: nothing is read and every planet is as ever. The planet gets 1 to 4 broad lands by seed (odds, in their order); angles are radians on the globe. radius: a land's reach by how many there are. A band channel wide parts any two lands, so the survey tells them apart. coast: the slope down to it. lift raises a land toward its middle; inside core of the radius the ground is never under coreHeight (units). Ground above keepAbove is never sunk (the giants stay). townsSecond, citiesEach: the second land's least towns and the first two lands' least cities, given by the placing itself.",
++  "enabled": false,
++  "odds": [0.1, 0.4, 0.4, 0.1],
++  "radius": [1.7, 1.3, 1.1, 0.95],
++  "leastWeight": 0.8,
++  "channel": 0.14,
++  "coast": 0.12,
++  "seaDepth": 500,
++  "lift": 250,
++  "core": 0.7,
++  "coreHeight": 140,
++  "keepAbove": 5000,
++  "warp": 0.16,
++  "townsSecond": 15,
++  "citiesEach": 2,
++  "forcedTries": 8
++}
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 42480fd..b319f15 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -148,6 +148,9 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				WorldSurvey.setLooks(_held(id, on, WorldSurvey.looksOn()))   # the towns' looks from the planet's survey (World's data/biomes/survey.json): every match's buildings
+ 			"town_roles":
+ 				WorldSurvey.setRoles(_held(id, on, WorldSurvey.rolesOn()))   # a district and a sign a town by its role (World's data/biomes/survey.json): every match's buildings
++			"continents":
++				WorldContinents.setOn(_held(id, on, WorldContinents.on()))   # broad lands parted by sea (World's data/biomes/continents.json): every planet made after this
++				WorldPlanet.forget()
+ 			"town_room":
+ 				WorldTownRoom.setOn(_held(id, on, WorldTownRoom.on()))   # room between buildings and the towns' looks (World's data/biomes/town-room.json): every match's buildings
+ 			"trench":
+diff --git a/sim/world/continents.gd b/sim/world/continents.gd
+new file mode 100644
+index 0000000..d7ace7c
+--- /dev/null
++++ b/sim/world/continents.gd
+@@ -0,0 +1,152 @@
++class_name WorldContinents
++extends RefCounted
++## Broad lands parted by sea (data/biomes/continents.json; docs/world/pending/continents/), on a generation 3 planet. A pure function of the seed and
++## the point: the planet's own ground is kept inside a land (lifted toward its middle), sunk outside every land and in a band between any two. Our own
++## code and no real map. Off: apply returns the ground it was given and nothing here is hashed.
++
++const PATH := "res://data/biomes/continents.json"
++
++static var _d: Dictionary = {}
++
++
++static func data() -> Dictionary:
++	if _d.is_empty():
++		var j = JSON.parse_string(FileAccess.get_file_as_string(PATH))
++		_d = j if j is Dictionary else {"enabled": false}
++	return _d
++
++
++static func on() -> bool:
++	return data().get("enabled", false) == true
++
++
++## For checks. A planet made before this is another planet: forget it (WorldPlanet.forget).
++static func setOn(v: bool) -> void:
++	data()["enabled"] = v
++
++
++static func live(P: WorldPlanet.Planet) -> bool:
++	return on() and P.gen >= 3
++
++
++static func dataHash() -> String:
++	var h := SimHash.Hasher.new()
++	h.text("biomes.continents")
++	FighterData._canon(h, data())
++	return h.hex()
++
++
++## P's lands, biggest first: each [x, y, z of its middle, its weight, its reach in radians].
++static func of(P: WorldPlanet.Planet) -> Array:
++	if not P.lands.is_empty():
++		return P.lands
++	var d: Dictionary = data()
++	var u: float = SimRng.keyed(P.seed, "land.n", 0)
++	var k: int = 1
++	var sum: float = 0.0
++	for i in range(4):
++		sum += float(d.odds[i])
++		if u < sum:
++			k = i + 1
++			break
++	# middles: of 48 drawn points outside the caps, the first, then each the farthest from those taken
++	var cand: Array = []
++	for i in range(48):
++		var y: float = SimRng.keyed(P.seed, "land.y", i) * 1.2 - 0.6
++		var lon: float = SimRng.keyed(P.seed, "land.lon", i) * SimMathx.TAU
++		var c: float = sqrt(1.0 - y * y)
++		cand.append([c * SimDetMath.cos(lon), y, c * SimDetMath.sin(lon)])
++	var taken: Array = [cand[0]]
++	while taken.size() < k:
++		var best: int = 0
++		var low: float = 2.0
++		for i in range(cand.size()):
++			var near: float = -2.0
++			for t in taken:
++				near = maxf(near, cand[i][0] * t[0] + cand[i][1] * t[1] + cand[i][2] * t[2])
++			if near < low:
++				low = near
++				best = i
++		taken.append(cand[best])
++	var out: Array = []
++	for i in range(k):
++		var w: float = 1.0 if i == 0 else SimMathx.jlerp(float(d.leastWeight), 1.0, SimRng.keyed(P.seed, "land.w", i))
++		out.append([taken[i][0], taken[i][1], taken[i][2], w, float(d.radius[k - 1])])
++	out.sort_custom(func(a, b): return a[3] > b[3] or (a[3] == b[3] and a[0] < b[0]))
++	P.lands = out
++	return out
++
++
++## [the nearest land, its weighted angle, the next one's] at a point, the point bent a little first so coasts and channels are not circles.
++static func _near(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> Array:
++	var d: Dictionary = data()
++	var amp: float = float(d.warp) * 2.0
++	var scale: float = float(P.c.contScale)
++	var x: float = px + (WorldPlanet._fbm(P.nm, P.R, px, py, pz, scale, 3, P.seed + 7919) - 0.5) * amp
++	var y: float = py + (WorldPlanet._fbm(P.nm, P.R, px, py, pz, scale, 3, P.seed + 104729) - 0.5) * amp
++	var z: float = pz + (WorldPlanet._fbm(P.nm, P.R, px, py, pz, scale, 3, P.seed + 1299709) - 0.5) * amp
++	var n: float = sqrt(x * x + y * y + z * z)
++	var best: int = 0
++	var a1: float = 99.0
++	var a2: float = 99.0
++	var lands: Array = of(P)
++	for i in range(lands.size()):
++		var L: Array = lands[i]
++		var a: float = WorldPlanet.acosf(clampf((x * L[0] + y * L[1] + z * L[2]) / n, -1.0, 1.0)) / float(L[3])
++		if a < a1:
++			a2 = a1
++			a1 = a
++			best = i
++		elif a < a2:
++			a2 = a
++	return [best, a1, a2]
++
++
++## The ground h at a point, shaped to the lands.
++static func apply(P: WorldPlanet.Planet, px: float, py: float, pz: float, h: float) -> float:
++	if not live(P):
++		return h
++	var d: Dictionary = data()
++	var q: Array = _near(P, px, py, pz)
++	var reach: float = of(P)[q[0]][4]
++	var s: float = float(q[1]) - reach   # radians into the sea: over 0 outside the land
++	if of(P).size() > 1:
++		s = maxf(s, (float(d.channel) - (float(q[2]) - float(q[1]))) * 0.5)
++	var coast: float = float(d.coast)
++	if s > -coast:
++		if h > float(d.keepAbove):
++			return h
++		var t: float = clampf((s + coast) / coast, 0.0, 1.0)
++		var bed: float = -40.0 - float(d.seaDepth) * clampf(s / coast, 0.0, 1.0)
++		return minf(h, SimMathx.jlerp(h, bed, t * t * (3.0 - 2.0 * t)))
++	var inner: float = clampf(1.0 - float(q[1]) / reach, 0.0, 1.0)
++	var up: float = h + float(d.lift) * inner * inner * (3.0 - 2.0 * inner)
++	if float(q[1]) < reach * float(d.core):
++		up = maxf(up, float(d.coreHeight))
++	return up
++
++
++## Whether a point is in the band between two lands (the south ice is not laid there, or it would bridge them).
++static func between(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> bool:
++	if not live(P) or of(P).size() < 2:
++		return false
++	var q: Array = _near(P, px, py, pz)
++	return float(q[2]) - float(q[1]) < float(data().channel)
++
++
++## Whether a point is on the solid middle of land `land`: where the placing may be told to put a town.
++static func inCore(P: WorldPlanet.Planet, p: Array, land: int) -> bool:
++	var q: Array = _near(P, p[0], p[1], p[2])
++	var d: Dictionary = data()
++	return q[0] == land and float(q[1]) < float(of(P)[land][4]) * float(d.core) and float(q[2]) - float(q[1]) > float(d.channel) + 2.0 * float(d.coast)
++
++
++## The land the i-th placed city or town must stand on (-1: wherever the placing likes): the first two lands their cities, the second its towns.
++static func wantFor(P: WorldPlanet.Planet, i: int, cities: int) -> int:
++	if not live(P) or of(P).size() < 2:
++		return -1
++	var d: Dictionary = data()
++	var each: int = int(d.citiesEach)
++	if i < cities:
++		return 0 if i < each else (1 if i < 2 * each else -1)
++	return 1 if i - cities < int(d.townsSecond) else -1
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index 8cebcfa..c1f5bae 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -53,7 +53,7 @@ static func dataHash(gen: int = 0) -> String:
+ 	if not _cLoaded:
+ 		_cLoad()
+ 	if (gen if gen > 0 else WorldClimate.genNow()) >= 2:
+-		return _cHash + "/g2/" + WorldClimate.dataHash() + "/" + WorldLand.dataHash() + "/" + WorldSites.dataHash() + ("/r" + WorldRivers.dataHash() if WorldRivers.enabled() else "") + ("/f" + WorldField.dataHash() + WorldDeep.key() if (gen if gen > 0 else WorldClimate.genNow()) >= 3 else "") + WorldPlanetSize.reliefKey() + WorldDials.key() + (WorldPlacesTable.tag() if (gen if gen > 0 else WorldClimate.genNow()) >= 3 else "")   # a gen 2 planet's slices are not a gen 1 planet's, and follow climate.json and land.json; a gen 3 planet's follow field.json as well
++		return _cHash + "/g2/" + WorldClimate.dataHash() + "/" + WorldLand.dataHash() + "/" + WorldSites.dataHash() + ("/r" + WorldRivers.dataHash() if WorldRivers.enabled() else "") + ("/f" + WorldField.dataHash() + WorldDeep.key() + (WorldContinents.dataHash() if WorldContinents.on() else "") if (gen if gen > 0 else WorldClimate.genNow()) >= 3 else "") + WorldPlanetSize.reliefKey() + WorldDials.key() + (WorldPlacesTable.tag() if (gen if gen > 0 else WorldClimate.genNow()) >= 3 else "")   # a gen 2 planet's slices are not a gen 1 planet's, and follow climate.json and land.json; a gen 3 planet's follow field.json as well
+ 	return _cHash + WorldPlanetSize.reliefKey() + WorldDials.key()
+ 
+ 
+@@ -448,6 +448,8 @@ static func _ss(a: float) -> float:
+ 
+ ## ===================================================================== a planet
+ class Planet extends RefCounted:
++	var lands: Array = []      # WorldContinents.of: the broad lands, made when first read
++	var wantLand: int = -1     # ... and the one the town now being placed must stand on, -1 any
+ 	var seed: int = 0
+ 	var dials: int = 0                       # WorldDials.keyInt() when it was made: what is memoised from this planet is filed under it
+ 	var R: float = 0.0
+@@ -684,7 +686,7 @@ static func _worley(P: Planet, which: int, px: float, py: float, pz: float, cell
+ ## The ordinary ground (no ice): the continents and the ranges. Height in units.
+ static func ground(P: Planet, px: float, py: float, pz: float) -> float:
+ 	if P.gen >= 2 and WorldLand.plateB():
+-		return WorldPlateB.ground(P, px, py, pz)   # Research's B plates in place of everything below (window 12)
++		return WorldContinents.apply(P, px, py, pz, WorldPlateB.ground(P, px, py, pz))   # Research's B plates in place of everything below (window 12)
+ 	var c: Dictionary = P.c
+ 	var s: int = P.seed
+ 	var e: float = (_fbm(P.nm, P.R, px, py, pz, c.contScale, int(c.contOct), s) - 0.5) * 2.0
+@@ -697,7 +699,7 @@ static func ground(P: Planet, px: float, py: float, pz: float) -> float:
+ 			h += (e - c.rangeFrom) * c.rangeMul * (c.reliefBase + m)
+ 	if P.gen >= 2:
+ 		h = WorldLand.shape(P, px, py, pz, h)   # ranges and rifts along the plate edges, the shoreline, plateaus and canyons (window 3)
+-	return h
++	return WorldContinents.apply(P, px, py, pz, h)
+ 
+ 
+ static func _plainBiome(P: Planet, px: float, py: float, pz: float, h: float) -> int:
+@@ -778,6 +780,8 @@ static func surfRaw(P: Planet, px: float, py: float, pz: float) -> void:
+ 	var wS: float = _ss((ys - polarY) / c.blend)
+ 	var seaS: float = c.seaSouth + (_fbm(P.nm, P.R, px, py, pz, c.seaNoiseScale, int(c.seaNoiseOct), s + int(c.sSea)) - 0.5) * c.seaNoiseAmp
+ 	var m: float = (ys - c.southMaskY) / c.southWidth + (_fbm(P.nm, P.R, px, py, pz, c.southMaskScale, int(c.southMaskOct), s + int(c.sSouthMask)) - 0.5) * c.southMaskAmp
++	if m > c.southBergFrom and WorldContinents.between(P, px, py, pz):
++		m = -1.0e9   # no south ice between two lands: it would join them
+ 	if m > 0.0:
+ 		var mm: float = m if m < c.domeMax else c.domeMax
+ 		var h: float = c.domeBase + mm * c.domeMul + (_fbm(P.nm, P.R, px, py, pz, c.domeReliefScale, int(c.domeReliefOct), s + int(c.sSouthRelief)) - 0.5) * c.domeReliefAmp
+@@ -926,6 +930,8 @@ static func _tryRun(P: Planet, r: SimRng, kind: int, radius: float, tries: int,
+ 		spent += uH
+ 		if h < c.placeHMin or h > c.placeHMax or (polar and absf(p[1]) > c.placeYMax):
+ 			continue
++		if P.wantLand >= 0 and (absf(p[1]) > c.placeYMax or not WorldContinents.inCore(P, p, P.wantLand)):
++			continue
+ 		var dmin: float = 1.0e9
+ 		for i in range(P.n):
+ 			var g: float = _arc(P, p, P.px[i], P.py[i], P.pz[i]) - P.rad[i] - radius
+@@ -984,7 +990,7 @@ static func _placeBegin(P: Planet) -> Dictionary:
+ static func _placeStep(P: Planet, st: Dictionary, units: int = 1 << 40) -> bool:
+ 	var c: Dictionary = P.c
+ 	if int(st.phase) == 0 and int(st.i) == 0 and st.ts == null:   # a changed planet whose towns were placed ahead (world/places_table.gd): taken whole
+-		var rows: Array = WorldPlacesTable.rowsFor(P)
++		var rows: Array = [] if WorldContinents.live(P) else WorldPlacesTable.rowsFor(P)
+ 		if not rows.is_empty():
+ 			WorldPlacesTable.apply(P, rows)
+ 			return true
+@@ -995,10 +1001,13 @@ static func _placeStep(P: Planet, st: Dictionary, units: int = 1 << 40) -> bool:
+ 		if i < nc + nt:
+ 			if st.ts == null:
+ 				st.ts = _tsBegin()
++			P.wantLand = WorldContinents.wantFor(P, i, nc)
++			var times: int = int(WorldContinents.data().forcedTries) if P.wantLand >= 0 else 1
+ 			if i < nc:
+-				st.spent += _tryRun(P, st.r, KIND_CITY, c.cityRadius, int(c.cityTries), false, st.ts, units)
++				st.spent += _tryRun(P, st.r, KIND_CITY, c.cityRadius, int(c.cityTries) * times, false, st.ts, units)
+ 			else:
+-				st.spent += _tryRun(P, st.r, KIND_TOWN, c.townRadius, int(c.townTries), false, st.ts, units)
++				st.spent += _tryRun(P, st.r, KIND_TOWN, c.townRadius, int(c.townTries) * times, false, st.ts, units)
++			P.wantLand = -1
+ 			if not st.ts.done:
+ 				return false
+ 			st.ts = null
+diff --git a/sim/world/planet_cache.gd b/sim/world/planet_cache.gd
+index af9f09e..31b0a70 100644
+--- a/sim/world/planet_cache.gd
++++ b/sim/world/planet_cache.gd
+@@ -21,7 +21,7 @@ static func enabled() -> bool:
+ static func keyOf(seed: int) -> String:
+ 	var size: String = "" if SimConst.PLANET_NC == SimConst.PLANET_NC_MEDIUM else "|cols %d" % SimConst.PLANET_NC   # medium's key is as it was (its blobs stay good); another size has its own
+ 	var courses: String = "|courses %d" % COURSE_REV if WorldRivers.enabled() else ""
+-	return "%s|planet|seed %d|rev %d%s%s%s" % [WorldFieldCache.baseKey(), seed, CODE_REV, size, courses, WorldPlacesTable.tag()]
++	return "%s|planet|seed %d|rev %d%s%s%s" % [WorldFieldCache.baseKey(), seed, CODE_REV, size, courses, WorldPlacesTable.tag() + ("|lands " + WorldContinents.dataHash() if WorldContinents.on() else "")]
+ 
+ 
+ ## The made planet's pieces as one payload.
+diff --git a/sim/world/tools/continents_count.gd b/sim/world/tools/continents_count.gd
+new file mode 100644
+index 0000000..ebb8c86
+--- /dev/null
++++ b/sim/world/tools/continents_count.gd
+@@ -0,0 +1,170 @@
++extends "res://sim/world/tools/check_base.gd"
++## continents_count: planets with the continents on, by seed: the lands as the survey tells them apart, their towns and cities, the sea, the channels,
++## the rivers, the highest ground; the seeds that miss the rule; and flat maps as rows of text.
++##   godot --headless --path . --script res://sim/world/tools/continents_count.gd -- [--from=1] [--seeds=40] [--sizes=medium,big] [--maps=1,2,3]
++## A map row: '.' sea, a digit the land (1 the one with most places), '~' river, a capital letter a city and a small one a town, A/a on land 1.
++
++var fails: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", what])
++	if not c:
++		fails += 1
++
++
++func _make(seed_: int, size: String) -> WorldPlanet.Planet:
++	SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": seed_, "planetGen": 3, "planetSize": size}))
++	WorldClimate.useGen(3)
++	WorldPlanet.forget()
++	return WorldPlanet.make(seed_)
++
++
++## Steps over water from land `from` to the nearest other land that has places, in grid cells; -1 none.
++func _channel(label: PackedInt32Array, w: int, h: int, from: int, placed: Dictionary) -> int:
++	var dist := PackedInt32Array()
++	dist.resize(w * h)
++	dist.fill(-1)
++	var queue := PackedInt32Array()
++	for i in range(w * h):
++		if label[i] == from:
++			dist[i] = 0
++			queue.append(i)
++	var at: int = 0
++	while at < queue.size():
++		var i: int = queue[at]
++		at += 1
++		var r: int = i / w
++		var k: int = i - r * w
++		for j in [r * w + (k + 1) % w, r * w + (k + w - 1) % w, i - w, i + w]:
++			if j < 0 or j >= w * h or dist[j] >= 0:
++				continue
++			if label[j] >= 0 and label[j] != from and placed.has(label[j]):
++				return dist[i]   # the water cells between
++			dist[j] = dist[i] + 1
++			queue.append(j)
++	return -1
++
++
++func _one(seed_: int, size: String, map: bool) -> void:
++	var P: WorldPlanet.Planet = _make(seed_, size)
++	var asked: int = WorldContinents.of(P).size()
++	var inp: Dictionary = WorldSurvey._inputs(P, WorldDeep.of(P))
++	var w: int = int(inp["w"])
++	var h: int = int(inp["h"])
++	var water: PackedByteArray = inp["water"]
++	var L: Dictionary = WorldSurvey.svLandmasses(water, w, h, inp["cell"])
++	var near: PackedInt32Array = L["cellNear"]
++	var label := PackedInt32Array()
++	label.resize(w * h)
++	var sea: int = 0
++	for i in range(w * h):
++		label[i] = -1 if water[i] == 1 else near[i]
++		sea += water[i]
++	var towns: Dictionary = {}   # land: [towns, cities]
++	var cell: PackedInt32Array = inp["cell"]
++	for t in range(P.n):
++		var l: int = maxi(0, near[cell[t]])
++		if not towns.has(l):
++			towns[l] = [0, 0]
++		towns[l][1 if P.kind[t] == WorldPlanet.KIND_CITY else 0] += 1
++	var order: Array = towns.keys()
++	order.sort_custom(func(a, b): return towns[a][0] + towns[a][1] > towns[b][0] + towns[b][1] or (towns[a][0] + towns[a][1] == towns[b][0] + towns[b][1] and a < b))
++	var d: Dictionary = WorldContinents.data()
++	var miss: Array = []
++	if asked >= 2:
++		if order.size() < 2:
++			miss.append("one land")
++		else:
++			if int(towns[order[1]][0]) < int(d.townsSecond):
++				miss.append("%d towns on the second" % towns[order[1]][0])
++			for i in range(2):
++				if int(towns[order[i]][1]) < int(d.citiesEach):
++					miss.append("%d cities on land %d" % [towns[order[i]][1], i + 1])
++	var narrow: int = 999
++	var wide: int = -1
++	for l in order:
++		var c: int = _channel(label, w, h, l, towns)
++		if c >= 0:
++			narrow = mini(narrow, c)
++			wide = maxi(wide, c)
++	var rivers: int = 0
++	var reach: int = 0
++	if P.majors != null:
++		for r in P.majors:
++			var a: PackedFloat64Array = r.xyz
++			rivers += 1
++			var n: int = a.size()
++			if minf(WorldPlanet.ground(P, a[0], a[1], a[2]), WorldPlanet.ground(P, a[n - 3], a[n - 2], a[n - 1])) < 0.0:
++				reach += 1
++	var high: float = -1.0e9
++	for v in WorldClimate.gridOf(P).ht:
++		high = maxf(high, v)
++	var said := PackedStringArray()
++	for l in order:
++		said.append("%d+%d" % [towns[l][0], towns[l][1]])
++	print("SEED %d %s: %d lands asked, %d with places (towns+cities %s), sea %.0f in 100, channels %d to %d cells, rivers to the sea %d of %d, highest %.0f, %s" % [seed_, size, asked, order.size(), ", ".join(said),
++		100.0 * float(sea) / float(w * h), (narrow if wide >= 0 else 0), maxi(0, wide), reach, rivers, high, "ok" if miss.is_empty() else "MISS " + "; ".join(PackedStringArray(miss))])
++	if not miss.is_empty():
++		fails += 1
++	if not map:
++		return
++	var grid: Array = []
++	var rank: Dictionary = {}
++	for i in range(order.size()):
++		rank[order[i]] = i
++	for r in range(0, h, 2):
++		var row: Array = []
++		for k in range(0, w, 2):
++			var i: int = r * w + k
++			row.append("." if water[i] == 1 else str(mini(9, int(rank.get(label[i], 8)) + 1)))
++		grid.append(row)
++	if P.majors != null:
++		for river in P.majors:
++			var a: PackedFloat64Array = river.xyz
++			for p in range(0, a.size(), 3):
++				var c: int = WorldSurvey._cellOf(a[p], a[p + 1], a[p + 2], w, h)
++				if water[c] == 0:
++					grid[(c / w) / 2][(c % w) / 2] = "~"
++	for t in range(P.n):
++		var c: int = cell[t]
++		var at: int = mini(8, int(rank.get(maxi(0, near[c]), 8)))
++		var letter: String = "abcdefghi".substr(at, 1)
++		grid[(c / w) / 2][(c % w) / 2] = letter.to_upper() if P.kind[t] == WorldPlanet.KIND_CITY else letter
++	for r in range(grid.size() - 1, -1, -1):   # north at the top
++		print("MAP|%d|%s|%02d|%s" % [seed_, size, grid.size() - 1 - r, "".join(PackedStringArray(grid[r]))])
++
++
++func _init() -> void:
++	var from: int = 1
++	var count: int = 40
++	var sizes: Array = ["medium", "big"]
++	var maps: Array = [1, 2, 3]
++	for a in OS.get_cmdline_user_args():
++		var s: String = str(a)
++		if s.begins_with("--from="):
++			from = s.substr(7).to_int()
++		elif s.begins_with("--seeds="):
++			count = s.substr(8).to_int()
++		elif s.begins_with("--sizes="):
++			sizes = Array(s.substr(8).split(",", false))
++		elif s.begins_with("--maps="):
++			maps = Array(s.substr(7).split(",", false)).map(func(v): return v.to_int())
++	var G = load("res://sim/world/tools/gen3_ground.gd")
++	var was: Dictionary = G.begin()
++	WorldFieldCache.enabledOverride = 0
++	WorldContinents.setOn(true)
++	var seen: int = 0
++	for size in sizes:
++		for seed_ in range(from, from + count):
++			var t0: int = Time.get_ticks_msec()
++			_one(seed_, size, maps.has(seed_))
++			print("     %d ms" % (Time.get_ticks_msec() - t0))
++			seen += 1
++	var missed: int = fails
++	ok(missed == 0 and seen == count * sizes.size(), "no seed misses the rule (%d of %d missed)" % [missed, seen])
++	WorldContinents.setOn(false)
++	WorldFieldCache.enabledOverride = -1
++	G.finish(was)
++	print("CONTINENTS COUNT: %d check(s) failed" % fails)
++	end_check(1 if fails > 0 else 0)
+diff --git a/sim/world/tools/continents_digest.gd b/sim/world/tools/continents_digest.gd
+new file mode 100644
+index 0000000..56cf86e
+--- /dev/null
++++ b/sim/world/tools/continents_digest.gd
+@@ -0,0 +1,39 @@
++extends "res://sim/world/tools/check_base.gd"
++## continents_digest: one line a planet, of its ground grid, its places, 400 surface reads and its data hash. It names nothing of the continents, so
++## it runs on a tree without them too: the two logs' DIGEST lines are equal where the switch off changes nothing.
++##   godot --headless --path . --script res://sim/world/tools/continents_digest.gd -- [--planets=1,...,12] [--sizes=medium,big]
++
++
++func _init() -> void:
++	var planets: Array = range(1, 13)
++	var sizes: Array = ["medium", "big"]
++	for a in OS.get_cmdline_user_args():
++		if str(a).begins_with("--planets="):
++			planets = Array(str(a).substr(10).split(",", false)).map(func(v): return v.to_int())
++		elif str(a).begins_with("--sizes="):
++			sizes = Array(str(a).substr(8).split(",", false))
++	var G = load("res://sim/world/tools/gen3_ground.gd")
++	var was: Dictionary = G.begin()
++	WorldFieldCache.enabledOverride = 0
++	for size in sizes:
++		for planet in planets:
++			SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": planet, "planetGen": 3, "planetSize": size}))
++			WorldClimate.useGen(3)
++			WorldPlanet.forget()
++			var P: WorldPlanet.Planet = WorldPlanet.make(int(planet))
++			var reads := PackedFloat64Array()
++			for i in range(400):
++				var y: float = -0.999 + float(i) * 1.998 / 399.0
++				var lon: float = float(i) * 2.399963
++				var c: float = sqrt(1.0 - y * y)
++				WorldPlanet.surfAt(P, c * SimDetMath.cos(lon), y, c * SimDetMath.sin(lon))
++				reads.append(P.outH)
++				reads.append(float(P.outB))
++			var h := HashingContext.new()
++			h.start(HashingContext.HASH_MD5)
++			for part in [WorldClimate.gridOf(P).ht.to_byte_array(), P.px.to_byte_array(), P.py.to_byte_array(), P.pz.to_byte_array(), P.kind, reads.to_byte_array()]:
++				h.update(part)
++			print("DIGEST planet %d %s: %s, %d places, data %s" % [int(planet), size, h.finish().hex_encode(), P.n, WorldPlanet.dataHash(3).md5_text()])
++	WorldFieldCache.enabledOverride = -1
++	G.finish(was)
++	end_check(0)
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index d23e516..8cd833e 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -45,6 +45,8 @@
+     "sim/world/tools/lake_front_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/world/pending/lake-front, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "sim/core/tools/horde_places_check.gd": "Simulation's, for a match that asks for more horde places than three. Not yet a CI step; run it when sim/core/horde.gd changes.",
+     "sim/world/tools/survey_looks_check.gd": "World's: the towns' looks from the survey, off in the shipped data; it runs on GitHub by hand (docs/world/pending/survey)",
++    "sim/world/tools/continents_count.gd": "World's: a count over 40 seeds, hours long; run by hand on GitHub (docs/world/pending/continents)",
++    "sim/world/tools/continents_digest.gd": "World's: a digest a planet, to compare two trees by hand (docs/world/pending/continents)",
+     "sim/world/tools/survey_check.gd": "World's: the survey's switches are off in the shipped data; it runs on GitHub by hand (docs/world/pending/survey); gets a CI step when the towns' looks go on in main",
+     "sim/world/tools/town_room_check.gd": "World's: its switch is off in the shipped data; it runs on GitHub by hand (docs/world/pending/town-room); gets a CI step when the switch is on in main",
+     "sim/world/tools/town_streets_check.gd": "World's: its switch is off in the shipped data; it runs on GitHub by hand (docs/world/pending/town-streets); gets a CI step when the switch is on in main",
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 4a2e51c..fdbe133 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -323552,7 +323552,11 @@
+     {"id":"biomes-survey-valid","schema":"biomes-survey.schema.json","mutate":[{"file":"data/biomes/survey.json","set":{"/looks":true}}],"expect":null},
+     {"id":"biomes-survey-farm-range","schema":"biomes-survey.schema.json","mutate":[{"file":"data/biomes/survey.json","set":{"/farmStrong":151}}],"expect":{"rule":"maximum","pointer":"/farmStrong"}},
+     {"id":"biomes-survey-looks-missing","schema":"biomes-survey.schema.json","mutate":[{"file":"data/biomes/survey.json","del":["/looks"]}],"expect":{"rule":"required","pointer":""}},
+-    {"id":"biomes-survey-unknown-key","schema":"biomes-survey.schema.json","mutate":[{"file":"data/biomes/survey.json","set":{"/lamps":true}}],"expect":{"rule":"additionalProperties","pointer":"/lamps"}}
++    {"id":"biomes-survey-unknown-key","schema":"biomes-survey.schema.json","mutate":[{"file":"data/biomes/survey.json","set":{"/lamps":true}}],"expect":{"rule":"additionalProperties","pointer":"/lamps"}},
++    {"id":"biomes-continents-valid","schema":"biomes-continents.schema.json","mutate":[{"file":"data/biomes/continents.json","set":{"/enabled":true}}],"expect":null},
++    {"id":"biomes-continents-channel-range","schema":"biomes-continents.schema.json","mutate":[{"file":"data/biomes/continents.json","set":{"/channel":0.01}}],"expect":{"rule":"minimum","pointer":"/channel"}},
++    {"id":"biomes-continents-odds-missing","schema":"biomes-continents.schema.json","mutate":[{"file":"data/biomes/continents.json","del":["/odds"]}],"expect":{"rule":"required","pointer":""}},
++    {"id":"biomes-continents-unknown-key","schema":"biomes-continents.schema.json","mutate":[{"file":"data/biomes/continents.json","set":{"/moons":true}}],"expect":{"rule":"additionalProperties","pointer":"/moons"}}
+   ],
+   "text": [
+     {
+diff --git a/tools/schemas/biomes-continents.schema.json b/tools/schemas/biomes-continents.schema.json
+new file mode 100644
+index 0000000..7d202c6
+--- /dev/null
++++ b/tools/schemas/biomes-continents.schema.json
+@@ -0,0 +1,29 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/biomes-continents",
++  "title": "biomes.continents/1",
++  "description": "data/biomes/continents.json: broad lands parted by sea (WorldContinents). Policy: every key required, closed except notes.",
++  "type": "object",
++  "required": ["schema", "_about", "enabled", "odds", "radius", "leastWeight", "channel", "coast", "seaDepth", "lift", "core", "coreHeight", "keepAbove", "warp", "townsSecond", "citiesEach", "forcedTries"],
++  "additionalProperties": false,
++  "patternProperties": { "^_": true },
++  "properties": {
++    "schema": { "const": "biomes.continents/1" },
++    "_about": { "type": "string" },
++    "enabled": { "type": "boolean" },
++    "odds": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 4, "maxItems": 4 },
++    "radius": { "type": "array", "items": { "type": "number", "minimum": 0.3, "maximum": 3.2 }, "minItems": 4, "maxItems": 4 },
++    "leastWeight": { "type": "number", "minimum": 0.4, "maximum": 1 },
++    "channel": { "type": "number", "minimum": 0.07, "maximum": 0.5 },
++    "coast": { "type": "number", "minimum": 0.01, "maximum": 0.5 },
++    "seaDepth": { "type": "number", "minimum": 0, "maximum": 2000 },
++    "lift": { "type": "number", "minimum": 0, "maximum": 1000 },
++    "core": { "type": "number", "minimum": 0.2, "maximum": 0.9 },
++    "coreHeight": { "type": "number", "minimum": 0, "maximum": 1000 },
++    "keepAbove": { "type": "number", "minimum": 1000, "maximum": 20000 },
++    "warp": { "type": "number", "minimum": 0, "maximum": 0.4 },
++    "townsSecond": { "type": "integer", "minimum": 0, "maximum": 30 },
++    "citiesEach": { "type": "integer", "minimum": 0, "maximum": 4 },
++    "forcedTries": { "type": "integer", "minimum": 1, "maximum": 30 }
++  }
++}
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 137d57f..3a80623 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -1102,6 +1102,10 @@
+     {
+       "match": "data/biomes/survey.json",
+       "schema": "biomes-survey.schema.json"
++    },
++    {
++      "match": "data/biomes/continents.json",
++      "schema": "biomes-continents.schema.json"
+     }
+   ]
+ }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 763f5d1..ae79284 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -449,6 +449,16 @@
+       "to": true,
+       "needs": ["town_survey"]
+     },
++    {
++      "id": "continents",
++      "what": "Planets have two or three real continents with sea between them, each with its own towns (now and then one or four).",
++      "owner": "World (docs/world/pending/continents/)",
++      "file": "data/biomes/continents.json",
++      "path": ["enabled"],
++      "from": false,
++      "to": true,
++      "needs": ["planet_change"]
++    },
+     {
+       "id": "town_streets",
+       "what": "Streets are painted in every town you fly to, not only along the line the match started on.",
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 618b1ff..7f8a6c1 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -225,6 +225,8 @@
+     "step_count": 95
+   },
+   "leaveOut": {
++    "continents_count": "a count over 40 seeds, hours long; run by hand (docs/world/pending/continents)",
++    "continents_digest": "no verdict: a digest a planet, to compare two trees",
+     "survey_looks_check": "World: the survey's looks are off in main; big planets, run by hand (docs/world/pending/survey)",
+     "beam_depth_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/beam-ground)",
+     "beam_groove_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/beam-ground)",
+diff --git a/tools/world-statics.json b/tools/world-statics.json
+index 8e5f2c6..241bd94 100644
+--- a/tools/world-statics.json
++++ b/tools/world-statics.json
+@@ -314,6 +314,9 @@
+       "layingOf": "memo",
+       "gapOf": "memo"
+     },
++    "continents": {
++      "_d": "data"
++    },
+     "survey": {
+       "_d": "data",
+       "_for": "memo",
