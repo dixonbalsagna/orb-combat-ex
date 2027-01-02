@@ -1,0 +1,251 @@
+diff --git a/render/tools/shore_line_count.gd b/render/tools/shore_line_count.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..e504c3fc7454a1db5e80739bb59806f06b1a6631
+--- /dev/null
++++ b/render/tools/shore_line_count.gd
+@@ -0,0 +1,233 @@
++extends SceneTree
++## Where the drawn water of a lake or a river meets the land, against where the match's own water level does (docs/rendering/pending/shore-level/README.md). Headless. It reads the tiles as
++## the shaders do (tile_read.gdshaderinc, water.gdshaderinc) and follows every drawn cell side on which the water ends.
++##   edge    how far the drawn water's edge stands from the level's, in units along the ground and in pixels of a picture 1920 wide
++##   top     how far the drawn water's top stands from the level, at the corners under water
++## Each place is counted by today's rule and by the level's (shore_level). Ground held down in front of the fighters isn't taken into account.
++##
++##   godot --headless --path . --script res://render/tools/shore_line_count.gd -- --planets=7,4 [--spots=4]
++
++const NEAR: float = 6000.0       # units from the lens: what lies farther isn't counted
++const C: int = RenderTileField.CELLS
++
++var main: Node
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1920, 1200)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _word(name: String, other: String) -> String:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--" + name + "="):
++			return a.get_slice("=", 1)
++	return other
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	RenderTileField.steady_slice = 200000
++	var all: Array = [[], []]
++	for planet in _word("planets", "7").split(","):
++		main.start_match(4, {"p1": false, "p2": false}, {"horde": false, "intro": "skip", "planet": int(planet), "touch": 3, "planetGen": 3, "planetSize": "big"})
++		while main.host.loading() or not main._build_queue.is_empty():
++			main.frame(1.0 / 60.0)
++		for k in range(4):
++			_hold()
++		var S: SimState = main.host.S
++		var spots: Array = _spots(S, int(_word("spots", "4")))
++		print("     planet %s big, %s: %d places with a lake or a river in front of the line; the depth is kept in steps of %.1f" % [planet, "new planets" if WorldStarts.setName() == "new-planet" else "today's planets", spots.size(), RenderTileField.wet_step])
++		for x in spots:
++			for k in range(2):
++				S.fighters[k].x = SimWrap.wrap(x + (-90.0 if k == 0 else 90.0))
++				S.fighters[k].y = main.pane._tiles.field.height_at(main.pane._tiles.field.dir_at(S.fighters[k].x, 0.0, S.frame))
++				S.fighters[k].vx = 0.0
++				S.fighters[k].vy = 0.0
++			var quiet: int = 0
++			for n in range(900):
++				_hold()
++				quiet = quiet + 1 if main.pane._tiles.field.at_rest() else 0
++				if quiet >= 60:
++					break
++			var here: Vector3 = _world([0.0, 0.0, 0.0, true, main.pane._tiles.field.dir_at(x, 0.0, S.frame)], [0.0, 0.0, 0.0, true, main.pane._tiles.field.dir_at(x, 0.0, S.frame)], 0.0, main.pane._tiles)
++			print("     planet %s, x %.0f: the place itself stands at %s of 1920 x 1200 (near the middle, or this count reads another picture)" % [planet, x, main.pane.cam_rig.unproject_position(here).round()])
++			for rule in range(2):
++				var r: Dictionary = count(main.pane, rule == 1)
++				all[rule].append_array(r.px)
++				print("     planet %s, x %.0f, %s: %s%s" % [planet, x, ["today", "by the level"][rule], said(r), "" if quiet >= 60 else " (the ground wasn't finished)"])
++	for rule in range(2):
++		print("SHORE %s, all places: %s" % [["today", "by the level"][rule], _spread(all[rule], "px")])
++	quit(0 if not all[0].is_empty() else 1)
++
++
++func _hold() -> void:
++	main.host.paused = true
++	main.host.film_in = [SimIntent.new(), SimIntent.new()]
++	main.frame(1.0 / 60.0)
++
++
++## Places on the line with a lake or a river 500 to 1,100 units in front of it, far from each other.
++func _spots(S: SimState, most: int) -> Array:
++	var out: Array = []
++	var fd = main.pane._tiles.field
++	var x: float = 0.0
++	while x < SimConst.W and out.size() < most:
++		for z in [500.0, 800.0, 1100.0]:
++			var d: Vector3 = fd.dir_at(x, z, S.frame)
++			var h: float = fd.height_at(d)
++			if h > 8.0 and WorldField.recordWater(S, d.x, d.y, d.z, h - 4.0) > 20.0:
++				out.append(x)
++				x += SimConst.W / 24.0
++				break
++		x += 400.0
++	return out
++
++
++static func said(r: Dictionary) -> String:
++	return "%d sides; edge %s, %s; top %s" % [r.px.size(), _spread(r.units, "units"), _spread(r.px, "px"), _spread(r.top, "units")]
++
++
++static func _spread(a: Array, unit: String) -> String:
++	if a.is_empty():
++		return "none"
++	a.sort()
++	var over: int = 0
++	for v in a:
++		over += 1 if v > 1.0 else 0
++	return "%.1f %s in the middle, %.1f at the 95th, %.1f at most, %d in 100 over 1" % [a[a.size() / 2], unit, a[a.size() * 95 / 100], a[-1], 100 * over / a.size()]
++
++
++## What this pane draws now: {units: each edge's distance from the level's, px: the same in pixels, top: the top's from the level}.
++static func count(pane, mended: bool) -> Dictionary:
++	var out: Dictionary = {"units": [], "px": [], "top": []}
++	var tg = pane._tiles
++	var fd: RenderTileField = tg.field
++	var pv: Vector3 = tg._pv
++	for k in tg._mesh_at:
++		var o: int = tg._mesh_at[k]
++		var lay: int = int(tg._buf[o + 12])
++		if not fd.tile_wet(lay) or (fd._wets[lay] as PackedFloat32Array).is_empty():
++			continue
++		var L: int = (k >> 3) & 7
++		var n: int = RenderTileField.level_n(L)
++		var i: int = (k >> 6) & 511
++		var j: int = (k >> 15) & 511
++		var dl: int = int(tg._buf[o + 15] / 16.0)
++		var at := Vector3(tg._buf[o + 13] * 1000.0, tg._buf[o + 14] * 1000.0, 0.0)
++		var odd := Vector2(posmod(i * C, 2), posmod(j * C, 2))
++		var pts: Array = []
++		for b in range(C + 1):
++			for a in range(C + 1):
++				var d0: Vector3 = RenderTileField.node_dir(k & 7, n, i, j, a, b)
++				var mk: float = smoothstep(at.x, at.y, atan2(d0.cross(pv).length(), d0.dot(pv)) * fd.R)
++				var g := Vector2(a, b)
++				g -= Vector2(posmod(a + int(odd.x), 2), posmod(b + int(odd.y), 2)) * mk
++				# on the tile whose data it draws: its own, or a wider one's
++				var s: float = 1.0 / float(1 << (L - dl))
++				var dg := Vector2((float(i & ((1 << (L - dl)) - 1)) * C + g.x) * s + 1.0, (float(j & ((1 << (L - dl)) - 1)) * C + g.y) * s + 1.0)
++				var p: Array = _node(fd, lay, dg, mended)
++				var lo: Vector3 = RenderTileField.node_dir(k & 7, n, i, j, floori(g.x), floori(g.y))
++				var hi: Vector3 = RenderTileField.node_dir(k & 7, n, i, j, ceili(g.x), ceili(g.y))
++				p.append(lo.lerp(hi, maxf(g.x - floorf(g.x), g.y - floorf(g.y))).normalized())
++				pts.append(p)
++				if p[2] < 1.0e8 and p[3] and p[1] > p[0]:
++					out.top.append(absf(p[1] - p[2]))
++		for b in range(C + 1):
++			for a in range(C + 1):
++				if a < C:
++					_side(pts[b * (C + 1) + a], pts[b * (C + 1) + a + 1], tg, pane, out)
++				if b < C:
++					_side(pts[b * (C + 1) + a], pts[(b + 1) * (C + 1) + a], tg, pane, out)
++	return out
++
++
++## A corner as the water's shader has it: [the ground, the water's top, the level there (1e9: no water near), whether its own node is under water].
++static func _node(fd: RenderTileField, lay: int, dg: Vector2, mended: bool) -> Array:
++	var hs: PackedFloat32Array = fd._hs[lay]
++	var ws: PackedFloat32Array = fd._wets[lay]
++	var T: int = RenderTileField.TEX
++	var i0 := Vector2i(floori(dg.x), floori(dg.y))
++	var f := Vector2(dg) - Vector2(i0)
++	var h00: float = hs[_q(i0.x, i0.y, T)]
++	var h10: float = hs[_q(i0.x + 1, i0.y, T)]
++	var h01: float = hs[_q(i0.x, i0.y + 1, T)]
++	var h11: float = hs[_q(i0.x + 1, i0.y + 1, T)]
++	var h: float = h00 + f.x * (h10 - h00) + f.y * (h01 - h00) if f.x + f.y <= 1.0 else h11 + (1.0 - f.x) * (h01 - h11) + (1.0 - f.y) * (h10 - h11)
++	var ic := Vector2i(floori(dg.x + 0.5), floori(dg.y + 0.5))
++	var own: float = _kept(ws[_q(ic.x, ic.y, T)])
++	var least: float = minf(0.5, 0.5 * RenderTileField.wet_step)
++	var level: float = 1.0e9
++	var far: int = 99
++	var sum: float = 0.0
++	var wets: int = 0
++	for dy in range(-1, 2):
++		for dx in range(-1, 2):
++			var q: int = _q(ic.x + dx, ic.y + dy, T)
++			if ws[q] > 0.0 and dx * dx + dy * dy < far:
++				far = dx * dx + dy * dy
++				level = hs[q] + ws[q]
++			if _kept(ws[q]) > least:
++				sum += hs[q] + _kept(ws[q])
++				wets += 1
++	var top: float = h + own if absf(own) > least else 0.0
++	if mended and wets > 0:
++		if own > least:
++			top = sum / float(wets)
++		elif own == 0.0 and h > 0.0:
++			top = minf(sum / float(wets), h - 0.5)
++	return [h, top, level, own > least]
++
++
++static func _q(x: int, y: int, t: int) -> int:
++	return clampi(y, 0, t - 1) * t + clampi(x, 0, t - 1)
++
++
++## A depth as the picture has it: in steps, out of the two bytes.
++static func _kept(w: float) -> float:
++	var v: int = RenderTileField.wet_code(w)
++	return float(v if v < 32768 else 32768 - v) * RenderTileField.wet_step
++
++
++## One side of a cell: where the drawn water ends on it, and where the level meets the same ground.
++static func _side(p: Array, q: Array, tg, pane, out: Dictionary) -> void:
++	if p[2] > 1.0e8 or q[2] > 1.0e8 or not (p[3] or q[3]):
++		return
++	var level: float = p[2] if p[3] else q[2]
++	var was: float = _ends(p[1] - p[0], q[1] - q[0])
++	var should: float = _ends(level - p[0], level - q[0])
++	if was < 0.0 and should < 0.0:
++		return
++	var w0: float = was if was >= 0.0 else (1.0 if p[3] else 0.0)
++	var s0: float = should if should >= 0.0 else (1.0 if p[3] else 0.0)
++	var a: Vector3 = _world(p, q, w0, tg)
++	var b: Vector3 = _world(p, q, s0, tg)
++	var cam: Camera3D = pane.cam_rig
++	if cam.is_position_behind(a) or cam.is_position_behind(b) or a.distance_to(cam.global_position) > NEAR:
++		return
++	var pa: Vector2 = cam.unproject_position(a)
++	var pb: Vector2 = cam.unproject_position(b)
++	if not (Rect2(0.0, 0.0, 1920.0, 1200.0).has_point(pa) or Rect2(0.0, 0.0, 1920.0, 1200.0).has_point(pb)):
++		return
++	out.units.append(a.distance_to(b))
++	out.px.append(pa.distance_to(pb))
++
++
++## Where between two corners the water ends: 0 at the first, 1 at the second; -1 when both are wet or both dry.
++static func _ends(d0: float, d1: float) -> float:
++	if (d0 > 0.0) == (d1 > 0.0):
++		return -1.0
++	return d0 / (d0 - d1)
++
++
++## ... in the picture's own axes, as the tiles' vertex stage has it.
++static func _world(p: Array, q: Array, t: float, tg) -> Vector3:
++	var d: Vector3 = (p[4] as Vector3).lerp(q[4], t).normalized()
++	var r: float = tg._reff if tg._reff > 0.0 else tg.field.R
++	return Vector3(d.dot(tg._hd), d.dot(tg._pv), d.dot(tg._sd)) * (r + lerpf(p[0], q[0], t)) - Vector3(0.0, r, 0.0)
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 50524b30948b3703697bc23d396fa021c014e3b3..f66497df46d100298f2c3c65246c8fba2abdbc30 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -2,6 +2,7 @@
+   "_about": "The reasons and the ratchet of tools/check-scripts-table.mjs (A-CODE-04, 2026-11-14). `reasons`: a check or test script that is NOT run in CI or in the landing gate on purpose, with why (a soak, a measurement for one owner's park, a tool that needs a window): { 'path': 'reason' }. A script with no reason, not in CI and not in the gate is UNREVIEWED; `unreviewedMax` is the number of those allowed, and it only goes down as owners wire their scripts into a workflow or give a reason (the EP routes the question to each owner). A script that is run has no reason.",
+   "unreviewedMax": 0,
+   "reasons": {
++    "render/tools/shore_line_count.gd": "Rendering's count of how far the drawn edge of a lake or a river stands from the water level's own (docs/rendering/pending/shore-level): a measurement on big planets, minutes long, with no row that passes or fails; run by hand on GitHub",
+     "net/tools/late_cue_check.gd": "Netcode's: a Pile-On over a slow link, minutes long; it runs on GitHub by hand (docs/net/pending/late-warnings).",
+     "sim/input/test/pad_report_check.gd": "Controls': which pad press saves a report; it runs on GitHub by hand (docs/controls/pending/report-always) until the joined set is on main.",
+     "sim/core/tools/turned_water_check.gd": "Simulation's, for a switch that is off (data/fight/swing.json waterFollows; trial water_follows): two matches on a big planet with turns of the line; it gets its CI step in the commit that turns the row on",
