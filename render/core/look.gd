@@ -643,6 +643,7 @@ const TILE_FILL_ROOM: float = 0.5          # ... this share of that room going t
 const TILE_FILL_MAX_US: int = 6000         # ... up to this
 const TILE_FILL_STEADY_US: int = 5000      # a capture's slice (RenderTileField.steady_fill): play's at a frame of about 8 ms, on the work clock
 const TILE_STEADY_NODE_US: int = 40        # the work clock's cost of a tile node (about what one takes on the web build)
+const TILE_STEADY_PASS_US: int = 15        # ... of one a whole new tile's pass makes (RenderTileField._rows_once): what it takes beside a node on the same machine
 const TILE_STEADY_QUICK_US: int = 8        # ... of one a re-bake worked out from the bare ground its tile keeps (RenderTileField._quick_rows)
 const TILE_STEADY_HEAP_US: int = 40       # ... of one in a heap from the bare ground its tile keeps (RenderTileField._heap_node): as much as a whole read till it's been timed
 const TILE_STEADY_SKIP_US: int = 2         # ... of a node a re-bake looked at and kept

@@ -1545,6 +1545,24 @@
       "to": true
     },
     {
+      "id": "town_paint",
+      "what": "The ground of a village keeps its color once the match has started. Before, pieces of it turned gray, one after the other, as finer ground came in.",
+      "owner": "Rendering (docs/rendering/pending/town-paint)",
+      "file": "data/render/still-ground.json",
+      "path": ["townPaint"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "one_pass",
+      "what": "New ground is made more than twice as fast, and comes out the same. Fine ground is there sooner when you fly fast.",
+      "owner": "Rendering (docs/rendering/pending/one-pass)",
+      "file": "data/render/still-ground.json",
+      "path": ["onePass"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "struggle_crater",
       "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",
       "owner": "World (docs/world/struggle-meet.md); Encounter's call in sim/director/beam.gd; Combat (docs/combat/pending/struggle-crater-row)",
