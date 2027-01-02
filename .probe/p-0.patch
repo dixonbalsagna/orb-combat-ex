@@ -1,0 +1,123 @@
+diff --git a/data/director/swing.json b/data/director/swing.json
+index a7cb696..b2a0642 100644
+--- a/data/director/swing.json
++++ b/data/director/swing.json
+@@ -39,6 +39,7 @@
+   "maxDeg": 180.0,
+   "landmark": {
+     "enabled": false,
++    "warmAtLoad": false,
+     "viewHalfDeg": 25.5,
+     "minDeg": 20.0,
+     "order": ["city", "town", "peak"],
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index 03ffa1c..cfa0b07 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -219,7 +219,10 @@ class MatchJob extends RefCounted:
+ 		planetCols = WorldBiomes.planetCols   # what this match's pieces have set, bound again at the next
+ 		fineCols = WorldBiomes.fineCols
+ 		gen = WorldClimate.curGen
+-		return done and SimCore._dryStart(self)
++		var over: bool = done and SimCore._dryStart(self)
++		if over:   # the start is the one that stays (a wet one is laid again first)
++			DirSwing.warmAtLoad(S)
++		return over
+ 
+ 	## How far the start is, 0 to 1, for a loading screen: the pieces done over an estimate of them all (the head, the
+ 	## ground's slices, the smoothing, a piece a settlement, the lanes, the rest, and the pieces after the world).
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index 64ddaca..da789c1 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -126,6 +126,25 @@ static func _warm(S: SimState) -> void:
+ 	WorldLandmarks.warm(S)
+ 
+ 
++static var _loadForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on
++
++
++static func setLoadWarmForce(v: int) -> void:
++	_loadForce = v
++
++
++## The same work while the match loads (swing.json landmark.warmAtLoad): the match's job asks this once the world is laid, so the first live tick
++## finds it done. On a big new planet it is the scan for the giant peaks, which a player would otherwise sit through on a still picture. No state.
++static func warmAtLoad(S: SimState) -> void:
++	_ensure()
++	if _loadForce == 0 or (_loadForce < 0 and not bool(_d.get("landmark", {}).get("warmAtLoad", false))):
++		return
++	if on(S) and lmOn():
++		SimField.bindStep(S)
++		_warmedId = 0   # the game keeps one state for every match: its next world is warmed too
++		_warm(S)
++
++
+ ## Tools: force the landmark switch. -1 goes back to the data's.
+ static func setLmForce(v: int) -> void:
+ 	_lmForce = v
+diff --git a/sim/world/tools/landmarks_cache_check.gd b/sim/world/tools/landmarks_cache_check.gd
+index f7c1a5b..2563874 100644
+--- a/sim/world/tools/landmarks_cache_check.gd
++++ b/sim/world/tools/landmarks_cache_check.gd
+@@ -82,8 +82,48 @@ func _crater(S: SimState, i: int, depth: float, sup: int) -> int:
+ 	return WorldStore.add(S, S.bDir[3 * i], S.bDir[3 * i + 1], S.bDir[3 * i + 2], 700.0, depth, 30.0, 4.0, 0, 0, S.T, 0, sup)
+ 
+ 
++## The landmark work is done while the match loads (swing.json landmark.warmAtLoad, forced on here; --no-load-warm forces it off, and these rows
++## must then fail): after the job and before tick 1 the peak list stands, tick 1 reads no building, the match is the same to the hash either way,
++## and the next match on the same state, on another planet, is warmed too (--negative-control leaves this part alone).
++func _loadRow(sd: int, next: int) -> void:
++	var hashes: Array = []
++	var on_: int = 0 if OS.get_cmdline_user_args().has("--no-load-warm") else 1
++	var kept: SimState = null
++	for force in [on_, 0]:
++		DirSwing.setLmForce(1)
++		DirSwing.setLoadWarmForce(force)
++		WorldLandmarks.forget()
++		DirSwing._warmed = []
++		DirSwing._warmedId = 0
++		var S: SimState = SimCore.createSim()
++		var job = SimCore.beginMatch(S, sd, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": sd, "touch": 2, "planetGen": 3, "planetSize": "medium"})
++		while not job.step():
++			pass
++		var listed: bool = WorldLandmarks._pkF != null
++		var w: int = WorldLandmarks.walked
++		SimCore.step(S)
++		if hashes.is_empty():
++			ok(listed, "the peak list is made before tick 1")
++			ok(WorldLandmarks.walked == w, "tick 1 reads no building (%d read)" % (WorldLandmarks.walked - w))
++		for t in range(59):
++			SimCore.step(S)
++		hashes.append(SimHash.stateHash(S).gameplay)
++		kept = S if kept == null else kept
++	ok(hashes[0] == hashes[1], "the same match after 60 ticks with the work in the loading or in tick 1")
++	DirSwing.setLoadWarmForce(on_)
++	var before = WorldLandmarks._pkF
++	var job2 = SimCore.beginMatch(kept, next, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": next, "touch": 2, "planetGen": 3, "planetSize": "medium"})
++	while not job2.step():
++		pass
++	ok(WorldLandmarks._pkF != null and not is_same(WorldLandmarks._pkF, before), "the same state's next match has its peak list before tick 1")
++	DirSwing.setLmForce(-1)
++	DirSwing.setLoadWarmForce(-1)
++	WorldLandmarks.forget()
++
++
+ func _init() -> void:
+ 	control = OS.get_cmdline_user_args().has("--negative-control")
++	_loadRow(SEEDS[0], SEEDS[1])
+ 	var seeds: int = 2   # (CI: two of them; --seeds=8 for all)
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--seeds="):
+diff --git a/tools/schemas/director-swing.schema.json b/tools/schemas/director-swing.schema.json
+index 19c8fbd..55442d9 100644
+--- a/tools/schemas/director-swing.schema.json
++++ b/tools/schemas/director-swing.schema.json
+@@ -87,6 +87,7 @@
+       "description": "Brief 3's landmark swing (ring-any-angle/game-design.md section 16), off on main.",
+       "properties": {
+         "enabled": {"type": "boolean"},
++        "warmAtLoad": {"type": "boolean"},
+         "viewHalfDeg": {"type": "number", "minimum": 0, "maximum": 90},
+         "minDeg": {"type": "number", "minimum": 0, "maximum": 180},
+         "order": {"type": "array", "items": {"enum": ["city", "town", "peak"]}, "uniqueItems": true}
