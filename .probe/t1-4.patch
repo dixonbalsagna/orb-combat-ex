@@ -1,0 +1,208 @@
+diff --git a/render/camera/tools/pile_seen.gd b/render/camera/tools/pile_seen.gd
+new file mode 100644
+index 0000000..e8b2def
+--- /dev/null
++++ b/render/camera/tools/pile_seen.gd
+@@ -0,0 +1,202 @@
++extends SceneTree
++## How often a player sees the enemy they've finished come to rest: Pile-Ons by pile_fight.gd's script with Encounter's long slide on, each finish toward the player's own side counted (three a fight), LONG slides (the
++## finish cue says how far it's meant to slide) apart from bodies that FLY ON (hit too high to come down in view, over a roof or over water: they plough where they land). Three cameras watch the same fight: today's,
++## the slide camera (slideHold), and the slide camera with slideStays.
++##   godot --headless --path . --script res://render/camera/tools/pile_seen.gd -- [--level=1] [--planets=7,4,5,9] [--fights=10] [--size=big] [--minutes=17]
++## SEEN lines, one a finish: each camera's answer, and for a body not seen why. Whole: feet, chest, head and half a body to either side in the picture on each tick from a quarter second before the stop to a quarter
++## after. Behind a house: a standing house's front lies over its chest on one of them, reckoned from the house's box and not from the drawn picture; slide_house opens such a house, without it the body is hidden.
++## COUNT lines: whole, and whole with no house in front. BAR: two in three of the LONG ones, for each press. Exit 1 if nothing was counted. Needs slide-stays/1.
++
++const Fight := preload("res://render/camera/tools/pile_fight.gd")
++const BH := 75.0
++const EDGE := 15
++const EACH := 3
++const CAMS: Array = ["today", "slide", "slide+stays"]
++
++var level: int = 1
++var tally: Dictionary = {}   # "LONG a quick B": [finishes, whole x3, whole and no house in front x3]
++var whys: Dictionary = {}    # the same key + camera: reason -> how many
++var fought: Array = [0, 0, 0]   # ticks the player has a blow in hand for somebody else while a finished body is watched, and of them those on which somebody in that fight isn't whole, for the slide camera and with stays
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var fights: int = 10
++	var size: String = "big"
++	var minutes: float = 17.0
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",")).map(func(v): return int(v))
++		elif a.begins_with("--fights="):
++			fights = int(a.substr(9))
++		elif a.begins_with("--size="):
++			size = a.substr(7)
++		elif a.begins_with("--level="):
++			level = int(a.substr(8))
++		elif a.begins_with("--minutes="):
++			minutes = float(a.substr(10))
++	Fight.long_slide(true)
++	var t0: int = Time.get_ticks_msec()
++	var played: int = 0
++	for n in range(fights):
++		for planet in planets:
++			if float(Time.get_ticks_msec() - t0) / 60000.0 < minutes:
++				_look(planet, size, n, 2 if n % 2 == 0 else 32)
++				played += 1
++	print("pile_seen: level %d, %d of %d fights in %.1f minutes; the long slide on: %s; slide_house in this copy's data: %s" % [
++		level, played, fights * planets.size(), float(Time.get_ticks_msec() - t0) / 60000.0, DirFinish.cfg().line.slide.enabled, RenderSeeThrough.data().get("slideBody", false)])
++	var keys: Array = tally.keys()
++	keys.sort()
++	for key in keys:
++		var c: Array = tally[key]
++		for i in range(3):
++			print("COUNT level %d, %s, %s: whole in the picture %d of %d (with slide_house); whole and no house in front %d (without it)" % [level, key, CAMS[i], c[1 + i], c[0], c[4 + i]])
++			if whys.has(key + CAMS[i]):
++				print("  not seen because: %s" % str(whys[key + CAMS[i]]))
++		if key.begins_with("LONG"):
++			print("BAR level %d, %s: %d of %d with slide+stays, %s two in three" % [level, key, c[3], c[0], "at least" if 3 * int(c[3]) >= 2 * int(c[0]) else "UNDER"])
++	print("FIGHT: on %d ticks the player went for somebody else while a finished body was watched; the player, that enemy or one winding up wasn't whole on %d with the slide camera, %d with slide+stays" % fought)
++	if tally.is_empty():
++		print("FAIL no finish was counted")
++	quit(0 if not tally.is_empty() else 1)
++
++
++func _look(planet: int, size: String, n: int, held: int) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, Fight.match_seed(planet, n), {"p1": false, "p2": true}, Fight.setup(planet, size, level))
++	S.out.fx.clear()
++	if int(S.fighters[0].tier) != level:
++		print("FAIL the player starts at level %d, not %d" % [int(S.fighters[0].tier), level])
++	var rs: Array = []
++	for i in range(3):
++		var r: SplitRig = Fight.Check.like_game(i > 0)
++		r.slide_stays = i == 2
++		r.reset(S, 1280.0, 720.0)
++		rs.append(r)
++	var p: Dictionary = Fight.pad()
++	var nth: int = 0
++	var u: Dictionary = {}
++	var was: int = 0
++	var meant: Dictionary = {}   # body: how far the last finish of it is meant to slide (0: it isn't a long slide), and where the player stood at the blow
++	for t in range(3600):
++		if S.horde.over != 0 or nth >= EACH:
++			break
++		SimCore.step(S, [Fight.press(S, p, t, held), null, null, null, null])
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for e in ev:
++			if e.type == "cue" and e.kind == "horde_finish" and int(e.attacker) == 0:
++				meant[int(e.actor)] = [float(e.amount), S.fighters[0].x]
++		for r in rs:
++			r.step(S, 1280.0, 720.0, ev)
++		if u.is_empty():
++			var k: int = Fight.sent(S)
++			if k < 0 or not meant.has(k) or DirHorde._tg(S.fighters[k], DirFinish.F_AT) == was:
++				continue
++			was = DirHorde._tg(S.fighters[k], DirFinish.F_AT)
++			u = {"k": k, "at": t + 1, "f_at": was, "meant": meant[k][0], "from": meant[k][1], "stop": -1, "way": [], "near": [], "last": Vector3.ZERO, "seen": [[], [], []], "house": [[], [], []], "edge": ["", "", ""],
++				"let": [-1, -1, -1], "set": [false, false, false], "e": [{}, {}, {}], "foe": [0.0, 0.0, 0.0]}
++		var f = S.fighters[u.k]
++		if u.stop < 0:
++			if not SplitRig._sld_flies(f) or DirHorde._tg(f, DirFinish.F_AT) != u.f_at:
++				u.stop = t + 1
++				if u.way.is_empty():
++					u = {}   # (caught, or gone: it never ploughed)
++					continue
++				u["me"] = Vector2(S.fighters[0].x, S.fighters[0].y)
++				u["at_x"] = DrawnPlace.at(rs[1].current(), 0, S.fighters[0].x, S.fighters[0].y, S.fighters[0].z, CamParams.CHEST).x / 1280.0
++			else:
++				u.last = Vector3(f.x, f.y, f.z)
++				if f.slide > 0.0:
++					u.way.append(f.x)
++		var fights: bool = SplitRig._sld_fights(S, S.fighters[0], u.k)
++		if fights:
++			fought[0] += 1
++			for i in [1, 2]:
++				fought[i] += int(not rs[i]._sld_shows(S, 0))
++		if u.near.is_empty() or t % 12 == 0:
++			u.near = [true]
++			for h in S.buildings:
++				if h.alive and float(h.z) + 0.5 * float(h.d) > u.last.z and absf(SimWrap.sdx(u.last.x, h.x)) < 40.0 * BH:
++					u.near.append(h)
++		for i in range(3):
++			var fr: SplitFrame = rs[i].current()
++			var at: Array = Fight.Check._in(fr, u.last.x, u.last.y, u.last.z, 37.0)
++			u.seen[i].append(at[0])
++			u.house[i].append(_house(S, fr, u.last, u.near.slice(1)))
++			if u.stop < 0 and u.seen[i].size() > EDGE:
++				u.seen[i].pop_front()
++				u.house[i].pop_front()
++			if u.stop >= 0 and not at[0] and u.edge[i] == "":
++				u.edge[i] = at[1]
++			for e in rs[i]._sld:
++				if e.k == u.k and e.at == u.f_at:
++					u.e[i] = e
++					u.set[i] = u.set[i] or e.go > 0.0
++					if e.let and u.let[i] < 0:
++						u.let[i] = t + 1
++			u.foe[i] = maxf(u.foe[i], rs[i]._sld_foe.length()) if u.stop >= 0 or u.e[i].get("go", 0.0) > 0.0 else 0.0
++		if u.stop >= 0 and t + 1 - int(u.stop) >= EDGE:
++			nth += 1
++			_told(u, "%d:%d:%d finish %d" % [planet, n, held, nth], held)
++			u = {}
++	SimCore.dispose(S)
++
++
++## Whether a standing house's front, as a box, lies over the body's chest in this picture.
++func _house(S: SimState, fr: SplitFrame, b: Vector3, near: Array) -> bool:
++	var c: Vector2 = DrawnPlace.at(fr, 0, b.x, b.y, b.z, CamParams.CHEST)
++	for h in near:
++		if not h.alive or float(h.z) + 0.5 * float(h.d) <= b.z:
++			continue
++		var z: float = float(h.z) + 0.5 * float(h.d)
++		var gy: float = WorldTerrain.groundY(S, h.x, h.z)
++		var lo: Vector2 = DrawnPlace.at(fr, 0, float(h.x) - 0.5 * float(h.w), gy, z, 0.0)
++		var hi: Vector2 = DrawnPlace.at(fr, 0, float(h.x) + 0.5 * float(h.w), gy, z, float(h.h))
++		if c.x > minf(lo.x, hi.x) and c.x < maxf(lo.x, hi.x) and c.y > minf(lo.y, hi.y) and c.y < maxf(lo.y, hi.y):
++			return true
++	return false
++
++
++## Why camera i didn't show all of the stop, from what its own move said: the first of these that holds.
++func _why(u: Dictionary, i: int, aside: float) -> String:
++	if i == 0:
++		return "over the %s edge" % (u.edge[0] if u.edge[0] != "" else "side before the stop, an")
++	var e: Dictionary = u.e[i]
++	if e.is_empty():
++		return "the camera never took it up"
++	if u.let[i] >= 0:
++		return "let go for the player's next fight"
++	if not u.set[i]:
++		if not e.ready:
++			return "no answer yet where it stops"
++		if aside > CamParams.SLD_ASIDE:
++			return "too far, over %d bh: never set off" % int(CamParams.SLD_ASIDE)
++		return "never set off: more than the picture can hold"
++	if u.foe[i] > 0.5 * BH:
++		return "room given to an enemy about to hit"
++	return "set off, and still over the %s edge" % (u.edge[i] if u.edge[i] != "" else "side before the stop, an")
++
++
++func _told(u: Dictionary, name: String, held: int) -> void:
++	var key: String = "%s, %s" % ["LONG" if u.meant > 0.0 else "FLIES ON", "a quick B" if held == 2 else "a full hold"]
++	if not tally.has(key):
++		tally[key] = [0, 0, 0, 0, 0, 0, 0]
++	tally[key][0] += 1
++	var aside: float = absf(SimWrap.sdx(u.me.x, u.last.x)) / BH
++	var says: Array = []
++	for i in range(3):
++		var whole: bool = u.seen[i].all(func(v): return v)
++		var free: bool = not u.house[i].has(true)
++		if whole:
++			tally[key][1 + i] += 1
++			tally[key][4 + i] += int(free)
++			says.append("%s yes%s" % [CAMS[i], "" if free else " but a house in front"])
++			continue
++		var why: String = _why(u, i, aside)
++		var w: Dictionary = whys.get_or_add(key + CAMS[i], {})
++		w[why] = int(w.get(why, 0)) + 1
++		says.append("%s NO (%s%s)" % [CAMS[i], why, ", %d ticks from the stop" % (u.let[i] - u.stop) if u.let[i] >= 0 else ""])
++	print("SEEN %s %s: hit at tick %d, meant to slide %.0f bh, slid %.1f, stopped at tick %d; from the player %.1f bh aside and %.1f under at the stop, %.1f from where they stood at the blow; the player at %.2f of the width | %s" % [
++		name, key, u.at, u.meant, absf(SimWrap.sdx(u.way[0], u.way[-1])) / BH, u.stop, aside, (u.me.y - u.last.y) / BH, absf(SimWrap.sdx(u.from, u.last.x)) / BH, u.at_x, "; ".join(says)])

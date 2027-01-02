@@ -1,0 +1,179 @@
+diff --git a/render/camera/tools/pile_arms.gd b/render/camera/tools/pile_arms.gd
+index 3be26f1..866dae8 100644
+--- a/render/camera/tools/pile_arms.gd
++++ b/render/camera/tools/pile_arms.gd
+@@ -1,18 +1,18 @@
+ extends SceneTree
+ ## One stretch of a Pile-On (pile_seen.gd's STRETCH words), watched by many cameras at once: how much each swings and how many finishes it shows whole.
+ ##   godot --headless --path . --script res://render/camera/tools/pile_arms.gd -- --pile=5:2:2:big:3 --from=0.833 --hash=e128d06c030177d9 [--length=25] [--pile=... --from=... --hash=... the next stretch]
+-## FOUR lines, one a camera: the fastest sideways against the player (body heights a second, over 6 ticks), how much of the time over 6, turns back of 1 body height or more, and the finishes whole from a quarter second before
+-## the stop to a quarter after. MEETS: the EP's bars of 2 January 2027: no faster than today's camera, at most 8 in 100, at most 10 turns in 25 s, at least 5 in 7. GOES lines: each body the gentle camera and the
+-## one before it took up, with its way and whether pile_seen counts it. TEN: the 10 seconds where the gentle camera shows most finishes that today's doesn't. DRAW: today's and the gentle one, for stretch_graph.mjs.
++## The third of --pile's words is how long B is held for a last hit, ticks: the charge passes level 1 at 12, 2 at 28, 3 at 46. Without --hash any match will do, and its own is printed.
++## FOUR lines, one a camera: the fastest sideways against the player (body heights a second, over 6 ticks), how much of the time over 6, turns back of 1 body height or more, the finishes whole from a quarter second before
++## the stop to a quarter after, and enemies winding up at the player that only today's picture has whole. MEETS: none of the first three more than today's, and none of the last. ROOM: each finish's side, and the room there
++## at the hit and at the stop. TEN: the 10 seconds where the glide shows most finishes that today's doesn't. DRAW: today's and the glide, for stretch_graph.mjs.
+ ## Exit 1 if a match isn't the one asked for.
+ 
+ const Fight := preload("res://render/camera/tools/pile_fight.gd")
+ const BH := 75.0
+ const EDGE := 15
+-## name, slide_hold, slide_gentle, top, rest, begun with the blow
+-const ARMS: Array = [["today", false, false, 0.0, 0.0, false], ["slide+stays", true, false, 0.0, 0.0, false], ["gentle 12", true, true, 12.0, 0.0, true], ["gentle 10", true, true, 10.0, 0.0, true], ["gentle 15", true, true, 15.0, 0.0, true],
+-	["gentle 12 rest 2", true, true, 12.0, 2.0, true], ["gentle 15 rest 2", true, true, 15.0, 2.0, true], ["gentle 12 rest 4", true, true, 12.0, 4.0, true], ["gentle 12 late", true, true, 12.0, 0.0, false]]
+-const MAIN := 2   # the gentle camera as the data has it
++## name, and what this camera has other than today's
++const ARMS: Array = [["today", {}], ["glide 4", {"held_glide": true}], ["glide 3", {"held_glide": true, "hg_top": 3.0}], ["glide 6", {"held_glide": true, "hg_top": 6.0}]]
++const MAIN := 1   # the glide as the data has it
+ 
+ 
+ func _init() -> void:
+@@ -42,13 +42,9 @@ func _watch(q: Dictionary, secs: float) -> bool:
+ 	S.out.fx.clear()
+ 	var rs: Array = []
+ 	for a in ARMS:
+-		var r: SplitRig = Fight.Check.like_game(a[1])
+-		r.slide_stays = a[1]
+-		r.slide_gentle = a[2]
+-		if a[2]:
+-			r.slc_top = a[3]
+-			r.slc_rest = a[4]
+-			r.slc_blow = a[5]
++		var r: SplitRig = Fight.Check.like_game(false)
++		for key in a[1]:
++			r.set(key, a[1][key])
+ 		r.reset(S, 1280.0, 720.0)
+ 		rs.append(r)
+ 	var first: int = int(round(float(q.from) * 60.0)) + 1
+@@ -58,6 +54,9 @@ func _watch(q: Dictionary, secs: float) -> bool:
+ 	var took: Dictionary = {}
+ 	var flies: Dictionary = {}   # body: the finish watched now
+ 	var done: Array = []
++	var winds: Array = []   # ticks somebody winds up at the player; for each other camera, how many of them only today's has them whole
++	winds.resize(ARMS.size())
++	winds.fill(0)
+ 	var rows: Array = []
+ 	var hash_ok: bool = false
+ 	print("ARMS --pile=%s, ticks %d to %d" % [":".join(q.pile), first, last])
+@@ -76,32 +75,36 @@ func _watch(q: Dictionary, secs: float) -> bool:
+ 		var now: int = t + 1
+ 		if now == first:
+ 			var h: String = str(SimHash.stateHash(S).gameplay)
+-			hash_ok = h == q.hash
++			hash_ok = h == q.hash or q.hash == ""
++			print("  the match at its first tick: --hash=%s" % h)
+ 			if not hash_ok:
+ 				print("FAIL the match at tick %d is %s, not %s" % [now, h, q.hash])
+ 				return false
+ 		if now < first:
+ 			continue
+-		for i in [1, MAIN]:
+-			for e in rs[i]._sld:
+-				var key: String = "%d:%d:%s" % [i, e.k, e.at]
+-				if e.go > 0.0 and not took.has(key):
+-					took[key] = true
+-					var f = S.fighters[e.k]
+-					var by: int = DirHorde._tg(f, DirFinish.F_BY)
+-					print("GOES %s: tick %d (%.1f s), body %d %s, way %d (%s), to a stop told %.1f bh from the player in %d ticks, meant to slide %.0f bh" % [ARMS[i][0], now, float(now - first) / 60.0, e.k, "struck" if int(e.at) < 0 else "sent", by / 8,
+-						"counted if it ploughs" if by / 8 == DirFinish.ACROSS else "pile_seen doesn't count this way", SimWrap.sdx(S.fighters[0].x, e.to.x) / BH, int(e.stop) - S.tick, float(meant.get(int(e.k), 0.0))])
++		if rs[MAIN]._hg_began != took.get("began", 0):
++			took["began"] = rs[MAIN]._hg_began
++			print("  GLIDE begins at tick %d (%.1f s), to the %s, the player at %.2f of the width" % [now, float(now - first) / 60.0, "right" if rs[MAIN]._hg_way > 0.0 else "left", _place(rs[MAIN], S)])
++		for k in range(SimHorde.seats, S.fighters.size()):   # an enemy winding up at the player, whole in today's picture and not in another
++			var w = S.fighters[k]
++			if w.out or w.hd == null or w.hd.phase != 3 or int(S.horde.mark[k]) != 0:
++				continue
++			var ins: Array = rs.map(func(r): return Fight.Check._in(r.current(), w.x, w.y, w.z, 20.0)[0])
++			winds[0] += 1
++			for i in range(1, ARMS.size()):
++				winds[i] += int(ins[0] and not ins[i])
+ 		for k in range(SimHorde.seats, S.fighters.size()):
+ 			var f = S.fighters[k]
+ 			var at: int = 0 if f.hd == null else DirHorde._tg(f, DirFinish.F_AT)
+ 			if f.hd != null and SplitRig._sld_flies(f) and DirHorde._tg(f, DirFinish.F_BY) % 8 == 1 and DirHorde._tg(f, DirFinish.F_BY) / 8 == DirFinish.ACROSS and (not flies.has(k) or flies[k].f_at != at) and now < last - 60:
+-				flies[k] = {"k": k, "f_at": at, "at": now, "stop": -1, "slid": false, "last": Vector3.ZERO, "seen": ARMS.map(func(_a): return [])}
++				flies[k] = {"k": k, "f_at": at, "at": now, "stop": -1, "slid": false, "way": signf(f.vx), "hit": rs.map(func(r): return [_place(r, S), 1280.0 / r.current().cam_z[0] / BH]), "last": Vector3.ZERO, "seen": ARMS.map(func(_a): return [])}
+ 			if not flies.has(k):
+ 				continue
+ 			var u: Dictionary = flies[k]
+ 			if u.stop < 0:
+ 				if not SplitRig._sld_flies(f) or at != u.f_at:
+ 					u.stop = now
++					u["rest"] = rs.map(func(r): return [_place(r, S), 1280.0 / r.current().cam_z[0] / BH])
+ 					if not u.slid:
+ 						print("  body %d, sent at tick %d, never ploughed: caught, or stopped in the air" % [k, u.at])
+ 						flies.erase(k)
+@@ -115,6 +118,9 @@ func _watch(q: Dictionary, secs: float) -> bool:
+ 					u.seen[i].pop_front()
+ 			if u.stop >= 0 and now - int(u.stop) >= EDGE:
+ 				done.append([u.at, float(meant.get(k, 0.0)) > 0.0, u.seen.map(func(l): return l.all(func(v): return v)), u.stop])
++				var side: Callable = func(c): return (1.0 - c[0] if u.way > 0.0 else c[0]) * c[1]
++				print("  ROOM hit at tick %d, %s, sent to the %s, stops at tick %d, %.1f bh from the player: %s" % [u.at, "LONG" if float(meant.get(k, 0.0)) > 0.0 else "FLIES ON", "right" if u.way > 0.0 else "left", u.stop, absf(SimWrap.sdx(S.fighters[0].x, u.last.x)) / BH,
++					"; ".join(range(ARMS.size()).map(func(i): return "%s: player at %.2f at the hit, %.1f bh of room there, %.2f and %.1f at the stop, %s" % [ARMS[i][0], u.hit[i][0], side.call(u.hit[i]), u.rest[i][0], side.call(u.rest[i]), "whole" if u.seen[i].all(func(v): return v) else "not whole"]))])
+ 				flies.erase(k)
+ 		if (now - first) % 6 == 0 and now <= last:
+ 			var d: Array = [now]
+@@ -129,9 +135,9 @@ func _watch(q: Dictionary, secs: float) -> bool:
+ 			base = n
+ 		var longs: Array = done.filter(func(h): return h[1])
+ 		var whole: int = longs.filter(func(h): return h[2][i]).size()
+-		var meets: bool = n[0] <= base[0] + 0.05 and n[1] <= 8.0 and n[2] <= roundi(10.0 * secs / 25.0) and 7 * whole >= 5 * longs.size()
+-		print("FOUR %s: fastest sideways %.1f bh a second; over 6 for %.1f in 100 of the time; %d turns back; %.0f bh travelled; long slides whole %d of %d, fly-ons %d of %d; whole at ticks %s%s" % [ARMS[i][0], n[0], n[1], n[2], n[3], whole, longs.size(),
+-			done.filter(func(h): return not h[1] and h[2][i]).size(), done.size() - longs.size(), str(done.filter(func(h): return h[2][i]).map(func(h): return h[0])), "" if i == 0 else "; MEETS" if meets else "; not the bars"])
++		var meets: bool = n[0] <= base[0] + 0.05 and n[1] <= base[1] + 0.05 and n[2] <= base[2] and winds[i] == 0
++		print("FOUR %s: fastest sideways %.1f bh a second; over 6 for %.1f in 100 of the time; %d turns back; %.0f bh travelled; long slides whole %d of %d, fly-ons %d of %d; whole at ticks %s; %d glides; winding up at the player and out of this picture alone on %d of %d ticks%s" % [ARMS[i][0], n[0], n[1], n[2], n[3], whole, longs.size(),
++			done.filter(func(h): return not h[1] and h[2][i]).size(), done.size() - longs.size(), str(done.filter(func(h): return h[2][i]).map(func(h): return h[0])), rs[i].hg_n, winds[i] if i > 0 else 0, winds[0], "" if i == 0 else "; MEETS" if meets else "; not the bars"])
+ 	var best: Array = [-1, 0, 0]
+ 	for h in done:
+ 		var s0: int = maxi(first, int(h[0]) - 90)
+@@ -139,7 +145,7 @@ func _watch(q: Dictionary, secs: float) -> bool:
+ 		var more: int = inside.filter(func(g): return g[2][MAIN]).size() - inside.filter(func(g): return g[2][0]).size()
+ 		if best[0] < 0 or more > best[0]:
+ 			best = [more, s0, inside.size()]
+-	print("TEN --pile=%s --from=%.3f | %d finishes, the gentle camera shows %d more whole than today's (no hash: the first film of the pair gives it)" % [":".join(q.pile), float(best[1] - 1) / 60.0, best[2], best[0]])
++	print("TEN --pile=%s --from=%.3f | %d finishes, the glide shows %d more whole than today's (no hash: the first film of the pair gives it)" % [":".join(q.pile), float(best[1] - 1) / 60.0, best[2], best[0]])
+ 	print("DRAW finishes %s" % JSON.stringify(done.map(func(h): return [h[0], h[1]])))
+ 	for d in rows:
+ 		print("DRAW %d %.2f %.2f %.2f %.2f %.2f %.2f" % ([d[0]] + d[1] + d[1 + MAIN]))
+@@ -147,6 +153,11 @@ func _watch(q: Dictionary, secs: float) -> bool:
+ 	return hash_ok
+ 
+ 
++## The player's place across this camera's picture, a share of its width.
++static func _place(r: SplitRig, S: SimState) -> float:
++	return DrawnPlace.at(r.current(), 0, S.fighters[0].x, S.fighters[0].y, S.fighters[0].z, CamParams.CHEST).x / 1280.0
++
++
+ ## [fastest, bh a second; share of the time over 6, in 100; turns back of 1 bh or more; bh travelled], from the middle's place every 6 ticks.
+ static func _swing(l: Array) -> Array:
+ 	var most: float = 0.0
+diff --git a/render/camera/tools/pile_seen.gd b/render/camera/tools/pile_seen.gd
+index d63cb5e..9e63640 100644
+--- a/render/camera/tools/pile_seen.gd
++++ b/render/camera/tools/pile_seen.gd
+@@ -121,7 +121,8 @@ func _look(planet: int, size: String, n: int, held: int) -> void:
+ 			if k < 0 or not meant.has(k) or DirHorde._tg(S.fighters[k], DirFinish.F_AT) == was:
+ 				continue
+ 			was = DirHorde._tg(S.fighters[k], DirFinish.F_AT)
+-			u = {"k": k, "at": t + 1, "f_at": was, "meant": meant[k][0], "from": meant[k][1], "stop": -1, "way": [], "near": [], "last": Vector3.ZERO, "seen": [[], [], []], "house": [[], [], []], "edge": ["", "", ""],
++			var f0 = S.fighters[k]
++			u = {"k": k, "at": t + 1, "f_at": was, "meant": meant[k][0], "from": meant[k][1], "stop": -1, "way": [], "near": [], "last": Vector3.ZERO, "seen": [[], [], []], "house": [[], [], []], "edge": ["", "", ""], "p0": DrawnPlace.at(rs[0].current(), 0, S.fighters[0].x, S.fighters[0].y, S.fighters[0].z, CamParams.CHEST).x / 1280.0, "way": "right" if f0.vx > 0.0 else "left",
+ 				"let": [-1, -1, -1], "set": [false, false, false], "e": [{}, {}, {}], "foe": [0.0, 0.0, 0.0]}
+ 		var f = S.fighters[u.k]
+ 		if u.stop < 0:
+@@ -131,6 +132,7 @@ func _look(planet: int, size: String, n: int, held: int) -> void:
+ 					u = {}   # (caught, or gone: it never ploughed)
+ 					continue
+ 				u["me"] = Vector2(S.fighters[0].x, S.fighters[0].y)
++				u["p1"] = DrawnPlace.at(rs[0].current(), 0, S.fighters[0].x, S.fighters[0].y, S.fighters[0].z, CamParams.CHEST).x / 1280.0
+ 				u["at_x"] = DrawnPlace.at(rs[1].current(), 0, S.fighters[0].x, S.fighters[0].y, S.fighters[0].z, CamParams.CHEST).x / 1280.0
+ 			else:
+ 				u.last = Vector3(f.x, f.y, f.z)
+@@ -245,5 +247,5 @@ func _told(u: Dictionary, name: String, held: int) -> void:
+ 		var w: Dictionary = whys.get_or_add(key + CAMS[i], {})
+ 		w[why] = int(w.get(why, 0)) + 1
+ 		says.append("%s NO (%s%s)" % [CAMS[i], why, ", %d ticks from the stop" % (u.let[i] - u.stop) if u.let[i] >= 0 else ""])
+-	print("SEEN %s %s: hit at tick %d, meant to slide %.0f bh, slid %.1f, stopped at tick %d; from the player %.1f bh aside and %.1f under at the stop, %.1f from where they stood at the blow; the player at %.2f of the width | %s" % [
+-		name, key, u.at, u.meant, absf(SimWrap.sdx(u.way[0], u.way[-1])) / BH, u.stop, aside, (u.me.y - u.last.y) / BH, absf(SimWrap.sdx(u.from, u.last.x)) / BH, u.at_x, "; ".join(says)])
++	print("SEEN %s %s: hit at tick %d, meant to slide %.0f bh, slid %.1f, stopped at tick %d; from the player %.1f bh aside and %.1f under at the stop, %.1f from where they stood at the blow; the player at %.2f of the width; sent to the %s, and in today's picture the player at %.2f of the width at the hit and %.2f at the stop | %s" % [
++		name, key, u.at, u.meant, absf(SimWrap.sdx(u.way[0], u.way[-1])) / BH, u.stop, aside, (u.me.y - u.last.y) / BH, absf(SimWrap.sdx(u.from, u.last.x)) / BH, u.at_x, u.way, u.p0, u.p1, "; ".join(says)])

@@ -1,0 +1,195 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index bd051a8..3e59b73 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -22,6 +22,8 @@
+     "_cleanZoom": "off; clean-zoom (docs/camera/pending/second-match): a match opens at its own size instead of easing in from the size the last one ended at",
+     "slideHold": false,
+     "_slideHold": "off; slide-hold (docs/camera/pending/slide-hold): when a player finishes an enemy along the ground in a Pile-On, the picture goes over once, eased, so that the place where the enemy stops is in it with the player, stays a moment and goes back. No wider for it, and the player always stays in it.",
++    "heldGlide": false,
++    "_heldGlide": "off; held-glide (docs/camera/pending/held-glide): with one player in a Pile-On, while B is held past its first level the picture glides so that the side the blow sends to has room, slowly and once a charge, until the player is in the middle",
+     "slideStays": false,
+     "_slideStays": "off; slide-stays (docs/camera/pending/slide-stays), with slideHold only: when the player goes for somebody else, the picture stays over for the slide as long as the player, that enemy and anybody winding up at the player are whole in it. Off, it lets go at once",
+     "calmBrawl": false,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 87fd640..ea3cf7f 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["held_glide", "slide_camera", "slide_stays", "clean_zoom", "town_streets", "start_level_mark", "plough_ground", "join_own", "cut_aim", "door_whole", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "one_pass", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter", "report_notice"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 9b1332e..4e34294 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -609,6 +609,10 @@ const LUNGE_BOX_Y1: float = 0.85
+ const LUNGE_EASE: float = 16.0        # ... the most pace the picture takes up a second, each second, screen widths (1) ...
+ const LUNGE_EASE_GENTLE: float = 10.0 # ... and the gentler one (2): below 16 the picture fell behind and snapped more (2.0 a minute against 0.7)
+ const TOP_EASE: float = 6.0           # Orb's top-speed dial (SplitRig.pile_top_speed): the picture is brought down to it no faster than this, widths a second each second (0.1 a tick, under a hard start's 0.183)
++const HG_TOP: float = 4.0              # held-glide: while a charged B is held the picture glides at this many body heights a second at most, what it does against the player without it counted in ...
++const HG_EASE: float = 0.35            # ... after this many seconds of easing in, and out again
++const HG_FROM: float = 0.05            # ... only for a player further than this share of the width on the finish's side of the middle
++const HG_ROOM: float = 1.0             # ... and an enemy winding up at the player keeps this many body heights beside them, or it stops
+ const POC_STILL_X0: float = 0.38      # pile-on-calm: a seat's still box across the picture (shares of the width) ...
+ const POC_STILL_X1: float = 0.62
+ const POC_STILL_Y0: float = 0.55      # ... and up and down (shares of the height; the fighter plane is at PLANE_Y)
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 21d1db2..cb3ac03 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -1095,6 +1095,9 @@ func _as_new() -> void:
+ 	_sld_foe_v = Vector4.ZERO
+ 	_sld_at = Vector2.ZERO
+ 	_sld_at_t = -9
++	_hg_v = 0.0
++	_hg_way = 1.0
++	_hg_began = 0
+ 	_sld_was = {}
+ 	_sld_ev = []
+ 	_wb_now = Vector2.ZERO
+@@ -4924,6 +4927,66 @@ static func _poc_axis(err: float, v: float, gv: float, cap: float) -> float:
+ 	return v + clampf((vd - v) * 4.0 * CamParams.POC_OMEGA, -cap, cap) * DT   # (4 omega: critically damped, no overshoot to turn back from)
+ 
+ 
++## held-glide: the glide's speed now, units a second, to the right. While player one's B is held past the charge's first level, the picture goes over so that the side the blow sends to gets room, until the player is in its
++## middle. One glide a charge: its side is read as it begins, and a stick that changes its mind doesn't turn it. It eases out as B is let go, and stops at once where somebody winding up at the player would leave the picture.
++func _hg_tick(S: SimState) -> float:
++	var s: int = -1
++	for k in range(mini(SimHorde.seats, S.fighters.size())):
++		if not S.fighters[k].out:
++			s = k
++			break
++	if s < 0 or _shown == null or _shown.sep > 0.0:
++		_hg_v = 0.0
++		return 0.0
++	var P = S.fighters[s]
++	var on: bool = P.hd != null and DirHorde.chargeOn() and DirHorde._tg(P, DirHorde.T_CH) != 0 and DirHorde._tg(P, DirHorde.T_CK) == 2 and not DirHorde._heldGo(P) and P.input != null and P.input.sigHeld
++	var began: int = DirHorde._tg(P, DirHorde.T_CH) if on else 0
++	var place: float = DrawnPlace.at(_shown, 0, P.x, P.y, P.z, CamParams.CHEST).x / vw - 0.5
++	if on and began != _hg_began and _hg_v == 0.0 and DirBrawl._now(S) - (began - 1) >= int(DirBeamMove.strikeCfg().stageTicks[0]):
++		var way: float = _hg_side(S, P, s)
++		if way != 0.0 and way * place > CamParams.HG_FROM:   # (asked again each tick of the charge until it goes)
++			_hg_began = began
++			_hg_way = way
++			hg_n += 1
++	on = on and began == _hg_began
++	var bh: float = CamParams.BODY_H
++	var acc: float = hg_top * bh / CamParams.HG_EASE
++	var left: float = maxf(_hg_way * place * vw / maxf(float(_shown.cam_z[0]), 0.001), 0.0) if on else 0.0
++	var own: float = _hg_way * (_poc_vel.x + _poc_gv.x - float(P.vx))   # (how fast the picture already goes that way past the player)
++	var to: float = minf(sqrt(2.0 * acc * left), maxf(hg_top * bh - maxf(own, 0.0), 0.0))
++	_hg_v = move_toward(_hg_v, to, acc * DT)
++	if _hg_v > 0.0 and _hg_leaves(S, s):
++		_hg_v = 0.0
++	return _hg_way * _hg_v
++
++
++## ... the side the blow in the making sends its target to: 1 right, -1 left, 0 straight up or down, or nobody to hit.
++func _hg_side(S: SimState, P, s: int) -> float:
++	if not DirHorde.hasTarget(P):
++		return 0.0
++	var M = S.fighters[int(S.horde.mark[s])]
++	if M.out:
++		return 0.0
++	var q: int = DirFinish.ask(S, P, M, 0)
++	if q == DirFinish.UP or q == DirFinish.SPIKE:
++		return 0.0
++	return DirFinish._hx(P, M) * (-1.0 if q == DirFinish.ASK_AWAY else 1.0)
++
++
++## ... whether somebody winding up at player s is in the picture and about to leave it on the side it goes away from.
++func _hg_leaves(S: SimState, s: int) -> bool:
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out or f.hd == null or f.hd.phase != 3 or int(S.horde.mark[k]) != s:
++			continue
++		var z: float = float(_shown.cam_z[0])
++		var at: float = DrawnPlace.at(_shown, 0, f.x, f.y, f.z, CamParams.CHEST).x
++		var gap: float = (at if _hg_way > 0.0 else vw - at) / z   # (units to the edge that comes nearer)
++		if gap > -CamParams.BODY_H and gap < (CamParams.HG_ROOM + CamParams.SLD_LIES) * CamParams.BODY_H:
++			return true
++	return false
++
++
+ ## pile-on-calm: whether the switch acts now: a horde match with one seat in it (two players keep the rig as it was until fix 2:
+ ## docs/camera/pile-on-camera.md).
+ func _poc_on() -> bool:
+@@ -6125,6 +6188,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 				vt *= k
+ 		_top_was = vt.length()
+ 	_poc_pos = Vector3(SimWrap.wrap(_poc_pos.x + (_poc_vel.x + _poc_gv.x) * DT), _poc_pos.y + (_poc_vel.y + _poc_gv.y) * DT, _poc_pos.z + _poc_vel.z * DT)
++	if held_glide and not two and not (_sld_by.length() > 1.0):
++		var by: float = _hg_tick(S) * DT
++		_poc_pos.x = SimWrap.wrap(_poc_pos.x + by)   # (the follower's own place and its goal alike: it has nothing to take back, and the player is in their still box)
++		_poc_goal.x = SimWrap.wrap(_poc_goal.x + by)
+ 	if two:
+ 		# neither player is ever let out: wide enough for both first, then the same least move for each below
+ 		var need: float = _two_need()
+@@ -7470,6 +7537,12 @@ var _cb_way_t: float = -100.0
+ var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
+ var slide_hold: bool = CamPlaces.piece("slideHold")   # slide-hold (CamParams.SH_*; data/camera/swing.json pieces, off): the picture goes over to where somebody a player sent along the ground stops: _sld_tick
+ var _sld: Array = []                      # ... the slides it knows, one a finished body, from the leaving until the picture is back
++var held_glide: bool = CamPlaces.piece("heldGlide")   # held-glide (docs/camera/pending/held-glide; off), a Pile-On with one player in it: _hg_tick
++var hg_top: float = CamParams.HG_TOP      # ... body heights a second (a tool tries others)
++var hg_n: int = 0                         # ... how many there were (for the checks)
++var _hg_v: float = 0.0                    # ... its speed, units a second, to the side it goes, that side, and the charge it's for (DirHorde.T_CH)
++var _hg_way: float = 1.0
++var _hg_began: int = 0
+ var slide_stays: bool = CamPlaces.piece("slideStays")   # slide-stays (docs/camera/pending/slide-stays; off), with slide_hold: it lets go for the player's next fight only once they, that enemy or one winding up at them isn't whole in the picture
+ var sld_two: bool = false                 # ... with two players in the Pile-On as well (checks only: the EP, 2 January 2027, one player until two are counted)
+ var sld_lets: bool = true                 # ... and lets go when the player goes for somebody else (a check turns it off)
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 9e2cdfd..51594a0 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -52,9 +52,10 @@ const SETTINGS: Array = [
+ 	"launch_room_sides", "launch_room_wide", "calm_sweep", "pile_top_speed", "lunge_gentle", "pile_calm", "roof_look", "juggle_look", "jug_lead", "jug_lean_v", "wind_move",
+ 	"reveal_high", "pitch_ease", "focus_ease", "two_lead", "calm_panes", "pane_open_hold", "pane_up", "curve", "curve_one", "calm_two", "target_frame", "reduced_pan_cap",
+ 	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager",
+-	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole", "throw_soon", "join_own", "cut_aim", "door_whole", "slide_stays", "sld_two"
++	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole", "throw_soon", "join_own", "cut_aim", "door_whole", "slide_stays", "sld_two", "held_glide", "hg_top"
+ ]
+ const COUNTS: Array = [
++	"hg_n",
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
+ 	"double_panels", "brawl_focus_ticks", "last_stand_shots", "intro_cuts", "panels", "layout_calm_holds", "panels_dropped", "panel_log", "inset_cuts", "inset_log", "turn_cuts",
+ 	"carries", "whips", "arrivals", "ant_starts", "angle_shots", "sells", "rally_links", "rally_turns", "peak_shots", "scape_shots", "keep_human_ticks", "keep_human_v_ticks",
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 5bc565c..1df7bc1 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -33,6 +33,7 @@
+         "cleanZoom": { "type": "boolean" },
+         "slideHold": { "type": "boolean" },
+         "slideStays": { "type": "boolean" },
++        "heldGlide": { "type": "boolean" },
+         "pileOnCalm": { "type": "boolean" },
+         "swingView": { "type": "boolean" },
+         "peakLaunch": { "type": "boolean" },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 4522919..8f8531e 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -559,6 +559,16 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "held_glide",
++      "what": "In Pile-On, while you hold B to charge, the picture glides gently so there is room on the side you will send the enemy to.",
++      "owner": "Camera (docs/camera/pending/held-glide)",
++      "needs": ["pile_on_calm", "pile_charge"],
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "heldGlide"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "slide_camera",
+       "what": "In Pile-On, when you finish an enemy along the ground, the picture glides over to where they stop, with you still in it, and then comes back to you.",

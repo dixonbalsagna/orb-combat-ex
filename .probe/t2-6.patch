@@ -1,0 +1,91 @@
+diff --git a/render/camera/tools/pile_seen.gd b/render/camera/tools/pile_seen.gd
+index f960f4e..d63cb5e 100644
+--- a/render/camera/tools/pile_seen.gd
++++ b/render/camera/tools/pile_seen.gd
+@@ -3,7 +3,8 @@ extends SceneTree
+ ## finish cue says how far it's meant to slide) apart from bodies that FLY ON (hit too high to come down in view, over a roof or over water: they plough where they land). Three cameras watch the same fight: today's,
+ ## the slide camera (slideHold), and the slide camera with slideStays.
+ ##   godot --headless --path . --script res://render/camera/tools/pile_seen.gd -- [--level=1] [--planets=7,4,5,9] [--fights=10] [--size=big] [--minutes=17] [--film=25]
+-## --film: every finish of each fight is watched, and the STRETCH line names the so many seconds with the most of them, in moment_film.gd's words, from a second and a half before the first.
++## --film: every finish of each fight is watched, and the STRETCH line names the so many seconds with the most of them, in moment_film.gd's words, from a second and a half before the first. SHORT: the same for the best SHORT seconds, for the film.
++## DRAW lines: every 6 ticks of the stretch, for today's camera and for slide+stays, the picture's middle from the player (to the right and up) and its width, body heights. .private/camera/stretch_graph.mjs draws them.
+ ## SEEN lines, one a finish: each camera's answer, and for a body not seen why. Whole: feet, chest, head and half a body to either side in the picture on each tick from a quarter second before the stop to a quarter
+ ## after. Behind a house: a standing house's front lies over its chest on one of them, reckoned from the house's box and not from the drawn picture; slide_house opens such a house, without it the body is hidden.
+ ## COUNT lines: whole, and whole with no house in front. BAR: two in three of the LONG ones, for each press. Exit 1 if nothing was counted. Needs slide-stays/1.
+@@ -16,7 +17,8 @@ const CAMS: Array = ["today", "slide", "slide+stays"]
+ 
+ var level: int = 1
+ var film: float = 0.0
+-var stretch: Dictionary = {}   # the best so far
++var stretch: Dictionary = {}   # the best so far: length in seconds -> {worth, says, rows, hits}
++const SHORT := 10.0
+ var tally: Dictionary = {}   # "LONG a quick B": [finishes, whole x3, whole and no house in front x3]
+ var whys: Dictionary = {}    # the same key + camera: reason -> how many
+ var fought: Array = [0, 0, 0]   # ticks the player has a blow in hand for somebody else while a finished body is watched, and of them those on which somebody in that fight isn't whole, for the slide camera and with stays
+@@ -62,7 +64,12 @@ func _init() -> void:
+ 		if key.begins_with("LONG"):
+ 			print("BAR level %d, %s: %d of %d with slide+stays, %s two in three" % [level, key, c[3], c[0], "at least" if 3 * int(c[3]) >= 2 * int(c[0]) else "UNDER"])
+ 	if film > 0.0:
+-		print(("STRETCH %s" % stretch.says) if not stretch.is_empty() else "NONE: no stretch")
++		print(("STRETCH %s" % stretch[film].says) if stretch.has(film) else "NONE: no stretch")
++		print(("SHORT %s" % stretch[SHORT].says) if stretch.has(SHORT) else "NONE: no short stretch")
++		if stretch.has(film):
++			print("DRAW finishes %s" % JSON.stringify(stretch[film].hits))
++			for d in stretch[film].rows:
++				print("DRAW %d %.2f %.2f %.2f %.2f %.2f %.2f" % d)
+ 	print("FIGHT: on %d ticks the player went for somebody else while a finished body was watched; the player, that enemy or one winding up wasn't whole on %d with the slide camera, %d with slide+stays" % fought)
+ 	if tally.is_empty():
+ 		print("FAIL no finish was counted")
+@@ -86,6 +93,7 @@ func _look(planet: int, size: String, n: int, held: int) -> void:
+ 	var u: Dictionary = {}
+ 	var was: int = 0
+ 	var marks: Array = []        # --film: [tick, the match's hash] every ten ticks
++	var rows: Array = []         # ... and every 6 ticks: [tick, and for today's camera and slide+stays the middle from the player, to the right and up, and the width]
+ 	var hits: Array = []         # ... and the finishes: [tick, LONG or not, whole with slide+stays, with today's]
+ 	var meant: Dictionary = {}   # body: how far the last finish of it is meant to slide (0: it isn't a long slide), and where the player stood at the blow
+ 	for t in range(3600):
+@@ -100,6 +108,12 @@ func _look(planet: int, size: String, n: int, held: int) -> void:
+ 				meant[int(e.actor)] = [float(e.amount), S.fighters[0].x]
+ 		for r in rs:
+ 			r.step(S, 1280.0, 720.0, ev)
++		if film > 0.0 and t % 6 == 0:
++			var d: Array = [t + 1]
++			for i in [0, 2]:
++				var c: SplitFrame = rs[i].current()
++				d.append_array([SimWrap.sdx(S.fighters[0].x, c.cam_x[0]) / BH, (c.cam_y[0] - S.fighters[0].y) / BH, 1280.0 / c.cam_z[0] / BH])
++			rows.append(d)
+ 		if film > 0.0 and t % 10 == 0:
+ 			marks.append([t + 1, str(SimHash.stateHash(S).gameplay)])
+ 		if u.is_empty():
+@@ -155,24 +169,25 @@ func _look(planet: int, size: String, n: int, held: int) -> void:
+ 			_told(u, "%d:%d:%d finish %d" % [planet, n, held, nth], held)
+ 			u = {}
+ 	if film > 0.0:
+-		_stretch(hits, marks, S.tick, "%d:%d:%d:%s:%d" % [planet, n, held, size, level])
++		for secs in [film, SHORT]:
++			_stretch(hits, marks, rows, secs, S.tick, "%d:%d:%d:%s:%d" % [planet, n, held, size, level])
+ 	SimCore.dispose(S)
+ 
+ 
+ ## The stretch of this fight with the most finishes in it, whole within the fight; the one with more long slides where two have as many.
+-func _stretch(hits: Array, marks: Array, ends: int, words: String) -> void:
++func _stretch(hits: Array, marks: Array, rows: Array, secs: float, ends: int, words: String) -> void:
+ 	for h in hits:
+ 		var from: Array = []
+ 		for m in marks:
+ 			if int(m[0]) <= int(h[0]) - 90:
+ 				from = m
+-		if from.is_empty() or int(from[0]) + int(film * 60.0) > ends:
++		if from.is_empty() or int(from[0]) + int(secs * 60.0) > ends:
+ 			continue
+-		var has: Array = hits.filter(func(q): return int(q[0]) > int(from[0]) and int(q[0]) <= int(from[0]) + int(film * 60.0) - 120)
++		var has: Array = hits.filter(func(q): return int(q[0]) > int(from[0]) and int(q[0]) <= int(from[0]) + int(secs * 60.0) - 120)
+ 		var longs: int = has.filter(func(q): return q[1]).size()
+ 		var worth: float = has.size() + 0.01 * longs
+-		if stretch.is_empty() or worth > float(stretch.worth):
+-			stretch = {"worth": worth, "says": "--pile=%s --from=%.3f --hash=%s | %.0f s, %d finishes, %d of them long slides; at ticks %s; whole in the picture %d with slide+stays, %d with today's" % [words, float(int(from[0]) - 1) / 60.0, from[1], film, has.size(), longs,
++		if not stretch.has(secs) or worth > float(stretch[secs].worth):
++			stretch[secs] = {"worth": worth, "hits": has, "rows": rows.filter(func(d): return int(d[0]) >= int(from[0]) and int(d[0]) <= int(from[0]) + int(secs * 60.0)), "says": "--pile=%s --from=%.3f --hash=%s | %.0f s, %d finishes, %d of them long slides; at ticks %s; whole in the picture %d with slide+stays, %d with today's" % [words, float(int(from[0]) - 1) / 60.0, from[1], secs, has.size(), longs,
+ 				str(has.map(func(q): return q[0])), has.filter(func(q): return q[2]).size(), has.filter(func(q): return q[3]).size()]}
+ 
+ 
