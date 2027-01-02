@@ -786,6 +786,15 @@
       "to": true
     },
     {
+      "id": "landing_reach",
+      "what": "A body hitting the ground brings down houses far from where it lands",
+      "owner": "World (docs/world/pending/landing-reach/)",
+      "file": "data/biomes/contact.json",
+      "path": ["area", "reach", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "throw_before",
       "what": "Thrown out of a crater, the aim misreads the ground and can drive the body into the floor",
       "owner": "World (docs/world/pending/trial-rows-throws/)",
