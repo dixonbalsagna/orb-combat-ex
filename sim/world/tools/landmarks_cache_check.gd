@@ -82,8 +82,48 @@ func _crater(S: SimState, i: int, depth: float, sup: int) -> int:
 	return WorldStore.add(S, S.bDir[3 * i], S.bDir[3 * i + 1], S.bDir[3 * i + 2], 700.0, depth, 30.0, 4.0, 0, 0, S.T, 0, sup)
 
 
+## The landmark work is done while the match loads (swing.json landmark.warmAtLoad, forced on here; --no-load-warm forces it off, and these rows
+## must then fail): after the job and before tick 1 the peak list stands, tick 1 reads no building, the match is the same to the hash either way,
+## and the next match on the same state, on another planet, is warmed too (--negative-control leaves this part alone).
+func _loadRow(sd: int, next: int) -> void:
+	var hashes: Array = []
+	var on_: int = 0 if OS.get_cmdline_user_args().has("--no-load-warm") else 1
+	var kept: SimState = null
+	for force in [on_, 0]:
+		DirSwing.setLmForce(1)
+		DirSwing.setLoadWarmForce(force)
+		WorldLandmarks.forget()
+		DirSwing._warmed = []
+		DirSwing._warmedId = 0
+		var S: SimState = SimCore.createSim()
+		var job = SimCore.beginMatch(S, sd, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": sd, "touch": 2, "planetGen": 3, "planetSize": "medium"})
+		while not job.step():
+			pass
+		var listed: bool = WorldLandmarks._pkF != null
+		var w: int = WorldLandmarks.walked
+		SimCore.step(S)
+		if hashes.is_empty():
+			ok(listed, "the peak list is made before tick 1")
+			ok(WorldLandmarks.walked == w, "tick 1 reads no building (%d read)" % (WorldLandmarks.walked - w))
+		for t in range(59):
+			SimCore.step(S)
+		hashes.append(SimHash.stateHash(S).gameplay)
+		kept = S if kept == null else kept
+	ok(hashes[0] == hashes[1], "the same match after 60 ticks with the work in the loading or in tick 1")
+	DirSwing.setLoadWarmForce(on_)
+	var before = WorldLandmarks._pkF
+	var job2 = SimCore.beginMatch(kept, next, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": next, "touch": 2, "planetGen": 3, "planetSize": "medium"})
+	while not job2.step():
+		pass
+	ok(WorldLandmarks._pkF != null and not is_same(WorldLandmarks._pkF, before), "the same state's next match has its peak list before tick 1")
+	DirSwing.setLmForce(-1)
+	DirSwing.setLoadWarmForce(-1)
+	WorldLandmarks.forget()
+
+
 func _init() -> void:
 	control = OS.get_cmdline_user_args().has("--negative-control")
+	_loadRow(SEEDS[0], SEEDS[1])
 	var seeds: int = 2   # (CI: two of them; --seeds=8 for all)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="):
