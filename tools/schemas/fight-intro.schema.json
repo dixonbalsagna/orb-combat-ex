@@ -28,6 +28,8 @@
       "exclusiveMinimum": 0,
       "description": "The height a fighter falls from."
     },
+    "manyStarts": {"type": "object", "required": ["on", "startHeightMax"], "additionalProperties": false, "properties": {"on": {"type": "boolean"}, "startHeightMax": {"type": "number", "minimum": 0}}},
+    "_manyStarts": {"type": "string"},
     "craterEnergy": {
       "type": "number",
       "minimum": 0,

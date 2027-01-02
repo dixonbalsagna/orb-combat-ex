@@ -81,6 +81,10 @@ static func startWet(S: SimState) -> float:
 ## the arena one of the planet's baked ones, the same job lays the match again on the next in the pick's order (DRY_TRIES at
 ## most), else on the shallowest seen. A dry start is only read. False: the job goes on.
 static func _dryStart(J: MatchJob) -> bool:
+	if J.S.startAir > 0.0:   # a start in the air is over the water, not in it: the asked place stands
+		J.S.startWet = 0.0
+		J.S.startMoved = 0
+		return true
 	if J.last < 0:
 		var wet: float = startWet(J.S)
 		if J.at == 0:
@@ -423,6 +427,7 @@ static func _mSetupsC(J: MatchJob) -> void:
 	SimPause.reset(S)        # Q10: the pause bank
 	SimShots.reset(S)        # no shots in flight
 	SimHorde.setup(S, setup)   # the horde's run and each body's part; away bodies parked (after the floor's start above, which would set them down)
+	S.startAir = SimIntro.airHeight(setup)   # a start in the air (data/fight/intro.json manyStarts): the intro places it
 	J.phase = 6
 
 

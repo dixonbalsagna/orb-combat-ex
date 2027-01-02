@@ -100,6 +100,7 @@ class Game:
 	var buildFrames: int = BUILD_FRAMES
 	var aura: Dictionary = {}     # this PC's player's look (the aura row), as main.gd's HUD would give it
 	var progressOn: bool = false   # the build-progress row: this game says how far its build is (main.gd's lan_build_progress)
+	var deafTo: String = ""   # this PC was built without this setup key: it carries it and its sim never reads it
 	var bendWorld: bool = false   # this PC's world comes out different (the world failure)
 	var ended: int = 0
 	var held: bool = false        # the held rows: SimHost.paused, as main.gd keeps it from the HUD's signals (_hold_for_overlay and the pause menu's)
@@ -156,7 +157,11 @@ class Game:
 		if left > 0:
 			left -= 1
 			if left == 0:
-				SimCore.newMatch(host.S, int(job[0]), job[1], job[2])
+				var read: Dictionary = job[2]
+				if deafTo != "":
+					read = read.duplicate(true)
+					read.erase(deafTo)
+				SimCore.newMatch(host.S, int(job[0]), job[1], read)
 				host.setup_used = (job[2] as Dictionary).duplicate(true)
 				if bendWorld:
 					var b = host.S.base
@@ -411,6 +416,9 @@ func _initialize() -> void:
 			["world", {"bend": true}], ["slow", {"tamper": "slow"}]]:
 		await _failureRow(String(r[0]), r[1])
 	await _outOfStepRow()
+	await _startHeightRow()
+	ok(NetOffer.check(NetOffer.of(1, {}, {})) == "" and NetOffer.check(NetOffer.of(1, {}, {"places": 6})) != "",
+		"the other PC's setup may not name the number of enemy places: it is each PC's own data")
 	for mode in [ONE_ON_ONE, PILE_ON]:
 		await _againRow(mode)
 	await _heldHostRow()
@@ -714,6 +722,30 @@ func _inMatch(hookH: Callable = Callable(), hookJ: Callable = Callable(), opts: 
 	_row(j.hud, "start")
 	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
 	return [h, j]
+
+
+## Many starts: the host's offer carries "startHeight", so both PCs start at it. The control: a joiner built without the
+## number keeps the key and starts on the ground, and is refused with the two-worlds card.
+func _startHeightRow() -> void:
+	var mode: Dictionary = {"horde": false, "manyStarts": true, "startHeight": 60}
+	for deaf in [false, true]:
+		var p: Array = await _join({"mode": mode})
+		var h: PC = p[0]
+		var j: PC = p[1]
+		if deaf:
+			j.game.deafTo = "startHeight"
+		_row(j.hud, "game:" + String(p[2]))
+		_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
+		_row(j.hud, "start")
+		_frames([h, j], 400, func() -> bool: return (h.hud.lan.in_match and j.hud.lan.in_match) or (h.hud.lan.card == "failed" and j.hud.lan.card == "failed"))
+		if not deaf:
+			var high: float = h.game.host.S.startAir
+			ok(h.hud.lan.in_match and j.hud.lan.in_match and high > 0.0 and j.game.host.S.startAir == high,
+				"a start in the air: both PCs are in the match, at one height (%.0f and %.0f units)" % [high, j.game.host.S.startAir])
+		else:
+			ok(j.hud.lan.card == "failed" and j.hud.lan.reason == "world" and h.hud.lan.card == "failed" and h.hud.lan.reason == "world",
+				"control: a joiner built without the height is refused, on both PCs, as two worlds (%s, %s)" % [j.hud.lan.reason, h.hud.lan.reason])
+		await _done([h, j])
 
 
 func _outOfStepRow() -> void:
