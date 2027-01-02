@@ -1,0 +1,395 @@
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index 07e741e3d85ee534263546c164c3a4e54f4b6c19..fc7f360c772c235f8257715ce4237d96ef873953 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "render.still-ground/1",
+-  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep. bodiesStand (docs/rendering/pending/off-the-line/README.md): a body stands on the ground drawn under him also when he lands beside the line, and never rises as he falls. The match is as it was. Page words: bodiesstand, nobodiesstand.",
++  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep. bodiesStand (docs/rendering/pending/off-the-line/README.md): a body stands on the ground drawn under him also when he lands beside the line, and never rises as he falls. The match is as it was. Page words: bodiesstand, nobodiesstand. townPaint (docs/rendering/pending/town-paint/README.md): ground in a village or a city is painted as World's own record of the place says, on every tile. Without it, tiles made once the match runs paint every village as a city. The match is as it was. Page words: townpaint, notownpaint.",
+   "rims": false,
+   "kept": false,
+   "burns": false,
+@@ -13,5 +13,6 @@
+   "copiesKeep": false,
+   "groovesKeep": false,
+   "bodiesStand": false,
+-  "wetCopies": false
++  "wetCopies": false,
++  "townPaint": false
+ }
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index ed9c0afc7e8187b2b63b74815906017f9c9cb5c1..bd526112a96598203194ef3f22ee4c33241bf356 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["plough_ground", "join_own", "body_hit_marks", "air_above", "stars_high", "wet_copies", "town_paint", "floor_points", "beam_runs_out", "slide_house", "near_ramp", "ramp_settles", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "soft_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/main.gd b/render/core/main.gd
+index db149e2d3ef954f51e5180e0c2c250d102f81eb4..07467dec545df9c2af6bc887595fd4480066c222 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -339,6 +339,7 @@ func _ready() -> void:
+ 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+ 	RenderTileField.copies_wet = (RenderTileGround.still_data().get("wetCopies", false) == true or args.has("wetcopies")) and not args.has("nowetcopies")   # a ground tile with water in it is copied for a trench as a dry one is (data/render/still-ground.json wetCopies)
+ 	RenderTileField.wet_step = RenderTileField.WET_STEP_FINE if RenderTileField.copies_wet and RenderTileField.wet_deep else RenderTileField.WET_STEP
++	RenderTileField.town_paint = (RenderTileGround.still_data().get("townPaint", false) == true or args.has("townpaint")) and not args.has("notownpaint")   # a village's ground keeps its colour once the match runs (data/render/still-ground.json townPaint)
+ 	RenderTileField.copies_keep = (RenderTileGround.still_data().get("copiesKeep", false) == true or args.has("copieskeep")) and not args.has("nocopieskeep")   # a copied tile takes a new crater's floor at its own points (data/render/still-ground.json copiesKeep)
+ 	RenderTileField.grooves_keep = (RenderTileGround.still_data().get("groovesKeep", false) == true or args.has("grooveskeep")) and not args.has("nogrooveskeep")   # a heap leaves a copied tile's grooves as they are (data/render/still-ground.json groovesKeep)
+ 	RenderTileGround.stands = (RenderTileGround.still_data().get("bodiesStand", false) == true or args.has("bodiesstand")) and not args.has("nobodiesstand")   # a body lands on the ground that is drawn, on the line or beside it (data/render/still-ground.json bodiesStand)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 5b073d3b458bb4de881c78f5c5b2bb5238248a25..c4c1a9fa4349408c0e6955f1106a6f0093b818a7 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -361,9 +361,14 @@ var reads: int = 0
+ ## has for the nearest place, the same whenever it's asked. Without them it is as it was.
+ static var names_by_place: bool = true   # tests only: false asks the line's biome with the kept sizes too (tile_store_check --names-by-tick)
+ var _town_of: Dictionary = {}            # by column
++## townPaint (data/render/still-ground.json): the record's name on every tile, kept sizes or not. Without it a village's ground made in the load is a village's, and each tile made once the match runs is a city's: with the
++## camera still, pieces of it turned grey as finer ground came in.
++static var town_paint: bool = false
++var _towns: Array = []                   # the places on World's records, [direction, radius, name], read once a match: there are thousands of other records, and a fine tile asks for some 28 columns
++var _towns_read: bool = false
+ 
+ func _town_name(x: float) -> String:
+-	if kept == null or not names_by_place:
++	if (kept == null and not (town_paint and field_world)) or not names_by_place:
+ 		var pn: String = WorldBiomes.biomeAt(x)
+ 		return pn if pn == "city" or pn == "village" else "city"
+ 	var c: int = int(x / SimConst.COL) % SimConst.NC
+@@ -371,15 +376,18 @@ func _town_name(x: float) -> String:
+ 		return _town_of[c]
+ 	var at: float = ((float(c) + 0.5) * SimConst.COL - float(_S.frame0.x0)) / R
+ 	var d: Vector3 = _p0 * cos(at) + _t0 * sin(at)
++	if not _towns_read:
++		_towns_read = true
++		for rec in _S.fieldRecs:
++			if str(rec.k) == "platform":
++				_towns.append([Vector3(rec.px, rec.py, rec.pz), float(rec.r), "city" if int(P.kind[int(rec.id)]) == WorldPlanet.KIND_CITY else "village"])
+ 	var out: String = "city"
+ 	var least: float = INF
+-	for rec in _S.fieldRecs:
+-		if str(rec.k) != "platform":
+-			continue
+-		var off: float = (Vector3(rec.px, rec.py, rec.pz) - d).length() * R - float(rec.r)
++	for t in _towns:
++		var off: float = ((t[0] as Vector3) - d).length() * R - float(t[1])
+ 		if off < least:
+ 			least = off
+-			out = "city" if int(P.kind[int(rec.id)]) == WorldPlanet.KIND_CITY else "village"
++			out = t[2]
+ 	_town_of[c] = out
+ 	return out
+ 
+@@ -392,6 +400,8 @@ var cut_us: int = 0           # ... and what the digs cut in the frame they came
+ ## Ready for the match in S: its planet, its ring (a Whole ring, the one great circle a strip can lie on), its places.
+ func begin(S: SimState) -> void:
+ 	_town_of.clear()
++	_towns.clear()
++	_towns_read = false
+ 	LEVEL0 = level0_for(SimConst.PLANET_NC)   # the planet's size (World's planet-sizes): the match's columns are set before the view begins
+ 	_S = S
+ 	field_world = S.frame != null
+diff --git a/render/tools/town_paint_check.gd b/render/tools/town_paint_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..b233f700cb226b30bd806843113c527f839c3b4c
+--- /dev/null
++++ b/render/tools/town_paint_check.gd
+@@ -0,0 +1,179 @@
++extends SceneTree
++## The ground of a village stays a village's once the match runs (data/render/still-ground.json townPaint; docs/rendering/pending/town-paint/README.md). Headless. On each planet, at every village and city on the fighters' line:
++##   1. load: before the match's first tick its ground has the kind World's own record of the place gives it, read here apart from the field's own reading;
++##   2. runs: TICKS later too;
++##   3. tile: the finest tile there, worked out point by point before the first tick and again after TICKS, has the same kind of ground at every point, and the same height.
++##   godot --headless --path . --script res://render/tools/town_paint_check.gd [-- --planets=7,4,5,9] [--size=big] [--as-before] [--new-planets]
++## --as-before: the switch off: rows 2 and 3 must fail (and row 1 may: the edges of some villages were a city's from the load on). The kept sizes are off in every run: they read the record by themselves. --new-planets: it fails unless World's new planets are on (the trial rows planet_change and giant_peaks). The last line is "TOWN PAINT: n check(s) failed".
++
++const TICKS: int = 12
++const CLOSE: float = 40.0     # ... and where no place of the other kind lies as near, give or take this many units: on the seam between a village and a city either name is right
++const DEEP: float = 0.9       # a column counts where its place's band has at least this much of it: on the edge the ground is half the country's
++
++var main: Node
++var fails: int = 0
++var through: int = 0          # planets whose every row was asked: a script error leaves one out
++var as_before: bool = false
++var size: String = "big"
++var planets: Array = [7, 4, 5, 9]
++var fd: RenderTileField
++var S: SimState
++
++
++func _initialize() -> void:
++	as_before = OS.get_cmdline_user_args().has("--as-before")
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(s: String) -> int: return int(s))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++	RenderTileField.steady_fill = true
++	RenderTileGround.pause_still = false   # the ground goes on being made while the match stands still
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.town_paint = not as_before
++	RenderTileGround.rims = false
++	RenderTileStore.on = false
++	print("     the switch in this run: townPaint %s, kept sizes off" % ("on" if RenderTileField.town_paint else "off"))
++	for p in planets:
++		_one(int(p))
++	_ok(through == planets.size(), "%d of %d planets looked at to the end" % [through, planets.size()])
++	print("TOWN PAINT: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++func _frame(run: bool) -> void:
++	main.host.paused = not run
++	main.host.film_in = [SimIntent.new(), SimIntent.new()]
++	main.frame(1.0 / 60.0)
++
++
++## The match stands still until the ground has nothing left to make. False: it never had.
++func _rest() -> bool:
++	RenderTileField.steady_slice = 200000
++	var quiet: int = 0
++	for k in range(4000):
++		_frame(false)
++		quiet = quiet + 1 if fd.at_rest() else 0
++		if quiet >= 8:
++			break
++	RenderTileField.steady_slice = RenderLook.TILE_FILL_US
++	return quiet >= 8
++
++
++## The places on the line: by record, [name, its columns].
++func _places() -> Dictionary:
++	var recs: Array = S.fieldRecs.filter(func(r) -> bool: return str(r.k) == "platform")
++	var out: Dictionary = {}
++	for c in range(SimConst.NC):
++		var x: float = (float(c) + 0.5) * SimConst.COL
++		if fd.place_at(x, 0.0) < DEEP:
++			continue
++		var d: Vector3 = fd.dir_at(x, 0.0, S.frame0)
++		var best: int = -1
++		var least: float = INF
++		var by_kind: Dictionary = {}
++		for i in range(recs.size()):
++			var off: float = acos(clampf(d.dot(Vector3(recs[i].px, recs[i].py, recs[i].pz).normalized()), -1.0, 1.0)) * fd.R - float(recs[i].r)
++			var of: int = int(int(fd.P.kind[int(recs[i].id)]) == WorldPlanet.KIND_CITY)
++			by_kind[of] = minf(float(by_kind.get(of, INF)), off)
++			if off < least:
++				least = off
++				best = i
++		if best < 0 or absf(float(by_kind.get(0, INF)) - float(by_kind.get(1, -INF))) < CLOSE:
++			continue
++		if not out.has(best):
++			out[best] = ["city" if int(fd.P.kind[int(recs[best].id)]) == WorldPlanet.KIND_CITY else "village", []]
++		out[best][1].append(x)
++	return out
++
++
++## Columns of a place whose ground isn't called what its record says.
++func _wrong(places: Dictionary) -> Dictionary:
++	var out: Dictionary = {"city": 0, "village": 0}
++	for b in places:
++		for x in places[b][1]:
++			if RenderBiomeLook.name_of(fd.palette_at(fd.dir_at(x, 0.0, S.frame0))) != places[b][0]:
++				out[places[b][0]] += 1
++	return out
++
++
++## The finest tile at x, its points' heights and kinds as the field works them out now.
++func _tile(x: float) -> Array:
++	var k: int = fd.key_at(fd.dir_at(x, 0.0, S.frame0), RenderTileField.LEVELS - 1)
++	var n: int = RenderTileField.level_n(RenderTileField.LEVELS - 1)
++	var had: int = fd._job_key
++	fd._start(k)
++	var h := PackedFloat64Array()
++	var c := PackedInt32Array()
++	for b in range(RenderTileField.TEX):
++		for a in range(RenderTileField.TEX):
++			var r: Array = fd._field_node(k & 7, n, (k >> 6) & 511, (k >> 15) & 511, a - 1, b - 1)
++			h.append(float(r[0]))
++			c.append(int(r[1]))
++	fd._job_key = had
++	return [h, c]
++
++
++func _one(planet: int) -> void:
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": false, "planet": planet, "planetSize": size, "planetGen": 3, "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	for n in range(4):
++		_frame(false)
++	var name_: String = "planet %d %s" % [planet, size]
++	var tg: RenderTileGround = main.pane._tiles
++	if S.frame0 == null or tg == null or tg.field == null or not tg.field.field_world:
++		_ok(false, "%s: this game can't play it" % name_)
++		return
++	fd = tg.field
++	_ok(fd.kept == null and RenderTileField.town_paint == not as_before, "%s: the switch stands as asked, the kept sizes are off" % name_)
++	_ok(WorldStarts.setName() == "new-planet" or not ("--new-planets" in OS.get_cmdline_user_args()), "%s: %s" % [name_, "World's new planets" if WorldStarts.setName() == "new-planet" else "today's planets"])
++	var quiet: bool = _rest()
++	var t0: float = S.T
++	_ok(quiet and t0 == 0.0, "%s: the ground's work is done and the match hasn't moved (%.2f s)" % [name_, t0])
++	var places: Dictionary = _places()
++	var many: Dictionary = {"city": 0, "village": 0}
++	var cols: Dictionary = {"city": 0, "village": 0}
++	for b in places:
++		many[places[b][0]] += 1
++		cols[places[b][0]] += places[b][1].size()
++	_ok(many.village > 0, "%s: on the line there are %d villages (%d columns) and %d cities (%d columns)" % [name_, many.village, cols.village, many.city, cols.city])
++	var w0: Dictionary = _wrong(places)
++	_ok(w0.village == 0 and w0.city == 0, "%s, 1. before the first tick %d of the villages' columns and %d of the cities' are called something else" % [name_, w0.village, w0.city])
++	var was: Dictionary = {}
++	for b in places:
++		was[b] = _tile(places[b][1][places[b][1].size() / 2])
++	for n in range(TICKS):
++		_frame(true)
++	quiet = _rest()
++	_ok(S.T > t0 and quiet, "%s: the match ran for %.2f s, and the ground's work is done" % [name_, S.T - t0])
++	var w1: Dictionary = _wrong(places)
++	_ok(w1.village == 0 and w1.city == 0, "%s, 2. %d ticks on %d of the villages' columns and %d of the cities' are called something else" % [name_, TICKS, w1.village, w1.city])
++	var pts: int = 0
++	var kinds: int = 0
++	var highs: int = 0
++	for b in places:
++		var now: Array = _tile(places[b][1][places[b][1].size() / 2])
++		for i in range(now[1].size()):
++			pts += 1
++			kinds += 1 if now[1][i] != was[b][1][i] else 0
++			highs += 1 if now[0][i] != was[b][0][i] else 0
++	_ok(pts > 0 and kinds == 0 and highs == 0, "%s, 3. of %d points on %d of the finest tiles %d have another kind of ground than before the first tick, %d another height" % [name_, pts, places.size(), kinds, highs])
++	through += 1
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 2f3e7490ac915445b0c80df740ae88e5f9d134f8..531d130abaf68da467204ab95316ae5681681541 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -15,6 +15,7 @@
+     "sim/director/tools/relief_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the hero's relief (launch.json relief; it holds Legal's RL-219 conditions, so it stays while the feature does), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "sim/director/tools/walk_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the wall push (launch.json walk), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "render/tools/shore_check.gd": "Rendering's (2026-12-28; docs/rendering/pending/shore-sand): sand to the water's edge and even borders between grounds, both off in the data (ground-borders.json). Run it on the four big planets when that shader changes; it gets a CI step with the switch.",
++    "render/tools/town_paint_check.gd": "Rendering's, for a switch that is off (data/render/still-ground.json townPaint; docs/rendering/pending/town-paint). Run it on big and medium planets when the tiles or World's places change; it gets a CI step with the switch.",
+     "render/tools/tile_store_check.gd": "Rendering's (2026-12-28; docs/rendering/kept-points.md): the kept sizes of ground tiles are off in the data (still-ground.json kept). Run it on big and medium planets when the store or the tiles change; it gets a CI step with the switch.",
+     "audio/tools/warm_async_check.gd": "Audio's answer (2026-11-14): its timing rows fail under load, so a shared runner would give false failures; run by hand on a quiet machine when the warm-up changes.",
+     "render/anim/tools/water_tile_check.gd": "Animation's (docs/animation/water-tile-check.md, the EP's brief of 2026-11-20): on the GW1b stack its `dry` row fails by itself (4 of 161 places up to 31.9 units from the drawn ground) and its `lake` and `shore` rows are findings of World's open lake and shore faults (GW2), so a CI line would be red from the first run. Run by hand with --strict; wire it when Animation and World have cleared the dry row (Tools, 2026-11-21).",
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index fc74e40ec014f4e08a87f585cafc2a139aeb2ea4..4738b4e2595ce7c24ea9b95b95deb64a2750650c 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -323104,6 +323104,54 @@
+         "pointer": "/wetCopies"
+       }
+     },
++    {
++      "id": "render-still-ground-town-paint-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/townPaint"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-town-paint-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/townPaint": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/townPaint"
++      }
++    },
++    {
++      "id": "render-still-ground-town-paint-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/townPaint": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/townPaint"
++      }
++    },
+     {
+       "id": "render-still-ground-grooves-keep-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index d8f35c7dad0f032b31c251e9ddd6080f2567717c..a911d1975970c5542deb715d4bf520d770eb4a46 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "floorPoints", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "floorPoints", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies", "townPaint"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+@@ -20,6 +20,7 @@
+     "heapsQuick": { "type": "boolean" },
+     "copiesKeep": { "type": "boolean" },
+     "wetCopies": { "type": "boolean" },
++    "townPaint": { "type": "boolean" },
+     "groovesKeep": { "type": "boolean" },
+     "bodiesStand": { "type": "boolean" }
+   }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d375f2e162a68b8cf509ee79c208297baaf..9164f5d1d823e05f40af4fdc60e045496ce65783 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1410,6 +1410,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "town_paint",
++      "what": "The ground of a village keeps its color once the match has started. Before, pieces of it turned gray, one after the other, as finer ground came in.",
++      "owner": "Rendering (docs/rendering/pending/town-paint)",
++      "file": "data/render/still-ground.json",
++      "path": ["townPaint"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "struggle_crater",
+       "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",
