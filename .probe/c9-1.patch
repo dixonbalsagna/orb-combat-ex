@@ -1,0 +1,175 @@
+diff --git a/render/tools/front_houses_check.gd b/render/tools/front_houses_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..194c62f5b9d7b1a6c2cb526d5a70862a5006b962
+--- /dev/null
++++ b/render/tools/front_houses_check.gd
+@@ -0,0 +1,157 @@
++extends SceneTree
++## Houses between the lens and the fight as a match begins (docs/rendering/pending/front-houses/README.md): in every tick of the first two seconds, how much of the picture they cover with the near-land set on, beside what they cover
++## without it, in the same match. Each start is played twice, first without the set (ramp, its settling, the line on water, the lens's floor), then with it.
++##   1. over the two seconds they cover no more with it (ROOM more in 100 of the picture);
++##   2. and in no tick much more (ROOM_TICK);
++##   3. the set was off and then on, and the houses' rule was at work;
++##   4. some start had a house in front: a run that saw none proves nothing.
++## Named with the copy's rows: the places a fight starts are theirs.
++##
++##   godot --headless --path . --script res://render/tools/front_houses_check.gd -- --planets=4,7 --seeds=1,2,3 [--by-the-ramp]   (the last: houses judged as at first; rows 1 and 2 must fail where a start has the fault)
++
++const TICKS: int = 120
++const ROOM: float = 2.0          # in 100 of the picture
++const ROOM_TICK: float = 10.0
++const W: int = 96                # the picture in cells
++const H: int = 60
++
++var main: Node
++var fails: int = 0
++var _why: Array = []             # the houses that cover most in the last look
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1920, 1200)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	fails += 0 if cond else 1
++
++
++func _word(name: String, other: String) -> String:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--" + name + "="):
++			return a.get_slice("=", 1)
++	return other
++
++
++func _near_land(on: bool) -> void:
++	RenderNearRamp.on = on
++	RenderNearRamp.settles = on
++	RenderTileGround.line_water = on
++	main.split_rig.lens_floor = on
++
++
++## One start: [what houses in front cover at each tick, in 100 of the picture, how many were looked at, was the set as asked]
++func _start(planet: int, seed_: int, on: bool) -> Array:
++	_near_land(on)
++	main.start_match(seed_, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	var cover: Array = []
++	var seen: int = 0
++	for t in range(1, TICKS + 1):
++		main.frame(1.0 / 60.0)
++		var r: Array = _look()
++		cover.append(r[0])
++		seen = maxi(seen, int(r[1]))
++		if t in [1, 30, 120]:
++			print("     planet %d, seed %d, %s, tick %d, x %.0f: %.1f in 100 covered; %d houses in front, %d taken out; lens %.0f off" % [planet, seed_, "with the set" if on else "without", main.host.S.tick, float(main.host.S.fighters[0].x), r[0], r[1], r[2], r[3]])
++			for w in _why:
++				print("       house %d, %.1f in 100: its ground held down by %.0f, the line from the lens passes %.0f under its foot; it goes from %.0f to %.0f" % w)
++	var tg = main.all_panes()[0]._tiles
++	return [cover, seen, (tg.ramp != null) == on and main.split_rig.lens_floor == on]
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileGround.house_sight = not OS.get_cmdline_user_args().has("--by-the-ramp")
++	RenderTileField.steady_fill = true
++	print("     houses are judged by %s" % ("the line from the lens" if RenderTileGround.house_sight else "the ramp alone"))
++	var any: int = 0
++	for planet in _word("planets", "4").split(","):
++		for seed_ in _word("seeds", "1,2,3").split(","):
++			var a: Array = _start(int(planet), int(seed_), false)
++			var b: Array = _start(int(planet), int(seed_), true)
++			var sum: Array = [0.0, 0.0]
++			var worst: float = -INF
++			var at: int = 0
++			for t in range(TICKS):
++				sum[0] += float(a[0][t])
++				sum[1] += float(b[0][t])
++				if float(b[0][t]) - float(a[0][t]) > worst:
++					worst = float(b[0][t]) - float(a[0][t])
++					at = t
++			var who: String = "planet %s, seed %s" % [planet, seed_]
++			_ok(sum[1] <= sum[0] + ROOM * TICKS, "1. %s: over two seconds houses in front cover %.1f in 100 of the picture with the set, %.1f without (%.0f more allowed)" % [who, sum[1] / TICKS, sum[0] / TICKS, ROOM])
++			_ok(worst <= ROOM_TICK, "2. %s: the worst tick is %d, %.1f with it and %.1f without (%.0f more allowed)" % [who, at + 1, b[0][at], a[0][at], ROOM_TICK])
++			any += maxi(int(a[1]), 0) + maxi(int(b[1]), 0)
++			_ok(a[2] and b[2] and int(a[1]) >= 0 and int(b[1]) >= 0, "3. %s: the set was off, then on; %d and %d houses in front at most" % [who, a[1], b[1]])
++	_ok(any > 0, "4. some start had a house between the lens and the fight (%d in all)" % any)
++	print("front_houses_check: %d FAILED" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++## [what the houses in front cover, in 100 of the picture, how many are in front and in the picture, how many of them are taken out, how far off the lens is]
++func _look() -> Array:
++	_why = []
++	var pane = main.all_panes()[0]
++	var pv = pane.planet
++	var tg = pane._tiles
++	var S: SimState = main.host.S
++	var hold: Array = tg.house_hold()
++	if hold.is_empty():
++		return [0.0, -1, 0, 0.0]
++	var eye: Vector3 = hold[0]
++	var cam_x: float = tg._picture[0]
++	var cells := PackedByteArray()
++	cells.resize(W * H)
++	var front: int = 0
++	var gone: int = 0
++	var big: Array = []
++	for bi in range(S.buildings.size()):
++		var b = S.buildings[bi]
++		if bi >= pv._top.size() or pv._top[bi] == -INF or not pv._fore_list.has(bi):
++			continue
++		var p: Vector2 = tg.chart(pv._fore_dirs[bi])
++		var hd: float = pv._fore_hd[bi]
++		if p.y - hd <= 0.0 or eye.z - p.y - hd < RenderSeeThrough.lens_clear():   # on the line or behind it; or so near the lens that it isn't drawn
++			continue
++		var dp: float = pv._depth(b).y
++		var bx: float = SimWrap.sdx(cam_x, b.g.x)
++		var base: float = pv._base_y(S, b, bi)
++		var down: Vector2 = pv.fore_down.get(bi, Vector2.ZERO)
++		var box := Rect2()
++		var some: bool = false
++		for c in range(8):
++			var at: Vector3 = tg.bent_at(bx + (0.5 if c & 1 else -0.5) * b.w, (float(pv._top[bi]) if c & 4 else base) - maxf(down.x, 0.0), b.g.z + (0.5 if c & 2 else -0.5) * dp)
++			if pane.cam_rig.is_position_behind(at):
++				continue
++			var q: Vector2 = pane.cam_rig.unproject_position(at)
++			box = box.expand(q) if some else Rect2(q, Vector2.ZERO)
++			some = true
++		box = box.intersection(Rect2(0.0, 0.0, 1920.0, 1200.0)) if some else Rect2()
++		if box.size.x < 1.0 or box.size.y < 1.0:
++			continue
++		front += 1
++		if down.x < 0.0:
++			gone += 1
++			continue
++		big.append([box.get_area(), bi, p, hd, bx, dp, base])
++		for j in range(int(box.position.y / 1200.0 * H), mini(ceili(box.end.y / 1200.0 * H), H)):
++			for i in range(int(box.position.x / 1920.0 * W), mini(ceili(box.end.x / 1920.0 * W), W)):
++				cells[j * W + i] = 1
++	big.sort_custom(func(q, r) -> bool: return q[0] > r[0])
++	for e in big.slice(0, 3):
++		var b = S.buildings[e[1]]
++		var hf: Vector3 = tg.house_fore(hold, e[2], e[4], b.g.z, b.w, e[5], e[6], false)
++		var most: Vector2 = RenderLook.HOUSE_LEFT.max(RenderLook.HOUSE_LEFT_H * (pv._top[e[1]] - e[6]))
++		_why.append([e[1], 100.0 * float(e[0]) / (1920.0 * 1200.0), hf.x, tg.house_in_sight(hold, e[2], e[3], e[6]), most.x, most.y])
++	return [100.0 * float(cells.count(1)) / float(W * H), front, gone, eye.z]
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 50524b30948b3703697bc23d396fa021c014e3b3..ab2bfadb3351a4bc56b5a015cdeea0b5584d42c6 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -2,6 +2,7 @@
+   "_about": "The reasons and the ratchet of tools/check-scripts-table.mjs (A-CODE-04, 2026-11-14). `reasons`: a check or test script that is NOT run in CI or in the landing gate on purpose, with why (a soak, a measurement for one owner's park, a tool that needs a window): { 'path': 'reason' }. A script with no reason, not in CI and not in the gate is UNREVIEWED; `unreviewedMax` is the number of those allowed, and it only goes down as owners wire their scripts into a workflow or give a reason (the EP routes the question to each owner). A script that is run has no reason.",
+   "unreviewedMax": 0,
+   "reasons": {
++    "render/tools/front_houses_check.gd": "Rendering's, for the near-land set (near_ramp, lens_floor, line_water, ramp_settles), which is off: two matches on a big planet for every start, too long for CI; run by hand on GitHub with the copy's rows before each copy, with its control --by-the-ramp. It goes into CI, on one planet, when the set goes on.",
+     "net/tools/late_cue_check.gd": "Netcode's: a Pile-On over a slow link, minutes long; it runs on GitHub by hand (docs/net/pending/late-warnings).",
+     "sim/input/test/pad_report_check.gd": "Controls': which pad press saves a report; it runs on GitHub by hand (docs/controls/pending/report-always) until the joined set is on main.",
+     "sim/core/tools/turned_water_check.gd": "Simulation's, for a switch that is off (data/fight/swing.json waterFollows; trial water_follows): two matches on a big planet with turns of the line; it gets its CI step in the commit that turns the row on",
