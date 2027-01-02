@@ -1,0 +1,268 @@
+World: town_streets, a road under a house is taken out of the table (the band splits there; no layout change), and the check says whose road they stood on. On top of 1-9. NOT parsed, not run.
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index 107715e..df8a2ac 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -758,7 +758,7 @@ class GenJob extends RefCounted:
+ 		if WorldPlan.farPeople():   # the index of the first far building: from it on, a building's people are asleep and count only toward anguish (WorldCollateral)
+ 			S.fieldRecs.append({"k": "far", "n": gen.buildings.size() + gen.rest.buildings.size()})
+ 		gen.buildings.append_array(fr.buildings)
+-		WorldTownStreets.seal(S)   # paint only: the far towns' street frames, made once (town_streets.gd)
++		WorldTownStreets.seal(S, gen.buildings)   # paint only: the far towns' street frames, made once (town_streets.gd)
+ 		gen.dirs.append_array(fr.dirs)
+ 		gen.dlist.append_array(fr.dlist)
+ 		stage = 5
+diff --git a/sim/world/tools/town_streets_check.gd b/sim/world/tools/town_streets_check.gd
+index 7a3ff45..2c3d67f 100644
+--- a/sim/world/tools/town_streets_check.gd
++++ b/sim/world/tools/town_streets_check.gd
+@@ -39,8 +39,9 @@ func _initialize() -> void:
+ 		_planet(S, planet, tab)
+ 		_styles(S, planet, tab)
+ 		_overlap(S, planet, tab)
++		_onRoad(S, planet)
+ 		var t0: int = Time.get_ticks_usec()
+-		WorldTownStreets.seal(S)
++		WorldTownStreets.seal(S, S.buildings)
+ 		print("     planet %d: the table made again in %.1f ms (%d floats)" % [planet, float(Time.get_ticks_usec() - t0) / 1000.0, tab.size()])
+ 		_say(WorldTownStreets.table(S) == tab, "planet %d: made again, it is the same table" % planet)
+ 	# a second sim, then a rematch
+@@ -254,6 +255,8 @@ func _overlap(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
+ 				if absf(float(sp[2]) + 40.5 * 75.0) < 0.6 * 75.0:
+ 					back = true
+ 				for st in range(3):
++					if not (int(sp[3]) & (1 << st)):
++						continue
+ 					var top: float = tab[8 + 2 * st]
+ 					var bot: float = tab[9 + 2 * st]
+ 					var kerbLine: float = top - KERB_IN
+@@ -278,3 +281,60 @@ func _overlap(S: SimState, planet: int, tab: PackedFloat32Array) -> void:
+ 			depths[depths.size() / 2] if not depths.is_empty() else 0.0, depths[int(0.9 * (depths.size() - 1))] if not depths.is_empty() else 0.0, depths[depths.size() - 1] if not depths.is_empty() else 0.0, past, road, rear, rearOn])
+ 		if far:
+ 			_say(road == 0, "planet %d: no far footprint reaches a roadway (%d do)" % [planet, road])
++
++
++## What the houses on a road are, before any street is taken out: on their own town's road or a neighbour's, or a first-ring house; and their sizes.
++func _onRoad(S: SimState, planet: int) -> void:
++	WorldTownStreets.noCuts = true
++	WorldTownStreets.seal(S, S.buildings)
++	var tab: PackedFloat32Array = WorldTownStreets.table(S)
++	WorldTownStreets.noCuts = false
++	WorldTownStreets.seal(S, S.buildings)
++	if tab.is_empty():
++		return
++	var firstFar: int = int(S.get_meta(WorldTownStreets.NOTE).firstFar)
++	var towns: int = int(tab[1])
++	var R: float = tab[7]
++	var tAt: int = int(tab[5])
++	var bAt: int = int(tab[6])
++	var who: Array = [0, 0, 0]   # its own town's road, a neighbour's, a first-ring house on a far town's
++	var wide: float = 0.0
++	var deep: float = 0.0
++	var shapes: Dictionary = {}
++	for b in S.buildings:
++		SimField.placeIn(S.frame0, b.x, b.z)
++		var px: float = SimField.ox
++		var py: float = SimField.oy
++		var pz: float = SimField.oz
++		var hit: int = -1
++		for i in range(towns):
++			var o: int = tAt + 16 * i
++			if R * acos(clampf(px * tab[o] + py * tab[o + 1] + pz * tab[o + 2], -1.0, 1.0)) > tab[o + 3] + 900.0:
++				continue
++			var ulo: float = INF
++			var uhi: float = -INF
++			var vlo: float = INF
++			var vhi: float = -INF
++			for du in [-0.5, 0.5]:
++				for dv in [-0.5, 0.5]:
++					SimField.placeIn(S.frame0, b.x + du * b.w, b.z + dv * b.d)
++					var uv: Vector2 = _uv(tab, o, SimField.ox, SimField.oy, SimField.oz, 1.0, 0.0)
++					ulo = minf(ulo, uv.x)
++					uhi = maxf(uhi, uv.x)
++					vlo = minf(vlo, uv.y)
++					vhi = maxf(vhi, uv.y)
++			for k in range(int(tab[o + 13])):
++				var e: int = bAt + 8 * (int(tab[o + 12]) + k)
++				if uhi < tab[e + 1] or ulo > tab[e + 2]:
++					continue
++				for st in range(3):
++					if int(tab[e + 3]) & (1 << st) and vhi - tab[e] > tab[9 + 2 * st] + KERB_IN + SLACK and vlo - tab[e] < tab[8 + 2 * st] - KERB_IN - SLACK:
++						var kind: int = 2 if b.district < firstFar else (0 if b.place == int(tab[o + 14]) else 1)
++						if hit < 0 or kind == 0:
++							hit = kind
++		if hit >= 0:
++			who[hit] += 1
++			wide = maxf(wide, b.w / 75.0)
++			deep = maxf(deep, b.d / 75.0)
++			shapes[b.shape] = int(shapes.get(b.shape, 0)) + 1
++	print("     planet %d houses on a road before any cut: %d on their own town's, %d on a neighbour's, %d of the first ring; widest %.1f bh, deepest %.1f bh; shapes %s" % [planet, who[0], who[1], who[2], wide, deep, str(shapes)])
+diff --git a/sim/world/town_streets.gd b/sim/world/town_streets.gd
+index 3d28a6a..e5b680f 100644
+--- a/sim/world/town_streets.gd
++++ b/sim/world/town_streets.gd
+@@ -8,12 +8,15 @@ const BH: float = 75.0
+ const HEADER: int = 16
+ const TOWN: int = 16
+ const BAND: int = 8
++const PAD: float = 12.0 * BH        # how far past a town's reach a house is still tried against its streets
++const ROADSIDE: float = 1.6 * BH   # a street's pavement and kerb on each side (data/biomes/lanes.json strips); the road is what is left
+ const REAR: float = -36.0 * BH   # deeper than this from a band's offset is the row behind the back street (data/biomes/lanes.json row 3, -36.5 to -44.5)
+ 
+ static var _data: Dictionary = {}
+ # What a match's towns are kept under, on the sim object itself: another sim made meanwhile (net/lan.gd's peer, a probe) cannot take them, and they go with it.
+ const NOTE := &"town_streets_note"
+ const TABLE := &"town_streets_table"
++static var noCuts: bool = false   # checks only: the table with no street taken out
+ 
+ 
+ static func data() -> Dictionary:
+@@ -46,10 +49,10 @@ static func note(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, held: Dic
+ 
+ 
+ ## Made when the far places are laid, while the world's own numbers (planet size, climate) are this sim's: another sim stepping later cannot colour it.
+-static func seal(S: SimState) -> void:
++static func seal(S: SimState, buildings: Array) -> void:
+ 	if on() and S.has_meta(NOTE):
+ 		var n: Dictionary = S.get_meta(NOTE)
+-		S.set_meta(TABLE, _build(n.P, n.circ, n.held))
++		S.set_meta(TABLE, _build(n.P, n.circ, n.held, buildings))
+ 
+ 
+ ## Empty when the switch is off, or this match has no towns outside the first ring (or its world is not made yet).
+@@ -70,11 +73,12 @@ static func _streets() -> Array:
+ 	return out
+ 
+ 
+-static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) -> PackedFloat32Array:
++static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary, buildings: Array) -> PackedFloat32Array:
+ 	var streets: Array = _streets()
+ 	var pitch: float = float(WorldField.data().get("plans", {}).get("pitchBH", 32.0)) * BH
+ 	var towns: Array = []
+ 	var bands: Array = []
++	var laid: Array = []   # a town: {c, a, w: unit vectors, near: the least dot with c a house may have, bands: [vk, u0, u1, mask, top, bottom, [cuts a street]]}
+ 	var style: PackedInt32Array = styles(P, int(data().get("styleNeighbours", 3)), int(data().get("styleForce", -1)))
+ 	for id in range(P.px.size()):   # ascending place id: the contract's order
+ 		if held.has(id):
+@@ -104,7 +108,7 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) ->
+ 		var nn: Array = WorldPlanet._cross(c, ee)
+ 		var cy: float = SimDetMath.cos(yaw)
+ 		var sy: float = SimDetMath.sin(yaw)
+-		var first: int = bands.size() / BAND
++		var own: Array = []
+ 		var reach: float = 0.0
+ 		var keys: Array = by.keys()
+ 		keys.sort()
+@@ -113,15 +117,26 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) ->
+ 			var vk: float = float(kb) * pitch
+ 			if by.has(kb + 1) and by[kb + 1][5]:
+ 				r[2] |= 8   # those houses reach over this band's middle street: no near pavement or kerb there, paving to the wall
+-			bands.append_array([vk, r[0], r[1], float(r[2]), 0.0, 0.0, r[3], r[4]])
++			own.append([vk, float(r[0]), float(r[1]), int(r[2]), float(r[3]), float(r[4]), [[], [], []]])
+ 			var far: float = maxf(absf(vk + float(r[3])), absf(vk + float(r[4])))
+ 			reach = maxf(reach, Vector2(maxf(absf(r[0]), absf(r[1])), far).length())
+ 		towns.append_array([c[0], c[1], c[2], reach,
+ 			cy * ee[0] + sy * nn[0], cy * ee[1] + sy * nn[1], cy * ee[2] + sy * nn[2], float(style[id]),
+ 			sy * ee[0] - cy * nn[0], sy * ee[1] - cy * nn[1], sy * ee[2] - cy * nn[2], 1.0 if int(P.kind[id]) == WorldPlanet.KIND_CITY else 0.0,
+-			float(first), float(keys.size()), float(id), 0.0])
++			0.0, 0.0, float(id), 0.0])   # first band and count: set once the streets are cut
++		laid.append({"c": c, "a": [towns[towns.size() - 12], towns[towns.size() - 11], towns[towns.size() - 10]], "w": [towns[towns.size() - 8], towns[towns.size() - 7], towns[towns.size() - 6]],
++			"near": SimDetMath.cos((reach + PAD) / SimField.R), "bands": own})
+ 	if towns.is_empty():
+ 		return PackedFloat32Array()
++	if not noCuts:
++		for b in buildings:
++			_cutUnder(P, circ, streets, laid, b)
++	for i in range(laid.size()):
++		var first: int = bands.size() / BAND
++		for band in laid[i].bands:
++			_emit(bands, band)
++		towns[i * TOWN + 12] = float(first)
++		towns[i * TOWN + 13] = float(bands.size() / BAND - first)
+ 	var out: Array = [1.0, float(towns.size() / TOWN), float(TOWN), float(bands.size() / BAND), float(BAND), float(HEADER), float(HEADER + towns.size()), float(SimField.R),
+ 		streets[0][0], streets[0][1], streets[1][0], streets[1][1], streets[2][0], streets[2][1], 0.0, 0.0]
+ 	out.append_array(towns)
+@@ -129,6 +144,83 @@ static func _build(P: WorldPlanet.Planet, circ: Dictionary, held: Dictionary) ->
+ 	return PackedFloat32Array(out)
+ 
+ 
++## A house that stands on a road takes that stretch of it out: its footprint (the box square to the strip) against every town's streets that reach it, its own
++## town's or a neighbour's. The stretch is its length along the street and a body height each side. A street's road is its middle, ROADSIDE in from each edge
++## (beyond it, pavement and kerb: a wall may stand there).
++static func _cutUnder(P: WorldPlanet.Planet, circ: Dictionary, streets: Array, laid: Array, b) -> void:
++	var q: Array = WorldPlan.pointAtX(P, circ, float(b.x), float(b.z))
++	var corners: Array = []
++	for t in laid:
++		var c: Array = t.c
++		if float(q[0]) * float(c[0]) + float(q[1]) * float(c[1]) + float(q[2]) * float(c[2]) < float(t.near):
++			continue
++		if corners.is_empty():
++			for du in [-0.5, 0.5]:
++				for dv in [-0.5, 0.5]:
++					corners.append(WorldPlan.pointAtX(P, circ, float(b.x) + du * float(b.w), float(b.z) + dv * float(b.d)))
++		var ulo: float = INF
++		var uhi: float = -INF
++		var vlo: float = INF
++		var vhi: float = -INF
++		for p in corners:
++			var uv: Vector2 = _uv(c, t.a, t.w, p)
++			ulo = minf(ulo, uv.x)
++			uhi = maxf(uhi, uv.x)
++			vlo = minf(vlo, uv.y)
++			vhi = maxf(vhi, uv.y)
++		for band in t.bands:
++			if uhi < float(band[1]) or ulo > float(band[2]):
++				continue
++			var vk: float = band[0]
++			for st in range(3):
++				if int(band[3]) & (1 << st) and vhi - vk > float(streets[st][1]) + ROADSIDE and vlo - vk < float(streets[st][0]) - ROADSIDE:
++					band[6][st].append([ulo - BH, uhi + BH])
++
++
++## The contract's mapping: a unit point to a town's (u, v).
++static func _uv(c: Array, a: Array, w: Array, p: Array) -> Vector2:
++	var dot: float = clampf(float(p[0]) * float(c[0]) + float(p[1]) * float(c[1]) + float(p[2]) * float(c[2]), -1.0, 1.0)
++	var qx: float = float(p[0]) - float(c[0]) * dot
++	var qy: float = float(p[1]) - float(c[1]) * dot
++	var qz: float = float(p[2]) - float(c[2]) * dot
++	var ql: float = sqrt(qx * qx + qy * qy + qz * qz)
++	if ql < 1e-9:
++		return Vector2.ZERO
++	var k: float = SimField.R * acos(dot) / ql
++	return Vector2(k * (qx * float(a[0]) + qy * float(a[1]) + qz * float(a[2])), k * (qx * float(w[0]) + qy * float(w[1]) + qz * float(w[2])))
++
++
++## A band as one or more entries in u order: where a street is taken out, that stretch is its own entry without that street's bit (the paving runs through).
++static func _emit(bands: Array, band: Array) -> void:
++	var u0: float = band[1]
++	var u1: float = band[2]
++	var ends: Array = [u0, u1]
++	for st in range(3):
++		for cut in band[6][st]:
++			for e in cut:
++				if e > u0 and e < u1:
++					ends.append(float(e))
++	ends.sort()
++	var last: int = -1
++	var mine: int = bands.size()
++	for i in range(ends.size() - 1):
++		var a: float = ends[i]
++		var z: float = ends[i + 1]
++		if z - a <= 0.5:
++			continue
++		var mid: float = 0.5 * (a + z)
++		var mask: int = band[3]
++		for st in range(3):
++			for cut in band[6][st]:
++				if mid >= float(cut[0]) and mid <= float(cut[1]):
++					mask &= ~(1 << st)
++		if mask == last and bands.size() > mine:
++			bands[bands.size() - BAND + 2] = z
++		else:
++			bands.append_array([band[0], a, z, float(mask), 0.0, 0.0, band[4], band[5]])
++			last = mask
++
++
+ ## The style of every place on the planet (0, 1, 2), from the planet alone, so a town keeps its style whatever line a match starts on. k = 0: each place's own
+ ## draw from where it stands. k > 0: in place-id order, each takes the style fewest of its k nearest neighbours (both ways, the very nearest counting four
+ ## times) already have, then the least used so far, then its own draw.

@@ -1,0 +1,40 @@
+diff --git a/sim/input/haptics.gd b/sim/input/haptics.gd
+index 2037750de..0ac07a150 100644
+--- a/sim/input/haptics.gd
++++ b/sim/input/haptics.gd
+@@ -894,6 +894,8 @@ static func stage_event_requests(e) -> Array:
+ 	var of: int = int(e.n)
+ 	var last: int = int(_stage_last[slot])
+ 	_stage_last[slot] = k
++	if String(e.source) == "down":   # a big blow took a flash off the hold (Pile-On): nothing was reached, so nothing buzzes
++		return []
+ 	if String(e.source) == "capped":
+ 		return [{"slot": slot, "kind": "stick_refused", "scale": 0.6}]
+ 	if k < 1 or of < 1 or k > of or (k <= last and k != 1):
+diff --git a/sim/input/test/stage_haptics_test.gd b/sim/input/test/stage_haptics_test.gd
+index 5fcf9731a..edd66489d 100644
+--- a/sim/input/test/stage_haptics_test.gd
++++ b/sim/input/test/stage_haptics_test.gd
+@@ -24,6 +24,7 @@ func _init() -> void:
+ 	_stages()
+ 	_thump()
+ 	_soft()
++	_down()
+ 	_hub()
+ 	_sw(true, false)
+ 	_off()
+@@ -89,6 +90,14 @@ func _thump() -> void:
+ 	ok(SimHaptics.release_requests(3, 2).is_empty(), "thump: only slots 0 and 1")
+ 
+ 
++func _down() -> void:
++	var said := func(k: int, source: String) -> Array:
++		return SimHaptics.stage_event_requests({"actor": 1, "k": k, "n": 3, "source": source})
++	ok(not said.call(1, "").is_empty() and not said.call(2, "").is_empty(), "down: the climb to the second flash buzzes")
++	ok(said.call(1, "down").is_empty(), "down: a hit that drops the charge to the first flash does not buzz")
++	ok(not said.call(2, "").is_empty(), "down: climbing back to the second flash buzzes again")
++
++
+ func _soft() -> void:
+ 	var th: Array = SimHaptics.steps("release_thump", "pad", 1.0)
+ 	ok(th.size() == 2, "soft: the thump is a push and a roll-off")

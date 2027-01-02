@@ -1,0 +1,412 @@
+World: schema rules and cases for data/biomes/town-streets.json and Art's data/art/city-ground.json (Art's two files from 83661ea1b as they are). On top of town-streets 1-5. Validator 0 errors, self-test 11323 of 11323, run with node on 2dc39fbd1 + patches 1-5.
+diff --git a/data/art/city-ground.json b/data/art/city-ground.json
+new file mode 100644
+index 00000000..abd8505b
+--- /dev/null
++++ b/data/art/city-ground.json
+@@ -0,0 +1,51 @@
++{
++  "version": 1,
++  "note": "The three city looks Orb approved on 2027-01-01 (docs/art/city-ground.md): pale, brick and garden. A town takes one. Sizes are world units (a fighter is 85 tall, a body height 75). road_width is the front street's carriageway; the side streets are 0.8 of it. house_roof is for pitched houses, roof for pavilions and tower tops. per_block counts pieces (every piece listed, 0 for none) in one block (about 40 body heights of street): every block takes street, plus one of park, square or housing. Read by art/concepts/city-ground/gen.mjs; nothing in the game reads it yet. Tools adds the schema.",
++  "looks": {
++    "pale": {
++      "name": "Pale and open",
++      "paving": "#a49a85", "joint": "#928e86", "road": "#41444b", "kerb": "#d6d0bf", "line": "#c8c2a8",
++      "square": "#bdb6a4", "square_ring": "#a8a192", "grass": "#749059", "path": "#b5aa8e", "verge": "#7d7c74", "water": "#3a88b4",
++      "road_width": 300, "paving_pattern": "slabs", "tree": "round",
++      "leaf": ["#4f8240", "#3b6a34"], "trunk": "#6d5236", "iron": "#343944", "wood": "#9a7148", "stone": "#c9c3b4", "lamp_light": "#ffd98a",
++      "roof": "#5a4d52", "house_roof": "#5a4d52", "house_walls": ["#bba997", "#a8a0a6", "#c2b49c"],
++      "awning": ["#e2d9c2", "#4c6982"],
++      "per_block": {
++      "street": {"bench": 0, "kiosk_or_shelter": 1, "planter": 0, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 6, "lamp": 5},
++      "park": {"bench": 3, "kiosk_or_shelter": 0, "planter": 0, "playground": 1, "cafe_set": 0, "stall": 0, "pavilion": 1, "fountain": 0, "pond": 1, "tree": 8, "lamp": 0},
++      "square": {"bench": 3, "kiosk_or_shelter": 0, "planter": 2, "playground": 0, "cafe_set": 1, "stall": 2, "pavilion": 0, "fountain": 1, "pond": 0, "tree": 3, "lamp": 0},
++      "housing": {"bench": 1, "kiosk_or_shelter": 0, "planter": 0, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 2, "lamp": 0}
++      }
++    },
++    "brick": {
++      "name": "Old brick town",
++      "paving": "#977866", "joint": "#8a6956", "road": "#4f4d4f", "kerb": "#bcae94", "line": "#a99c84",
++      "square": "#a8917a", "square_ring": "#8f7866", "grass": "#868c50", "path": "#a48e6a", "verge": "#7d7467", "water": "#3d7f9c",
++      "road_width": 190, "paving_pattern": "courses", "tree": "clipped",
++      "leaf": ["#838e45", "#566a2c"], "trunk": "#5f4630", "iron": "#2f3b36", "wood": "#8a5f3a", "stone": "#c0b199", "lamp_light": "#ffc975",
++      "roof": "#7a4638", "house_roof": "#7a4638", "house_walls": ["#c4a282", "#b48c74", "#cbb595"],
++      "awning": ["#e6d5b0", "#b3715e"],
++      "per_block": {
++      "street": {"bench": 0, "kiosk_or_shelter": 1, "planter": 6, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 0, "lamp": 5},
++      "park": {"bench": 3, "kiosk_or_shelter": 0, "planter": 0, "playground": 1, "cafe_set": 0, "stall": 0, "pavilion": 1, "fountain": 0, "pond": 1, "tree": 6, "lamp": 0},
++      "square": {"bench": 3, "kiosk_or_shelter": 0, "planter": 4, "playground": 0, "cafe_set": 2, "stall": 5, "pavilion": 0, "fountain": 1, "pond": 0, "tree": 2, "lamp": 0},
++      "housing": {"bench": 1, "kiosk_or_shelter": 0, "planter": 2, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 0, "lamp": 0}
++      }
++    },
++    "garden": {
++      "name": "Garden city",
++      "paving": "#b5af9b", "joint": "#969b96", "road": "#474d57", "kerb": "#c7cac2", "line": "#d3d4c6",
++      "square": "#c1c0b2", "square_ring": "#99a096", "grass": "#749058", "path": "#bfb59a", "verge": "#74905d", "water": "#3e93a8",
++      "road_width": 240, "paving_pattern": "bands", "tree": "cone",
++      "leaf": ["#3f785e", "#2d6244"], "trunk": "#73583c", "iron": "#4a5560", "wood": "#b08a5c", "stone": "#d2d4cc", "lamp_light": "#ffe6a8",
++      "roof": "#5e6e62", "house_roof": "#749058", "house_walls": ["#cfd0c6", "#c3c6bc", "#c9bfa8"],
++      "awning": ["#eef0e6", "#728f5b"],
++      "per_block": {
++      "street": {"bench": 0, "kiosk_or_shelter": 1, "planter": 4, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 4, "lamp": 5},
++      "park": {"bench": 2, "kiosk_or_shelter": 0, "planter": 0, "playground": 1, "cafe_set": 0, "stall": 0, "pavilion": 1, "fountain": 0, "pond": 1, "tree": 10, "lamp": 0},
++      "square": {"bench": 2, "kiosk_or_shelter": 0, "planter": 8, "playground": 0, "cafe_set": 1, "stall": 2, "pavilion": 0, "fountain": 1, "pond": 0, "tree": 4, "lamp": 0},
++      "housing": {"bench": 1, "kiosk_or_shelter": 0, "planter": 4, "playground": 0, "cafe_set": 0, "stall": 0, "pavilion": 0, "fountain": 0, "pond": 0, "tree": 2, "lamp": 0}
++      }
++    }
++  }
++}
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index fc74e40e..4a8e3433 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -323396,7 +323396,17 @@
+         "rule": "exclusiveMinimum",
+         "pointer": "/sizes/4800/1/0/4"
+       }
+-    }
++    },
++    {"id":"art-city-ground-valid","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","set":{"/version":1}}],"expect":null},
++    {"id":"art-city-ground-tone-not-a-colour","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","set":{"/looks/pale/paving":"#a49a8"}}],"expect":{"rule":"pattern","pointer":"/looks/pale/paving"}},
++    {"id":"art-city-ground-roof-tone-name","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","set":{"/looks/brick/roof":"red"}}],"expect":{"rule":"pattern","pointer":"/looks/brick/roof"}},
++    {"id":"art-city-ground-look-missing","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","del":["/looks/brick"]}],"expect":{"rule":"required","pointer":"/looks"}},
++    {"id":"art-city-ground-tree-unknown","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","set":{"/looks/garden/tree":"palm"}}],"expect":{"rule":"enum","pointer":"/looks/garden/tree"}},
++    {"id":"art-city-ground-awning-one-tone","schema":"art-city-ground.schema.json","mutate":[{"file":"data/art/city-ground.json","del":["/looks/pale/awning/1"]}],"expect":{"rule":"minItems","pointer":"/looks/pale/awning"}},
++    {"id":"biomes-town-streets-valid","schema":"biomes-town-streets.schema.json","mutate":[{"file":"data/biomes/town-streets.json","set":{"/enabled":true}}],"expect":null},
++    {"id":"biomes-town-streets-style-range","schema":"biomes-town-streets.schema.json","mutate":[{"file":"data/biomes/town-streets.json","set":{"/styleForce":3}}],"expect":{"rule":"maximum","pointer":"/styleForce"}},
++    {"id":"biomes-town-streets-neighbours-missing","schema":"biomes-town-streets.schema.json","mutate":[{"file":"data/biomes/town-streets.json","del":["/styleNeighbours"]}],"expect":{"rule":"required","pointer":""}},
++    {"id":"biomes-town-streets-unknown-key","schema":"biomes-town-streets.schema.json","mutate":[{"file":"data/biomes/town-streets.json","set":{"/lamps":true}}],"expect":{"rule":"additionalProperties","pointer":"/lamps"}}
+   ],
+   "text": [
+     {
+diff --git a/tools/schemas/art-city-ground.schema.json b/tools/schemas/art-city-ground.schema.json
+new file mode 100644
+index 00000000..92c6b08a
+--- /dev/null
++++ b/tools/schemas/art-city-ground.schema.json
+@@ -0,0 +1,293 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/art-city-ground",
++  "title": "art city ground (version 1)",
++  "description": "data/art/city-ground.json: the three city looks (pale, brick, garden): ground tones, road width, tree kind, roof, wall and awning colours, and the pieces in one block (docs/art/city-ground.md). Read by art/concepts/city-ground/gen.mjs. Tones are lower-case #rrggbb. Version field: version. Policy: every key required, closed except keys starting with an underscore. The schema checks shape, not contrast: art/concepts/city-ground/contrast.mjs checks the ground tones against the fighters.",
++  "type": "object",
++  "required": [
++    "version",
++    "note",
++    "looks"
++  ],
++  "additionalProperties": false,
++  "patternProperties": {
++    "^_": true
++  },
++  "properties": {
++    "version": {
++      "const": 1
++    },
++    "note": {
++      "type": "string"
++    },
++    "looks": {
++      "type": "object",
++      "required": [
++        "pale",
++        "brick",
++        "garden"
++      ],
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      },
++      "properties": {
++        "pale": {
++          "$ref": "#/$defs/look"
++        },
++        "brick": {
++          "$ref": "#/$defs/look"
++        },
++        "garden": {
++          "$ref": "#/$defs/look"
++        }
++      }
++    }
++  },
++  "$defs": {
++    "tone": {
++      "type": "string",
++      "pattern": "^#[0-9a-f]{6}$"
++    },
++    "pair": {
++      "type": "array",
++      "items": {
++        "$ref": "#/$defs/tone"
++      },
++      "minItems": 2,
++      "maxItems": 2
++    },
++    "block": {
++      "type": "object",
++      "required": [
++        "bench",
++        "kiosk_or_shelter",
++        "planter",
++        "playground",
++        "cafe_set",
++        "stall",
++        "pavilion",
++        "fountain",
++        "pond",
++        "tree",
++        "lamp"
++      ],
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      },
++      "properties": {
++        "bench": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        },
++        "kiosk_or_shelter": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        },
++        "planter": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        },
++        "playground": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        },
++        "cafe_set": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        },
++        "stall": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        },
++        "pavilion": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        },
++        "fountain": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        },
++        "pond": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        },
++        "tree": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        },
++        "lamp": {
++          "type": "integer",
++          "minimum": 0,
++          "maximum": 40
++        }
++      }
++    },
++    "look": {
++      "type": "object",
++      "required": [
++        "name",
++        "paving",
++        "joint",
++        "road",
++        "kerb",
++        "line",
++        "square",
++        "square_ring",
++        "grass",
++        "path",
++        "verge",
++        "water",
++        "trunk",
++        "iron",
++        "wood",
++        "stone",
++        "lamp_light",
++        "roof",
++        "house_roof",
++        "road_width",
++        "paving_pattern",
++        "tree",
++        "leaf",
++        "house_walls",
++        "awning",
++        "per_block"
++      ],
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      },
++      "properties": {
++        "name": {
++          "type": "string",
++          "minLength": 1
++        },
++        "paving": {
++          "$ref": "#/$defs/tone"
++        },
++        "joint": {
++          "$ref": "#/$defs/tone"
++        },
++        "road": {
++          "$ref": "#/$defs/tone"
++        },
++        "kerb": {
++          "$ref": "#/$defs/tone"
++        },
++        "line": {
++          "$ref": "#/$defs/tone"
++        },
++        "square": {
++          "$ref": "#/$defs/tone"
++        },
++        "square_ring": {
++          "$ref": "#/$defs/tone"
++        },
++        "grass": {
++          "$ref": "#/$defs/tone"
++        },
++        "path": {
++          "$ref": "#/$defs/tone"
++        },
++        "verge": {
++          "$ref": "#/$defs/tone"
++        },
++        "water": {
++          "$ref": "#/$defs/tone"
++        },
++        "trunk": {
++          "$ref": "#/$defs/tone"
++        },
++        "iron": {
++          "$ref": "#/$defs/tone"
++        },
++        "wood": {
++          "$ref": "#/$defs/tone"
++        },
++        "stone": {
++          "$ref": "#/$defs/tone"
++        },
++        "lamp_light": {
++          "$ref": "#/$defs/tone"
++        },
++        "roof": {
++          "$ref": "#/$defs/tone"
++        },
++        "house_roof": {
++          "$ref": "#/$defs/tone"
++        },
++        "road_width": {
++          "type": "integer",
++          "minimum": 100,
++          "maximum": 600
++        },
++        "paving_pattern": {
++          "enum": [
++            "slabs",
++            "courses",
++            "bands"
++          ]
++        },
++        "tree": {
++          "enum": [
++            "round",
++            "clipped",
++            "cone"
++          ]
++        },
++        "leaf": {
++          "$ref": "#/$defs/pair"
++        },
++        "house_walls": {
++          "type": "array",
++          "items": {
++            "$ref": "#/$defs/tone"
++          },
++          "minItems": 3,
++          "maxItems": 3
++        },
++        "awning": {
++          "$ref": "#/$defs/pair"
++        },
++        "per_block": {
++          "type": "object",
++          "required": [
++            "street",
++            "park",
++            "square",
++            "housing"
++          ],
++          "additionalProperties": false,
++          "patternProperties": {
++            "^_": true
++          },
++          "properties": {
++            "street": {
++              "$ref": "#/$defs/block"
++            },
++            "park": {
++              "$ref": "#/$defs/block"
++            },
++            "square": {
++              "$ref": "#/$defs/block"
++            },
++            "housing": {
++              "$ref": "#/$defs/block"
++            }
++          }
++        }
++      }
++    }
++  }
++}
+diff --git a/tools/schemas/biomes-town-streets.schema.json b/tools/schemas/biomes-town-streets.schema.json
+index 2faa30a1..454b1f42 100644
+--- a/tools/schemas/biomes-town-streets.schema.json
++++ b/tools/schemas/biomes-town-streets.schema.json
+@@ -2,7 +2,7 @@
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "$id": "meridian/biomes-town-streets",
+   "title": "biomes.town-streets/1",
+-  "description": "data/biomes/town-streets.json: paint frames for the towns outside the first ring (docs/world/pending/town-streets/CONTRACT.md; WorldTownStreets). Every key required, closed except keys starting with an underscore.",
++  "description": "data/biomes/town-streets.json: paint frames for the towns outside the first ring (docs/world/pending/town-streets/CONTRACT.md; WorldTownStreets). Policy: every key required, closed except keys starting with an underscore.",
+   "type": "object",
+   "required": ["schema", "_about", "enabled", "styleForce", "styleNeighbours"],
+   "additionalProperties": false,
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 45aa7613..1154aa7c 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -1086,6 +1086,14 @@
+     {
+       "match": "data/fight/walk.json",
+       "schema": "fight-walk.schema.json"
++    },
++    {
++      "match": "data/art/city-ground.json",
++      "schema": "art-city-ground.schema.json"
++    },
++    {
++      "match": "data/biomes/town-streets.json",
++      "schema": "biomes-town-streets.schema.json"
+     }
+   ]
+ }
