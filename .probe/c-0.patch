@@ -1,0 +1,346 @@
+diff --git a/data/combat/depth.json b/data/combat/depth.json
+index fdc3e59..7793bdc 100644
+--- a/data/combat/depth.json
++++ b/data/combat/depth.json
+@@ -4,6 +4,8 @@
+   "enabled": false,
+   "_enabled": "the one switch. SimCore.newMatch copies it into S.depthOn unless the match's setup has its own \"depth\". Off until the director's depth window: with it off nothing below is read by a match, and this file is not in a replay's data hash",
+   "walls": false,
++  "rushOver": false,
++  "_rushOver": "With the walls on, a closing rush with a house in its way follows the taut line over the roofs from its first step, to its own arrival tick: never held, never put back, never late (2027-01-02). Trial row rush_over.",
+   "_walls": "ADR 0015, buildings collide (Game Design's rulings-2026-12-19.md): the contact rule (sim/core/fighter.gd, docs/design/depth.md section 2) for every body, depth on or off; with depth off it runs at the line's own depth, so a building across the line is a wall and one beside it isn't met. A swing stops short of carrying a player, partner or rival into a building, and eases a pack body out (sim/core/swing.gd). SimCore.newMatch copies it into S.wallsOn unless the setup has its own \"walls\". Off is today's game. With it on this file is in a replay's data hash",
+   "maxBhPerSec": 1.2,
+   "_maxBhPerSec": "the cap: the most a drift in depth moves a fighter, outside a flight or a rush. It holds the capped velocity (Fighter.vz) and a free fighter's ease to his home depth (depth.md section 3)",
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index ed9c0af..e8a7eaf 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -14,8 +14,8 @@ extends RefCounted
+ 
+ const LIST: String = "res://tools/trial-switches.json"
+ ## No "horde" here, on purpose: these switches are laid over a match's setup, Pile-On or not, and that setup names the mode.
+-const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "dashThrough": true, "fallWhenDown": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
+-const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet", "dash_through": "dashThrough", "fall_when_down": "fallWhenDown"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
++const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "dashThrough": true, "fallWhenDown": true, "rushOver": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
++const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "rush_over": "rushOver", "meet": "meet", "dash_through": "dashThrough", "fall_when_down": "fallWhenDown"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
+                          # data/combat/depth.json "walls"): SimCore.newMatch copies setup.get("walls", the data's) into S.wallsOn, and SimReplay.dataHash folds depth.json in
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+diff --git a/sim/core/depth.gd b/sim/core/depth.gd
+index fffa191..40b3d4e 100644
+--- a/sim/core/depth.gd
++++ b/sim/core/depth.gd
+@@ -38,6 +38,7 @@ static var outTurns: int = 0         # ... the times he may turn back and keep c
+ static var outDead: float = 0.0      # ... a stick under this asks for no way
+ static var outDrop: float = 0.0      # ... the most the ground past a face may fall under a body near the ground, units
+ static var _over: bool = false       # the turn up a wall (SimFighter.wallTurn, only with the walls on; data "wayOver"): its switch
++static var _rushOver: bool = false  # a rush over the houses (data "rushOver")
+ static var overKeep: float = 1.0     # ... the share of the speed kept through it
+ static var overLead: int = 0         # ... the head start: the turn begins this many ticks' travel before the face
+ static var overEase: float = 1.0     # ... the share a tick the velocity comes round to where the turn wants it
+@@ -57,7 +58,13 @@ static func _ensure() -> void:
+ 		j = {}
+ 	var h := SimHash.Hasher.new()
+ 	h.text("depth")
+-	FighterData._canon(h, j)
++	_rushOver = j.get("rushOver", false) == true
++	var hashed: Dictionary = j
++	if not _rushOver:   # off, it is not there: matches saved before it still play
++		hashed = j.duplicate()
++		hashed.erase("rushOver")
++		hashed.erase("_rushOver")
++	FighterData._canon(h, hashed)
+ 	_hash = h.hex()
+ 	if j.get("schema", "") != SCHEMA:
+ 		_err("schema: expected " + SCHEMA + ", got " + str(j.get("schema", "")))
+@@ -157,6 +164,11 @@ static func walls() -> bool:
+ 
+ 
+ ## The turn up a wall ("wayOver".enabled), a switch under the walls'. A match's setup may set its own ("wayOver").
++static func rushOver() -> bool:
++	_ensure()
++	return _rushOver
++
++
+ static func wayOver() -> bool:
+ 	_ensure()
+ 	return _over
+diff --git a/sim/core/fighter.gd b/sim/core/fighter.gd
+index 0fd240c..6b13222 100644
+--- a/sim/core/fighter.gd
++++ b/sim/core/fighter.gd
+@@ -317,6 +317,68 @@ static func rushU(S: SimState, f) -> float:
+ 	return SimMathx.jclamp(1.0 - (r.end - S.T - SimConst.DT) / r.dur, 0.0, 1.0)
+ 
+ 
++const OVER_CLEAR: float = 37.5   # how far over a roof the way goes (half a body height)
++
++
++## The way over (walls "rushOver", data/combat/depth.json; ADR 0015). The houses between him and where he is going are read each
++## tick, and he goes along the taut line over their roofs by the share k of its length: never held at a face, never put back, there
++## on the rush's own tick, every tick the same size. Where nothing is in the way the line is straight. Returns [x, y].
++static func _overWay(S: SimState, f, tx: float, ty: float, k: float) -> PackedFloat64Array:
++	var way: float = 1.0 if SimWrap.sdx(f.x, tx) >= 0.0 else -1.0
++	var len_: float = absf(SimWrap.sdx(f.x, tx))
++	var pts: Array = []   # [how far along, height] of each roof's two edges
++	for bi in WorldStructures.along(S, f.x, tx, SimDepth.rx):
++		var b = S.buildings[bi]
++		if not b.alive or not SimBox.span(b, f.z, SimDepth.rx, SimDepth.rz):
++			continue
++		var sa: float = SimWrap.sdx(f.x, b.x + SimBox.lo) * way
++		var sb: float = SimWrap.sdx(f.x, b.x + SimBox.hi) * way
++		var near_: float = minf(sa, sb)
++		var far_: float = maxf(sa, sb)
++		if far_ <= 0.0 or near_ >= len_:
++			continue
++		var roof: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
++		if near_ <= 0.0 and f.y < roof - SimDepth.SKIN:
++			continue   # he is inside it already (he began there)
++		pts.append([maxf(near_, 0.0), roof + OVER_CLEAR])
++		pts.append([minf(far_, len_), roof + OVER_CLEAR])
++	var path: Array = [[0.0, f.y]]
++	var cs: float = 0.0
++	var cy: float = f.y
++	for p in pts:   # a roof's edge right over him: up first
++		if p[0] <= 1.0 and p[1] > cy:
++			cy = p[1]
++	if cy > f.y:
++		path.append([0.0, cy])
++	while cs < len_ - 1.0:   # the next corner is the one seen steepest from here; each is further along than the last
++		var bs: float = len_
++		var by: float = ty
++		var best: float = (ty - cy) / (len_ - cs)
++		for p in pts:
++			if p[0] > cs + 1.0:
++				var m: float = (p[1] - cy) / (p[0] - cs)
++				if m > best:
++					best = m
++					bs = p[0]
++					by = p[1]
++		cs = bs
++		cy = by
++		path.append([cs, cy])
++	if cy != ty:
++		path.append([len_, ty])
++	var total: float = 0.0
++	for i in range(1, path.size()):
++		total += SimDetMath.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])
++	var go: float = total * k
++	for i in range(1, path.size()):
++		var seg: float = SimDetMath.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1])
++		if go <= seg or i == path.size() - 1:
++			var u: float = clampf(go / seg, 0.0, 1.0) if seg > 0.0 else 1.0
++			return PackedFloat64Array([SimWrap.wrap(f.x + way * (path[i - 1][0] + (path[i][0] - path[i - 1][0]) * u)), path[i - 1][1] + (path[i][1] - path[i - 1][1]) * u])
++		go -= seg
++	return PackedFloat64Array([tx, ty])
++
++
+ static func stepRush(S: SimState, f, dt: float) -> void:
+ 	var r = f.rush
+ 	if r == null:
+@@ -369,6 +431,11 @@ static func stepRush(S: SimState, f, dt: float) -> void:
+ 		f.x = at[0]
+ 		f.y = at[1]
+ 		r.ly = f.y
++	elif r.over:   # a house may be in the way (walls "rushOver"): along the taut line over the roofs, the same share of it
++		var ov: PackedFloat64Array = _overWay(S, f, tx, ty, k)
++		f.x = ov[0]
++		f.y = ov[1]
++		r.ly = f.y
+ 	else:
+ 		f.x = SimWrap.wrap(f.x + SimWrap.sdx(f.x, tx) * k)
+ 		f.y += (ty - f.y) * k
+diff --git a/sim/core/hash.gd b/sim/core/hash.gd
+index 4d446e8..c2bee16 100644
+--- a/sim/core/hash.gd
++++ b/sim/core/hash.gd
+@@ -171,6 +171,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 		if f.boon != "":
+ 			out.append(f.boon)   # the run's rare boon, only when the setup names one
+ 		var r = f.rush
++		if r != null and r.over:   # only when set, so a match without the switch hashes as before
++			out.append("over")
+ 		if r == null:
+ 			out.append(null)
+ 		elif r.tgt != null:
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index 03ffa1c..a99909c 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -264,6 +264,7 @@ static func _mHead(J: MatchJob) -> void:
+ 	# made, since with it on the buildings' index takes those across the fighters' line (WorldStructures.inBand)
+ 	S.wallsOn = setup.get("walls", SimDepth.walls()) == true   # ADR 0015, buildings collide: depth.json's "walls", or the setup's own for this match; before the world is made, since the buildings' index reads it (WorldStructures.inBand)
+ 	S.wayOverOn = S.wallsOn and setup.get("wayOver", SimDepth.wayOver()) == true   # the turn up a wall (SimFighter.wallTurn), only with the walls: depth.json's "wayOver", or the setup's
++	S.rushOverOn = S.wallsOn and setup.get("rushOver", SimDepth.rushOver()) == true   # a rush over the houses, only with the walls
+ 	S.dashThroughOn = S.wallsOn and setup.get("dashThrough", SimDepth.dashThrough()) == true   # a high form's dash through houses (depth.json dashThrough)
+ 	S.fallDownOn = setup.get("fallWhenDown", SimDepth.fallWhenDown()) == true
+ 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index c66148e..56abc7a 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -89,6 +89,7 @@ var depthOn: bool = false             # fight lanes: depth is physical (the dire
+ var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/fight/rings.json's switch, or the setup's "rings", in a match of two fights on a field world
+ var wallsOn: bool = false             # ADR 0015, buildings collide: depth.json's "walls", or the setup's; the contact runs for every body, depth on or off
+ var wayOverOn: bool = false           # ... and a flight or a dash turns up a wall (SimFighter.wallTurn): depth.json's "wayOver", or the setup's
++var rushOverOn: bool = false          # walls "rushOver" (data/combat/depth.json, or the setup's): a closing rush goes over the houses (Rush.over)
+ var dashThroughOn: bool = false      # a high form's dash goes through houses (depth.json dashThrough, or the setup's "dashThrough")
+ var startWet: float = 0.0   # water under the start taken (0: dry)
+ var startMoved: int = 0     # baked starts passed over for water
+@@ -1481,6 +1482,7 @@ class Rush:
+ 	var ly: float = 0.0      # its own height: where its steps put him with no floor under him, from its first step. On a field world the floor can hold him
+ 	                         # above it, and then he comes down no faster than its own step (SimFighter.stepRush; docs/sim/pending/rush-drop-cap). Hashed on a field world only
+ 	var loop: int = 0        # a loop round its target (SimFighter.loopRush): 1 over, -1 under; 0 for any other rush
++	var over: bool = false   # set by the walls step (S.rushOverOn): this rush goes over the roofs (SimFighter._overWay)
+ 	var lr: float = 0.0      # ... the circle's radius
+ 	var lm: float = 0.0      # ... its centre's height over the target's feet, where it ends
+ 	var lu: float = 0.0      # ... the share of the path that comes straight to the circle
+diff --git a/sim/core/tools/rush_over_check.gd b/sim/core/tools/rush_over_check.gd
+new file mode 100644
+index 0000000..ecf25db
+--- /dev/null
++++ b/sim/core/tools/rush_over_check.gd
+@@ -0,0 +1,89 @@
++extends SceneTree
++## A lunge over the houses (data/combat/depth.json "rushOver"; Camera's jump, 2027-01-02). The match Camera's print came from:
++## seed 5, both by the computer, no horde, walls on. With the switch no long rush is stuck, put back or jumping. The control,
++## without it, is. On the next copy's state this is that very match; on other data the control may find nothing, and is red.
++##   godot --headless --path . --script res://sim/core/tools/rush_over_check.gd
++
++const BH: float = 75.0
++const TICKS: int = 18000
++
++var fails: int = 0
++
++
++func _ok(c: bool, what: String) -> void:
++	if c:
++		print("ok    " + what)
++	else:
++		fails += 1
++		print("FAIL  " + what)
++
++
++## Long rushes (40 bh or more at their first step): ticks stuck (x still, far from the mark), ticks back (away from a mark that
++## hardly moved), jumps (a tick over 6 bh and 2.5 times the rush's first pace), and how many were sent over the roofs.
++func _run(over: bool) -> Dictionary:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": true, "p2": true}, {"horde": false, "walls": true, "rushOver": over})
++	var out: Dictionary = {"long": 0, "over": 0, "stuck": 0, "back": 0, "jumps": 0, "worst": 0.0, "first": "", "hash": ""}
++	var seen: Array = [null, null]
++	var pace: Array = [0.0, 0.0]
++	for t in range(TICKS):
++		var was: Array = []
++		for k in range(2):
++			var f = S.fighters[k]
++			var r = f.rush
++			var tx: float = f.x if r == null else (r.tgt.x + r.off if r.tgt != null else r.px)
++			was.append([f.x, f.y, r, tx])
++		var T0: float = S.T
++		SimCore.step(S)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for k in range(2):
++			var f = S.fighters[k]
++			var r = was[k][2]
++			if r == null or f.state == "launched" or f.state == "juggled" or f.state == "down" or (f.rush != null and f.rush != r):
++				continue
++			var x0: float = was[k][0]
++			var tx: float = r.tgt.x + r.off if r.tgt != null else r.px
++			var ty: float = r.tgt.y if r.tgt != null else r.py
++			var left: float = Vector2(SimWrap.sdx(x0, was[k][3]), ty - float(was[k][1])).length()
++			if seen[k] != r:
++				seen[k] = r
++				var n: float = maxf((r.end - T0) / SimConst.DT, 1.0)
++				pace[k] = left / n if left >= 40.0 * BH else 0.0
++				if pace[k] > 0.0:
++					out.long += 1
++					out.over += 1 if r.over else 0
++				continue
++			if pace[k] <= 0.0 or S.T <= T0:
++				continue
++			var dx: float = SimWrap.sdx(x0, f.x)
++			var step: float = Vector2(dx, f.y - float(was[k][1])).length()
++			var still: bool = absf(SimWrap.sdx(was[k][3], tx)) < BH
++			var bad: String = ""
++			if f.rush != null and absf(dx) < 1.0 and absf(SimWrap.sdx(f.x, tx)) > 5.0 * BH and absf(f.y - float(was[k][1])) < 2.0 * BH:
++				out.stuck += 1
++				bad = "stuck"
++			if still and dx * signf(SimWrap.sdx(x0, tx)) < -1.0 and absf(SimWrap.sdx(x0, tx)) > 5.0 * BH:
++				out.back += 1
++				bad = "put back"
++			if step > 6.0 * BH and step > 2.5 * float(pace[k]):
++				out.jumps += 1
++				bad = "jump of %.1f bh" % (step / BH)
++			out.worst = maxf(float(out.worst), step / float(pace[k]))
++			if bad != "" and out.first == "":
++				out.first = "%s at tick %d, body %d, x %.0f, y %.0f" % [bad, S.tick, k, f.x, f.y]
++	out.hash = SimHash.stateHash(S).gameplay
++	SimCore.dispose(S)
++	return out
++
++
++func _init() -> void:
++	var a: Dictionary = _run(true)
++	_ok(a.long > 0 and a.over > 0, "the match has long rushes and the switch takes them (%d long, %d over the roofs)" % [a.long, a.over])
++	_ok(a.stuck == 0 and a.back == 0 and a.jumps == 0, "none is stuck, put back or jumps (stuck %d ticks, back %d, jumps %d; the fastest tick %.2f times its pace) %s" % [a.stuck, a.back, a.jumps, a.worst, a.first])
++	var a2: Dictionary = _run(true)
++	_ok(a2.hash == a.hash, "a second run with it is the same")
++	var b: Dictionary = _run(false)
++	_ok(b.stuck + b.back + b.jumps > 0, "CONTROL, without it: stuck %d ticks, back %d, jumps %d, the fastest %.2f times; first: %s" % [b.stuck, b.back, b.jumps, b.worst, b.first])
++	print("rush_over_check: %s" % ("ok" if fails == 0 else "%d check(s) failed" % fails))
++	quit(1 if fails > 0 else 0)
+diff --git a/sim/director/walls.gd b/sim/director/walls.gd
+index 6df4927..eefabf6 100644
+--- a/sim/director/walls.gd
++++ b/sim/director/walls.gd
+@@ -42,7 +42,11 @@ static func tick(S: SimState) -> void:
+ 			if S.meetOn and (f.rush.send or (S.wallsOn and not closing(S, f))) and _meetSend(S, f):   # (the walls off: a send only, a fighter's own move passes as before; a closing rush, the meeting after a dare, is never a send: it arcs)
+ 				continue   # a send met a face this tick (the projectile meeting): it flies on by what the meeting decided
+ 			if S.wallsOn and closing(S, f):
+-				_over(S, f)
++				var rr = f.rush
++				if S.rushOverOn and rr.loop == 0 and rr.arc == 0.0 and not DirPileChase.flying(f) and not (f.hd != null and f.hd.kind != 0 and f.hd.phase == 1 and packOn(S)):
++					rr.over = true   # walls "rushOver": the core's own step takes him over the roofs from here, never held and never put back
++				else:
++					_over(S, f)
+ 			continue
+ 		if f.state == "launched" or f.state == "down" or f.state == "juggled":
+ 			continue   # World's brunt: a body in flight, or lying where a knock brought it down; a juggled body is the juggle's (its own contact, SimJuggle)
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 2f3e749..72ed7cb 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -25,6 +25,7 @@
+     "render/camera/tests/like_game_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/camera/pending/like-game, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "render/camera/tests/more_horizon_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/camera/pending/more-horizon, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "render/camera/tests/strip_waits_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/camera/pending/strip-waits, 29 December 2026) and gets its CI step in the commit that turns the switch on",
++    "sim/core/tools/rush_over_check.gd": "Simulation's, for a switch that is off (data/combat/depth.json rushOver; trial rush_over): a duel's long lunges with and without it. Run it when sim/core/fighter.gd's rush step or sim/director/walls.gd changes.",
+     "render/camera/tests/second_match_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/camera/pending/second-match, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "render/vfx/tools/debris_ground_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/vfx/pending/debris-reads, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "sim/director/tools/pile_chase_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/director/pending/pile-chase, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+diff --git a/tools/schemas/combat-depth.schema.json b/tools/schemas/combat-depth.schema.json
+index 9f35135..1212894 100644
+--- a/tools/schemas/combat-depth.schema.json
++++ b/tools/schemas/combat-depth.schema.json
+@@ -18,6 +18,8 @@
+       "type": "boolean",
+       "description": "The one switch: fighters in depth on or off (a setup may set its own \"depth\")."
+     },
++    "rushOver": {"type": "boolean"},
++    "_rushOver": {"type": "string"},
+     "walls": {
+       "type": "boolean",
+       "description": "ADR 0015, buildings collide: the contact rule for every body, depth on or off; with depth off at the line's own depth (Simulation, sim/core/fighter.gd contactLine; sim/core/swing.gd's stop-short). A setup may set its own \"walls\". Optional: absent is off."
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 8d702d3..641e626 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1451,6 +1451,7 @@
+       "to": true,
+       "needs": ["walls"]
+     },
++    {"id": "rush_over", "what": "A lunge at someone behind houses curves over their roofs and arrives on time; before, it stuck against a wall, shook, and jumped the rest of the way in a blink.", "owner": "Simulation", "file": "data/combat/depth.json", "path": ["rushOver"], "from": false, "to": true},
+     {
+       "id": "over_pace",
+       "what": "a lunge at someone behind a house flies over its roof where you can see it, and lands a few ticks later; before, it crossed the whole house in one tick",
