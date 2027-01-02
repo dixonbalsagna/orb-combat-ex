@@ -1,0 +1,12 @@
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 17ddd5b..c757783 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -880,6 +880,7 @@ static func _heapRecord(S: SimState, b) -> float:
+ 	var here: float = WorldStore.heightDelta(S, q[3 * i], q[3 * i + 1], q[3 * i + 2])
+ 	if here < -0.5 * H:
+ 		H = minf(H, RUBBLE_BOWL_CAP * (-here))
++	print("HEAP tick %d house %d z %.0f radius %.1f height %.1f" % [S.tick, i, b.z, radius, H])   # probe only, never to land
+ 	if radius < 0.5 * BH or H <= 0.0:
+ 		return maxf(H, 0.0)
+ 	if WorldStore.addHeap(S, [q[3 * i], q[3 * i + 1], q[3 * i + 2]], radius, H, S.T, -1) >= 0:
