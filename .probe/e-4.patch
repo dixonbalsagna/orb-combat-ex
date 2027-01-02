@@ -1,0 +1,29 @@
+diff --git a/sim/director/tools/quick_tap_check.gd b/sim/director/tools/quick_tap_check.gd
+index a11be60..aaeee21 100644
+--- a/sim/director/tools/quick_tap_check.gd
++++ b/sim/director/tools/quick_tap_check.gd
+@@ -672,8 +672,11 @@ func _afterBeam() -> void:
+ 	var bad := {"got": 0, "off": 0, "blow": 0, "partner": 0, "reach": 0, "bent": 0, "twice": 0}
+ 	var over: float = -INF
+ 	var all: Array = []
++	# From just past today's leap to 19 bh. Today's leap is the lunge's own speed for its 20 ticks: 15.6 bh with a lunge of 3,500 units a second (everything on, as Orb plays), 17.8 with the 4,000 of main's data, where 17 bh is in reach of any leap.
++	var near: float = today / BH + 0.3
++	var gaps: Array = [near, 0.5 * (near + 19.0), 19.0]
+ 	for at in [10, 18]:
+-		for gap in [17.0, 18.0, 19.0]:
++		for gap in gaps:
+ 			var on: Dictionary = _afterAt(1, "beam", at, gap)
+ 			var again: Dictionary = _afterAt(1, "beam", at, gap)
+ 			var off: Dictionary = _afterAt(0, "beam", at, gap)
+@@ -692,9 +695,9 @@ func _afterBeam() -> void:
+ 			bad.twice += 0 if str(on) == str(again) and on.mine == again.mine and on.way == again.way else 1
+ 			over = maxf(over, on.over)
+ 			all.append([on.way, on.mine, on.t])
+-			print("  an X %d ticks after the break, %.0f bh away: %s %d; the switch off %s; broken by a blow %s; by the partner's beam %s" % [at, gap, on.end, on.t, off.got, blow.got, partner.got])
++			print("  an X %d ticks after the break, %.1f bh away: %s %d; the switch off %s; broken by a blow %s; by the partner's beam %s" % [at, gap, on.end, on.t, off.got, blow.got, partner.got])
+ 	ok(want > today and bad.reach == 0 and stands == today, "the leap at one your beam broke open reaches %.1f units; at one a blow or the partner's beam broke, at one standing, and with the switch off, today's %.4f (%d wrong)" % [want, today, bad.reach])
+-	ok(n >= 6 and bad.got == 0, "an X from 17 to 19 bh at one your beam broke open gets off and lands in all but %d of %d (0)" % [bad.got, n])
++	ok(n >= 6 and near < 18.9 and bad.got == 0, "an X from %.1f to 19 bh at one your beam broke open gets off and lands in all but %d of %d (0)" % [near, bad.got, n])
+ 	ok(bad.off == 0 and bad.blow == 0 and bad.partner == 0, "... and none gets off with the switch off (%d), at one a blow broke (%d), at one the partner's beam broke (%d)" % [bad.off, bad.blow, bad.partner])
+ 	ok(bad.bent == 0 and over <= 1.0, "... nobody jumps: the longest step is %.2f units past the longest a leap may take (1 at most), and the body flies the very way it does with the switch off in all but %d (0)" % [over, bad.bent])
+ 	ok(bad.twice == 0, "... and the same again gives the same to the last bit in all but %d (0). To compare with another PC: %s" % [bad.twice, Marshalls.raw_to_base64(var_to_bytes(all)).sha256_text().substr(0, 12)])

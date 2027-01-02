@@ -1,0 +1,29 @@
+diff --git a/sim/director/tools/quick_tap_check.gd b/sim/director/tools/quick_tap_check.gd
+index a874899..a11be60 100644
+--- a/sim/director/tools/quick_tap_check.gd
++++ b/sim/director/tools/quick_tap_check.gd
+@@ -738,12 +738,13 @@ func _stickAt(w: int, near: float, far: float, deg: float, marked: bool, broken:
+ 	for t in range(16):
+ 		if t <= 3:
+ 			_still(A)
++			S.horde.mark[0] = S.fighters.find(M if marked else F)
++			DirHorde._ts(A, DirHorde.T_BLOW, 0)
++		if t <= (6 if w == 3 else 3):   # (a B goes as it's let go, at 6: they're where the row says until then)
+ 			F.x = SimWrap.wrap(A.x + near * BH)
+ 			F.y = A.y
+ 			M.x = SimWrap.wrap(A.x + far * BH * cx)
+ 			M.y = A.y + far * BH * cy
+-			S.horde.mark[0] = S.fighters.find(M if marked else F)
+-			DirHorde._ts(A, DirHorde.T_BLOW, 0)
+ 		A.ki = 100.0
+ 		var i := SimIntent.new()
+ 		i.mode = 0
+@@ -787,7 +788,7 @@ func _afterStick() -> void:
+ 				m += 1
+ 				if at != "broken":
+ 					off.append("%s %.1f/%.1f bh, %d deg: %s" % [["X", "Y", "B"][w - 1], p[0], p[1], int(deg), at])
+-	ok(wrong.is_empty(), "the stick at one standing 5 to 14.5 bh off, one your beam broke open flying 16.5 to 21.5 bh off, at 0 to 180 degrees between them, marked or not: X, Y and B go at the standing one in all but %d of %d (0) %s" % [wrong.size(), n, str(wrong.slice(0, 8))])
++	ok(wrong.is_empty(), "the stick at one standing 5 to 14.5 bh off, one your beam broke open flying 16.5 to 21.5 bh off, at 0 to 180 degrees between them, marked or not: X, Y and B go at the standing one in all but %d of %d (0) %s" % [wrong.size(), n, str(wrong)])
+ 	ok(off.is_empty(), "... and with the stick at the broken one they go at that one in all but %d of %d (0) %s" % [off.size(), m, str(off.slice(0, 8))])
+ 	DirHorde.setAfterForce(-1)
+ 	DirQuickTap.setForce(-1)

@@ -1,0 +1,98 @@
+diff --git a/sim/director/tools/quick_tap_check.gd b/sim/director/tools/quick_tap_check.gd
+index 69636dd..a874899 100644
+--- a/sim/director/tools/quick_tap_check.gd
++++ b/sim/director/tools/quick_tap_check.gd
+@@ -1,6 +1,6 @@
+ extends SceneTree
+ ## A tapped B in Pile-On lands as it's let go (docs/design/what-a-charge-buys.md; data/fight/horde.json quickTap, off on main; sim/director/quick_tap.gd):
+-##   godot --headless --path . --script res://sim/director/tools/quick_tap_check.gd [-- --only=ticks,far,apart,mix,strikes,broken,whom,lying,flying,beam,chase,runs] [-- --ticks=3600]
++##   godot --headless --path . --script res://sim/director/tools/quick_tap_check.gd [-- --only=ticks,far,apart,mix,strikes,broken,whom,lying,flying,beam,beamstick,chase,runs] [-- --ticks=3600]
+ ## Staged: seat 0 in the air and an enemy a body height ahead, held still and never worn down. A B held for every length from 1 tick to 47: the tick it lands. Pads that tap B at every pace: how far
+ ## apart two land. What goes ahead of a B that's kept, and what calls it off. Which strike it is, for both fighters. Each has its control, the switch off. Then whole runs with a pad that only taps B.
+ 
+@@ -41,7 +41,7 @@ func _init() -> void:
+ 	DirInterrupt.data().target.enabled = true
+ 	DirFinish.force = 1
+ 	ok(DirHorde.chargeOn() and DirBeamMove.strikeOn() and DirHorde.spoilsOn() and DirFinish.cfg().has("landing") and SimHorde.data().has("quickTap"), "the crowd's charges and their flashes are on for this check")
+-	for r in [["ticks", _ticks], ["far", _far], ["apart", _apart], ["mix", _mix], ["strikes", _strikes], ["broken", _brokenOne], ["whom", _whom], ["lying", _lyingOpen], ["flying", _flyingOpen], ["beam", _afterBeam], ["chase", _chase], ["runs", _runs]]:
++	for r in [["ticks", _ticks], ["far", _far], ["apart", _apart], ["mix", _mix], ["strikes", _strikes], ["broken", _brokenOne], ["whom", _whom], ["lying", _lyingOpen], ["flying", _flyingOpen], ["beam", _afterBeam], ["beamstick", _afterStick], ["chase", _chase], ["runs", _runs]]:
+ 		if only.is_empty() or only.has(r[0]):
+ 			print("-- " + r[0])
+ 			(r[1] as Callable).call()
+@@ -722,6 +722,76 @@ func _afterBeam() -> void:
+ 	DirHorde.setAfterForce(-1)
+ 	DirQuickTap.setForce(-1)
+ 
++## beams.after: one enemy stands `near` bh in front, another that seat 0's own beam broke open flies `far` bh off, `deg` degrees up from the first. The stick goes at the standing one, or (at broken) at the other, with the mark on the
++## broken one or not, and `w` (1 X, 2 Y, 3 B) is tapped. Whom the blow started at: "stands", "broken" or "nobody".
++func _stickAt(w: int, near: float, far: float, deg: float, marked: bool, broken: bool) -> String:
++	var S := _stage(1.0, "", near)
++	var A = S.fighters[0]
++	var F = S.fighters[SimHorde.seats + 1]
++	F.hd.phase = 5
++	F.hd.worth = 500.0
++	var M = S.fighters[SimHorde.seats]
++	DirHorde._break(S, A, M, 2, 0, -1, PackedFloat64Array([0.96, 0.28]), "beam", 1, 900.0)
++	var cx: float = SimDetMath.cos(deg * SimMathx.PI / 180.0)
++	var cy: float = SimDetMath.sin(deg * SimMathx.PI / 180.0)
++	var got: String = "nobody"
++	for t in range(16):
++		if t <= 3:
++			_still(A)
++			F.x = SimWrap.wrap(A.x + near * BH)
++			F.y = A.y
++			M.x = SimWrap.wrap(A.x + far * BH * cx)
++			M.y = A.y + far * BH * cy
++			S.horde.mark[0] = S.fighters.find(M if marked else F)
++			DirHorde._ts(A, DirHorde.T_BLOW, 0)
++		A.ki = 100.0
++		var i := SimIntent.new()
++		i.mode = 0
++		i.mx = cx if broken else 1.0
++		i.my = cy if broken else 0.0
++		i.light = w == 1 and t == 3
++		i.heavy = w == 2 and t == 3
++		i.sig = w == 3 and t == 3
++		i.lightHeld = w == 1 and t >= 3 and t < 6
++		i.heavyHeld = w == 2 and t >= 3 and t < 6
++		i.sigHeld = w == 3 and t >= 3 and t < 6
++		SimCore.step(S, [i, null, null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		var k: int = DirHorde._tg(A, DirHorde.T_BLOW) - 1
++		if t >= 3 and k >= 0 and A.hd.at != 0:
++			got = "broken" if S.fighters[k] == M else ("stands" if S.fighters[k] == F else "nobody")
++			break
++	SimCore.dispose(S)
++	return got
++
++
++## With the longer leap on, the stick at a standing enemy still means that one (Game Design, 2 January 2027).
++func _afterStick() -> void:
++	DirQuickTap.setForce(0)
++	DirHorde.setAfterForce(1)
++	var n: int = 0
++	var wrong: Array = []
++	var m: int = 0
++	var off: Array = []
++	for w in [1, 2, 3]:
++		for p in [[5.0, 16.5], [10.0, 19.0], [14.5, 21.5]]:
++			for deg in [0.0, 4.0, 10.0, 30.0, 90.0, 180.0]:
++				for marked in [true, false]:
++					var who: String = _stickAt(w, p[0], p[1], deg, marked, false)
++					n += 1
++					if who != "stands":
++						wrong.append("%s %.1f/%.1f bh, %d deg%s: %s" % [["X", "Y", "B"][w - 1], p[0], p[1], int(deg), ", marked" if marked else "", who])
++			for deg in [30.0, 90.0, 180.0]:
++				var at: String = _stickAt(w, p[0], p[1], deg, false, true)
++				m += 1
++				if at != "broken":
++					off.append("%s %.1f/%.1f bh, %d deg: %s" % [["X", "Y", "B"][w - 1], p[0], p[1], int(deg), at])
++	ok(wrong.is_empty(), "the stick at one standing 5 to 14.5 bh off, one your beam broke open flying 16.5 to 21.5 bh off, at 0 to 180 degrees between them, marked or not: X, Y and B go at the standing one in all but %d of %d (0) %s" % [wrong.size(), n, str(wrong.slice(0, 8))])
++	ok(off.is_empty(), "... and with the stick at the broken one they go at that one in all but %d of %d (0) %s" % [off.size(), m, str(off.slice(0, 8))])
++	DirHorde.setAfterForce(-1)
++	DirQuickTap.setForce(-1)
++
+ 
+ ## One broken open 1 bh in front, one standing `off` bh behind, a B has just landed.
+ func _two(marked: int, off: float) -> SimState:
