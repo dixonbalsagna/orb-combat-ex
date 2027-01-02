@@ -93,6 +93,7 @@ var dashThroughOn: bool = false      # a high form's dash goes through houses (d
 var startWet: float = 0.0   # water under the start taken (0: dry)
 var startMoved: int = 0     # baked starts passed over for water
 var fallDownOn: bool = false   # trial fall_when_down
+var waterFollowsOn: bool = false   # trial water_follows: the water kept by column goes with the line's ground
 var powerOn: bool = false             # one energy model (sim/core/power.gd): data/fight/power.json's switch or the setup's
 var powerFlat: float = 5000.0         # ... flat-out flight's base for this match
 var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)

@@ -883,6 +883,7 @@
       "to": true,
       "needs": ["planet_change"]
     },
-    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true}
+    {"id": "body_hit_marks", "what": "A body bowled into another shows a puff and chips where they touch, sized by how fast.", "owner": "VFX (render/vfx/blow_marks.gd)", "file": "data/vfx/energy.json", "path": ["blow_marks", "body", "on"], "from": false, "to": true},
+    {"id": "water_follows", "what": "Water no longer stays behind over dry land after the fight has travelled round the planet, where shots splashed on nothing.", "owner": "Simulation (Orb, 1 January 2027; sim/core/swing.gd, sim/world/water.gd)", "file": "data/fight/swing.json", "path": ["waterFollows"], "from": false, "to": true}
   ]
 }
