@@ -1,0 +1,278 @@
+World: the living world, part 2 (on 1-survey): with data/biomes/survey.json looks on, a town's look, street width, gap and block length come from the survey (by its region and the road to its neighbours), not from a draw per town, through town_room's levers; so it needs town_room and new planets. Trial row town_survey; off, the towns' data hash and houses are town_room's. Lines that are not World's own: tools/trial-switches.json (row) and net/tools/trial.gd (arm). Check: sim/world/tools/survey_looks_check.gd. NOT parsed, not run.
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 68e5509..bdfd932 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -144,6 +144,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				heapRecords(_held(id, on, WorldCraters.globeHeapRecords()))   # a fallen house's rubble as a record at its planet point (the same file's globe.heapRecords): every match on the globe
+ 			"crater_rim_ease":
+ 				rimEase(_held(id, on, WorldCraters.G_RIM_EASE))
++			"town_survey":
++				WorldSurvey.setLooks(_held(id, on, WorldSurvey.looksOn()))   # the towns' looks from the planet's survey (World's data/biomes/survey.json): every match's buildings
+ 			"town_room":
+ 				WorldTownRoom.setOn(_held(id, on, WorldTownRoom.on()))   # room between buildings and the towns' looks (World's data/biomes/town-room.json): every match's buildings
+ 			"trench":
+diff --git a/sim/world/plan.gd b/sim/world/plan.gd
+index 98376cc..79e824e 100644
+--- a/sim/world/plan.gd
++++ b/sim/world/plan.gd
+@@ -191,7 +191,7 @@ static func geometry(P: WorldPlanet.Planet, id: int, shift: float = 0.0, wide: b
+ 	var sd2: Dictionary = (arch[WorldPlanetWorld.ARCH_CITY] if city else arch[WorldPlanetWorld.ARCH_TOWN]).duplicate(true)
+ 	WorldDensity.apply(sd2, "city" if city else "town")
+ 	if WorldTownRoom.on():
+-		WorldTownRoom.apply(sd2, city, WorldTownRoom.look(P, id), P.seed)
++		WorldTownRoom.apply(sd2, city, WorldTownRoom.look(P, id), P.seed, WorldSurvey.townNums(P, id))
+ 	if ex > 0.0 and sd2.has("short"):   # the strips are shorter than today's at this width: each must keep more, for the city to keep its share
+ 		var short: Dictionary = (sd2.short as Dictionary).duplicate()
+ 		short["share"] = minf(1.0, float(short.share) * WorldTownRoom.stripLen(P, id, 0.0) / maxf(1.0, WorldTownRoom.stripLen(P, id, ex)))
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index 34646de..2db2621 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -138,7 +138,7 @@ class SettleJob extends RefCounted:
+ 			var sd: Dictionary = (arch[WorldPlanetWorld.ARCH_CITY] if ch[1] == WorldPlanet.KIND_CITY else arch[WorldPlanetWorld.ARCH_TOWN]).duplicate(true)
+ 			WorldDensity.apply(sd, "city" if ch[1] == WorldPlanet.KIND_CITY else "town")   # a gen 2 ring's places are built denser (density.json); gen 1 is laid as the archetype says
+ 			if WorldTownRoom.on():
+-				WorldTownRoom.apply(sd, ch[1] == WorldPlanet.KIND_CITY, WorldTownRoom.look(P, ch[0]), P.seed)
++				WorldTownRoom.apply(sd, ch[1] == WorldPlanet.KIND_CITY, WorldTownRoom.look(P, ch[0]), P.seed, WorldSurvey.townNums(P, ch[0]))
+ 			sd.id = "p%d" % ch[0]
+ 			sd.span = [float(ch[2]) * COL / PS, float(ch[3]) * COL / PS]
+ 			sd.pop_share = float(P.people[ch[0]]) / maxf(wsum, 1.0)
+diff --git a/sim/world/settlements.gd b/sim/world/settlements.gd
+index 710df94..98301d4 100644
+--- a/sim/world/settlements.gd
++++ b/sim/world/settlements.gd
+@@ -59,6 +59,9 @@ static func dataHash() -> String:
+ 	if WorldTownRoom.on():   # room between buildings lays other towns; off, the hash is as ever
+ 		h.text("biomes.town-room")
+ 		FighterData._canon(h, WorldTownRoom.data())
++	if WorldSurvey.looksOn():   # towns take their looks from the survey
++		h.text("biomes.survey rev %d" % WorldSurvey.SV_REV)
++		FighterData._canon(h, WorldSurvey.data())
+ 	return h.hex()
+ 
+ 
+diff --git a/sim/world/survey.gd b/sim/world/survey.gd
+index f6a6366..47d475b 100644
+--- a/sim/world/survey.gd
++++ b/sim/world/survey.gd
+@@ -80,6 +80,19 @@ static func of(P: WorldPlanet.Planet) -> Dictionary:
+ 	return T
+ 
+ 
++## Town id's numbers as town_room reads them, or {} (looks off, or no table): the look (0 pale and open, 1 old brick, 2 garden), the street width to
++## the quarter and the gap, both bh, and the block length against the middle of the survey's range (10 to 14 bh).
++static func townNums(P: WorldPlanet.Planet, id: int) -> Dictionary:
++	if not looksOn():
++		return {}
++	var T: Dictionary = of(P)
++	if T.is_empty() or id < 0 or id >= int(T["n"]):
++		return {}
++	var q: PackedInt32Array = T["tNum"]
++	return {"look": svSetOf(q[id * 4]), "streetBh": floorf(float(q[id * 4]) / 25.0 + 0.5) / 4.0, "gapBh": float(q[id * 4 + 1]) / 100.0,
++		"blockMul": float(q[id * 4 + 2]) * 2.0 / float(int(SV_NUM_LO[2]) + int(SV_NUM_HI[2]))}
++
++
+ static func make(P: WorldPlanet.Planet) -> Dictionary:
+ 	return svMake(_inputs(P, WorldDeep.of(P)))
+ 
+diff --git a/sim/world/tools/survey_looks_check.gd b/sim/world/tools/survey_looks_check.gd
+new file mode 100644
+index 0000000..28728d9
+--- /dev/null
++++ b/sim/world/tools/survey_looks_check.gd
+@@ -0,0 +1,95 @@
++extends "res://sim/world/tools/town_room_check.gd"
++## survey_looks_check: the towns' looks from the planet's survey (data/biomes/survey.json looks; docs/world/pending/survey/), with town_room on,
++## each match started as the game starts it. A city keeps half its buildings and 30; the switch off, the data hash and the towns are town_room's.
++##   godot --headless --path . --script res://sim/world/tools/survey_looks_check.gd -- [--planets=7,4,5,9] [--list]
++## --list: only the survey of planets 1 to 12 (landmasses, regions, looks), to find the planets with more than one landmass.
++
++
++func _table(planet: int) -> String:
++	SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": planet, "planetGen": 3, "planetSize": "big"}))
++	WorldClimate.useGen(3)
++	WorldPlanet.forget()
++	var P: WorldPlanet.Planet = WorldPlanet.make(planet)
++	WorldSurvey.forget()
++	var T: Dictionary = WorldSurvey.of(P)
++	if T.is_empty():
++		return "planet %d: no table" % planet
++	var looks: Array = [0, 0, 0]
++	var street: Array = [99999, 0]
++	var gap: Array = [99999, 0]
++	for t in range(int(T["n"])):
++		looks[WorldSurvey.svSetOf(T["tNum"][t * 4])] += 1
++		street = [mini(street[0], T["tNum"][t * 4]), maxi(street[1], T["tNum"][t * 4])]
++		gap = [mini(gap[0], T["tNum"][t * 4 + 1]), maxi(gap[1], T["tNum"][t * 4 + 1])]
++	return "planet %d: %d landmasses (towns on each %s), %d regions, looks pale/brick/garden %s, streets %.2f to %.2f bh, gaps %.2f to %.2f bh" % [planet,
++		int(T["nl"]), str(Array(T["lTowns"])), int(T["nr"]), str(looks), street[0] / 100.0, street[1] / 100.0, gap[0] / 100.0, gap[1] / 100.0]
++
++
++func _initialize() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	var list: bool = false
++	for a in OS.get_cmdline_user_args():
++		if str(a) == "--list":
++			list = true
++		elif str(a).begins_with("--planets="):
++			planets = []
++			for p in str(a).substr(10).split(",", false):
++				planets.append(p.to_int())
++	var G = load("res://sim/world/tools/gen3_ground.gd")
++	var was: Dictionary = G.begin()
++	if list:
++		WorldSurvey.setOn(true)
++		for planet in (planets if planets != [7, 4, 5, 9] else range(1, 13)):
++			print("     " + _table(int(planet)))
++		WorldSurvey.setOn(false)
++		G.finish(was)
++		quit(0)
++		return
++	var S := SimState.new()
++	for planet in planets:
++		WorldSurvey.setLooks(false)
++		WorldTownRoom.setOn(false)
++		_match(S, int(planet))
++		if not S.has_meta(WorldTownStreets.NOTE):
++			_say(false, "planet %d: no planet made" % planet)
++			continue
++		var P: WorldPlanet.Planet = S.get_meta(WorldTownStreets.NOTE).P
++		var today: Dictionary = _cities(S, P)
++		WorldTownRoom.setOn(true)
++		var hashOff: String = WorldSettle.dataHash()
++		_match(S, int(planet))
++		var room: String = _towns(S)
++		WorldSurvey.setLooks(true)
++		_say(WorldSettle.dataHash() != hashOff, "planet %d: looks on, the towns' data hash differs" % planet)
++		_match(S, int(planet))
++		P = S.get_meta(WorldTownStreets.NOTE).P
++		_say(_towns(S) != room, "planet %d control: looks on, the towns stand otherwise than with town_room alone" % planet)
++		var on: Dictionary = _cities(S, P)
++		var short: Array = []
++		var least: float = 1.0
++		for id in on:
++			if not today.has(id):
++				continue
++			var rec: int = int(on[id][0])
++			var gr: int = int(on[id][1])
++			if rec < 30 or gr < 30 or rec < int(today[id][0]) / 2 or gr < int(today[id][1]) / 2:
++				short.append("%d: %d and %d of today's %d and %d" % [id, rec, gr, int(today[id][0]), int(today[id][1])])
++			least = minf(least, float(rec) / float(maxi(1, int(today[id][0]))))
++		_say(short.is_empty(), "planet %d: every city keeps half its buildings, rounded down, and 30 (%d cities, the least %.2f of today's): %s" % [planet, on.size(), least, str(short)])
++		print("     " + _table(int(planet)))
++		WorldSurvey.setLooks(false)
++		_match(S, int(planet))
++		_say(WorldSettle.dataHash() == hashOff and _towns(S) == room, "planet %d: looks off again, the hash and every house are town_room's" % planet)
++		WorldTownRoom.setOn(false)
++	SimCore.dispose(S)
++	G.finish(was)
++	print("SURVEY LOOKS CHECK: %s (%d failed)" % ["PASS" if failed == 0 else "FAIL", failed])
++	quit(0 if failed == 0 else 1)
++
++
++## Every house standing at the match's start, as one digest.
++func _towns(S: SimState) -> String:
++	var h := PackedStringArray()
++	for b in S.buildings:
++		h.append("%s|%s|%s|%s" % [str(b.x), str(b.z), str(b.w), str(b.maxhp)])
++	return "%d %s" % [h.size(), "/".join(h).md5_text()]
+diff --git a/sim/world/town_room.gd b/sim/world/town_room.gd
+index 89d7e7d..ab4b26a 100644
+--- a/sim/world/town_room.gd
++++ b/sim/world/town_room.gd
+@@ -34,6 +34,9 @@ static func look(P: WorldPlanet.Planet, id: int) -> int:
+ 	var force: int = int(data().get("look", -1))
+ 	if force >= 0:
+ 		return mini(force, n - 1)
++	var own: Dictionary = WorldSurvey.townNums(P, id)   # the survey's looks (data/biomes/survey.json): by land and road, not a draw a town
++	if not own.is_empty():
++		return mini(int(own.look), n - 1)
+ 	if id < P.townLook.size() and P.townLook[id] >= 0:
+ 		return mini(P.townLook[id], n - 1)
+ 	return mini(int(SimRng.keyed(P.seed, "town.look", id) * float(n)), n - 1)
+@@ -41,6 +44,9 @@ static func look(P: WorldPlanet.Planet, id: int) -> int:
+ 
+ ## Place id's street width by its look, bh, to the quarter: drawn between the look's least and most. The fight's own street does not use it.
+ static func streetBh(P: WorldPlanet.Planet, id: int) -> float:
++	var own: Dictionary = WorldSurvey.townNums(P, id)
++	if not own.is_empty():
++		return float(own.streetBh)
+ 	var r: Array = data().looks[look(P, id)].streetBh
+ 	var w: float = float(r[0]) + (float(r[1]) - float(r[0])) * SimRng.keyed(P.seed, "town.street", id)
+ 	return floorf(w * 4.0 + 0.5) / 4.0
+@@ -99,7 +105,8 @@ static func rearShare() -> float:
+ 
+ 
+ ## Makes the archetype's copy `sd` (the caller owns it; already through WorldDensity.apply) a place of look lk. seed_: the planet's, for the parks.
+-static func apply(sd: Dictionary, city: bool, lk: int, seed_: int) -> void:
++## own: WorldSurvey.townNums of the place, {} where the survey gives none: its gap and block length stand in place of the look's.
++static func apply(sd: Dictionary, city: bool, lk: int, seed_: int, own: Dictionary = {}) -> void:
+ 	if not on() or WorldClimate.genNow() < 2:
+ 		return
+ 	var today: Dictionary = sd.duplicate(true) if city else {}   # the city as it is laid without town_room
+@@ -107,6 +114,10 @@ static func apply(sd: Dictionary, city: bool, lk: int, seed_: int) -> void:
+ 	var kind: String = "city" if city else "town"
+ 	var L: Dictionary = d.looks[lk]
+ 	var least: float = maxf(float(d.gapFloorBh[kind]), float(L.gapBh[kind]))
++	var blockMul: float = float(L.blockMul)
++	if not own.is_empty():   # the survey's gap is a city's; a town's stands as far under it as the floors do
++		least = maxf(float(d.gapFloorBh[kind]), float(own.gapBh) - (float(d.gapFloorBh.city) - float(d.gapFloorBh[kind])))
++		blockMul = float(own.blockMul)
+ 	var gm: float = 1.0
+ 	if city and WorldDensity.on():
+ 		gm = float(d.cityGapMul) / maxf(float(WorldDensity.data().city.gapMul), 0.01)
+@@ -117,7 +128,7 @@ static func apply(sd: Dictionary, city: bool, lk: int, seed_: int) -> void:
+ 		var g: Array = dd.gap_bh
+ 		dd.gap_bh = [maxf(float(g[0]) * gm, least), maxf(float(g[1]) * gm, least)]
+ 		var bl: Array = dd.block_bh
+-		dd.block_bh = [float(bl[0]) * float(L.blockMul), float(bl[1]) * float(L.blockMul)]
++		dd.block_bh = [float(bl[0]) * blockMul, float(bl[1]) * blockMul]
+ 		# the row on the street: its heights scaled so the tallest it could draw is the cap
+ 		var tall: float = float(dd.height_bh.max)
+ 		for kd in dd.kinds:
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 663f37e..d23e516 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -44,6 +44,7 @@
+     "sim/director/tools/pile_chase_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/director/pending/pile-chase, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "sim/world/tools/lake_front_check.gd": "its switch is off in the shipped data; it ran on GitHub by hand (docs/world/pending/lake-front, 29 December 2026) and gets its CI step in the commit that turns the switch on",
+     "sim/core/tools/horde_places_check.gd": "Simulation's, for a match that asks for more horde places than three. Not yet a CI step; run it when sim/core/horde.gd changes.",
++    "sim/world/tools/survey_looks_check.gd": "World's: the towns' looks from the survey, off in the shipped data; it runs on GitHub by hand (docs/world/pending/survey)",
+     "sim/world/tools/survey_check.gd": "World's: the survey's switches are off in the shipped data; it runs on GitHub by hand (docs/world/pending/survey); gets a CI step when the towns' looks go on in main",
+     "sim/world/tools/town_room_check.gd": "World's: its switch is off in the shipped data; it runs on GitHub by hand (docs/world/pending/town-room); gets a CI step when the switch is on in main",
+     "sim/world/tools/town_streets_check.gd": "World's: its switch is off in the shipped data; it runs on GitHub by hand (docs/world/pending/town-streets); gets a CI step when the switch is on in main",
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 3ebde7f..18078d7 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -429,6 +429,16 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "town_survey",
++      "what": "Towns joined by land look alike and change a little from one to the next; across water they differ more. Gap between houses, block length and street width follow it.",
++      "owner": "World (docs/world/pending/survey/)",
++      "file": "data/biomes/survey.json",
++      "path": ["looks"],
++      "from": false,
++      "to": true,
++      "needs": ["town_room", "planet_change"]
++    },
+     {
+       "id": "town_streets",
+       "what": "Streets are painted in every town you fly to, not only along the line the match started on.",
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 9b887c2..618b1ff 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -225,6 +225,7 @@
+     "step_count": 95
+   },
+   "leaveOut": {
++    "survey_looks_check": "World: the survey's looks are off in main; big planets, run by hand (docs/world/pending/survey)",
+     "beam_depth_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/beam-ground)",
+     "beam_groove_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/beam-ground)",
+     "beam_reach_check": "World: its switch is off in main; run by hand on GitHub (docs/world/pending/beam-ground)",

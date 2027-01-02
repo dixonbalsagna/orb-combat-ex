@@ -1,0 +1,31 @@
+diff --git a/render/tools/shape_check.gd b/render/tools/shape_check.gd
+index d2b1d77..7fcff02 100644
+--- a/render/tools/shape_check.gd
++++ b/render/tools/shape_check.gd
+@@ -20,7 +20,7 @@ extends SceneTree
+ ##   the avenues and the two block lanes.
+ ##   godot --headless --path . --script res://render/tools/shape_check.gd [-- --seed=1]
+ 
+-const SHAPES: Array = ["shaft", "stepped", "spire", "slab", "block", "warehouse", "chimney", "house", "shop", "hall", "shed", "crane", "lighthouse", "chapel", "crown", "terrace", "sawtooth", "thatch", "quay", "mast"]
++const SHAPES: Array = ["shaft", "stepped", "spire", "slab", "block", "warehouse", "chimney", "house", "shop", "hall", "shed", "crane", "lighthouse", "chapel", "crown", "terrace", "sawtooth", "thatch", "quay", "mast", "pit_head", "silo"]
+ 
+ var main: Node
+ var fails: int = 0
+@@ -48,7 +48,7 @@ func _expect(ok: bool, what: String) -> void:
+ 
+ 
+ ## Shapes that are thin or stepped by nature: the fill rule does not hold for them (listed for World).
+-const THIN: Array = ["crane", "mast", "quay", "terrace", "chapel"]
++const THIN: Array = ["crane", "mast", "quay", "terrace", "chapel", "pit_head", "silo"]
+ 
+ 
+ ## How much of the sim's width a building's walls fill near its top (at nine tenths of its height).
+@@ -148,7 +148,7 @@ func _run() -> void:
+ 			marks[key] = true
+ 			var twin := SimState.Building.new()
+ 			twin.shape = b.shape; twin.w = b.w; twin.d = b.d; twin.h = b.h; twin.floors = b.floors; twin.seed = b.seed; twin.kind = b.kind
+-			if (RenderShapes.parts(twin, RenderShapes.look(P._look[bi])) as Array).size() >= (P._parts[bi] as Array).size() and key != "lighthouse" and key != "hill_chapel":
++			if (RenderShapes.parts(twin, RenderShapes.look(P._look[bi])) as Array).size() >= (P._parts[bi] as Array).size() and key != "lighthouse" and key != "hill_chapel" and key != "pit_head" and key != "grain_silo":
+ 				plain.append(key)
+ 	_expect(worst.x <= 0.01 and worst.y <= 0.5 and worst.z <= 0.13 and thinnest >= RenderShapes.FILL - 0.001, "seed %d: none of the %d buildings' %d parts has a wall over the sim's height (%.2f over, ornaments' allowance counted) or its width (%.2f) but for a roof's eaves (%.0f%% of the width); the walls fill %.0f%% of the width or more near the top (%d buildings are of the shapes thin by nature)" % [seed_n, S.buildings.size(), total, worst.x, worst.y, 100.0 * worst.z, 100.0 * thinnest, thin_n])
+ 	_expect(plain.is_empty() and marks.size() >= 1, "each landmark in this world (%s) has a treatment of its own%s" % [", ".join(PackedStringArray(marks.keys())), "" if plain.is_empty() else ": none for " + str(plain)])

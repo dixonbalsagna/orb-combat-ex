@@ -1,0 +1,46 @@
+diff --git a/render/core/shapes.gd b/render/core/shapes.gd
+index 6b4201b..bf50115 100644
+--- a/render/core/shapes.gd
++++ b/render/core/shapes.gd
+@@ -558,6 +558,41 @@ static func parts(b, lk: Dictionary, depth: float = -1.0) -> Array:
+ 			var t: float = clampf(0.1 * w, 8.0, 30.0)
+ 			out.append(_p(0.0, 0.0, t, minf(d, t), 0.0, h, _c(TIMBER), PLAIN))
+ 			out.append(_p(side * w * 0.04, 0.0, w * 0.9, minf(d, t * 0.6), 0.78 * h, 0.78 * h + minf(0.03 * h, 30.0), _c(TIMBER), PLAIN))
++		"pit_head":
++			# The mining town's sign: a narrow two-legged tower with a wheel standing half clear of its top, and a back
++			# stay stepping down to a low engine house. side turns it round, so towns face both ways.
++			var frame: Color = _c(SLATE)
++			var iron: Color = _c(SOOT)
++			var wd: float = minf(0.25 * w, 0.2 * h)   # the wheel across: two thirds of the tower
++			var mid: float = h - 0.5 * wd             # its axle
++			var cut: float = 0.29 * wd
++			var rim: float = 0.16 * wd
++			var cx: float = -side * 0.26 * w          # the tower's middle
++			var ld: float = minf(d, 0.12 * w)
++			for sx in [-1.0, 1.0]:
++				out.append(_p(cx + sx * 0.15 * w, 0.0, 0.09 * w, ld, 0.0, mid, frame, PLAIN))
++			out.append(_p(cx, 0.0, 0.38 * w, ld * 0.6, mid - 0.012 * h, mid + 0.012 * h, iron, PLAIN | CAP))
++			out.append(_p(cx, 0.0, wd - 2.0 * cut, ld * 0.5, h - wd, h - wd + cut, iron, PLAIN | CAP, wd / (wd - 2.0 * cut)))
++			for sx in [-1.0, 1.0]:
++				out.append(_p(cx + sx * 0.5 * (wd - rim), 0.0, rim, ld * 0.5, h - wd + cut, h - cut, iron, PLAIN | CAP))
++			out.append(_p(cx, 0.0, wd, ld * 0.5, h - cut, h, iron, PLAIN | CAP, (wd - 2.0 * cut) / wd))
++			for i in range(4):
++				var top: float = mid - float(i) * 0.19 * h
++				out.append(_p(side * (-0.0575 + 0.085 * float(i)) * w, 0.0, 0.095 * w, ld * 0.6, top - 0.2 * h, top, frame, PLAIN | CAP))
++			out.append(_p(side * 0.33 * w, 0.0, 0.32 * w, minf(d, 0.35 * w), 0.0, 0.17 * h, _c(BRICK_STACK), PLAIN))
++		"silo":
++			# The farm town's sign: two stout drums of unequal height under low caps, and a low shed against the
++			# shorter one. The first part is the tall drum (the body).
++			var steel: Color = _c(STEEL)
++			var lid: Color = _c(SLATE)
++			for drum in [[-0.27, 0.46, 1.0], [0.15, 0.38, 0.76]]:
++				var x: float = side * float(drum[0]) * w
++				var dw: float = float(drum[1]) * w
++				var peak: float = float(drum[2]) * h
++				out.append(_p(x, 0.0, dw, minf(d, dw), 0.0, peak - 0.07 * h, steel, PLAIN))
++				out.append(_p(x, 0.0, dw, minf(d, dw), peak - 0.07 * h, peak, lid, ROOF | CAP, 0.55, 0.55))
++			out.append(_p(side * 0.4 * w, d * 0.1, 0.2 * w, d, 0.0, 0.24 * h, _c(TIMBER), PLAIN))
++			out.append(_p(side * 0.4 * w, d * 0.1, 0.2 * w, d * 1.04, 0.24 * h, 0.32 * h, _c(SOOT), ROOF | CAP, 0.05, 1.0))
+ 		_:
+ 			out.append(_p(0.0, 0.0, w, d, 0.0, h, wall))   # a shape with no builder yet: the sim's box, plainly
+ 	return out
